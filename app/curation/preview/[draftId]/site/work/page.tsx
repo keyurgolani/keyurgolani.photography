@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import SiteNav from '@/components/site/SiteNav';
 import SeriesCatalog from '@/components/work/SeriesCatalog';
+import WorkFoot from '@/components/work/WorkFoot';
 import { requireCurator } from '@/lib/curation/auth';
 import { previewMediaUrls } from '@/lib/catalog/preview-reader';
 import { workRouteOf } from '@/lib/catalog/projections/work';
@@ -29,6 +30,7 @@ export default async function PreviewWork({ params }: PreviewPageProps) {
             {/* Outside main, so the nav landmark isn't part of the page's content. */}
             <SiteNav />
             <SeriesCatalog work={previewMediaUrls(result.work, routes)} />
+            <WorkFoot />
         </>
     );
 }

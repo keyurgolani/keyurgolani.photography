@@ -158,7 +158,8 @@ describe('Work on a served revision', () => {
     it('lists only the published series, in authored Work order, each as one link to its canonical slug', async () => {
         const html = await workHtml();
         const links = [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(([, href]) => href);
-        expect(links).toEqual(['/work/route-b', '/work/route-a']);
+        // The series, then the page's end (WorkFoot).
+        expect(links).toEqual(['/work/route-b', '/work/route-a', '/', '/about']);
         // Each link is its h2's only child, named by the title (#171, B3).
         const titles = [...html.matchAll(/<h2[^>]*><a [^>]*>([^<]*)<\/a><\/h2>/g)].map(([, title]) => title);
         expect(titles).toEqual(['Route B', 'Route A']);

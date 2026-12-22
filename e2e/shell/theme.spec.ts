@@ -104,6 +104,21 @@ for (const theme of ['dark', 'black', 'light'] as const) {
     }
 }
 
+// A series or photograph that doesn't exist: React renders the not-found page on the client, where the inline script
+// never runs (useStoredChoice, in ThemeProvider).
+for (const [theme, name] of [['light', 'Light'], ['bright', 'Bright'], ['black', 'Black']] as const) {
+    for (const path of ['/work/does-not-exist', `/work/${HOME_SERIES.slug}/photo/does-not-exist`]) {
+        test(`${path} keeps the stored ${theme} theme`, async ({ page }) => {
+            await page.emulateMedia({ colorScheme: 'dark' });
+            await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
+            await page.goto(path);
+            await waitForHydration(page);
+            await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+            await expect(control(page)).toHaveAccessibleName(`Theme: ${name}`);
+        });
+    }
+}
+
 test("today's stored dark stays Dark, the preview's charcoal reads as Dark, and Black is its own choice", async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.addInitScript(() => {

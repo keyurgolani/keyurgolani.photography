@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import SiteNav from '@/components/site/SiteNav';
 import SeriesCatalog from '@/components/work/SeriesCatalog';
+import WorkFoot from '@/components/work/WorkFoot';
 import { workRouteOf } from '@/lib/catalog/projections/work';
 import { CatalogUnavailableError, getActiveCatalog, publicRoutes } from '@/lib/catalog/public-reader';
 import { getSiteOrigin } from '@/lib/site/config';
@@ -65,6 +66,7 @@ export default async function WorkPage() {
                     {/* Outside main, so the nav landmark isn't part of the page's content. */}
                     <SiteNav />
                     <SeriesCatalog work={result.work} />
+                    <WorkFoot />
                 </>
             );
     }
