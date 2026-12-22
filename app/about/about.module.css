@@ -241,6 +241,8 @@
   font-weight: 400;
   line-height: 1.02;
   letter-spacing: -0.04em;
+  /* The tight tracking closes the word spaces too, so "A curious" nearly read as one word. */
+  word-spacing: 0.08em;
   overflow-wrap: anywhere;
 }
 
