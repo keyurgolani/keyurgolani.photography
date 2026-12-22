@@ -262,6 +262,13 @@
   }
 }
 
+/* Four across from here up, so a larger screen shows larger photographs, not more of them. */
+@media (min-width: 64rem) {
+  .entries {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .item {
   min-width: 0;
 }
