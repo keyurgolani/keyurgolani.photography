@@ -287,8 +287,8 @@
 /* A fixed box, so rows line up while images load, fail, or are missing. The whole photograph shows, uncropped. It wears
    the theme's sm surround, and its hover and focus mark (below) keeps it. */
 .thumbFrame {
-  /* The slot's shape, which the window cut below sizes each print against. */
-  --slot-ratio: 4 / 3;
+  /* The slot's shape, which the window cut below sizes each print against: 3:2, as most of the photographs are. */
+  --slot-ratio: 3 / 2;
   --thumb-surround: var(--gah-surround-sm, none);
   --thumb-mark: var(--gah-surround-sm, 0 0 0 1px var(--gah-rule-strong));
   position: relative;

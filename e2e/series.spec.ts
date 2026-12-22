@@ -339,7 +339,7 @@ test('each cover keeps its own aspect ratio under the height cap, around its foc
     }
 });
 
-test('each sequence thumbnail keeps its 4:3 box and shows the whole photograph', async ({ page }) => {
+test('each sequence thumbnail keeps its 3:2 box and shows the whole photograph', async ({ page }) => {
     // At rest, where the layout puts it: scroll-grow scales a card by where it sits on the screen.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHarbor(page);
@@ -348,7 +348,7 @@ test('each sequence thumbnail keeps its 4:3 box and shows the whole photograph',
         await link.scrollIntoViewIfNeeded();
         const box = await link.locator('[data-photo]').boundingBox();
         expect(box?.height ?? 0, `${photoId} has a height`).toBeGreaterThan(0);
-        expect((box?.width ?? 0) / (box?.height ?? 1), `${photoId} keeps 4:3`).toBeCloseTo(4 / 3, 1);
+        expect((box?.width ?? 0) / (box?.height ?? 1), `${photoId} keeps 3:2`).toBeCloseTo(3 / 2, 1);
         if (photoId === BROKEN) continue;
         expectFillsFrame(await link.locator('img').boundingBox(), box, photoId);
         expect(await link.locator('img').evaluate((image) => getComputedStyle(image).objectFit), photoId).toBe('contain');
