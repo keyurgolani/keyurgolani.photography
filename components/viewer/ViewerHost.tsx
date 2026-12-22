@@ -2,11 +2,11 @@
 
 import { usePathname, useSelectedLayoutSegments } from 'next/navigation';
 import { use, useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { focusHeading } from '@/components/series/returnPosition';
+import { entryId, focusHeading, revealOnBack } from '@/components/series/returnPosition';
 import { useLandingHold } from './routeAnnouncer';
 import type { ViewerMode } from './viewerContext';
-import { cancelViewerShellLoad, loadViewerShell, preloadViewerShell, viewerShellLoaded } from './viewerShellLoader';
-import { isViewerPath } from './viewerKeys';
+import { cancelViewerShellLoad, loadViewerShell, preloadViewerShell, viewerShellLoaded, type LinkOf } from './viewerShellLoader';
+import { isViewerPath, photoIdOf } from './viewerKeys';
 import { whenIdle } from './whenIdle';
 
 /**
@@ -14,7 +14,7 @@ import { whenIdle } from './whenIdle';
  * never rejects (a modal's failure settles on the fallback, a page's waits over the server's HTML), and `use` reads
  * whichever load is current, so a failed one is never kept the way React.lazy would keep it.
  */
-function ViewerShell(props: { mode: ViewerMode; linkOf?: (photoId: string) => Element | null; children: ReactNode }) {
+function ViewerShell(props: { mode: ViewerMode; linkOf?: LinkOf; children: ReactNode }) {
     const Shell = use(loadViewerShell(props.mode));
     return <Shell {...props} />;
 }
@@ -43,11 +43,6 @@ interface Opener {
     photoId: string;
 }
 
-/** The last segment of a Viewer path, its photo ID. */
-function photoIdOf(pathname: string): string {
-    return pathname.replace(/\/$/, '').split('/').pop() ?? '';
-}
-
 /**
  * The Viewer's host in `app/work/[slug]/layout.tsx` (#9), above both the
  * page (`children`) and the `@modal` slot, so one ViewerShell outlives every
@@ -64,8 +59,10 @@ function photoIdOf(pathname: string): string {
  *
  * It records the link that opened the modal when it's activated, since
  * Safari doesn't focus a link on click, and puts focus back on it when the
- * modal closes, however many moves came between. If that link is no longer
- * in the document, focus goes to the series entry of the photograph that
+ * modal closes on the photograph it opened. Closed on another one, focus goes
+ * to that photograph's own entry, brought into view, so the visitor lands on
+ * what they were looking at. If that entry isn't on the page, focus goes to
+ * the link after all, and if the link is no longer in the document, focus goes to the series entry of the photograph that
  * opened the modal, `photo-<photoId>`, and if that's gone too (a publish
  * dropped it), to the series heading, `#series-title` (#178). The heading says
  * the page's name, so that landing takes the landing hold, and Next's route
@@ -79,6 +76,8 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
     const modalOpen = !onPhotoPage && slotHoldsPhoto;
     const opener = useRef<Opener | null>(null);
     const wasOpen = useRef(false);
+    /** The photograph the modal showed last. */
+    const shown = useRef('');
     const busy = useRef<HTMLElement | null>(null);
     const holdLanding = useLandingHold();
 
@@ -127,6 +126,7 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
 
     useEffect(() => {
         if (modalOpen) {
+            shown.current = photoIdOf(pathname);
             markBusy(busy.current, false);
             busy.current = null;
         }
@@ -134,22 +134,26 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
             const recorded = opener.current;
             opener.current = null;
             // The series page stays mounted under the modal, so the opener is normally the same node. If the series re-rendered its
-            // entries (Show more, #6), the old node is gone: focus the entry for the photograph that opened the modal, not the one shown last.
+            // entries (Show more, #6), the old node is gone: focus the entry for the photograph that opened the modal instead.
             // Neither there (a publish dropped the photograph, #178): the series heading, as #5's return does, which says the
             // page's name. This effect runs in the passive flush of the close's commit, as the landing hold needs (#255).
             if (recorded !== null) {
-                const entry = recorded.element.isConnected ? recorded.element : document.getElementById(`photo-${recorded.photoId}`);
-                if (entry !== null) entry.focus();
+                const moved = shown.current === recorded.photoId ? null : document.getElementById(entryId(shown.current));
+                const entry = moved ?? (recorded.element.isConnected ? recorded.element : document.getElementById(entryId(recorded.photoId)));
+                if (entry !== null) entry.focus({ preventScroll: moved !== null });
                 else if (focusHeading() !== null) holdLanding();
             }
         }
         wasOpen.current = modalOpen;
-    }, [modalOpen, holdLanding]);
+    }, [modalOpen, pathname, holdLanding]);
 
-    /** Where the modal opens from and closes to: the link pressed, or, moved on from it, the entry of the photograph shown. */
-    const linkOf = useCallback((photoId: string): Element | null => {
+    /** The photograph's place on the series page, for the modal's opening and closing (viewerShellLoader's LinkOf). */
+    const linkOf = useCallback<LinkOf>((photoId, closing = false) => {
         const pressed = opener.current;
-        return pressed?.photoId === photoId && pressed.element.isConnected ? pressed.element : document.getElementById(`photo-${photoId}`);
+        if (pressed?.photoId === photoId && pressed.element.isConnected) return pressed.element;
+        const entry = document.getElementById(entryId(photoId));
+        if (closing && entry !== null) revealOnBack(entry);
+        return entry;
     }, []);
 
     if (onPhotoPage) return <ViewerShell mode="page">{slotHoldsPhoto ? modal : children}</ViewerShell>;

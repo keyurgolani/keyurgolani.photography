@@ -143,6 +143,24 @@ export function focusInView(target: HTMLElement): HTMLElement {
     return target;
 }
 
+/** Brings `target` to the middle of the view, unless all of it is in view already. */
+export function reveal(target: Element): void {
+    const box = target.getBoundingClientRect();
+    if (box.top < 0 || box.bottom > window.innerHeight) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+}
+
+/**
+ * reveal() during a Back. The browser puts the entry's old offset back a frame after the page renders, whatever
+ * `history.scrollRestoration` says by then, so this looks again in the next two frames, before each is painted.
+ */
+export function revealOnBack(target: Element): void {
+    reveal(target);
+    requestAnimationFrame(() => {
+        reveal(target);
+        requestAnimationFrame(() => reveal(target));
+    });
+}
+
 export interface RestoreOptions {
     /** Put the scroll offset back. Off once the visitor has moved the page themselves. */
     scroll?: boolean;

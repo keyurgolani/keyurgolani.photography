@@ -231,7 +231,7 @@ test.describe('opened from the series page, the Viewer is a modal dialog', () =>
         await expect(page.locator('dialog')).toHaveCount(0);
     });
 
-    test('Close after moves goes back to the series, with focus on the original opener, not the last photograph', async ({ page }) => {
+    test('Close after moves goes back to the series, with focus on the photograph shown last', async ({ page }) => {
         await openFromSeries(page, HARBOR[0]);
         const next = dialog(page).getByRole('button', { name: 'Next photograph' });
         await next.focus();
@@ -247,17 +247,17 @@ test.describe('opened from the series page, the Viewer is a modal dialog', () =>
         await dialog(page).getByRole('button', { name: 'Close' }).click();
         await expect(page).toHaveURL(seriesUrl());
         await expect(page.locator('dialog')).toHaveCount(0);
-        await expect(entry(page, HARBOR[0])).toBeFocused();
+        await expect(entry(page, HARBOR[2])).toBeFocused();
     });
 
-    test('Back after moves closes it in one step, with focus on the original opener', async ({ page }) => {
+    test('Back after moves closes it in one step, with focus on the photograph shown last', async ({ page }) => {
         await openFromSeries(page, HARBOR[0]);
         await dialog(page).getByRole('button', { name: 'Next photograph' }).click();
         await expect(page).toHaveURL(`${origin()}${href(HARBOR[1])}`);
         await page.goBack();
         await expect(page).toHaveURL(seriesUrl());
         await expect(page.locator('dialog')).toHaveCount(0);
-        await expect(entry(page, HARBOR[0])).toBeFocused();
+        await expect(entry(page, HARBOR[1])).toBeFocused();
     });
 
     test('the ends inside the modal stay focusable and announce themselves', async ({ page }) => {

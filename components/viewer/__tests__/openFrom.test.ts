@@ -38,6 +38,7 @@ const callOn = (element: Element | null) => calls.find((call) => call.element ==
 
 beforeEach(() => {
     calls = [];
+    vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => (run(0), 0));
     Object.assign(Element.prototype, {
         animate(this: Element, keyframes: Keyframe[]) {
             const animation: Call['animation'] = { playState: 'running', onfinish: null, finish: vi.fn(() => animation.onfinish?.()) };
@@ -47,6 +48,7 @@ beforeEach(() => {
     });
 });
 afterEach(() => {
+    vi.unstubAllGlobals();
     Reflect.deleteProperty(Element.prototype, 'animate');
     document.body.innerHTML = '';
 });
@@ -86,6 +88,21 @@ describe('the modal closes back into its place', () => {
         const copy = layer.querySelector('img')!;
         expect(callOn(copy)!.keyframes[0].transform).toBe('translate(180px, -200px) scale(2, 2)');
         callOn(copy)!.animation.onfinish!();
+        expect(layer.isConnected).toBe(false);
+    });
+
+    it('waits over a place whose own file is still loading, then goes', () => {
+        const anchor = document.createElement('a');
+        const slow = imageAt(new DOMRect(20, 300, 300, 200), false);
+        anchor.append(slow);
+        document.body.append(anchor);
+        returnTo(modal(imageAt(new DOMRect(200, 100, 600, 400))), anchor);
+        const layer = document.body.querySelector<HTMLElement>('body > [aria-hidden="true"]')!;
+        const flight = callOn(layer.querySelector('img'))!;
+        expect(flight.keyframes[0].transform).toBe('translate(180px, -200px) scale(2, 2)');
+        flight.animation.onfinish!();
+        expect(layer.isConnected).toBe(true);
+        slow.dispatchEvent(new Event('load'));
         expect(layer.isConnected).toBe(false);
     });
 

@@ -77,9 +77,25 @@ export function openFrom(dialog: HTMLDialogElement, link: Element | null): void 
     for (const type of ['pointerdown', 'keydown'] as const) dialog.addEventListener(type, end, { capture: true, once: true });
 }
 
+/** How long the copy stays over a place whose own file is still loading. */
+const HOLD_MS = 1500;
+
+/** The series page's own image and where its photograph is or will be, or null when it's off screen. A file still to load has the shape of `shown`. */
+function placeOf(link: Element | null, shown: HTMLImageElement): { image: HTMLImageElement; box: Box } | null {
+    const loaded = printOf(link);
+    const image = link?.querySelector('img') ?? null;
+    if (loaded !== null || image === null || !image.isConnected || (image.complete && image.naturalWidth > 0)) return loaded;
+    const { left, top, width, height } = image.getBoundingClientRect();
+    const middle = top + height / 2;
+    if (width === 0 || height === 0 || middle < 0 || middle > window.innerHeight) return null;
+    const scale = Math.min(width / shown.naturalWidth, height / shown.naturalHeight);
+    const [w, h] = [shown.naturalWidth * scale, shown.naturalHeight * scale];
+    return { image, box: { left: left + (width - w) / 2, top: top + (height - h) / 2, width: w, height: h } };
+}
+
 /**
- * The modal is about to leave the page: a copy of the photograph on it goes back to its place on the series page while
- * the ground fades. Moved on to a photograph that isn't on screen there, it fades where it is.
+ * The modal is about to leave the page: a copy of the photograph on it goes to its place on the series page while the
+ * ground fades. One with no place on screen there fades where it is.
  */
 export function returnTo(dialog: HTMLDialogElement, link: Element | null): void {
     const shown = dialog.querySelector<HTMLImageElement>(`${PRINT} img`);
@@ -93,27 +109,43 @@ export function returnTo(dialog: HTMLDialogElement, link: Element | null): void 
     layer.append(ground);
     document.body.append(layer);
     const timing = { duration: DURATION_MS.base, easing: EASE, fill: 'forwards' } as const;
-    let last = ground.animate([{ opacity: 1 }, { opacity: 0 }], timing);
     const landed = () => layer.remove();
-    last.onfinish = landed;
-    if (shown === null || !shown.complete || shown.naturalWidth === 0) return;
-    const from = printBox(shown);
-    if (hidden(from)) return;
-    const target = printOf(link);
-    const at = target?.box ?? from;
+    const from = shown !== null && shown.complete && shown.naturalWidth > 0 ? printBox(shown) : null;
+    if (shown === null || from === null || hidden(from)) {
+        ground.animate([{ opacity: 1 }, { opacity: 0 }], timing).onfinish = landed;
+        return;
+    }
     const copy = new Image();
     copy.alt = '';
     copy.decoding = 'sync';
     copy.src = shown.currentSrc;
-    copy.style.cssText = `position:absolute;max-width:none;transform-origin:0 0;left:${at.left}px;top:${at.top}px;width:${at.width}px;height:${at.height}px`;
+    const stand = (at: Box) => {
+        copy.style.cssText = `position:absolute;max-width:none;transform-origin:0 0;left:${at.left}px;top:${at.top}px;width:${at.width}px;height:${at.height}px`;
+    };
+    stand(from);
     layer.append(copy);
-    if (target === null) {
-        copy.animate([{ opacity: 1 }, { opacity: 0 }], timing);
-        return;
-    }
-    last.onfinish = null;
-    last = copy.animate([{ transform: move(from, at) }, { transform: 'none' }], { ...FLIGHT, fill: 'forwards' });
-    last.onfinish = landed;
-    // Its own place is empty until the photograph is back in it.
-    target.image.animate([{ opacity: 0 }, { opacity: 0 }], FLIGHT.duration - 30);
+    // Measured in the next frame: the page may have just scrolled to the photograph, and its entrance follows the scroll.
+    requestAnimationFrame(() => {
+        const fading = ground.animate([{ opacity: 1 }, { opacity: 0 }], timing);
+        const place = placeOf(link, shown);
+        if (place === null) {
+            fading.onfinish = landed;
+            copy.animate([{ opacity: 1 }, { opacity: 0 }], timing);
+            return;
+        }
+        const { image, box } = place;
+        stand(box);
+        // Its own place is empty until the photograph is back in it.
+        image.animate([{ opacity: 0 }, { opacity: 0 }], FLIGHT.duration - 30);
+        copy.animate([{ transform: move(from, box) }, { transform: 'none' }], { ...FLIGHT, fill: 'forwards' }).onfinish = () => {
+            if (image.complete) return landed();
+            const timer = setTimeout(landed, HOLD_MS);
+            const done = () => {
+                clearTimeout(timer);
+                landed();
+            };
+            for (const type of ['load', 'error']) image.addEventListener(type, done, { once: true });
+            window.addEventListener('scroll', done, { once: true, passive: true });
+        };
+    });
 }

@@ -186,7 +186,7 @@ test.describe('swipe', () => {
         await expectStill(page, P[2], 3);
     });
 
-    test('in the modal, a swipe moves too, focus stays on Close, and Close still puts focus back on the entry that opened it', async ({ page }, testInfo) => {
+    test('in the modal, a swipe moves too, focus stays on Close, and Close puts focus on the entry of the photograph shown', async ({ page }, testInfo) => {
         // CI on Linux once saw this Close tap do nothing. The log prints only on failure, to the job log.
         const events = await recordEvents(page);
         try {
@@ -200,7 +200,7 @@ test.describe('swipe', () => {
             await button(page, 'Close').tap();
             await expect(page).toHaveURL(`${origin()}/work/harbor`);
             await expect(page.locator('dialog')).toHaveCount(0);
-            await expect(entry(page, P[0])).toBeFocused();
+            await expect(entry(page, P[1])).toBeFocused();
         } catch (error) {
             console.log(`viewer-touch modal swipe, ${testInfo.project.name}, events:\n${(await events()).join('\n')}`);
             throw error;
@@ -966,10 +966,10 @@ test.describe('arrows under the open modal', () => {
         await expectStill(page, P[2], 3);
         await page.keyboard.press('ArrowLeft');
         await expectStill(page, P[1], 2);
-        // Escape still closes it in one step, onto the opener.
+        // Escape still closes it in one step, onto the photograph shown.
         await page.keyboard.press('Escape');
         await expect(page).toHaveURL(`${origin()}/work/harbor`);
-        await expect(entry(page, P[0])).toBeFocused();
+        await expect(entry(page, P[1])).toBeFocused();
     });
 
     test('a second press at the last photograph is heard again: the end message lands twice on the same live region (bug 3, #178)', async ({ page }, testInfo) => {

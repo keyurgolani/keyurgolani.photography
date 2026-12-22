@@ -19,6 +19,7 @@ import { useDoubleTap } from './useDoubleTap';
 import { useMousePan } from './useMousePan';
 import { openFrom, returnTo } from './openFrom';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
+import type { LinkOf } from './viewerShellLoader';
 import { whenIdle } from './whenIdle';
 import { growFrom, photographBox } from './zoomGrow';
 import { UNAVAILABLE_ANNOUNCEMENT, accentValue, boundaryText, moveText, offlineText } from './viewerLabels';
@@ -101,8 +102,8 @@ async function fetchPeek(catalogApiHref: (path: string) => string, slug: string,
 
 export interface ViewerShellProps {
     mode: ViewerMode;
-    /** The modal's: the series page's link for a photograph, which it opens out of and closes back into, or null. */
-    linkOf?: (photoId: string) => Element | null;
+    /** The modal's. */
+    linkOf?: LinkOf;
     children: ReactNode;
 }
 
@@ -470,12 +471,13 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     useLayoutEffect(() => {
         flight.current = { reduced, linkOf };
     }, [reduced, linkOf]);
-    const linkShown = () => (shownPhoto.current === null ? null : (flight.current.linkOf?.(shownPhoto.current) ?? null));
+    const linkShown = (closing = false) => (shownPhoto.current === null ? null : (flight.current.linkOf?.(shownPhoto.current, closing) ?? null));
     // Before the effect below, whose own cleanup closes the dialog: the photograph is still where the visitor saw it.
     useLayoutEffect(
         () => () => {
             const dialog = rootRef.current ?? null;
-            if (dialog instanceof HTMLDialogElement && !flight.current.reduced) returnTo(dialog, linkShown());
+            const link = linkShown(true);
+            if (dialog instanceof HTMLDialogElement && !flight.current.reduced) returnTo(dialog, link);
         },
         [],
     );

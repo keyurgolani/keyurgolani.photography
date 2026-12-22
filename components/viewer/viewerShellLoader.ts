@@ -15,7 +15,13 @@ import ViewerShellFallback from './ViewerShellFallback';
  * A page's never settles: hydration then stays waiting over the server's HTML, which has the Viewer's styles and whose
  * Close, Previous and Next are plain links, rather than rendering a shell it can't match (#128's review, L7).
  */
-export type ViewerShellComponent = (props: { mode: ViewerMode; linkOf?: (photoId: string) => Element | null; children: ReactNode }) => ReactNode;
+export type ViewerShellComponent = (props: { mode: ViewerMode; linkOf?: LinkOf; children: ReactNode }) => ReactNode;
+
+/**
+ * Where on the series page the modal opens out of and closes back into, for a photograph: the link that was pressed, or,
+ * moved on from it, that photograph's own entry, which closing brings into view first. Null when it isn't on the page.
+ */
+export type LinkOf = (photoId: string, closing?: boolean) => Element | null;
 
 let pending: Record<ViewerMode, Promise<ViewerShellComponent>> | null = null;
 let controller: AbortController | null = null;
