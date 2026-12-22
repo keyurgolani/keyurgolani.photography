@@ -1449,8 +1449,8 @@ describe("a phone's list view", () => {
     /** The stylesheet's phone width, matched or not, for this test's matchMedia. */
     const width = (phone: boolean) => {
         const listeners = new Set<() => void>();
-        const list = { matches: phone, media: '(max-width: 767px)', addEventListener: (_: string, fn: () => void) => listeners.add(fn), removeEventListener: (_: string, fn: () => void) => listeners.delete(fn) };
-        const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => (query === '(max-width: 767px)' ? list : { matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList);
+        const list = { matches: phone, media: '(max-width: 767px), (max-width: 1023px) and (max-height: 29.99rem)', addEventListener: (_: string, fn: () => void) => listeners.add(fn), removeEventListener: (_: string, fn: () => void) => listeners.delete(fn) };
+        const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => (query === '(max-width: 767px), (max-width: 1023px) and (max-height: 29.99rem)' ? list : { matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList);
         return {
             spy,
             resize(next: boolean) {
