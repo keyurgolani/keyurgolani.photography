@@ -445,6 +445,20 @@ test.describe('the statement and portrait at set sizes', () => {
         });
     }
 
+    test('keep the portrait as large on a wider screen as at 1440, centred under the nav on a tall one', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await openAbout(page);
+        const widthOf = ({ left, right }: Box) => right - left;
+        const at1440 = widthOf(await boxOf(portrait(page)));
+        for (const [width, height] of [[1920, 1080], [2560, 1440]] as const) {
+            await page.setViewportSize({ width, height });
+            const frame = await boxOf(portrait(page));
+            expect(Math.abs(widthOf(frame) - at1440), `the portrait's width at ${width}`).toBeLessThanOrEqual(1);
+            const nav = await boxOf(primary(page));
+            expect(Math.abs(frame.top - nav.bottom - (height - frame.bottom)), `the room above and below it at ${height}`).toBeLessThanOrEqual(2);
+        }
+    });
+
     // The desktop project's pixel ratio is 1, so 41vw of 1280 is about 525 px, and the 800 px rung covers it.
     test('ask for the 800 px portrait rung or smaller at 1280 by 800', async ({ page }) => {
         expect(await page.evaluate(() => window.devicePixelRatio)).toBe(1);

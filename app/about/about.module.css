@@ -51,7 +51,17 @@
     display: grid;
     grid-template-columns: 41% minmax(0, 1fr);
     gap: 0;
-    padding: 6rem 6% 4rem;
+    /* 6% of the 90rem the layout stops at. Left to grow with the window, the padding shrank the portrait on wider screens. */
+    padding: 6rem min(6%, 5.4rem) 4rem;
+  }
+}
+
+/* On a tall screen the portrait and the statement sit in the middle of the room under the nav, not at its top. */
+@media (min-width: 64rem) and (min-height: 60rem) {
+  .layout {
+    align-content: center;
+    min-height: calc(100svh - var(--site-nav-height, 0px));
+    padding-block: 4rem;
   }
 }
 
