@@ -4,6 +4,7 @@ import { coverTravelName } from '@/components/coverTravel';
 import IntentPrefetchLink from '@/components/IntentPrefetchLink';
 import type { PublishedSeriesPage, SeriesFacts } from '@/lib/catalog/projections/series';
 import { workEntryId } from '@/components/work/titleId';
+import SeriesEndLinks from './SeriesEndLinks';
 import SeriesPhoto from './SeriesPhoto';
 import SeriesReturn from './SeriesReturn';
 import SeriesSequence from './SeriesSequence';
@@ -79,8 +80,8 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
  * statement, the cover as the one decisive photograph, the derived facts set
  * apart under it, then the authored sequence, cut into its chapters without
  * reordering. An All work link sits above the title and another at the end,
- * so the way back is there at both ends of a long sequence, and before the
- * end one a link to the next series in the owner's order, by its title
+ * with Work's own end links (SeriesEndLinks), so the way on is there at both ends of a long sequence, and before the
+ * end ones a link to the next series in the owner's order, by its title
  * alone; after the last series there's none. The sequence is
  * SeriesSequence, which shows the server's page and loads the rest on Show
  * more and, after a deep entry (`?photo=`, B5), Show earlier (#6); every
@@ -188,11 +189,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                             </IntentPrefetchLink>
                         </p>
                     )}
-                    <p>
-                        <Link href={workHref} className={styles.allWork}>
-                            {ALL_WORK}
-                        </Link>
-                    </p>
+                    <SeriesEndLinks workHref={workHref} allWork={ALL_WORK} />
                 </div>
             </article>
         </main>
