@@ -16,6 +16,7 @@ import { quietRouteAnnouncer } from './routeAnnouncer';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type ViewerPeek, type ViewerShellContext } from './viewerContext';
 import { PAN_STEP, isViewerPath, panForKey, stepForKey, type ViewerStep } from './viewerKeys';
 import { useDoubleTap } from './useDoubleTap';
+import { useMousePan } from './useMousePan';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
 import { whenIdle } from './whenIdle';
 import { UNAVAILABLE_ANNOUNCEMENT, accentValue, boundaryText, moveText, offlineText } from './viewerLabels';
@@ -757,6 +758,8 @@ export default function ViewerShell({ mode, children }: { mode: ViewerMode; chil
         doubleTapRef.current = hasImage ? toggleZoom : () => undefined;
     }, [hasImage, toggleZoom]);
     useDoubleTap(rootRef, { toggleRef: doubleTapRef, photoId: chrome?.photoId ?? null });
+    // A mouse's double-click is the same Zoom, and it drags the zoomed photograph.
+    useMousePan(rootRef, doubleTapRef);
 
     const actions = useMemo<ViewerChromeActions>(() => ({ step: (direction) => step(direction), close }), [step, close]);
     const busy = pending !== null;

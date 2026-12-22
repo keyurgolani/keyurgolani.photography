@@ -423,6 +423,57 @@ describe('arrow keys while zoomed, with focus outside the photograph', () => {
     });
 });
 
+describe('a mouse on the photograph: double-click zooms, a drag moves the zoomed one', () => {
+    const picture = () => screen.getByRole('img');
+    const mouse = (type: string, x: number, y: number, init: PointerEventInit = {}) =>
+        act(() => {
+            picture().dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY: y, pointerType: 'mouse', button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true, ...init }));
+        });
+
+    it('toggles Zoom on a mouse double-click, never on one a browser makes from two taps', () => {
+        renderShell('page', 2, { withImage: true });
+        mouse('pointerdown', 200, 300, { pointerType: 'touch' });
+        act(() => void fireEvent.doubleClick(picture()));
+        expect(stage()).not.toHaveAttribute('data-zoomed');
+        mouse('pointerdown', 200, 300);
+        act(() => void fireEvent.doubleClick(picture()));
+        expect(stage()).toHaveAttribute('data-zoomed', 'true');
+        act(() => void fireEvent.doubleClick(picture()));
+        expect(stage()).not.toHaveAttribute('data-zoomed');
+    });
+
+    it('moves the zoomed photograph with the drag, past a 4 px slop, and stops at the lift', () => {
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        Object.assign(stage(), { scrollLeft: 300, scrollTop: 200 });
+        mouse('pointerdown', 500, 400);
+        mouse('pointermove', 498, 399);
+        expect(stage().scrollLeft).toBe(300);
+        mouse('pointermove', 400, 350);
+        expect([stage().scrollLeft, stage().scrollTop]).toEqual([400, 250]);
+        expect(setPointerCapture).toHaveBeenCalledOnce();
+        mouse('pointerup', 400, 350);
+        mouse('pointermove', 300, 300);
+        expect([stage().scrollLeft, stage().scrollTop]).toEqual([400, 250]);
+        expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it('leaves touch, the other buttons and an unzoomed photograph alone', () => {
+        renderShell('page', 2, { withImage: true });
+        mouse('pointerdown', 500, 400);
+        mouse('pointermove', 300, 400);
+        mouse('pointerup', 300, 400);
+        expect(stage().scrollLeft).toBe(0);
+        fireEvent.click(zoom());
+        for (const init of [{ pointerType: 'touch' }, { button: 2, buttons: 2 }]) {
+            mouse('pointerdown', 500, 400, init);
+            mouse('pointermove', 300, 400, init);
+            mouse('pointerup', 300, 400, init);
+        }
+        expect(stage().scrollLeft).toBe(0);
+    });
+});
+
 describe('Escape while zoomed (#178)', () => {
     it('in the modal, only resets the zoom, and focus moves from the zoomed region to Zoom; the next Escape closes', () => {
         renderShell('modal', 2, { withImage: true });

@@ -539,6 +539,16 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
+  /* A mouse drags the zoomed photograph (useMousePan), and the open hand says so. */
+  .viewport[data-zoomed] .frame {
+    cursor: grab;
+    user-select: none;
+  }
+
+  .viewport[data-zoomed] .frame:active {
+    cursor: grabbing;
+  }
+
   .control:not([aria-disabled='true']):hover,
   .step:not([aria-disabled='true']):hover {
     border-color: var(--cc-ink);
