@@ -53,6 +53,9 @@ const contrast = (a: number[], b: number[]) => {
 /** The near-black ground inside the portrait's frame, under the caption band (about.module.css's --about-frame-ground). */
 const FRAME_GROUND = rgba('#101311');
 
+/** The name panel's lit paper, where the portrait would be, for a theme with no --lts-plate (about.module.css's .fallback). */
+const PANEL = '#ecdfbf';
+
 describe('About in each theme', () => {
   it('sets nothing for Dark, which is today\'s About', () => {
     expect(ABOUT_THEMES_CSS).not.toMatch(/data-theme=dark|:not\(/);
@@ -73,6 +76,13 @@ describe('About in each theme', () => {
     // The body's ground under the page is the theme's own ground, which is the paper.
     expect(t['--gah-about-ground']).toBe('var(--gah-ground)');
     expect(rgba(siteGround(theme)!)).toEqual(paper);
+  });
+
+  it.each(['light', 'bright', 'black'])('%s keeps the name and alias at 4.5:1 on the panel that stands in for a missing portrait', (theme) => {
+    const t = themeTokens(theme);
+    const panel = rgba(t['--lts-plate'] ?? PANEL);
+    expect(contrast(over(t['--lts-ink'], panel), panel), 'name').toBeGreaterThanOrEqual(4.5);
+    expect(contrast(over(t['--lts-ink-soft'], panel), panel), 'alias').toBeGreaterThanOrEqual(4.5);
   });
 
   it('puts Black on the screen\'s black: no paper, no ribs, no mat, no shadow, and the caption on the black', () => {
