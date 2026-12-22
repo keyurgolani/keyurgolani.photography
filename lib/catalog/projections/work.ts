@@ -28,6 +28,8 @@ export interface WorkCover {
     variants: Ladder;
     /** The series cover's focal point, else the photo's, else the center. 0 to 1. */
     focalPoint: FocalPoint;
+    /** Set when neither has one, so `focalPoint` is only the center it falls back to. */
+    unfocused?: true;
     /** The photo's authored crop, `cover` by default. */
     crop: Crop;
 }
@@ -79,10 +81,12 @@ function coverOf(series: SeriesRecord, members: readonly Photo[]): WorkCover | n
     const photo = typeof photoId === 'string' ? members.find((member) => member.id === photoId) : undefined;
     const image = photo ? imageOf(photo, false) : null;
     if (!photo || image === null) return null;
+    const authored = focal(series.cover.focalPoint) ?? focal(photo.focalPoint);
     return {
         photoId: photo.id,
         ...image,
-        focalPoint: { ...(focal(series.cover.focalPoint) ?? focal(photo.focalPoint) ?? CENTER) },
+        focalPoint: { ...(authored ?? CENTER) },
+        ...(authored ? {} : { unfocused: true as const }),
         crop: photo.crop === 'contain' ? 'contain' : 'cover',
     };
 }

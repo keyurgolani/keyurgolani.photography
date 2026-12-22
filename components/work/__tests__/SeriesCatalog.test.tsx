@@ -264,9 +264,11 @@ describe('WorkCoverImage', () => {
     it('keeps the top of an upright cover with no focal point of its own, and leaves every other crop to its focal point', () => {
         const keeps = (overrides: Partial<WorkCover>) => render(<WorkCoverImage cover={cover(4, overrides)} />).container.firstElementChild?.getAttribute('data-keep');
         const centre = { x: 0.5, y: 0.5 };
-        expect(keeps({ width: 1440, height: 1800, focalPoint: centre })).toBe('top');
+        expect(keeps({ width: 1440, height: 1800, focalPoint: centre, unfocused: true })).toBe('top');
+        // Centred on purpose.
+        expect(keeps({ width: 1440, height: 1800, focalPoint: centre })).toBeNull();
         expect(keeps({ width: 1440, height: 1800, focalPoint: { x: 0.5, y: 0.3 } })).toBeNull();
-        expect(keeps({ width: 2400, height: 1600, focalPoint: centre })).toBeNull();
+        expect(keeps({ width: 2400, height: 1600, focalPoint: centre, unfocused: true })).toBeNull();
     });
 
     it('marks a contain crop for the stylesheet', () => {

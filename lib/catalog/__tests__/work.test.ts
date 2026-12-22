@@ -229,7 +229,8 @@ describe('serialization', () => {
         for (const summary of work.series) {
             expect(Object.keys(summary).sort()).toEqual(['cover', 'derived', 'href', 'id', 'shortStatement', 'slug', 'title']);
             expect(Object.keys(summary.derived)).toEqual(['photoCount']);
-            expect(Object.keys(summary.cover ?? {}).sort()).toEqual(['crop', 'focalPoint', 'height', 'photoId', 'variants', 'width']);
+            // `unfocused` only on a cover with no focal point of its own.
+            expect(Object.keys(summary.cover ?? {}).filter((key) => key !== 'unfocused').sort()).toEqual(['crop', 'focalPoint', 'height', 'photoId', 'variants', 'width']);
             for (const width of VARIANT_WIDTHS) {
                 for (const format of VARIANT_FORMATS) expect(Object.keys(summary.cover?.variants[width][format] ?? {}).sort()).toEqual(['url', 'width']);
             }
