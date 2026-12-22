@@ -30,8 +30,8 @@ async function expectConfined(page: Page) {
     expect({ body, nav }).toEqual({ body: { paper: '', ground: '' }, nav: { paper: '', ground: '' } });
 }
 
-/** About's paper: Dark's is today's approved paper (the project's dark device paints System as Dark); Light's is its own (R2-P1-2). */
-async function expectAboutSurface(page: Page, paper = '#f4ecd7') {
+/** About's paper: Dark's is the shell's own ground (the project's dark device paints System as Dark); Light's is its own (R2-P1-2). */
+async function expectAboutSurface(page: Page, paper = '#080a09') {
     await expect(page.locator('[data-surface]')).toHaveCount(2);
     await expect(page.locator('main[data-surface="about"]')).toHaveCount(1);
     await expect(page.locator('nav[aria-label="Primary"][data-surface="about"]')).toHaveCount(1);

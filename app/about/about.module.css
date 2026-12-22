@@ -4,9 +4,9 @@
    reference. The --lts-* tokens live under [data-surface='about'] in
    styles/surfaces/light-takes-shape.css, which main and the Primary nav carry
    here, so nothing below reaches another route, even after a client-side move.
-   Each theme paints its own paper, ink, and frame through those tokens: Dark
-   is the paper in light-takes-shape.css, and Light, Bright, and Black set
-   theirs in aboutThemes.ts. Nothing below names a theme. */
+   Each theme paints its own paper, ink, and frame through those tokens, in
+   aboutThemes.ts, over the paper in light-takes-shape.css. Nothing below
+   names a theme. */
 
 /* The body under About is paper too, so overscroll and the strip below a short
    page don't flash the theme's ground, and it doesn't fade in from it. The
