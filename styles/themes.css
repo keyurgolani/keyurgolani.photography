@@ -265,3 +265,9 @@ html:not([data-theme='dark']) [data-now='dark'] {
 [data-surface='about'] .theme-menu-button {
   color: var(--lts-ink-soft);
 }
+
+/* Dark's About is cream paper, where the swatch's light half and its white ring both vanish: the ring takes the
+   paper's ink, so it stays a whole circle. :where, so any state of the button still outranks it. */
+:where(html[data-theme='dark'] [data-surface='about']) .theme-menu-swatch {
+  box-shadow: 0 0 0 1px var(--lts-ink-soft);
+}
