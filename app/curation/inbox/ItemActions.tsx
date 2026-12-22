@@ -806,7 +806,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                 {fields ? <SuggestionFields key={detail.version} detail={detail} series={series} seriesProblem={seriesProblem} answer={state} /> : null}
                 {note}
                 {anyButton ? (
-                    <div className={styles.actions}>
+                    <div className={`${styles.actions} ${styles.reviewActions}`}>
                         {/* An action the inbox can't take yet stays visible with its reason, before the live ones and quieter than them. */}
                         {unavailable ? (
                             <button type="button" className={`${styles.button} ${styles.unavailable}`} disabled aria-describedby={confirmReason !== null ? 'confirm-unavailable' : 'primary-unavailable'}>

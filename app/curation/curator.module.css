@@ -689,6 +689,30 @@ p.fieldError {
   margin-top: 1rem;
 }
 
+/* The item's own actions stay at the bottom edge while its form scrolls, at rest once the form ends, as Publish's do
+   (publish.module.css .actions): Approve is pressed on every item, and a laptop's window cut it off. They span the
+   panel, on its ground, with a rule above. z-index 1 is the curator layer (the sticky back link). A window too short to
+   spare the room, as at high zoom, keeps them in the flow. */
+@media (min-height: 30rem) {
+  .reviewActions {
+    /* .fields' own side padding: its 4% is of the panel, which is this of the form inside it. */
+    --gutter: clamp(1rem, 4.3478%, 2.5rem);
+    position: sticky;
+    /* The panel's bottom padding, which a sticky edge stops short of. */
+    bottom: -2.5rem;
+    z-index: 1;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 0.75rem var(--gutter) max(0.75rem, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--curator-rule);
+    background: var(--curator-page, var(--gah-surface));
+  }
+
+  /* A focused field scrolls clear of the bar, even where its buttons take two rows. A phone's page keeps more than its height already (app/globals.css). */
+  .detail > .fields:has(.reviewActions) {
+    scroll-padding-bottom: 8.5rem;
+  }
+}
+
 .button {
   display: inline-flex;
   min-height: 44px;
@@ -1182,6 +1206,21 @@ main.state {
 
   .actions .button {
     flex: 1 1 auto;
+  }
+
+  /* One row at the window's bottom edge: no icon, so each name keeps to one line on most phones. */
+  .reviewActions {
+    --gutter: 1.125rem;
+    bottom: 0;
+    flex-wrap: nowrap;
+  }
+
+  .reviewActions .button {
+    padding-inline: 0.5rem;
+  }
+
+  .reviewActions .button svg {
+    display: none;
   }
 }
 
