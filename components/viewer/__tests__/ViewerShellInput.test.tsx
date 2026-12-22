@@ -393,10 +393,10 @@ describe('arrow keys while zoomed, with focus outside the photograph', () => {
         renderShell('page', 2, { withImage: true, technical: true });
         zoom().focus();
         fireEvent.click(zoom());
-        // fireEvent returns false when the key was taken.
+        // Zoom opened on the middle, 360 of the 720. fireEvent returns false when the key was taken.
         expect(fireEvent.keyDown(zoom(), { key: 'ArrowRight' })).toBe(false);
         expect(fireEvent.keyDown(zoom(), { key: 'ArrowRight' })).toBe(false);
-        expect(scrollTo.mock.calls.map(([to]) => [to.left, to.top])).toEqual([[120, 0], [240, 0]]);
+        expect(scrollTo.mock.calls.map(([to]) => [to.left, to.top])).toEqual([[480, 0], [600, 0]]);
         expect(document.activeElement).toBe(zoom());
         expect(router.replace).not.toHaveBeenCalled();
         // Nothing to move down to: the key is the page's.
@@ -419,7 +419,7 @@ describe('arrow keys while zoomed, with focus outside the photograph', () => {
         renderShell('page', 2, { withImage: true });
         fireEvent.click(zoom());
         fireEvent.keyDown(document.body, { key: 'ArrowRight' });
-        expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 120, top: 0, behavior: 'auto' });
+        expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 480, top: 0, behavior: 'auto' });
     });
 });
 
