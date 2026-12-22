@@ -35,7 +35,8 @@
 .list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(2.5rem, 6vw, 4rem) clamp(1rem, 2.5vw, 2rem);
+  --work-gap: clamp(1rem, 2.5vw, 2rem);
+  gap: clamp(2.5rem, 6vw, 4rem) var(--work-gap);
   align-items: start;
   margin: 0;
   padding: 0;
@@ -287,12 +288,13 @@
 }
 
 /* Above 768 px the entries pair up, wide and narrow, alternating by row, so
-   they read as separate bodies of work rather than a uniform grid. */
+   they read as separate bodies of work rather than a uniform grid. Both covers in a row are one height, so they end on
+   one line and the titles start on one. */
 @media (min-width: 768px) {
   /* The column gap reserves both neighbours' surrounds, so two frames never read as one double line. */
   .list {
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: calc(clamp(1rem, 2.5vw, 2rem) + 2 * var(--gah-room-md, 0px));
+    --work-gap: calc(clamp(1rem, 2.5vw, 2rem) + 2 * var(--gah-room-md, 0px));
   }
 
   .item {
@@ -306,12 +308,29 @@
 
   .item:nth-child(4n + 1) .frame,
   .item:nth-child(4n) .frame {
-    aspect-ratio: 3 / 2;
+    aspect-ratio: 4 / 3;
   }
 
+  .item:nth-child(4n + 2),
+  .item:nth-child(4n + 3) {
+    container-type: inline-size;
+  }
+
+  /* The wide cover's height, from the narrow column's width. With c a grid column and g the gap, wide is 7c + 6g across
+     and narrow 5c + 4g, so three quarters of the wide is 1.05 of the narrow plus 0.3g. A browser without cqi keeps the
+     shape, which comes close. */
   .item:nth-child(4n + 2) .frame,
   .item:nth-child(4n + 3) .frame {
-    aspect-ratio: 4 / 5;
+    aspect-ratio: 12 / 13;
+    width: 100%;
+    height: calc(105cqi + 0.3 * var(--work-gap));
+  }
+
+  /* An upright cover with no focal point of its own loses its foot to the row's height, not its head, and grows from its
+     top edge. */
+  .frame[data-cover='cover'][data-keep='top'] .cover {
+    object-position: 50% 0;
+    transform-origin: 50% 0;
   }
 }
 
@@ -340,7 +359,7 @@
 
 @media (min-width: 768px) {
   :global(html[data-theme='black']) .list {
-    column-gap: 2px;
+    --work-gap: 2px;
   }
 }
 

@@ -41,8 +41,10 @@ export default function WorkCoverImage({ cover, loading = 'lazy', span = 'wide' 
     }
 
     const focal = { '--focal-x': `${cover.focalPoint.x * 100}%`, '--focal-y': `${cover.focalPoint.y * 100}%` } as CSSProperties;
+    // Upright, and centred, which is what a cover with no focal point of its own gets: the stylesheet keeps its top.
+    const keepTop = isTallCover(cover) && cover.focalPoint.x === 0.5 && cover.focalPoint.y === 0.5;
     return (
-        <div className={styles.frame} style={focal} data-cover={cover.crop} data-shape={isTallCover(cover) ? 'tall' : undefined}>
+        <div className={styles.frame} style={focal} data-cover={cover.crop} data-shape={isTallCover(cover) ? 'tall' : undefined} data-keep={keepTop ? 'top' : undefined}>
             <ResponsivePhoto
                 asset={cover}
                 alt=""

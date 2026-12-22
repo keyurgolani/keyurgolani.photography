@@ -21,9 +21,9 @@ const phoneBox = (ratio: number): PhotoBox[] => [
     { vw: 100, lessRem: 2, ratio, scale: ONE_RUNG_DOWN },
 ];
 /**
- * Above 768 px wide entries span 7 of the grid's 12 columns at 3:2, and
- * narrow ones 5 at 4:5 (SeriesCatalog.module.css): 7/12 or 5/12 of the
- * column, less 5/12 or 7/12 of a column gap. The gap is clamp(1rem, 2.5vw,
+ * Above 768 px wide entries span 7 of the grid's 12 columns at 4:3, and
+ * narrow ones 5 at the same height (SeriesCatalog.module.css), which is 0.91
+ * to 0.95 of a square by the gap, the least here: 7/12 or 5/12 of the column, less 5/12 or 7/12 of a column gap. The gap is clamp(1rem, 2.5vw,
  * 2rem), plus two 12 px surrounds in Light and Bright, so at most 2.5vw and
  * 1.5rem there. Below 768 px every entry is the column wide, at 4:3, or 4:5
  * for a tall cover. Black's
@@ -32,8 +32,8 @@ const phoneBox = (ratio: number): PhotoBox[] => [
  */
 const GAP = { vw: 2.5, rem: 1.5 };
 const BOXES: Record<CoverSpan, PhotoBox> = {
-    wide: { media: '(min-width: 768px)', vw: (7 / 12) * COLUMN_VW - (5 / 12) * GAP.vw, lessRem: (5 / 12) * GAP.rem, ratio: 3 / 2 },
-    narrow: { media: '(min-width: 768px)', vw: (5 / 12) * COLUMN_VW - (7 / 12) * GAP.vw, lessRem: (7 / 12) * GAP.rem, ratio: 4 / 5 },
+    wide: { media: '(min-width: 768px)', vw: (7 / 12) * COLUMN_VW - (5 / 12) * GAP.vw, lessRem: (5 / 12) * GAP.rem, ratio: 4 / 3 },
+    narrow: { media: '(min-width: 768px)', vw: (5 / 12) * COLUMN_VW - (7 / 12) * GAP.vw, lessRem: (7 / 12) * GAP.rem, ratio: 0.91 },
 };
 
 /** Whether a cover is upright enough that a phone's 4:3 frame would cut a standing or seated person's head off. */
