@@ -122,6 +122,15 @@ nav.nav[data-glass] {
   backdrop-filter: var(--glass-filter);
 }
 
+/* This rule outranks the material's own (styles/glass.css), so it goes solid here too. */
+@media (forced-colors: active) {
+  nav.nav[data-glass] {
+    background: Canvas;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 .nav[data-glass] .item:not([aria-current]) {
   color: var(--gah-ink-soft);
 }
