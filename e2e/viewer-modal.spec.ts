@@ -130,11 +130,15 @@ test.describe('a directly loaded Viewer is a page', () => {
         await page.keyboard.press('ArrowLeft');
         await expect(page).toHaveURL(`${origin()}${href(P[0])}`);
         expect(await focusIsMarked(page)).toBe(true);
-        // Zoomed, the arrows belong to the photograph's scroll region.
+        // Zoomed, the arrows move the photograph under the stage, with focus still on Zoom. In a window small enough that
+        // the fixture's 900 px photograph has more to show.
+        if (page.viewportSize()!.width > 800) await page.setViewportSize({ width: 800, height: 600 });
         await page.keyboard.press('Enter');
         await expect(zoom).toHaveAttribute('aria-pressed', 'true');
         await page.keyboard.press('ArrowRight');
         await page.keyboard.press('ArrowRight');
+        await expect.poll(() => page.locator('[data-zoomed]').evaluate((stage) => stage.scrollLeft)).toBeGreaterThan(0);
+        expect(await focusIsMarked(page)).toBe(true);
         await expect(page).toHaveURL(`${origin()}${href(P[0])}`);
         await expect(zoom).toHaveAttribute('aria-pressed', 'true');
         // Next resets zoom and moves in one press.

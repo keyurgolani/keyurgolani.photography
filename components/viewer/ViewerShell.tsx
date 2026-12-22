@@ -14,7 +14,7 @@ import { StageMotion } from './stageMotion';
 import ViewerChrome, { type ViewerChromeActions } from './ViewerChrome';
 import { quietRouteAnnouncer } from './routeAnnouncer';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type ViewerPeek, type ViewerShellContext } from './viewerContext';
-import { isViewerPath, stepForKey, type ViewerStep } from './viewerKeys';
+import { PAN_STEP, isViewerPath, panForKey, stepForKey, type ViewerStep } from './viewerKeys';
 import { useDoubleTap } from './useDoubleTap';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
 import { whenIdle } from './whenIdle';
@@ -67,6 +67,8 @@ async function revisedOf(response: Response): Promise<Revised> {
 export const REVISION_CHECK_MS = 30_000;
 /** A move's announcement waits this long after its photograph arrives, so rapid presses give one message (#178). */
 export const ANNOUNCE_SETTLE_MS = 250;
+/** About how long the browser glides the zoomed photograph after an arrow press: a press inside it goes on from where that one was heading. */
+const PAN_SETTLE_MS = 400;
 
 /** Whether the browser says it's offline at the press. Unknown counts as online. */
 function offlineNow(): boolean {
@@ -678,6 +680,32 @@ export default function ViewerShell({ mode, children }: { mode: ViewerMode; chil
         window.history.replaceState(window.history.state, '', `${canonical.pathname}${window.location.search}${window.location.hash}`);
     }, [chrome, unavailable, photoHref]);
 
+    /** Where the last arrow press is taking the zoomed photograph, so quick presses add up while it still glides there. */
+    const panning = useRef<{ left: number; top: number; until: number } | null>(null);
+    /**
+     * An arrow while zoomed moves the photograph (panForKey), wherever focus is but on the photograph itself, which
+     * scrolls natively, and in the reading area, where Up and Down are the page's. True once it has moved it: at an
+     * edge the key is left alone, so Up and Down go on to the page, as they do from the photograph.
+     */
+    const panZoomed = useCallback(
+        (event: KeyboardEvent): boolean => {
+            const pan = panForKey(event);
+            const stage = rootRef.current?.querySelector<HTMLElement>(`${STAGE_SELECTOR}[data-zoomed]`);
+            if (pan === null || !stage) return false;
+            const active = document.activeElement;
+            if (active !== null && (stage.contains(active) || active.closest('[data-viewer-reading]') !== null)) return false;
+            const from = panning.current !== null && event.timeStamp < panning.current.until ? panning.current : { left: stage.scrollLeft, top: stage.scrollTop };
+            const within = (value: number, range: number) => Math.min(Math.max(value, 0), Math.max(range, 0));
+            const left = within(from.left + pan.x * PAN_STEP, stage.scrollWidth - stage.clientWidth);
+            const top = within(from.top + pan.y * PAN_STEP, stage.scrollHeight - stage.clientHeight);
+            if (left === from.left && top === from.top) return false;
+            panning.current = { left, top, until: event.timeStamp + PAN_SETTLE_MS };
+            stage.scrollTo({ left, top, behavior: reduced ? 'auto' : 'smooth' });
+            return true;
+        },
+        [reduced],
+    );
+
     // Keys come from the document in both modes, so they still work when focus falls to the body under the open
     // modal (Tab past the end, or a tap on the photograph in WebKit). In the modal, a key aimed anywhere but the
     // body or the dialog is someone else's; the inert page behind it can't hold focus anyway.
@@ -704,14 +732,18 @@ export default function ViewerShell({ mode, children }: { mode: ViewerMode; chil
                 unzoom();
                 return;
             }
-            const direction = stepForKey(event, zoomedRef.current);
+            if (zoomedRef.current) {
+                if (panZoomed(event)) event.preventDefault();
+                return;
+            }
+            const direction = stepForKey(event, false);
             if (direction === null) return;
             event.preventDefault();
             stepRef.current(direction);
         };
         document.addEventListener('keydown', onKey);
         return () => document.removeEventListener('keydown', onKey);
-    }, [mode, unzoom]);
+    }, [mode, unzoom, panZoomed]);
 
     // A double-tap on the photograph is Zoom, and does nothing where Zoom does nothing (no usable set), so it can't leave
     // the shell zoomed with nothing on screen to show it, which would stop the swipe.

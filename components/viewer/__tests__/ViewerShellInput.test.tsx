@@ -375,6 +375,54 @@ describe('Zoom opens on the middle of the photograph', () => {
     });
 });
 
+describe('arrow keys while zoomed, with focus outside the photograph', () => {
+    const scrollTo = vi.fn();
+    beforeEach(() => {
+        scrollTo.mockClear();
+        Object.assign(Element.prototype, { scrollTo });
+        // jsdom lays nothing out, so the region's sizes are set here: 720 px to pan across, 0 down.
+        for (const [name, size] of [['scrollWidth', 1920], ['clientWidth', 1200], ['scrollHeight', 680], ['clientHeight', 680]] as const) {
+            vi.spyOn(HTMLElement.prototype, name, 'get').mockReturnValue(size);
+        }
+    });
+    afterEach(() => {
+        delete (Element.prototype as Partial<Element>).scrollTo;
+    });
+
+    it('move the photograph, quick presses adding up, never the Viewer, and focus stays on Zoom', () => {
+        renderShell('page', 2, { withImage: true, technical: true });
+        zoom().focus();
+        fireEvent.click(zoom());
+        // fireEvent returns false when the key was taken.
+        expect(fireEvent.keyDown(zoom(), { key: 'ArrowRight' })).toBe(false);
+        expect(fireEvent.keyDown(zoom(), { key: 'ArrowRight' })).toBe(false);
+        expect(scrollTo.mock.calls.map(([to]) => [to.left, to.top])).toEqual([[120, 0], [240, 0]]);
+        expect(document.activeElement).toBe(zoom());
+        expect(router.replace).not.toHaveBeenCalled();
+        // Nothing to move down to: the key is the page's.
+        expect(fireEvent.keyDown(zoom(), { key: 'ArrowDown' })).toBe(true);
+        expect(scrollTo).toHaveBeenCalledTimes(2);
+    });
+
+    it('are left to the photograph once it has focus, and to the page from the reading area', () => {
+        renderShell('page', 2, { withImage: true, technical: true });
+        fireEvent.click(zoom());
+        for (const place of [stage(), screen.getByRole('button', { name: /technical details$/ })]) {
+            place.focus();
+            expect(fireEvent.keyDown(place, { key: 'ArrowRight' })).toBe(true);
+        }
+        expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('jump under reduced motion', () => {
+        setPrefersReducedMotion(true);
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+        expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 120, top: 0, behavior: 'auto' });
+    });
+});
+
 describe('Escape while zoomed (#178)', () => {
     it('in the modal, only resets the zoom, and focus moves from the zoomed region to Zoom; the next Escape closes', () => {
         renderShell('modal', 2, { withImage: true });
