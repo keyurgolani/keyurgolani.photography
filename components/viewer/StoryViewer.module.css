@@ -334,6 +334,15 @@
   touch-action: manipulation;
 }
 
+/* On a wide screen the zoomed stage keeps the fitted one's height, padding included, so Zoom never moves Previous, Next
+   or the words under the photograph. A phone's keeps its own (below). */
+@media (min-width: 48rem) {
+  .viewport[data-zoomed] {
+    height: calc(var(--viewer-stage-height) + 2 * var(--viewer-stage-pad));
+    max-height: none;
+  }
+}
+
 /* The fitted box, from the record's shape (--ratio, set inline) before a byte
    arrives: the stage's width, at most 80vw on a wide screen (fitSizes() in
    viewerSizes.ts), and no taller than the first screen leaves. The image fills it, so a slow or

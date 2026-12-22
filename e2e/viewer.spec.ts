@@ -451,6 +451,26 @@ test('Zoom opens on the middle of the photograph', async ({ page }) => {
     expect(Math.abs(off.down), 'centered down').toBeLessThanOrEqual(12);
 });
 
+test('on a wide screen, Zoom keeps the stage, Previous and Next, and the reading area where they are', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The wide layout.');
+    for (const size of [
+        { width: 1440, height: 900 },
+        { width: 844, height: 390 },
+    ]) {
+        await page.setViewportSize(size);
+        await openViewer(page, P[0]);
+        const places = async () => ({
+            stage: await page.locator('[data-viewer-stage]').boundingBox(),
+            next: await next(page).boundingBox(),
+            reading: await page.locator('[data-viewer-reading]').boundingBox(),
+        });
+        const before = await places();
+        await zoom(page).click();
+        await expect(page.locator('[data-zoomed]')).toHaveCount(1);
+        expect(await places(), `${size.width} by ${size.height}`).toEqual(before);
+    }
+});
+
 test('on a phone, the stage takes the screen less a fixed reading allowance, with the photograph centered in it, and the reading area runs on to the foot of the page', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile', 'The narrow layout.');
     await page.setViewportSize({ width: 390, height: 844 });
