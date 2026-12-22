@@ -129,21 +129,21 @@ const was18 = { revisionId: REV(2), number: 18, hash: '22222222' };
 
 describe('facts by state', () => {
     it('counts in the owner’s words, with the singular forms, and leaves the blocking sentence out at none', () => {
-        expect(countLine({ authored: [row()], derived: [], health: [row()] }, 1)).toBe('1 change for visitors: 1 authored, 0 derived. 1 blocks publishing.');
-        expect(countLine({ authored: [row(), row()], derived: [row()], health: [] }, 0)).toBe('3 changes for visitors: 2 authored, 1 derived.');
-        expect(countLine(empty, 0, true)).toBe('0 changes went live: 0 authored, 0 derived.');
+        expect(countLine({ authored: [row()], derived: [], health: [row()] }, 1)).toBe('1 change for visitors: 1 you made, 0 automatic. 1 blocks publishing.');
+        expect(countLine({ authored: [row(), row()], derived: [row()], health: [] }, 0)).toBe('3 changes for visitors: 2 you made, 1 automatic.');
+        expect(countLine(empty, 0, true)).toBe('0 changes went live: 0 you made, 0 automatic.');
     });
 
     it('names a pending draft as the approved mockup does', () => {
         const facts = displayFacts(view(), null, '/curation/preview/x');
         expect(facts).toMatchObject({
             mode: 'draft',
-            heading: 'Preview catalog revision 19',
-            countLine: '3 changes for visitors: 2 authored, 1 derived. 1 blocks publishing.',
+            heading: 'Review revision 19',
+            countLine: '3 changes for visitors: 2 you made, 1 automatic. 1 blocks publishing.',
             revision: { current: 'Current public revision 18', hashes: 'Draft 33333333 · Live 22222222' },
-            groups: { authored: 'Authored · requires judgment', derived: 'Derived · recalculated automatically' },
+            groups: { authored: 'Your changes', derived: 'Automatic changes' },
             compareLabels: { before: 'Published', after: 'This draft' },
-            panel: { title: 'Visitor preview', link: { label: 'Open full preview' }, marker: 'Preview · not public', rollback: 'Last-known-good revision 18 remains rollback-ready.' },
+            panel: { title: 'Visitor preview', link: { label: 'Open full preview' }, marker: 'Preview · not public', rollback: 'Revision 18 stays live until you publish, and you can go back to it afterwards.' },
             bar: { validate: 'available', publish: 'unavailable', reason: '1 change blocks publishing. Fix it, then validate.' },
         });
     });
@@ -173,13 +173,13 @@ describe('facts by state', () => {
     it('clears every badge once Validate passes, whatever the page predicted', () => {
         const facts = displayFacts(view(), { kind: 'valid', stakes: 'x' }, null);
         expect([...facts.ledger.authored, ...facts.ledger.derived].some((entry) => entry.blocks)).toBe(false);
-        expect(facts.countLine).toBe('3 changes for visitors: 2 authored, 1 derived.');
+        expect(facts.countLine).toBe('3 changes for visitors: 2 you made, 1 automatic.');
         expect(facts.bar).toMatchObject({ publish: 'available' });
         expect(facts.bar?.reason).toBeUndefined();
     });
 
     it('keeps the approved result lines word for word', () => {
-        expect(resultCopy({ kind: 'valid', stakes: 'x' }, view())).toEqual({ tone: 'done', heading: 'Catalog revision is valid', body: ['All references resolve. The previous public revision remains live.', 'x'] });
+        expect(resultCopy({ kind: 'valid', stakes: 'x' }, view())).toEqual({ tone: 'done', heading: 'Ready to publish', body: ['Every check passed. Nothing is public yet.', 'x'] });
         expect(resultCopy({ kind: 'published', live: live19, previous: was18 }, view())).toEqual({ tone: 'done', heading: 'Revision 19 is live', body: ['Visitors get it on their next page load.'] });
     });
 
@@ -227,9 +227,9 @@ describe('facts by state', () => {
     it('shows the rollback-ready line while the live revision passes, verified or never checked', () => {
         for (const rollbackReady of [{ state: 'verified' }, { state: 'live-ok' }] as const) {
             const facts = displayFacts(view({ rollbackReady }), null, null);
-            expect(facts.panel.rollback).toBe('Last-known-good revision 18 remains rollback-ready.');
+            expect(facts.panel.rollback).toBe('Revision 18 stays live until you publish, and you can go back to it afterwards.');
             expect(facts.panel.rollbackTone).toBeUndefined();
-            expect(rollbackStakes(18, rollbackReady)).toBe(' Revision 18 stays rollback-ready.');
+            expect(rollbackStakes(18, rollbackReady)).toBe(' You can go back to revision 18 afterwards.');
         }
     });
 
@@ -247,7 +247,7 @@ describe('facts by state', () => {
             expect(rollbackWarning(18, reason)).toBe(warning);
             expect(rollbackStakes(18, { state: 'failed', reason })).toBe(` ${warning}`);
         }
-        expect(displayFacts(view({ rollbackReady: { state: 'failed', reason: 'last-verify' } }), null, null).panel.rollback).not.toContain('remains rollback-ready');
+        expect(displayFacts(view({ rollbackReady: { state: 'failed', reason: 'last-verify' } }), null, null).panel.rollback).not.toContain('stays live until you publish');
     });
 
     it("drops the line and the stakes clause when it can't tell, and keeps the restore line once nothing is pending", () => {

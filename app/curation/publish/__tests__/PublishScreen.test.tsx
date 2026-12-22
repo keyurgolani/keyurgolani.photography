@@ -36,7 +36,7 @@ describe('PublishScreen', () => {
     it('renders the draft with one empty live region, the bar in a form, and the frame out of the Tab order', async () => {
         const { default: PublishScreen } = await import('../PublishScreen');
         const { container } = render(<PublishScreen view={view} previewHref="/curation/preview/x" openFix={null} action={action} />);
-        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Preview catalog revision 3');
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Review revision 3');
         const regions = container.querySelectorAll('[role="status"]');
         expect(regions).toHaveLength(1);
         expect(regions[0].parentElement?.tagName).toBe('MAIN');
@@ -140,9 +140,9 @@ describe('PublishScreen', () => {
             expect(watch).toHaveBeenCalledWith({ draftId: view.draftId, active: view.active.revisionId });
             const regions = container.querySelectorAll('[role="status"]');
             expect(regions).toHaveLength(1);
-            expect(regions[0]).toHaveTextContent('Base moved. Revision 3 went live after this page loaded. Load the updated ledger.');
+            expect(regions[0]).toHaveTextContent('Base moved. Revision 3 went live after this page loaded. Load the latest changes.');
             expect(screen.getByText(/^Base moved\. Revision 3 went live after this page loaded, so this compares/)).toBeInTheDocument();
-            expect(screen.getByRole('link', { name: 'Load the updated ledger' })).toHaveAttribute('href', '/curation/publish');
+            expect(screen.getByRole('link', { name: 'Load the latest changes' })).toHaveAttribute('href', '/curation/publish');
             expect(container.querySelector('button[value="validate"]')).toBeNull();
             void fireEvent;
         } finally {
@@ -184,7 +184,7 @@ describe('the warnings on the Publish screen', () => {
         expect(within(items[2]).getByRole('link', { name: 'Edit the series: Low Tide Hours (low-tide-hours)' })).toHaveAttribute('href', '/curation/series/ser_low-tide');
         expect(within(items[0]).queryByRole('link')).toBeNull();
         // The focus lands on the answer, below the list, which says the list is there.
-        const result = screen.getByRole('region', { name: 'Catalog revision is valid' });
+        const result = screen.getByRole('region', { name: 'Ready to publish' });
         expect(within(result).getByText("3 warnings, listed above, which don't block publishing.")).toBeInTheDocument();
         // Publish stays open, with no confirm and nothing more to press.
         const publishButton = screen.getByRole('button', { name: /^Publish revision \d+$/ });

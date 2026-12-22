@@ -150,7 +150,7 @@ test('anonymous requests get the boundary, on the curator and on web, and write 
     const before = (await readActivePointer(fixture.root))?.revisionId;
     const anonymous = await request.get(`${origin()}/curation/publish`, { maxRedirects: 0 });
     expect([302, 303, 307, 404]).toContain(anonymous.status());
-    expect(await anonymous.text()).not.toContain('Change ledger');
+    expect(await anonymous.text()).not.toContain('What changes');
     expect((await request.get(`${webOrigin()}/curation/publish`)).status()).toBe(404);
 
     // The screen's own action, as a signed-in page sends it: a review write, held back from the server, then sent
@@ -185,8 +185,8 @@ test('writes nothing when the session ended while the page was open', async ({ p
 
 test('opens on the draft: the count line, the badges, one empty live region, and the panel on the new photograph', async ({ page }) => {
     await open(page);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Preview catalog revision 3');
-    await expect(page.getByText(/changes for visitors: \d+ authored, \d+ derived\. 2 block publishing\./)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Review revision 3');
+    await expect(page.getByText(/changes for visitors: \d+ you made, \d+ automatic\. 2 block publishing\./)).toBeVisible();
     await expect(page.getByText('Current public revision 2')).toBeVisible();
     await expect(page.locator('main > [role="status"]')).toHaveCount(1);
     await expect(page.locator('main > [role="status"]')).toHaveText('');
@@ -252,10 +252,10 @@ test('fixes from the rows, validates, and publishes, with the live region speaki
     await expect(page.locator('main > [role="status"]')).toHaveText('Checking revision 3.');
     await expect(bar(page)).toHaveAttribute('aria-busy', 'true');
     await expect(validate(page)).toHaveText('Validating…');
-    await expect(result(page)).toHaveText('Catalog revision is valid');
+    await expect(result(page)).toHaveText('Ready to publish');
     await expect(result(page)).toBeFocused();
     await expect(page.locator('main > [role="status"]')).toHaveText('');
-    await expect(page.getByText(/^Publishing makes these \d+ changes live on every page\. Revision 2 stays rollback-ready\.$/)).toBeVisible();
+    await expect(page.getByText(/^Publishing makes these \d+ changes live on every page\. You can go back to revision 2 afterwards\.$/)).toBeVisible();
     await expect(publishButton(page)).not.toHaveAttribute('aria-disabled', 'true');
     await publishButton(page).click();
     await expect(page.locator('main > [role="status"]')).toHaveText('Publishing revision 3. Revision 2 stays live until the switch.');
@@ -279,7 +279,7 @@ test('fixes from the rows, validates, and publishes, with the live region speaki
 test('blocks at publish when a review goes stale after Validate, and the stale row says so with its Inbox fix', async ({ page }) => {
     await fixBoth(fixture);
     await open(page);
-    await press(page, validate(page), 'Catalog revision is valid');
+    await press(page, validate(page), 'Ready to publish');
     await reopenBreakwater(fixture);
     await press(page, publishButton(page), 'Nothing was published');
     await expect(page.getByText('1 change went stale since you validated. Revision 2 stays live.')).toBeVisible();
@@ -295,12 +295,12 @@ test('blocks at publish when a review goes stale after Validate, and the stale r
 test('stops when the working catalog changed after the page loaded, and offers the one way on', async ({ page }) => {
     await fixBoth(fixture);
     await open(page);
-    await press(page, validate(page), 'Catalog revision is valid');
+    await press(page, validate(page), 'Ready to publish');
     await editBehindThePage(fixture);
     await press(page, publishButton(page), 'The working catalog changed');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Preview your draft');
-    await expect(page.getByText('Change ledger, out of date')).toBeVisible();
-    await expect(page.locator('main [data-sticky-bar]').getByRole('link', { name: 'Load the updated ledger' })).toBeVisible();
+    await expect(page.getByText('What changes, out of date')).toBeVisible();
+    await expect(page.locator('main [data-sticky-bar]').getByRole('link', { name: 'Load the latest changes' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Validate revision|Publish revision/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /mark reviewed|Mark description ready/ })).toHaveCount(0);
     await expect(page.locator('iframe')).toHaveCount(0);
@@ -309,7 +309,7 @@ test('stops when the working catalog changed after the page loaded, and offers t
 test('says who published from the command line meanwhile, with the new pointer on the page', async ({ page }) => {
     await fixBoth(fixture);
     await open(page);
-    await press(page, validate(page), 'Catalog revision is valid');
+    await press(page, validate(page), 'Ready to publish');
     await editBehindThePage(fixture);
     await publishFromCli(fixture, 'keyur');
     await press(page, publishButton(page), 'Revision 3 went live from the command line');
@@ -321,7 +321,7 @@ test('says who published from the command line meanwhile, with the new pointer o
 test('says already live when this candidate went live meanwhile', async ({ page }) => {
     await fixBoth(fixture);
     await open(page);
-    await press(page, validate(page), 'Catalog revision is valid');
+    await press(page, validate(page), 'Ready to publish');
     await publishFromCli(fixture, 'keyur');
     await press(page, publishButton(page), 'Revision 3 is already live');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Revision 3 is live');
@@ -331,7 +331,7 @@ test('says already live when this candidate went live meanwhile', async ({ page 
 test('answers busy while another process holds the catalog, and Publish stays the retry', async ({ page }) => {
     await fixBoth(fixture);
     await open(page);
-    await press(page, validate(page), 'Catalog revision is valid');
+    await press(page, validate(page), 'Ready to publish');
     const release = await holdCatalogLock(fixture);
     try {
         await press(page, publishButton(page), 'Another publish or restore is running');
@@ -347,7 +347,7 @@ test('answers busy while another process holds the catalog, and Publish stays th
 test('answers failed when the publish stops before the switch, and Publish stays the retry', async ({ page }) => {
     await fixBoth(fixture);
     await open(page);
-    await press(page, validate(page), 'Catalog revision is valid');
+    await press(page, validate(page), 'Ready to publish');
     const draftId = await bar(page).locator('input[name="draftId"]').inputValue();
     const undo = blockRevisionFile(fixture, draftId);
     try {
@@ -366,7 +366,7 @@ test('answers failed when the publish stops before the switch, and Publish stays
 test('replaces the rollback-ready line and the stakes clause with a warning once photos verify fails the live revision', async ({ page }) => {
     await fixBoth(fixture);
     await open(page);
-    const ready = page.getByText('Last-known-good revision 2 remains rollback-ready.', { exact: true });
+    const ready = page.getByText('Revision 2 stays live until you publish, and you can go back to it afterwards.', { exact: true });
     await expect(ready).toBeVisible();
 
     const revision = await readRevisionFile(fixture.root, fixture.revisions[1]);
@@ -385,8 +385,8 @@ test('replaces the rollback-ready line and the stakes clause with a warning once
     await expect(ready).toHaveCount(0);
     await expect(page.getByText("Revision 2 failed its last check, so it isn't rollback-ready. Run photos verify to see what to fix.", { exact: true })).toBeVisible();
     await expect(page.locator('main code', { hasText: 'photos verify' }).first()).toBeVisible();
-    await press(page, validate(page), 'Catalog revision is valid');
-    await expect(page.getByText(/stays rollback-ready/)).toHaveCount(0);
+    await press(page, validate(page), 'Ready to publish');
+    await expect(page.getByText(/You can go back to revision/)).toHaveCount(0);
     await expect(page.getByText(/^Publishing makes these \d+ changes live on every page\. Revision 2 failed its last check, so it isn't rollback-ready\. Run photos verify to see what to fix\.$/)).toBeVisible();
 });
 
@@ -401,7 +401,7 @@ test.describe('without JavaScript', () => {
         const context = await browser.newContext({ javaScriptEnabled: false, storageState: await signedIn.context().storageState() });
         const page = await context.newPage();
         await page.goto(`${origin()}/curation/publish`);
-        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Preview catalog revision 3');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Review revision 3');
         await expect(page.getByText(/Pier lamps moves from position 7 to 2 in Salt Roads/)).toBeVisible();
         await expect(page.locator('main > [role="status"]')).toHaveCount(1);
         // Playwright turns scripts off without telling the parser, which then keeps <noscript> as raw text, so this reads the line from it.

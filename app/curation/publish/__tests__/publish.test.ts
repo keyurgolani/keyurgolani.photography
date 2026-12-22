@@ -119,14 +119,14 @@ describe('the page read', () => {
         expect(screen.blockers.map((blocker) => blocker.rowId).sort()).toEqual(rowsOf(screen).filter((row) => row.blocks).map((row) => row.id).sort());
         expect(screen.blockers.map((blocker) => blocker.link.type).sort()).toEqual(['description', 'restamp']);
         const facts = displayFacts(screen, null, '/curation/preview/x');
-        expect(facts.countLine).toMatch(/^\d+ changes for visitors: \d+ authored, \d+ derived\. 2 block publishing\.$/);
+        expect(facts.countLine).toMatch(/^\d+ changes for visitors: \d+ you made, \d+ automatic\. 2 block publishing\.$/);
         expect(facts.bar).toMatchObject({ validate: 'available', publish: 'unavailable', reason: '2 changes block publishing. Fix them, then validate.' });
         // The frame opens on the most affected series page and scrolls its own window to the new photograph, never by a fragment.
         expect(screen.panel.draftSrc).toBe(`/curation/preview/${screen.draftId}/site/work/low-tide-hours`);
         expect(screen.panel.liveSrc).toBe('/work/low-tide-hours');
         expect(screen.panel.scrollToId).toBe(`photo-${BREAKWATER}`);
         expect(screen.panel.count).toBe('Low Tide Hours: 6 photographs, was 5');
-        expect(facts.panel.rollback).toBe('Last-known-good revision 2 remains rollback-ready.');
+        expect(facts.panel.rollback).toBe('Revision 2 stays live until you publish, and you can go back to it afterwards.');
     });
 
     it('says nothing to publish once the working catalog is the live revision, with the rollback line one back', async () => {
@@ -174,7 +174,7 @@ describe('Validate and Publish', () => {
         expect(fixed.blockers).toEqual([]);
         expect(rowAbout(fixed, 'Pier lamps moves from position 7 to 2 in Salt Roads')).toMatchObject({ review: 'reviewed', blocks: false, detail: expect.stringMatching(/^Reviewed from this screen on /) });
         const valid = await act(fixed, 'validate', restamped);
-        expect(valid.answer).toMatchObject({ kind: 'valid', stakes: expect.stringMatching(/^Publishing makes these \d+ changes live on every page\. Revision 2 stays rollback-ready\.$/) });
+        expect(valid.answer).toMatchObject({ kind: 'valid', stakes: expect.stringMatching(/^Publishing makes these \d+ changes live on every page\. You can go back to revision 2 afterwards\.$/) });
         expect(displayFacts(fixed, valid.result, null).bar).toMatchObject({ publish: 'available' });
 
         const published = await act(fixed, 'publish', valid);
@@ -183,7 +183,7 @@ describe('Validate and Publish', () => {
         // The page isn't rendered again from the new pointer, which would read as Nothing to publish in place of the answer.
         expect(revalidated.filter((entry) => entry === '/' || entry === '/curation/publish')).toEqual(['/curation/publish', '/curation/publish']);
         const live = displayFacts(fixed, published.result, null);
-        expect(live).toMatchObject({ mode: 'live', heading: 'Revision 3 is live', bar: null, groups: { authored: 'Authored', derived: 'Derived' }, compareLabels: { before: 'Before', after: 'Now live' }, panel: { title: 'Live site', marker: 'Live, revision 3', rollback: 'Revision 2 is kept. Restore it from History, below.' } });
+        expect(live).toMatchObject({ mode: 'live', heading: 'Revision 3 is live', bar: null, groups: { authored: 'Your changes', derived: 'Automatic changes' }, compareLabels: { before: 'Before', after: 'Now live' }, panel: { title: 'Live site', marker: 'Live, revision 3', rollback: 'Revision 2 is kept. Restore it from History, below.' } });
         expect(JSON.stringify({ ...live, ledger: undefined })).not.toMatch(/draft|preview/i);
     });
 
@@ -219,8 +219,8 @@ describe('Validate and Publish', () => {
         const changed = await act(screen, 'publish', valid);
         expect(changed.answer).toEqual({ kind: 'changed', body: 'It changed after this page loaded, so nothing was published. Revision 2 stays live.' });
         const facts = displayFacts(screen, changed.result, null);
-        expect(facts).toMatchObject({ mode: 'out-of-date', heading: 'Preview your draft', ledgerHeading: 'Change ledger, out of date', showFixes: false, bar: { loadUpdated: true, validate: 'hidden', publish: 'hidden' }, revision: { current: 'Current public revision 2' } });
-        expect(facts.panel).toMatchObject({ frameSrc: null, frameNote: 'Load the updated ledger to preview the new draft.' });
+        expect(facts).toMatchObject({ mode: 'out-of-date', heading: 'Preview your draft', ledgerHeading: 'What changes, out of date', showFixes: false, bar: { loadUpdated: true, validate: 'hidden', publish: 'hidden' }, revision: { current: 'Current public revision 2' } });
+        expect(facts.panel).toMatchObject({ frameSrc: null, frameNote: 'Load the latest changes to preview the new draft.' });
         expect(facts.panel.count).toBeUndefined();
     });
 
@@ -498,7 +498,7 @@ describe('the rollback-ready line', () => {
     it('shows the line, and says it in the stakes, while verify never ran and the live checks pass', async () => {
         const screen = await view();
         expect(screen.rollbackReady).toEqual({ state: 'live-ok' });
-        expect(displayFacts(screen, null, null).panel).toMatchObject({ rollback: 'Last-known-good revision 2 remains rollback-ready.' });
+        expect(displayFacts(screen, null, null).panel).toMatchObject({ rollback: 'Revision 2 stays live until you publish, and you can go back to it afterwards.' });
         expect(await verify()).toBe(0);
         expect((await view()).rollbackReady).toEqual({ state: 'verified' });
     });
@@ -514,7 +514,7 @@ describe('the rollback-ready line', () => {
         expect(displayFacts(screen, null, null).panel).toMatchObject({ rollback: failedLine, rollbackTone: 'alert' });
         const valid = await act(screen, 'validate');
         expect(valid.answer).toMatchObject({ kind: 'valid', stakes: expect.stringMatching(/^Publishing makes these \d+ changes live on every page\. Revision 2 failed its last check, so it isn't rollback-ready\. Run `photos verify` to see what to fix\.$/) });
-        expect(resultCopy(answerOf(valid), screen)?.body.join(' ')).not.toContain('stays rollback-ready');
+        expect(resultCopy(answerOf(valid), screen)?.body.join(' ')).not.toContain('You can go back to revision');
     });
 
     it('warns, naming the fix, when the active pointer names an activation no record holds', async () => {

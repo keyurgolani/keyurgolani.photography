@@ -143,7 +143,7 @@ const NOTHING: WatchNews = { line: '', stale: [], baseMoved: null };
  */
 export function watchNews(view: Pick<ScreenView, 'ledger'>, answer: WatchAnswer, announced: ReadonlySet<string>): WatchNews {
     if (answer.kind === 'unavailable') return NOTHING;
-    if (answer.kind === 'base-moved') return { line: `Base moved. Revision ${answer.live.number} went live after this page loaded. Load the updated ledger.`, stale: [], baseMoved: answer.live };
+    if (answer.kind === 'base-moved') return { line: `Base moved. Revision ${answer.live.number} went live after this page loaded. Load the latest changes.`, stale: [], baseMoved: answer.live };
     const rows = new Map([...view.ledger.authored, ...view.ledger.derived, ...view.ledger.health].map((row) => [row.id, row]));
     const fresh = answer.stale.filter((entry) => {
         const row = rows.get(entry.rowId);
@@ -152,8 +152,8 @@ export function watchNews(view: Pick<ScreenView, 'ledger'>, answer: WatchAnswer,
     if (fresh.length > 0) {
         const n = fresh.length;
         const lead = n === 1 ? '1 change went stale' : `${n} changes went stale`;
-        return { line: `${lead} after this page loaded: ${fresh.map((entry) => entry.summary).join('; ')}. Load the updated ledger to review ${n === 1 ? 'it' : 'them'}.`, stale: fresh.map((entry) => entry.rowId), baseMoved: null };
+        return { line: `${lead} after this page loaded: ${fresh.map((entry) => entry.summary).join('; ')}. Load the latest changes to review ${n === 1 ? 'it' : 'them'}.`, stale: fresh.map((entry) => entry.rowId), baseMoved: null };
     }
-    if (answer.draftChanged && !announced.has('draft-changed')) return { line: 'The working catalog changed after this page loaded. Load the updated ledger.', stale: ['draft-changed'], baseMoved: null };
+    if (answer.draftChanged && !announced.has('draft-changed')) return { line: 'The working catalog changed after this page loaded. Load the latest changes.', stale: ['draft-changed'], baseMoved: null };
     return NOTHING;
 }
