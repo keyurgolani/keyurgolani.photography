@@ -64,9 +64,11 @@
   }
 }
 
-/* Slow zoom on the photograph on screen. The slide that just left keeps it, paused, through its fade. */
+/* Slow zoom on the photograph on screen. The slide that just left keeps it, paused, through its fade.
+   It runs evenly for a second longer than a photograph stays (HOME_AUTO_ADVANCE_MS, homePlayback.ts), so it never comes
+   to rest before the change: if that time changes, this follows. */
 .zoom {
-  animation: home-slow-zoom 8s ease forwards;
+  animation: home-slow-zoom 13s linear forwards;
 }
 
 .carousel[data-zoom='paused'] .zoom,

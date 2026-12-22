@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import postcss, { type AtRule, type Rule } from 'postcss';
 import { describe, expect, it } from 'vitest';
+import { HOME_AUTO_ADVANCE_MS } from '../homePlayback';
 
 // #4's framing (v2.0.0), from HomeSequence.module.css itself: a cover crop is cut on the photograph's focal point,
 // a contain one sits whole on the theme's mat, and the sheet keeps no class Home doesn't render (#6 item 17).
@@ -81,6 +82,14 @@ describe("Home's change of photograph", () => {
 
   it('leaves Black its dip to black, and changes nothing outside motion', () => {
     expect(Object.keys(inMotion)).toHaveLength(3);
+  });
+});
+
+describe("Home's slow zoom", () => {
+  it('is still moving when the photograph changes', () => {
+    const [, seconds, easing] = /^home-slow-zoom (\d+)s (\S+) forwards$/.exec(declarations('.zoom').animation)!;
+    expect(Number(seconds) * 1000).toBeGreaterThan(HOME_AUTO_ADVANCE_MS);
+    expect(easing).toBe('linear');
   });
 });
 
