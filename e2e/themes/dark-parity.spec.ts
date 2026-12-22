@@ -1386,7 +1386,7 @@ const INDEPENDENT_PANELS: Allowance[] = [1024, 1440].flatMap((width): Allowance[
 const HEAD_ONLY: { selector: string; why: string }[] = [
     { selector: 'header nav a[href="/curation/series"]', why: "#150: the curator header's Series link" },
     // The series header's first child, its only <p>, so nothing after it in the header changes its path.
-    { selector: 'main > article > header > p:first-child:has(> a[href="/work"])', why: "#173 (B4): the series page's All work link above the title" },
+    { selector: 'main > article > header > p:first-child:has(> a[href^="/work#series-"])', why: "#173 (B4): the series page's All work link above the title" },
     { selector: '[data-home-carousel] > p[aria-live]', why: "#4: Home's carousel's visually hidden live region" },
     // After Enter the series, its last child, so nothing before it in the story changes its path.
     { selector: '[data-chrome-region="story"] > div > a[href="/work"]:last-child', why: "#4 (B7): Home's All bodies of work link after Enter the series" },

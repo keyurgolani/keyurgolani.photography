@@ -5,7 +5,7 @@ import { coverSpan } from './coverSizes';
 import WorkCoverImage from './WorkCoverImage';
 import WorkEntryLink from './WorkEntryLink';
 import styles from './SeriesCatalog.module.css';
-import { WORK_TITLE_ID } from './titleId';
+import { WORK_TITLE_ID, workEntryId } from './titleId';
 
 /** The reference treatment's Work title (Gallery After Hours). Interface copy, not authored content. */
 export const WORK_TITLE = 'Bodies of work';
@@ -43,12 +43,12 @@ export default function SeriesCatalog({ work }: SeriesCatalogProps) {
             ) : (
                 <ul className={styles.list} data-catalog-revision={work.catalogRevision}>
                     {work.series.map((series, index) => {
-                        // By place, unique on the page, and nothing from the catalog in an id.
+                        // By place, unique on the page. Only the entry's own id names its series, by the slug its link shows.
                         const statementId = `work-entry-${index + 1}-statement`;
                         const countId = `work-entry-${index + 1}-count`;
                         const describedBy = series.shortStatement !== null ? `${statementId} ${countId}` : countId;
                         return (
-                            <li key={series.id} className={styles.item}>
+                            <li key={series.id} id={workEntryId(series.slug)} className={styles.item}>
                                 <div className={styles.entry} data-grow="">
                                     {/* The first two covers load at once, the first at high priority and the second at low,
                                         the rest as they near the viewport (#3). Keyed on the cover's file, so a refresh that brings a new cover

@@ -83,7 +83,7 @@ test('the series page has the h1 and the facts, no statement, and names each pho
     // The header holds the All work link above the title (#173: "A second All work link sits above the title"),
     // then the h1 only: no statement block, so no empty band under the h1. The facts follow the cover.
     await expect(page.locator('article > header > *')).toHaveCount(2);
-    await expect(page.locator('article > header > p:first-child > a[href="/work"]')).toBeVisible();
+    await expect(page.locator('article > header > p:first-child > a[href^="/work#series-"]')).toBeVisible();
     await expect(page.locator('article > header + figure + section[aria-labelledby="series-facts"]')).toBeVisible();
     for (const [index] of data().order.entries()) {
         await expect(page.getByRole('link', { name: `Photograph ${index + 1} of 12`, exact: true })).toHaveCount(1);

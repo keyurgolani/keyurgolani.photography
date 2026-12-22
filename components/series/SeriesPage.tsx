@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { coverTravelName } from '@/components/coverTravel';
 import IntentPrefetchLink from '@/components/IntentPrefetchLink';
 import type { PublishedSeriesPage, SeriesFacts } from '@/lib/catalog/projections/series';
+import { workEntryId } from '@/components/work/titleId';
 import SeriesPhoto from './SeriesPhoto';
 import SeriesReturn from './SeriesReturn';
 import SeriesSequence from './SeriesSequence';
@@ -22,7 +23,7 @@ export const FACTS_HEADING = 'From the published photographs';
 export const ALL_WORK = 'All work';
 export const NEXT_SERIES = 'Next series';
 /**
- * The top All work link's name (#5). Both links go to /work, and the contract's rule 2 gives every control a name of
+ * The top All work link's name (#5). Both links go to this series' entry on Work, and the contract's rule 2 gives every control a name of
  * its own, so the top one says where it goes. It starts with the visible words (WCAG 2.5.3), and the end one keeps
  * plain ALL_WORK.
  */
@@ -91,13 +92,15 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
  */
 export default function SeriesPage({ page }: SeriesPageProps) {
     const { total, cover } = page;
+    // Back to this series' own entry, not to the top of a list many screens long.
+    const workHref = `${page.workHref}#${workEntryId(page.slug)}`;
     return (
         <main className={styles.page} data-catalog-revision={page.catalogRevision}>
             <article aria-labelledby="series-title">
                 <header className={styles.header}>
                     {/* A paragraph, not a nav: SiteNav is the page's one navigation landmark. */}
                     <p className={styles.back}>
-                        <Link href={page.workHref} className={styles.allWork} aria-label={ALL_WORK_TOP_NAME}>
+                        <Link href={workHref} className={styles.allWork} aria-label={ALL_WORK_TOP_NAME}>
                             {ALL_WORK}
                         </Link>
                     </p>
@@ -182,7 +185,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                         </p>
                     )}
                     <p>
-                        <Link href={page.workHref} className={styles.allWork}>
+                        <Link href={workHref} className={styles.allWork}>
                             {ALL_WORK}
                         </Link>
                     </p>

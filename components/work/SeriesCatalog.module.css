@@ -49,6 +49,12 @@
   min-width: 0;
 }
 
+/* A series page's All work links land on its entry, clear of the screen's top by html's scroll padding. The first row
+   lands on the page's top instead, title and navigation in view. */
+.item:first-child {
+  scroll-margin-top: 100vh;
+}
+
 /* The entry: the cover and the copy, and the box its title link's target stretches over (#171). The cover wears the
    theme's md surround (sm on a phone), and its real thickness is the room the grid, the copy and the target reserve
    (styles/themes.css). Dark and Black have none, so all three are today's. */
@@ -307,6 +313,10 @@
 
   .item {
     grid-column: span 5;
+  }
+
+  .item:nth-child(2) {
+    scroll-margin-top: 100vh;
   }
 
   .item:nth-child(4n + 1),

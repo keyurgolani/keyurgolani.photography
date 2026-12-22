@@ -696,27 +696,27 @@ describe('the page', () => {
         expect(doc.querySelector('main figcaption')?.textContent).toBe('Photograph 1 of 1');
     });
 
-    it('has an All work link to /work above the title and another after the last entry, with the next series, if any, just before it', async () => {
+    it('has an All work link to its entry on /work above the title and another after the last entry, with the next series, if any, just before it', async () => {
         const doc = await documentOf();
         const links = [...doc.querySelectorAll('main a')];
         expect(links.at(-1)?.textContent).toBe('All work');
-        expect(links.at(-1)?.getAttribute('href')).toBe('/work');
+        expect(links.at(-1)?.getAttribute('href')).toBe('/work#series-fixture-a');
         // The first link in main, and before the h1 in the header (#5).
-        expect([links[0]?.textContent, links[0]?.getAttribute('href')]).toEqual(['All work', '/work']);
+        expect([links[0]?.textContent, links[0]?.getAttribute('href')]).toEqual(['All work', '/work#series-fixture-a']);
         const header = doc.querySelector('main article header');
         expect(header?.firstElementChild?.querySelector('a')).toBe(links[0]);
         expect(links[0].compareDocumentPosition(doc.querySelector('h1') as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(links[0].closest('nav')).toBeNull();
-        expect(links.filter((link) => !link.getAttribute('href')?.startsWith('/work/fixture-a/photo/')).map((link) => link.getAttribute('href'))).toEqual(['/work', '/work/fixture-b', '/work']);
+        expect(links.filter((link) => !link.getAttribute('href')?.startsWith('/work/fixture-a/photo/')).map((link) => link.getAttribute('href'))).toEqual(['/work#series-fixture-a', '/work/fixture-b', '/work#series-fixture-a']);
         expect(links.at(-2)?.textContent).toBe('Next series Fixture series B');
         // Nothing wraps: the last series ends in All work alone.
         const last = [...(await documentOf('fixture-b')).querySelectorAll('main a')];
-        expect(last.filter((link) => !link.getAttribute('href')?.includes('/photo/')).map((link) => link.getAttribute('href'))).toEqual(['/work', '/work']);
+        expect(last.filter((link) => !link.getAttribute('href')?.includes('/photo/')).map((link) => link.getAttribute('href'))).toEqual(['/work#series-fixture-b', '/work#series-fixture-b']);
     });
 
     it('names the two All work links apart, each name starting with its visible words (contract rule 2)', async () => {
         const doc = await documentOf();
-        const links = [...doc.querySelectorAll('main a[href="/work"]')];
+        const links = [...doc.querySelectorAll('main a[href="/work#series-fixture-a"]')];
         expect(links).toHaveLength(2);
         // Neither link has an image or hidden text, so its name is its aria-label, or else its text.
         const names = links.map((link) => link.getAttribute('aria-label') ?? link.textContent ?? '');
@@ -748,7 +748,7 @@ describe('the page', () => {
         expect([...doc.querySelectorAll('main figure picture source')].map((source) => source.getAttribute('srcset'))).toEqual([expect.stringContaining(`/media/${P[1]}/`), expect.stringContaining(`/media/${P[1]}/`)]);
         // Every entry's link and image are there too, and both All work links, with no client step to add them.
         expect(entriesOf(doc)).toHaveLength(ORDER_A.length);
-        expect([...doc.querySelectorAll('main a[href="/work"]')]).toHaveLength(2);
+        expect([...doc.querySelectorAll('main a[href="/work#series-fixture-a"]')]).toHaveLength(2);
     });
 });
 
@@ -756,7 +756,7 @@ describe('keyboard and touch order', () => {
     it('makes All work, the cover, the entries, the next series, and All work again the only focusable things in main, as plain links in DOM order with no tabindex', async () => {
         const doc = await documentOf();
         const focusable = [...doc.querySelectorAll('main a[href], main button, main input, main select, main textarea, main [tabindex]')];
-        expect(focusable.map((element) => element.getAttribute('href'))).toEqual(['/work', `/work/fixture-a/photo/${P[1]}`, ...ORDER_A.map((photoId) => `/work/fixture-a/photo/${photoId}`), '/work/fixture-b', '/work']);
+        expect(focusable.map((element) => element.getAttribute('href'))).toEqual(['/work#series-fixture-a', `/work/fixture-a/photo/${P[1]}`, ...ORDER_A.map((photoId) => `/work/fixture-a/photo/${photoId}`), '/work/fixture-b', '/work#series-fixture-a']);
         expect(focusable[1].id).toBe('series-cover');
         for (const element of focusable) {
             expect(element.tagName).toBe('A');
