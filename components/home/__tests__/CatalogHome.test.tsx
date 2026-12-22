@@ -238,6 +238,33 @@ describe('CatalogHome', () => {
       expect(position()).toBe('04 / 04');
     });
 
+    it('moves with the Left and Right arrow keys, but not with a modifier, in a field, or during the opening', async () => {
+      await renderHome();
+      const press = (init: KeyboardEventInit, target: Element = document.body) =>
+        act(() => {
+          fireEvent.keyDown(target, init);
+        });
+      press({ key: 'ArrowRight' });
+      expect(position()).toBe('03 / 04');
+      load(3);
+      press({ key: 'ArrowRight' });
+      load(0);
+      expect(position()).toBe('04 / 04');
+      press({ key: 'ArrowLeft' });
+      load(3);
+      expect(position()).toBe('03 / 04');
+      press({ key: 'ArrowLeft', altKey: true });
+      press({ key: 'ArrowRight', repeat: true });
+      // The theme menu's radios keep their arrows.
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      main().append(radio);
+      press({ key: 'ArrowRight' }, radio);
+      radio.remove();
+      expect(position()).toBe('03 / 04');
+      expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
+    });
+
     it('renders the same opening and order every time for one revision', async () => {
       const first = await renderHome();
       const html = first.container.innerHTML;

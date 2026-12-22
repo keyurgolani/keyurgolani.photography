@@ -10,6 +10,7 @@ import { padPosition } from '@/components/positionLabel';
 import LoadingState from '@/components/site/LoadingState';
 import SiteNav from '@/components/site/SiteNav';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
+import { stepForKey } from '@/components/viewer/viewerKeys';
 import type { HomeLoopSeries, HomeSeries, PublishedHome } from '@/lib/catalog/projections/home';
 import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
 import { hasCompletedHomeHeroIntro, markHomeHeroIntroCompleted } from '@/utils/homeHeroCache';
@@ -335,6 +336,20 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait }: Featu
     origin.current = 'next';
     playback.next();
   }, [playback]);
+  // Left and Right move as the arrows on screen do, by the Viewer's own rule, once the opening is over. The controller
+  // shows the controls for any key, so the position says what moved.
+  useEffect(() => {
+    if (!isSettled) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const step = stepForKey(event, false);
+      if (step === null) return;
+      event.preventDefault();
+      if (step === 'previous') prev();
+      else next();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isSettled, prev, next]);
   // Skip moves on as Next does, so focus comes back to Next once it lands, whichever control started the move before.
   const skip = useCallback(() => {
     origin.current = 'next';

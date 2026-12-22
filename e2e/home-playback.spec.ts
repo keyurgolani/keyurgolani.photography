@@ -266,6 +266,16 @@ test.describe('normal motion', () => {
         await expect(next(page)).toBeFocused();
     });
 
+    test('Right and Left arrow keys show the controls and move one photograph each', async ({ page, isMobile }) => {
+        test.skip(isMobile, 'A hardware keyboard runs on the desktop project.');
+        await openHome(page);
+        await page.keyboard.press('ArrowRight');
+        await expect(home(page)).toHaveAttribute('data-interface-state', 'interactive');
+        await expect(position(page)).toHaveText(at(1));
+        await page.keyboard.press('ArrowLeft');
+        await expect(position(page)).toHaveText(at(0));
+    });
+
     test('Pause and Play take the same width, so Previous, the position, and Next stay put', async ({ page }) => {
         await openHome(page);
         const lefts = async () => Promise.all([previous(page), position(page), next(page)].map(async (target) => (await box(target)).left));
