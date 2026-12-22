@@ -375,6 +375,47 @@ describe('Zoom opens on the middle of the photograph', () => {
     });
 });
 
+describe('Zoom grows the photograph into its new size', () => {
+    const animate = vi.fn<(...args: unknown[]) => { cancel: () => void; onfinish: (() => void) | null }>(() => ({ cancel: vi.fn(), onfinish: null }));
+    const boxes = () =>
+        vi.spyOn(HTMLImageElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLImageElement) {
+            return this.closest('[data-zoomed]') === null ? new DOMRect(300, 100, 600, 400) : new DOMRect(0, -100, 1200, 800);
+        });
+    beforeEach(() => {
+        animate.mockClear();
+        Object.assign(HTMLImageElement.prototype, { animate, getAnimations: () => [] });
+        boxes();
+    });
+    afterEach(() => {
+        Reflect.deleteProperty(HTMLImageElement.prototype, 'animate');
+        Reflect.deleteProperty(HTMLImageElement.prototype, 'getAnimations');
+    });
+    const from = () => (animate.mock.calls.at(-1)?.[0] as Keyframe[])[0].transform;
+
+    it('from where it was, both ways, and the stage holds it in while it shrinks', async () => {
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        await act(async () => undefined);
+        expect(from()).toBe('translate(300px, 200px) scale(0.5, 0.5)');
+        expect(stage().style.overflowY).toBe('');
+        fireEvent.click(zoom());
+        await act(async () => undefined);
+        expect(from()).toBe('translate(-300px, -200px) scale(2, 2)');
+        expect(stage().style.overflowY).toBe('clip');
+        animate.mock.results.at(-1)?.value.onfinish?.();
+        expect(stage().style.overflowY).toBe('');
+    });
+
+    it('changes size at once under reduced motion', async () => {
+        setPrefersReducedMotion(true);
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        await act(async () => undefined);
+        expect(stage()).toHaveAttribute('data-zoomed', 'true');
+        expect(animate).not.toHaveBeenCalled();
+    });
+});
+
 describe('arrow keys while zoomed, with focus outside the photograph', () => {
     const scrollTo = vi.fn();
     beforeEach(() => {

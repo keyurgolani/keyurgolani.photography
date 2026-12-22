@@ -20,6 +20,7 @@ import { useMousePan } from './useMousePan';
 import { openFrom, returnTo } from './openFrom';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
 import { whenIdle } from './whenIdle';
+import { growFrom, photographBox } from './zoomGrow';
 import { UNAVAILABLE_ANNOUNCEMENT, accentValue, boundaryText, moveText, offlineText } from './viewerLabels';
 import styles from './StoryViewer.module.css';
 
@@ -452,11 +453,17 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         const stage = rootRef.current?.querySelector(STAGE_SELECTOR);
         zoomFocus.current = zoomedRef.current && stage != null && stage.contains(document.activeElement);
     }, []);
+    /** Where the photograph was when Zoom was pressed, for it to grow or shrink from. Unset when a move ends the zoom. */
+    const zoomedFrom = useRef<DOMRect | null>(null);
+    const noteZoomBox = useCallback(() => {
+        zoomedFrom.current = reduced ? null : photographBox(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
+    }, [reduced]);
     const unzoom = useCallback(() => {
         noteZoomFocus();
+        if (zoomedRef.current) noteZoomBox();
         zoomedRef.current = false;
         setZoomed(false);
-    }, [noteZoomFocus]);
+    }, [noteZoomFocus, noteZoomBox]);
 
     /** What the modal's opening and closing movements read, kept current. No movement under reduced motion. */
     const flight = useRef({ reduced, linkOf });
@@ -507,6 +514,18 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         if (!stage) return;
         stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
         stage.scrollTop = (stage.scrollHeight - stage.clientHeight) / 2;
+    }, [zoomed]);
+
+    // The photograph grows into its new size from the one it had. After this task and before the paint, since a double-tap
+    // scrolls on to its place once this effect has run.
+    useLayoutEffect(() => {
+        const from = zoomedFrom.current;
+        zoomedFrom.current = null;
+        if (from === null) return;
+        queueMicrotask(() => {
+            const stage = rootRef.current?.querySelector<HTMLElement>(STAGE_SELECTOR);
+            if (stage) growFrom(stage, from);
+        });
     }, [zoomed]);
 
     // When the zoomed region resets with focus in it, its tabIndex goes and focus would drop to the body: put it on Zoom.
@@ -791,8 +810,9 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const hasImage = chrome?.hasImage ?? false;
     const toggleZoom = useCallback(() => {
         noteZoomFocus();
+        noteZoomBox();
         setZoomed((value) => !value);
-    }, [noteZoomFocus]);
+    }, [noteZoomFocus, noteZoomBox]);
     const doubleTapRef = useRef<() => void>(() => undefined);
     useEffect(() => {
         doubleTapRef.current = hasImage ? toggleZoom : () => undefined;
