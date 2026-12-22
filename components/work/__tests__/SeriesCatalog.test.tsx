@@ -247,6 +247,13 @@ describe('WorkCoverImage', () => {
         expect(frame).toHaveAttribute('data-cover', 'cover');
     });
 
+    it('marks an upright cover, which a phone frames upright, and no other shape', () => {
+        const shapeOf = (width: number, height: number) => render(<WorkCoverImage cover={cover(4, { width, height })} />).container.firstElementChild?.getAttribute('data-shape');
+        expect(shapeOf(1440, 1800)).toBe('tall');
+        expect(shapeOf(1080, 1060)).toBeNull();
+        expect(shapeOf(2400, 1600)).toBeNull();
+    });
+
     it('marks a contain crop for the stylesheet', () => {
         const { container } = render(<WorkCoverImage cover={cover(4, { crop: 'contain' })} loading="lead" />);
         expect(container.firstElementChild).toHaveAttribute('data-cover', 'contain');
@@ -272,7 +279,7 @@ describe('WorkCoverImage', () => {
 
     // #6's size rule, per crop: a cover crop asks for the wider of the box and the photograph at the box's height, a
     // contain one for the narrower. Boxes: 7 or 5 of the 12 columns at 3:2 or 4:5 above 768 px, less their share of the
-    // column gaps, and the column at 4:3 below, the column being the window less its two gutters (2rem under 485 px,
+    // column gaps, and the column at 4:3 (4:5 for an upright photograph) below, the column being the window less its two gutters (2rem under 485 px,
     // 6.6vw over it). Under 768 px Work then takes the one rung smaller the rule allows (rule 5): two thirds of what
     // the box needs, under the next rung down but never two, since each rung is at least 1.5 times the one before.
     it('sizes each cover by its crop and its box, a rung under the rule\'s only under 768 px (#6)', () => {
@@ -280,9 +287,10 @@ describe('WorkCoverImage', () => {
         expect(coverSizes(cover(1), 'wide')).toBe('(min-width: 768px) calc(53.44vw - 0.63rem), (min-width: 485px) 70.05vw, calc(75vw - 1.5rem)');
         // In a narrow 4:5 box it's 1.875 boxes wide, so it asks for more than the box.
         expect(coverSizes(cover(1), 'narrow')).toBe('(min-width: 768px) calc(70.23vw - 1.64rem), (min-width: 485px) 70.05vw, calc(75vw - 1.5rem)');
-        // A 2:3 photograph shown whole sits at the box's height: five sixths of the 4:5 box, half the 4:3 one.
+        // A 2:3 photograph shown whole sits at the box's height: five sixths of the 4:5 box, and of a phone's,
+        // which is 4:5 too for an upright photograph.
         expect(coverSizes(cover(1, { width: 1600, height: 2400, crop: 'contain' }), 'narrow')).toBe(
-            '(min-width: 768px) calc(31.22vw - 0.73rem), (min-width: 485px) 31.13vw, calc(33.33vw - 0.67rem)',
+            '(min-width: 768px) calc(31.22vw - 0.73rem), (min-width: 485px) 51.89vw, calc(55.56vw - 1.11rem)',
         );
         // A 2:3 photograph cropped to cover is cut to the box's width.
         expect(coverSizes(cover(1, { width: 1600, height: 2400 }), 'wide')).toBe('(min-width: 768px) calc(53.44vw - 0.63rem), (min-width: 485px) 62.27vw, calc(66.67vw - 1.33rem)');

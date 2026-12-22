@@ -4,7 +4,7 @@ import { useState, type CSSProperties } from 'react';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
 // Types only: the projection modules pull node:crypto in through lib/media/url.ts, which must stay out of the client bundle.
 import type { WorkCover } from '@/lib/catalog/projections/work';
-import { coverSizes, type CoverSpan } from './coverSizes';
+import { coverSizes, isTallCover, type CoverSpan } from './coverSizes';
 import styles from './SeriesCatalog.module.css';
 
 export interface WorkCoverImageProps {
@@ -42,7 +42,7 @@ export default function WorkCoverImage({ cover, loading = 'lazy', span = 'wide' 
 
     const focal = { '--focal-x': `${cover.focalPoint.x * 100}%`, '--focal-y': `${cover.focalPoint.y * 100}%` } as CSSProperties;
     return (
-        <div className={styles.frame} style={focal} data-cover={cover.crop}>
+        <div className={styles.frame} style={focal} data-cover={cover.crop} data-shape={isTallCover(cover) ? 'tall' : undefined}>
             <ResponsivePhoto
                 asset={cover}
                 alt=""
