@@ -122,7 +122,8 @@
 }
 
 .caption {
-  padding: 0.5rem 0.75rem;
+  /* A theme with no band under the name sets the inset to 0, so the name starts at the photo's edge. */
+  padding: 0.5rem var(--lts-caption-inset, 0.75rem);
   background: var(--lts-caption-bg, rgba(41, 42, 40, 0.86));
   color: var(--lts-caption-ink, var(--lts-paper));
   font-family: var(--font-sans), sans-serif;
@@ -263,6 +264,16 @@
   font-size: 1rem;
 }
 
+/* A theme that draws no box round a link at rest sets --lts-links-flush to 1: the links move out by a tile's own
+   padding and border (ExternalLinks.module.css), so the marks line up with the statement and not with a box nobody sees. */
 .links {
+  --links-inset: calc(0.5rem + 1px);
   margin-block-start: 1rem;
+  margin-inline: calc(var(--lts-links-flush, 0) * -1 * var(--links-inset));
+}
+
+@media (min-width: 40rem) {
+  .links {
+    --links-inset: calc(0.75rem + 1px);
+  }
 }
