@@ -212,7 +212,7 @@
 /* A phone on its side is too short to stack: a full-width photo under the cap is a strip that crops the face at the
    eyes. So the portrait stands beside the statement here too, at the 4:5 of the wide layout. The share keeps room for
    the words when text is enlarged. */
-@media (min-width: 40rem) and (max-width: 63.99rem) and (max-height: 30rem) {
+@media (min-width: 30rem) and (max-width: 63.99rem) and (max-height: 30rem) {
   .layout {
     display: grid;
     grid-template-columns: min(14rem, 38%) minmax(0, 1fr);
