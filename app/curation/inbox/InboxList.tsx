@@ -121,8 +121,9 @@ function Filters({ query }: { query: InboxQuery }) {
                 </select>
             </div>
             <div className={styles.filterActions}>
-                <button type="submit" className={styles.button}>
-                    Apply filters
+                {/* One word on screen, so the three fit one row; its name still says what it applies. */}
+                <button type="submit" className={styles.button} aria-label="Apply filters">
+                    Apply
                 </button>
                 {filtered ? (
                     <a className={styles.linkButton} href="/curation/inbox">

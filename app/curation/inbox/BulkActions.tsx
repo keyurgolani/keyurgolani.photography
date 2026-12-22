@@ -24,7 +24,7 @@ interface BulkActionsProps {
     firstPick: string | null;
 }
 
-const UNASSIGNED_HINT = 'Leave selected unassigned approves each selected new photograph into the draft with no series, keeping any description saved on it. Nothing is published until you publish.';
+const BULK_HINT = 'For the rows you tick. Leave unassigned approves into the draft, with no series.';
 
 /**
  * #14 (A8): the list's bulk Decide later (the mockup's "Leave in draft") and Leave unassigned, above the rows it acts
@@ -63,19 +63,20 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
             <input type="hidden" name="base" value={base ?? 'none'} />
             <div className={styles.bulkBar}>
                 {canDefer ? (
-                    <button type="submit" name="intent" value="defer" className={styles.button} {...off}>
-                        {DEFER_LABEL} on selected
+                    // Short on screen beside the second, so both fit one row over the hint that says what they act on; the name always says it.
+                    <button type="submit" name="intent" value="defer" className={styles.button} aria-label={`${DEFER_LABEL} on selected`} {...off}>
+                        {canUnassign ? DEFER_LABEL : `${DEFER_LABEL} on selected`}
                     </button>
                 ) : null}
                 {canUnassign ? (
-                    <button type="submit" name="intent" value="unassigned" className={styles.button} aria-describedby="bulk-unassigned-hint" {...off}>
-                        Leave selected unassigned
+                    <button type="submit" name="intent" value="unassigned" className={styles.button} aria-label="Leave unassigned: selected rows" aria-describedby="bulk-unassigned-hint" {...off}>
+                        Leave unassigned
                     </button>
                 ) : null}
             </div>
             {canUnassign ? (
                 <p className={styles.hint} id="bulk-unassigned-hint">
-                    {UNASSIGNED_HINT}
+                    {BULK_HINT}
                 </p>
             ) : null}
             {/* What went through, said once. A refusal of the whole selection is the summary's alone. */}
