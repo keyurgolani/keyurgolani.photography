@@ -155,6 +155,18 @@
   }
 }
 
+/* The smallest phones held sideways are too narrow for that row and the controls together (HomeChrome.module.css), so
+   the story closes up instead and the controls stay whole under it. */
+@media (orientation: landscape) and (max-width: 41.49rem) and (max-height: 24rem) {
+  .story {
+    padding-top: 0.5rem;
+  }
+
+  .enter {
+    margin-top: 0.75rem;
+  }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .work:hover {
     border-color: var(--gah-control-ink, #fff);
