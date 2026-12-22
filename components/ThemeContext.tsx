@@ -2,6 +2,7 @@
 
 import {ReactNode, useEffect, useSyncExternalStore} from 'react';
 import {prefersReducedMotion} from '@/components/motion/usePrefersReducedMotion';
+import {useStoredChoice} from '@/components/site/useStoredChoice';
 
 import {THEME_CHOICES, type Theme, type ThemeChoice} from '@/components/themeChoices';
 
@@ -126,6 +127,9 @@ const guardThemeSwaps = (): (() => void) => {
  * curator's login tests render the menu bare).
  */
 export const ThemeProvider = ({children}: { children: ReactNode }) => {
+    // A dead series or photograph link is found out mid-render, so React draws the whole not-found page on the client,
+    // where the layout's theme script never runs. This does its job there, before first paint, and nothing elsewhere.
+    useStoredChoice();
     // A parent's effect runs after its children's, so this lands once the page has committed.
     // Browser tests wait on html[data-hydrated].
     useEffect(() => {
