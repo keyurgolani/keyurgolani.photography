@@ -426,7 +426,7 @@ describe('CatalogHome', () => {
   });
 
   describe('loading and playback', () => {
-    it('stays loading until the opening photograph loads, then starts immersive and advances a full interval later', async () => {
+    it('stays loading until the opening photograph loads, then shows the chrome for one idle and advances a full interval later', async () => {
       await renderHome();
       expect(loading()).toBe('true');
       expect(screen.getByTestId('hero-reveal')).toHaveAttribute('data-loading', 'true');
@@ -438,10 +438,12 @@ describe('CatalogHome', () => {
       load(3);
       expect(loading()).toBe('false');
       expect(main()).toHaveAttribute('data-home-intro', 'settled');
-      expect(main()).toHaveAttribute('data-interface-state', 'immersive');
+      // The chrome up on its own holds nothing: the slideshow starts under it.
+      expect(main()).toHaveAttribute('data-interface-state', 'interactive');
       expect(holds()).toBe('');
       expect(playback()).toBe('advancing');
       advance(HOME_AUTO_ADVANCE_MS - 1);
+      expect(main()).toHaveAttribute('data-interface-state', 'immersive');
       expect(position()).toBe('03 / 04');
       advance(1);
       // The next one was mounted, and loads: the move lands.

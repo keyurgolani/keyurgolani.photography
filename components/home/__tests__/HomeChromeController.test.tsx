@@ -717,7 +717,7 @@ describe('HomeChromeController', () => {
       expect(state()).toBe('immersive');
     });
 
-    it('a photograph shown ends loading at once and stays immersive, and the intro settles only on its own report', () => {
+    it('a photograph shown ends loading at once and stays immersive, and the intro settling on its own report shows the chrome for one idle', () => {
       renderHome({ loading: true });
       act(() => api.reportPhoto('shown'));
       expect(main()).toHaveAttribute('data-home-loading', 'false');
@@ -728,8 +728,38 @@ describe('HomeChromeController', () => {
       expect(main()).toHaveAttribute('data-home-intro', 'revealing');
       act(() => api.reportIntro('settled'));
       expect(main()).toHaveAttribute('data-home-intro', 'settled');
-      advance(HOME_LOADING_TIMEOUT_MS);
+      expect(state()).toBe('interactive');
       expect(holds()).toBe('');
+      advance(IDLE - 1);
+      expect(state()).toBe('interactive');
+      advance(1);
+      advance(FADE);
+      expect(state()).toBe('immersive');
+      advance(HOME_LOADING_TIMEOUT_MS);
+      expect(state()).toBe('immersive');
+    });
+
+    it('with no intro to play, as under reduced motion, the chrome waits for the photograph', () => {
+      renderHome({ loading: true });
+      act(() => api.reportIntro('settled'));
+      expect(state()).toBe('immersive');
+      act(() => api.reportPhoto('shown'));
+      expect(state()).toBe('interactive');
+    });
+
+    it('an opening that ends in a hidden tab shows the chrome once the tab is looked at, and a return visit never does', () => {
+      const first = renderHome({ loading: true });
+      act(() => setDocumentVisibility('hidden'));
+      act(() => api.reportPhoto('shown'));
+      act(() => api.reportIntro('settled'));
+      advance(IDLE * 2);
+      expect(state()).toBe('immersive');
+      act(() => setDocumentVisibility('visible'));
+      expect(state()).toBe('interactive');
+      first.unmount();
+
+      renderHome();
+      advance(IDLE);
       expect(state()).toBe('immersive');
     });
 

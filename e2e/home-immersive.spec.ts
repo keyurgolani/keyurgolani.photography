@@ -10,7 +10,7 @@ import { checkSurface } from './support/surface';
 import { parkPointer, recordDispatchedEvents } from './support/synthetic';
 import { expect, setPhotoFixtures, test } from './support/test';
 
-// #18: Home rests on the photograph alone, and intent brings the chrome back.
+// #18: Home rests on the photograph alone, once the opening has shown the chrome for one idle, and intent brings it back.
 // The pointer, zero-movement, mouse-focus, and hover cases run on desktop,
 // the touch cases on mobile and mobile-webkit, and the rest on desktop and
 // mobile. Cases that time the chrome install the page clock once Home settles.
@@ -349,7 +349,7 @@ async function queueLikeReact(page: Page) {
 }
 
 test.describe('at rest', () => {
-    test('Home settles to the photograph alone, filling the viewport, with nothing waking it, and again after a trip to About', async ({ page, isMobile }, testInfo) => {
+    test('Home settles to the photograph alone, filling the viewport, with no event waking it, and again after a trip to About', async ({ page, isMobile }, testInfo) => {
         runsOn(testInfo, 'desktop', 'mobile');
         const dispatched = await recordDispatchedEvents(page);
         await parkPointer(page);
@@ -392,11 +392,14 @@ test.describe('at rest', () => {
         await expectHomeImmersive(page);
     });
 
-    test('with no input, Home stays immersive', async ({ page }, testInfo) => {
+    test('with no input, the end of the opening shows the chrome once, then Home stays immersive', async ({ page }, testInfo) => {
         runsOn(testInfo, 'desktop', 'mobile');
+        const states = await recordVisibility(page);
         await openHome(page, { clock: true });
+        expect(await states()).toEqual(['immersive', 'interactive', 'receding', 'immersive']);
         await runFor(page, LOADING_TIMEOUT + IDLE * 3);
         await expectHomeImmersive(page);
+        expect(await states()).toHaveLength(4);
     });
 });
 
