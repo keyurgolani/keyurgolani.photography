@@ -18,10 +18,17 @@
    surround, Home's stage, the Viewer's backdrop). About's per-theme paper is About's alone, in
    app/about/aboutThemes.ts. */
 
-/* Today's two menu tokens, which nothing else defines: the popover's sheet and its checked ring. */
+/* Today's two menu tokens, which nothing else defines: the popover's sheet and its checked ring. And a dark scrollbar,
+   where the browser shows one, instead of a white strip beside the photographs. */
 html[data-theme='dark'] {
+  color-scheme: dark;
   --gah-raised: #151917;
   --gah-accent: #eff4f1;
+}
+
+/* About is cream paper in Dark too, where a dark bar would be the odd one out. */
+html[data-theme='dark']:has([data-surface='about']) {
+  color-scheme: light;
 }
 
 /* OLED: every surface is the ground, so a photograph meets the screen's own black. The ramp is chroma 0. The nav's

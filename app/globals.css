@@ -259,8 +259,10 @@ h1, h2, h3, h4, h5, h6 {
 
 /* While a theme swaps in (data-theme-swap, components/ThemeContext.tsx), nothing transitions: the baseline's 0.01 ms
    of `all` on every element would otherwise start a transition per element and colour, tens of thousands on a long
-   series. It leaves <html> and the pseudo-elements to the baseline: they are few, and not worth the bytes. */
+   series. <html> is in it because Dark's color-scheme changes its colour, and everything that inherits it would follow a
+   beat late. It leaves the pseudo-elements to the baseline: they are few, and not worth the bytes. */
 @media (prefers-reduced-motion: reduce) {
+    [data-theme-swap],
     [data-theme-swap] * {
         transition: none !important;
     }
