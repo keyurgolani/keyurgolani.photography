@@ -178,9 +178,15 @@
 
 /* Tiles: the mark at the top, the label and arrow along the bottom. */
 @media (min-width: 40rem) {
+  .nav {
+    container-type: inline-size;
+  }
+
   .list {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    /* Two across at most (a third of 34% can't fit), one when enlarged text needs the room. Three would leave the
+       fourth link alone on a row of its own. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 34%)), 1fr));
     gap: 0.75rem;
     /* At the start, under the statement's own left edge. */
     max-width: 40rem;
@@ -225,6 +231,15 @@
   .arrow {
     grid-area: arrow;
     margin: 0;
+  }
+}
+
+/* Four across once all four fit: four 8.5rem tiles and their three gaps. */
+@media (min-width: 40rem) {
+  @container (min-width: 36.25rem) {
+    .list {
+      grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    }
   }
 }
 
