@@ -56,20 +56,40 @@ async function damagePointer(root: string): Promise<void> {
     fs.writeFileSync(versionFile(catalogPaths(root).active, pointer.version), 'not json');
 }
 
-async function expectNotPublished(): Promise<void> {
+async function expectNotPublished(warnings?: string[]): Promise<void> {
     const response = await ready();
     expect(response.status).toBe(503);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(response.headers.get('x-catalog-mode')).toBe('catalog');
     expect(response.headers.has('x-catalog-revision')).toBe(false);
-    expect(await response.json()).toEqual({ mode: 'catalog', state: 'unavailable', ...NO_REVISION, reason: 'not-published' });
+    expect(await response.json()).toEqual({ mode: 'catalog', state: 'unavailable', ...NO_REVISION, reason: 'not-published', ...(warnings && { warnings }) });
 }
 
 describe('GET /api/ready', { timeout: 60_000 }, () => {
     it('answers 503 not-published with no data root, as in production with PHOTOGRAPHY_DATA_DIR unset', async () => {
         vi.stubEnv('NODE_ENV', 'production');
         vi.stubEnv('PHOTOGRAPHY_DATA_DIR', '');
+        vi.stubEnv('SITE_URL', 'https://example.test');
         await expectNotPublished();
+        vi.stubEnv('SITE_URL', undefined);
+        await expectNotPublished([expect.stringMatching(/^SITE_URL isn't set, so share links point at http:\/\/localhost:3000\./)]);
+    });
+
+    it('in production, warns of a missing or invalid SITE_URL for as long as it stands, still 200 and ok, never quoting the value', async () => {
+        await catalogRoot(15);
+        vi.stubEnv('NODE_ENV', 'production');
+        for (const [value, reason] of [[undefined, "SITE_URL isn't set"], ['https://user:secret@example.test', 'SITE_URL has credentials']] as const) {
+            vi.stubEnv('SITE_URL', value);
+            for (let request = 0; request < 2; request++) {
+                const response = await ready();
+                expect(response.status).toBe(200);
+                const text = await response.text();
+                expect(JSON.parse(text)).toMatchObject({ state: 'ok', warnings: [expect.stringContaining(reason)] });
+                expect(text).not.toContain('secret');
+            }
+        }
+        vi.stubEnv('SITE_URL', 'https://example.test');
+        expect(await (await ready()).json()).not.toHaveProperty('warnings');
     });
 
     it('answers 503 not-published on an empty data root, and while nothing is at its path', async () => {

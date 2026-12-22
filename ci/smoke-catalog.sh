@@ -314,7 +314,7 @@ check_closed() {
 # The unavailable state of a data root with nothing published, at /api/ready
 # and at #6's Home records endpoint, for photo <photoId>. Copies /api/ready's body to <file>.
 check_unpublished() {
-  expect_json /api/ready 503 no-store '. == {mode: "catalog", state: "unavailable", revisionId: null, revisionNumber: null, activatedAt: null, reason: "not-published"}'
+  expect_json /api/ready 503 no-store '(.warnings | length == 1 and (.[0] | startswith("SITE_URL isn\u0027t set"))) and del(.warnings) == {mode: "catalog", state: "unavailable", revisionId: null, revisionNumber: null, activatedAt: null, reason: "not-published"}'
   cp "$TMP/body.json" "$2"
   expect_json "/api/catalog/home/series/ser_smoke/photos/$1?revision=$NO_REVISION" 503 no-store '. == {reason: "not-published"}'
   check_closed

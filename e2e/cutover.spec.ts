@@ -65,7 +65,7 @@ test.describe('the server with no data root', () => {
         const response = await get(request, '/api/ready');
         expect(response.status()).toBe(503);
         expect(response.headers()['cache-control']).toBe('no-store');
-        expect(await response.json()).toEqual({ mode: 'catalog', state: 'unavailable', revisionId: null, revisionNumber: null, activatedAt: null, reason: 'not-published' });
+        expect(await response.json()).toEqual({ mode: 'catalog', state: 'unavailable', revisionId: null, revisionNumber: null, activatedAt: null, reason: 'not-published', warnings: [expect.stringMatching(/^SITE_URL isn't set/)] });
     });
 
     for (const path of ['/', '/work']) {
