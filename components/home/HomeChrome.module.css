@@ -201,13 +201,36 @@
   transition: opacity var(--motion-base) var(--ease-standard);
 }
 
+/* The chrome's pieces fade, each on its own, and the layer itself only switches: on at once, off when they're gone, which
+   is when receding ends. Glass sees nothing behind it while a layer around it fades, or has an opacity transition
+   running at all, so a fading layer brought the glass in clear and snapped it to frosted at the end. */
+@property --chrome-shown {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.chrome {
+  transition: --chrome-shown var(--motion-base) var(--ease-standard);
+}
+
+.chrome :is(.nav > *, .story > * > *, .sequence > * > *) {
+  opacity: var(--chrome-shown);
+}
+
 .root[data-interface-state='interactive'] :is(.chrome, .vignette) {
+  --chrome-shown: 1;
   opacity: 1;
 }
 
 .root:has(.chrome :focus-visible) :is(.chrome, .vignette) {
+  --chrome-shown: 1;
   opacity: 1;
   transition: none;
+}
+
+.root[data-interface-state='receding'] .chrome {
+  opacity: 1;
 }
 
 /* Receding, the chrome still takes the pointer, so a tap during the fade lands. */

@@ -1,0 +1,26 @@
+// @vitest-environment node
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import postcss from 'postcss';
+import { describe, expect, it } from 'vitest';
+
+const sheet = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../HomeChrome.module.css', import.meta.url)), 'utf8'));
+const last = (selector: string, prop: string) => {
+  let value: string | undefined;
+  sheet.walkRules((rule) => {
+    if (rule.selectors.includes(selector)) rule.walkDecls(prop, (decl) => void (value = decl.value));
+  });
+  return value;
+};
+
+// A backdrop-filter sees nothing past an ancestor under full opacity, so a layer that fades shows its glass unfrosted.
+describe("Home's chrome fades its pieces, not its layer", () => {
+  it('switches the layer with no transition of its own, and off only once receding ends', () => {
+    expect(last('.chrome', 'transition')).toBe('--chrome-shown var(--motion-base) var(--ease-standard)');
+    expect(last(".root[data-interface-state='receding'] .chrome", 'opacity')).toBe('1');
+  });
+
+  it('fades every piece by the one number', () => {
+    expect(last('.chrome :is(.nav > *, .story > * > *, .sequence > * > *)', 'opacity')).toBe('var(--chrome-shown)');
+  });
+});
