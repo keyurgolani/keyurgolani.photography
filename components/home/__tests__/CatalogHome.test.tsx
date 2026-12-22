@@ -265,6 +265,47 @@ describe('CatalogHome', () => {
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
     });
 
+    describe('a swipe', () => {
+      const touch = (target: Element, type: string, clientX: number, clientY = 300, init: PointerEventInit = {}) =>
+        act(() => {
+          target.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId: 7, isPrimary: true, bubbles: true, cancelable: true, clientX, clientY, ...init }));
+        });
+      const swipe = (target: Element, from: number, to: number, toY = 300, init: PointerEventInit = {}) => {
+        touch(target, 'pointerdown', from, 300, init);
+        touch(target, 'pointermove', (from + to) / 2, (300 + toY) / 2, init);
+        touch(target, 'pointermove', to, toY, init);
+        touch(target, 'pointerup', to, toY, init);
+      };
+
+      it('left is Next and right is Previous, over the photograph and the story', async () => {
+        await renderHome();
+        load(3);
+        swipe(main(), 400, 200);
+        load(0);
+        expect(position()).toBe('04 / 04');
+        swipe(screen.getByRole('heading', { level: 1 }), 200, 400);
+        load(3);
+        expect(position()).toBe('03 / 04');
+      });
+
+      it('does nothing during the opening, down the page, with a mouse, from the edge, on a control, or when cancelled', async () => {
+        await renderHome();
+        swipe(main(), 400, 200);
+        load(3);
+        swipe(main(), 400, 340, 600);
+        swipe(main(), 400, 200, 300, { pointerType: 'mouse' });
+        swipe(main(), 10, 300);
+        swipe(button('Next photograph'), 400, 200);
+        swipe(button('Open menu'), 400, 200);
+        touch(main(), 'pointerdown', 400);
+        touch(main(), 'pointermove', 200);
+        touch(main(), 'pointercancel', 200);
+        expect(position()).toBe('03 / 04');
+        expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
+        expect(mountedIds()).not.toContain(id(1));
+      });
+    });
+
     it('renders the same opening and order every time for one revision', async () => {
       const first = await renderHome();
       const html = first.container.innerHTML;

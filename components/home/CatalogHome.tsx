@@ -22,6 +22,7 @@ import { HOME_LOADING_TIMEOUT_MS } from './homeChromeConfig';
 import { useHomeChrome } from './useHomeChrome';
 import { useHomePlayback, type HomePlayback } from './useHomePlayback';
 import { useHomeRecords } from './useHomeRecords';
+import { useHomeSwipe } from './useHomeSwipe';
 import { usePlaybackHolds } from './usePlaybackHolds';
 import styles from './CatalogHome.module.css';
 
@@ -350,6 +351,9 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait }: Featu
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [isSettled, prev, next]);
+  // A swipe across the photograph is Previous or Next, once the opening is over. The buttons stay, so nothing needs one.
+  const insideRef = useRef<HTMLDivElement>(null);
+  useHomeSwipe(insideRef, { enabled: isSettled, onStep: (step) => (step === 'previous' ? prev() : next()) });
   // Skip moves on as Next does, so focus comes back to Next once it lands, whichever control started the move before.
   const skip = useCallback(() => {
     origin.current = 'next';
@@ -395,7 +399,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait }: Featu
   const announce = playback.source === 'manual' ? 'polite' : 'off';
 
   return (
-    <div className="contents" data-playback={playback.playbackState}>
+    <div ref={insideRef} className="contents" data-playback={playback.playbackState}>
       {/* The intro is Home's loading state on a first visit with motion, and leaves About's portrait as the badge. */}
       <HeroReveal isLoading={loading} onSettled={handleSettled} onPhaseChange={reportIntro} portrait={portrait} copyKey={series.id} />
 

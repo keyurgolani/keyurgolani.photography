@@ -658,6 +658,26 @@ test.describe('touch', () => {
         await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
     });
 
+    test('a swipe across the photograph moves one, the first included, and the next tap still works', async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name === 'mobile-webkit', 'Playwright sends WebKit only whole taps, so a swipe runs on Chromium.');
+        await openHome(page);
+        const cdp: CDPSession = await page.context().newCDPSession(page);
+        const before = await position(page).textContent();
+        const { x, y } = await photoPoint(page);
+        const swipe = async (dx: number) => {
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
+            for (let step = 1; step <= 5; step++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * step) / 5, y, id: 1 }] });
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        };
+        await swipe(-160);
+        await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
+        await expect(position(page)).toHaveText(positionAfter(before, 1));
+        await swipe(-160);
+        await expect(position(page)).toHaveText(positionAfter(before, 2));
+        await tapAt(page, next(page));
+        await expect(position(page)).toHaveText(positionAfter(before, 3));
+    });
+
     test('a cancelled touch ends the gesture like a lifted one, and two fingers leave nothing behind', async ({ page }, testInfo) => {
         test.skip(testInfo.project.name === 'mobile-webkit', 'Playwright sends WebKit only whole taps, so a cancel and a second finger run on Chromium.');
         await openHome(page, { clock: true });
