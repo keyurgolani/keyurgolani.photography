@@ -42,7 +42,7 @@ export default function CuratorHeader({ active }: CuratorHeaderProps) {
             </nav>
             <div className={styles.headerEnd}>
                 <span className={styles.volume}>Local self-hosted volume</span>
-                <SignOut />
+                <SignOut buttonClassName={styles.signOut} />
                 {/* Last, as in the visitor nav, where the control is always the top right corner (P2-4). */}
                 <ThemeMenu placement="curator" />
             </div>

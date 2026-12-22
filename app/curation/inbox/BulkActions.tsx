@@ -1,9 +1,10 @@
 'use client';
 
-import { startTransition, useActionState, type FormEvent } from 'react';
+import { startTransition, useActionState, useEffect, useRef, type FormEvent } from 'react';
 import styles from '../curator.module.css';
 import { bulkItems } from './actions';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
+import { carryDraft } from './journey';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
 import { BULK_FORM_ID, BULK_IDLE, DEFER_LABEL } from '@/lib/curation/inbox-view';
 
@@ -38,6 +39,18 @@ const BULK_HINT = 'For the rows you tick. Leave unassigned approves into the dra
 export default function BulkActions({ base, rows, canDefer, canUnassign, firstPick }: BulkActionsProps) {
     const [state, dispatch, pending] = useActionState(bulkItems, BULK_IDLE);
     const ready = useHydrated();
+    // The rows Decide later was sent for, each with its version. It saves nothing typed on them, so each draft moves on
+    // to the version the answer made, one on, as it does from the item's own page.
+    const deferred = useRef<string[]>([]);
+    useEffect(() => {
+        if (state.status === 'idle') return;
+        const done = new Set(state.results.filter((result) => result.status === 'done').map((result) => result.eventId));
+        for (const entry of deferred.current) {
+            const [id, version] = entry.split(':');
+            if (done.has(id)) carryDraft(id, Number(version), Number(version) + 1);
+        }
+        deferred.current = [];
+    }, [state]);
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         // As ItemActions: while the action is out, aria-disabled, never `disabled`, so a focused button keeps focus.
@@ -49,6 +62,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
         if (!(submitter instanceof HTMLButtonElement) || submitter.name !== 'intent' || (submitter.value !== 'defer' && submitter.value !== 'unassigned')) return;
         const form = new FormData(event.currentTarget);
         form.set(submitter.name, submitter.value);
+        deferred.current = submitter.value === 'defer' ? form.getAll('items').map(String) : [];
         startTransition(() => dispatch(form));
     };
     const off = submitOff(pending);

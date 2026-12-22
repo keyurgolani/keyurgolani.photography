@@ -57,11 +57,13 @@ function read(key: string): unknown {
     }
 }
 
-function write(key: string, value: unknown): void {
+function write(key: string, value: unknown): boolean {
     try {
         window.sessionStorage.setItem(key, JSON.stringify(value));
+        return true;
     } catch {
         // Storage can be full or off. The page still works; it just doesn't return to the row.
+        return false;
     }
 }
 
@@ -142,9 +144,10 @@ export function takeArrival(to: string | null): Arrival | null {
 /**
  * What was typed on the record `id` and not saved yet. `basis` is what the form opened on, an item's version or a
  * series' stored text: a draft is only ever put back over the same, so old typing never covers something newer.
+ * False when the browser wouldn't keep it.
  */
-export function rememberDraft(id: string, basis: string, fields: Record<string, string>): void {
-    write(DRAFT_PREFIX + id, { basis, fields });
+export function rememberDraft(id: string, basis: string, fields: Record<string, string>): boolean {
+    return write(DRAFT_PREFIX + id, { basis, fields });
 }
 
 export function forgetDraft(id: string): void {
@@ -162,10 +165,22 @@ export function rememberedDraft(id: string, basis: string): Record<string, strin
     return Object.values(value.fields).every((field) => typeof field === 'string' && field.length <= DRAFT_MAX) ? (value.fields as Record<string, string>) : null;
 }
 
+/** What an item's form opened on: its version, and the description stored for it, which can change on its own. */
+export const itemBasis = (version: number, saved: unknown): string => JSON.stringify([version, saved ?? null]);
+
 /** Decide later saves none of the item's fields, so its draft moves on to the version that answer made. */
-export function carryDraft(id: string, from: string, to: string): void {
-    const fields = rememberedDraft(id, from);
-    if (fields) rememberDraft(id, to, fields);
+export function carryDraft(id: string, from: number, to: number): void {
+    const value = read(DRAFT_PREFIX + id);
+    if (!isObject(value) || typeof value.basis !== 'string') return;
+    try {
+        const [version, saved] = JSON.parse(value.basis) as [unknown, unknown];
+        if (version !== from) return;
+        const basis = itemBasis(to, saved);
+        const fields = rememberedDraft(id, value.basis);
+        if (fields) rememberDraft(id, basis, fields);
+    } catch {
+        // Not an item's draft.
+    }
 }
 
 /** At sign-out, every draft this tab holds. */

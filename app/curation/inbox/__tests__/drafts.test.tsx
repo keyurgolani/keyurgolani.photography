@@ -14,7 +14,7 @@ vi.mock('../../series/actions', () => ({ saveSeries: async () => ({ status: 'don
 
 const { default: ItemActions } = await import('../ItemActions');
 const { default: SeriesEditForm } = await import('../../series/SeriesEditForm');
-const { forgetDrafts, navigation, rememberDraft, rememberedDraft } = await import('../journey');
+const { carryDraft, forgetDrafts, itemBasis, navigation, rememberDraft, rememberedDraft } = await import('../journey');
 
 const EVT = `evt_${'1'.padStart(24, '0')}`;
 const P = (n: number) => `ph_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -82,8 +82,37 @@ describe('an item left before Save edits', () => {
         expect(screen.queryByText(NOTE)).toBeNull();
     });
 
+    it('never puts it over a description saved elsewhere, though the item itself is at the same version', () => {
+        const { unmount } = render(item());
+        type('Old words');
+        unmount();
+        render(item({ placed: { alt: { kind: 'described', text: 'Newer words' } } as unknown as InboxDetail['placed'] }));
+        expect(description()).toHaveValue('Newer words');
+    });
+
+    it('leaves a position with the series it was chosen in', () => {
+        rememberDraft(EVT, itemBasis(3, null), { description: '', decorative: 'off', series: 'ser_gone', placement: 'start' });
+        render(item({ suggestions: { series: { value: 'ser_harbor', confidence: 'high', producedBy: 'folder', evidence: [] }, placement: null } as unknown as InboxDetail['suggestions'] }));
+        expect(screen.getByLabelText('Suggested series')).toHaveValue('ser_harbor');
+        expect(screen.getByLabelText('Proposed sequence position')).toHaveValue('end');
+    });
+
+    it('says so when the browser will not keep it', () => {
+        const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new DOMException('full', 'QuotaExceededError');
+        });
+        try {
+            render(item());
+            type('Boats');
+            expect(screen.getByText(/can’t keep it/)).toBeInTheDocument();
+            expect(screen.queryByText(NOTE)).toBeNull();
+        } finally {
+            full.mockRestore();
+        }
+    });
+
     it('leaves out a series the page no longer offers', () => {
-        rememberDraft(EVT, '3', { description: 'Boats', decorative: 'off', series: 'ser_gone', placement: `after:${P(1)}` });
+        rememberDraft(EVT, itemBasis(3, null), { description: 'Boats', decorative: 'off', series: 'ser_gone', placement: `after:${P(1)}` });
         render(item());
         expect(description()).toHaveValue('Boats');
         expect(screen.getByLabelText('Suggested series')).toHaveValue('');
@@ -93,7 +122,7 @@ describe('an item left before Save edits', () => {
         render(item());
         type('Boats');
         await press('Save edits');
-        expect(rememberedDraft(EVT, '3')).toBeNull();
+        expect(window.sessionStorage).toHaveLength(0);
     });
 
     it('keeps it through Decide later, which saves none of it', async () => {
@@ -104,7 +133,7 @@ describe('an item left before Save edits', () => {
             await press('Decide later');
             await act(async () => rerender(item({ version: 4, status: 'deferred' })));
             expect(replace).toHaveBeenCalledTimes(1);
-            expect(rememberedDraft(EVT, '4')).toMatchObject({ description: 'Boats' });
+            expect(rememberedDraft(EVT, itemBasis(4, null))).toMatchObject({ description: 'Boats' });
         } finally {
             replace.mockRestore();
         }
@@ -130,6 +159,14 @@ describe('a series left before Save', () => {
         expect(screen.queryByText(NOTE)).toBeNull();
     });
 
+    it('has it again though its visibility changed since', () => {
+        const first = render(series());
+        fireEvent.change(screen.getByLabelText('Statement'), { target: { value: 'The harbour in winter.' } });
+        first.unmount();
+        render(series({ version: 5, visibility: 'draft' as SeriesDetail['visibility'] }));
+        expect(screen.getByLabelText('Statement')).toHaveValue('The harbour in winter.');
+    });
+
     it('is forgotten once Save is done', async () => {
         render(series());
         fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Harbour' } });
@@ -146,6 +183,15 @@ describe('the kept drafts', () => {
         window.sessionStorage.setItem('curation-inbox:list-place', '40');
         forgetDrafts();
         expect(Object.keys(window.sessionStorage)).toEqual(['curation-inbox:list-place']);
+    });
+
+    it('move on with a deferred item, from the version they were typed over alone', () => {
+        rememberDraft(EVT, itemBasis(3, null), { description: 'Boats' });
+        carryDraft(EVT, 2, 3);
+        expect(rememberedDraft(EVT, itemBasis(3, null))).toEqual({ description: 'Boats' });
+        carryDraft(EVT, 3, 4);
+        expect(rememberedDraft(EVT, itemBasis(3, null))).toBeNull();
+        expect(rememberedDraft(EVT, itemBasis(4, null))).toEqual({ description: 'Boats' });
     });
 
     it('ignore what something else in the tab wrote', () => {

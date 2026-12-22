@@ -28,8 +28,8 @@ function focusTarget(refs: Refs, field: SeriesField): HTMLElement | null {
 /** The answer's words when it's about `name`, shown by that field. */
 const errorFor = (state: SeriesActionState, name: SeriesField) => (state.status === 'invalid' && state.field === name ? state.message : null);
 
-/** What the four fields show, as one value: what a save changes, and what typing was typed over. */
-const textOf = (detail: SeriesDetail) => JSON.stringify([detail.title, detail.statement, detail.shortStatement, detail.visibility]);
+/** The three texts, as one value: what typing was typed over. */
+const textOf = (detail: SeriesDetail) => JSON.stringify([detail.title, detail.statement, detail.shortStatement]);
 
 /**
  * The four fields, opened on the version the page showed. Keyed by what
@@ -37,18 +37,19 @@ const textOf = (detail: SeriesDetail) => JSON.stringify([detail.title, detail.st
  * text as the cleaning left it, while a change to the series' order (2b),
  * which bumps the version but not the text, keeps what was typed here.
  */
-function Fields({ detail, activeRevisionId, state, refs }: { detail: SeriesDetail; activeRevisionId: string | null; state: SeriesActionState; refs: Refs }) {
+function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: SeriesDetail; activeRevisionId: string | null; state: SeriesActionState; refs: Refs; saving: boolean }) {
     const [title, setTitle] = useState(detail.title);
     const [statement, setStatement] = useState(detail.statement);
     const [shortStatement, setShortStatement] = useState(detail.shortStatement);
     // Typed and not saved yet, kept in this tab (journey.ts) against the text it was typed over, not the version, which
     // a change to the series' order moves on too.
     const unsaved = title !== detail.title || statement !== detail.statement || shortStatement !== detail.shortStatement;
+    const [kept, setKept] = useState(true);
     const restored = useRef(false);
     useEffect(() => {
         const basis = textOf(detail);
         if (restored.current) {
-            if (unsaved) rememberDraft(detail.id, basis, { title, statement, shortStatement });
+            if (unsaved) setKept(rememberDraft(detail.id, basis, { title, statement, shortStatement }));
             else forgetDraft(detail.id);
             return;
         }
@@ -78,6 +79,8 @@ function Fields({ detail, activeRevisionId, state, refs }: { detail: SeriesDetai
                     className={styles.control}
                     name="title"
                     value={title}
+                    // What's typed while a save is out would be in neither the save nor the page that follows it.
+                    readOnly={saving}
                     onChange={(event) => setTitle(event.target.value)}
                     autoComplete="off"
                     aria-invalid={titleError ? true : undefined}
@@ -100,6 +103,7 @@ function Fields({ detail, activeRevisionId, state, refs }: { detail: SeriesDetai
                 className={`${styles.control} ${series.statement}`}
                 name="statement"
                 value={statement}
+                readOnly={saving}
                 onChange={(event) => setStatement(event.target.value)}
                 aria-invalid={statementError ? true : undefined}
                 aria-describedby={statementError ? 'series-statement-error series-statement-hint' : 'series-statement-hint'}
@@ -123,6 +127,7 @@ function Fields({ detail, activeRevisionId, state, refs }: { detail: SeriesDetai
                 className={styles.control}
                 name="shortStatement"
                 value={shortStatement}
+                readOnly={saving}
                 onKeyDown={(event) => {
                     if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
                 }}
@@ -171,7 +176,7 @@ function Fields({ detail, activeRevisionId, state, refs }: { detail: SeriesDetai
                     {visibilityError}
                 </p>
             ) : null}
-            {unsaved ? <DraftNote /> : null}
+            {unsaved ? <DraftNote kept={kept} /> : null}
         </>
     );
 }
@@ -210,7 +215,7 @@ export default function SeriesEditForm({ detail, activeRevisionId }: { detail: S
                 </p>
             ) : null}
             <form method="post" onSubmit={submit} aria-label="Edit series" {...submitGate(ready)}>
-                <Fields key={textOf(detail)} detail={detail} activeRevisionId={activeRevisionId} state={state} refs={refs} />
+                <Fields key={`${textOf(detail)}${detail.visibility}`} detail={detail} activeRevisionId={activeRevisionId} state={state} refs={refs} saving={pending} />
                 <p className={styles.hint}>Saving changes the draft only. {NOTHING_PUBLIC}</p>
                 <div className={styles.actions}>
                     <button type="submit" className={`${styles.button} ${styles.primary}`} {...offWhile(pending)}>
