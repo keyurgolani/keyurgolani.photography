@@ -43,30 +43,13 @@ html {
 
     /* Light theme (Premium Clean) */
     --background-color: #FAFAFA; /* Off-white for less harshness */
-    --background-color-rgb: 250, 250, 250;
     --primary-color: #121212; /* Off-black for text */
     --primary-color-rgb: 18, 18, 18;
-    
-    --tooltip-bg: rgba(255, 255, 255, 0.95);
-    --tooltip-border: rgba(0, 0, 0, 0.05);
-    --tooltip-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-    
-    --container-padding: 6px;
-    --toggle-icon-padding: 0.1em;
-    --toggle-background-rgb: 255, 255, 255;
-    --toggle-shadow-rgb: 0, 0, 0;
 
     --transition-duration: 0.4s; /* Slightly slower for luxury feel */
     --transition-ease: cubic-bezier(0.22, 1, 0.36, 1); /* Custom ease-out */
 
-    --overlay-bg-color: rgba(250, 250, 250, 0.3);
-    --caption-bg-color: rgba(250, 250, 250, 0.85);
-
-    --button-color: rgba(18, 18, 18, 0.7);
-    --button-hover-color: rgba(18, 18, 18, 1);
-    
     --secondary-color: #2D2D2D;
-    --secondary-color-rgb: 45, 45, 45;
 }
 
 /* Today's dark legacy variables, which Dark (today's site) and Black both keep. */
@@ -74,16 +57,8 @@ html {
 [data-theme="black"] {
     /* Dark theme (Premium Dark) */
     --background-color: #050505; /* Deep off-black */
-    --background-color-rgb: 5, 5, 5;
     --primary-color: #F0F0F0; /* Off-white for text */
     --primary-color-rgb: 240, 240, 240;
-
-    --tooltip-bg: rgba(20, 20, 20, 0.95);
-    --tooltip-border: rgba(255, 255, 255, 0.08);
-    --tooltip-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-
-    --overlay-bg-color: rgba(5, 5, 5, 0.7);
-    --caption-bg-color: rgba(5, 5, 5, 0.85);
 }
 
 /* The shell owns its ground and its ink, from the painting theme's tokens
@@ -109,138 +84,6 @@ h1, h2, h3, h4, h5, h6 {
     font-weight: 400;
     letter-spacing: -0.02em;
 }
-
-/* Tooltip Styles */
-[data-tooltip] {
-  position: relative;
-  cursor: pointer;
-}
-
-[data-tooltip]:before {
-  content: attr(data-tooltip);
-  position: absolute;
-  left: 50%;
-  /*transform: translateX(-50%);*/
-  padding: 0.20rem 0.4rem;
-  background: rgba(var(--primary-color-rgb), 1);
-  color: var(--background-color);
-  border: 1px solid var(--background-color);
-  border-radius: 6px;
-  font-size: 0.7rem;
-  white-space: nowrap;
-  opacity: 0;
-  visibility: hidden;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 1px 5px rgba(var(--primary-color-rgb), 0.6);
-  z-index: 1000;
-  pointer-events: none;
-  letter-spacing: 0.05rem;
-}
-
-[data-tooltip]:hover:before {
-  opacity: 0.7;
-  visibility: visible;
-  transform: translateX(30%) translateY(28px) scale(1);
-}
-
-[data-tooltip]:before {
-  transform: translateX(25%) translateY(28px) scale(0.95);
-}
-
-/* Prevent tooltip from showing on touch devices */
-@media (hover: none) {
-  [data-tooltip]:before {
-    display: none;
-  }
-}
-
-/* Theme toggle specific positioning */
-.toggle-container [data-tooltip]:before {
-  bottom: 130%;
-}
-
-/* Global Styles */
-.nav-button {
-    position: fixed;
-    display: inline;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--button-color);
-    background: transparent;
-    border: none;
-    font-size: 2.5rem;
-    cursor: pointer;
-    transition: color var(--transition-duration) ease, transform var(--transition-duration) ease;
-    z-index: 300;
-    user-select: none;
-}
-
-.nav-button:hover {
-    color: var(--button-hover-color);
-    transform: translateY(-50%) scale(1.3);
-}
-
-.prev-button {
-    left: 5%;
-}
-
-.next-button {
-    right: 5%;
-}
-
-.close-button {
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    background: transparent;
-    color: var(--button-color);
-    border: none;
-    font-size: 26px;
-    cursor: pointer;
-    transition: color var(--transition-duration) ease, transform var(--transition-duration) ease;
-    z-index: 300;
-}
-
-.close-button:hover {
-    color: var(--button-hover-color);
-    transform: scale(1.3);
-}
-
-.card-container {
-    border-radius: 8px;
-    overflow: hidden;
-    position: relative;
-    transition: transform var(--transition-duration) ease, box-shadow var(--transition-duration) ease;
-    transform-style: preserve-3d;
-}
-
-.card-content {
-
-}
-
-.card-container:hover {
-    transform: scale(1.05);
-    box-shadow: 0 10px 20px rgba(var(--primary-color-rgb), 0.2);
-}
-
-.card-caption-container {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    padding: 1em 0;
-    background-color: var(--caption-bg-color);
-    color: var(--primary-color);
-    text-align: center;
-    opacity: 0;
-    transition: opacity var(--transition-duration) ease, transform var(--transition-duration) ease;
-}
-
-.card-container:hover .card-caption-container {
-    opacity: 1;
-    transform: translateY(0);
-}
-
 
 /* Reduced-motion baseline for every route: animations and transitions end at
    once, so fades, cross-fades, shimmer, and pulses still reach their end

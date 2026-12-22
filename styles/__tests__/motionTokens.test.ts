@@ -15,8 +15,8 @@ const stylesheets = ['app', 'components', 'styles'].flatMap((dir) =>
 
 /** The set pieces that keep a time of their own, and how many declarations each file may have. */
 const SET_PIECES: Record<string, number> = {
-    // The reduced-motion baseline's near-zero durations, and the tooltip.
-    'app/globals.css': 4,
+    // The reduced-motion baseline's near-zero durations.
+    'app/globals.css': 3,
     // The opening: the portrait and its ring.
     'components/HeroReveal.module.css': 1,
     'components/ProfilePicture.module.css': 2,
