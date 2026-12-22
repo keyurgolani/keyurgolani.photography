@@ -208,3 +208,31 @@
     border-color: var(--gah-control-ink, #fff);
   }
 }
+
+/* Where there's room above the controls, the notice stands on top of them instead of taking height from the row, which
+   lifted the title and both links across the screen, and dropped them again when the photograph came. The padding is the
+   gap the empty status line keeps. The note sits one action's height and a gap higher. A smaller screen keeps it in the
+   row, where standing on top would cover the links, and so does enlarged text, whose actions are taller than 44 px. */
+@media (min-width: 64rem) and (min-height: 40rem) {
+  :global(main:not([data-text-enlarged])) .sequence {
+    position: relative;
+  }
+
+  :global(main:not([data-text-enlarged])) .sequence:has(.failure[data-failed]) {
+    padding-top: 0.5rem;
+  }
+
+  :global(main:not([data-text-enlarged])) .failureActions {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+  }
+
+  :global(main:not([data-text-enlarged])) .failure[data-failed] {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 44px + 0.5rem);
+    width: max-content;
+    max-width: 18rem;
+  }
+}

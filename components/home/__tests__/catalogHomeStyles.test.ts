@@ -87,6 +87,22 @@ describe('All bodies of work on a phone', () => {
   });
 });
 
+describe('the failure notice on a large screen', () => {
+  const large = atRule(sheet, 'media', '(min-width: 64rem) and (min-height: 40rem)')!;
+  const on = (selector: string) => declarations(large, `:global(main:not([data-text-enlarged])) ${selector}`);
+
+  it('takes no height from the row, so the title and links across the screen stay put', () => {
+    expect(on('.failureActions')).toMatchObject({ position: 'absolute', bottom: '100%' });
+    expect(on('.failure[data-failed]').position).toBe('absolute');
+    // Out of flow, it no longer keeps the empty line's gap, so the padding does.
+    expect(on('.sequence:has(.failure[data-failed])')['padding-top']).toBe(declarations(sheet, '.sequence').gap);
+  });
+
+  it('keeps the note clear above Retry and Skip', () => {
+    expect(on('.failure[data-failed]').bottom).toBe(`calc(100% + ${declarations(sheet, '.action')['min-height']} + 0.5rem)`);
+  });
+});
+
 // Dark's phone wash, from HomeChrome.module.css. From 380 px it's today's fixed wash at default text on a taller stage,
 // pixel for pixel (Dark parity). Under 380 px that wash left the title at 4.319:1 over a white photograph at 360 px, so there it
 // follows the copy at every text size, as it does at enlarged text everywhere on a phone.
