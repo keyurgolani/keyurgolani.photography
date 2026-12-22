@@ -7,6 +7,13 @@
   background: var(--home-ground, #000);
 }
 
+/* A sideways drag is a swipe between photographs (useHomeSwipe.ts), over the photograph and over the chrome, which
+   scrolls on its own. Vertical scroll and pinch zoom stay the browser's, and so does every drag once pinched in. */
+.root:not([data-pinched]),
+.root:not([data-pinched]) .chrome {
+  touch-action: pan-y pinch-zoom;
+}
+
 /* Home's part of the themes (styles/themes.css has the palettes). Light and Bright hang the photograph inside a
    margin of their ground with their surround, wash it in their ground and ink, and raise the badge over the scrim.
    Dark is today's site: it sets none of these, so every rule below falls back to v1.2.0's own value. Black is full
