@@ -14,6 +14,29 @@
   padding: clamp(3rem, 9vw, 7.5rem) 0 clamp(2rem, 4vw, 3.5rem);
 }
 
+/* On a wide screen the statement sits beside the title and the facts, so the cover starts on the first screen. The facts
+   follow the statement in the DOM and hold no control, so the Tab order is the same either way. */
+@media (min-width: 64rem) {
+  .header {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: clamp(2rem, 5vw, 5rem);
+    max-width: none;
+    padding-top: clamp(2.5rem, 4vw, 4rem);
+  }
+
+  .header > * {
+    grid-column: 1;
+  }
+
+  .header > .statement {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    margin-top: 0;
+  }
+}
+
 /* The All work link above the title (#5), the same link as the one at the end. */
 .back {
   margin: 0 0 clamp(1rem, 2.5vw, 1.75rem);
