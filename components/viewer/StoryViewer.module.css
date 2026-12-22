@@ -409,6 +409,16 @@
     min-height: calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement));
   }
 
+  /* A title with no caption: the description takes the caption's place right under it, on the caption's line, so its
+     first line shows and the fold falls before its second, never through a line. */
+  .lead:has(> .title):not(:has(> .caption)):has(+ .description > .descriptionText) {
+    min-height: 0;
+  }
+
+  .lead:has(> .title):not(:has(> .caption)) + .description > .descriptionText {
+    line-height: calc(1.5 * var(--gah-type-statement));
+  }
+
   /* With no title or caption the title line's block has nothing to show, so the first block after it takes its room,
      the Description or the technical toggle, and shows in the first screen. It keeps the same height, so the fold still
      falls in the gap after it, and the stage doesn't move. */
@@ -665,13 +675,14 @@
 
 .descriptionText,
 .pending {
-  margin: 0.25rem 0 0;
+  margin: 0;
   color: var(--cc-ink-soft);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .pending {
+  margin-top: 0.25rem;
   color: var(--cc-label);
   font-style: italic;
 }

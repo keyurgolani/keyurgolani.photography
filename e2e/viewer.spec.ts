@@ -306,7 +306,7 @@ async function titleLine(page: Page) {
         };
         const reading = root.querySelector('section[aria-labelledby]');
         const title = reading?.querySelector('h2:not(.sr-only)') ?? null;
-        const lead = reading?.querySelector('h2 ~ p, h2 ~ div p:not(:first-child)') ?? null;
+        const lead = reading?.querySelector('h2 ~ p, div:has(> h2) + div > p') ?? null;
         const leadTop = lead?.getBoundingClientRect().top ?? NaN;
         const lineHeight = lead ? parseFloat(getComputedStyle(lead).lineHeight) : NaN;
         return {
@@ -322,8 +322,8 @@ async function titleLine(page: Page) {
 }
 
 /**
- * The reading area's pieces as the first screen cuts them: the title (when shown), the caption, the Description label
- * and its text, and the technical toggle. Only running text (the caption and the description) may run across the fold.
+ * The reading area's pieces as the first screen cuts them: the title (when shown), the caption, the
+ * description, and the technical toggle. Only running text (the caption and the description) may run across the fold.
  * `lead` marks the pieces in the title line's block (the title and the caption), which comes first. `block` is the
  * reading area's child each piece sits in, so a test can tell the first block shown from the ones after it.
  */
@@ -334,7 +334,7 @@ async function foldPieces(page: Page) {
         const pieces = [...reading.querySelectorAll('h2:not(.sr-only), :scope > p, :scope > div > p, :scope > div > button')];
         return pieces.map((element) => {
             const { top, bottom } = element.getBoundingClientRect();
-            const running = element.tagName === 'P' && (element.parentElement === reading || element.previousElementSibling !== null);
+            const running = element.tagName === 'P';
             const block = blocks.findIndex((child) => child === element || child.contains(element));
             return { text: element.textContent?.trim().slice(0, 40) ?? '', top, bottom, running, lead: element.parentElement === lead, block };
         });
@@ -384,9 +384,11 @@ test('on a wide screen, the first screen ends on whole elements for every mix of
                 if (mix.photoId === P[0]) {
                     expect(line.leadText).toBe('Fixture authored caption.');
                     expect(line.leadLineBottom, `${at}: the caption's first line shows`).toBeLessThanOrEqual(line.innerHeight);
+                } else {
+                    expect(line.leadLineBottom, `${at}: the description's first line shows in the caption's place`).toBeLessThanOrEqual(line.innerHeight);
                 }
-                // The fold falls in the gap after the title line: the caption's first line, or the title alone.
-                const after = pieces[mix.photoId === P[0] ? 2 : 1];
+                // The fold falls in the gap after the title line: the caption's first line, or the description's.
+                const after = pieces[2];
                 expect(after.top, `${at}: "${after.text}", after the title line, starts under the fold`).toBeGreaterThanOrEqual(line.innerHeight);
             } else {
                 // No title (9a's fixed stage): the stage doesn't grow into the title line's room. The first block the
@@ -574,7 +576,7 @@ test('the Viewer passes the #1 checks with its fixed chrome, at both scroll ends
 
 test('a screen reader hears the description once, from the image, on a direct load with and without a caption (bug 9)', async ({ page }) => {
     // P[0] has a caption, so the reading area shows only the caption. P[1] has none, so the reading area shows the
-    // description too, hidden from a screen reader with its label.
+    // description too, hidden from a screen reader, and neither shows a "Description" label.
     for (const [photoId, description] of [
         [P[0], 'Fixture description of the harbor.'],
         [P[1], 'Fixture description of photograph 0002.'],
@@ -585,7 +587,7 @@ test('a screen reader hears the description once, from the image, on a direct lo
         const lines = tree.split('\n').filter((line) => line.includes(description));
         expect(lines, photoId).toHaveLength(1);
         expect(lines[0], photoId).toMatch(new RegExp(`^\\s*- img "${description.replace(/[.]/g, '\\.')}"`));
-        await expect(page.getByRole('main').getByText('Description', { exact: true }), photoId).toHaveCount(photoId === P[1] ? 1 : 0);
+        await expect(page.getByRole('main').getByText('Description', { exact: true }), photoId).toHaveCount(0);
     }
 });
 

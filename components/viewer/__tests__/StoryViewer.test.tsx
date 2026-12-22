@@ -302,11 +302,11 @@ describe('StoryViewer', () => {
             renderViewer({ viewer: model(photo) });
             expect(spoken()).toBe(1);
             expect(screen.getByRole('img', { name: DESCRIPTION })).toBeInTheDocument();
-            const shown = label();
-            // Without a caption the reading area still shows it, with its label, both hidden from a screen reader.
+            // Without a caption the reading area still shows it, hidden from a screen reader.
+            const shown = screen.queryByText(DESCRIPTION);
+            expect(shown === null).toBe(!('caption' in photo));
             if (shown !== null) {
                 expect(isInaccessible(shown)).toBe(true);
-                expect(isInaccessible(screen.getByText(DESCRIPTION))).toBe(true);
                 expect(shown.parentElement).toHaveAttribute('aria-hidden', 'true');
             }
         });
@@ -314,7 +314,8 @@ describe('StoryViewer', () => {
         it('shows the description, hidden, only when there\'s no caption', () => {
             renderViewer({ viewer: model({ caption: null }) });
             expect(screen.getByText(DESCRIPTION)).toBeVisible();
-            expect(label()).toBeVisible();
+            // It follows the title as it is: only the pending copy takes a label.
+            expect(label()).toBeNull();
         });
 
         it('is heard once zoomed', () => {
@@ -329,7 +330,7 @@ describe('StoryViewer', () => {
                 const { unmount } = renderViewer({ viewer: model({ caption, image: null, shareImage: null }) });
                 expect(screen.queryByRole('img')).toBeNull();
                 expect(spoken()).toBe(1);
-                expect(isInaccessible(label()!)).toBe(false);
+                expect(isInaccessible(screen.getByText(DESCRIPTION))).toBe(false);
                 unmount();
             }
         });
@@ -339,7 +340,7 @@ describe('StoryViewer', () => {
             fireEvent.error(screen.getByRole('img', { name: DESCRIPTION }));
             expect(screen.queryByRole('img')).toBeNull();
             expect(spoken()).toBe(1);
-            expect(isInaccessible(label()!)).toBe(true);
+            expect(isInaccessible(document.querySelector<HTMLElement>('section [aria-hidden="true"] > p')!)).toBe(true);
             expect(document.querySelector('[data-photo="unavailable"]')).toHaveTextContent(DESCRIPTION);
         });
 
