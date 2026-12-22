@@ -15,7 +15,7 @@
 }
 
 /* Home's part of the themes (styles/themes.css has the palettes). Light and Bright hang the photograph inside a
-   margin of their ground with their surround, wash it in their ground and ink, and raise the badge over the scrim.
+   margin of their ground with their surround, and wash it in their ground and ink.
    Dark is today's site: it sets none of these, so every rule below falls back to v1.2.0's own value. Black is full
    bleed too, with its scrim and the controls' pill in pure black. Home's modules
    sit in the shared visitor chunk (as in v1.2.0), so every visitor route carries these; they're scoped to Home's
@@ -25,7 +25,6 @@
   --home-ground: var(--gah-ground);
   --gah-stage-position: absolute;
   --gah-stage-size: auto;
-  --gah-badge-layer: 50;
 }
 
 :global(html[data-theme='light']) .root {
@@ -55,9 +54,6 @@
 }
 
 :global(html[data-theme='black']) .root {
-  /* Over the scrim, as in Light and Bright, so the hold never dims the portrait (the OLED review's P2-2): the layer-42
-     ruling was today's, which is now Dark's. */
-  --gah-badge-layer: 50;
   --gah-scrim-rgb: 0 0 0;
   --gah-scrim-ink: #f5f5f5;
   --gah-scrim-ink-soft: rgba(255, 255, 255, 0.8);
