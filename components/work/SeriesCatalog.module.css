@@ -11,7 +11,8 @@
 
 .header {
   max-width: 40rem;
-  padding: clamp(3rem, 9vw, 7.5rem) 0 clamp(2rem, 4vw, 3.5rem);
+  /* Short: the heading is a label here, so the first entry fits a laptop's first screen, count and all. */
+  padding: clamp(2rem, 4.5vw, 4rem) 0 clamp(1.5rem, 2.5vw, 2.25rem);
 }
 
 /* The serif and its weight come from the global heading rule. */
