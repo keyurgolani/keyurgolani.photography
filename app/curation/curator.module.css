@@ -644,12 +644,17 @@ p.fieldError {
   font-size: var(--gah-type-label);
 }
 
+/* A photograph already in the sequence, by its thumbnail and name, between the places it can go. */
 .member {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
   padding: 0.375rem 0.625rem 0.375rem 2.25rem;
   border-block: 1px solid var(--curator-rule);
-  color: var(--gah-ink-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--gah-ink-soft);
   font-size: var(--gah-type-label);
+  overflow-wrap: anywhere;
 }
 
 .lock {

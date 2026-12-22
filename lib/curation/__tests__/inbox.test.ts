@@ -223,6 +223,16 @@ describe('loadInbox', () => {
         expect(view.series.map((option) => option.id).sort()).toEqual([DRAFT, PUBLISHED].sort());
     });
 
+    it("names a series' photographs only for an item that offers a position", async () => {
+        const { ids } = await inbox((fx) => [fx.fact('new', fx.fresh[0])], { published: true });
+        const members = ready(await loadInbox(ids[0])).series.flatMap((option) => option.members);
+        expect(members.length).toBeGreaterThan(0);
+        for (const member of members) expect(member).toMatchObject({ name: expect.stringMatching(/\S/) });
+        // With no such item open, no photo record is read for it.
+        const none = ready(await loadInbox(`evt_${'0'.repeat(24)}`));
+        for (const member of none.series.flatMap((option) => option.members)) expect(member).not.toHaveProperty('name');
+    });
+
     it('links a ready derivative set through the curator-only media route', async () => {
         const { f, ids } = await inbox((fx) => [fx.fact('new', fx.fresh[0])]);
         const registry = await readRegistry(f.root);

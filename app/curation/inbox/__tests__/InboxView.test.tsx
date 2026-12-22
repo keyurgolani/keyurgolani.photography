@@ -564,6 +564,20 @@ describe('the forms', () => {
         expect(sent.forms[0]).toEqual({ action: 'edit', fields: { eventId: EVT(1), version: '3', base: ACTIVE, series: 'ser_draft', seriesTouched: '1', description: 'Typed by me.', decorative: 'off', intent: 'edit' } });
     });
 
+    it('name the photographs around each position, and show them, instead of their IDs', () => {
+        const named = SERIES.map((option) => ({ ...option, members: option.members.map((member, index) => ({ ...member, name: ['Pier lamps', 'coast-road.jpg'][index], thumbnailUrl: index === 0 ? THUMB(1) : null })) }));
+        renderInbox(view({ series: named }));
+        const position = screen.getByRole('combobox', { name: 'Proposed sequence position' });
+        expect(within(position).getAllByRole('option').map((option) => option.textContent)).toEqual(['At the start', 'At the end', 'After 01, Pier lamps', 'After 02, coast-road.jpg', 'Choose in sequence editor']);
+        // Mid-sentence, only the first letter is lowered: the name stays as written.
+        expect(screen.getByText(/^Suggested after 01, Pier lamps,/)).toBeInTheDocument();
+        fireEvent.change(position, { target: { value: 'editor' } });
+        const editor = screen.getByRole('group', { name: 'Place it in Harbor' });
+        expect(editor).toHaveTextContent('01 Pier lamps');
+        expect(editor.querySelector('img')).toHaveAttribute('src', THUMB(1));
+        expect(editor).not.toHaveTextContent('ph_');
+    });
+
     it('send a position picked in the sequence editor', async () => {
         renderInbox();
         fireEvent.change(screen.getByRole('combobox', { name: 'Proposed sequence position' }), { target: { value: 'editor' } });

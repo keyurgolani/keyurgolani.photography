@@ -7,6 +7,7 @@ import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHy
 import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, releaseItem, reopenItem, restoreItem, retryItem } from './actions';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import { itemUrl, moveOn } from './journey';
+import Thumbnail from '../series/Thumbnail';
 import {
     ARCHIVE_TAKEDOWN,
     archiveQuestion,
@@ -673,7 +674,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer }: Pick<ItemAc
             </label>
             {chosen && suggestedPlacement && suggested?.value === chosen.id ? (
                 <p className={styles.hint}>
-                    Suggested {placementLabel(suggestedPlacement.value, chosen.members).toLowerCase()}, {suggestedPlacement.confidence} confidence, by {suggestedPlacement.producedBy}.
+                    Suggested {placementLabel(suggestedPlacement.value, chosen.members).replace(/^A/, 'a')}, {suggestedPlacement.confidence} confidence, by {suggestedPlacement.producedBy}.
                 </p>
             ) : null}
             {chosen && editor ? (
@@ -686,7 +687,10 @@ function SuggestionFields({ detail, series, seriesProblem, answer }: Pick<ItemAc
                     {members.map((member, index) => (
                         <div key={member.photoId}>
                             <div className={styles.member}>
-                                {String(chosen.members.findIndex((entry) => entry.photoId === member.photoId) + 1).padStart(2, '0')} {member.shortId}
+                                <Thumbnail url={member.thumbnailUrl ?? null} />
+                                <span>
+                                    {String(chosen.members.findIndex((entry) => entry.photoId === member.photoId) + 1).padStart(2, '0')} {member.name ?? member.shortId}
+                                </span>
                             </div>
                             <label className={styles.slot}>
                                 <input
