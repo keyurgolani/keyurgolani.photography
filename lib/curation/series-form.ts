@@ -202,6 +202,9 @@ async function created(root: string, { title, typed }: { title: string; typed: s
     return record as unknown as AuthoredSeriesInput;
 }
 
+/** Thrown for a save of what's stored already. No one's mistake, so it isn't a refusal. */
+class UnchangedSeries extends Error {}
+
 /** Thrown for a series that moved or went since the page loaded. */
 class StaleSeries extends Error {}
 
@@ -217,7 +220,7 @@ async function edited(form: FormData, root: string, seriesId: string, expectedVe
     const opened = editable(current);
     const record: Record<string, unknown> = { ...opened, ...cleaned(values as Record<TextField, string>), visibility: visibility as SeriesVisibility };
     // Compared as values, as `photos edit` does, so text the cleaning stores as it is already is no change.
-    if (canonicalJson(record) === canonicalJson(opened)) invalid('Nothing changed, so there is nothing to save.');
+    if (canonicalJson(record) === canonicalJson(opened)) throw new UnchangedSeries('Nothing changed, so there is nothing to save.');
     return { record: record as unknown as AuthoredSeriesInput, current };
 }
 
@@ -265,6 +268,7 @@ export async function runSeriesAction(kind: SeriesActionKind, form: unknown, opt
         return answer('done', saved.id, DONE_ANSWER.create(saved.title), { href: `/curation/series/${saved.id}`, title: seriesName(saved.title) });
     } catch (error) {
         if (error instanceof SeriesFormError) return answer('invalid', seriesId, error.message, error.field ? { field: error.field } : {});
+        if (error instanceof UnchangedSeries) return answer('unchanged', seriesId, error.message);
         if (error instanceof StaleSeries) return answer('stale', seriesId, error.message);
         if (error instanceof RefusedSeries) return answer('refused', seriesId, error.message);
         if (error instanceof RecordUnusableError) {

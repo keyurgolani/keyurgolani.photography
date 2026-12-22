@@ -239,9 +239,9 @@ describe("A series' page", { timeout: 30_000 }, () => {
     it('says nothing changed when nothing did, and writes nothing', async () => {
         const { root } = await world();
         const before = authored(root);
-        expect(await run('edit', editForm(await series(root, HARBOR)))).toMatchObject({ status: 'invalid', message: 'Nothing changed, so there is nothing to save.' });
+        expect(await run('edit', editForm(await series(root, HARBOR)))).toMatchObject({ status: 'unchanged', message: 'Nothing changed, so there is nothing to save.' });
         // Text the cleaning would store as it is already counts as no change too.
-        expect(await run('edit', editForm(await series(root, HARBOR), { title: '  Harbor ' }))).toMatchObject({ status: 'invalid', message: 'Nothing changed, so there is nothing to save.' });
+        expect(await run('edit', editForm(await series(root, HARBOR), { title: '  Harbor ' }))).toMatchObject({ status: 'unchanged', message: 'Nothing changed, so there is nothing to save.' });
         expect(authored(root)).toEqual(before);
     });
 
@@ -284,7 +284,7 @@ describe("A series' page", { timeout: 30_000 }, () => {
         const shown = await series(root, HARBOR);
         const before = authored(root);
         // Nothing the form shows changed, so nothing is saved, chapters and all.
-        expect(await run('edit', editForm(shown))).toMatchObject({ status: 'invalid', message: 'Nothing changed, so there is nothing to save.' });
+        expect(await run('edit', editForm(shown))).toMatchObject({ status: 'unchanged', message: 'Nothing changed, so there is nothing to save.' });
         expect(authored(root)).toEqual(before);
         // A rename saves, and the chapters stay as they were, with their stamps.
         expect(await run('edit', editForm(shown, { title: 'Harbor at first light' }))).toMatchObject({ status: 'done' });
@@ -503,7 +503,7 @@ it('never puts a host path, an internal ID, a field key, a CLI flag or a command
     await take('edit', editForm(await series(root, GALLERY), {}, { seriesId: DRAFT, title: 'Salt roads, again' }));
     cleanups.push(setDataDir(path.join(root, 'nowhere')));
     await take('create', createForm({ title: 'Night ferries' }));
-    expect(new Set(answers.map((state) => state.status))).toEqual(new Set(['invalid', 'done', 'stale', 'busy', 'refused', 'failed']));
+    expect(new Set(answers.map((state) => state.status))).toEqual(new Set(['invalid', 'done', 'unchanged', 'stale', 'busy', 'refused', 'failed']));
     const tmp = [root, os.tmpdir(), fs.realpathSync(os.tmpdir())];
     for (const state of answers) {
         if (state.status === 'idle') continue;

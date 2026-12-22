@@ -263,7 +263,12 @@ describe('the cover and the opening photograph', () => {
         fireEvent.change(form.getByLabelText('Across, %'), { target: { value: '60' } });
         await press(form.getByRole('button', { name: 'Set cover' }));
         expect(sent.forms).toEqual([{ action: 'series', fields: { photoId: P(2), focal: 'set', focalX: '60', focalY: '25.5', ...CARRIED, op: 'cover' } }]);
-        expect(screen.getByRole('status')).toHaveFocus();
+        // The answer is right under the form it's about, before the next one.
+        const [cover, opening] = screen.getAllByRole('status');
+        expect(cover).toHaveFocus();
+        expect(cover).toHaveTextContent('Done.');
+        expect(cover.previousElementSibling).toBe(screen.getByRole('form', { name: 'Cover' }));
+        expect(opening).toBeEmptyDOMElement();
     });
 
     it('sets the opening photograph, or none', async () => {
@@ -275,6 +280,16 @@ describe('the cover and the opening photograph', () => {
         fireEvent.change(select, { target: { value: 'none' } });
         await press(form.getByRole('button', { name: 'Set opening photograph' }));
         expect(sent.forms).toEqual([{ action: 'series', fields: { photoId: 'none', ...CARRIED, op: 'opening' } }]);
+        const [cover, opening] = screen.getAllByRole('status');
+        expect(cover).toBeEmptyDOMElement();
+        expect(opening).toHaveFocus();
+    });
+
+    it('answers a change to what stands already without the alarm', async () => {
+        sent.answer = answer('unchanged', 'cover', "That's the cover already, as it stands, so nothing changed.");
+        render(<CoverForm seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
+        await press(screen.getByRole('button', { name: 'Set cover' }));
+        expect(screen.getByText(/nothing changed/).parentElement).not.toHaveAttribute('data-tone');
     });
 
     it('shows the chosen photograph whole, and a press on it sets the focal point there', async () => {

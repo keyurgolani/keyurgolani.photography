@@ -57,8 +57,8 @@ export type SeriesField = 'title' | 'slug' | 'statement' | 'shortStatement' | 'v
 export type SeriesActionState =
     | { status: 'idle' }
     | {
-          /** `stale`: the series moved since the page loaded, and nothing was written. `busy`: another write held the authored lock. */
-          status: 'done' | 'stale' | 'busy' | 'refused' | 'invalid' | 'failed';
+          /** `unchanged`: what was sent is what's stored already. `stale`: the series moved since the page loaded, and nothing was written. `busy`: another write held the authored lock. */
+          status: 'done' | 'unchanged' | 'stale' | 'busy' | 'refused' | 'invalid' | 'failed';
           action: SeriesActionKind;
           /** The series the answer is about: the one made, for a New series that went through. */
           seriesId: string | null;
@@ -168,7 +168,7 @@ export type OrderActionState =
     | { status: 'idle' }
     | {
           /** As SeriesActionState's: `stale` and `busy` wrote nothing, and the page refreshes or tries again. */
-          status: 'done' | 'stale' | 'busy' | 'refused' | 'invalid' | 'failed';
+          status: 'done' | 'unchanged' | 'stale' | 'busy' | 'refused' | 'invalid' | 'failed';
           action: OrderActionKind;
           message: string;
           field?: OrderField;
