@@ -111,7 +111,7 @@ export function arrivalOf(state: unknown): string | null {
  * while it has focus, taken off again when focus leaves, so the server HTML
  * and the Tab order stay as they were.
  */
-function focusableHeading(heading: HTMLElement): HTMLElement {
+export function focusableHeading(heading: HTMLElement): HTMLElement {
     if (!heading.hasAttribute('tabindex')) {
         heading.setAttribute('tabindex', '-1');
         heading.addEventListener('blur', () => heading.removeAttribute('tabindex'), { once: true });

@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { navItems } from '@/components/site/nav';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
+import BackToTop from './BackToTop';
 import styles from './SeriesCatalog.module.css';
-import { BACK_TO_TOP, WORK_TITLE_ID } from './titleId';
+import { WORK_TITLE_ID } from './titleId';
 
 /**
  * Work's end, with its nav thousands of pixels above: a rule, the way back up to the title, then the other sections'
@@ -16,9 +17,7 @@ export default function WorkFoot() {
     <footer className={styles.foot}>
       <ul className={styles.footLinks}>
         <li>
-          <a href={`#${WORK_TITLE_ID}`} className={styles.footLink}>
-            {BACK_TO_TOP}
-          </a>
+          <BackToTop titleId={WORK_TITLE_ID} className={styles.footLink} />
         </li>
         {navItems(routes)
           .filter((item) => item.section !== 'work')
