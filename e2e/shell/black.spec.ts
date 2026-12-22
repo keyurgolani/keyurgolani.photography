@@ -191,6 +191,8 @@ test("the series cover's hover mark draws above the print, and a missing photogr
     // Its WebP retry fails too (#6).
     await failImage(page, 'section[aria-labelledby="series-sequence"] ol li a img', missing);
     await expect(missing).toHaveCount(1);
+    // Its edge eases in.
+    await missing.evaluate((el) => Promise.all(el.getAnimations().filter((animation) => animation.timeline === document.timeline).map((animation) => animation.finished)));
     const paint = await missing.evaluate((el) => ({ image: getComputedStyle(el).backgroundImage, shadow: getComputedStyle(el).boxShadow }));
     expect(paint.image, 'the diagonal').toContain('rgba(255, 255, 255, 0.4)');
     expect(paint.shadow, 'the edge').toBe('rgba(255, 255, 255, 0.4) 0px 0px 0px 1px inset');
