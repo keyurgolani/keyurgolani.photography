@@ -89,7 +89,7 @@
   height: 32px;
   place-items: center;
   border-radius: 3px;
-  box-shadow: 0 0 0 1px var(--gah-rule);
+  box-shadow: 0 0 0 1px var(--gah-preview-rule, var(--gah-rule));
 }
 
 .theme-menu-preview-photo {

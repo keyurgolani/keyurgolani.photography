@@ -47,6 +47,8 @@ html[data-theme='black'] {
      what needs an edge to work: a field, a control, a missing photograph's box, a link's underline. */
   --gah-rule: transparent;
   --gah-rule-strong: rgba(255, 255, 255, 0.4);
+  /* The menu's previews among them: Dark's near-black page would melt into the sheet. */
+  --gah-preview-rule: var(--gah-rule-strong);
   --gah-accent: #ffffff;
   --gah-glass: rgba(0, 0, 0, 0.94);
   /* Black sheets on black: only the edge says where one ends, so it's the strongest of the five. */
