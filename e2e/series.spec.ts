@@ -340,6 +340,8 @@ test('each cover keeps its own aspect ratio under the height cap, around its foc
 });
 
 test('each sequence thumbnail keeps its 4:3 box and shows the whole photograph', async ({ page }) => {
+    // At rest, where the layout puts it: scroll-grow scales a card by where it sits on the screen.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHarbor(page);
     for (const photoId of HARBOR) {
         const link = entry(page, photoId);

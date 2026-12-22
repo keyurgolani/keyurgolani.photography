@@ -103,7 +103,7 @@ function EntryList({ entries, total }: { entries: SeriesEntry[]; total: number }
     return (
         <ol className={styles.entries} start={entries[0]?.position ?? 1}>
             {entries.map((entry) => (
-                <li key={entry.photoId} className={styles.item}>
+                <li key={entry.photoId} className={styles.item} data-grow="">
                     <Link
                         id={`photo-${entry.photoId}`}
                         href={entry.href}
@@ -115,12 +115,12 @@ function EntryList({ entries, total }: { entries: SeriesEntry[]; total: number }
                     >
                         <SeriesPhoto image={entry.image} alt="" sizes={ENTRY_SIZES} frameClassName={styles.thumbFrame} crop="contain" />
                         {/* Unpadded, so the visible number is part of the link's name (WCAG 2.5.3). */}
-                        <span className={styles.position} data-position="">
+                        <span className={styles.position} data-position="" data-grow-copy="">
                             {entry.position}
                         </span>
                     </Link>
                     {(entry.title !== null || entry.description !== null) && (
-                        <p className={styles.caption}>
+                        <p className={styles.caption} data-grow-copy="">
                             {entry.title !== null && <span className={styles.entryTitle}>{entry.title}</span>}
                             {entry.description !== null && <span className={styles.description}>{entry.description}</span>}
                         </p>

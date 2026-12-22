@@ -252,8 +252,8 @@ expect_code() {
   [ "$code" = "$expected" ] || fail "GET $endpoint returned $code, expected $expected."
 }
 
-# /api/ready's answer while nothing is published.
-NOT_PUBLISHED='. == {mode: "catalog", state: "unavailable", revisionId: null, revisionNumber: null, activatedAt: null, reason: "not-published"}'
+# /api/ready's answer while nothing is published, whatever it warns of this host's settings (smoke-catalog.sh pins that).
+NOT_PUBLISHED='del(.warnings) == {mode: "catalog", state: "unavailable", revisionId: null, revisionNumber: null, activatedAt: null, reason: "not-published"}'
 
 # 1. A throwaway library and an empty data root. Both containers run as uid
 #    1001, and the override is the smoke test's only change to the Compose file.

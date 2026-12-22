@@ -1,0 +1,109 @@
+/* Scroll-grow: a card grows a little as it nears the middle of the screen, holds full size there, and eases back less as
+   it leaves. Work's entries and a series' sequence wear the same marks (data-grow on the card, data-grow-copy on its
+   words), so this file and its tokens are the one source for both.
+
+   It's a view timeline, not a script: the browser runs it off the main thread, it's right from the first paint, and
+   nothing listens to scroll. It moves only scale and opacity, so it never shifts the layout. A browser without view
+   timelines, reduced motion and print all show every card at rest, full size, which is what every rule outside the media
+   query already paints.
+
+   With d the card's distance from the middle, in half screens, the range runs from d = 1 below to d = 1 above, and the
+   middle quarter (d < 0.25, 37.5% to 62.5%) holds still, so a caption can be read. The two curves are exact quadratics:
+   growth slows into the hold as 1 - d² does, and picks up out of it the same way. */
+:root {
+  --grow-from: 0.96;
+  --grow-to: 0.985;
+  --grow-dim-from: 0.72;
+  --grow-dim-to: 0.9;
+  --grow-image: 1.04;
+  /* The words start later than their photograph, and never go under 0.92: Light's label keeps 4.5:1 down to there. */
+  --grow-copy-from: 0.92;
+  --grow-in: cubic-bezier(0.3333, 0.6667, 0.6667, 1);
+  --grow-out: cubic-bezier(0.3333, 0, 0.6667, 0.3333);
+}
+
+@media (max-width: 39.99rem) {
+  :root {
+    --grow-from: 0.98;
+    --grow-to: 0.99;
+    --grow-dim-from: 0.85;
+    --grow-dim-to: 0.95;
+    --grow-image: 1.02;
+  }
+}
+
+/* A sequence is a grid of small photographs that people compare, so it fades and grows less than Work's covers. */
+[data-grow]:has([data-photo]) {
+  --grow-from: 0.98;
+  --grow-to: 0.99;
+  --grow-dim-from: 0.88;
+  --grow-dim-to: 0.96;
+}
+
+/* On a pale ground a fade reads as a washed-out print, so the size carries the effect. */
+html:is([data-theme='light'], [data-theme='bright']) [data-grow] {
+  --grow-dim-from: 0.94;
+  --grow-dim-to: 0.98;
+}
+
+/* Black's covers run to the edges of the screen with a hairline between them, so they hold their size. */
+html[data-theme='black'] [data-grow]:has([data-cover]) {
+  --grow-from: 1;
+  --grow-to: 1;
+}
+
+@keyframes grow-card {
+  from { scale: var(--grow-from); animation-timing-function: var(--grow-in); }
+  37.5%, 62.5% { scale: 1; animation-timing-function: var(--grow-out); }
+  to { scale: var(--grow-to); }
+}
+
+@keyframes grow-photo {
+  from { opacity: var(--grow-dim-from); animation-timing-function: var(--grow-in); }
+  37.5%, 62.5% { opacity: 1; animation-timing-function: var(--grow-out); }
+  to { opacity: var(--grow-dim-to); }
+}
+
+/* Inside its frame, so a crop drifts. Only a cropped cover: a photograph shown whole would lose its edges to it. */
+@keyframes grow-image {
+  from { scale: var(--grow-image); animation-timing-function: var(--grow-in); }
+  37.5%, to { scale: 1; }
+}
+
+@keyframes grow-copy {
+  from, 12.5% { opacity: var(--grow-copy-from); animation-timing-function: var(--grow-in); }
+  45%, to { opacity: 1; }
+}
+
+@supports (animation-timeline: view()) and (animation-range: cover calc(50% - 50vh) cover calc(50% + 50vh)) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    [data-grow] {
+      view-timeline: --grow block;
+      /* From the top edge, so two cards side by side keep their tops in line. */
+      transform-origin: 50% 0;
+    }
+
+    /* A card with keyboard focus in it is at rest, full size, so its ring is where the layout says. A missing
+       photograph's box keeps its words and its edge at full strength. */
+    [data-grow]:not(:has(:focus-visible)),
+    [data-grow]:not(:has(:focus-visible)) :is([data-cover], [data-photo]):not([data-cover='unavailable'], [data-photo='unavailable']),
+    [data-grow]:not(:has(:focus-visible)) [data-cover='cover'] img,
+    [data-grow]:not(:has(:focus-visible)) [data-grow-copy] {
+      animation: grow-card auto linear both;
+      animation-timeline: --grow;
+      animation-range: cover calc(50% - 50vh) cover calc(50% + 50vh);
+    }
+
+    [data-grow]:not(:has(:focus-visible)) :is([data-cover], [data-photo]):not([data-cover='unavailable'], [data-photo='unavailable']) {
+      animation-name: grow-photo;
+    }
+
+    [data-grow]:not(:has(:focus-visible)) [data-cover='cover'] img {
+      animation-name: grow-image;
+    }
+
+    [data-grow]:not(:has(:focus-visible)) [data-grow-copy] {
+      animation-name: grow-copy;
+    }
+  }
+}

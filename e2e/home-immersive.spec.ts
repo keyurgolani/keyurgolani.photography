@@ -29,7 +29,7 @@ function at(steps: number): string {
 
 /** HOME_CHROME_IDLE_MS and HOME_CHROME_FADE_MS in components/home/homeChromeConfig.ts. */
 const IDLE = 4000;
-const FADE = 220;
+const FADE = 300;
 /** HOME_LOADING_TIMEOUT_MS. */
 const LOADING_TIMEOUT = 6000;
 /** HeroReveal's exit starts by this long after mount: the intro's 1.5 s exit ends within the 6 s bound. */
@@ -421,7 +421,7 @@ test.describe('the pointer', () => {
         await expect(position(page)).toHaveText(positionAfter(before, 1));
     });
 
-    test('movement resets the idle, and Home recedes 4000 ms plus the 220 ms fade after the last move', async ({ page }) => {
+    test('movement resets the idle, and Home recedes 4000 ms plus the 300 ms fade after the last move', async ({ page }) => {
         await openHome(page, { clock: true });
         await revealByMouse(page);
         await runFor(page, 2000);

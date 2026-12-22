@@ -8,12 +8,16 @@
   width: min(19rem, calc(100vw - 2 * var(--site-gutter)));
   margin: 0;
   padding: 0.375rem;
-  /* Bright's popover is a framed sheet: a black rule, square, no shadow (styles/themes.css). */
-  border: 1px solid var(--gah-popover-rule, var(--gah-rule));
-  border-radius: var(--gah-popover-radius, 6px);
-  background: var(--gah-raised);
+  /* A sheet of glass (styles/glass.css), whose rim is its edge. Bright's is framed: a black rule, square, no shadow
+     (styles/themes.css). */
+  border: 1px solid var(--gah-popover-rule, transparent);
+  border-radius: var(--gah-popover-radius, 18px);
+  --glass-ground: var(--gah-raised);
+  --glass-shadow: var(--gah-popover-shadow, 0 18px 40px -16px rgb(0 0 0 / 0.45));
   color: var(--gah-ink);
-  box-shadow: var(--gah-popover-shadow, 0 18px 40px -16px rgb(0 0 0 / 0.45));
+  /* On glass the quiet words take the soft ink, which holds 4.5:1 over any photograph. */
+  --gah-label: var(--gah-ink-soft);
+  --gah-ink-muted: var(--gah-ink-soft);
   font-family: var(--gah-font-sans);
   /* Body's line height, so the curator's .page (1.45) doesn't tighten the rows (P3-3). */
   line-height: 1.6;
@@ -41,14 +45,15 @@
   gap: 0.75rem;
   min-height: 52px;
   padding: 0.375rem 0.625rem;
-  border-radius: 4px;
+  /* The sheet's radius less its padding, so the corners share a centre. */
+  border-radius: calc(var(--gah-popover-radius, 18px) - 0.375rem);
   cursor: pointer;
 }
 
 @media (hover: hover) and (pointer: fine) {
   /* A lift on every sheet: --gah-surface sits under the dark sheets, so hover vanished in the near-black sheet (design check P3-2). */
   .theme-menu-option:hover {
-    background: color-mix(in srgb, var(--gah-ink) 6%, var(--gah-raised));
+    background: color-mix(in srgb, var(--gah-ink) 6%, transparent);
   }
 }
 
@@ -135,7 +140,12 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .theme-menu-popover:popover-open {
-    animation: theme-menu-in 140ms ease-out;
+    transform-origin: 100% 0;
+    animation: theme-menu-in var(--motion-base) var(--ease-enter);
+  }
+
+  .theme-menu-option:has(.theme-menu-radio:checked) .theme-menu-check {
+    animation: theme-menu-check var(--motion-base) var(--ease-enter);
   }
 }
 
@@ -143,6 +153,18 @@
   from {
     opacity: 0;
     translate: 0 -4px;
+    scale: 0.96;
+  }
+}
+
+/* The mark is drawn, from its short stroke to its long one. */
+@keyframes theme-menu-check {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
   }
 }
 

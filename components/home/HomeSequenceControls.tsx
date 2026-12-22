@@ -52,6 +52,7 @@ const HomeSequenceControls: React.FC<HomeSequenceControlsProps> = ({
       role="group"
       aria-label="Slideshow"
       className={styles.controls}
+      data-glass="dock"
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >

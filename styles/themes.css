@@ -42,13 +42,14 @@ html[data-theme='black'] {
   --gah-rule-strong: rgba(255, 255, 255, 0.4);
   --gah-accent: #ffffff;
   --gah-glass: rgba(0, 0, 0, 0.94);
+  /* Black sheets on black: only the edge says where one ends, so it's the strongest of the five. */
+  --glass-edge: rgba(255, 255, 255, 0.6);
   /* Drawn, not filled: the action is a white line around white type, and fills on hover. */
   --gah-action: transparent;
   --gah-action-ink: #f5f5f5;
   --gah-action-rule: #f5f5f5;
   --gah-action-hover: #ffffff;
   --gah-action-hover-ink: #000000;
-  --gah-popover-rule: rgba(255, 255, 255, 0.32);
   --gah-popover-shadow: none;
   /* The KG mark filled, a white disc with black letters (the OLED review's P2-1): the one lit mark on a page of type
      on nothing. It's identity, not an action, so it isn't drawn (SiteNav and the error page read these). */
@@ -78,6 +79,10 @@ html[data-theme='light'] {
   --gah-rule-strong: #847767;
   --gah-accent: #2a4a72;
   --gah-glass: rgba(235, 229, 217, 0.9);
+  /* Paper glass: the photograph's darks are lifted, so dark type reads over any of them. */
+  --glass-tone: contrast(0.35) brightness(1.5);
+  --glass-edge: rgba(255, 255, 255, 0.9);
+  --glass-sheen: linear-gradient(170deg, rgba(255, 255, 255, 0.45), transparent 55%);
   --gah-action: #2a4a72;
   --gah-action-ink: #fbf8f2;
   --gah-radius: 2px;
@@ -103,12 +108,20 @@ html[data-theme='bright'] {
   --gah-accent: #0b0b0b;
   --gah-glass: #ffffff;
   --gah-glass-blur: 0px;
+  /* The strongest tint of the five: a white wall has to stay a wall. */
+  --glass-tint: 70%;
+  --glass-tint-control: 55%;
+  /* Paper glass: the photograph's darks are lifted, so dark type reads over any of them. */
+  --glass-tone: contrast(0.35) brightness(1.5);
+  --glass-sheen: linear-gradient(170deg, rgba(255, 255, 255, 0.5), transparent 55%);
+  /* The menu stays a framed sheet: a black rule, square, no shadow. */
+  --gah-popover-rule: #111111;
+  --glass-edge: #ffffff;
   --gah-action: #0b0b0b;
   --gah-action-ink: #ffffff;
   --gah-radius: 0px;
   --focus-ring-light: #000000;
   --focus-ring-dark: #ffffff;
-  --gah-popover-rule: #111111;
   --gah-popover-radius: 0px;
   --gah-popover-shadow: none;
   --background-color: #ffffff;
@@ -165,11 +178,14 @@ html[data-theme='bright'] {
   --gah-mark-outline: 1px solid var(--gah-ink);
 }
 
-/* styles/tokens.css's reduced-transparency rule, which the theme blocks would otherwise outrank. */
-@media (prefers-reduced-transparency: reduce) {
+/* styles/tokens.css's solid glass, which the theme blocks would otherwise outrank. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   html[data-theme] {
     --gah-glass: var(--gah-ground);
     --gah-glass-blur: 0px;
+    --glass-tint: 100%;
+    --glass-tint-control: 100%;
+    --glass-sheen: none;
   }
 }
 
@@ -177,8 +193,8 @@ html[data-theme='bright'] {
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(root),
   ::view-transition-new(root) {
-    animation-duration: 180ms;
-    animation-timing-function: ease-out;
+    animation-duration: var(--motion-base);
+    animation-timing-function: var(--ease-standard);
   }
 }
 

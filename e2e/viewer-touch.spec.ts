@@ -1110,7 +1110,7 @@ test.describe('presentation', () => {
             }
         }
         for (const name of ['Previous photograph', 'Next photograph']) {
-            expect(await button(page, name).evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(8, 11, 10, 0.9)');
+            expect(await button(page, name).evaluate((element) => getComputedStyle(element).backgroundColor), `${name}: the Viewer's ground as glass`).toMatch(/^color\(srgb 0\.06\d* 0\.08\d* 0\.07\d* \/ 0\.45\)$/);
         }
         await expectReflow(viewer(page).locator('a, button'));
     });

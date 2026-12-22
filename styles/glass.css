@@ -1,0 +1,126 @@
+/* Glass: the material of the few surfaces that float over photographs, and of nothing else. A surface says which it is
+   with data-glass: 'bar' (the nav on Home), 'sheet' (the theme menu), 'dock' (Home's controls) and 'control' (the
+   Viewer's round buttons). Its tokens are in styles/tokens.css, and each theme tunes them in styles/themes.css.
+
+   The photograph shows through softened, richer, and with its brightness held back, which is what lets the tint be thin
+   and still keep the words at 4.5:1 over any photograph. Light falls on it from the top: a sheen across the face, a rim
+   that fades down the sides, a dark line under the thickness, and, for a mouse, a soft light that trails the pointer
+   (components/motion/GlassLight.tsx). */
+@property --glass-x {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --glass-y {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+[data-glass] {
+  isolation: isolate;
+  background: var(--glass-sheen), color-mix(in srgb, var(--glass-ground, var(--gah-ground)) var(--glass-tint), transparent);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+[data-glass]:not([popover]) {
+  position: relative;
+}
+
+[data-glass='dock'],
+[data-glass='control'] {
+  background: var(--glass-sheen), color-mix(in srgb, var(--glass-ground, var(--gah-ground)) var(--glass-tint-control), transparent);
+}
+
+[data-glass='control'] {
+  box-shadow: var(--glass-highlight);
+}
+
+[data-glass='bar'] {
+  box-shadow: inset 0 -1px 0 var(--gah-rule);
+}
+
+[data-glass='sheet'] {
+  -webkit-backdrop-filter: var(--glass-filter-sheet);
+  backdrop-filter: var(--glass-filter-sheet);
+}
+
+/* The rim: a hairline of light, brightest along the top, gone by the foot. */
+[data-glass]:not([data-glass='bar'])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--glass-edge), color-mix(in srgb, var(--glass-edge) 30%, transparent) 45%, transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  [data-glass] {
+    transition: --glass-x var(--motion-slow) var(--ease-standard), --glass-y var(--motion-slow) var(--ease-standard);
+  }
+
+  [data-glass]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(11rem circle at var(--glass-x) var(--glass-y), var(--glass-glow), transparent);
+    opacity: 0;
+    transition: opacity var(--motion-base) var(--ease-standard);
+    pointer-events: none;
+  }
+
+  [data-glass]:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Pressed glass gives: smaller, its light dimmed, its thickness deeper. */
+[data-glass='control']:not([aria-disabled='true']):active {
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.3);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-glass='control'] {
+    transition: scale var(--motion-base) var(--ease-spring), border-color var(--motion-fast) var(--ease-standard);
+  }
+
+  [data-glass='control']:not([aria-disabled='true']):active {
+    scale: 0.94;
+    transition-duration: var(--motion-fast);
+  }
+}
+
+/* Solid, by request: no light, no blur, and an edge to say where it ends. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  [data-glass]:not([data-glass='bar']) {
+    box-shadow: 0 0 0 1px var(--gah-rule-strong);
+  }
+
+  [data-glass]::before,
+  [data-glass]::after {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-glass] {
+    background: Canvas;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  [data-glass]::before,
+  [data-glass]::after {
+    display: none;
+  }
+}

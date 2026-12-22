@@ -255,6 +255,8 @@ const ROOM: Record<string, { sm: number; md: number }> = { dark: { sm: 0, md: 0 
 
 for (const theme of THEMES) {
     test(`in ${theme}, the whole entry is its link's target, cover, surround and copy, and the ring is the token's, inset on it and unclipped`, async ({ page }) => {
+        // At rest, where the layout puts it: scroll-grow scales a card by where it sits on the screen.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
         await openWork(page);
         await expect(page.locator('html')).toHaveAttribute('data-theme-choice', theme);
@@ -347,6 +349,8 @@ test.describe('the grown target', () => {
 
     for (const theme of THEMES) {
         test(`in ${theme}, the grown target stays inside the gutter at 375, and neighbours' targets never meet at 768`, async ({ page }) => {
+            // At rest, where the layout puts it: scroll-grow scales a card by where it sits on the screen.
+            await page.emulateMedia({ reducedMotion: 'reduce' });
             await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
             await page.setViewportSize({ width: 375, height: 812 });
             await openWork(page);

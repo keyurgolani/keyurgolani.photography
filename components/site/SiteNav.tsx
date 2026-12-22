@@ -22,7 +22,7 @@ export default function SiteNav({ surface = 'gallery' }: SiteNavProps) {
   const routes = useSiteRoutes();
   const section = currentSection(usePathname(), routes.basePath);
   return (
-    <nav aria-label="Primary" className={styles.nav} data-surface={surface === 'about' ? 'about' : undefined}>
+    <nav aria-label="Primary" className={styles.nav} data-surface={surface === 'about' ? 'about' : undefined} data-glass={section === 'home' ? 'bar' : undefined}>
       <div className={styles.start}>
         {/*
           The name holds the visible "KG Keyur Golani" in order (WCAG 2.5.3). The space

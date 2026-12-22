@@ -102,6 +102,8 @@ for (const viewport of VIEWPORTS) {
     });
 
     test(`at ${viewport.width}, Work's covers and a series' cover meet the screen's edge, with no box`, async ({ page }) => {
+        // At rest, where the layout puts it: scroll-grow scales a card by where it sits on the screen.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await openBlack(page, '/work', viewport);
         const cover = page.getByRole('main').locator('ul > li').first().locator('[class*="frame"]').first();
         const box = await cover.boundingBox();
@@ -205,5 +207,5 @@ test("the menu's Black swatch is the print edge to edge, unlike Dark's inset pri
     });
     expect(swatch.fill).toBe(BLACK);
     expect(swatch.edge, 'the photo fills the tile').toBeLessThanOrEqual(1);
-    expect(await page.locator('.theme-menu-popover').evaluate((el) => getComputedStyle(el).backgroundColor), "the menu's sheet").toBe(BLACK);
+    expect(await page.locator('.theme-menu-popover').evaluate((el) => getComputedStyle(el).backgroundColor), "the menu's sheet, pure black glass").toMatch(/^color\(srgb 0 0 0 \/ 0\.\d+\)$/);
 });

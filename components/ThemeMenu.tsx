@@ -117,7 +117,7 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
           (Dark now)
         </span>
       </button>
-      <div ref={popover} id={popoverId} popover="auto" className="theme-menu-popover" data-placement={placement}>
+      <div ref={popover} id={popoverId} popover="auto" className="theme-menu-popover" data-glass="sheet" data-placement={placement}>
         {/* A pointer's choice crossfades; the arrow keys' don't, since they pass every theme on the way. */}
         <fieldset
           className="theme-menu-group"

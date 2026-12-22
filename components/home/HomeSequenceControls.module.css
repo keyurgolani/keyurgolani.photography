@@ -1,5 +1,5 @@
 /* The chrome's sequence region places these at the bottom right, and the
-   chrome alone decides whether they show. One scrim keeps the white text and
+   chrome alone decides whether they show. One sheet of glass keeps the white text and
    icons legible over any photograph, white included. */
 .controls {
   display: flex;
@@ -8,8 +8,7 @@
   max-width: 100%;
   padding: 0.25rem;
   border-radius: 26px;
-  /* The theme's control scrim and ink (HomeChrome.module.css); Dark's are today's. */
-  background: var(--gah-control-scrim, rgba(0, 0, 0, 0.65));
+  /* The sheet itself is styles/glass.css's dock. */
   color: var(--gah-control-ink, #fff);
 }
 
@@ -83,7 +82,7 @@
 /* Scale feedback only with motion allowed, and hover only for a fine pointer. */
 @media (prefers-reduced-motion: no-preference) {
   .button {
-    transition: transform 0.2s ease;
+    transition: transform var(--motion-base) var(--ease-spring);
   }
 }
 

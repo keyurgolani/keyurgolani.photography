@@ -151,8 +151,8 @@ for (const choice of ['system', 'dark', 'light', 'bright', 'black'] as const) {
             await page.setViewportSize(VIEWPORTS[0]);
             await page.goto(`${CATALOG_ORIGIN}${path}`);
             await waitForHydration(page);
-            // A fresh load, once any first transition has settled.
-            await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
+            // A fresh load, once any first transition has settled. A scroll-driven animation never finishes on its own.
+            await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.timeline === document.timeline).map((animation) => animation.finished.catch(() => undefined))));
             const own = await page.evaluate(PAGE_PAINT);
             expect(own.aboutSurfaces).toBe(0);
 

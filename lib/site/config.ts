@@ -41,13 +41,25 @@ export function getMetadataBase(): URL {
   return getSiteOrigin() ?? new URL(LOCAL_ORIGIN);
 }
 
+/**
+ * What's wrong with a production server's `SITE_URL`, with the reason and
+ * never the value, or null when it's valid. `/api/ready` carries it for as
+ * long as it's true.
+ */
+export function siteUrlWarning(): string | null {
+  if (process.env.NODE_ENV !== 'production') return null;
+  const read = readSiteUrl();
+  if ('origin' in read) return null;
+  return `${read.problem}, so share links point at ${LOCAL_ORIGIN}. Set it to the site's public origin, like https://keyurgolani.photography.`;
+}
+
 let warned = false;
 
-/** Warns once, with the reason and never the value, when a production server starts without a valid `SITE_URL`. */
+/** Logs `siteUrlWarning()` once, when a production server starts. */
 export function checkSiteUrl(): void {
-  if (warned || process.env.NODE_ENV !== 'production') return;
-  const read = readSiteUrl();
-  if ('origin' in read) return;
+  if (warned) return;
+  const warning = siteUrlWarning();
+  if (warning === null) return;
   warned = true;
-  console.warn(`${read.problem}, so share links point at ${LOCAL_ORIGIN}. Set it to the site's public origin, like https://keyurgolani.photography.`);
+  console.warn(warning);
 }

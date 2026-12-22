@@ -1,11 +1,34 @@
 import type { Config } from 'tailwindcss';
 
 const config: Config = {
-  content: [
-    "./app/**/*.{js,ts,jsx,tsx,mdx}",
-    "./components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./utils/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
+  content: {
+    files: ["./app/**/*.tsx", "./components/**/*.tsx", "!**/__tests__/**"],
+    // Classes come from className attributes alone. By default every word in a file counts, so a comment or a string that
+    // says "ring", "table" or "container" puts that utility's rules on every page. Only className="…" and className={`…`}
+    // are read, so write a utility in one of those.
+    extract: {
+      tsx: (source) => [...source.matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)].flatMap(([, plain = '', template = '']) => (plain || template).split(/[\s'"`${}]+/)),
+    },
+  },
+  // Nothing here uses these, and each puts its variables on every element of every page.
+  corePlugins: {
+    borderSpacing: false,
+    boxShadow: false,
+    boxShadowColor: false,
+    contain: false,
+    filter: false,
+    backdropFilter: false,
+    fontVariantNumeric: false,
+    gradientColorStops: false,
+    ringWidth: false,
+    rotate: false,
+    scale: false,
+    scrollSnapType: false,
+    skew: false,
+    touchAction: false,
+    transform: false,
+    translate: false,
+  },
   // Dark is today's site, and Black is dark too, so the legacy dark: variants apply in both.
   darkMode: ['variant', ['&:is([data-theme="dark"] *)', '&:is([data-theme="black"] *)']],
   // Wraps every hover: and group-hover: utility in (hover: hover) and (pointer: fine), so a tap never leaves hover styles behind.

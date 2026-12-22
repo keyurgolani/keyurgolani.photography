@@ -46,7 +46,7 @@ export default function SeriesCatalog({ work }: SeriesCatalogProps) {
                         const describedBy = series.shortStatement !== null ? `${statementId} ${countId}` : countId;
                         return (
                             <li key={series.id} className={styles.item}>
-                                <div className={styles.entry}>
+                                <div className={styles.entry} data-grow="">
                                     {/* The first two covers load at once, the first at high priority and the second at low,
                                         the rest as they near the viewport (#3). Keyed on the cover's file, so a refresh that brings a new cover
                                         clears a failure. Decorative, with alt="": the title names the link. */}
@@ -56,7 +56,7 @@ export default function SeriesCatalog({ work }: SeriesCatalogProps) {
                                         loading={index === 0 ? 'lead' : index === 1 ? 'eager' : 'lazy'}
                                         span={coverSpan(index)}
                                     />
-                                    <div className={styles.copy}>
+                                    <div className={styles.copy} data-grow-copy="">
                                         {/* The title link prefetches its series on a pointer, focus or touch only, never on coming into view,
                                             and keyboard focus brings the whole entry into view (B10). */}
                                         <h2 className={styles.seriesTitle}>
