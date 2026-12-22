@@ -23,6 +23,14 @@
   line-height: 1.6;
 }
 
+/* On a short screen the choices scroll inside the sheet, down to the last, and the page behind stays put. A box of its
+   own: the popover's rim would scroll away with it, and a fieldset doesn't hold its overscroll. */
+.theme-menu-scroll {
+  max-height: calc(100dvh - var(--site-nav-height) - 1.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .theme-menu-group {
   margin: 0;
   padding: 0;
