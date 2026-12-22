@@ -1445,14 +1445,64 @@ main.state {
   grid-column: 2;
 }
 
-/* A native checkbox, drawn at the full 44 px target so its box is what gets the focus token, inset so the list's own
-   scroll edge never clips the ring. The tick is the system's own, coloured by accent-color. */
+/* A native checkbox whose box is the full 44 px target, so it's what gets the focus token, inset so the list's own
+   scroll edge never clips the ring. What shows is a 20 px square, as the form's own checkbox is, level with the list's
+   headings, so the photographs outweigh it. */
 .pickBox {
+  display: grid;
   width: 44px;
   height: 44px;
+  align-items: center;
+  justify-content: end;
   margin: 0;
-  accent-color: var(--curator-primary);
+  padding: 0 0.5rem 0 0;
+  border: 0;
+  background: none;
+  appearance: none;
   cursor: pointer;
+}
+
+.pickBox::before,
+.pickBox:checked::after {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  content: '';
+}
+
+.pickBox::before {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--gah-ink-muted);
+  border-radius: var(--gah-radius);
+  background: var(--curator-field);
+}
+
+.pickBox:checked::before {
+  border-color: var(--curator-primary);
+  background: var(--curator-primary);
+}
+
+/* The tick: two sides of a small box, turned. */
+.pickBox:checked::after {
+  width: 7px;
+  height: 12px;
+  margin: -3px 0 0;
+  border: solid var(--curator-primary-ink);
+  border-width: 0 2px 2px 0;
+  justify-self: center;
+  transform: rotate(45deg);
+}
+
+/* With forced colours the system draws its own box and tick, whose state it always shows. */
+@media (forced-colors: active) {
+  .pickBox {
+    appearance: auto;
+  }
+
+  .pickBox::before,
+  .pickBox:checked::after {
+    content: none;
+  }
 }
 
 .pickBox:focus-visible {
