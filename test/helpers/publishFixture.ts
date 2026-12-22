@@ -251,7 +251,7 @@ export async function createRemovalsFixture({ dir }: { dir?: string } = {}): Pro
     return { ...fixture, live, hidden };
 }
 
-/** Salt Roads' accent on the hand-written revision 4: too dark for the Viewer's dark bands (accent.contrast). */
+/** Salt Roads' accent on the hand-written revision 4: too dark for the Viewer's dark ground (accent.contrast). */
 export const DARK_ACCENT = '#202020';
 /** Low Tide Hours' accent with `rules: 2`: not a #rrggbb color at all (accent.format). */
 export const BAD_ACCENT = 'sea green';

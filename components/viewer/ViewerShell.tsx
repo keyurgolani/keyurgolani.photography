@@ -683,6 +683,20 @@ export default function ViewerShell({ mode, children }: { mode: ViewerMode; chil
 
     /** Where the last arrow press is taking the zoomed photograph, so quick presses add up while it still glides there. */
     const panning = useRef<{ left: number; top: number; until: number } | null>(null);
+    // A wheel, a drag, a change of zoom or another photograph ends the glide, so the next arrow starts from where the photograph is.
+    useEffect(() => {
+        const root = rootRef.current;
+        const stop = () => {
+            panning.current = null;
+        };
+        stop();
+        root?.addEventListener('wheel', stop, { capture: true, passive: true });
+        root?.addEventListener('pointerdown', stop, true);
+        return () => {
+            root?.removeEventListener('wheel', stop, true);
+            root?.removeEventListener('pointerdown', stop, true);
+        };
+    }, [zoomed, chrome?.photoId]);
     /**
      * An arrow while zoomed moves the photograph (panForKey), wherever focus is but on the photograph itself, which
      * scrolls natively, and in the reading area, where Up and Down are the page's. True once it has moved it: at an

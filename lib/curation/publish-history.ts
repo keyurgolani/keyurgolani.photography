@@ -486,7 +486,7 @@ export const draftNoteFor = (target: number) =>
  * the command line accepts.
  */
 const ACCEPTED_WORDS: Record<string, string> = {
-    'accent.contrast': "an accent color that's hard to read on the Viewer's dark bands",
+    'accent.contrast': "an accent color that's hard to read on the Viewer's dark ground",
     'accent.format': "an accent color the site can't show",
     'route.slug-change': "an address change that doesn't keep the old address",
     'route.alias-reassigned': 'an address taken from another series',
@@ -499,7 +499,7 @@ export function acceptedWords(codes: readonly string[]): string {
 }
 
 const ACCENT_WORDS: Record<string, string> = {
-    'accent.contrast': "accent color: it's hard to read on the Viewer's dark bands",
+    'accent.contrast': "accent color: it's hard to read on the Viewer's dark ground",
     'accent.format': "accent color: it isn't a color the site can show",
 };
 
@@ -573,7 +573,7 @@ function addressAt(series: SeriesAddresses, field: string | undefined): string |
 
 /**
  * Each editorial rule in `codes`, in the owner's words with no rule ID:
- * "Salt Roads' accent color: it's hard to read on the Viewer's dark bands".
+ * "Salt Roads' accent color: it's hard to read on the Viewer's dark ground".
  * #5's route rules name the addresses from `addresses`. A rule the copy
  * doesn't know yet names its series, "Salt Roads' style, which today's
  * checks flag", or reads "a style today's checks flag". Words two rules
