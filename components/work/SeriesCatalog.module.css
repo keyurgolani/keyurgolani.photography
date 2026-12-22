@@ -21,6 +21,8 @@
   font-size: var(--gah-type-display);
   line-height: var(--gah-display-leading);
   letter-spacing: var(--gah-display-tracking);
+  /* Back to top lands on the title and shows the navigation above it too. */
+  scroll-margin-top: 50vh;
 }
 
 .empty {

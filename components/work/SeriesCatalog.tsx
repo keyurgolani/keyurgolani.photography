@@ -4,6 +4,7 @@ import { coverSpan } from './coverSizes';
 import WorkCoverImage from './WorkCoverImage';
 import WorkEntryLink from './WorkEntryLink';
 import styles from './SeriesCatalog.module.css';
+import { WORK_TITLE_ID } from './titleId';
 
 /** The reference treatment's Work title (Gallery After Hours). Interface copy, not authored content. */
 export const WORK_TITLE = 'Bodies of work';
@@ -31,7 +32,8 @@ export default function SeriesCatalog({ work }: SeriesCatalogProps) {
     return (
         <main className={styles.page}>
             <header className={styles.header}>
-                <h1 className={styles.title}>{WORK_TITLE}</h1>
+                {/* Back to top (WorkFoot) lands here, so a screen reader hears where it is and the next Tab is the first entry. */}
+                <h1 id={WORK_TITLE_ID} className={styles.title} tabIndex={-1}>{WORK_TITLE}</h1>
             </header>
             {work.series.length === 0 ? (
                 <p className={styles.empty} data-catalog-revision={work.catalogRevision}>

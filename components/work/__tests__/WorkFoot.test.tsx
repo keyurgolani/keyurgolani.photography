@@ -6,9 +6,10 @@ import SiteRoutesProvider from '@/components/site/SiteRoutes';
 const links = () => within(screen.getByRole('contentinfo')).getAllByRole('link');
 
 describe('WorkFoot', () => {
-  it('leads from the end of Work to the other two sections, and adds no second navigation landmark', () => {
+  it('leads from the end of Work back up, and to the other two sections, and adds no second navigation landmark', () => {
     render(<WorkFoot />);
     expect(links().map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Back to top', '#work-title'],
       ['Home', '/'],
       ['About', '/about'],
     ]);
@@ -22,6 +23,6 @@ describe('WorkFoot', () => {
         <WorkFoot />
       </SiteRoutesProvider>,
     );
-    expect(links().map((link) => link.getAttribute('href'))).toEqual([base, `${base}/about`]);
+    expect(links().map((link) => link.getAttribute('href'))).toEqual(['#work-title', base, `${base}/about`]);
   });
 });

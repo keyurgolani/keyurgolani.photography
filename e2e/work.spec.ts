@@ -228,7 +228,7 @@ test('nothing unpublished reaches the served HTML or the RSC payload of a client
 
 test('Work passes the #1 checks, with SiteNav outside main, Work current, and no data-surface', async ({ page }) => {
     await openWork(page);
-    await checkSurface(page, { entries: entries(page), pseudo: '::after', controls: [primary(page).locator('a, button')] });
+    await checkSurface(page, { entries: entries(page), pseudo: '::after', controls: [primary(page).locator('a, button'), page.getByRole('link', { name: 'Back to top' })] });
     await expectHoverRulesGated(page);
     await expect(page.locator('main nav')).toHaveCount(0);
     await expect(primary(page).locator('[aria-current="page"]')).toHaveText(['Work']);
@@ -401,6 +401,18 @@ test('Tab reaches the entries right after SiteNav, in order, and Enter opens the
     await entry(page, PUBLISHED[1].slug).focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(`${origin()}/work/${PUBLISHED[1].slug}`);
+});
+
+test('Back to top, after the last entry, brings back the navigation and puts focus on the title', async ({ page }) => {
+    await openWork(page);
+    await entry(page, PUBLISHED[PUBLISHED.length - 1].slug).focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Back to top' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await page.keyboard.press('Tab');
+    await expect(entry(page, PUBLISHED[0].slug)).toBeFocused();
 });
 
 // B3's body, item 93, in B10: the browser scrolls only the focused title into view, so Shift+Tab back up the list

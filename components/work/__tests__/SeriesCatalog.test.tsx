@@ -137,6 +137,13 @@ describe('SeriesCatalog', () => {
 
     // Work's revision marker (#171, B3), as Home's main (B6) and the series page's main (B4) carry theirs: the
     // revision every entry came from, for B12's freshness rows.
+    it('gives the title an id and lets it take focus, for Back to top', () => {
+        render(<SeriesCatalog work={work([series(1)])} />);
+        const title = screen.getByRole('heading', { level: 1 });
+        expect(title).toHaveAttribute('id', 'work-title');
+        expect(title).toHaveAttribute('tabindex', '-1');
+    });
+
     it('marks the series list with the revision its entries came from', () => {
         render(<SeriesCatalog work={work([series(1), series(2)])} />);
         expect(screen.getByRole('list')).toHaveAttribute('data-catalog-revision', `rev_${'a'.repeat(64)}`);

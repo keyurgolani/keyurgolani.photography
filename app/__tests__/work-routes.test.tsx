@@ -159,7 +159,7 @@ describe('Work on a served revision', () => {
         const html = await workHtml();
         const links = [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(([, href]) => href);
         // The series, then the page's end (WorkFoot).
-        expect(links).toEqual(['/work/route-b', '/work/route-a', '/', '/about']);
+        expect(links).toEqual(['/work/route-b', '/work/route-a', '#work-title', '/', '/about']);
         // Each link is its h2's only child, named by the title (#171, B3).
         const titles = [...html.matchAll(/<h2[^>]*><a [^>]*>([^<]*)<\/a><\/h2>/g)].map(([, title]) => title);
         expect(titles).toEqual(['Route B', 'Route A']);
