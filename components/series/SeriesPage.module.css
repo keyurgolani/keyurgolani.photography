@@ -463,6 +463,17 @@
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
+  transition: text-underline-offset var(--motion-base) var(--ease-standard);
+}
+
+.allWork:focus-visible {
+  text-underline-offset: 0.4em;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .allWork:hover {
+    text-underline-offset: 0.4em;
+  }
 }
 
 /* Black: the cover meets the screen's edge (the OLED review's P1-2), to the left at 1440 and edge to edge on a phone;

@@ -42,7 +42,7 @@ function Step({ step, href, actions }: { step: ViewerStep; href: string | null; 
     const classes = `${styles.step} ${className}`;
     if (actions === null && href !== null) {
         return (
-            <Link href={href} replace prefetch={false} className={classes} aria-label={label} data-viewer-step={step}>
+            <Link href={href} replace prefetch={false} className={classes} aria-label={label} data-viewer-step={step} data-glass="control">
                 {icon}
             </Link>
         );
@@ -54,6 +54,7 @@ function Step({ step, href, actions }: { step: ViewerStep; href: string | null; 
             aria-label={label}
             aria-disabled={href === null ? 'true' : undefined}
             data-viewer-step={step}
+            data-glass="control"
             onClick={actions === null ? undefined : () => actions.step(step)}
         >
             {icon}

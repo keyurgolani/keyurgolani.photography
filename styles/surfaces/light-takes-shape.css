@@ -16,6 +16,6 @@
   --lts-type-plate: clamp(1.75rem, 1.15rem + 1.6vw, 2.625rem);
 }
 
-@media (prefers-reduced-transparency: reduce) {
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   [data-surface='about'] { --lts-glass: var(--lts-paper); }
 }
