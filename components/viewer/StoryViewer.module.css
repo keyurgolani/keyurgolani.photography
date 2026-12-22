@@ -107,7 +107,9 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   /* The reading area takes what the stage leaves, so its ground reaches the foot of the screen under a short one. */
-  grid-template-rows: auto auto minmax(auto, 1fr);
+  /* The header's row is its content's height. An auto row is only that where the grid's height is free: in the modal,
+     whose height is set, it stopped at the header's min-height, 4 px short, and more once the header wraps. */
+  grid-template-rows: max-content auto minmax(auto, 1fr);
   grid-template-areas:
     'header header header'
     'previous viewport next'
@@ -710,7 +712,7 @@
       calc(100svh - var(--viewer-header) - var(--viewer-step-row) - var(--viewer-reading-allowance))
     );
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto minmax(auto, 1fr);
+    grid-template-rows: max-content auto auto minmax(auto, 1fr);
     grid-template-areas:
       'header header'
       'viewport viewport'

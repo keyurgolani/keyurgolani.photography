@@ -179,6 +179,26 @@ test.describe('opened from the series page, the Viewer is a modal dialog', () =>
         await expect(entry(page, P[1])).toBeAttached();
     });
 
+    test('lays out as the photograph\'s own page does: the same header, stage and reading area, header wrapped or not', async ({ page }) => {
+        const places = () =>
+            viewer(page).evaluate((root) =>
+                ['header', '[data-viewer-stage]', '[data-viewer-reading]'].map((part) => {
+                    const { top, height } = root.querySelector(part)!.getBoundingClientRect();
+                    return { part, top, height };
+                }),
+            );
+        for (const text of ['100%', '200%']) {
+            const enlarge = () => page.evaluate((size) => document.documentElement.style.setProperty('font-size', size), text);
+            await openFromSeries(page, P[1]);
+            await enlarge();
+            const modal = await places();
+            await page.goto(`${origin()}${href(P[1])}`);
+            await waitForHydration(page);
+            await enlarge();
+            expect(modal, `${text} text`).toEqual(await places());
+        }
+    });
+
     test('Tab and Shift+Tab never leave the dialog for the series page behind it', async ({ page }) => {
         await openFromSeries(page, P[1]);
         // Close, Zoom, Previous, Next, the technical toggle: one more than twice the count wraps every way out.
