@@ -239,6 +239,18 @@ html[data-theme='bright'] {
   border-radius: 50%;
   background: linear-gradient(135deg, var(--gah-ground) 0 50%, var(--gah-ink) 50% 100%);
   box-shadow: 0 0 0 1px var(--gah-rule-strong);
+  transition: box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+/* Pointed at, or with its menu open: a full-ink ring in a halo of the nav pill's tint, as the links beside it answer. */
+.theme-menu-button:has(+ .theme-menu-popover:popover-open) .theme-menu-swatch {
+  box-shadow: 0 0 0 1px var(--swatch-lit, var(--gah-ink)), 0 0 0 7px color-mix(in srgb, var(--swatch-lit, var(--gah-ink)) 9%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-menu-button:hover .theme-menu-swatch {
+    box-shadow: 0 0 0 1px var(--swatch-lit, var(--gah-ink)), 0 0 0 7px color-mix(in srgb, var(--swatch-lit, var(--gah-ink)) 9%, transparent);
+  }
 }
 
 /* Forced colours drop the gradient and the ring, which would leave an empty circle (P2-5). */
@@ -263,6 +275,7 @@ html:not([data-theme='dark']) [data-now='dark'] {
 
 /* SiteNav's paper variant on About keeps the paper's ink. */
 [data-surface='about'] .theme-menu-button {
+  --swatch-lit: var(--lts-ink);
   color: var(--lts-ink-soft);
 }
 
