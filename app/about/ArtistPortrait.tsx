@@ -13,8 +13,8 @@ export interface ArtistPortraitProps {
   alias?: string;
 }
 
-/** Wide, the portrait takes the 41% column. Stacked, the full width inside the page padding. */
-export const PORTRAIT_SIZES = '(min-width: 64rem) 41vw, 100vw';
+/** Wide, the portrait takes the 41% column. On a phone held sideways, a 14rem one. Stacked, the full width inside the page padding. */
+export const PORTRAIT_SIZES = '(min-width: 64rem) 41vw, (min-width: 40rem) and (max-height: 30rem) 14rem, 100vw';
 
 /**
  * The portrait in its paper frame, with the name and alias in a caption band

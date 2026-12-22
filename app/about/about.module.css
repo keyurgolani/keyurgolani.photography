@@ -28,7 +28,8 @@
   color: var(--lts-ink);
 }
 
-/* One column in DOM order below 64rem: portrait, statement, links. The
+/* One column in DOM order below 64rem: portrait, statement, links, but for a
+   phone on its side (the short-window block below). The
    mockup's 41% portrait column from 64rem, the article centered against it. */
 .layout {
   display: flex;
@@ -72,9 +73,8 @@
 }
 
 /* #179's frame: 4:3 stacked, under a cap of min(45svh, 28rem), and 4:5 side
-   by side. On a short window the cap wins over the ratio: at 640 by 400 (a
-   landscape phone, or 1280 by 800 at 200% zoom) the photo is 180 px tall, so
-   the heading still starts inside the first viewport. On a tablet the 28rem
+   by side. On a short, narrow window the cap wins over the ratio, so the
+   heading still starts inside the first viewport. On a tablet the 28rem
    cap holds the photo to 448 px for the same reason. Side by side the figure
    keeps to its own height at the top of the grid row, so a taller statement
    can't stretch the photo out of 4:5. The fallback panel's sizer takes this
@@ -192,6 +192,31 @@
 @media (min-width: 64rem) {
   .article {
     padding: 2rem 0 2rem 9%;
+  }
+}
+
+/* A phone on its side is too short to stack: a full-width photo under the cap is a strip that crops the face at the
+   eyes. So the portrait stands beside the statement here too, at the 4:5 of the wide layout. The share keeps room for
+   the words when text is enlarged. */
+@media (min-width: 40rem) and (max-width: 63.99rem) and (max-height: 30rem) {
+  .layout {
+    display: grid;
+    grid-template-columns: min(14rem, 38%) minmax(0, 1fr);
+    gap: 0 2rem;
+    padding-block: 1.25rem 2rem;
+  }
+
+  .portrait {
+    align-self: start;
+  }
+
+  .photo {
+    aspect-ratio: 4 / 5;
+    max-height: none;
+  }
+
+  .article {
+    justify-content: start;
   }
 }
 
