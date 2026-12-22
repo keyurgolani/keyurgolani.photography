@@ -363,11 +363,27 @@
   }
 }
 
+/* A wide screen under 40rem tall, mostly a phone held sideways: the photograph is what the visitor turned it for, so the
+   header and the stage's padding give it all they can. The header is its 44 px buttons and the accent rule with 2 px
+   each side, 3.25rem, and the stage chrome is exactly the padding, so the reading area starts at the fold. fitSizes()
+   in viewerSizes.ts counts both. */
+@media (min-width: 48rem) and (max-height: 39.99rem) {
+  .viewer {
+    --viewer-header: 3.25rem;
+    --viewer-stage-chrome: 1.5rem;
+    --viewer-stage-pad: 0.75rem;
+  }
+
+  .header {
+    padding-block: 0.125rem;
+  }
+}
+
 /* The title line in the first screen (#9b), on a wide screen at least 40rem tall: the reading area's allowance, as the
    approved design keeps the title and the caption's first line in view. The stage chrome above allows 4rem for the
    stage's padding, more than it takes here, so the lead gives the difference back. A shorter wide screen (a phone held
-   sideways, a laptop at 150%) keeps the whole first screen for the photograph, as it would have before, and fitSizes()
-   in viewerSizes.ts asks for that box's rung there.
+   sideways, a laptop at 150%) keeps the whole first screen for the photograph (above), and fitSizes() in viewerSizes.ts
+   asks for that box's rung there.
    The lead is the same for every photograph (9a's fixed stage), though the title and the caption are both optional, so
    the stage never changes height from one photograph to the next. The title and the caption sit in a block at least
    the title line's height (.lead), so whatever it holds, the next element starts under the first screen, which ends

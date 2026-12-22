@@ -427,8 +427,11 @@ test('on a wide screen under 40rem tall, a phone held sideways or a laptop at 15
         await page.setViewportSize(size);
         await openViewer(page, P[0]);
         const line = await titleLine(page);
-        // All the header (3.5rem) and the stage chrome (4rem) leave, with no room kept for the title line.
-        expect(line.frame && line.frame.bottom - line.frame.top, `${size.width} by ${size.height}`).toBeCloseTo(size.height - 120, 0);
+        // All the header (3.25rem) and the stage's padding (1.5rem) leave, with no room kept for the title line. At 960 by
+        // 600 the 3:2 photograph meets its other limit first, 80vw across.
+        expect(line.frame && line.frame.bottom - line.frame.top, `${size.width} by ${size.height}`).toBeCloseTo(Math.min(size.height - 76, (0.8 * size.width * 2) / 3), 0);
+        // The first screen ends where the stage does, so no strip of the reading area shows with nothing in it.
+        expect(line.reading?.top, `${size.width} by ${size.height}: the reading area starts at the fold`).toBeCloseTo(size.height, 0);
     }
 });
 
