@@ -43,8 +43,8 @@ async function openViewer(page: Page, photoId: string): Promise<void> {
 
 /**
  * Everything on the page the browser keeps in place while it scrolls (fixed or sticky), marked, for checkSurface's
- * chrome: none may cover a control's focus ring. The Viewer has none of its own today (#7, decided: no sticky
- * header, since the fixed stage keeps the controls in view), so this catches one added later.
+ * chrome: none may cover a control's focus ring. The Viewer's header is the one it has (#7 had decided against it,
+ * since the fixed stage keeps the controls in view; the reading area under the stage doesn't).
  */
 async function fixedChrome(page: Page): Promise<Locator[]> {
     const count = await page.evaluate(() => {
@@ -656,6 +656,22 @@ test('the technical details open apart from the photograph, and the first photog
     if (!image || !facts) throw new Error('No box');
     const overlap = Math.min(image.y + image.height, facts.y + facts.height) - Math.max(image.y, facts.y);
     expect(overlap, 'the panel never covers the photograph').toBeLessThanOrEqual(0);
+});
+
+test('Close, the position and Zoom stay on screen at the foot of the page, over the reading area', async ({ page }) => {
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 480 });
+    await openViewer(page, P[1]);
+    await technical(page).click();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect(await page.evaluate(() => scrollY), 'the page scrolled').toBeGreaterThan(60);
+    expect((await header(page).boundingBox())!.y).toBeCloseTo(0, 0);
+    for (const control of [close(page), zoom(page)]) await expect(control).toBeInViewport({ ratio: 1 });
+    // On top, not under the photograph or its controls.
+    const onTop = await zoom(page).evaluate((button) => {
+        const { left, top, width, height } = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+    });
+    expect(onTop).toBe(true);
 });
 
 test('one tap moves to the next photograph, and one tap opens the technical details', async ({ page }, testInfo) => {
