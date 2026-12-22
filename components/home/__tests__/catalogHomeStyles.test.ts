@@ -37,7 +37,7 @@ const px = (value: string) => {
   return parseFloat(match[1]) * (match[2] === 'rem' ? 16 : 1);
 };
 
-const PHONE = '(min-width: 22.5rem) and (max-width: 39.99rem)';
+const PHONE = '(min-width: 22.5rem) and (max-width: 39.99rem), (min-width: 40rem) and (max-height: 30rem)';
 /** Beside Enter only where Enter is: the empty state's link has no Enter to sit beside, so it stays under the heading. */
 const WORK = ':global(main:not([data-text-enlarged])) .enter + .work';
 
@@ -46,13 +46,13 @@ describe('All bodies of work on a phone', () => {
   const work = declarations(sheet, '.work');
   const phone = atRule(sheet, 'media', PHONE);
 
-  it('keeps both a full 44 px target, stacked 0.5rem apart from 40rem up', () => {
+  it('keeps both a full 44 px target, stacked 0.5rem apart on a screen that is neither narrow nor short', () => {
     expect(enter['min-height']).toBe('44px');
     expect(work['min-height']).toBe('44px');
     expect(work['margin-top']).toBe('0.5rem');
   });
 
-  it('sits beside Enter the series from 360 px to the phone breakpoint, at default text', () => {
+  it('sits beside Enter the series from 360 px to the phone breakpoint, and on a phone held sideways, at default text', () => {
     expect(phone, `@media ${PHONE}`).toBeDefined();
     expect(px('22.5rem')).toBe(360);
     // Beside Enter, top to top, the desktop pair's 0.5rem apart: Enter is the anchor.

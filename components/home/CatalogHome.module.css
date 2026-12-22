@@ -133,8 +133,9 @@
    from 360 px in every theme (Inter's advances: 140 + 8 + 153 px, against Bright's 304 px inside the print, the
    narrowest). Below 360, or with the text enlarged, it stays under Enter, and Dark's wash follows the copy there as it
    does today. Without anchoring it rides Enter's row at the story's right edge, its margin taking back its height. Only
-   the link after Enter moves: the empty state has no Enter, so its link stays under the heading. */
-@media (min-width: 22.5rem) and (max-width: 39.99rem) {
+   the link after Enter moves: the empty state has no Enter, so its link stays under the heading. A phone held sideways
+   takes it too: stacked, the pair pushed the slideshow's controls past the bottom of the screen. */
+@media (min-width: 22.5rem) and (max-width: 39.99rem), (min-width: 40rem) and (max-height: 30rem) {
   @supports (anchor-name: --home-enter) {
     :global(main:not([data-text-enlarged])) .enter + .work {
       position: absolute;
