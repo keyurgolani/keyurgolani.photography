@@ -173,6 +173,24 @@
   }
 }
 
+/* Both links give under a press, as the controls beside them do. While the page is on the way they stay down, with the
+   nav's line under the words, so a slow connection still answers. */
+@media (prefers-reduced-motion: no-preference) {
+  .enter,
+  .work {
+    transition: scale var(--motion-base) var(--ease-spring);
+  }
+
+  :is(.enter, .work):is(:active, :has([data-pending])) {
+    scale: 0.95;
+  }
+}
+
+:is(.enter, .work):has([data-pending]) {
+  text-decoration: underline 2px;
+  text-underline-offset: 0.45em;
+}
+
 /* The sequence region: a failure notice, its actions, then #2's controls, at the bottom right. */
 .sequence {
   display: flex;

@@ -7,6 +7,7 @@ import HeroReveal from '@/components/HeroReveal';
 import { useDocumentVisible } from '@/components/motion/useDocumentVisible';
 import { usePrefersReducedMotion } from '@/components/motion/usePrefersReducedMotion';
 import { padPosition } from '@/components/positionLabel';
+import LinkPending from '@/components/site/LinkPending';
 import LoadingState from '@/components/site/LoadingState';
 import SiteNav from '@/components/site/SiteNav';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
@@ -77,6 +78,7 @@ function EmptyHome() {
           {/* #4's way on from here, the featured story's own link, under the heading, since there's no series to enter. */}
           <Link href={routes.workHref()} className={styles.work} data-glass="control">
             All bodies of work
+            <LinkPending />
           </Link>
         </div>
       }
@@ -445,10 +447,12 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait }: Featu
             </div>
             <Link ref={enterRef} href={series.href} className={styles.enter}>
               Enter the series
+              <LinkPending />
             </Link>
             {/* #4's secondary way on, to every series rather than this one. Its href is the site's, so a preview keeps it. */}
             <Link href={routes.workHref()} className={styles.work} data-glass="control">
               All bodies of work
+              <LinkPending />
             </Link>
           </div>
         }
