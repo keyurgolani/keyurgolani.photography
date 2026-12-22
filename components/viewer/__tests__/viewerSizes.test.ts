@@ -61,7 +61,7 @@ describe('fitSizes', () => {
         const rem = (property: string) => {
             let value: string | undefined;
             css.walkRules('.viewer', (rule) => {
-                if (rule.parent?.type !== 'atrule' || (rule.parent as AtRule).params !== '(min-width: 48rem) and (max-height: 39.99rem)') return;
+                if (rule.parent?.type !== 'atrule' || (rule.parent as AtRule).params !== '(min-width: 48rem) and (max-height: 39.99rem), (min-width: 30rem) and (max-height: 29.99rem)') return;
                 rule.walkDecls(property, (decl) => {
                     value = decl.value;
                 });

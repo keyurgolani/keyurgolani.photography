@@ -350,7 +350,7 @@
 
 /* On a wide screen the zoomed stage keeps the fitted one's height, padding included, so Zoom never moves Previous, Next
    or the words under the photograph. A phone's keeps its own (below). */
-@media (min-width: 48rem) {
+@media (min-width: 48rem), (min-width: 30rem) and (max-height: 29.99rem) {
   .viewport[data-zoomed] {
     height: calc(var(--viewer-stage-height) + 2 * var(--viewer-stage-pad));
     max-height: none;
@@ -389,10 +389,11 @@
 }
 
 /* A wide screen under 40rem tall, mostly a phone held sideways: the photograph is what the visitor turned it for, so the
-   header and the stage's padding give it all they can. The header is its 44 px buttons and the accent rule with 2 px
+   header and the stage's padding give it all they can. A smaller phone held sideways, under 48rem wide and 30rem tall, is
+   the same screen and takes the same layout, Previous and Next beside the photograph (the narrow block below leaves it). The header is its 44 px buttons and the accent rule with 2 px
    each side, 3.25rem, and the stage chrome is exactly the padding, so the reading area starts at the fold. fitSizes()
    in viewerSizes.ts counts both. */
-@media (min-width: 48rem) and (max-height: 39.99rem) {
+@media (min-width: 48rem) and (max-height: 39.99rem), (min-width: 30rem) and (max-height: 29.99rem) {
   .viewer {
     --viewer-header: 3.25rem;
     --viewer-stage-chrome: 1.5rem;
@@ -736,11 +737,11 @@
   overflow-wrap: anywhere;
 }
 
-/* Narrow screens: the photograph takes the width, and Previous and Next sit in a row under it, at the edges.
+/* Narrow screens, but not a phone held sideways (above): the photograph takes the width, and Previous and Next sit in a row under it, at the edges.
    As in the approved mockup, the stage takes the height the screen has left and centers the photograph in it, so the
    arrows and the start of the reading area sit at the foot of the first screen, under the thumb (#9b). The reading area
    runs on from there to the foot of the page, and a long one scrolls. */
-@media (max-width: 47.99rem) {
+@media (max-width: 29.99rem), (max-width: 47.99rem) and (min-height: 30rem) {
   .viewer {
     /* The arrows' row under the stage: the arrow, and its margins (below). */
     --viewer-step-gap: clamp(0.5rem, 2vw, 1.5rem);

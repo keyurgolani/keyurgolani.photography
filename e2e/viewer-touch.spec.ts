@@ -1133,10 +1133,10 @@ test.describe('presentation', () => {
         }
     });
 
-    test('at 200% browser zoom, both modes show Previous and Next whole in the first screen, under the photograph', async ({ page }, testInfo) => {
+    test('at 200% browser zoom, both modes show Previous and Next whole in the first screen, beside the photograph', async ({ page }, testInfo) => {
         runsOn(testInfo, 'desktop');
-        // 1280 by 800 and 1440 by 900 at 200%: the narrow layout, on a screen shorter than the square the stage keeps on a
-        // phone. A phone held sideways under 48rem wide gets the same layout and the same cap.
+        // 1280 by 800 and 1440 by 900 at 200%, and a phone held sideways under 48rem wide: too short to stack, so the arrows
+        // stand beside the photograph, which keeps the height.
         for (const size of [
             { width: 640, height: 400 },
             { width: 720, height: 450 },
@@ -1151,7 +1151,7 @@ test.describe('presentation', () => {
                 const layout = await viewer(page).evaluate((root) => {
                     const box = (selector: string) => {
                         const rect = root.querySelector(selector)?.getBoundingClientRect();
-                        return rect ? { top: rect.top, bottom: rect.bottom } : null;
+                        return rect ? { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right } : null;
                     };
                     return {
                         innerHeight,
@@ -1165,8 +1165,10 @@ test.describe('presentation', () => {
                 for (const arrow of [layout.previous, layout.next]) {
                     expect(arrow, at).not.toBeNull();
                     expect(arrow!.bottom, `${at}: the arrow ends inside the first screen`).toBeLessThanOrEqual(layout.innerHeight);
-                    expect(layout.frame && layout.frame.bottom <= arrow!.top, `${at}: the arrow sits under the photograph`).toBe(true);
                 }
+                expect(layout.frame!.bottom, `${at}: the photograph is whole in the first screen`).toBeLessThanOrEqual(layout.innerHeight);
+                expect(layout.previous!.right, `${at}: Previous is beside the photograph`).toBeLessThanOrEqual(layout.frame!.left);
+                expect(layout.next!.left, `${at}: Next is beside the photograph`).toBeGreaterThanOrEqual(layout.frame!.right);
                 if (mode === 'modal') await page.keyboard.press('Escape');
             }
         }
