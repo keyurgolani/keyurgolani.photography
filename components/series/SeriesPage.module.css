@@ -328,6 +328,12 @@
   transition: box-shadow var(--motion-fast) var(--ease-standard);
 }
 
+/* A series of upright photographs alone gets upright frames (allUpright(), SeriesSequence.tsx), so each fills its own
+   instead of standing in the middle half of a wide one. */
+.sequence[data-shape='tall'] .thumbFrame {
+  --slot-ratio: 4 / 5;
+}
+
 /* One frame size, a window cut to each print (spec §3). The slot is the mat: its fill and the outer layers (Bright's
    frame, Light's hairline and shadow, Dark's shadow). The print is centred and, where the theme sets
    --gah-slot-print to 1, sized to its own ratio (--photo-ratio, from SeriesPhoto) in the slot's, and carries the

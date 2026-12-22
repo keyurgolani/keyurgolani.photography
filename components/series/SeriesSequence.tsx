@@ -90,6 +90,14 @@ function focusById(id: string): void {
     if (box.top < 0 || box.bottom > window.innerHeight) target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
 }
 
+/**
+ * Whether every photograph of the series is upright, and all of them are on this first page: then its frames are upright
+ * too, for the whole visit. One landscape among them, or a page still to come, keeps the usual 3:2.
+ */
+function allUpright(entries: readonly SeriesEntry[], total: number): boolean {
+    return entries.length === total && entries.every(({ image }) => image !== null && image.width / image.height < 0.9);
+}
+
 const failureText = (from: number, to: number) => (typeof navigator !== 'undefined' && navigator.onLine === false ? `${failedLabel(from, to)} ${OFFLINE}` : failedLabel(from, to));
 
 /**
@@ -386,7 +394,7 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
     const earlierState = restoring ? 'restoring' : loading === 'earlier' ? 'loading' : failed === 'earlier' ? 'error' : 'idle';
 
     return (
-        <section ref={section} className={styles.sequence} aria-labelledby="series-sequence" aria-busy={restoring ? true : undefined}>
+        <section ref={section} className={styles.sequence} data-shape={allUpright(serverPage, total) ? 'tall' : undefined} aria-labelledby="series-sequence" aria-busy={restoring ? true : undefined}>
             <h2 id="series-sequence" className={styles.sequenceHeading}>
                 {SEQUENCE_HEADING}
             </h2>
