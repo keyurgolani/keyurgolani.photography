@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useSelectedLayoutSegments } from 'next/navigation';
-import { use, useEffect, useRef, type ReactNode } from 'react';
+import { use, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { focusHeading } from '@/components/series/returnPosition';
 import { useLandingHold } from './routeAnnouncer';
 import type { ViewerMode } from './viewerContext';
@@ -14,7 +14,7 @@ import { whenIdle } from './whenIdle';
  * never rejects (a modal's failure settles on the fallback, a page's waits over the server's HTML), and `use` reads
  * whichever load is current, so a failed one is never kept the way React.lazy would keep it.
  */
-function ViewerShell(props: { mode: ViewerMode; children: ReactNode }) {
+function ViewerShell(props: { mode: ViewerMode; linkOf?: (photoId: string) => Element | null; children: ReactNode }) {
     const Shell = use(loadViewerShell(props.mode));
     return <Shell {...props} />;
 }
@@ -146,11 +146,17 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
         wasOpen.current = modalOpen;
     }, [modalOpen, holdLanding]);
 
+    /** Where the modal opens from and closes to: the link pressed, or, moved on from it, the entry of the photograph shown. */
+    const linkOf = useCallback((photoId: string): Element | null => {
+        const pressed = opener.current;
+        return pressed?.photoId === photoId && pressed.element.isConnected ? pressed.element : document.getElementById(`photo-${photoId}`);
+    }, []);
+
     if (onPhotoPage) return <ViewerShell mode="page">{slotHoldsPhoto ? modal : children}</ViewerShell>;
     return (
         <>
             {children}
-            {modalOpen ? <ViewerShell mode="modal">{modal}</ViewerShell> : null}
+            {modalOpen ? <ViewerShell mode="modal" linkOf={linkOf}>{modal}</ViewerShell> : null}
         </>
     );
 }

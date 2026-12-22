@@ -17,6 +17,7 @@ import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type V
 import { PAN_STEP, isViewerPath, panForKey, stepForKey, type ViewerStep } from './viewerKeys';
 import { useDoubleTap } from './useDoubleTap';
 import { useMousePan } from './useMousePan';
+import { openFrom, returnTo } from './openFrom';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
 import { whenIdle } from './whenIdle';
 import { UNAVAILABLE_ANNOUNCEMENT, accentValue, boundaryText, moveText, offlineText } from './viewerLabels';
@@ -97,6 +98,13 @@ async function fetchPeek(catalogApiHref: (path: string) => string, slug: string,
     }
 }
 
+export interface ViewerShellProps {
+    mode: ViewerMode;
+    /** The modal's: the series page's link for a photograph, which it opens out of and closes back into, or null. */
+    linkOf?: (photoId: string) => Element | null;
+    children: ReactNode;
+}
+
 /**
  * The Viewer's frame for one session (#9). The [slug] layout keeps it mounted
  * across every move, so the controls it renders (Close, Zoom, Previous, Next)
@@ -163,7 +171,7 @@ async function fetchPeek(catalogApiHref: (path: string) => string, slug: string,
  * intercepted route's not-found), which takes the controls' place: the shell
  * announces it and puts focus on its heading.
  */
-export default function ViewerShell({ mode, children }: { mode: ViewerMode; children: ReactNode }) {
+export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps) {
     const router = useRouter();
     const { catalogApiHref, photoHref } = useSiteRoutes();
     const [chrome, setChrome] = useState<ViewerChromeState | null>(null);
@@ -450,6 +458,21 @@ export default function ViewerShell({ mode, children }: { mode: ViewerMode; chil
         setZoomed(false);
     }, [noteZoomFocus]);
 
+    /** What the modal's opening and closing movements read, kept current. No movement under reduced motion. */
+    const flight = useRef({ reduced, linkOf });
+    useLayoutEffect(() => {
+        flight.current = { reduced, linkOf };
+    }, [reduced, linkOf]);
+    const linkShown = () => (shownPhoto.current === null ? null : (flight.current.linkOf?.(shownPhoto.current) ?? null));
+    // Before the effect below, whose own cleanup closes the dialog: the photograph is still where the visitor saw it.
+    useLayoutEffect(
+        () => () => {
+            const dialog = rootRef.current ?? null;
+            if (dialog instanceof HTMLDialogElement && !flight.current.reduced) returnTo(dialog, linkShown());
+        },
+        [],
+    );
+
     // The modal: open it once the shell holds the controls (or the unavailable state), so showModal() moves focus inside.
     const ready = chrome !== null || unavailable;
     useLayoutEffect(() => {
@@ -466,7 +489,10 @@ export default function ViewerShell({ mode, children }: { mode: ViewerMode; chil
         };
         dialog.addEventListener('cancel', onCancel);
         dialog.addEventListener('close', close);
-        if (!dialog.open) dialog.showModal();
+        if (!dialog.open) {
+            dialog.showModal();
+            if (!flight.current.reduced) openFrom(dialog, linkShown());
+        }
         return () => {
             dialog.removeEventListener('cancel', onCancel);
             dialog.removeEventListener('close', close);
