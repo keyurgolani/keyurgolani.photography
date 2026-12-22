@@ -84,6 +84,11 @@ describe('the Light Takes Shape paper', () => {
   it.each(['--lts-ink', '--lts-ink-soft'])('keeps %s at 4.5:1 on --lts-paper', (ink) => {
     expect(contrast(values.get(ink)!, values.get('--lts-paper')!)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('sets the portrait\'s name on its mat, the same solid paper, at 4.5:1', () => {
+    expect(values.get('--lts-caption-bg')).toBe(values.get('--lts-frame'));
+    expect(contrast(values.get('--lts-caption-ink')!, values.get('--lts-frame')!)).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 describe('the Chromatic Chapters text', () => {

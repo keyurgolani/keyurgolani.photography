@@ -98,8 +98,8 @@ describe('About in each theme', () => {
     expect([t['--lts-rule'], t['--lts-link-rule'], t['--about-glow-rest']]).toEqual(['transparent', 'transparent', '0']);
   });
 
-  it("puts Bright's caption on the white mat under the print (P3-3), not on a band", () => {
-    const t = themeTokens('bright');
+  it.each(['light', 'bright'])("puts %s's caption on the mat under the print (P3-3), not on a band", (theme) => {
+    const t = themeTokens(theme);
     expect(t['--lts-caption-bg']).toBe(t['--lts-frame']);
   });
 });

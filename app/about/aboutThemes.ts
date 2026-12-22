@@ -18,7 +18,7 @@ const LIGHT =
   '--lts-paper:#ebe5d9;--lts-glass:#ebe5d9e6;--lts-ink:#29231d;--lts-ink-soft:#4d443a;--lts-ribs:none;' +
   '--lts-rule:#29231d24;--lts-rule-strong:#847767;--lts-frame:#f8f5ee;' +
   '--lts-shadow:0 0 0 1px #29231d14,0 16px 28px -14px #3c2a146b;--lts-link-rule:#2a4a72;' +
-  '--lts-caption-bg:#f8f5eeeb;--lts-caption-ink:#3a3229';
+  '--lts-caption-bg:#f8f5ee;--lts-caption-ink:#3a3229';
 const BRIGHT =
   '--lts-paper:#fff;--lts-ink:#0b0b0b;--lts-ink-soft:#3d3d3d;--lts-rib:#00000009;--lts-rule:#00000029;' +
   '--lts-rule-strong:#767676;--lts-glass:#fff;--lts-frame:#fff;--lts-shadow:0 0 0 2px #111;--lts-link-rule:#767676;' +
