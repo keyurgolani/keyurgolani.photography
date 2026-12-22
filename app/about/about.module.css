@@ -249,7 +249,8 @@
   margin: 0 0 0.75rem;
   color: var(--lts-ink-soft);
   font-family: var(--font-serif), serif;
-  font-size: clamp(1rem, 0.95rem + 0.2vw, 1.0625rem);
+  /* The size a series introduction has: this is the page's main text. */
+  font-size: var(--gah-type-statement);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
