@@ -357,6 +357,24 @@ describe('keys (#178)', () => {
     });
 });
 
+describe('Zoom opens on the middle of the photograph', () => {
+    it('centers the zoomed region both ways, each time it zooms in', () => {
+        // jsdom lays nothing out, so the region's sizes are set here.
+        for (const [name, size] of [['scrollWidth', 1920], ['clientWidth', 1200], ['scrollHeight', 1320], ['clientHeight', 680]] as const) {
+            vi.spyOn(HTMLElement.prototype, name, 'get').mockReturnValue(size);
+        }
+        renderShell('page', 2, { withImage: true });
+        for (let time = 0; time < 2; time++) {
+            fireEvent.click(zoom());
+            expect([stage().scrollLeft, stage().scrollTop]).toEqual([360, 320]);
+            stage().scrollLeft = 0;
+            stage().scrollTop = 0;
+            fireEvent.click(zoom());
+            expect([stage().scrollLeft, stage().scrollTop], 'zooming out scrolls nothing').toEqual([0, 0]);
+        }
+    });
+});
+
 describe('Escape while zoomed (#178)', () => {
     it('in the modal, only resets the zoom, and focus moves from the zoomed region to Zoom; the next Escape closes', () => {
         renderShell('modal', 2, { withImage: true });

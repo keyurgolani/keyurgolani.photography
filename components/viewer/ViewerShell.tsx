@@ -471,6 +471,15 @@ export default function ViewerShell({ mode, children }: { mode: ViewerMode; chil
         };
     }, [mode, ready, close, unzoom]);
 
+    // Zoom opens on the photograph's middle, where its subject usually is, not its top left corner. A double-tap runs this
+    // too (flushSync), before it measures and scrolls on to the place tapped, so the finger's place still wins.
+    useLayoutEffect(() => {
+        const stage = zoomed ? rootRef.current?.querySelector<HTMLElement>(`${STAGE_SELECTOR}[data-zoomed]`) : null;
+        if (!stage) return;
+        stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
+        stage.scrollTop = (stage.scrollHeight - stage.clientHeight) / 2;
+    }, [zoomed]);
+
     // When the zoomed region resets with focus in it, its tabIndex goes and focus would drop to the body: put it on Zoom.
     const wasZoomed = useRef(false);
     useLayoutEffect(() => {

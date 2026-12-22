@@ -432,6 +432,22 @@ test('on a wide screen under 40rem tall, a phone held sideways or a laptop at 15
     }
 });
 
+test('Zoom opens on the middle of the photograph', async ({ page }) => {
+    // Small enough a window that the fixture's 900 px photograph has more to show zoomed.
+    if (page.viewportSize()!.width > 800) await page.setViewportSize({ width: 800, height: 600 });
+    await openViewer(page, P[0]);
+    await zoom(page).click();
+    const region = page.getByRole('region', { name: 'Zoomed photograph' });
+    const off = await region.evaluate((stage) => {
+        const [box, frame] = [stage.getBoundingClientRect(), stage.querySelector('figure')!.getBoundingClientRect()];
+        return { across: frame.left + frame.width / 2 - (box.left + stage.clientWidth / 2), down: frame.top + frame.height / 2 - (box.top + stage.clientHeight / 2), range: stage.scrollWidth - stage.clientWidth };
+    });
+    expect(off.range, 'the zoomed photograph is wider than the stage').toBeGreaterThan(0);
+    expect(Math.abs(off.across), 'centered across').toBeLessThanOrEqual(1);
+    // A phone's stage is padded at its top alone, so the middle down is off by half of that.
+    expect(Math.abs(off.down), 'centered down').toBeLessThanOrEqual(12);
+});
+
 test('on a phone, the stage takes the screen less a fixed reading allowance, with the photograph centered in it, and the reading area runs on to the foot of the page', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile', 'The narrow layout.');
     await page.setViewportSize({ width: 390, height: 844 });
