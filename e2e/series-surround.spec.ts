@@ -140,7 +140,9 @@ for (const theme of THEMES) {
                 await page.keyboard.press('Tab');
                 await entry(page, 1).focus();
             }
-            const marked = await slot.evaluate((el) => {
+            // The mark eases in, so read it once it has.
+            const marked = await slot.evaluate(async (el) => {
+                await Promise.all(el.getAnimations().filter((animation) => animation.timeline === document.timeline).map((animation) => animation.finished));
                 const style = getComputedStyle(el);
                 return { shadow: style.boxShadow, outline: `${style.outlineStyle} ${style.outlineWidth}`, offset: style.outlineOffset };
             });
@@ -174,9 +176,9 @@ for (const theme of THEMES) {
             probe.remove();
             return color;
         });
-        const shadow = await slot.evaluate((el) => getComputedStyle(el).boxShadow);
         // One inset 1 px line in the theme's rule, and nothing else: today's edge, in every theme.
-        expect(shadow, 'the missing box draws only its edge, in the theme\'s rule').toBe(`${rule} 0px 0px 0px 1px inset`);
+        // It eases in, so this waits for it.
+        await expect(slot, 'the missing box draws only its edge, in the theme\'s rule').toHaveCSS('box-shadow', `${rule} 0px 0px 0px 1px inset`);
         await entry(page, 1).hover();
         expect(await slot.evaluate((el) => getComputedStyle(el).outlineStyle), 'hover adds no outline round a box with no surround').toBe('none');
     });
@@ -191,7 +193,7 @@ for (const theme of THEMES) {
         const link = page.locator('main figure a').first();
         const frame = link.locator('[data-photo]');
         await expect(frame).toHaveAttribute('data-photo', 'unavailable');
-        expect(await frame.evaluate((el) => getComputedStyle(el).boxShadow), 'the missing cover draws only its edge').toMatch(/^rgba?\([^)]*\) 0px 0px 0px 1px inset$/);
+        await expect(frame, 'the missing cover draws only its edge').toHaveCSS('box-shadow', /^rgba?\([^)]*\) 0px 0px 0px 1px inset$/);
         for (const act of ['hover', 'focus'] as const) {
             if (act === 'hover') await link.hover();
             else {
@@ -200,12 +202,8 @@ for (const theme of THEMES) {
                 await link.focus();
                 expect(await link.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
             }
-            const marked = await frame.evaluate((el) => {
-                const style = getComputedStyle(el);
-                return { shadow: style.boxShadow, outline: style.outlineStyle };
-            });
-            expect(marked.shadow, `${act} is today's ring, with no mat`).toMatch(/^rgba?\([^)]*\) 0px 0px 0px 1px$/);
-            expect(marked.outline, `${act} adds no outline round a box with no surround`).toBe('none');
+            await expect(frame, `${act} is today's ring, with no mat`).toHaveCSS('box-shadow', /^rgba?\([^)]*\) 0px 0px 0px 1px$/);
+            await expect(frame, `${act} adds no outline round a box with no surround`).toHaveCSS('outline-style', 'none');
         }
     });
 

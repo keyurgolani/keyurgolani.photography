@@ -149,6 +149,7 @@
   border-radius: var(--gah-photo-radius, var(--gah-radius));
   background: var(--gah-surface);
   box-shadow: var(--series-cover-surround);
+  transition: box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 /* The cover's link to its Viewer takes the same width cap, from the page's
@@ -308,6 +309,7 @@
   border-radius: var(--gah-photo-radius, var(--gah-radius));
   background: var(--gah-surface);
   box-shadow: var(--thumb-surround);
+  transition: box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 /* One frame size, a window cut to each print (spec §3). The slot is the mat: its fill and the outer layers (Bright's
@@ -364,11 +366,15 @@
   overflow-wrap: anywhere;
 }
 
+/* Its underline is always there and has no colour at rest, so the mark below can ease it in. */
 .entryTitle {
   display: block;
   margin-bottom: 0.125rem;
   font-weight: 500;
   color: var(--gah-ink);
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color var(--motion-fast) var(--ease-standard);
 }
 
 .description {
@@ -378,13 +384,17 @@
   text-wrap: pretty;
 }
 
-/* Hover parity: focus marks the entry the same way a pointer does. No scaling either way. In Dark, today's 1 px ring
+/* Hover parity: focus marks the entry the same way a pointer does, on its frame and under its title. No scaling either way. In Dark, today's 1 px ring
    on the frame's edge; where a theme has a surround, the surround stays and a 1 px outline rings it from outside its
    room, never through its mat (R2-P3-2). */
 .entry:focus-visible .thumbFrame {
   box-shadow: var(--thumb-mark);
   outline: var(--gah-mark-outline, none);
   outline-offset: var(--gah-room-sm, 0px);
+}
+
+.entry:focus-visible + .caption .entryTitle {
+  text-decoration-color: currentColor;
 }
 
 .coverLink:focus-visible .coverFrame {
@@ -398,6 +408,12 @@
     box-shadow: var(--thumb-mark);
     outline: var(--gah-mark-outline, none);
     outline-offset: var(--gah-room-sm, 0px);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .entry:hover + .caption .entryTitle {
+    text-decoration-color: currentColor;
   }
 }
 
