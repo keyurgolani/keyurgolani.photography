@@ -72,6 +72,7 @@
 
 /* Derived: set in the sans at label size, under a rule, so the facts never read as authored copy. */
 .facts {
+  max-width: 44rem;
   margin-top: clamp(1.75rem, 3vw, 2.5rem);
   padding-top: 1rem;
   border-top: 1px solid var(--gah-rule);

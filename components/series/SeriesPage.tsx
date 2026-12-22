@@ -69,7 +69,7 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
 /**
  * A published series in Gallery After Hours (#5): the title, the authored
  * statement, the cover as the one decisive photograph, the derived facts set
- * apart, then the authored sequence, cut into its chapters without
+ * apart under it, then the authored sequence, cut into its chapters without
  * reordering. An All work link sits above the title and another at the end,
  * so the way back is there at both ends of a long sequence. The sequence is
  * SeriesSequence, which shows the server's page and loads the rest on Show
@@ -106,7 +106,6 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                             ))}
                         </div>
                     )}
-                    <Facts facts={page.facts} total={total} />
                 </header>
 
                 {cover && (
@@ -139,6 +138,9 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                         </figcaption>
                     </figure>
                 )}
+
+                {/* After the cover, so the words lead straight to the first photograph. */}
+                <Facts facts={page.facts} total={total} />
 
                 {/* Keyed by revision, series, and the server's page, so a new revision's page, or another page after a refresh for
                     ?photo= (B5), starts its own sequence and drops the old one's pages. */}
