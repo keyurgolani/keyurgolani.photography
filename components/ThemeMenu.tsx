@@ -33,7 +33,7 @@ const ThemeMenuPopoverStyles = lazy(() => import('./ThemeMenuPopoverStyles'));
  * (`data-theme-control`, the root layout's noscript rule), since nothing in the
  * menu could work.
  *
- * The popover is the native `popover` API: Escape and a click outside close it,
+ * The popover is the native `popover` API: Escape and a click outside close it, as does scrolling its button away,
  * it sits in the top layer (so no nav or chrome clips it), and focus returns
  * to the button. Inside, the radios behave natively: Tab enters the group on the
  * checked choice, the arrow keys move and choose, and a screen reader announces
@@ -49,6 +49,7 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
   const [ready, setReady] = useState(false);
   // A press before the styles land waits for them, marked busy (R2-P3-3).
   const [pending, setPending] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   const popover = useRef<HTMLDivElement>(null);
   // Set by a press in the menu, read by the change it causes, and cleared once the press is over.
   const byPointer = useRef(false);
@@ -73,6 +74,18 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
     }
   }, [ready, pending]);
 
+  // The menu belongs to its button, so it goes when the page scrolls the button out of view, instead of floating over
+  // the photographs. Watching the button, not the scroll, leaves the menu open for a scroll inside it, or for the pixel
+  // or two a new theme shifts the page. Closing hands focus back to the button without scrolling to it.
+  useEffect(() => {
+    if (typeof IntersectionObserver !== 'function' || !button.current) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.at(-1)?.isIntersecting) popover.current?.hidePopover();
+    });
+    observer.observe(button.current);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <>
       {wanted && (
@@ -85,6 +98,7 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
         </QuietBoundary>
       )}
       <button
+        ref={button}
         type="button"
         className="theme-menu-button"
         data-theme-control=""
