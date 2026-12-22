@@ -75,7 +75,7 @@ function EmptyHome() {
         <div className={styles.story}>
           <h1 className={styles.title}>Nothing is featured right now.</h1>
           {/* #4's way on from here, the featured story's own link, under the heading, since there's no series to enter. */}
-          <Link href={routes.workHref()} className={styles.work}>
+          <Link href={routes.workHref()} className={styles.work} data-glass="control">
             All bodies of work
           </Link>
         </div>
@@ -447,21 +447,21 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait }: Featu
               Enter the series
             </Link>
             {/* #4's secondary way on, to every series rather than this one. Its href is the site's, so a preview keeps it. */}
-            <Link href={routes.workHref()} className={styles.work}>
+            <Link href={routes.workHref()} className={styles.work} data-glass="control">
               All bodies of work
             </Link>
           </div>
         }
         sequence={
           <div className={styles.sequence}>
-            <div role="status" className={styles.failure} data-failed={note !== null ? '' : undefined}>
+            <div role="status" className={styles.failure} data-failed={note !== null ? '' : undefined} data-glass={note !== null ? 'note' : undefined}>
               {note !== null && <p>{note}</p>}
             </div>
             {(showActions || unavailable) && (
               <FailureActions onLeftWithFocus={handleActionsLeft}>
                 {showRetry && <RetryButton onClick={retry} onLeftWithFocus={handleRetryLeft} />}
                 {showActions && photoIds.length > 1 && (
-                  <button ref={skipRef} type="button" className={styles.action} onClick={skip}>
+                  <button ref={skipRef} type="button" className={styles.action} data-glass="control" onClick={skip}>
                     Skip
                   </button>
                 )}
@@ -517,7 +517,7 @@ function RetryButton({ onClick, onLeftWithFocus }: { onClick: () => void; onLeft
     };
   }, [onLeftWithFocus]);
   return (
-    <button ref={ref} type="button" className={styles.action} onClick={onClick}>
+    <button ref={ref} type="button" className={styles.action} data-glass="control" onClick={onClick}>
       Retry
     </button>
   );

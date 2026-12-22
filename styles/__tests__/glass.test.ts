@@ -52,7 +52,7 @@ describe('glass', () => {
         }
     });
 
-    it('is one material: only styles/glass.css and the nav blur anything, and only four surfaces wear it', () => {
+    it('is one material: only styles/glass.css and the nav blur anything, and only the named surfaces wear it', () => {
         const wearers: string[] = [];
         for (const dir of ['app', 'components', 'styles']) {
             for (const file of fs.readdirSync(path.join(ROOT, dir), { recursive: true, encoding: 'utf8' })) {
@@ -61,6 +61,6 @@ describe('glass', () => {
         }
         expect(wearers.sort()).toEqual(['components/site/SiteNav.module.css', 'styles/glass.css']);
         const marked = fs.readdirSync(path.join(ROOT, 'components'), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.tsx') && !file.includes('__tests__') && /data-glass=/.test(read(path.join('components', file))));
-        expect(marked.map((file) => file.split(path.sep).join('/')).sort()).toEqual(['ThemeMenu.tsx', 'home/HomeSequenceControls.tsx', 'site/SiteNav.tsx', 'viewer/ViewerChrome.tsx']);
+        expect(marked.map((file) => file.split(path.sep).join('/')).sort()).toEqual(['ThemeMenu.tsx', 'home/CatalogHome.tsx', 'home/HomeSequenceControls.tsx', 'site/SiteNav.tsx', 'viewer/ViewerChrome.tsx']);
     });
 });

@@ -109,8 +109,9 @@
   }
 }
 
-/* "All bodies of work", the secondary action under it (#4): the controls' own scrim and ink, as Retry and Skip have,
-   so it holds 4.5:1 over any photograph without competing with Enter's fill. */
+/* "All bodies of work", the secondary action under it (#4): the controls' own glass (styles/glass.css) and ink, as Retry,
+   Skip and the failure note have, so it holds 4.5:1 over any photograph without competing with Enter's fill. The glass's
+   rim is their edge; the border shows for a pointer, and in forced colours. */
 .work {
   display: inline-flex;
   align-self: flex-start;
@@ -118,9 +119,8 @@
   align-items: center;
   margin-top: 0.5rem;
   padding: 0.5rem 1rem;
-  border: 1px solid var(--gah-rule-strong);
+  border: 1px solid transparent;
   border-radius: var(--gah-radius);
-  background: var(--gah-control-scrim, rgba(0, 0, 0, 0.65));
   color: var(--gah-control-ink, #fff);
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-ui);
@@ -182,11 +182,10 @@
   gap: 0.5rem;
 }
 
-/* Over the same scrim as the controls, so the text holds 4.5:1 over a white photograph. Only while the note shows. */
+/* On the same glass as the controls, so the text holds 4.5:1 over a white photograph. Only while the note shows. */
 .failure[data-failed] {
   padding: 0.5rem 0.875rem;
   border-radius: var(--gah-radius);
-  background: var(--gah-control-scrim, rgba(0, 0, 0, 0.65));
   color: var(--gah-control-ink, #fff);
   font-size: var(--gah-type-ui);
 }
@@ -206,9 +205,8 @@
   min-width: 44px;
   min-height: 44px;
   padding: 0 1rem;
-  border: 1px solid var(--gah-rule-strong);
+  border: 1px solid transparent;
   border-radius: var(--gah-radius);
-  background: var(--gah-control-scrim, rgba(0, 0, 0, 0.65));
   color: var(--gah-control-ink, #fff);
   font: inherit;
   font-size: var(--gah-type-ui);

@@ -17,7 +17,7 @@
 /* Home's part of the themes (styles/themes.css has the palettes). Light and Bright hang the photograph inside a
    margin of their ground with their surround, and wash it in their ground and ink.
    Dark is today's site: it sets none of these, so every rule below falls back to v1.2.0's own value. Black is full
-   bleed too, with its scrim and the controls' pill in pure black. Home's modules
+   bleed too, with its scrim in pure black. Home's modules
    sit in the shared visitor chunk (as in v1.2.0), so every visitor route carries these; they're scoped to Home's
    <main>, so only Home applies them. */
 :global(html[data-theme='light']) .root,
@@ -34,7 +34,6 @@
   --gah-scrim-rgb: 235 229 217;
   --gah-scrim-ink: #29231d;
   --gah-scrim-ink-soft: #3f372e;
-  --gah-control-scrim: rgb(245 241 232 / 0.92);
   --gah-control-ink: #29231d;
   --gah-action-hover: #1d3757;
   --gah-panel-alpha: 0.78;
@@ -47,7 +46,6 @@
   --gah-scrim-rgb: 255 255 255;
   --gah-scrim-ink: #0b0b0b;
   --gah-scrim-ink-soft: #262626;
-  --gah-control-scrim: rgb(255 255 255 / 0.94);
   --gah-control-ink: #0b0b0b;
   --gah-action-hover: #333;
   --gah-panel-alpha: 0.78;
@@ -57,7 +55,6 @@
   --gah-scrim-rgb: 0 0 0;
   --gah-scrim-ink: #f5f5f5;
   --gah-scrim-ink-soft: rgba(255, 255, 255, 0.8);
-  --gah-control-scrim: rgb(0 0 0 / 0.72);
   --gah-control-ink: #f5f5f5;
 }
 
