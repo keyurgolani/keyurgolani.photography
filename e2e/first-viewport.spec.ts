@@ -466,11 +466,11 @@ test.describe('a failed derivative keeps its box and the way on', () => {
         await page.getByRole('link', { name: featured().title }).first().click();
         await expect(page).toHaveURL(`${origin()}/work/${featured().slug}`);
         await expect(page.locator('ol > li > a [data-photo="unavailable"]').first()).toBeVisible();
-        // Fixed 4:3 thumbnail boxes, failed or not.
+        // Fixed 3:2 thumbnail boxes, failed or not.
         const frames = await page.locator('ol > li > a > span:first-child').evaluateAll((spans) =>
             spans.slice(0, 10).map((span) => span.getBoundingClientRect()).map((box) => box.height / box.width),
         );
-        for (const ratio of frames) expect(ratio).toBeCloseTo(0.75, 1);
+        for (const ratio of frames) expect(ratio).toBeCloseTo(2 / 3, 1);
         // From the series the Viewer opens as #9's modal, a client render: the failed box keeps its shape, and Next and Close still work.
         await page.locator(`#photo-${featured().photoIds[0]}`).click();
         await expect(page).toHaveURL(`${origin()}/work/${featured().slug}/photo/${featured().photoIds[0]}`);
