@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
+import { coverTravelName } from '@/components/coverTravel';
 import IntentPrefetchLink from '@/components/IntentPrefetchLink';
 import type { PublishedSeriesPage, SeriesFacts } from '@/lib/catalog/projections/series';
 import SeriesPhoto from './SeriesPhoto';
@@ -135,6 +136,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                                 crop={cover.crop}
                                 intrinsic
                                 frameClassName={styles.coverFrame}
+                                travelName={coverTravelName(page.slug)}
                             />
                         </Link>
                         <figcaption className={styles.stageNote}>

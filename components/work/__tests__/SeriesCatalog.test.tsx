@@ -188,7 +188,7 @@ describe('SeriesCatalog', () => {
         expect(second.querySelector('img')).not.toBeNull();
     });
 
-    it('passes the client cover component only the projection cover, the loading flag, and its span', async () => {
+    it('passes the client cover component only the projection cover, the loading flag, its span, and the name it travels by', async () => {
         vi.resetModules();
         const seen: Record<string, unknown>[] = [];
         vi.doMock('../WorkCoverImage', () => ({
@@ -201,8 +201,8 @@ describe('SeriesCatalog', () => {
         render(<Catalog work={work([series(1), series(2, { cover: null })])} />);
         vi.doUnmock('../WorkCoverImage');
         expect(seen.map((props) => Object.keys(props).sort())).toEqual([
-            ['cover', 'loading', 'span'],
-            ['cover', 'loading', 'span'],
+            ['cover', 'loading', 'span', 'travelName'],
+            ['cover', 'loading', 'span', 'travelName'],
         ]);
         expect(Object.keys(seen[0].cover as object).sort()).toEqual(['crop', 'focalPoint', 'height', 'photoId', 'variants', 'width']);
         expect(seen[1].cover).toBeNull();

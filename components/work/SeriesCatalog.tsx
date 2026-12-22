@@ -1,3 +1,4 @@
+import { coverTravelName } from '@/components/coverTravel';
 import { photoCountLabel } from '@/lib/catalog/labels';
 import type { WorkCatalog } from '@/lib/catalog/projections/work';
 import { coverSpan } from './coverSizes';
@@ -57,6 +58,7 @@ export default function SeriesCatalog({ work }: SeriesCatalogProps) {
                                         cover={series.cover}
                                         loading={index === 0 ? 'lead' : index === 1 ? 'eager' : 'lazy'}
                                         span={coverSpan(index)}
+                                        travelName={coverTravelName(series.slug)}
                                     />
                                     <div className={styles.copy} data-grow-copy="">
                                         {/* The title link prefetches its series on a pointer, focus or touch only, never on coming into view,

@@ -177,6 +177,12 @@
   aspect-ratio: var(--ratio);
 }
 
+/* The photograph's own box, which travels from Work without its surround (components/coverTravel.ts). */
+.coverFrame > picture {
+  position: absolute;
+  inset: 0;
+}
+
 .coverFrame .image {
   object-position: var(--focal-x, 50%) var(--focal-y, 50%);
 }

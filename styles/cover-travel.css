@@ -1,0 +1,39 @@
+/* A cover's way between Work and its series page (components/coverTravel.ts). The box moves and grows; the photograph
+   fills it at every size, so the crop opens up rather than stretching. The cover left behind stays whole underneath
+   while the new one fades in over it, so a photograph still on its way never leaves a hole. */
+::view-transition-group(.cover-travel) {
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-standard);
+}
+
+::view-transition-old(.cover-travel),
+::view-transition-new(.cover-travel) {
+  height: 100%;
+  object-fit: cover;
+  overflow: clip;
+  animation: none;
+}
+
+::view-transition-new(.cover-travel) {
+  animation: cover-travel-in var(--motion-base) var(--ease-standard);
+}
+
+@keyframes cover-travel-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A click while it travels lands on the page, which is already there. */
+::view-transition {
+  pointer-events: none;
+}
+
+/* Under reduced motion the page changes in one frame, as it did: not even a fade. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

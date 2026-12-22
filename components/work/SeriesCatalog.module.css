@@ -104,6 +104,12 @@
   box-shadow: var(--work-surround);
 }
 
+/* The photograph's own box, which travels to the series page without its surround (components/coverTravel.ts). */
+.frame > picture {
+  position: absolute;
+  inset: 0;
+}
+
 .cover {
   position: absolute;
   inset: 0;
