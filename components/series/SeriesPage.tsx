@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
+import IntentPrefetchLink from '@/components/IntentPrefetchLink';
 import type { PublishedSeriesPage, SeriesFacts } from '@/lib/catalog/projections/series';
 import SeriesPhoto from './SeriesPhoto';
 import SeriesReturn from './SeriesReturn';
@@ -18,6 +19,7 @@ export interface SeriesPageProps {
 /** Interface copy for the derived facts, apart from the authored text. */
 export const FACTS_HEADING = 'From the published photographs';
 export const ALL_WORK = 'All work';
+export const NEXT_SERIES = 'Next series';
 /**
  * The top All work link's name (#5). Both links go to /work, and the contract's rule 2 gives every control a name of
  * its own, so the top one says where it goes. It starts with the visible words (WCAG 2.5.3), and the end one keeps
@@ -71,7 +73,9 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
  * statement, the cover as the one decisive photograph, the derived facts set
  * apart under it, then the authored sequence, cut into its chapters without
  * reordering. An All work link sits above the title and another at the end,
- * so the way back is there at both ends of a long sequence. The sequence is
+ * so the way back is there at both ends of a long sequence, and before the
+ * end one a link to the next series in the owner's order, by its title
+ * alone; after the last series there's none. The sequence is
  * SeriesSequence, which shows the server's page and loads the rest on Show
  * more and, after a deep entry (`?photo=`, B5), Show earlier (#6); every
  * prop it takes comes from the projection's allowlist.
@@ -166,11 +170,21 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                     focusPhotoId={page.focusPhotoId}
                 />
 
-                <p className={styles.end}>
-                    <Link href={page.workHref} className={styles.allWork}>
-                        {ALL_WORK}
-                    </Link>
-                </p>
+                <div className={styles.end}>
+                    {page.next !== null && (
+                        <p className={styles.next}>
+                            <IntentPrefetchLink href={page.next.href} className={styles.nextLink}>
+                                <span className={styles.nextLabel}>{NEXT_SERIES}</span>{' '}
+                                <span className={styles.nextTitle}>{page.next.title}</span>
+                            </IntentPrefetchLink>
+                        </p>
+                    )}
+                    <p>
+                        <Link href={page.workHref} className={styles.allWork}>
+                            {ALL_WORK}
+                        </Link>
+                    </p>
+                </div>
             </article>
         </main>
     );

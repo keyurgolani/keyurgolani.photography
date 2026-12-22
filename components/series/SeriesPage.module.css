@@ -515,11 +515,61 @@
   }
 }
 
-/* The sequence ends here. Nothing wraps, and there's no next-series link. */
+/* The sequence ends here: the next series in the owner's order, by its title alone, then All work. Nothing wraps, so
+   the last series has only All work. */
 .end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 3rem;
   margin: clamp(3rem, 7vw, 5rem) 0 0;
   padding-top: 1.25rem;
   border-top: 1px solid var(--gah-rule);
+}
+
+.end p {
+  min-width: 0;
+  margin: 0;
+}
+
+.nextLink {
+  display: inline-block;
+  min-height: 44px;
+  color: var(--gah-ink);
+  text-decoration: none;
+}
+
+.nextLabel {
+  display: block;
+  color: var(--gah-label);
+  font-family: var(--gah-font-sans);
+  font-size: var(--gah-type-label);
+  letter-spacing: var(--gah-label-tracking);
+}
+
+/* The sequence heading's size and serif, so it reads as the next title, not as a control. */
+.nextTitle {
+  display: block;
+  margin-top: 0.375rem;
+  font-family: var(--gah-font-serif);
+  font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.25rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color var(--motion-base) var(--ease-standard);
+}
+
+.nextLink:focus-visible .nextTitle {
+  text-decoration-color: currentColor;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nextLink:hover .nextTitle {
+    text-decoration-color: currentColor;
+  }
 }
 
 .allWork {
