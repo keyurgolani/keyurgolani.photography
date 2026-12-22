@@ -366,12 +366,16 @@
 
 .entryTitle {
   display: block;
+  margin-bottom: 0.125rem;
+  font-weight: 500;
   color: var(--gah-ink);
 }
 
 .description {
   display: block;
   color: var(--gah-caption-ink, var(--gah-ink-soft));
+  /* No last line of one stray word. */
+  text-wrap: pretty;
 }
 
 /* Hover parity: focus marks the entry the same way a pointer does. No scaling either way. In Dark, today's 1 px ring
