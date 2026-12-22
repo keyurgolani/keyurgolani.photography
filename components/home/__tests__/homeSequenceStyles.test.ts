@@ -62,6 +62,28 @@ describe("Home's slide framing", () => {
   });
 });
 
+describe("Home's change of photograph", () => {
+  const THEMES = ":global(html:not([data-theme='black']))";
+  const inMotion: Record<string, Record<string, string>> = {};
+  root.walkRules((rule: Rule) => {
+    if (!rule.selector.startsWith(THEMES)) return;
+    expect((rule.parent as AtRule).params, rule.selector).toBe('(prefers-reduced-motion: no-preference)');
+    const found: Record<string, string> = (inMotion[rule.selector.slice(THEMES.length + 1)] ??= {});
+    rule.walkDecls((decl) => void (found[decl.prop] = decl.value));
+  });
+
+  it('fades the next photograph in over the last, which stays whole until it is covered, so the ground never shows', () => {
+    expect(inMotion['.slide.active']).toEqual({ 'z-index': '1' });
+    expect(inMotion['.carousel']['--transition-duration']).toBe('var(--motion-slow)');
+    // The last one waits out the whole fade before it goes.
+    expect(inMotion[".carousel:not(:has(.active[data-crop='contain'])) .slide.outgoing"].transition).toBe('opacity var(--motion-fast) linear var(--transition-duration)');
+  });
+
+  it('leaves Black its dip to black, and changes nothing outside motion', () => {
+    expect(Object.keys(inMotion)).toHaveLength(3);
+  });
+});
+
 describe("Home's slide stylesheet", () => {
   it('has none of the dead thumbnail, optimized-layer or placeholder classes, nor their shimmer', () => {
     for (const name of ['thumbnailLayer', 'optimizedLayer', 'slidePlaceholder']) expect(CSS, name).not.toMatch(new RegExp(`\\.${name}\\b`));

@@ -46,6 +46,24 @@
   }
 }
 
+/* Everywhere else the next photograph fades in over the last, which stays whole beneath until it's covered, then goes.
+   Fading both at once let a quarter of the ground through midway, a dark or a white blink. A photograph shown whole on
+   its mat doesn't cover the one beneath, so there both still fade. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-theme='black'])) .carousel {
+    --transition-duration: var(--motion-slow);
+    --transition-ease: ease-in-out;
+  }
+
+  :global(html:not([data-theme='black'])) .slide.active {
+    z-index: 1;
+  }
+
+  :global(html:not([data-theme='black'])) .carousel:not(:has(.active[data-crop='contain'])) .slide.outgoing {
+    transition: opacity var(--motion-fast) linear var(--transition-duration);
+  }
+}
+
 /* Slow zoom on the photograph on screen. The slide that just left keeps it, paused, through its fade. */
 .zoom {
   animation: home-slow-zoom 8s ease forwards;
