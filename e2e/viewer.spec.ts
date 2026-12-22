@@ -728,16 +728,16 @@ test('a failed photograph says so, keeps its alt, and Retry loads the same varia
     expect(await page.evaluate(() => document.activeElement?.hasAttribute('data-viewer-current') ?? false)).toBe(true);
 });
 
-/** Each theme's Viewer (spec §3 and §5, R2-P1-1): its ground and ink, and whether it keeps today's bands. */
+/** Each theme's Viewer (spec §3 and §5, R2-P1-1): its ground and ink, and whether its print keeps today's hairline. No theme has bands. */
 const VIEWER_THEMES = {
-    // Dark is today's Viewer; Black the print alone on black (the OLED spec), with no bands and no surround.
-    dark: { paints: 'dark', ground: 'rgb(17, 21, 19)', ink: 'rgb(246, 244, 238)', bands: true, surround: false },
-    light: { paints: 'light', ground: 'rgb(235, 229, 217)', ink: 'rgb(41, 35, 29)', bands: false, surround: true },
-    bright: { paints: 'bright', ground: 'rgb(255, 255, 255)', ink: 'rgb(11, 11, 11)', bands: false, surround: true },
-    black: { paints: 'black', ground: 'rgb(0, 0, 0)', ink: 'rgb(245, 245, 245)', bands: false, surround: false },
+    // Dark is today's Viewer without its bands; Black the print alone on black (the OLED spec), with no bands and no surround.
+    dark: { paints: 'dark', ground: 'rgb(17, 21, 19)', ink: 'rgb(246, 244, 238)', hairline: true, surround: false },
+    light: { paints: 'light', ground: 'rgb(235, 229, 217)', ink: 'rgb(41, 35, 29)', hairline: false, surround: true },
+    bright: { paints: 'bright', ground: 'rgb(255, 255, 255)', ink: 'rgb(11, 11, 11)', hairline: false, surround: true },
+    black: { paints: 'black', ground: 'rgb(0, 0, 0)', ink: 'rgb(245, 245, 245)', hairline: false, surround: false },
 } as const;
 
-/** The checks every theme's Viewer takes, once it is open: its ground and ink, its bands or none, and its print. */
+/** The checks every theme's Viewer takes, once it is open: its ground and ink, no bands, and its print. */
 async function expectViewerTheme(page: Page, want: (typeof VIEWER_THEMES)[keyof typeof VIEWER_THEMES]) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', want.paints);
     const colors = await page.locator('[data-surface="viewer"]').evaluate((root) => {
@@ -746,9 +746,8 @@ async function expectViewerTheme(page: Page, want: (typeof VIEWER_THEMES)[keyof 
     });
     expect(colors).toEqual({ ground: want.ground, ink: want.ink, accent: '#c08040' });
     const bands = await page.locator('[data-surface="viewer"]').evaluate((root) => getComputedStyle(root).backgroundImage);
-    if (want.bands) expect(bands, "today's bands").toMatch(/^linear-gradient\(/);
     // The root's background is the bands' layer over the ground's, so every layer is none.
-    else expect(bands.split(',').map((layer) => layer.trim()), 'no bands').toEqual(bands.split(',').map(() => 'none'));
+    expect(bands.split(',').map((layer) => layer.trim()), 'no bands').toEqual(bands.split(',').map(() => 'none'));
     // The body behind the root is the same ground, so an overscroll never shows the site's.
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(want.ground);
     // No theme control: the Viewer renders no SiteNav.
@@ -786,7 +785,7 @@ async function expectViewerTheme(page: Page, want: (typeof VIEWER_THEMES)[keyof 
     expect(2 * look.room, 'the reserved room is at most 50 px').toBeLessThanOrEqual(50);
     const [w, h] = look.ratio.split('/').map(Number);
     expect(look.sizes, "the sizes the record's shape implies, in every theme").toBe(fitSizes(w, h));
-    if (want.bands) {
+    if (want.hairline) {
         expect(look.shadow, "Dark's print has no surround").toBe('none');
         expect(look.outline, "today's hairline").toBe('solid');
         expect(look.fit, "today's fit").toBe('fill');
@@ -825,7 +824,7 @@ const VIEWER_SIZES = [undefined, { width: 1024, height: 768 }, { width: 1440, he
 
 for (const [choice, want] of Object.entries(VIEWER_THEMES)) {
     for (const size of VIEWER_SIZES) {
-        test(`the Viewer in ${choice}${size ? ` at ${size.width}` : ''}: its own ground under the body too, and ${want.bands ? "today's bands and a bare print with its hairline" : want.surround ? 'a matted print with room for its mat, bare when zoomed' : 'a bare print on black, with no hairline'}`, async ({ page }, testInfo) => {
+        test(`the Viewer in ${choice}${size ? ` at ${size.width}` : ''}: its own ground under the body too, and ${want.hairline ? "a bare print with today's hairline" : want.surround ? 'a matted print with room for its mat, bare when zoomed' : 'a bare print on black, with no hairline'}`, async ({ page }, testInfo) => {
             if (size) {
                 test.skip(testInfo.project.name !== 'desktop', 'The set widths run on the desktop project.');
                 await page.setViewportSize(size);

@@ -87,8 +87,8 @@ describe('the Viewer in Dark', () => {
     expect(value('.image', 'object-fit')).toBe('var(--gah-viewer-fit, fill)');
     expect(value('.frame', 'box-shadow')).toBe('var(--viewer-surround)');
     expect(value('.caption', 'color')).toBe('var(--cc-caption-ink, inherit)');
-    // Today's bands are the surface's.
-    expect(SURFACE).toContain('--cc-bands: linear-gradient(');
+    // One plain ground, as in every other theme.
+    expect(SURFACE).toContain('--cc-bands: none;');
   });
 });
 

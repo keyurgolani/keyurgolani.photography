@@ -1,6 +1,6 @@
 /* The Viewer in Chromatic Chapters, after the approved mockup: a header with
-   Close, the series title and position, and Zoom; the photograph on the dark
-   bands with Previous and Next beside it; and the reading area under it. Every
+   Close, the series title and position, and Zoom; the photograph on the plain
+   ground with Previous and Next beside it; and the reading area under it. Every
    color is a --cc-* token, which resolve only under [data-surface='viewer'],
    and each theme sets its own below: Dark is today's Viewer. The accent, when the revision
    stores one, arrives as --cc-accent on the root and paints the two rules the
@@ -14,7 +14,7 @@
 }
 
 /* The Viewer in each theme (spec §3 and §5, round 3's R2-P1-1). Dark sets nothing: it is today's Chromatic Chapters
-   (styles/surfaces/chromatic-chapters.css), its bands and translucent bars, and a bare print with today's hairline.
+   (styles/surfaces/chromatic-chapters.css), its plain ground and translucent bars, and a bare print with today's hairline.
    Black is the photograph alone on the screen's black: no bands, no hairline, and the header and reading area on the
    ground, divided by nothing; a series' stored accent still paints the two rules, Black's one colour, the content's.
    Light and Bright have no bands, a solid ground and bars, and a matted print: the lg surround, md on a phone (the md

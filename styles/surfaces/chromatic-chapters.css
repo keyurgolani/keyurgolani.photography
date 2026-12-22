@@ -5,7 +5,9 @@
   --cc-ground: #111513;
   --cc-band-edge: #101413;
   --cc-band-mid: #151918;
-  --cc-bands: linear-gradient(90deg, var(--cc-band-edge) 0 17%, var(--cc-band-mid) 17% 82%, var(--cc-band-edge) 82%);
+  /* One plain ground: the bands' edges lined up with neither the photograph nor the controls. The two band colors stay,
+     since Publish still checks an accent against them (lib/catalog/rules.ts). */
+  --cc-bands: none;
   --cc-ink: #f6f4ee;
   --cc-ink-soft: #d3d6d1;
   --cc-label: #a9b3ae;
