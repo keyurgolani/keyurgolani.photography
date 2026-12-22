@@ -115,6 +115,7 @@ for (const theme of THEMES) {
                 // The print is the image's shape, as large as the slot allows, and centred.
                 expect(print.w / print.h, `entry ${n}'s print`).toBeCloseTo(ratio, 1);
                 expect(Math.min(slot.w - print.w, slot.h - print.h), `entry ${n}'s print meets two sides of its slot`).toBeLessThan(0.5);
+                expect(Math.min(slot.w - print.w, slot.h - print.h), `entry ${n}'s print stays inside its slot`).toBeGreaterThan(-0.5);
                 expect(Math.abs(slot.x + slot.w / 2 - (print.x + print.w / 2))).toBeLessThan(0.5);
                 expect(Math.abs(slot.y + slot.h / 2 - (print.y + print.h / 2))).toBeLessThan(0.5);
             }
