@@ -1,15 +1,15 @@
 # Photography Portfolio
 
-A modern, high-performance photography portfolio website built with Next.js 16, featuring a beautiful glassmorphism design, optimized image delivery, and seamless dark/light theme support.
+A self-hosted photography portfolio built with Next.js 16: curated series, a story Viewer, five themes, and photographs served as AVIF and WebP from a catalog the owner publishes.
 
 **🌐 Live Demo:** [https://keyurgolani.photography/](https://keyurgolani.photography/)
 
 ![Version](https://img.shields.io/github/v/tag/keyurgolani/keyurgolani.photography?label=version)
-![Next.js](https://img.shields.io/badge/Next.js-16.1.4-black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue)
+![Next.js](https://img.shields.io/badge/Next.js-16-black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
-> A self-hostable photography portfolio of curated series, with a story Viewer, dark/light theming, a published catalog, and an automatic Sharp-powered image pipeline (AVIF/WebP).
+> A self-hostable photography portfolio of curated series, with a story Viewer, five themes, a published catalog, and an automatic Sharp-powered image pipeline (AVIF/WebP).
 
 <p align="center">
   <img src="docs/screenshots/work-dark.png" alt="Work, the bodies of work" width="49%" />
@@ -22,10 +22,10 @@ A modern, high-performance photography portfolio website built with Next.js 16, 
 ## ✨ Features
 
 ### 🎨 Design
-- **Glassmorphism UI** - Modern frosted glass effects with backdrop blur
-- **Dark/Light Theme** - Dark by default, with a light theme the site remembers once you pick it
+- **Five theme choices** - System, Light, Bright, Dark and Black. The browser remembers the choice
+- **Glass where it floats** - The nav, the theme menu, and Home's and the Viewer's controls are frosted over the photograph, and solid when the visitor asks for less transparency or more contrast
 - **Responsive Design** - Optimized for all screen sizes from mobile to desktop
-- **Smooth Animations** - Framer Motion powered transitions and micro-interactions
+- **Quiet motion** - Work's covers and a series' photographs grow slightly as they reach the middle of the screen, in CSS alone. Reduced motion turns it off
 - **Auto-hiding UI** - Clean immersive viewing with context-aware UI visibility
 
 ### 🖼️ Series
@@ -42,13 +42,13 @@ A modern, high-performance photography portfolio website built with Next.js 16, 
 - **Sharp Image Processing** - High-quality image optimization with AVIF support
 - **Background Image Watcher** - Automatic processing of new photos
 - **EXIF Extraction** - Capture dates and camera facts from photo metadata
-- **Environment Variables** - Configurable UI timeouts and photo library folder
+- **Environment Variables** - The public origin, the photo library, the data root, and the site config folder
 
 ## 🚀 Quick Start
 
 ### Prerequisites
 - Node.js 24 LTS (see `.nvmrc`)
-- npm or yarn
+- npm, which comes with Node.js (the lockfile is `package-lock.json`)
 - Docker (optional, for containerized deployment)
 
 ### Development
@@ -59,7 +59,7 @@ git clone https://github.com/keyurgolani/keyurgolani.photography.git
 cd keyurgolani.photography
 
 # Install dependencies
-npm install
+npm ci
 
 # The library has no default (v1.7.0): name it for the watcher and the CLI, as
 # an absolute path outside the checkout's public/ folder, which is refused
@@ -99,13 +99,13 @@ After a dependency change, rebuild with `docker compose up --build -V`. Without 
 
 ### Production with Docker
 
-Both containers run one pinned release tag. Set it in a `.env` next to `docker-compose.prod.yml`:
+Every container runs one pinned release tag. Set it in a `.env` next to `docker-compose.prod.yml`:
 
 ```bash
 PHOTOGRAPHY_IMAGE_TAG=vX.Y.Z
 ```
 
-Both also mount the private data root, `./portfolio-data`. It has to exist and belong to uid 1001 before the first start, since Compose never creates it:
+They all mount the private data root too, `./portfolio-data`. It has to exist and belong to uid 1001 before the first start, since Compose never creates it:
 
 ```bash
 mkdir -p portfolio-data
@@ -143,11 +143,17 @@ Most commands in this README and in [docs/](docs/) name `-f docker-compose.prod.
 │   ├── api/               # API routes: the catalog's endpoints, health, and readiness
 │   ├── work/              # Work, the series pages, and the Viewer
 │   ├── about/             # About page
+│   ├── curation/          # The private curator's pages, off unless enabled
 │   └── page.tsx           # Home page
 ├── components/            # React components
 │   ├── home/              # Home slideshow, its controls, and playback
-│   ├── ThemeMenu.tsx      # The theme menu: System, Light, Bright, Dark and Black
-│   └── LoadingAnimation.tsx # Loading screen animation
+│   ├── work/              # Work's entries
+│   ├── series/            # A series page and its sequence
+│   ├── viewer/            # The story Viewer
+│   ├── motion/            # The reduced-motion hook and the motion values scripts use
+│   └── ThemeMenu.tsx      # The theme menu: System, Light, Bright, Dark and Black
+├── lib/                   # The catalog, curation, photo identity, media sets, and site settings
+├── styles/                # Design tokens, the themes, and the scroll-grow effect
 ├── utils/                 # Utility functions
 │   ├── imageOptimizer.ts  # Sharp-based image processing
 │   └── watcherHandlers.ts # Watcher event handlers and job queue
@@ -156,13 +162,16 @@ Most commands in this README and in [docs/](docs/) name `-f docker-compose.prod.
 │   ├── photos.ts          # Photo ID, identity, and catalog commands
 │   └── watcherHealth.ts   # The watcher container's healthcheck
 ├── public/                # Static assets
-│   └── assets/photos/     # Photo storage directory
+│   └── assets/photos/     # The photo library on a Docker host. Never served
+├── docs/                  # The data root, releases, the curator, and accessibility
+├── e2e/                   # Playwright tests
+├── test/, ci/             # More tests, and the scripts CI runs
 └── docker-compose.prod.yml # Production Docker configuration
 ```
 
 ## 🖼️ Adding Photos
 
-1. **Drop photos** into `public/assets/photos/` directory
+1. **Drop photos** into the library: the folder `PHOTOGRAPHY_LIBRARY_DIR` names, or `public/assets/photos/` on the host with either compose file, which mounts it into the watcher.
 2. **Image watcher** picks them up. It reads them, read-only, and writes only the data root: each photo's ID, and its `/media` set, WebP and AVIF from 400 px to 1920 px with an LQIP placeholder. Since v1.7.0 (#13's slice E) it writes nothing in the library, no legacy derivatives either.
 3. **The curator's Inbox** shows the photo once the watcher has recorded it in the data root and built its `/media` set. It reaches the site only through a publish that places it in a series. Neither the original file nor any legacy derivative is ever served.
 
@@ -436,7 +445,7 @@ photos purge --revoke <tombstoneId> --reason "released after all" --actor <name>
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `SITE_URL` | The site's public origin, like `https://keyurgolani.photography`, for share links and the share image URL. Read on every request, never at build time. Unset or invalid, share links point at `http://localhost:3000`, and a production server logs one warning at startup that names the reason, never the value. | none |
+| `SITE_URL` | The site's public origin, like `https://keyurgolani.photography`, for share links and the share image URL. Read on every request, never at build time. Unset or invalid, share links point at `http://localhost:3000`, and a production server logs one warning at startup that names the reason, never the value. `/api/ready` carries the same line in `warnings` for as long as it's wrong, with its status and `state` unchanged. | none |
 | `PHOTOGRAPHY_LIBRARY_DIR` | The photo library, the originals, for the watcher and the CLI, which only ever read it. No default since v1.7.0 (#13's slice E): unset, relative, or at or inside the app's `public/` folder, the watcher and every command that reads the library exit 1 and name it, rather than read some other folder. Both compose files mount `./public/assets/photos` read-only at `/data/library` in `image-watcher` and set it there. `curator` sets it too, only to keep the path out of its messages, and mounts nothing there. `web` reads nothing in the library, so it mounts none and needs none. | none |
 | `PHOTOGRAPHY_SITE_CONFIG_DIR` | The site config folder, which holds About's portrait as `about/portrait.jpg` (or `.jpeg`, `.png`, `.webp`) and its optional `about/portrait.json`. Read per request, never at build time, and never written. It must sit outside `public/` and the library. `docker-compose.prod.yml` mounts `./site-config` read-only at `/config/site` and sets it there. See [About's portrait](docs/releasing.md#abouts-portrait). | `site-config` |
 | `PHOTOGRAPHY_DATA_DIR` | Private data root for photo identity state and the `/media` sets. It must sit outside `public/` and the library, on a filesystem that supports hard links (not exFAT or FAT), since each version of its documents is written with `link()`. The watcher's identity step runs only once `photos:migrate --apply` has initialized it, and until then the watcher logs why once. Outside production it defaults to `./portfolio-data`, so `npm run images:watch` and the dev compose watch with identity on (every depth, polled) even when it's unset. In production the watcher exits 1 until it's set, since it writes nothing else. Both compose files set it to `/data/portfolio` and mount `./portfolio-data` there. To edit a document there by hand, copy its newest version to the next number without changing its owner or mode: from a shell in the watcher's image when it runs in the containers, or as root with `sudo cp -n -p` otherwise. Edit the copy, and do it only while no command runs and the curator is stopped. Never edit a version in place. [`docs/data-root.md`](docs/data-root.md) has the steps. | `portfolio-data`, none in production |
@@ -447,7 +456,7 @@ Neither is how long Home's chrome stays up after the last activity. It's `HOME_C
 
 ### Docker Configuration
 
-The production setup uses two containers, which both mount the photos folder and the data root, `./portfolio-data`, and never create either one:
+The production setup starts two containers. Both mount the data root, `./portfolio-data`, only `image-watcher` mounts the photo library, read-only, and Compose never creates either folder:
 - **web** - Next.js application server. Its healthcheck calls `/api/health`, which answers 200 with the data root's state. `/api/ready` says whether the photos can be served, and from which catalog revision, and answers 503 when they can't, with `not-published` until the first publish.
 - **image-watcher** - Background photo processor, run from the bundled `dist/scripts/imageWatcher.mjs`. Its healthcheck passes while the heartbeat it writes to the data root every 30 s is under 120 s old, and fails while the last pass found the library missing, empty or unreadable. A `/media` set that fails to build for a passing reason, such as a full disk, is tried again after 30 s, 2 min and 10 min.
 
@@ -455,34 +464,30 @@ A third, **curator**, is off unless you start it by name. It serves the private 
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `PHOTOGRAPHY_IMAGE_TAG` | Release tag both containers run, such as `vX.Y.Z`. Set it in the `.env` next to `docker-compose.prod.yml`. | None. Compose refuses to start without it. |
+| `PHOTOGRAPHY_IMAGE_TAG` | Release tag every container runs, such as `vX.Y.Z`. Set it in the `.env` next to `docker-compose.prod.yml`. | None. Compose refuses to start without it. |
 
 See `docker-compose.prod.yml` for full configuration.
 
 ## 🎨 Customization
 
 ### Theme Colors
-Edit CSS variables in `app/globals.css`:
+`styles/tokens.css` holds the tokens every page paints from, which are Dark's look, and `styles/themes.css` holds what each theme changes:
 ```css
-:root {
-    --background-color: #FAFAFA;
-    --primary-color: #121212;
-    /* ... */
-}
-
-[data-theme="dark"] {
-    --background-color: #050505;
-    --primary-color: #F0F0F0;
-    /* ... */
+/* styles/themes.css */
+html[data-theme='light'] {
+  --gah-ground: #ebe5d9;
+  /* ... */
 }
 ```
+
+The same `tokens.css` has the motion and glass tokens, and `styles/scroll-grow.css` has the scroll effect with its own. The `--background-color` family in `app/globals.css` is what's left of an older two-theme look.
 
 ## 📦 Tech Stack
 
 - **Framework:** Next.js 16 (App Router)
 - **Language:** TypeScript
 - **Styling:** Tailwind CSS
-- **Animations:** Framer Motion
+- **Animations:** CSS, and Framer Motion for the opening portrait
 - **Images:** Sharp
 - **Icons:** Lucide React
 - **Container:** Docker
