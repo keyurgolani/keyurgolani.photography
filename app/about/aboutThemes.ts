@@ -9,8 +9,8 @@
  *           room for one, or shadow round the portrait and no frame ground under it, no lit paper behind the name when there is no
  *           portrait, neutral ink, the caption on the black under the print, no
  *           hairline under the nav (the OLED review's C2-5), and no box or resting glow round a link: it lights on
- *           hover and focus (ExternalLinks.module.css reads --about-rule and --about-glow-rest). With no band and no
- *           box to sit in, the name and the marks line up with the photo's and the statement's own edges.
+ *           hover and focus (ExternalLinks.module.css reads --about-rule and --about-glow-rest). With no
+ *           box to sit in, the marks line up with the statement's own edge.
  *
  * About's alone, so it rides in About's own HTML as a hoisted stylesheet (AboutPage.tsx), not in the global
  * themes.css: the CSS chunking merges route modules into the chunk every visitor route loads, so a module would put
@@ -34,7 +34,7 @@ const BLACK =
   '--lts-paper:#000;--lts-frame-width:0px;--lts-ink:#f5f5f5;--lts-ink-soft:#ffffffc2;--lts-ribs:none;--lts-rule:transparent;' +
   '--lts-rule-strong:#fff6;--lts-glass:#000000f0;--lts-frame:#000;--lts-frame-ground:#000;--lts-plate:#000;--lts-shadow:none;' +
   '--lts-link-rule:transparent;--about-glow-rest:0;--lts-caption-bg:transparent;--lts-caption-ink:#f5f5f5;' +
-  '--lts-caption-inset:0;--lts-links-flush:1';
+  '--lts-links-flush:1';
 export const ABOUT_THEMES_CSS =
   // The body's ground under the page is each theme's own ground, which is its paper here.
   'html[data-theme=dark],html[data-theme=light],html[data-theme=bright],html[data-theme=black]{--gah-about-ground:var(--gah-ground)}' +
