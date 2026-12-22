@@ -7,7 +7,9 @@
  * - how far down a wide screen's list was, which scrolls on its own there
  *   (#145), so opening another item leaves the list where it was;
  * - the answer to an approval or Decide later, carried to the next item it
- *   opens, so the page can say what happened once it's there.
+ *   opens, so the page can say what happened once it's there;
+ * - what was typed on an item or a series and not saved yet, so opening
+ *   another page loses none of it. It goes once it's saved, and at sign-out.
  * Nothing in it is sent anywhere. What's read back is checked before use,
  * since anything in the tab could have written it.
  */
@@ -15,9 +17,12 @@
 const RETURN_KEY = 'curation-inbox:return';
 const ARRIVAL_KEY = 'curation-inbox:arrival';
 const LIST_PLACE_KEY = 'curation-inbox:list-place';
+const DRAFT_PREFIX = 'curation-draft:';
 /** An arrival older than this is left over from an earlier visit, not the page that set it. */
 const ARRIVAL_MS = 30_000;
 const EVENT_ID = /^evt_[0-9a-f]{24}$/;
+/** Longer than any field takes, so nothing typed is cut, and what's read back still has a bound. */
+const DRAFT_MAX = 50_000;
 
 export interface ListReturn {
     /** The row's event ID. */
@@ -132,4 +137,42 @@ export function takeArrival(to: string | null): Arrival | null {
     const at = value.at as number;
     if (Date.now() - at > ARRIVAL_MS || at > Date.now() + 1_000) return null;
     return { to, from: value.from as string, fromName: (value.fromName as string).slice(0, 300), message: (value.message as string).slice(0, 1_000), at };
+}
+
+/**
+ * What was typed on the record `id` and not saved yet. `basis` is what the form opened on, an item's version or a
+ * series' stored text: a draft is only ever put back over the same, so old typing never covers something newer.
+ */
+export function rememberDraft(id: string, basis: string, fields: Record<string, string>): void {
+    write(DRAFT_PREFIX + id, { basis, fields });
+}
+
+export function forgetDraft(id: string): void {
+    try {
+        window.sessionStorage.removeItem(DRAFT_PREFIX + id);
+    } catch {
+        // As write().
+    }
+}
+
+/** The draft kept for `id` on this `basis`, or null. One kept on another basis is out of date, so it's never put back. */
+export function rememberedDraft(id: string, basis: string): Record<string, string> | null {
+    const value = read(DRAFT_PREFIX + id);
+    if (!isObject(value) || value.basis !== basis || !isObject(value.fields)) return null;
+    return Object.values(value.fields).every((field) => typeof field === 'string' && field.length <= DRAFT_MAX) ? (value.fields as Record<string, string>) : null;
+}
+
+/** Decide later saves none of the item's fields, so its draft moves on to the version that answer made. */
+export function carryDraft(id: string, from: string, to: string): void {
+    const fields = rememberedDraft(id, from);
+    if (fields) rememberDraft(id, to, fields);
+}
+
+/** At sign-out, every draft this tab holds. */
+export function forgetDrafts(): void {
+    try {
+        for (const key of Object.keys(window.sessionStorage)) if (key.startsWith(DRAFT_PREFIX)) window.sessionStorage.removeItem(key);
+    } catch {
+        // As write().
+    }
 }

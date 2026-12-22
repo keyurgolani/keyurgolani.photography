@@ -6,7 +6,8 @@ import styles from '../curator.module.css';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
 import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, releaseItem, reopenItem, restoreItem, retryItem } from './actions';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
-import { itemUrl, moveOn } from './journey';
+import DraftNote from './DraftNote';
+import { carryDraft, forgetDraft, itemUrl, moveOn, rememberDraft, rememberedDraft } from './journey';
 import Thumbnail from '../series/Thumbnail';
 import {
     ARCHIVE_TAKEDOWN,
@@ -523,6 +524,34 @@ function SuggestionFields({ detail, series, seriesProblem, answer }: Pick<ItemAc
     const saved = defaultDescription(detail);
     const [description, setDescription] = useState(saved?.kind === 'described' ? saved.text : '');
     const [decorative, setDecorative] = useState(saved?.kind === 'decorative');
+    // What the form holds that nothing has saved yet, kept in this tab (journey.ts), since every row is a page of its own.
+    const savedText = saved?.kind === 'described' ? saved.text : '';
+    const unsaved = seriesTouched || placement !== null || description !== savedText || decorative !== (saved?.kind === 'decorative');
+    const basis = String(detail.version);
+    const restored = useRef(false);
+    useEffect(() => {
+        if (restored.current) {
+            if (unsaved) rememberDraft(detail.id, basis, { description, decorative: decorative ? 'on' : 'off', ...(seriesTouched ? { series: seriesValue } : {}), ...(placement === null ? {} : { placement }) });
+            else forgetDraft(detail.id);
+            return;
+        }
+        // The first run, once the page is hydrated: the server can't know the draft, so the form opens on what's stored.
+        restored.current = true;
+        const draft = rememberedDraft(detail.id, basis);
+        if (draft === null) return;
+        setDescription(draft.description ?? savedText);
+        setDecorative(draft.decorative === 'on');
+        // A series or a position the page no longer offers is left out.
+        const kept = draft.series !== undefined && (draft.series === 'unassigned' || known(draft.series)) ? draft.series : null;
+        if (kept !== null) {
+            setSeriesValue(kept);
+            setSeriesTouched(true);
+        }
+        const into = series.find((option) => option.id === (kept ?? seriesValue));
+        if (draft.placement !== undefined && into && (draft.placement === 'start' || draft.placement === 'end' || into.members.some((member) => `after:${member.photoId}` === draft.placement))) setPlacement(draft.placement);
+        // Only what the form holds writes the draft.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [description, decorative, seriesValue, seriesTouched, placement]);
 
     const suggested = detail.suggestions.series;
     const suggestedPlacement = detail.suggestions.placement;
@@ -707,6 +736,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer }: Pick<ItemAc
                     ))}
                 </fieldset>
             ) : null}
+            {unsaved ? <DraftNote /> : null}
         </section>
     );
 }
@@ -760,10 +790,16 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         const panel = document.getElementById('item-details');
         if (panel) panel.scrollTop = pin.panelTop;
     }, [state, detail]);
+    // Saved, approved or dismissed: what was typed is in the draft, or done with.
+    useEffect(() => {
+        if (state.status === 'done' && state.eventId === detail.id && (state.action === 'edit' || state.action === 'approve' || state.action === 'dismiss')) forgetDraft(detail.id);
+    }, [state, detail.id]);
     // After an approval or Decide later, open the next item that needs a decision (owner, 2026-10-25). Reopen and the rest stay on the item.
     useEffect(() => {
         if (state.status !== 'done' || (state.action !== 'approve' && state.action !== 'defer') || state.eventId !== detail.id) return;
         if (sentVersion.current === null || detail.version === sentVersion.current) return;
+        // Decide later saves nothing that was typed, so it stays kept, for when the item is opened again.
+        if (state.action === 'defer') carryDraft(detail.id, String(sentVersion.current), String(detail.version));
         sentVersion.current = null;
         const fromName = fileParts(detail.sourcePath).name;
         moveOn({ to: nextItemId(seen, detail.id, open), from: detail.id, fromName, message: arrivalMessage(state.action, fromName, state.message) });

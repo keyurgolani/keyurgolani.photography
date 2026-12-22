@@ -15,6 +15,8 @@ interface SameOriginPostFormProps {
   alertClassName?: string;
   /** Puts that line after the fields, ahead of the button, where a form shows its refusals under the field. It follows the button otherwise. */
   alertBeforeButton?: boolean;
+  /** Runs once the post went through, before the page goes on. */
+  onDone?: () => void;
   /** The fields before the button, if any. */
   children?: ReactNode;
 }
@@ -46,6 +48,7 @@ export default function SameOriginPostForm({
   buttonClassName,
   alertClassName,
   alertBeforeButton = false,
+  onDone,
   children,
 }: SameOriginPostFormProps) {
   const [ready, setReady] = useState(false);
@@ -73,6 +76,7 @@ export default function SameOriginPostForm({
       for (const [name, value] of new FormData(event.currentTarget)) if (typeof value === 'string') body.append(name, value);
       const response = await fetch(action, { method: 'POST', body, credentials: 'same-origin', cache: 'no-store' });
       if (response.redirected && new URL(response.url).origin === window.location.origin) {
+        onDone?.();
         window.location.assign(response.url);
         return;
       }
