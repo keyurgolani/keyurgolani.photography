@@ -8,8 +8,6 @@ export type CuratorScreen = 'inbox' | 'series' | 'publish';
 
 interface CuratorHeaderProps {
     active: CuratorScreen;
-    /** Where "Preview & publish" leads. #16 sets it once its screen exists; until then the item shows but leads nowhere. */
-    publishHref?: string;
 }
 
 /**
@@ -19,7 +17,7 @@ interface CuratorHeaderProps {
  * 14-2b's Sign out. #14's Inbox renders it first, and #16's Publish screen
  * and #150's Series screen reuse it with `active="publish"` and `"series"`.
  */
-export default function CuratorHeader({ active, publishHref }: CuratorHeaderProps) {
+export default function CuratorHeader({ active }: CuratorHeaderProps) {
     return (
         <header className={styles.header}>
             <Link href="/" className={styles.wordmark}>
@@ -37,17 +35,10 @@ export default function CuratorHeader({ active, publishHref }: CuratorHeaderProp
                     <GalleryVerticalEnd size={16} aria-hidden="true" />
                     Series
                 </Link>
-                {publishHref ? (
-                    <Link href={publishHref} className={styles.screen} aria-current={active === 'publish' ? 'page' : undefined}>
-                        <FileCheck2 size={16} aria-hidden="true" />
-                        Preview &amp; publish
-                    </Link>
-                ) : (
-                    <span className={`${styles.screen} ${styles.screenPending}`} aria-disabled="true" title="Comes with the publish screen">
-                        <FileCheck2 size={16} aria-hidden="true" />
-                        Preview &amp; publish
-                    </span>
-                )}
+                <Link href="/curation/publish" className={styles.screen} aria-current={active === 'publish' ? 'page' : undefined}>
+                    <FileCheck2 size={16} aria-hidden="true" />
+                    Preview &amp; publish
+                </Link>
             </nav>
             <div className={styles.headerEnd}>
                 <span className={styles.volume}>Local self-hosted volume</span>

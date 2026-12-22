@@ -111,11 +111,6 @@
   background: var(--curator-active);
 }
 
-.screenPending {
-  color: var(--gah-ink-muted);
-  cursor: default;
-}
-
 .headerEnd {
   display: flex;
   align-items: center;

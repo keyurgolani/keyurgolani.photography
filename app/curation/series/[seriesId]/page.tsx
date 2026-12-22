@@ -43,7 +43,7 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
     if (loaded !== 'failed' && loaded.state === 'not-found') notFound();
     return (
         <div className={styles.page}>
-            <CuratorHeader active="series" publishHref="/curation/publish" />
+            <CuratorHeader active="series" />
             {loaded === 'failed' || loaded.state === 'not-ready' ? (
                 <main className={styles.state}>
                     <h1>This series can&apos;t be read right now</h1>
