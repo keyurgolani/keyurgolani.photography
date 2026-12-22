@@ -277,6 +277,26 @@ describe('the cover and the opening photograph', () => {
         expect(sent.forms).toEqual([{ action: 'series', fields: { photoId: 'none', ...CARRIED, op: 'opening' } }]);
     });
 
+    it('shows the chosen photograph whole, and a press on it sets the focal point there', async () => {
+        render(<CoverForm seriesId={SERIES} order={order({ cover: { photoId: P(1), focalPoint: null }, photos: order().photos.map((photo, index) => ({ ...photo, thumbnailUrl: `/thumb-${index + 1}.webp` })) })} activeRevisionId={LIVE} />);
+        const form = screen.getByRole('form', { name: 'Cover' });
+        fireEvent.change(within(form).getByLabelText('Cover photograph'), { target: { value: P(2) } });
+        const picture = form.querySelector('img')!;
+        expect(picture).toHaveAttribute('src', '/thumb-2.webp');
+        const box = picture.parentElement!;
+        // Only a pointer's way in: the list and the two numbers say the same to a screen reader.
+        expect(box).toHaveAttribute('aria-hidden', 'true');
+        expect(box.querySelector('span')).toBeNull();
+        box.getBoundingClientRect = () => ({ left: 100, top: 50, width: 300, height: 200 }) as DOMRect;
+        fireEvent.click(box, { clientX: 175, clientY: 200 });
+        expect(within(form).getByRole('radio', { name: 'At the point below' })).toBeChecked();
+        expect(within(form).getByLabelText('Across, %')).toHaveValue(25);
+        expect(within(form).getByLabelText('Down, %')).toHaveValue(75);
+        expect(box.querySelector('span')).toHaveStyle({ left: '25%', top: '75%' });
+        await press(within(form).getByRole('button', { name: 'Set cover' }));
+        expect(sent.forms[0].fields).toMatchObject({ photoId: P(2), focal: 'set', focalX: '25', focalY: '75' });
+    });
+
     it('shows a refused focal point by its fields, and moves focus there', async () => {
         sent.answer = answer('invalid', 'cover', 'A focal point is two numbers from 0 to 100: how far across the photograph, and how far down. Nothing was written.', { field: 'focal' });
         render(<CoverForm seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
