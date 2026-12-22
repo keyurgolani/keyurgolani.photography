@@ -30,6 +30,8 @@ export interface SeriesRow {
     carriedOver: boolean;
     /** The site record's Work order lists it. */
     inWorkOrder: boolean;
+    /** Its cover's w400 WebP from the curator-only route, or null with no cover, or no ready set. */
+    coverUrl: string | null;
     href: string;
 }
 

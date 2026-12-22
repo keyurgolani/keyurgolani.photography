@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 
 function row(overrides: Partial<SeriesRow> = {}): SeriesRow {
-    return { id: 'ser_harbor', title: 'Harbor', slug: 'harbor', visibility: 'published', photoCount: 12, carriedOver: false, inWorkOrder: true, href: '/curation/series/ser_harbor', ...overrides };
+    return { id: 'ser_harbor', title: 'Harbor', slug: 'harbor', visibility: 'published', photoCount: 12, carriedOver: false, inWorkOrder: true, coverUrl: null, href: '/curation/series/ser_harbor', ...overrides };
 }
 
 function detail(overrides: Partial<SeriesDetail> = {}): SeriesDetail {
@@ -52,7 +52,7 @@ describe('the series list', () => {
         render(
             <SeriesList
                 rows={[
-                    row(),
+                    row({ coverUrl: '/curation/cover.webp' }),
                     row({ id: 'ser_gallery', title: 'Gallery', slug: 'gallery', photoCount: 1, carriedOver: true, href: '/curation/series/ser_gallery' }),
                     row({ id: 'ser_draft', title: '', slug: 'draft', visibility: 'draft', photoCount: 0, inWorkOrder: false, href: '/curation/series/ser_draft' }),
                     row({ id: 'ser_hidden', title: 'Old roads', slug: 'old-roads', visibility: 'hidden', photoCount: 3, href: '/curation/series/ser_hidden' }),
@@ -66,6 +66,11 @@ describe('the series list', () => {
         expect(within(items[0]).getByRole('link', { name: 'Harbor' })).toHaveAttribute('href', '/curation/series/ser_harbor');
         expect(items[0]).toHaveTextContent('Published');
         expect(items[0]).toHaveTextContent('12 photographs');
+        // Its cover, which its title beside it names; a square holds the place of one that isn't set.
+        expect(items[0].querySelector('img')).toHaveAttribute('src', '/curation/cover.webp');
+        expect(items[0].querySelector('img')).toHaveAttribute('alt', '');
+        expect(items[2].querySelector('img')).toBeNull();
+        expect(items[2].querySelector('[data-thumb="none"]')).not.toBeNull();
         expect(items[0]).not.toHaveTextContent('Carried over');
         expect(within(items[1]).getByRole('link', { name: 'Gallery' })).toBeInTheDocument();
         expect(items[1]).toHaveTextContent('1 photograph');

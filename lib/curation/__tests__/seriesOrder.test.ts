@@ -513,6 +513,11 @@ describe("The screens' reads", { timeout: 30_000 }, () => {
         if (loaded.state !== 'ready') throw new Error(loaded.state);
         const [first] = catalog.photos;
         expect(loaded.order.photos[0].thumbnailUrl).toBe(`/api/curation/media/${first.id}/${first.assetRevision}/${catalog.profileId}/w400.webp`);
+        // The Series screen's row shows its cover the same way.
+        const screen = await loadSeriesScreen();
+        if (screen.state !== 'ready') throw new Error(screen.state);
+        const cover = catalog.photos.find((photo) => photo.id === loaded.order.cover?.photoId)!;
+        expect(screen.rows[0].coverUrl).toBe(`/api/curation/media/${cover.id}/${cover.assetRevision}/${catalog.profileId}/w400.webp`);
     });
 
     it('read the Work order and the featured series for the Series screen, with the site version', async () => {

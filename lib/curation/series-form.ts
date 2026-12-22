@@ -3,10 +3,12 @@ import { MAX_SLUG_LENGTH, RESERVED_SLUGS, REVISION_ID_RE, SERIES_ID_RE, SLUG_RE 
 import type { AuthoredSeries, AuthoredSeriesInput } from '../catalog/types';
 import { readActivePointer, readAuthoredRecord, readAuthoredSeries, RecordUnusableError } from '../catalog/working-layer';
 import { AUTHORED_LEASE_MS, AUTHORED_LOCK, AUTHORED_WAIT_MS, AuthoredWriteError, writeAuthoredRecord } from '../catalog/working-layer-writer';
+import { readRegistry } from '../identity/registry';
 import { canonicalJson } from '../storage/canonical';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
 import { LockLostError, LockTimeoutError, withLock } from '../storage/lock';
 import { scrub } from './commands';
+import { photoThumbnail } from './inbox';
 import { WEB_ACTOR } from './inbox-form';
 import { seriesOrderView, workOrderView } from './series-order';
 import {
@@ -298,6 +300,7 @@ export async function loadSeriesScreen(): Promise<{ state: 'ready'; rows: Series
     const activeRevisionId = await liveRevision(root);
     const { series, problems } = await readAuthoredSeries(root);
     const order = await workOrder(root);
+    const covers = await coverUrls(root, series);
     const rows = series.map((entry): SeriesRow => ({
         id: entry.id,
         title: entry.title,
@@ -306,6 +309,7 @@ export async function loadSeriesScreen(): Promise<{ state: 'ready'; rows: Series
         photoCount: entry.photoIds.length,
         carriedOver: entry.carryOver !== undefined,
         inWorkOrder: order.has(entry.id),
+        coverUrl: covers.get(entry.id) ?? null,
         href: `/curation/series/${entry.id}`,
     }));
     // Work order first, as visitors see it, then the rest by title.
@@ -314,6 +318,22 @@ export async function loadSeriesScreen(): Promise<{ state: 'ready'; rows: Series
     // 2b: Work order and the featured series, which the screen changes through series-order.ts.
     const work = await workOrderView(root, series);
     return { state: 'ready', rows, unreadable: problems.filter((problem) => problem.kind === 'series').length, activeRevisionId, work };
+}
+
+/** Each series' cover, as its page's rows show a photograph. A cover that can't be read leaves its row without a picture, never the screen without its list. */
+async function coverUrls(root: string, series: readonly AuthoredSeries[]): Promise<Map<string, string | null>> {
+    try {
+        const registry = await readRegistry(root);
+        const urls = series.map(async ({ id, cover }): Promise<[string, string | null]> => {
+            if (!cover) return [id, null];
+            const photo = await readAuthoredRecord(root, 'photo', cover.photoId).catch(() => null);
+            return [id, photoThumbnail(registry, cover.photoId, photo?.assetRevision)];
+        });
+        return new Map(await Promise.all(urls));
+    } catch (error) {
+        console.warn(`[curation] The registry can't be read for the Series screen, so its series show no covers: ${scrub((error as Error).message, [root, configuredLibraryRoot()])}`);
+        return new Map();
+    }
 }
 
 /** The site record's Work order, by place. Empty when there's no site record, or it can't be read: the list then shows every series by title. */

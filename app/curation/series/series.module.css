@@ -54,8 +54,24 @@
 }
 
 .row {
-  padding: 0.375rem 0 0.75rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+  padding: 0.75rem 0;
   border-bottom: 1px solid var(--curator-rule);
+}
+
+/* The cover, in the proportion Work crops a landscape one to. */
+.row > :first-child {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+
+.rowText {
+  min-width: 0;
 }
 
 .rowLink {
@@ -69,6 +85,13 @@
   text-decoration-color: var(--gah-rule-strong);
   text-underline-offset: 0.2em;
   overflow-wrap: anywhere;
+}
+
+/* The whole row opens the series, its cover included. */
+.rowLink::after {
+  position: absolute;
+  inset: 0;
+  content: '';
 }
 
 .rowMeta {
@@ -367,5 +390,9 @@ textarea.statement {
   .back:hover {
     color: var(--gah-ink);
     text-decoration-color: currentcolor;
+  }
+
+  .row:hover {
+    background: var(--curator-active);
   }
 }
