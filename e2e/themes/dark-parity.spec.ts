@@ -1398,7 +1398,7 @@ const HEAD_ONLY: { selector: string; why: string }[] = [
     { selector: '#inbox-list > form#inbox-bulk', why: "#180 (A8): the Inbox's bulk Decide later and Leave unassigned" },
     { selector: '#inbox-list li > label:has(> input[type="checkbox"][form="inbox-bulk"])', why: "#180 (A8): an Inbox row's bulk checkbox, in its own column" },
     { selector: '#inbox-list li > span[aria-hidden="true"]:first-child', why: "#180 (A8): the empty checkbox column of a row no bulk action takes" },
-    { selector: '#inbox-list a[data-row] > span > span:has(> time)', why: "#180 (A8): an Inbox row's age, as \"Opened 3 h ago\"" },
+    { selector: '#inbox-list a[data-row] > span > span > span:has(> time)', why: "#180 (A8): an Inbox row's age, as \"Opened 3 h ago\"" },
 ];
 
 /**

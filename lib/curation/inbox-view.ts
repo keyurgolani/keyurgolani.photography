@@ -45,6 +45,14 @@ export function itemTitle(type: CurationEventType, waiting: boolean): string {
     }
 }
 
+/** The types whose own title only says their badge again ("Processing failure", "Processing failed"). */
+const TITLE_REPEATS: ReadonlySet<CurationEventType> = new Set(['new', 'missing', 'processing-failure', 'library-unavailable']);
+
+/** Whether a row's title says more than its badge: what a replacement waits for, or how an item was settled. */
+export function titleAdds(item: Pick<InboxItem, 'type' | 'title'>): boolean {
+    return !(TITLE_REPEATS.has(item.type) && item.title === itemTitle(item.type, false));
+}
+
 /**
  * #17: a settled missing item's title, so the list's settled group never reads "Source file missing" for a source
  * that's back or a photograph that's archived. Null for every other item, which keeps its type's title.
