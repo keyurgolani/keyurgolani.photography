@@ -60,3 +60,8 @@ export function panForKey(event: StepKey): { x: number; y: number } | null {
 export function isViewerPath(pathname: string | null): boolean {
     return pathname !== null && /^\/work\/[^/]+\/photo\/[^/]+\/?$/.test(pathname);
 }
+
+/** The last segment of a Viewer path, its photo ID. */
+export function photoIdOf(pathname: string): string {
+    return pathname.replace(/\/$/, '').split('/').pop() ?? '';
+}

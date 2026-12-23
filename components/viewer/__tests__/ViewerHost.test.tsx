@@ -113,7 +113,7 @@ describe('ViewerHost', () => {
         expect(screen.queryByTestId('shell')).toBeNull();
     });
 
-    it('puts focus back on the entry that opened the modal when it closes, after any number of moves', () => {
+    it('puts focus back on the entry that opened the modal when it closes on a photograph the page doesn\'t hold', () => {
         const view = render(host());
         const entry = screen.getByText('Entry a');
         fireEvent.click(entry);
@@ -131,6 +131,18 @@ describe('ViewerHost', () => {
         view.rerender(host());
         expect(screen.queryByTestId('shell')).toBeNull();
         expect(document.activeElement).toBe(entry);
+    });
+
+    it('puts focus on the entry of the photograph it was closed on, after moves', () => {
+        const view = render(host());
+        fireEvent.click(screen.getByText('Entry a'));
+        openModal('a');
+        view.rerender(host());
+        openModal('b');
+        view.rerender(host());
+        closeModal();
+        view.rerender(host());
+        expect(document.activeElement).toBe(screen.getByText('Entry b'));
     });
 
     it('finds the opener by id when the series page rendered it again', () => {
@@ -176,13 +188,11 @@ describe('ViewerHost', () => {
         expect(document.activeElement).toBe(cover);
     });
 
-    it('focuses the entry of the photograph that opened the modal, not the one shown last, once the opener left the document', () => {
+    it('focuses the entry of the photograph that opened the modal once the opener left the document', () => {
         const view = render(host(WITH_COVER));
         const cover = screen.getByText('Cover a');
         fireEvent.click(cover);
         openModal('a');
-        view.rerender(host(WITH_COVER));
-        openModal('b');
         view.rerender(host(WITH_COVER));
         // The series re-rendered its entries under the modal (Show more, #6), so the link that was clicked is gone.
         // A new root element, so React mounts new nodes rather than reusing the old ones in place.

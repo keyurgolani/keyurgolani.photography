@@ -17,8 +17,11 @@ import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type V
 import { PAN_STEP, isViewerPath, panForKey, stepForKey, type ViewerStep } from './viewerKeys';
 import { useDoubleTap } from './useDoubleTap';
 import { useMousePan } from './useMousePan';
+import { openFrom, returnTo } from './openFrom';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
+import type { LinkOf } from './viewerShellLoader';
 import { whenIdle } from './whenIdle';
+import { growFrom, photographBox } from './zoomGrow';
 import { UNAVAILABLE_ANNOUNCEMENT, accentValue, boundaryText, moveText, offlineText } from './viewerLabels';
 import styles from './StoryViewer.module.css';
 
@@ -97,6 +100,13 @@ async function fetchPeek(catalogApiHref: (path: string) => string, slug: string,
     }
 }
 
+export interface ViewerShellProps {
+    mode: ViewerMode;
+    /** The modal's. */
+    linkOf?: LinkOf;
+    children: ReactNode;
+}
+
 /**
  * The Viewer's frame for one session (#9). The [slug] layout keeps it mounted
  * across every move, so the controls it renders (Close, Zoom, Previous, Next)
@@ -163,7 +173,7 @@ async function fetchPeek(catalogApiHref: (path: string) => string, slug: string,
  * intercepted route's not-found), which takes the controls' place: the shell
  * announces it and puts focus on its heading.
  */
-export default function ViewerShell({ mode, children }: { mode: ViewerMode; children: ReactNode }) {
+export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps) {
     const router = useRouter();
     const { catalogApiHref, photoHref } = useSiteRoutes();
     const [chrome, setChrome] = useState<ViewerChromeState | null>(null);
@@ -444,11 +454,33 @@ export default function ViewerShell({ mode, children }: { mode: ViewerMode; chil
         const stage = rootRef.current?.querySelector(STAGE_SELECTOR);
         zoomFocus.current = zoomedRef.current && stage != null && stage.contains(document.activeElement);
     }, []);
+    /** Where the photograph was when Zoom was pressed, for it to grow or shrink from. Unset when a move ends the zoom. */
+    const zoomedFrom = useRef<DOMRect | null>(null);
+    const noteZoomBox = useCallback(() => {
+        zoomedFrom.current = reduced ? null : photographBox(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
+    }, [reduced]);
     const unzoom = useCallback(() => {
         noteZoomFocus();
+        if (zoomedRef.current) noteZoomBox();
         zoomedRef.current = false;
         setZoomed(false);
-    }, [noteZoomFocus]);
+    }, [noteZoomFocus, noteZoomBox]);
+
+    /** What the modal's opening and closing movements read, kept current. No movement under reduced motion. */
+    const flight = useRef({ reduced, linkOf });
+    useLayoutEffect(() => {
+        flight.current = { reduced, linkOf };
+    }, [reduced, linkOf]);
+    const linkShown = (closing = false) => (shownPhoto.current === null ? null : (flight.current.linkOf?.(shownPhoto.current, closing) ?? null));
+    // Before the effect below, whose own cleanup closes the dialog: the photograph is still where the visitor saw it.
+    useLayoutEffect(
+        () => () => {
+            const dialog = rootRef.current ?? null;
+            const link = linkShown(true);
+            if (dialog instanceof HTMLDialogElement && !flight.current.reduced) returnTo(dialog, link);
+        },
+        [],
+    );
 
     // The modal: open it once the shell holds the controls (or the unavailable state), so showModal() moves focus inside.
     const ready = chrome !== null || unavailable;
@@ -466,7 +498,10 @@ export default function ViewerShell({ mode, children }: { mode: ViewerMode; chil
         };
         dialog.addEventListener('cancel', onCancel);
         dialog.addEventListener('close', close);
-        if (!dialog.open) dialog.showModal();
+        if (!dialog.open) {
+            dialog.showModal();
+            if (!flight.current.reduced) openFrom(dialog, linkShown());
+        }
         return () => {
             dialog.removeEventListener('cancel', onCancel);
             dialog.removeEventListener('close', close);
@@ -481,6 +516,18 @@ export default function ViewerShell({ mode, children }: { mode: ViewerMode; chil
         if (!stage) return;
         stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
         stage.scrollTop = (stage.scrollHeight - stage.clientHeight) / 2;
+    }, [zoomed]);
+
+    // The photograph grows into its new size from the one it had. After this task and before the paint, since a double-tap
+    // scrolls on to its place once this effect has run.
+    useLayoutEffect(() => {
+        const from = zoomedFrom.current;
+        zoomedFrom.current = null;
+        if (from === null) return;
+        queueMicrotask(() => {
+            const stage = rootRef.current?.querySelector<HTMLElement>(STAGE_SELECTOR);
+            if (stage) growFrom(stage, from);
+        });
     }, [zoomed]);
 
     // When the zoomed region resets with focus in it, its tabIndex goes and focus would drop to the body: put it on Zoom.
@@ -765,8 +812,9 @@ export default function ViewerShell({ mode, children }: { mode: ViewerMode; chil
     const hasImage = chrome?.hasImage ?? false;
     const toggleZoom = useCallback(() => {
         noteZoomFocus();
+        noteZoomBox();
         setZoomed((value) => !value);
-    }, [noteZoomFocus]);
+    }, [noteZoomFocus, noteZoomBox]);
     const doubleTapRef = useRef<() => void>(() => undefined);
     useEffect(() => {
         doubleTapRef.current = hasImage ? toggleZoom : () => undefined;
