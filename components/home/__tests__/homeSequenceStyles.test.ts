@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import postcss, { type AtRule, type Rule } from 'postcss';
 import { describe, expect, it } from 'vitest';
+import { HOME_AUTO_ADVANCE_MS } from '../homePlayback';
 
 // #4's framing (v2.0.0), from HomeSequence.module.css itself: a cover crop is cut on the photograph's focal point,
 // a contain one sits whole on the theme's mat, and the sheet keeps no class Home doesn't render (#6 item 17).
@@ -59,6 +60,36 @@ describe("Home's slide framing", () => {
       return value;
     };
     expect([mat('light'), mat('bright'), mat('dark'), mat('black')]).toEqual(['#f8f5ee', '#fff', undefined, undefined]);
+  });
+});
+
+describe("Home's change of photograph", () => {
+  const THEMES = ":global(html:not([data-theme='black']))";
+  const inMotion: Record<string, Record<string, string>> = {};
+  root.walkRules((rule: Rule) => {
+    if (!rule.selector.startsWith(THEMES)) return;
+    expect((rule.parent as AtRule).params, rule.selector).toBe('(prefers-reduced-motion: no-preference)');
+    const found: Record<string, string> = (inMotion[rule.selector.slice(THEMES.length + 1)] ??= {});
+    rule.walkDecls((decl) => void (found[decl.prop] = decl.value));
+  });
+
+  it('fades the next photograph in over the last, which stays whole until it is covered, so the ground never shows', () => {
+    expect(inMotion['.slide.active']).toEqual({ 'z-index': '1' });
+    expect(inMotion['.carousel']['--transition-duration']).toBe('var(--motion-slow)');
+    // The last one waits out the whole fade before it goes.
+    expect(inMotion[".carousel:not(:has(.active[data-crop='contain'])) .slide.outgoing"].transition).toBe('opacity var(--motion-fast) linear var(--transition-duration)');
+  });
+
+  it('leaves Black its dip to black, and changes nothing outside motion', () => {
+    expect(Object.keys(inMotion)).toHaveLength(3);
+  });
+});
+
+describe("Home's slow zoom", () => {
+  it('is still moving when the photograph changes', () => {
+    const [, seconds, easing] = /^home-slow-zoom (\d+)s (\S+) forwards$/.exec(declarations('.zoom').animation)!;
+    expect(Number(seconds) * 1000).toBeGreaterThan(HOME_AUTO_ADVANCE_MS);
+    expect(easing).toBe('linear');
   });
 });
 

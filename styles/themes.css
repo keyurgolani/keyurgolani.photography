@@ -18,10 +18,17 @@
    surround, Home's stage, the Viewer's backdrop). About's per-theme paper is About's alone, in
    app/about/aboutThemes.ts. */
 
-/* Today's two menu tokens, which nothing else defines: the popover's sheet and its checked ring. */
+/* Today's two menu tokens, which nothing else defines: the popover's sheet and its checked ring. And a dark scrollbar,
+   where the browser shows one, instead of a white strip beside the photographs. */
 html[data-theme='dark'] {
+  color-scheme: dark;
   --gah-raised: #151917;
   --gah-accent: #eff4f1;
+}
+
+/* About is cream paper in Dark too, where a dark bar would be the odd one out. */
+html[data-theme='dark']:has([data-surface='about']) {
+  color-scheme: light;
 }
 
 /* OLED: every surface is the ground, so a photograph meets the screen's own black. The ramp is chroma 0. The nav's
@@ -40,6 +47,8 @@ html[data-theme='black'] {
      what needs an edge to work: a field, a control, a missing photograph's box, a link's underline. */
   --gah-rule: transparent;
   --gah-rule-strong: rgba(255, 255, 255, 0.4);
+  /* The menu's previews among them: Dark's near-black page would melt into the sheet. */
+  --gah-preview-rule: var(--gah-rule-strong);
   --gah-accent: #ffffff;
   --gah-glass: rgba(0, 0, 0, 0.94);
   /* Black sheets on black: only the edge says where one ends, so it's the strongest of the five. */
@@ -232,6 +241,18 @@ html[data-theme='bright'] {
   border-radius: 50%;
   background: linear-gradient(135deg, var(--gah-ground) 0 50%, var(--gah-ink) 50% 100%);
   box-shadow: 0 0 0 1px var(--gah-rule-strong);
+  transition: box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+/* Pointed at, or with its menu open: a full-ink ring in a halo of the nav pill's tint, as the links beside it answer. */
+.theme-menu-button:has(+ .theme-menu-popover:popover-open) .theme-menu-swatch {
+  box-shadow: 0 0 0 1px var(--swatch-lit, var(--gah-ink)), 0 0 0 7px color-mix(in srgb, var(--swatch-lit, var(--gah-ink)) 9%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-menu-button:hover .theme-menu-swatch {
+    box-shadow: 0 0 0 1px var(--swatch-lit, var(--gah-ink)), 0 0 0 7px color-mix(in srgb, var(--swatch-lit, var(--gah-ink)) 9%, transparent);
+  }
 }
 
 /* Forced colours drop the gradient and the ring, which would leave an empty circle (P2-5). */
@@ -256,5 +277,12 @@ html:not([data-theme='dark']) [data-now='dark'] {
 
 /* SiteNav's paper variant on About keeps the paper's ink. */
 [data-surface='about'] .theme-menu-button {
+  --swatch-lit: var(--lts-ink);
   color: var(--lts-ink-soft);
+}
+
+/* Dark's About is cream paper, where the swatch's light half and its white ring both vanish: the ring takes the
+   paper's ink, so it stays a whole circle. :where, so any state of the button still outranks it. */
+:where(html[data-theme='dark'] [data-surface='about']) .theme-menu-swatch {
+  box-shadow: 0 0 0 1px var(--lts-ink-soft);
 }

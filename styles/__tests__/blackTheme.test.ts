@@ -47,12 +47,12 @@ describe("Black's tokens", () => {
         expect([t['--gah-raised'], t['--gah-accent']]).toEqual(['#000000', '#ffffff']);
     });
 
-    it('leave Dark with only the menu tokens it had as today', () => {
+    it('leave Dark with only the menu tokens it had as today, and a dark scrollbar', () => {
         const dark: Record<string, string> = {};
         parse('styles/themes.css').walkRules((rule: Rule) => {
             if (rule.selector === "html[data-theme='dark']") rule.walkDecls((decl) => void (dark[decl.prop] = decl.value));
         });
-        expect(dark).toEqual({ '--gah-raised': '#151917', '--gah-accent': '#eff4f1' });
+        expect(dark).toEqual({ 'color-scheme': 'dark', '--gah-raised': '#151917', '--gah-accent': '#eff4f1' });
     });
 });
 

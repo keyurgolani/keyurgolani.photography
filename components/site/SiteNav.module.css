@@ -115,6 +115,12 @@
   text-decoration-thickness: 2px;
 }
 
+/* Pressed, and its page is on the way: lit at once, so a slow connection still answers the press. The underline stays
+   with the page on screen until the new one arrives. */
+.items .item:has([data-pending]) {
+  color: var(--gah-ink);
+}
+
 /* On Home the bar floats over the photograph, so it's glass (styles/glass.css), and its links take the soft ink. */
 nav.nav[data-glass] {
   background: var(--glass-sheen), color-mix(in srgb, var(--gah-ground) var(--glass-tint), transparent);
@@ -131,7 +137,7 @@ nav.nav[data-glass] {
   }
 }
 
-.nav[data-glass] .item:not([aria-current]) {
+.nav[data-glass] .item:not([aria-current], :has([data-pending])) {
   color: var(--gah-ink-soft);
 }
 
@@ -183,6 +189,15 @@ nav.nav[data-glass] {
     }
   }
 
+  /* The pressed link keeps the drop until its page arrives, wherever the pointer or focus goes next. */
+  .items:has(.item [data-pending]) .item:has([data-pending]) {
+    anchor-name: --nav-item;
+  }
+
+  .items:has(.item [data-pending]) .item:not(:has([data-pending])) {
+    anchor-name: none;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .items::before {
       transition: left var(--motion-base) var(--ease-standard), right var(--motion-slow) var(--ease-spring);
@@ -205,6 +220,7 @@ nav.nav[data-glass] {
   color: var(--lts-ink-soft);
 }
 
+.nav[data-surface='about'] .item:has([data-pending]),
 .nav[data-surface='about'] .item[aria-current='page'] {
   color: var(--lts-ink);
 }

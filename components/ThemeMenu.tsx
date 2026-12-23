@@ -33,7 +33,7 @@ const ThemeMenuPopoverStyles = lazy(() => import('./ThemeMenuPopoverStyles'));
  * (`data-theme-control`, the root layout's noscript rule), since nothing in the
  * menu could work.
  *
- * The popover is the native `popover` API: Escape and a click outside close it,
+ * The popover is the native `popover` API: Escape and a click outside close it, as does scrolling its button away,
  * it sits in the top layer (so no nav or chrome clips it), and focus returns
  * to the button. Inside, the radios behave natively: Tab enters the group on the
  * checked choice, the arrow keys move and choose, and a screen reader announces
@@ -49,6 +49,7 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
   const [ready, setReady] = useState(false);
   // A press before the styles land waits for them, marked busy (R2-P3-3).
   const [pending, setPending] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   const popover = useRef<HTMLDivElement>(null);
   // Set by a press in the menu, read by the change it causes, and cleared once the press is over.
   const byPointer = useRef(false);
@@ -73,6 +74,18 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
     }
   }, [ready, pending]);
 
+  // The menu belongs to its button, so it goes when the page scrolls the button out of view, instead of floating over
+  // the photographs. Watching the button, not the scroll, leaves the menu open for a scroll inside it, or for the pixel
+  // or two a new theme shifts the page. Closing hands focus back to the button without scrolling to it.
+  useEffect(() => {
+    if (typeof IntersectionObserver !== 'function' || !button.current) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.at(-1)?.isIntersecting) popover.current?.hidePopover();
+    });
+    observer.observe(button.current);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <>
       {wanted && (
@@ -85,6 +98,7 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
         </QuietBoundary>
       )}
       <button
+        ref={button}
         type="button"
         className="theme-menu-button"
         data-theme-control=""
@@ -118,46 +132,48 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
         </span>
       </button>
       <div ref={popover} id={popoverId} popover="auto" className="theme-menu-popover" data-glass="sheet" data-placement={placement}>
-        {/* A pointer's choice crossfades; the arrow keys' don't, since they pass every theme on the way. */}
-        <fieldset
-          className="theme-menu-group"
-          onPointerDown={() => {
-            byPointer.current = true;
-            // Cleared just after the press ends, wherever it ends: the change a click causes runs inside the click,
-            // which follows pointerup in the same task, so a press that changes nothing (the checked row, the legend,
-            // a drag off) can't leave the next arrow key crossfading.
-            // One controller per press, so the listener that doesn't fire goes with the one that does (D6).
-            const press = new AbortController();
-            const clear = () => {
-              press.abort();
-              window.setTimeout(() => (byPointer.current = false), 0);
-            };
-            window.addEventListener('pointerup', clear, { signal: press.signal });
-            window.addEventListener('pointercancel', clear, { signal: press.signal });
-          }}
-        >
-          <legend className="theme-menu-legend">Theme</legend>
-          {THEME_CHOICES.map((value) => (
-            <label key={value} className="theme-menu-option">
-              <input
-                type="radio"
-                name={`${id}-theme`}
-                value={value}
-                checked={choice === value}
-                onChange={() => setChoice(value, { animate: byPointer.current })}
-                className="theme-menu-radio"
-              />
-              <span className="theme-menu-preview" data-preview={value} aria-hidden="true">
-                <span className="theme-menu-preview-photo" />
-              </span>
-              <span className="theme-menu-text">
-                <span className="theme-menu-name">{THEME_LABELS[value].name}</span>
-                <span className="theme-menu-note">{THEME_LABELS[value].note}</span>
-              </span>
-              <Check size={16} strokeWidth={2} className="theme-menu-check" aria-hidden="true" />
-            </label>
-          ))}
-        </fieldset>
+        <div className="theme-menu-scroll">
+          {/* A pointer's choice crossfades; the arrow keys' don't, since they pass every theme on the way. */}
+          <fieldset
+            className="theme-menu-group"
+            onPointerDown={() => {
+              byPointer.current = true;
+              // Cleared just after the press ends, wherever it ends: the change a click causes runs inside the click,
+              // which follows pointerup in the same task, so a press that changes nothing (the checked row, the legend,
+              // a drag off) can't leave the next arrow key crossfading.
+              // One controller per press, so the listener that doesn't fire goes with the one that does (D6).
+              const press = new AbortController();
+              const clear = () => {
+                press.abort();
+                window.setTimeout(() => (byPointer.current = false), 0);
+              };
+              window.addEventListener('pointerup', clear, { signal: press.signal });
+              window.addEventListener('pointercancel', clear, { signal: press.signal });
+            }}
+          >
+            <legend className="theme-menu-legend">Theme</legend>
+            {THEME_CHOICES.map((value) => (
+              <label key={value} className="theme-menu-option">
+                <input
+                  type="radio"
+                  name={`${id}-theme`}
+                  value={value}
+                  checked={choice === value}
+                  onChange={() => setChoice(value, { animate: byPointer.current })}
+                  className="theme-menu-radio"
+                />
+                <span className="theme-menu-preview" data-preview={value} aria-hidden="true">
+                  <span className="theme-menu-preview-photo" />
+                </span>
+                <span className="theme-menu-text">
+                  <span className="theme-menu-name">{THEME_LABELS[value].name}</span>
+                  <span className="theme-menu-note">{THEME_LABELS[value].note}</span>
+                </span>
+                <Check size={16} strokeWidth={2} className="theme-menu-check" aria-hidden="true" />
+              </label>
+            ))}
+          </fieldset>
+        </div>
       </div>
     </>
   );

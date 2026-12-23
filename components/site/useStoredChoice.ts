@@ -9,7 +9,8 @@ function put(name: string, value: string): void {
 
 /**
  * The inline script's job, for a page React renders on the client from the start, where that script never runs:
- * Next's error shell (`<html id="__next_error__">`), which app/error.tsx renders into when the server render throws, and
+ * Next's error shell (`<html id="__next_error__">`), which app/error.tsx renders into when the server render throws, as
+ * the not-found page does for a dead series or photograph link (ThemeProvider calls it for that one), and
  * global-error.tsx, which only ever renders on the client. Before React's first paint it puts the stored choice and
  * what it paints on <html>, keeps System following the device, and applies a choice made in another tab. ThemeContext's
  * readers see the change through their observer. Where the script did run, the stored choice is already there, so it

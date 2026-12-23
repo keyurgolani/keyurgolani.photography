@@ -50,6 +50,18 @@ describe('ThemeProvider', () => {
     expect(firstPass).toBe('system/dark');
   });
 
+  it('puts the stored choice on <html> where the inline script never ran: a page React draws on the client', () => {
+    localStorage.setItem('theme', 'light');
+    render(
+      <ThemeProvider>
+        <Probe />
+      </ThemeProvider>,
+    );
+    expect(html).toHaveAttribute('data-theme', 'light');
+    expect(html).toHaveAttribute('data-theme-choice', 'light');
+    expect(screen.getByRole('button')).toHaveTextContent('light/light');
+  });
+
   it('picks up the light theme the inline script put on <html>', () => {
     html.setAttribute('data-theme', 'light');
     html.setAttribute('data-theme-choice', 'light');

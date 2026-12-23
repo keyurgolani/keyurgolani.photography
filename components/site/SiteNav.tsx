@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import ThemeMenu from '@/components/ThemeMenu';
+import LinkPending from './LinkPending';
 import { currentSection, navItems } from './nav';
 import { useSiteRoutes } from './siteRoutesContext';
 import styles from './SiteNav.module.css';
@@ -38,6 +39,7 @@ export default function SiteNav({ surface = 'gallery' }: SiteNavProps) {
           <li key={item.section}>
             <Link href={item.href} className={styles.item} aria-current={item.section === section ? 'page' : undefined}>
               {item.label}
+              <LinkPending />
             </Link>
           </li>
         ))}

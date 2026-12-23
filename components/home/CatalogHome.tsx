@@ -10,6 +10,7 @@ import { padPosition } from '@/components/positionLabel';
 import LoadingState from '@/components/site/LoadingState';
 import SiteNav from '@/components/site/SiteNav';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
+import { stepForKey } from '@/components/viewer/viewerKeys';
 import type { HomeLoopSeries, HomeSeries, PublishedHome } from '@/lib/catalog/projections/home';
 import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
 import { hasCompletedHomeHeroIntro, markHomeHeroIntroCompleted } from '@/utils/homeHeroCache';
@@ -21,6 +22,7 @@ import { HOME_LOADING_TIMEOUT_MS } from './homeChromeConfig';
 import { useHomeChrome } from './useHomeChrome';
 import { useHomePlayback, type HomePlayback } from './useHomePlayback';
 import { useHomeRecords } from './useHomeRecords';
+import { useHomeSwipe } from './useHomeSwipe';
 import { usePlaybackHolds } from './usePlaybackHolds';
 import styles from './CatalogHome.module.css';
 
@@ -335,6 +337,23 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait }: Featu
     origin.current = 'next';
     playback.next();
   }, [playback]);
+  // Left and Right move as the arrows on screen do, by the Viewer's own rule, once the opening is over. The controller
+  // shows the controls for any key, so the position says what moved.
+  useEffect(() => {
+    if (!isSettled) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const step = stepForKey(event, false);
+      if (step === null) return;
+      event.preventDefault();
+      if (step === 'previous') prev();
+      else next();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isSettled, prev, next]);
+  // A swipe across the photograph is Previous or Next, once the opening is over. The buttons stay, so nothing needs one.
+  const insideRef = useRef<HTMLDivElement>(null);
+  useHomeSwipe(insideRef, { enabled: isSettled, onStep: (step) => (step === 'previous' ? prev() : next()) });
   // Skip moves on as Next does, so focus comes back to Next once it lands, whichever control started the move before.
   const skip = useCallback(() => {
     origin.current = 'next';
@@ -380,7 +399,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait }: Featu
   const announce = playback.source === 'manual' ? 'polite' : 'off';
 
   return (
-    <div className="contents" data-playback={playback.playbackState}>
+    <div ref={insideRef} className="contents" data-playback={playback.playbackState}>
       {/* The intro is Home's loading state on a first visit with motion, and leaves About's portrait as the badge. */}
       <HeroReveal isLoading={loading} onSettled={handleSettled} onPhaseChange={reportIntro} portrait={portrait} copyKey={series.id} />
 

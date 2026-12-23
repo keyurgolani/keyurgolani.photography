@@ -16,28 +16,34 @@ const COLUMN_VW = 93.4;
  * behind v1.7.0's (#172). A 1x desktop keeps the rule's rung, so a cover is
  * never drawn from a file narrower than its box.
  */
-const PHONE_BOX: PhotoBox[] = [
-    { media: '(min-width: 485px)', vw: COLUMN_VW, ratio: 4 / 3, scale: ONE_RUNG_DOWN },
-    { vw: 100, lessRem: 2, ratio: 4 / 3, scale: ONE_RUNG_DOWN },
+const phoneBox = (ratio: number): PhotoBox[] => [
+    { media: '(min-width: 485px)', vw: COLUMN_VW, ratio, scale: ONE_RUNG_DOWN },
+    { vw: 100, lessRem: 2, ratio, scale: ONE_RUNG_DOWN },
 ];
 /**
- * Above 768 px wide entries span 7 of the grid's 12 columns at 3:2, and
- * narrow ones 5 at 4:5 (SeriesCatalog.module.css): 7/12 or 5/12 of the
- * column, less 5/12 or 7/12 of a column gap. The gap is clamp(1rem, 2.5vw,
+ * Above 768 px wide entries span 7 of the grid's 12 columns at 4:3, and
+ * narrow ones 5 at the same height (SeriesCatalog.module.css), which is 0.91
+ * to 0.95 of a square by the gap, the least here: 7/12 or 5/12 of the column, less 5/12 or 7/12 of a column gap. The gap is clamp(1rem, 2.5vw,
  * 2rem), plus two 12 px surrounds in Light and Bright, so at most 2.5vw and
- * 1.5rem there. Below 768 px every entry is the column wide, at 4:3. Black's
+ * 1.5rem there. Below 768 px every entry is the column wide, at 4:3, or 4:5
+ * for a tall cover. Black's
  * covers meet the screen's edge and are a little wider, which only asks for
  * a rung less.
  */
 const GAP = { vw: 2.5, rem: 1.5 };
-const BOXES: Record<CoverSpan, PhotoBox[]> = {
-    wide: [{ media: '(min-width: 768px)', vw: (7 / 12) * COLUMN_VW - (5 / 12) * GAP.vw, lessRem: (5 / 12) * GAP.rem, ratio: 3 / 2 }, ...PHONE_BOX],
-    narrow: [{ media: '(min-width: 768px)', vw: (5 / 12) * COLUMN_VW - (7 / 12) * GAP.vw, lessRem: (7 / 12) * GAP.rem, ratio: 4 / 5 }, ...PHONE_BOX],
+const BOXES: Record<CoverSpan, PhotoBox> = {
+    wide: { media: '(min-width: 768px)', vw: (7 / 12) * COLUMN_VW - (5 / 12) * GAP.vw, lessRem: (5 / 12) * GAP.rem, ratio: 4 / 3 },
+    narrow: { media: '(min-width: 768px)', vw: (5 / 12) * COLUMN_VW - (7 / 12) * GAP.vw, lessRem: (7 / 12) * GAP.rem, ratio: 0.91 },
 };
+
+/** Whether a cover is upright enough that a phone's 4:3 frame would cut a standing or seated person's head off. */
+export function isTallCover(cover: { width: number; height: number }): boolean {
+    return cover.width / cover.height < 0.9;
+}
 
 /** A cover's sizes by #6's size rule: its box for the span, and its own shape and crop. */
 export function coverSizes(cover: { width: number; height: number; crop: Fit }, span: CoverSpan): string {
-    return photoSizes(cover, cover.crop, BOXES[span]);
+    return photoSizes(cover, cover.crop, [BOXES[span], ...phoneBox(isTallCover(cover) ? 4 / 5 : 4 / 3)]);
 }
 
 /** The entry's span above 768 px, as SeriesCatalog.module.css sets it: the 1st and 4th of every four are wide. */

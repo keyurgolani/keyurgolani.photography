@@ -63,7 +63,8 @@
 }
 
 /* The badge shows for 3 s once it's in place (data-lingering), then exactly
-   when Home's chrome does, and fades with v1.1.0's 1 s ease-in-out. In
+   when Home's chrome does. It fades with v1.1.0's 1 s ease-in-out at the end
+   of the 3 s, and with the chrome's own fade from then on (below). In
    Light, Bright and Black it sits above the scrim (--gah-badge-layer, 50, from
    HomeChrome.module.css), so no theme's wash fogs it; it comes before the
    chrome in the DOM, so the chrome still paints over it, and badgePlace()
@@ -96,6 +97,12 @@ main:not([data-text-enlarged]) .badge[data-badge-place='none'] {
 [data-interface-state='interactive'] .badge[data-landed],
 main:has([data-home-chrome] :focus-visible) .badge[data-landed] {
   opacity: 1;
+}
+
+/* Once its 3 s are over it's one of the controls, so it comes and goes with them, in the chrome's own time. The 1 s fade
+   is the opening's, for the end of those 3 s. */
+:is([data-interface-state='interactive'], [data-interface-state='receding']) .badge[data-landed]:not([data-lingering]) {
+  transition: opacity var(--motion-base) var(--ease-standard);
 }
 
 /* The intro never shows under reduced motion. HeroReveal renders none of it

@@ -706,6 +706,23 @@ describe('badgePlace', () => {
   });
 });
 
+describe('the badge once the opening is over (HeroReveal.module.css)', () => {
+  const transitionOf = (file: string, matches: (selector: string) => boolean) => {
+    const found: string[] = [];
+    postcss.parse(fs.readFileSync(path.join(process.cwd(), file), 'utf8')).walkRules((rule) => {
+      if (rule.selectors.some(matches)) rule.walkDecls('transition', (decl) => void found.push(decl.value));
+    });
+    return found;
+  };
+
+  it("fades with Home's chrome, in the chrome's own time, and keeps 1 s for the end of its 3 s", () => {
+    const [chrome] = transitionOf('components/home/HomeChrome.module.css', (selector) => selector === '.chrome');
+    const badge = 'components/HeroReveal.module.css';
+    expect(transitionOf(badge, (selector) => selector.endsWith('.badge[data-landed]:not([data-lingering])'))).toEqual([chrome]);
+    expect(transitionOf(badge, (selector) => selector === '.badge')).toEqual(['opacity 1s ease-in-out']);
+  });
+});
+
 describe("the badge with no clear place (HeroReveal.module.css)", () => {
   const sheet = postcss.parse(fs.readFileSync(path.join(process.cwd(), 'components/HeroReveal.module.css'), 'utf8'));
   const rules = (selector: string) => {

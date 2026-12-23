@@ -228,7 +228,7 @@ test('nothing unpublished reaches the served HTML or the RSC payload of a client
 
 test('Work passes the #1 checks, with SiteNav outside main, Work current, and no data-surface', async ({ page }) => {
     await openWork(page);
-    await checkSurface(page, { entries: entries(page), pseudo: '::after', controls: [primary(page).locator('a, button')] });
+    await checkSurface(page, { entries: entries(page), pseudo: '::after', controls: [primary(page).locator('a, button'), page.getByRole('link', { name: 'Back to top' })] });
     await expectHoverRulesGated(page);
     await expect(page.locator('main nav')).toHaveCount(0);
     await expect(primary(page).locator('[aria-current="page"]')).toHaveText(['Work']);
@@ -403,6 +403,18 @@ test('Tab reaches the entries right after SiteNav, in order, and Enter opens the
     await expect(page).toHaveURL(`${origin()}/work/${PUBLISHED[1].slug}`);
 });
 
+test('Back to top, after the last entry, brings back the navigation and puts focus on the title', async ({ page }) => {
+    await openWork(page);
+    await entry(page, PUBLISHED[PUBLISHED.length - 1].slug).focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Back to top' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await page.keyboard.press('Tab');
+    await expect(entry(page, PUBLISHED[0].slug)).toBeFocused();
+});
+
 // B3's body, item 93, in B10: the browser scrolls only the focused title into view, so Shift+Tab back up the list
 // could leave a cover's top above the screen, and Tab down it, where Chromium centres the title, could too. Keyboard
 // focus on an entry brings the whole entry into view, in the frame after the browser's own scroll. The room is the
@@ -492,8 +504,8 @@ test('one tap on an entry\'s cover opens its series too, since the whole entry i
     await expect(page).toHaveURL(`${origin()}/work/${PUBLISHED[1].slug}`);
 });
 
-/** The reserved box's width over height for the entry at `index`: 4:3 below 768 px, then wide 3:2 and narrow 4:5 alternating by row. */
-const frameRatio = (index: number, width: number) => (width < 768 ? 4 / 3 : index % 4 === 0 || index % 4 === 3 ? 3 / 2 : 4 / 5);
+/** The reserved box's width over height for the entry at `index`: 4:3 below 768 px, then wide 4:3 and narrow, at the same height, alternating by row. */
+const frameRatio = (index: number, width: number) => (width < 768 || index % 4 === 0 || index % 4 === 3 ? 4 / 3 : 0.94);
 
 test('each cover holds its reserved box before its image loads, cropped at its focal point, and contain keeps the whole photo', async ({ page }) => {
     // Hold every /media response, so the boxes are measured with no image painted.
@@ -513,6 +525,12 @@ test('each cover holds its reserved box before its image loads, cropped at its f
         expect(box, series.slug).not.toBeNull();
         expect(box?.height ?? 0, `${series.slug} keeps its height`).toBeGreaterThan(0);
         expect((box?.width ?? 0) / (box?.height ?? 1), `${series.slug} keeps its ratio`).toBeCloseTo(frameRatio(index, width), 1);
+    }
+
+    // Side by side, two covers start and end on one line.
+    if (width >= 768) {
+        const [wide, narrow] = await Promise.all([0, 1].map((index) => item(page, PUBLISHED[index].slug).locator('[data-cover]').evaluate((el: HTMLElement) => el.offsetHeight)));
+        expect(Math.abs(wide - narrow), `covers ${wide} and ${narrow} px tall`).toBeLessThanOrEqual(1);
     }
 
     const fit = (link: Locator) => link.locator('img').evaluate((image) => ({ fit: getComputedStyle(image).objectFit, position: getComputedStyle(image).objectPosition }));
@@ -559,7 +577,7 @@ for (const theme of ['dark', 'light', 'bright', 'black'] as const) {
         expect.soft(await image.evaluate((img) => ({ fit: getComputedStyle(img).objectFit, position: getComputedStyle(img).objectPosition }))).toEqual({ fit: 'contain', position: '50% 50%' });
 
         // Where a centred print's edges fall, from the image's box and the photograph's own ratio. The fixture's 3:2
-        // photograph leaves bands above and below it in Work's 4:3 and 4:5 frames.
+        // photograph leaves bands above and below it in Work's 4:3 and narrow frames.
         const at = await image.evaluate((img: HTMLImageElement) => {
             const box = img.getBoundingClientRect();
             const ratio = Number(img.getAttribute('width')) / Number(img.getAttribute('height'));
