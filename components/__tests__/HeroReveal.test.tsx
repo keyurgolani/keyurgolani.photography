@@ -167,6 +167,11 @@ describe('HeroReveal', () => {
     expect(badgeTag).toContain('data-lingering');
   });
 
+  it("the server's hole in the grain fits under a phone's portrait, 128 px, so no photograph rings it before the page runs", () => {
+    const html = renderToString(<HeroReveal isLoading onSettled={() => {}} portrait={PORTRAIT} />);
+    expect(html).toContain('circle 128px');
+  });
+
   it("a first visit loads over the grain with the portrait at the center, which glides to its place on v1.1.0's timings and stays as the badge", () => {
     const { overlay, portraitBox, badge, mask, phases, onSettled, setLoading, finishLanding } = renderReveal(true, { portrait: PORTRAIT });
     expect(overlay()).not.toBeNull();
