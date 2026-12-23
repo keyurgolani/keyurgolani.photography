@@ -123,10 +123,11 @@ describe('About in each theme', () => {
     expect([t['--lts-rule'], t['--lts-link-rule'], t['--about-glow-rest']]).toEqual(['transparent', 'transparent', '0']);
   });
 
-  it('lines the name and the links up with the photo and the statement only where no band or box holds them', () => {
-    const inset = (theme: string) => [themeTokens(theme)['--lts-caption-inset'], themeTokens(theme)['--lts-links-flush']];
-    expect(inset('black')).toEqual(['0', '1']);
-    for (const theme of ['light', 'bright']) expect(inset(theme), theme).toEqual([undefined, undefined]);
+  it('starts the name at the photo\'s edge in every theme, and the links at the statement\'s only where no box holds them', () => {
+    const about = fs.readFileSync(fileURLToPath(new URL('../about.module.css', import.meta.url)), 'utf8');
+    expect(/\n\.caption \{[^}]*?\n {2}padding: ([^;]+);/.exec(about)?.[1]).toBe('0.5rem 0');
+    expect(themeTokens('black')['--lts-links-flush']).toBe('1');
+    for (const theme of ['light', 'bright']) expect(themeTokens(theme)['--lts-links-flush'], theme).toBeUndefined();
   });
 
   it.each(['light', 'bright'])("puts %s's caption on the mat under the print (P3-3), not on a band", (theme) => {
