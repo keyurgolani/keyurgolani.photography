@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, Plus, Undo2, X } from 'lucide-react';
 import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderSeries } from './actions';
@@ -9,10 +9,13 @@ import Thumbnail from './Thumbnail';
 import { errorFor, offWhile, useOrder } from './useOrder';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
-import { NOTHING_PUBLIC, placeLabel, type SeriesOrderView } from '@/lib/curation/series-view';
+import { IDLE_ORDER, NOTHING_PUBLIC, placeLabel, type SeriesOrderView } from '@/lib/curation/series-view';
 
 /** The control a row's last press was, so focus can go back to it on the photograph's new row. */
-type Pressed = { photoId: string; control: 'up' | 'down' };
+type Pressed = { photoId: string; control: 'up' | 'down' | 'out' };
+
+/** The photograph Remove took out last: where it was, and the fields that make it again what it was to the series. */
+type Taken = { photoId: string; index: number; was: Record<string, string> };
 
 /**
  * A series' sequence (#150's 2b): its photographs in order, each with Move
@@ -21,7 +24,8 @@ type Pressed = { photoId: string; control: 'up' | 'down' };
  * it; nothing is drag-only. A move keeps focus on the button pressed, on the
  * photograph's new row, so pressing it again moves it on, and the answer is
  * read out from the region; any other answer takes focus itself, or the
- * field it's about does. Each change goes to the draft only.
+ * field it's about does. Remove's answer stands where the photograph was,
+ * with Put it back. Each change goes to the draft only.
  */
 export default function SequenceEditor({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
     const { state, pending, send, submit, answerRef } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
@@ -33,6 +37,8 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const addPositionRef = useRef<HTMLSelectElement>(null);
     const moveRef = useRef<HTMLSelectElement>(null);
     const pressed = useRef<Pressed | null>(null);
+    const [taken, setTaken] = useState<Taken | null>(null);
+    const takenRef = useRef<HTMLDivElement>(null);
     const { photos } = order;
     const count = photos.length;
     const chapterAt = new Map(order.chapters.map((chapter) => [chapter.startPhotoId, chapter.title]));
@@ -43,19 +49,42 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
         pressed.current = { photoId, control };
         send('move', { photoId, position: String(control === 'up' ? index : index + 2) });
     };
+    const remove = (photoId: string, index: number) => {
+        if (pending) return;
+        pressed.current = null;
+        const chapter = order.chapters.find((entry) => entry.startPhotoId === photoId);
+        const focal = order.cover?.photoId === photoId ? order.cover.focalPoint : null;
+        setTaken({
+            photoId,
+            index,
+            was: {
+                ...(order.cover?.photoId === photoId ? { wasCover: focal ? `${focal.x},${focal.y}` : 'none' } : {}),
+                ...(order.openingPhotoId === photoId ? { wasOpening: 'yes' } : {}),
+                ...(chapter ? { wasChapter: chapter.id } : {}),
+            },
+        });
+        send('remove', { photoId });
+    };
+    const putBack = ({ photoId, index, was }: Taken) => {
+        if (pending) return;
+        pressed.current = { photoId, control: 'out' };
+        send('insert', { photoId, position: String(Math.min(index, count) + 1), back: 'yes', ...was });
+    };
+    /** Remove's answer, while it's the last one: in the list, at the place it left, so the page stays where it is. */
+    const out = state.status === 'done' && state.action === 'remove' ? taken : null;
     // Each answer is a new state, so this runs once for each.
     useEffect(() => {
         if (state.status === 'idle') return;
         const last = pressed.current;
         pressed.current = null;
-        if (state.status === 'done' && state.action === 'insert') addRef.current?.reset();
-        if (state.status === 'done' && state.action === 'move' && last) {
+        if (state.status === 'done' && state.action === 'insert' && !last) addRef.current?.reset();
+        if (state.status === 'done' && last) {
             const button = listRef.current?.querySelector<HTMLButtonElement>(`[data-photo="${CSS.escape(last.photoId)}"] [data-control="${last.control}"]`);
             if (button) return button.focus();
         }
         const field = state.status === 'invalid' ? state.field : undefined;
         const target = field === 'addPhoto' ? addPhotoRef.current : field === 'position' ? (state.action === 'insert' ? addPositionRef.current : moveRef.current) : null;
-        (target ?? answerRef.current)?.focus();
+        (target ?? takenRef.current ?? answerRef.current)?.focus();
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [state]);
@@ -67,55 +96,72 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const inSeries = order.addable.filter((photo) => photo.heldBy === null);
     const elsewhere = order.addable.filter((photo) => photo.heldBy !== null);
 
+    const rows: ReactNode[] = photos.map((photo, index) => {
+        const chapter = chapterAt.get(photo.id);
+        const place = placeLabel(index, photo.name);
+        const notes = [order.cover?.photoId === photo.id ? 'Cover' : null, order.openingPhotoId === photo.id ? 'Opening photograph' : null, chapter !== undefined ? `Starts the chapter ${chapter}` : null].filter((note) => note !== null);
+        return (
+            <li key={photo.id} className={series.member} data-photo={photo.id}>
+                <Thumbnail url={photo.thumbnailUrl} />
+                <div className={series.memberText}>
+                    <span className={series.memberName}>{place}</span>
+                    {notes.length > 0 ? (
+                        <span className={series.memberNotes}>
+                            {notes.map((note) => (
+                                <span key={note} className={series.tag}>
+                                    {note}
+                                </span>
+                            ))}
+                        </span>
+                    ) : null}
+                </div>
+                {/* On a phone the words step aside for the icons (series.module.css .actionWord), so the order shows on one screen.
+                    Each name starts with the button's words, then the photograph's place and name, so no two rows share one even when titles repeat (contract rule 2). */}
+                <div className={series.memberActions}>
+                    <button type="button" className={styles.button} data-control="up" aria-label={`Move up: ${place}`} onClick={() => move(photo.id, index, 'up')} {...offWhile(pending || index === 0)}>
+                        <ArrowUp size={16} aria-hidden="true" />
+                        <span className={series.actionWord}>Move up</span>
+                    </button>
+                    <button type="button" className={styles.button} data-control="down" aria-label={`Move down: ${place}`} onClick={() => move(photo.id, index, 'down')} {...offWhile(pending || index === count - 1)}>
+                        <ArrowDown size={16} aria-hidden="true" />
+                        <span className={series.actionWord}>Move down</span>
+                    </button>
+                    <button type="button" className={`${styles.button} ${series.takeOut}`} data-control="out" aria-label={`Remove: ${place}`} onClick={() => remove(photo.id, index)} {...offWhile(pending)}>
+                        <X size={16} aria-hidden="true" />
+                        <span className={series.actionWord}>Remove</span>
+                    </button>
+                </div>
+            </li>
+        );
+    });
+    if (out) {
+        rows.splice(
+            Math.min(out.index, count),
+            0,
+            <li key="taken" className={series.taken}>
+                <div role="status" ref={takenRef} tabIndex={-1} className={styles.notice} data-tone="done" data-state="done">
+                    <p>{state.status === 'done' ? state.message : null}</p>
+                    <button type="button" className={styles.button} onClick={() => putBack(out)} {...offWhile(pending)}>
+                        <Undo2 size={16} aria-hidden="true" />
+                        Put it back
+                    </button>
+                </div>
+            </li>,
+        );
+    }
+
     return (
         <section className={series.section} aria-labelledby="sequence-heading">
             <h2 id="sequence-heading">Sequence</h2>
             <p className={styles.hint}>The order visitors see the photographs in. Each change goes to the draft only. {NOTHING_PUBLIC}</p>
-            {count === 0 ? (
+            {rows.length === 0 ? (
                 <p className={series.empty}>No photographs yet. Add one below.</p>
             ) : (
                 <ol ref={listRef} className={series.sequenceList} aria-label="Photographs in order">
-                    {photos.map((photo, index) => {
-                        const chapter = chapterAt.get(photo.id);
-                        const place = placeLabel(index, photo.name);
-                        const notes = [order.cover?.photoId === photo.id ? 'Cover' : null, order.openingPhotoId === photo.id ? 'Opening photograph' : null, chapter !== undefined ? `Starts the chapter ${chapter}` : null].filter((note) => note !== null);
-                        return (
-                            <li key={photo.id} className={series.member} data-photo={photo.id}>
-                                <Thumbnail url={photo.thumbnailUrl} />
-                                <div className={series.memberText}>
-                                    <span className={series.memberName}>{place}</span>
-                                    {notes.length > 0 ? (
-                                        <span className={series.memberNotes}>
-                                            {notes.map((note) => (
-                                                <span key={note} className={series.tag}>
-                                                    {note}
-                                                </span>
-                                            ))}
-                                        </span>
-                                    ) : null}
-                                </div>
-                                {/* On a phone the words step aside for the icons (series.module.css .actionWord), so the order shows on one screen.
-                                    Each name starts with the button's words, then the photograph's place and name, so no two rows share one even when titles repeat (contract rule 2). */}
-                                <div className={series.memberActions}>
-                                    <button type="button" className={styles.button} data-control="up" aria-label={`Move up: ${place}`} onClick={() => move(photo.id, index, 'up')} {...offWhile(pending || index === 0)}>
-                                        <ArrowUp size={16} aria-hidden="true" />
-                                        <span className={series.actionWord}>Move up</span>
-                                    </button>
-                                    <button type="button" className={styles.button} data-control="down" aria-label={`Move down: ${place}`} onClick={() => move(photo.id, index, 'down')} {...offWhile(pending || index === count - 1)}>
-                                        <ArrowDown size={16} aria-hidden="true" />
-                                        <span className={series.actionWord}>Move down</span>
-                                    </button>
-                                    <button type="button" className={`${styles.button} ${series.takeOut}`} aria-label={`Remove: ${place}`} onClick={() => send('remove', { photoId: photo.id })} {...offWhile(pending)}>
-                                        <X size={16} aria-hidden="true" />
-                                        <span className={series.actionWord}>Remove</span>
-                                    </button>
-                                </div>
-                            </li>
-                        );
-                    })}
+                    {rows}
                 </ol>
             )}
-            <SeriesAnswer state={state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} />
+            <SeriesAnswer state={out ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} />
 
             <form ref={addRef} className={series.subform} method="post" onSubmit={submit('insert')} aria-labelledby="add-photo-heading" {...submitGate(ready)}>
                 <h3 id="add-photo-heading">Add a photograph</h3>

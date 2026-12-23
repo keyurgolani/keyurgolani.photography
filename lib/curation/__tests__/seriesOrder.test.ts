@@ -152,6 +152,28 @@ describe("A series' sequence", { timeout: 30_000 }, () => {
         expect(after.openingPhotoId).toBeUndefined();
     });
 
+    it('puts one back where it was as the cover with its focal point, the opening photograph and its chapter\'s start, unless something took its place', async () => {
+        const { root, p } = await world();
+        const harbor = await series(root, HARBOR);
+        const whole = { cover: { photoId: p[0], focalPoint: { x: 0.4123, y: 0.3 } }, openingPhotoId: p[0], chapters: [{ id: 'ch_dawn', title: 'Dawn', startPhotoId: p[0] }] };
+        await writeAuthoredRecord({ ...harbor, ...whole }, { expectedVersion: harbor.version, root });
+        const back = { photoId: p[0], position: '1', back: 'yes', wasCover: '0.4123,0.3', wasOpening: 'yes', wasChapter: 'ch_dawn' };
+        const out = async () => {
+            await run(orderForm(await series(root, HARBOR), 'remove', { photoId: p[0] }));
+            return series(root, HARBOR);
+        };
+        expect(await run(orderForm(await out(), 'insert', back))).toMatchObject({
+            status: 'done',
+            message: `Put fixture-0001.jpg back at position 1 of 3. It's the cover, the opening photograph, and the start of the chapter Dawn again. ${PUBLIC}`,
+        });
+        expect(await series(root, HARBOR)).toMatchObject({ photoIds: [p[0], p[1], p[2]], ...whole });
+        // Another cover chosen since stays the cover.
+        expect(await run(orderForm(await out(), 'cover', { photoId: p[1], focal: 'none' }))).toMatchObject({ status: 'done' });
+        expect(await run(orderForm(await series(root, HARBOR), 'insert', back))).toMatchObject({ status: 'done', message: expect.not.stringContaining('the cover') });
+        expect((await series(root, HARBOR)).cover).toEqual({ photoId: p[1] });
+        expect(await run(orderForm(await out(), 'insert', { ...back, wasCover: '4,x' }))).toMatchObject({ status: 'invalid' });
+    });
+
     it('moves a chapter to the next photograph when the one it starts at moves or goes, and refuses to empty a chapter', async () => {
         const { root, p } = await world();
         const harbor = await series(root, HARBOR);

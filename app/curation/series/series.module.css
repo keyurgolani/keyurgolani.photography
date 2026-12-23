@@ -239,6 +239,16 @@ textarea.statement {
   border-bottom: 1px solid var(--curator-rule);
 }
 
+/* Remove's answer, at the place the photograph left. */
+.taken {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--curator-rule);
+}
+
+.taken > div {
+  margin: 0;
+}
+
 .memberText {
   display: flex;
   min-width: 0;

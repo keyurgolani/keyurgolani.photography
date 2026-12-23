@@ -123,8 +123,8 @@ function positionFrom(form: FormData): number {
 }
 
 /** A chapter the form names. Chapter IDs are the record's own, so any the record could hold is taken, and the operation checks it's there. */
-function chapterFrom(form: FormData): string {
-    const chapterId = field(form, 'chapterId') ?? '';
+function chapterFrom(form: FormData, name = 'chapterId'): string {
+    const chapterId = field(form, name) ?? '';
     if (chapterId.trim() === '' || chapterId.length > 200) invalid('The form names no chapter. Refresh the page.');
     return chapterId;
 }
@@ -146,9 +146,29 @@ function chapterTitle(form: FormData): string {
     return invalid(`The chapter title is ${problem.length} characters long, over its limit of ${problem.limit}. ${NOTHING}`, 'chapterTitle');
 }
 
+/** Put it back, after Remove: what the photograph was to the series, each made again only while nothing else has taken its place. */
+interface PutBack {
+    cover: { focalPoint: { x: number; y: number } | null } | null;
+    opening: boolean;
+    chapterId: string | null;
+}
+
+function putBackFrom(form: FormData): PutBack | null {
+    if (field(form, 'back') !== 'yes') return null;
+    const cover = field(form, 'wasCover');
+    const [x, y] = (cover ?? '').split(',').map(Number);
+    if (cover !== null && cover !== 'none' && !isFocalPoint({ x, y })) invalid("The form's focal point isn't one. Refresh the page.");
+    return {
+        cover: cover === null ? null : { focalPoint: cover === 'none' ? null : { x, y } },
+        opening: field(form, 'wasOpening') === 'yes',
+        chapterId: field(form, 'wasChapter') === null ? null : chapterFrom(form, 'wasChapter'),
+    };
+}
+
 /** What a series form asks for, read and checked before any record is: positions are turned into anchors later, against the record. */
 type Request =
-    | { kind: 'insert' | 'move'; photoId: string; position: number }
+    | { kind: 'insert'; photoId: string; position: number; back: PutBack | null }
+    | { kind: 'move'; photoId: string; position: number }
     | { kind: 'remove'; photoId: string }
     | { kind: 'cover'; photoId: string; focalPoint: { x: number; y: number } | null }
     | { kind: 'opening'; photoId: string | null }
@@ -161,7 +181,7 @@ const START = { message: `Choose the photograph the chapter starts at. ${NOTHING
 function requested(kind: SeriesOrderKind, form: FormData): Request {
     switch (kind) {
         case 'insert':
-            return { kind, photoId: photoFrom(form, 'photoId', { message: `Choose a photograph to add. ${NOTHING}`, field: 'addPhoto' }), position: positionFrom(form) };
+            return { kind, photoId: photoFrom(form, 'photoId', { message: `Choose a photograph to add. ${NOTHING}`, field: 'addPhoto' }), position: positionFrom(form), back: putBackFrom(form) };
         case 'move':
             return { kind, photoId: photoFrom(form, 'photoId', null), position: positionFrom(form) };
         case 'remove':
@@ -242,6 +262,7 @@ const percentText = (value: number) => `${Math.round(value * 1000) / 10}%`;
 async function doneText(request: Request, before: AuthoredSeries, name: Namer): Promise<string> {
     switch (request.kind) {
         case 'insert':
+            if (request.back) return `Put ${await name(request.photoId)} back at position ${request.position} of ${before.photoIds.length + 1}.`;
             return `Added ${await name(request.photoId)} at position ${request.position} of ${before.photoIds.length + 1}.`;
         case 'move':
             return `Moved ${await name(request.photoId)} to position ${request.position} of ${before.photoIds.length}.`;
@@ -383,6 +404,33 @@ function underLock<T>(root: string, base: string | null, options: OrderActionOpt
     });
 }
 
+/**
+ * After Put it back's insert, under the same hold: the photograph is the cover, the opening photograph or its chapter's
+ * start again, where Remove cleared or moved that and nothing was chosen since. Says what it made again.
+ */
+async function madeAgain(root: string, lock: LockContext, base: string | null, photoId: string, position: number, back: PutBack, before: AuthoredSeries, from: number): Promise<string> {
+    const seriesId = before.id;
+    const chapter = before.chapters.find((entry) => entry.id === back.chapterId && entry.startPhotoId === before.photoIds[position - 1]);
+    const steps: { op: SeriesOp; what: string }[] = [
+        ...(back.cover && before.cover === null ? [{ op: { kind: 'setCover' as const, seriesId, photoId, focalPoint: back.cover.focalPoint }, what: 'the cover' }] : []),
+        ...(back.opening && before.openingPhotoId === undefined ? [{ op: { kind: 'setOpeningPhoto' as const, seriesId, photoId }, what: 'the opening photograph' }] : []),
+        ...(chapter ? [{ op: { kind: 'moveChapterStart' as const, seriesId, chapterId: chapter.id, startPhotoId: photoId }, what: `the start of the chapter ${chapter.title.trim()}` }] : []),
+    ];
+    const made: string[] = [];
+    let expectedVersion = from;
+    for (const { op, what } of steps) {
+        const result = await applySequenceOp({ dataRoot: root }, op, { expectedVersion, actor: EDITOR, lock, review: reviewOf(base) });
+        // The photograph is back already, so one that can't be made again is left out of what the answer says.
+        if (!result.ok) {
+            logged(op.kind, result.error);
+            break;
+        }
+        expectedVersion = result.version;
+        made.push(what);
+    }
+    return made.length > 0 ? `It's ${new Intl.ListFormat('en').format(made)} again.` : '';
+}
+
 async function runSeriesOp(kind: SeriesOrderKind, form: FormData, root: string, base: string | null, options: OrderActionOptions): Promise<string> {
     const seriesId = field(form, 'seriesId') ?? '';
     if (!SERIES_ID_RE.test(seriesId)) invalid('The form names no series. Refresh the page.');
@@ -402,8 +450,9 @@ async function runSeriesOp(kind: SeriesOrderKind, form: FormData, root: string, 
         const result = await applySequenceOp({ dataRoot: root }, op, { expectedVersion, actor: EDITOR, lock, review: reviewOf(base) });
         if (!result.ok) throw await seriesRefusal(result.error, request, op, before, name, root);
         if (!result.changed) throw new UnchangedOrder(UNCHANGED[kind]);
+        const again = request.kind === 'insert' && request.back ? await madeAgain(root, lock, base, request.photoId, request.position, request.back, before, result.version) : '';
         const notes = await Promise.all(result.consequences.map((consequence) => consequenceText(consequence, before, name)));
-        return [await doneText(request, before, name), ...notes, NOTHING_PUBLIC].join(' ');
+        return [await doneText(request, before, name), ...(again ? [again] : []), ...notes, NOTHING_PUBLIC].join(' ');
     });
 }
 

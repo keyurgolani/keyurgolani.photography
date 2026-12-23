@@ -160,6 +160,25 @@ describe("a series' sequence", () => {
         expect(within(status).getByRole('link', { name: 'Refresh' })).toHaveAttribute('href', `/curation/series/${SERIES}`);
     });
 
+    it('says what Remove did where the photograph was, and puts it back there as what it was', async () => {
+        sent.answer = answer('done', 'remove', 'Took Ferry at dawn out of the series.');
+        const { rerender } = render(<SequenceEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
+        await press(screen.getByRole('button', { name: 'Remove: 1. Ferry at dawn' }));
+        const [first, second, third] = order().photos;
+        rerender(<SequenceEditor seriesId={SERIES} order={order({ version: 8, photos: [second, third], cover: null, chapters: [{ id: 'ch_dawn', title: 'Dawn', startPhotoId: P(2) }] })} activeRevisionId={LIVE} />);
+        const rows = within(sequence()).getAllByRole('listitem');
+        expect(rows[0]).toHaveTextContent('Took Ferry at dawn out of the series.');
+        expect(rows[1]).toHaveTextContent('1. harbor-2.jpg');
+        // Said once.
+        expect(screen.getAllByText(/Took Ferry at dawn/)).toHaveLength(1);
+        sent.answer = answer('done', 'insert', "Put Ferry at dawn back at position 1 of 3. It's the cover again.");
+        await press(within(rows[0]).getByRole('button', { name: 'Put it back' }));
+        expect(sent.forms.at(-1)?.fields).toEqual({ ...CARRIED, version: '8', op: 'insert', photoId: P(1), position: '1', back: 'yes', wasCover: '0.4,0.255', wasChapter: 'ch_dawn' });
+        rerender(<SequenceEditor seriesId={SERIES} order={order({ version: 10, photos: [first, second, third] })} activeRevisionId={LIVE} />);
+        expect(screen.queryByRole('button', { name: 'Put it back' })).toBeNull();
+        expect(screen.getAllByRole('status')[0]).toHaveTextContent('Put Ferry at dawn back at position 1 of 3.');
+    });
+
     it('keeps every button focusable and sends nothing more while an action is out', async () => {
         let release = () => undefined as void;
         sent.hold = new Promise<void>((resolve) => {
