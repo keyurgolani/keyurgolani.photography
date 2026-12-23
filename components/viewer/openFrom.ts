@@ -38,10 +38,20 @@ function printOf(link: Element | null): { image: HTMLImageElement; box: Box } | 
 
 const move = (from: Box, at: Box) => `translate(${from.left - at.left}px, ${from.top - at.top}px) scale(${from.width / at.width}, ${from.height / at.height})`;
 
+const ENDS = ['pointerdown', 'keydown'] as const;
+
+/** Whether a press or a key is on its way to closing the Viewer. */
+function closes(event: Event): boolean {
+    const key = event instanceof KeyboardEvent ? event.key : null;
+    if (key === 'Escape') return true;
+    return (key === null || key === 'Enter' || key === ' ') && event.target instanceof Element && event.target.closest('[data-viewer-close]') !== null;
+}
+
 /**
  * The modal opens out of the photograph that was pressed: it grows from its place on the series page into the stage,
  * while the Viewer's ground and controls come in round it. Everything is in its place and works from the first frame,
- * and a press or a key ends the movement at once. Until the stage's own file arrives the photograph shows the series
+ * and a press or a key ends the movement at once, but for one that closes: that takes the photograph back from where it
+ * has got to (returnTo). Until the stage's own file arrives the photograph shows the series
  * page's, over its blur, so it never goes soft on the way.
  */
 export function openFrom(dialog: HTMLDialogElement, link: Element | null): void {
@@ -71,11 +81,13 @@ export function openFrom(dialog: HTMLDialogElement, link: Element | null): void 
             running.push(flight, source.image.animate([{ opacity: 0 }, { opacity: 0 }], FLIGHT.duration));
         }
     }
-    const end = () => {
+    const end = (event: Event) => {
+        if (closes(event)) return;
+        for (const type of ENDS) dialog.removeEventListener(type, end, true);
         for (const animation of running) if (animation.playState === 'running') animation.finish();
         if (stage !== null) stage.style.overflow = '';
     };
-    for (const type of ['pointerdown', 'keydown'] as const) dialog.addEventListener(type, end, { capture: true, once: true });
+    for (const type of ENDS) dialog.addEventListener(type, end, true);
 }
 
 /** How long the copy stays over a place whose own file is still loading. */
@@ -117,9 +129,35 @@ export function returnToPage(viewer: HTMLElement, photoId: string): void {
     });
 }
 
+type Edges = [top: number, right: number, bottom: number, left: number];
+
+const inset = (edges: Edges) => `inset(${edges.map((edge) => `${edge}px`).join(' ')})`;
+
+/** How much of `from` the Viewer hides on each side: a zoomed photograph past its stage, one part way through a move, or one read past, under the header. */
+function hiddenEdges(dialog: HTMLElement, from: Box): Edges | null {
+    const stage = dialog.querySelector<HTMLElement>(STAGE);
+    // Still opening, it shows whole outside the stage.
+    if (stage === null || stage.style.overflow === 'visible') return null;
+    const view = stage.getBoundingClientRect();
+    const top = Math.max(view.top, dialog.querySelector('header')?.getBoundingClientRect().bottom ?? 0);
+    const edges = [top - from.top, from.left + from.width - view.right, from.top + from.height - view.bottom, view.left - from.left].map((edge) => Math.max(edge, 0));
+    return edges.some((edge) => edge >= 1) ? (edges as Edges) : null;
+}
+
+/**
+ * Takes the cut off the copy as it flies. The copy is laid out at its place's size and scaled up from it, and `cut` is
+ * at that size too. Set frame by frame, since Chromium can paint one frame of an animated clip-path's start at its end.
+ */
+function openUp(copy: HTMLElement, flight: Animation, cut: Edges): void {
+    const progress = flight.effect?.getComputedTiming().progress ?? 1;
+    copy.style.clipPath = progress < 1 ? inset(cut.map((edge) => edge * (1 - progress)) as Edges) : '';
+    if (progress < 1) requestAnimationFrame(() => openUp(copy, flight, cut));
+}
+
 /**
  * The modal is about to leave the page: a copy of the photograph on it goes to its place on the series page while the
- * ground fades. One with no place on screen there fades where it is.
+ * ground fades. It starts as the visitor sees it, cut where the Viewer cuts it, whenever they close, and goes with the
+ * page if they scroll on meanwhile. One with no place on screen there fades where it is.
  */
 export function returnTo(dialog: HTMLDialogElement, link: Element | null): void {
     // Measured in the next frame: the page may have just scrolled to the photograph, and its entrance follows the scroll.
@@ -155,6 +193,8 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
         copy.style.cssText = `position:absolute;max-width:none;transform-origin:0 0;left:${at.left}px;top:${at.top}px;width:${at.width}px;height:${at.height}px`;
     };
     stand(from);
+    const cut = hiddenEdges(viewer, from);
+    if (cut !== null) copy.style.clipPath = inset(cut);
     layer.append(copy);
     when((link) => {
         const fading = ground.animate([{ opacity: 1 }, { opacity: 0 }], timing);
@@ -165,10 +205,15 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
             return;
         }
         const { image, box } = place;
+        // On the page from here, not the screen, so a scroll takes both. The ground still covers the screen.
+        layer.style.cssText += `;position:absolute;inset:${window.scrollY}px auto auto ${window.scrollX}px;width:${window.innerWidth}px;height:${window.innerHeight}px`;
+        ground.style.position = 'fixed';
         stand(box);
         // Its own place is empty until the photograph is back in it.
         image.animate([{ opacity: 0 }, { opacity: 0 }], FLIGHT.duration - 30);
-        copy.animate([{ transform: move(from, box) }, { transform: 'none' }], { ...FLIGHT, fill: 'forwards' }).onfinish = () => {
+        const flight = copy.animate([{ transform: move(from, box) }, { transform: 'none' }], { ...FLIGHT, fill: 'forwards' });
+        if (cut !== null) openUp(copy, flight, [cut[0] * (box.height / from.height), cut[1] * (box.width / from.width), cut[2] * (box.height / from.height), cut[3] * (box.width / from.width)]);
+        flight.onfinish = () => {
             if (image.complete) return landed();
             const timer = setTimeout(landed, HOLD_MS);
             const done = () => {
@@ -176,7 +221,6 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
                 landed();
             };
             for (const type of ['load', 'error']) image.addEventListener(type, done, { once: true });
-            window.addEventListener('scroll', done, { once: true, passive: true });
         };
     });
     return layer;

@@ -423,6 +423,25 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         };
     }, [previousHref, nextHref, revisionId, unavailable, router]);
 
+    /** What the modal's opening and closing movements read, kept current. No movement under reduced motion. */
+    const flight = useRef({ reduced, linkOf });
+    useLayoutEffect(() => {
+        flight.current = { reduced, linkOf };
+    }, [reduced, linkOf]);
+    const linkShown = (closing = false) => (shownPhoto.current === null ? null : (flight.current.linkOf?.(shownPhoto.current, closing) ?? null));
+    // Before the stage's motion and the open dialog, whose own cleanups put the photograph to rest and close the dialog: it's
+    // still where the visitor saw it, part way through a move included.
+    useLayoutEffect(
+        () => () => {
+            const root = rootRef.current ?? null;
+            const link = linkShown(true);
+            if (root === null || flight.current.reduced) return;
+            if (root instanceof HTMLDialogElement) returnTo(root, link);
+            else if (shownPhoto.current !== null) returnToPage(root, shownPhoto.current);
+        },
+        [],
+    );
+
     // The stage's motion, on the root, which outlives every move. Reduced motion drops any slide in flight.
     useLayoutEffect(() => {
         const root = rootRef.current;
@@ -465,24 +484,6 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         zoomedRef.current = false;
         setZoomed(false);
     }, [noteZoomFocus, noteZoomBox]);
-
-    /** What the modal's opening and closing movements read, kept current. No movement under reduced motion. */
-    const flight = useRef({ reduced, linkOf });
-    useLayoutEffect(() => {
-        flight.current = { reduced, linkOf };
-    }, [reduced, linkOf]);
-    const linkShown = (closing = false) => (shownPhoto.current === null ? null : (flight.current.linkOf?.(shownPhoto.current, closing) ?? null));
-    // Before the effect below, whose own cleanup closes the dialog: the photograph is still where the visitor saw it.
-    useLayoutEffect(
-        () => () => {
-            const root = rootRef.current ?? null;
-            const link = linkShown(true);
-            if (root === null || flight.current.reduced) return;
-            if (root instanceof HTMLDialogElement) returnTo(root, link);
-            else if (shownPhoto.current !== null) returnToPage(root, shownPhoto.current);
-        },
-        [],
-    );
 
     // The modal: open it once the shell holds the controls (or the unavailable state), so showModal() moves focus inside.
     const ready = chrome !== null || unavailable;

@@ -71,6 +71,19 @@ describe('the modal opens out of the photograph pressed', () => {
         expect(slow.style.backgroundImage).toContain('w400.avif');
     });
 
+    it('goes on through a press or a key that closes, which takes the photograph back from where it is', () => {
+        const dialog = modal(imageAt(new DOMRect(200, 100, 600, 400)));
+        dialog.querySelector('header')!.innerHTML = '<button data-viewer-close></button>';
+        openFrom(dialog, link(new DOMRect(20, 300, 300, 200)));
+        const close = dialog.querySelector('button')!;
+        dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        close.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        close.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        for (const { animation } of calls) expect(animation.finish).not.toHaveBeenCalled();
+        close.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        for (const { animation } of calls) expect(animation.finish).toHaveBeenCalledOnce();
+    });
+
     it('ends at a press, and flies from nowhere when the link is off screen', () => {
         const dialog = modal(imageAt(new DOMRect(200, 100, 600, 400)));
         openFrom(dialog, link(new DOMRect(20, 5000, 300, 200)));
@@ -104,6 +117,32 @@ describe('the modal closes back into its place', () => {
         expect(layer.isConnected).toBe(true);
         slow.dispatchEvent(new Event('load'));
         expect(layer.isConnected).toBe(false);
+    });
+
+    it('starts cut where the stage cuts it, as when it is zoomed, and opens up on the way', () => {
+        const dialog = modal(imageAt(new DOMRect(0, 0, 1200, 800)));
+        dialog.querySelector('[data-viewer-stage]')!.getBoundingClientRect = () => new DOMRect(100, 50, 1000, 600);
+        const cuts: string[] = [];
+        const steps = [0, 0.5, 1];
+        const animate = Element.prototype.animate;
+        Element.prototype.animate = function (this: HTMLElement, ...args) {
+            return Object.assign(animate.apply(this, args), { effect: { getComputedTiming: () => ({ progress: steps.shift() ?? 1 }) } });
+        } as typeof animate;
+        vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => {
+            const cut = document.body.querySelector<HTMLElement>('body > [aria-hidden="true"] img')?.style.clipPath;
+            if (cut && document.body.querySelector<HTMLElement>('body > [aria-hidden="true"]')!.style.position === 'absolute') cuts.push(cut);
+            run(0);
+            return 0;
+        });
+        returnTo(dialog, link(new DOMRect(20, 300, 300, 200)));
+        const copy = document.body.querySelector<HTMLElement>('body > [aria-hidden="true"] img')!;
+        expect(cuts).toEqual(['inset(12.5px 25px 37.5px 25px)', 'inset(6.25px 12.5px 18.75px 12.5px)']);
+        expect(copy.style.clipPath).toBe('');
+    });
+
+    it('goes with the page once it has its place, so a scroll takes both', () => {
+        returnTo(modal(imageAt(new DOMRect(200, 100, 600, 400))), link(new DOMRect(20, 300, 300, 200)));
+        expect(document.body.querySelector<HTMLElement>('body > [aria-hidden="true"]')!.style.position).toBe('absolute');
     });
 
     it('fades a photograph with no place on screen where it is', () => {
