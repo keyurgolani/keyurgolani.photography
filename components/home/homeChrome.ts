@@ -16,10 +16,12 @@ export const KEYBOARD_FOCUS = 'keyboard-focus';
 export const HOVER = 'hover';
 /** Any pointer pressed on a chrome control. */
 export const PRESS = 'press';
+/** The theme menu is open. Its choices take no tap once the chrome recedes, so the chrome waits for it. The slideshow does too, as for a consumer's hold, so it isn't one of BUILT_IN_HOLDS. */
+export const MENU = 'menu';
 /** No photograph on screen once loading ends, so navigation has to stay up. */
 export const NO_PHOTO = 'no-photo';
 
-/** Holds the controller sets itself. Any other reason is a consumer's. */
+/** Holds the controller sets itself that leave the slideshow running. */
 export const BUILT_IN_HOLDS: ReadonlySet<string> = new Set([KEYBOARD_FOCUS, HOVER, PRESS, NO_PHOTO]);
 
 /** A hidden document drops these, since the pointer can't be resting or pressing anymore. */
@@ -27,7 +29,7 @@ const POINTER_HOLDS = [HOVER, PRESS] as const;
 
 export interface ChromeState {
   visibility: ChromeVisibility;
-  /** While any hold stands, the chrome stays up and no idle timer runs. Reasons other than the four above are a consumer's. */
+  /** While any hold stands, the chrome stays up and no idle timer runs. Reasons other than the ones above are a consumer's. */
   holds: ReadonlySet<string>;
   loading: boolean;
   photo: PhotoStatus;

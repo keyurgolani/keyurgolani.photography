@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDocumentVisible } from '../motion/useDocumentVisible';
 import { usePrefersReducedMotion } from '../motion/usePrefersReducedMotion';
 import { HOME_CHROME_FADE_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from './homeChromeConfig';
-import { HOVER, initialChrome, KEYBOARD_FOCUS, PRESS, reduceChrome, type ChromeEvent, type ChromeState, type IntroPhase } from './homeChrome';
+import { HOVER, initialChrome, KEYBOARD_FOCUS, MENU, PRESS, reduceChrome, type ChromeEvent, type ChromeState, type IntroPhase } from './homeChrome';
 import { ChromeContext, useChromeContext, type ChromeContextValue, type HomeChromeApi, type HomeState } from './useHomeChrome';
 import styles from './HomeChrome.module.css';
 
@@ -359,7 +359,7 @@ export default function HomeChromeController({
     };
   }, [activity, recheckKeyboardFocus, setHeld]);
 
-  // Focus, hover, and scroll inside the chrome.
+  // Focus, hover, scroll, and the open theme menu inside the chrome.
   useEffect(() => {
     const chrome = chromeElement;
     if (!chrome) return;
@@ -379,12 +379,15 @@ export default function HomeChromeController({
       if (holdsPointer(event) && !controlIn(chrome, event.relatedTarget)) setHeld(HOVER, false);
     };
     const onScroll = () => activity();
+    // A popover's toggle doesn't bubble, so it's caught on the way down.
+    const onToggle = (event: Event) => setHeld(MENU, (event as ToggleEvent).newState === 'open');
 
     chrome.addEventListener('focusin', onFocusIn);
     chrome.addEventListener('focusout', onFocusOut);
     chrome.addEventListener('pointerover', onPointerOver);
     chrome.addEventListener('pointerout', onPointerOut);
     chrome.addEventListener('scroll', onScroll, { passive: true });
+    chrome.addEventListener('toggle', onToggle, true);
     // Hydration fires no focusin, so focus a Tab put in the server HTML's chrome counts here, before any key.
     if (document.activeElement && chrome.contains(document.activeElement)) onFocusIn();
     return () => {
@@ -393,6 +396,7 @@ export default function HomeChromeController({
       chrome.removeEventListener('pointerover', onPointerOver);
       chrome.removeEventListener('pointerout', onPointerOut);
       chrome.removeEventListener('scroll', onScroll);
+      chrome.removeEventListener('toggle', onToggle, true);
     };
   }, [chromeElement, activity, recheckKeyboardFocus, setHeld]);
 

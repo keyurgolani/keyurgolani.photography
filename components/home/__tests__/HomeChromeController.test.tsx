@@ -652,6 +652,23 @@ describe('HomeChromeController', () => {
       expect(state()).toBe('immersive');
     });
 
+    it('the open theme menu holds the chrome, so its choices still take a tap, and closing it starts the idle', () => {
+      const { chrome } = renderHome();
+      const menu = chrome.appendChild(document.createElement('div'));
+      const toggle = (newState: string) => act(() => void menu.dispatchEvent(Object.assign(new Event('toggle'), { newState })));
+      toggle('open');
+      expect(holds()).toBe('menu');
+      advance(IDLE * 2);
+      expect(state()).toBe('interactive');
+      toggle('closed');
+      expect(holds()).toBe('');
+      advance(IDLE - 1);
+      expect(state()).toBe('interactive');
+      advance(1);
+      expect(state()).toBe('receding');
+      menu.remove();
+    });
+
     it('a consumer hold such as a dialog keeps the chrome up across it, and its release starts the idle', () => {
       renderHome();
       act(() => api.hold('dialog'));
