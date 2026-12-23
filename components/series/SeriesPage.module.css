@@ -4,7 +4,7 @@
    never sits on a photograph, so none depends on a scrim. */
 .page {
   min-height: calc(100svh - var(--site-nav-height));
-  padding: 0 var(--site-gutter) clamp(3rem, 8vw, 6rem);
+  padding: 0 var(--site-gutter) 1.25rem;
   background: var(--gah-ground);
   color: var(--gah-ink);
 }
@@ -49,6 +49,8 @@
   line-height: var(--gah-display-leading);
   letter-spacing: var(--gah-display-tracking);
   overflow-wrap: anywhere;
+  /* Back to top lands here, and shows the navigation above it too. */
+  scroll-margin-top: 50vh;
 }
 
 /* Authored: the statement, plain-text paragraphs in the serif. */
@@ -175,6 +177,12 @@
 
 .coverLink .coverFrame.fallback {
   aspect-ratio: var(--ratio);
+}
+
+/* The photograph's own box, which travels from Work without its surround (components/coverTravel.ts). */
+.coverFrame > picture {
+  position: absolute;
+  inset: 0;
 }
 
 .coverFrame .image {
@@ -320,6 +328,12 @@
   background: var(--gah-surface);
   box-shadow: var(--thumb-surround);
   transition: box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+/* A series of upright photographs alone gets upright frames (allUpright(), SeriesSequence.tsx), so each fills its own
+   instead of standing in the middle half of a wide one. */
+.sequence[data-shape='tall'] .thumbFrame {
+  --slot-ratio: 4 / 5;
 }
 
 /* One frame size, a window cut to each print (spec §3). The slot is the mat: its fill and the outer layers (Bright's
@@ -515,15 +529,15 @@
   }
 }
 
-/* The sequence ends here: the next series in the owner's order, by its title alone, then All work. Nothing wraps, so
-   the last series has only All work. */
+/* The sequence ends here, spaced as Work's end is: the next series in the owner's order, by its title alone, then the
+   links Work ends with and All work. Nothing wraps, so the last series has only those links. */
 .end {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 1rem 3rem;
-  margin: clamp(3rem, 7vw, 5rem) 0 0;
+  margin: clamp(3rem, 8vw, 6rem) 0 0;
   padding-top: 1.25rem;
   border-top: 1px solid var(--gah-rule);
 }
@@ -531,6 +545,15 @@
 .end p {
   min-width: 0;
   margin: 0;
+}
+
+.endLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .nextLink {

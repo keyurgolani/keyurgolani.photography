@@ -408,9 +408,12 @@ test('Back to top, after the last entry, brings back the navigation and puts foc
     await entry(page, PUBLISHED[PUBLISHED.length - 1].slug).focus();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Back to top' })).toBeFocused();
+    const entries = await page.evaluate(() => history.length);
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    // In place: a jump's own history entry lacks Next's state, and coming back to it would reload the page.
+    expect(await page.evaluate(() => [history.length, location.hash])).toEqual([entries, '']);
     await page.keyboard.press('Tab');
     await expect(entry(page, PUBLISHED[0].slug)).toBeFocused();
 });

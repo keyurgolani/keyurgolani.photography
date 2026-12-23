@@ -49,6 +49,12 @@
   min-width: 0;
 }
 
+/* A series page's All work links land on its entry, clear of the screen's top by html's scroll padding. The first row
+   lands on the page's top instead, title and navigation in view. */
+.item:first-child {
+  scroll-margin-top: 100vh;
+}
+
 /* The entry: the cover and the copy, and the box its title link's target stretches over (#171). The cover wears the
    theme's md surround (sm on a phone), and its real thickness is the room the grid, the copy and the target reserve
    (styles/themes.css). Dark and Black have none, so all three are today's. */
@@ -104,6 +110,12 @@
   box-shadow: var(--work-surround);
 }
 
+/* The photograph's own box, which travels to the series page without its surround (components/coverTravel.ts). */
+.frame > picture {
+  position: absolute;
+  inset: 0;
+}
+
 .cover {
   position: absolute;
   inset: 0;
@@ -149,8 +161,14 @@
 /* On a phone every cover is the column wide, so an upright one takes an upright frame: 4:3 would keep 60% of its height
    and cut a portrait off at the chin. Above 768 px the row sets the shape (below). */
 @media (max-width: 767.98px) {
+  /* No taller than 82svh, as a series page's cover is, by its width so its crop stays: a phone held sideways sees all of it. */
+  .frame {
+    width: min(100%, calc(82svh * 4 / 3));
+  }
+
   .frame[data-shape='tall'] {
     aspect-ratio: 4 / 5;
+    width: min(100%, calc(82svh * 4 / 5));
   }
 }
 
@@ -303,9 +321,20 @@
     grid-column: span 5;
   }
 
+  .item:nth-child(2) {
+    scroll-margin-top: 100vh;
+  }
+
   .item:nth-child(4n + 1),
   .item:nth-child(4n) {
     grid-column: span 7;
+  }
+
+  /* No row is taller than 82svh either, so a cover and its title share a screen on a phone held sideways and on a very
+     wide monitor. The columns hold, so a capped cover shows more of a landscape's width for its height. */
+  .frame {
+    width: 100%;
+    max-height: 82svh;
   }
 
   .item:nth-child(4n + 1) .frame,

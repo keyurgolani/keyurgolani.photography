@@ -10,6 +10,7 @@ import './globals.css';
 // chunk every visitor page loads).
 import '../styles/themes.css';
 import '../styles/scroll-grow.css';
+import '../styles/cover-travel.css';
 import '../styles/glass.css';
 import { sans, serif } from './fonts';
 import { ThemeProvider } from '../components/ThemeContext';

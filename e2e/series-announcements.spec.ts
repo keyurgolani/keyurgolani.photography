@@ -158,7 +158,7 @@ async function noteTrace(trace: Trace | undefined): Promise<void> {
 async function expectNextChangeHeard(page: Page, { lateTitle = 'fail', trace }: { lateTitle?: 'fail' | 'record'; trace?: Trace } = {}): Promise<void> {
     const read = await recordAnnouncer(page, { titles: true });
     await page.getByRole('link', { name: 'All work, back to the series list' }).click();
-    await expect(page).toHaveURL(`${origin()}/work`);
+    await expect(page).toHaveURL(`${origin()}/work#series-${SLUG}`);
     let steps: AnnouncerStep[] = [];
     let h1: string | null = null;
     try {
@@ -270,7 +270,7 @@ function noteNextWrote(steps: AnnouncerStep[], type: string): void {
 async function recordNextChange(page: Page, trace?: Trace): Promise<void> {
     const read = await recordAnnouncer(page, { titles: true });
     await page.getByRole('link', { name: 'All work, back to the series list' }).click();
-    await expect(page).toHaveURL(`${origin()}/work`);
+    await expect(page).toHaveURL(`${origin()}/work#series-${SLUG}`);
     await expect(page).toHaveTitle(/^Work\b/);
     await expect(host(page)).not.toHaveAttribute('aria-hidden');
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 250)))));

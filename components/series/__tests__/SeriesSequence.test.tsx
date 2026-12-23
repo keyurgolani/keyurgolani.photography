@@ -93,6 +93,24 @@ describe('SeriesSequence', () => {
         expect(screen.queryByRole('status')).toBeNull();
     });
 
+    it('gives a series of upright photographs alone upright frames, and any other the usual ones', () => {
+        const file = { url: '/media/x.webp', width: 400 };
+        const variants = Object.fromEntries(['w400', 'w800', 'w1200', 'w1920'].map((rung) => [rung, { avif: file, webp: file }]));
+        const shaped = (...ratios: [number, number][]) => ratios.map(([width, height], index) => ({ ...entry(index + 1), image: { width, height, variants } as unknown as SeriesEntry['image'] }));
+        const shapeOf = (overrides: Partial<SeriesSequenceProps>) => {
+            const view = show({ nextHref: null, chapters: [], ...overrides });
+            const shape = view.container.querySelector('section')?.getAttribute('data-shape');
+            view.unmount();
+            return shape;
+        };
+        expect(shapeOf({ entries: shaped([4, 5], [2, 3]), total: 2 })).toBe('tall');
+        expect(shapeOf({ entries: shaped([4, 5], [3, 2]), total: 2 })).toBeNull();
+        expect(shapeOf({ entries: shaped([4, 5], [1, 1]), total: 2 })).toBeNull();
+        // One it can't measure, or a page still to come, keeps the usual frame.
+        expect(shapeOf({ entries: [...shaped([4, 5]), entry(2)], total: 2 })).toBeNull();
+        expect(shapeOf({ entries: shaped([4, 5], [4, 5]), total: 150, nextHref: PAGE_2 })).toBeNull();
+    });
+
     it('appends the next page in authored order, keeping the earlier entries in place, and moves focus to the first new entry (B5)', async () => {
         show();
         const first = link(1);

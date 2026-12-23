@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import { useState, ViewTransition, type CSSProperties } from 'react';
+import { COVER_TRAVEL } from '@/components/coverTravel';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
 // Types only: the projection pulls node:crypto in through lib/media/url.ts, which must stay out of the client bundle.
 import type { SeriesImage } from '@/lib/catalog/projections/series';
@@ -27,6 +28,8 @@ export interface SeriesPhotoProps {
     frameClassName: string;
     /** Size the box from the photograph's own aspect ratio, as the cover does, and hand the class that ratio as --ratio. Otherwise the class sets it. */
     intrinsic?: boolean;
+    /** The cover's: the name it shares with its entry on Work, so the photograph travels between the two (coverTravelName()). */
+    travelName?: string;
 }
 
 /**
@@ -37,7 +40,7 @@ export interface SeriesPhotoProps {
  * failed AVIF file's WebP retry fails too, and catches one that failed before
  * hydration.
  */
-export default function SeriesPhoto({ image, alt, sizes, priority = false, focalPoint, crop = 'cover', fallbackLabel, frameClassName, intrinsic = false }: SeriesPhotoProps) {
+export default function SeriesPhoto({ image, alt, sizes, priority = false, focalPoint, crop = 'cover', fallbackLabel, frameClassName, intrinsic = false, travelName }: SeriesPhotoProps) {
     const [failed, setFailed] = useState(false);
 
     if (image === null || failed) {
@@ -56,18 +59,21 @@ export default function SeriesPhoto({ image, alt, sizes, priority = false, focal
         // (Light's bevel, Dark's keyline) is the print's and not the slot's (the sequence's window cut).
         ...(crop === 'contain' && image.width > 0 && image.height > 0 ? { '--photo-ratio': `${image.width} / ${image.height}` } : {}),
     } as CSSProperties;
+    const photo = (
+        <ResponsivePhoto
+            asset={image}
+            alt={alt}
+            sizes={sizes}
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : undefined}
+            preload={priority}
+            onError={() => setFailed(true)}
+            className={styles.image}
+        />
+    );
     return (
         <span className={frameClassName} style={style} data-photo={crop}>
-            <ResponsivePhoto
-                asset={image}
-                alt={alt}
-                sizes={sizes}
-                loading={priority ? 'eager' : 'lazy'}
-                fetchPriority={priority ? 'high' : undefined}
-                preload={priority}
-                onError={() => setFailed(true)}
-                className={styles.image}
-            />
+            {travelName === undefined ? photo : <ViewTransition name={travelName} {...COVER_TRAVEL}>{photo}</ViewTransition>}
         </span>
     );
 }
