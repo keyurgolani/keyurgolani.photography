@@ -1147,6 +1147,15 @@ test.describe('presentation', () => {
                 if (mode === 'page') await openPage(page, P[1]);
                 else await openFromSeries(page, P[1], testInfo, 'keyboard');
                 await expect(viewer(page)).toHaveAttribute('data-viewer-mode', mode);
+                // The modal's photograph flies in from the series page, so it is measured once it has landed.
+                await viewer(page).evaluate((root) =>
+                    Promise.allSettled(
+                        root
+                            .getAnimations({ subtree: true })
+                            .filter((animation) => animation.timeline === document.timeline)
+                            .map((animation) => animation.finished),
+                    ),
+                );
                 const at = `${size.width} by ${size.height}, ${mode}`;
                 const layout = await viewer(page).evaluate((root) => {
                     const box = (selector: string) => {
