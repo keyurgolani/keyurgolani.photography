@@ -28,8 +28,11 @@ export interface SeriesPhotoProps {
     frameClassName: string;
     /** Size the box from the photograph's own aspect ratio, as the cover does, and hand the class that ratio as --ratio. Otherwise the class sets it. */
     intrinsic?: boolean;
-    /** The cover's: the name it shares with its entry on Work, so the photograph travels between the two (coverTravelName()). */
-    travelName?: string;
+    /**
+     * The cover's: the name it shares with its entry on Work, so the photograph travels between the two (coverTravelName()). Null
+     * while it has none yet, so taking one later keeps the same image on the page (NextSeries).
+     */
+    travelName?: string | null;
 }
 
 /**
@@ -73,7 +76,7 @@ export default function SeriesPhoto({ image, alt, sizes, priority = false, focal
     );
     return (
         <span className={frameClassName} style={style} data-photo={crop}>
-            {travelName === undefined ? photo : <ViewTransition name={travelName} {...COVER_TRAVEL}>{photo}</ViewTransition>}
+            {travelName === undefined ? photo : <ViewTransition name={travelName ?? undefined} {...COVER_TRAVEL}>{photo}</ViewTransition>}
         </span>
     );
 }

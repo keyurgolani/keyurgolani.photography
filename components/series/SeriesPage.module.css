@@ -180,7 +180,8 @@
 }
 
 /* The photograph's own box, which travels from Work without its surround (components/coverTravel.ts). */
-.coverFrame > picture {
+.coverFrame > picture,
+.nextFrame > picture {
   position: absolute;
   inset: 0;
 }
@@ -529,7 +530,7 @@
   }
 }
 
-/* The sequence ends here, spaced as Work's end is: the next series in the owner's order, by its title alone, then the
+/* The sequence ends here, spaced as Work's end is: the next series in the owner's order, by its cover and its title, then the
    links Work ends with and All work. Nothing wraps, so the last series has only those links. */
 .end {
   display: flex;
@@ -557,10 +558,19 @@
 }
 
 .nextLink {
+  --ring-room: var(--gah-room-sm, 0px);
   display: inline-block;
   min-height: 44px;
   color: var(--gah-ink);
   text-decoration: none;
+}
+
+/* The next cover, whole, at a size between the sequence's photographs and the cover it becomes. */
+.nextFrame {
+  /* A missing photograph's box, which has no ratio of its own. */
+  --ratio: 3 / 2;
+  width: min(100vw - 2 * var(--site-gutter), 26rem, 60svh * (var(--ratio)));
+  margin-block: calc(0.75rem + var(--gah-room-sm, 0px));
 }
 
 .nextLabel {

@@ -787,7 +787,8 @@ describe('no discovery through the page', () => {
 
     it('hands the client component only an image set from /media, an alt, and its display options', async () => {
         await html();
-        expect(state.photoProps.length).toBe(ORDER_A.length + 1);
+        // The entries, the cover, and the next series' cover.
+        expect(state.photoProps.length).toBe(ORDER_A.length + 2);
         const allowed = new Set(['image', 'alt', 'sizes', 'priority', 'focalPoint', 'crop', 'fallbackLabel', 'frameClassName', 'intrinsic', 'travelName']);
         for (const recorded of state.photoProps as SeriesPhotoProps[]) {
             for (const key of Object.keys(recorded)) expect(allowed.has(key), key).toBe(true);

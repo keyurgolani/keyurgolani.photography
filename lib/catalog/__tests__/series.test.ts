@@ -166,7 +166,7 @@ describe('seriesPageOf on a revision', () => {
                 slug: 'fixture-a',
                 href: '/work/fixture-a',
                 workHref: '/work',
-                next: { title: 'Fixture series 02', href: '/work/fixture-b' },
+                next: { slug: 'fixture-b', title: 'Fixture series 02', href: '/work/fixture-b', cover: { image: expect.objectContaining({ width: 2400 }), focalPoint: { x: 0.5, y: 0.5 }, crop: 'cover' } },
                 authored: {
                     title: 'Fixture series 01',
                     statement: ['Fixture statement, first paragraph.\nStill the first.', 'Second <b>paragraph</b> & more.'],
@@ -224,22 +224,28 @@ describe('seriesPageOf on a revision', () => {
         expect(moved.cover?.position).toBe(5);
     });
 
-    it('stops at the last photograph: one sequence, no wrap, and the next series only as a title and a link', () => {
+    it('stops at the last photograph: one sequence, no wrap, and the next series only as its cover, its title and a link', () => {
         const result = page(reader.getSeriesPage('fixture-a'));
         expect(result.entries.at(-1)?.position).toBe(result.entries.length);
         expect(JSON.stringify({ ...result, next: null })).not.toContain('fixture-b');
         expect(result.workHref).toBe('/work');
     });
 
+    it('has the next series without its cover when that photograph is not among its members', () => {
+        const other = structuredClone(content);
+        other.series[1].cover.photoId = id(99);
+        expect(page(readerOf(other).getSeriesPage('fixture-a')).next).toMatchObject({ slug: 'fixture-b', cover: null });
+    });
+
     it('names the next series in Work\'s order, skips one whose page would not open, and has none after the last', () => {
-        expect(page(reader.getSeriesPage('fixture-a')).next).toEqual({ title: 'Fixture series 02', href: '/work/fixture-b' });
+        expect(page(reader.getSeriesPage('fixture-a')).next).toMatchObject({ slug: 'fixture-b', title: 'Fixture series 02', href: '/work/fixture-b' });
         expect(page(reader.getSeriesPage('fixture-b')).next).toBeNull();
         const longer = structuredClone(content);
         longer.series.push({ ...structuredClone(longer.series[1]), id: 'ser_fixture-c', slug: 'fixture-c', slugAliases: [], title: 'Fixture series after' });
-        expect(page(readerOf(longer).getSeriesPage('fixture-b')).next).toEqual({ title: 'Fixture series after', href: '/work/fixture-c' });
+        expect(page(readerOf(longer).getSeriesPage('fixture-b')).next).toMatchObject({ slug: 'fixture-c', title: 'Fixture series after', href: '/work/fixture-c' });
         const skipped = structuredClone(longer);
         skipped.series[1].photoIds = [id(99)];
-        expect(page(readerOf(skipped).getSeriesPage('fixture-a')).next).toEqual({ title: 'Fixture series after', href: '/work/fixture-c' });
+        expect(page(readerOf(skipped).getSeriesPage('fixture-a')).next).toMatchObject({ slug: 'fixture-c', title: 'Fixture series after', href: '/work/fixture-c' });
     });
 
     it('redirects a former slug to the canonical one, with its path', () => {
@@ -734,9 +740,12 @@ describe('the allowlist', () => {
         expect(Object.keys(result.entries[0]).sort()).toEqual(['description', 'href', 'image', 'photoId', 'position', 'title']);
         expect(Object.keys(result.cover ?? {}).sort()).toEqual(['crop', 'description', 'focalPoint', 'href', 'image', 'photoId', 'position', 'title']);
         expect(Object.keys(result.metadata).sort()).toEqual(['canonicalPath', 'description', 'shareImage', 'title']);
-        // The next series is its title and its link, never a record.
-        expect(Object.keys(result.next ?? {}).sort()).toEqual(['href', 'title']);
-        const json = JSON.stringify(result);
+        // The next series is its cover, its title and its link, never a record.
+        expect(Object.keys(result.next ?? {}).sort()).toEqual(['cover', 'href', 'slug', 'title']);
+        expect(Object.keys(result.next?.cover ?? {}).sort()).toEqual(['crop', 'focalPoint', 'image']);
+        expect(Object.keys(result.next?.cover?.image ?? {}).sort()).toEqual(['height', 'variants', 'width']);
+        // The cover's own files carry its photograph's ID, so its image is left out of the search below.
+        const json = JSON.stringify({ ...result, next: { ...result.next, cover: null } });
         for (const leak of ['#a0b0c0', '#c08040', 'accent', 'old-fixture-a', 'slugAliases', 'Fixture caption', 'Fixture credit', 'Fixture Make', 'Fixture Model', 'technical', 'profileId', 'assetRevision', 'fixture-source-one', 'openingPhotoId', 'ser_fixture-b', 'fixture-draft', 'fixture-hidden', P[7], P[8], P[9]]) {
             expect(json).not.toContain(leak);
         }
