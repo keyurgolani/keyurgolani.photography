@@ -466,6 +466,34 @@ describe('CatalogHome', () => {
       second.unmount();
     });
 
+    it('coming back carries on from the photograph left on screen, whichever series the server picked this time', async () => {
+      const first = await renderHome(looped({ photos: ORDER.map((n) => photo(n)).concat(photo(8)) }));
+      load(3);
+      for (const n of [0, 4, 1, 8]) {
+        click('Next photograph');
+        load(n);
+      }
+      first.unmount();
+      // Photograph 8's record isn't one the server sends with this pick, and it still shows at once.
+      const second = await renderSecondVisit(looped({ photos: ORDER.map((n) => photo(n)) }));
+      expect(mountedIds()).toEqual([id(8)]);
+      expect(shownSlide().querySelector('img')).toHaveAttribute('alt', 'Described photograph 8');
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Fixture series B');
+      expect(position()).toBe('02 / 03');
+      second.unmount();
+    });
+
+    it('coming back to another revision starts on its own opening photograph', async () => {
+      const first = await renderHome();
+      load(3);
+      click('Next photograph');
+      load(0);
+      first.unmount();
+      const second = await renderSecondVisit(published({ revision: 'b' }));
+      expect(position()).toBe('03 / 04');
+      second.unmount();
+    });
+
     it('a stalled opening ends loading at #18\'s bound, with the chrome held up', async () => {
       await renderHome();
       advance(HOME_LOADING_TIMEOUT_MS);
