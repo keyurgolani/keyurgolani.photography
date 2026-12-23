@@ -5,6 +5,7 @@ import { ArchiveRestore, Check, Save } from 'lucide-react';
 import styles from '../curator.module.css';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
 import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, releaseItem, reopenItem, restoreItem, retryItem } from './actions';
+import { keepPage } from '../keepPage';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import DraftNote from './DraftNote';
 import { carryDraft, forgetDraft, itemBasis, itemUrl, moveOn, rememberDraft, rememberedDraft } from './journey';
@@ -57,11 +58,11 @@ const ACTIONS: Record<InboxActionKind, (previous: InboxActionState, form: FormDa
 };
 
 /** Every form's submit button names its action as `intent`, and this sends the form to that action. */
-async function dispatchByIntent(previous: InboxActionState, form: FormData): Promise<InboxActionState> {
+const dispatchByIntent = keepPage(async (previous: InboxActionState, form: FormData): Promise<InboxActionState> => {
     const intent = form.get('intent');
     const action = typeof intent === 'string' && Object.hasOwn(ACTIONS, intent) ? ACTIONS[intent as InboxActionKind] : null;
     return action ? action(previous, form) : previous;
-}
+});
 
 interface ItemActionsProps {
     detail: InboxDetail;
