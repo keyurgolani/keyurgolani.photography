@@ -282,7 +282,7 @@ const chromeFadeMs = (page: Page) =>
         const properties = list(style.transitionProperty);
         const durations = list(style.transitionDuration);
         const delays = list(style.transitionDelay);
-        const index = properties.findIndex((property) => property === 'opacity' || property === 'all');
+        const index = properties.findIndex((property) => ['opacity', '--chrome-shown', 'all'].includes(property));
         if (index === -1) return 0;
         return ms(durations[index % durations.length]) + ms(delays[index % delays.length]);
     });

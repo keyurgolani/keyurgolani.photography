@@ -15,9 +15,9 @@
 }
 
 /* Home's part of the themes (styles/themes.css has the palettes). Light and Bright hang the photograph inside a
-   margin of their ground with their surround, wash it in their ground and ink, and raise the badge over the scrim.
+   margin of their ground with their surround, and wash it in their ground and ink.
    Dark is today's site: it sets none of these, so every rule below falls back to v1.2.0's own value. Black is full
-   bleed too, with its scrim and the controls' pill in pure black. Home's modules
+   bleed too, with its scrim in pure black. Home's modules
    sit in the shared visitor chunk (as in v1.2.0), so every visitor route carries these; they're scoped to Home's
    <main>, so only Home applies them. */
 :global(html[data-theme='light']) .root,
@@ -25,7 +25,6 @@
   --home-ground: var(--gah-ground);
   --gah-stage-position: absolute;
   --gah-stage-size: auto;
-  --gah-badge-layer: 50;
 }
 
 :global(html[data-theme='light']) .root {
@@ -35,7 +34,6 @@
   --gah-scrim-rgb: 235 229 217;
   --gah-scrim-ink: #29231d;
   --gah-scrim-ink-soft: #3f372e;
-  --gah-control-scrim: rgb(245 241 232 / 0.92);
   --gah-control-ink: #29231d;
   --gah-action-hover: #1d3757;
   --gah-panel-alpha: 0.78;
@@ -48,20 +46,15 @@
   --gah-scrim-rgb: 255 255 255;
   --gah-scrim-ink: #0b0b0b;
   --gah-scrim-ink-soft: #262626;
-  --gah-control-scrim: rgb(255 255 255 / 0.94);
   --gah-control-ink: #0b0b0b;
   --gah-action-hover: #333;
   --gah-panel-alpha: 0.78;
 }
 
 :global(html[data-theme='black']) .root {
-  /* Over the scrim, as in Light and Bright, so the hold never dims the portrait (the OLED review's P2-2): the layer-42
-     ruling was today's, which is now Dark's. */
-  --gah-badge-layer: 50;
   --gah-scrim-rgb: 0 0 0;
   --gah-scrim-ink: #f5f5f5;
   --gah-scrim-ink-soft: rgba(255, 255, 255, 0.8);
-  --gah-control-scrim: rgb(0 0 0 / 0.72);
   --gah-control-ink: #f5f5f5;
 }
 
@@ -122,6 +115,17 @@
   flex: none;
   justify-content: flex-end;
   padding: 0 var(--home-print-corner) var(--home-print-corner);
+}
+
+/* A phone held sideways inside its browser's bars, about 330 to 340 px tall, has no room for the controls under the
+   links, so their foot hung off the screen. There they share the links' row, centred on it: up by the story's 1rem
+   foot, the links' 44 px and 4 px more. As wide as the controls, the region leaves the links to the pointer. A failure
+   note needs the height, and enlarged text scrolls, so both keep the rows apart. */
+@media (min-width: 41.5rem) and (max-height: 24rem) {
+  :global(main:not([data-text-enlarged])) .sequence:not(:has([data-failed])) {
+    align-self: flex-end;
+    margin-top: calc(-1rem - 48px);
+  }
 }
 
 /* The prototype's left-weighted scrim, in Gallery After Hours' ground, and bottom-weighted on a narrow screen. It's
@@ -201,13 +205,36 @@
   transition: opacity var(--motion-base) var(--ease-standard);
 }
 
+/* The chrome's pieces fade, each on its own, and the layer itself only switches: on at once, off when they're gone, which
+   is when receding ends. Glass sees nothing behind it while a layer around it fades, or has an opacity transition
+   running at all, so a fading layer brought the glass in clear and snapped it to frosted at the end. */
+@property --chrome-shown {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.chrome {
+  transition: --chrome-shown var(--motion-base) var(--ease-standard);
+}
+
+.chrome :is(.nav > *, .story > * > *, .sequence > * > *) {
+  opacity: var(--chrome-shown);
+}
+
 .root[data-interface-state='interactive'] :is(.chrome, .vignette) {
+  --chrome-shown: 1;
   opacity: 1;
 }
 
 .root:has(.chrome :focus-visible) :is(.chrome, .vignette) {
+  --chrome-shown: 1;
   opacity: 1;
   transition: none;
+}
+
+.root[data-interface-state='receding'] .chrome {
+  opacity: 1;
 }
 
 /* Receding, the chrome still takes the pointer, so a tap during the fade lands. */

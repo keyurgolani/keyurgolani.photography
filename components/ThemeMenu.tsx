@@ -12,7 +12,7 @@ const THEME_LABELS: Record<ThemeChoice, { name: string; note: string }> = {
   light: { name: 'Light', note: 'Soft paper, matted prints' },
   bright: { name: 'Bright', note: 'White wall, framed prints' },
   // Quoted, so the key never reads as Tailwind's dark variant (styles/__tests__/shellTheme.test.ts).
-  'dark': { name: 'Dark', note: 'The site as it is today' },
+  'dark': { name: 'Dark', note: 'Dark wall, unframed prints' },
   black: { name: 'Black', note: 'Pure black, nothing but the photograph' },
 };
 

@@ -1,6 +1,6 @@
 /* Glass: the material of the few surfaces that float over photographs, and of nothing else. A surface says which it is
-   with data-glass: 'bar' (the nav on Home), 'sheet' (the theme menu), 'dock' (Home's controls) and 'control' (the
-   Viewer's round buttons). Its tokens are in styles/tokens.css, and each theme tunes them in styles/themes.css.
+   with data-glass: 'bar' (the nav on Home), 'sheet' (the theme menu), 'dock' (Home's controls), 'control' (the
+   Viewer's round buttons, and Home's second button, Retry and Skip) and 'note' (Home's failure notice). Its tokens are in styles/tokens.css, and each theme tunes them in styles/themes.css.
 
    The photograph shows through softened, richer, and with its brightness held back, which is what lets the tint be thin
    and still keep the words at 4.5:1 over any photograph. Light falls on it from the top: a sheen across the face, a rim
@@ -31,6 +31,7 @@
 }
 
 [data-glass='dock'],
+[data-glass='note'],
 [data-glass='control'] {
   background: var(--glass-sheen), color-mix(in srgb, var(--glass-ground, var(--gah-ground)) var(--glass-tint-control), transparent);
 }
