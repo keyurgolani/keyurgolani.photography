@@ -145,6 +145,8 @@ export interface PublishedSeriesPage {
     href: string;
     /** The All work link at the end of the sequence. */
     workHref: string;
+    /** The series after this one in Work's order, for the link at the end, or null after the last: nothing wraps. */
+    next: { title: string; href: string } | null;
     /** Authored copy, plain text only. */
     authored: {
         title: string;
@@ -283,6 +285,13 @@ function factsOf(series: SeriesRecord, members: readonly Photo[], photoCount: nu
 
 type Routes = Pick<RouteBuilder, 'seriesHref' | 'photoHref' | 'workHref' | 'catalogApiHref'>;
 
+/** The next series Work lists that its own link opens, in Work's order. Null after the last. */
+function nextOf(source: SeriesSource, series: SeriesRecord, routes: Routes): PublishedSeriesPage['next'] {
+    const all = source.listSeries();
+    const next = all.slice(all.indexOf(series) + 1).find((record) => openableSeries(source, record) && seriesParams(record.slug) !== null && source.seriesBySlug(record.slug)?.series === record);
+    return next === undefined ? null : { title: next.title, href: routes.seriesHref(next.slug) };
+}
+
 type Resolved =
     | { kind: 'ok'; series: SeriesRecord; canonical: boolean; members: readonly Photo[]; photoCount: number }
     | { kind: 'not-found' };
@@ -407,6 +416,7 @@ export function seriesPageOf(source: SeriesSource, slug: unknown, routes: Routes
             slug: series.slug,
             href,
             workHref: routes.workHref(),
+            next: nextOf(source, series, routes),
             authored: { title: series.title, statement: paragraphs(series.statement) },
             facts: factsOf(series, members, photoCount),
             cover,

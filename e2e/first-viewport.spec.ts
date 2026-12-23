@@ -100,7 +100,7 @@ const POLICY: Record<Screen, Policy> = {
     // 768 px, the rung under the rule's (rule 5): the phone's 1,122 device px ask for 748. Only covers near the first
     // viewport, never the hundred.
     work: { reach: true, api: 0, lead: { desktop: 800, phone: 800 }, rest: { desktop: 800, phone: 800 } },
-    // The cover at its 82vh-capped width, then thumbnails at 20vw or 50vw, only near the first viewport.
+    // The cover at its 82vh-capped width, then thumbnails at 23vw or 50vw, only near the first viewport.
     series: { reach: true, api: 0, lead: { desktop: 1200, phone: 1200 }, rest: { desktop: 400, phone: 800 } },
     // One photograph, at 80vw or 100vw capped by the screen's height. Nothing else.
     viewer: { images: 1, api: 0, lead: { desktop: 1200, phone: 1200 }, rest: null },
@@ -466,11 +466,11 @@ test.describe('a failed derivative keeps its box and the way on', () => {
         await page.getByRole('link', { name: featured().title }).first().click();
         await expect(page).toHaveURL(`${origin()}/work/${featured().slug}`);
         await expect(page.locator('ol > li > a [data-photo="unavailable"]').first()).toBeVisible();
-        // Fixed 4:3 thumbnail boxes, failed or not.
+        // Fixed 3:2 thumbnail boxes, failed or not.
         const frames = await page.locator('ol > li > a > span:first-child').evaluateAll((spans) =>
             spans.slice(0, 10).map((span) => span.getBoundingClientRect()).map((box) => box.height / box.width),
         );
-        for (const ratio of frames) expect(ratio).toBeCloseTo(0.75, 1);
+        for (const ratio of frames) expect(ratio).toBeCloseTo(2 / 3, 1);
         // From the series the Viewer opens as #9's modal, a client render: the failed box keeps its shape, and Next and Close still work.
         await page.locator(`#photo-${featured().photoIds[0]}`).click();
         await expect(page).toHaveURL(`${origin()}/work/${featured().slug}/photo/${featured().photoIds[0]}`);

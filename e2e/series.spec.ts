@@ -339,7 +339,7 @@ test('each cover keeps its own aspect ratio under the height cap, around its foc
     }
 });
 
-test('each sequence thumbnail keeps its 4:3 box and shows the whole photograph', async ({ page }) => {
+test('each sequence thumbnail keeps its 3:2 box and shows the whole photograph', async ({ page }) => {
     // At rest, where the layout puts it: scroll-grow scales a card by where it sits on the screen.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHarbor(page);
@@ -348,7 +348,7 @@ test('each sequence thumbnail keeps its 4:3 box and shows the whole photograph',
         await link.scrollIntoViewIfNeeded();
         const box = await link.locator('[data-photo]').boundingBox();
         expect(box?.height ?? 0, `${photoId} has a height`).toBeGreaterThan(0);
-        expect((box?.width ?? 0) / (box?.height ?? 1), `${photoId} keeps 4:3`).toBeCloseTo(4 / 3, 1);
+        expect((box?.width ?? 0) / (box?.height ?? 1), `${photoId} keeps 3:2`).toBeCloseTo(3 / 2, 1);
         if (photoId === BROKEN) continue;
         expectFillsFrame(await link.locator('img').boundingBox(), box, photoId);
         expect(await link.locator('img').evaluate((image) => getComputedStyle(image).objectFit), photoId).toBe('contain');
@@ -407,7 +407,7 @@ test('the page passes the #1 checks, with SiteNav outside main, Work current, an
     await openHarbor(page);
     await checkSurface(page, {
         entries: entries(page),
-        controls: [primary(page).locator('a, button'), page.locator('#series-cover'), page.getByRole('main').getByRole('link', { name: /^All work/ })],
+        controls: [primary(page).locator('a, button'), page.locator('#series-cover'), page.getByRole('main').getByRole('link', { name: /^(All work|Next series)/ })],
     });
     await expectHoverRulesGated(page);
     await expect(page.locator('main nav')).toHaveCount(0);
@@ -415,16 +415,16 @@ test('the page passes the #1 checks, with SiteNav outside main, Work current, an
     await expect(page.locator('[data-surface]')).toHaveCount(0);
 });
 
-test('Tab reaches All work right after SiteNav, then the cover, the entries in order, then All work, and Enter opens the focused photograph\'s Viewer URL', async ({ page }) => {
+test('Tab reaches All work right after SiteNav, then the cover, the entries in order, the next series, then All work, and Enter opens the focused photograph\'s Viewer URL', async ({ page }) => {
     await openHarbor(page);
     // The wordmark, Home, Work, About, and the theme toggle come first.
     for (let press = 0; press < 5; press++) await page.keyboard.press('Tab');
     const hrefs: (string | null)[] = [];
-    for (let press = 0; press <= HARBOR.length + 2; press++) {
+    for (let press = 0; press <= HARBOR.length + 3; press++) {
         await page.keyboard.press('Tab');
         hrefs.push(await page.evaluate(() => document.activeElement?.getAttribute('href') ?? null));
     }
-    expect(hrefs).toEqual(['/work', viewerPath(P[1]), ...HARBOR.map(viewerPath), '/work']);
+    expect(hrefs).toEqual(['/work', viewerPath(P[1]), ...HARBOR.map(viewerPath), '/work/single', '/work']);
     await entry(page, P[0]).focus();
     await page.keyboard.press('Enter');
     // e2e/series-return.spec.ts covers the Viewer this opens and the return from it.

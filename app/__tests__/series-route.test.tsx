@@ -696,7 +696,7 @@ describe('the page', () => {
         expect(doc.querySelector('main figcaption')?.textContent).toBe('Photograph 1 of 1');
     });
 
-    it('has an All work link to /work above the title and another after the last entry, and nothing wraps to another series', async () => {
+    it('has an All work link to /work above the title and another after the last entry, with the next series, if any, just before it', async () => {
         const doc = await documentOf();
         const links = [...doc.querySelectorAll('main a')];
         expect(links.at(-1)?.textContent).toBe('All work');
@@ -707,7 +707,11 @@ describe('the page', () => {
         expect(header?.firstElementChild?.querySelector('a')).toBe(links[0]);
         expect(links[0].compareDocumentPosition(doc.querySelector('h1') as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(links[0].closest('nav')).toBeNull();
-        expect(links.filter((link) => !link.getAttribute('href')?.startsWith('/work/fixture-a/photo/')).map((link) => link.getAttribute('href'))).toEqual(['/work', '/work']);
+        expect(links.filter((link) => !link.getAttribute('href')?.startsWith('/work/fixture-a/photo/')).map((link) => link.getAttribute('href'))).toEqual(['/work', '/work/fixture-b', '/work']);
+        expect(links.at(-2)?.textContent).toBe('Next series Fixture series B');
+        // Nothing wraps: the last series ends in All work alone.
+        const last = [...(await documentOf('fixture-b')).querySelectorAll('main a')];
+        expect(last.filter((link) => !link.getAttribute('href')?.includes('/photo/')).map((link) => link.getAttribute('href'))).toEqual(['/work', '/work']);
     });
 
     it('names the two All work links apart, each name starting with its visible words (contract rule 2)', async () => {
@@ -749,10 +753,10 @@ describe('the page', () => {
 });
 
 describe('keyboard and touch order', () => {
-    it('makes All work, the cover, the entries, and All work again the only focusable things in main, as plain links in DOM order with no tabindex', async () => {
+    it('makes All work, the cover, the entries, the next series, and All work again the only focusable things in main, as plain links in DOM order with no tabindex', async () => {
         const doc = await documentOf();
         const focusable = [...doc.querySelectorAll('main a[href], main button, main input, main select, main textarea, main [tabindex]')];
-        expect(focusable.map((element) => element.getAttribute('href'))).toEqual(['/work', `/work/fixture-a/photo/${P[1]}`, ...ORDER_A.map((photoId) => `/work/fixture-a/photo/${photoId}`), '/work']);
+        expect(focusable.map((element) => element.getAttribute('href'))).toEqual(['/work', `/work/fixture-a/photo/${P[1]}`, ...ORDER_A.map((photoId) => `/work/fixture-a/photo/${photoId}`), '/work/fixture-b', '/work']);
         expect(focusable[1].id).toBe('series-cover');
         for (const element of focusable) {
             expect(element.tagName).toBe('A');

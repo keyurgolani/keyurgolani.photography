@@ -26,8 +26,8 @@ const COVER_BOXES: PhotoBox[] = [
 export const coverSizes = (image: { width: number; height: number } | null) =>
     image === null ? '(min-width: 485px) 93.4vw, calc(100vw - 2rem)' : photoSizes(image, 'contain', COVER_BOXES);
 
-/** Sequence thumbnails, about a fifth of the row on wide screens, a third on tablets, and half on phones. */
-export const ENTRY_SIZES = '(min-width: 64rem) 20vw, (min-width: 40rem) 33vw, 50vw';
+/** Sequence thumbnails, a quarter of the row less its gaps on wide screens, a third on tablets, and half on phones. */
+export const ENTRY_SIZES = '(min-width: 64rem) 23vw, (min-width: 40rem) 33vw, 50vw';
 export const SEQUENCE_HEADING = 'Sequence';
 
 /**

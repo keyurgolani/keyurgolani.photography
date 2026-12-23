@@ -197,7 +197,8 @@ describe('every screen projection serializes byte for byte as pinned', () => {
             // v2.0.0: the cover carries its photograph's title, and 'Pinned-Long' answers a 308, not a not-found.
             // v2.0.0: each page carries prevHref (null on the first) and focusPhotoId (null without ?photo=), and the walk
             // adds ?photo= pages for the second page, the first, another series' photograph and an unknown one.
-            series: 'f4cfd8e0809890f7f17c022b265c42d294754cb8749026202378f9c2af9bab32',
+            // The page names the next series, `next`; without that field the pin is what it was.
+            series: '22ac28e6300f3f6b0419c2f2d96e86ca5d95e6c9e8021b83bb563a5c4e55eb1a',
             // v2.0.0: each continuation page carries prevHref for Show earlier, and the walk follows it back from each ?photo= page.
             continuation: 'c8f02ce9b90081531687a0ab60de26ac2c4f8da4850b8d7460675feea409b745',
             // v2.0.0: a letter-case variant, and a published photo under any other slug in shape, answer a 308 to its one home.
@@ -215,7 +216,7 @@ describe('every screen projection serializes byte for byte as pinned', () => {
             work: 'c41aff700e0986dba4d483d4bf8a51310a0c8556b147acb3cacb77cee2d7ee9f',
             // 16-2: a series page's continuation path comes from the route builder, so a preview's points at its own mirror.
             // v2.0.0: as on the public routes.
-            series: '7235da9a3d3743dc477c492c2724519a07f75715b7646559651994e24bf0365f',
+            series: '863d7872bd74b9bffda7d0636431f1b58b6150c32365bf7f0ad8f31f4c8e7296',
             continuation: '56d7d4843808b495898b1191075510f651fce889eefee7a265d2829e8d7e19a3',
             // #178: as on the public routes.
             viewer: '4af51c5ea70b029aa5a5c6c7bde4d32f149256c39c5472b6c00a2aba548ba890',
