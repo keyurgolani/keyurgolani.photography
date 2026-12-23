@@ -4,9 +4,9 @@
    reference. The --lts-* tokens live under [data-surface='about'] in
    styles/surfaces/light-takes-shape.css, which main and the Primary nav carry
    here, so nothing below reaches another route, even after a client-side move.
-   Each theme paints its own paper, ink, and frame through those tokens: Dark
-   is the paper in light-takes-shape.css, and Light, Bright, and Black set
-   theirs in aboutThemes.ts. Nothing below names a theme. */
+   Each theme paints its own paper, ink, and frame through those tokens, in
+   aboutThemes.ts, over the paper in light-takes-shape.css. Nothing below
+   names a theme. */
 
 /* The body under About is paper too, so overscroll and the strip below a short
    page don't flash the theme's ground, and it doesn't fade in from it. The
@@ -28,7 +28,8 @@
   color: var(--lts-ink);
 }
 
-/* One column in DOM order below 64rem: portrait, statement, links. The
+/* One column in DOM order below 64rem: portrait, statement, links, but for a
+   phone on its side (the short-window block below). The
    mockup's 41% portrait column from 64rem, the article centered against it. */
 .layout {
   display: flex;
@@ -50,7 +51,17 @@
     display: grid;
     grid-template-columns: 41% minmax(0, 1fr);
     gap: 0;
-    padding: 6rem 6% 4rem;
+    /* 6% of the 90rem the layout stops at. Left to grow with the window, the padding shrank the portrait on wider screens. */
+    padding: 6rem min(6%, 5.4rem) 4rem;
+  }
+}
+
+/* On a tall screen the portrait and the statement sit in the middle of the room under the nav, not at its top. */
+@media (min-width: 64rem) and (min-height: 60rem) {
+  .layout {
+    align-content: center;
+    min-height: calc(100svh - var(--site-nav-height, 0px));
+    padding-block: 4rem;
   }
 }
 
@@ -72,9 +83,8 @@
 }
 
 /* #179's frame: 4:3 stacked, under a cap of min(45svh, 28rem), and 4:5 side
-   by side. On a short window the cap wins over the ratio: at 640 by 400 (a
-   landscape phone, or 1280 by 800 at 200% zoom) the photo is 180 px tall, so
-   the heading still starts inside the first viewport. On a tablet the 28rem
+   by side. On a short, narrow window the cap wins over the ratio, so the
+   heading still starts inside the first viewport. On a tablet the 28rem
    cap holds the photo to 448 px for the same reason. Side by side the figure
    keeps to its own height at the top of the grid row, so a taller statement
    can't stretch the photo out of 4:5. The fallback panel's sizer takes this
@@ -112,7 +122,8 @@
 }
 
 .caption {
-  padding: 0.5rem 0.75rem;
+  /* A theme with no band under the name sets the inset to 0, so the name starts at the photo's edge. */
+  padding: 0.5rem var(--lts-caption-inset, 0.75rem);
   background: var(--lts-caption-bg, rgba(41, 42, 40, 0.86));
   color: var(--lts-caption-ink, var(--lts-paper));
   font-family: var(--font-sans), sans-serif;
@@ -127,17 +138,20 @@
    high in the panel over the shade's horizontal ribs, and the name is set in
    the statement's serif at the foot, where the photo's caption band would
    be. It reads as a deliberate name plate, never as a missing image. The
-   paper stops at the frame, which lies over the photo's dark ground, so the
-   frame reads as the same taupe mat. Its height comes from an unseen copy
+   paper stops at the frame, which is the photo's own mat. Its height comes from an unseen copy
    of the photo's box and caption band in the same grid cell, so a caption
-   that wraps, with enlarged text on a phone, grows both states alike. */
+   that wraps, with enlarged text on a phone, grows both states alike. A
+   theme with light ink sets a plain --lts-plate instead: the name would
+   vanish on the lit paper. */
 .fallback {
   display: grid;
-  background:
+  background: var(
+    --lts-plate,
     radial-gradient(ellipse 78% 58% at 50% 36%, rgba(255, 252, 240, 0.96) 0%, rgba(253, 246, 226, 0.7) 42%, rgba(244, 236, 215, 0) 78%) padding-box,
     repeating-linear-gradient(180deg, rgba(93, 73, 42, 0.07) 0 1px, transparent 1px 2.125rem) padding-box,
     linear-gradient(#ecdfbf, #ecdfbf) padding-box,
-    var(--about-frame-ground) border-box;
+    var(--about-frame-ground) border-box
+  );
 }
 
 .fallbackSizer {
@@ -195,6 +209,31 @@
   }
 }
 
+/* A phone on its side is too short to stack: a full-width photo under the cap is a strip that crops the face at the
+   eyes. So the portrait stands beside the statement here too, at the 4:5 of the wide layout. The share keeps room for
+   the words when text is enlarged. */
+@media (min-width: 30rem) and (max-width: 63.99rem) and (max-height: 30rem) {
+  .layout {
+    display: grid;
+    grid-template-columns: min(14rem, 38%) minmax(0, 1fr);
+    gap: 0 2rem;
+    padding-block: 1.25rem 2rem;
+  }
+
+  .portrait {
+    align-self: start;
+  }
+
+  .photo {
+    aspect-ratio: 4 / 5;
+    max-height: none;
+  }
+
+  .article {
+    justify-content: start;
+  }
+}
+
 .heading {
   max-width: 16ch;
   margin: 0 0 1.125rem;
@@ -203,6 +242,8 @@
   font-weight: 400;
   line-height: 1.02;
   letter-spacing: -0.04em;
+  /* The tight tracking closes the word spaces too, so "A curious" nearly read as one word. */
+  word-spacing: 0.08em;
   overflow-wrap: anywhere;
 }
 
@@ -211,7 +252,8 @@
   margin: 0 0 0.75rem;
   color: var(--lts-ink-soft);
   font-family: var(--font-serif), serif;
-  font-size: clamp(1rem, 0.95rem + 0.2vw, 1.0625rem);
+  /* The size a series introduction has: this is the page's main text. */
+  font-size: var(--gah-type-statement);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -222,6 +264,16 @@
   font-size: 1rem;
 }
 
+/* A theme that draws no box round a link at rest sets --lts-links-flush to 1: the links move out by a tile's own
+   padding and border (ExternalLinks.module.css), so the marks line up with the statement and not with a box nobody sees. */
 .links {
+  --links-inset: calc(0.5rem + 1px);
   margin-block-start: 1rem;
+  margin-inline: calc(var(--lts-links-flush, 0) * -1 * var(--links-inset));
+}
+
+@media (min-width: 40rem) {
+  .links {
+    --links-inset: calc(0.75rem + 1px);
+  }
 }

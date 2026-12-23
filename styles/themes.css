@@ -26,11 +26,6 @@ html[data-theme='dark'] {
   --gah-accent: #eff4f1;
 }
 
-/* About is cream paper in Dark too, where a dark bar would be the odd one out. */
-html[data-theme='dark']:has([data-surface='about']) {
-  color-scheme: light;
-}
-
 /* OLED: every surface is the ground, so a photograph meets the screen's own black. The ramp is chroma 0. The nav's
    glass is the ground too: at rest the bar disappears, and content that scrolls under it goes to black. */
 html[data-theme='black'] {
@@ -279,10 +274,4 @@ html:not([data-theme='dark']) [data-now='dark'] {
 [data-surface='about'] .theme-menu-button {
   --swatch-lit: var(--lts-ink);
   color: var(--lts-ink-soft);
-}
-
-/* Dark's About is cream paper, where the swatch's light half and its white ring both vanish: the ring takes the
-   paper's ink, so it stays a whole circle. :where, so any state of the button still outranks it. */
-:where(html[data-theme='dark'] [data-surface='about']) .theme-menu-swatch {
-  box-shadow: 0 0 0 1px var(--lts-ink-soft);
 }

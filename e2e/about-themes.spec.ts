@@ -5,8 +5,7 @@ import { expect, test } from './support/test';
 
 // About in every theme, rendered (#126's Delta 1, M2'): the page's ground under the body too, the nav's bottom line,
 // the portrait's frame ground and its caption, and the link boxes at rest and lit. aboutThemes.test.ts parses the
-// tokens; this reads what the browser paints from them. Dark is today's paper About, which dark-parity pins against
-// v1.2.0; it's read here too. Black draws no line (the OLED spec §3, C2-5): no hairline under the nav, and no box or
+// tokens; this reads what the browser paints from them. Dark is the shell's own dark, as on Home and Work. Black draws no line (the OLED spec §3, C2-5): no hairline under the nav, and no box or
 // resting glow round a link until it lights.
 
 test.describe.configure({ mode: 'serial' });
@@ -22,7 +21,7 @@ const alpha = (color: string) => {
     return color.startsWith('rgba(') ? Number(parts[3]) : 1;
 };
 const ABOUT_THEMES = {
-    dark: { paints: 'dark', ground: 'rgb(244, 236, 215)', frame: FRAME, lines: true },
+    dark: { paints: 'dark', ground: 'rgb(8, 10, 9)', frame: 'rgb(17, 20, 18)', lines: true },
     light: { paints: 'light', ground: 'rgb(235, 229, 217)', frame: FRAME, lines: true },
     bright: { paints: 'bright', ground: 'rgb(255, 255, 255)', frame: FRAME, lines: true },
     // Black: the screen's own black under the page and the print, and no line anywhere at rest.
@@ -118,9 +117,9 @@ for (const [choice, want] of Object.entries(ABOUT_THEMES)) {
     }
 }
 
-// System, with nothing stored: Light's About on a light device, and Dark's, today's paper, on a dark one.
+// System, with nothing stored: Light's About on a light device, and Dark's on a dark one.
 for (const scheme of ['light', 'dark'] as const) {
-    test(`About in System on a ${scheme} device, with nothing stored, is ${scheme === 'light' ? "Light's" : "Dark's, today's paper"}`, async ({ page }) => {
+    test(`About in System on a ${scheme} device, with nothing stored, is ${scheme === 'light' ? "Light's" : "Dark's"}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
         await openAbout(page, VIEWPORTS[0]);
         await expect(page.locator('html')).toHaveAttribute('data-theme-choice', 'system');
