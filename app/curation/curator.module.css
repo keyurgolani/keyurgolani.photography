@@ -592,6 +592,17 @@ textarea.description {
   font-size: var(--gah-type-label);
 }
 
+/* The last approval's series, under the list it chooses in. A long title wraps. */
+.button.again {
+  margin-top: 0.5rem;
+  padding-block: 0.5rem;
+  text-align: start;
+}
+
+.again svg {
+  flex: none;
+}
+
 /* Clear of the focus ring of the field above it. */
 .label + .hint,
 .label + input[type='hidden'] + .hint {

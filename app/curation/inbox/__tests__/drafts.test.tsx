@@ -47,6 +47,42 @@ beforeEach(() => {
     window.scrollTo = (() => undefined) as typeof window.scrollTo;
 });
 
+describe('the series the last approval went to', () => {
+    const offer = () => screen.queryByRole('button', { name: 'Put it in Harbor too' });
+    const approve = async () => {
+        const move = vi.spyOn(navigation, 'replace').mockImplementation(() => undefined);
+        const { rerender, unmount } = render(item());
+        fireEvent.change(screen.getByLabelText('Suggested series'), { target: { value: 'ser_harbor' } });
+        expect(offer()).toBeNull();
+        await press('Approve into draft');
+        rerender(item({ version: 4 }));
+        expect(move).toHaveBeenCalled();
+        move.mockRestore();
+        unmount();
+    };
+
+    it('is offered on the next photograph, and one press chooses it, with focus on the list', async () => {
+        await approve();
+        const { container } = render(item({ id: `evt_${'2'.padStart(24, '0')}` }));
+        // Offered, never chosen for the curator.
+        expect(screen.getByLabelText('Suggested series')).not.toHaveValue('ser_harbor');
+        await press('Put it in Harbor too');
+        expect(screen.getByLabelText('Suggested series')).toHaveValue('ser_harbor');
+        expect(screen.getByLabelText('Suggested series')).toHaveFocus();
+        expect(container.querySelector('input[name="series"]')).toHaveValue('ser_harbor');
+        expect(offer()).toBeNull();
+    });
+
+    it('is not offered before any approval, nor for a series the page no longer has', () => {
+        const { unmount } = render(item());
+        expect(offer()).toBeNull();
+        unmount();
+        window.sessionStorage.setItem('curation-inbox:last-series', '"ser_gone"');
+        render(item());
+        expect(screen.queryByRole('button', { name: /^Put it in/ })).toBeNull();
+    });
+});
+
 describe('an item left before Save edits', () => {
     it('has what was typed and chosen when it is opened again, and says so', () => {
         const { unmount } = render(item());
