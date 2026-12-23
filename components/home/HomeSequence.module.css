@@ -100,6 +100,9 @@
   height: 100%;
   object-fit: cover;
   object-position: var(--focal-x, 50%) var(--focal-y, 50%);
+  /* A photograph that can't load has the note to say so. The description a browser writes in its place started under the
+     nav and came out cut in half on a phone. A screen reader still has it. */
+  color: transparent;
   transition: opacity 0.5s ease;
 }
 
