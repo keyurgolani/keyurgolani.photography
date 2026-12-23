@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openFrom, returnTo } from '../openFrom';
+import { openFrom, returnTo, returnToPage } from '../openFrom';
 
 // jsdom lays nothing out and animates nothing, so the boxes and Element.animate stand in here.
 interface Call {
@@ -109,5 +109,40 @@ describe('the modal closes back into its place', () => {
     it('fades a photograph with no place on screen where it is', () => {
         returnTo(modal(imageAt(new DOMRect(200, 100, 600, 400))), null);
         expect(callOn(document.body.querySelector('body > [aria-hidden="true"] img'))!.keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+    });
+});
+
+describe("the photograph's own page closes into its place on the series page", () => {
+    let frames: FrameRequestCallback[] = [];
+    const frame = () => frames.splice(0).forEach((run) => run(0));
+    beforeEach(() => {
+        frames = [];
+        vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => frames.push(run));
+    });
+    const page = () => {
+        const viewer = document.createElement('main');
+        viewer.innerHTML = '<div data-viewer-stage><figure data-viewer-current></figure></div>';
+        viewer.querySelector('figure')!.append(imageAt(new DOMRect(200, 100, 600, 400)));
+        document.body.append(viewer);
+        return viewer;
+    };
+    const layer = () => document.body.querySelector<HTMLElement>('body > [aria-hidden="true"]');
+
+    it('keeps the ground up until the series page has gone to the photograph', () => {
+        returnToPage(page(), 'ph_a');
+        const entry = link(new DOMRect(20, 300, 300, 200));
+        entry.id = 'photo-ph_a';
+        entry.href = '/work/harbor/photo/ph_a';
+        frame();
+        expect(calls).toHaveLength(0);
+        entry.focus();
+        frame();
+        expect(callOn(layer()!.querySelector('img'))!.keyframes[0].transform).toBe('translate(180px, -200px) scale(2, 2)');
+    });
+
+    it('shows any other page at once', () => {
+        returnToPage(page(), 'ph_a');
+        frame();
+        expect(layer()).toBeNull();
     });
 });

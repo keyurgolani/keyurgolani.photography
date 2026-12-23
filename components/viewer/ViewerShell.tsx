@@ -17,7 +17,7 @@ import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type V
 import { PAN_STEP, isViewerPath, panForKey, stepForKey, type ViewerStep } from './viewerKeys';
 import { useDoubleTap } from './useDoubleTap';
 import { useMousePan } from './useMousePan';
-import { openFrom, returnTo } from './openFrom';
+import { openFrom, returnTo, returnToPage } from './openFrom';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
 import type { LinkOf } from './viewerShellLoader';
 import { whenIdle } from './whenIdle';
@@ -475,9 +475,11 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     // Before the effect below, whose own cleanup closes the dialog: the photograph is still where the visitor saw it.
     useLayoutEffect(
         () => () => {
-            const dialog = rootRef.current ?? null;
+            const root = rootRef.current ?? null;
             const link = linkShown(true);
-            if (dialog instanceof HTMLDialogElement && !flight.current.reduced) returnTo(dialog, link);
+            if (root === null || flight.current.reduced) return;
+            if (root instanceof HTMLDialogElement) returnTo(root, link);
+            else if (shownPhoto.current !== null) returnToPage(root, shownPhoto.current);
         },
         [],
     );

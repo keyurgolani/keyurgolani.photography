@@ -1,4 +1,5 @@
 import { DURATION_MS } from '@/components/motion/tokens';
+import { entryId } from '@/components/series/returnPosition';
 
 /** styles/tokens.css's --ease-standard, which a script's animation can't read. */
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
@@ -93,27 +94,58 @@ function placeOf(link: Element | null, shown: HTMLImageElement): { image: HTMLIm
     return { image, box: { left: left + (width - w) / 2, top: top + (height - h) / 2, width: w, height: h } };
 }
 
+/** How many frames a photograph's own page waits for the series page to settle on the photograph: a third of a second. */
+const SETTLE_FRAMES = 20;
+
+/**
+ * The photograph's own page is about to give way to the series page: the photograph goes to its place there, as the
+ * modal's does. The series page mounts afresh, scrolls to the photograph and focuses it a moment later, so the ground
+ * stays until then and that jump is never seen. Any other page the visitor leaves for just shows.
+ */
+export function returnToPage(viewer: HTMLElement, photoId: string): void {
+    const layer = leave(viewer, (go) => {
+        let frames = 0;
+        const look = () => {
+            const entry = document.getElementById(entryId(photoId));
+            if (entry === null) return layer?.remove();
+            // The photograph's own entry, or the cover when that's what opened it.
+            const focused = document.activeElement?.closest(`a[href$="/photo/${photoId}"]`) ?? null;
+            if (focused === null && ++frames < SETTLE_FRAMES) requestAnimationFrame(look);
+            else go(focused ?? entry);
+        };
+        requestAnimationFrame(look);
+    });
+}
+
 /**
  * The modal is about to leave the page: a copy of the photograph on it goes to its place on the series page while the
  * ground fades. One with no place on screen there fades where it is.
  */
 export function returnTo(dialog: HTMLDialogElement, link: Element | null): void {
-    const shown = dialog.querySelector<HTMLImageElement>(`${PRINT} img`);
-    if (!dialog.open || !animates(dialog)) return;
+    // Measured in the next frame: the page may have just scrolled to the photograph, and its entrance follows the scroll.
+    if (dialog.open) leave(dialog, (go) => requestAnimationFrame(() => go(link)));
+}
+
+/** Covers the page with the Viewer as it was, its ground and a copy of its photograph, until `when` says where that goes. */
+function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) => void): HTMLElement | null {
+    const shown = viewer.querySelector<HTMLImageElement>(`${PRINT} img`);
+    if (!animates(viewer)) return null;
     const layer = document.createElement('div');
     layer.setAttribute('aria-hidden', 'true');
     layer.style.cssText = 'position:fixed;inset:0;z-index:2147483647;overflow:clip;pointer-events:none';
     const ground = document.createElement('div');
     ground.style.cssText = 'position:absolute;inset:0';
-    ground.style.backgroundColor = getComputedStyle(dialog).backgroundColor;
+    ground.style.backgroundColor = getComputedStyle(viewer).backgroundColor;
     layer.append(ground);
     document.body.append(layer);
     const timing = { duration: DURATION_MS.base, easing: EASE, fill: 'forwards' } as const;
     const landed = () => layer.remove();
     const from = shown !== null && shown.complete && shown.naturalWidth > 0 ? printBox(shown) : null;
     if (shown === null || from === null || hidden(from)) {
-        ground.animate([{ opacity: 1 }, { opacity: 0 }], timing).onfinish = landed;
-        return;
+        when(() => {
+            ground.animate([{ opacity: 1 }, { opacity: 0 }], timing).onfinish = landed;
+        });
+        return layer;
     }
     const copy = new Image();
     copy.alt = '';
@@ -124,8 +156,7 @@ export function returnTo(dialog: HTMLDialogElement, link: Element | null): void 
     };
     stand(from);
     layer.append(copy);
-    // Measured in the next frame: the page may have just scrolled to the photograph, and its entrance follows the scroll.
-    requestAnimationFrame(() => {
+    when((link) => {
         const fading = ground.animate([{ opacity: 1 }, { opacity: 0 }], timing);
         const place = placeOf(link, shown);
         if (place === null) {
@@ -148,4 +179,5 @@ export function returnTo(dialog: HTMLDialogElement, link: Element | null): void 
             window.addEventListener('scroll', done, { once: true, passive: true });
         };
     });
+    return layer;
 }
