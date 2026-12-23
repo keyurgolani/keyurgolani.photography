@@ -3,6 +3,7 @@
 import { useState, ViewTransition, type CSSProperties } from 'react';
 import { COVER_TRAVEL } from '@/components/coverTravel';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
+import { useCoverStandIn } from '@/components/useCoverStandIn';
 // Types only: the projection pulls node:crypto in through lib/media/url.ts, which must stay out of the client bundle.
 import type { SeriesImage } from '@/lib/catalog/projections/series';
 import styles from './SeriesPage.module.css';
@@ -45,6 +46,7 @@ export interface SeriesPhotoProps {
  */
 export default function SeriesPhoto({ image, alt, sizes, priority = false, focalPoint, crop = 'cover', fallbackLabel, frameClassName, intrinsic = false, travelName }: SeriesPhotoProps) {
     const [failed, setFailed] = useState(false);
+    const standIn = useCoverStandIn(travelName);
 
     if (image === null || failed) {
         return (
@@ -64,6 +66,7 @@ export default function SeriesPhoto({ image, alt, sizes, priority = false, focal
     } as CSSProperties;
     const photo = (
         <ResponsivePhoto
+            ref={standIn}
             asset={image}
             alt={alt}
             sizes={sizes}
