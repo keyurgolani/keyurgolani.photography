@@ -288,6 +288,37 @@ textarea.statement {
   }
 }
 
+/* Every photograph of the series, to choose by sight: rows that wrap, and on a phone one row to swipe, which bleeds to
+   the screen's edge so the cut one says there's more. The padding is the chosen one's ring's room. */
+.strip {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.strip > span {
+  flex: none;
+  border-radius: var(--gah-radius);
+  cursor: pointer;
+}
+
+.strip > [data-chosen] {
+  outline: 2px solid var(--gah-ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+  .strip {
+    flex-wrap: nowrap;
+    margin: 0.5rem calc(-1 * var(--site-gutter)) 0;
+    padding: 0.25rem var(--site-gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
 /* The chosen photograph, whole and never cropped, so a focal point is a share of the picture itself: the box is the
    picture's own size. */
 .chosenPhoto {
