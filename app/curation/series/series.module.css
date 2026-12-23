@@ -166,6 +166,14 @@
   overflow-wrap: anywhere;
 }
 
+/* Straight to a section, past the ones above it. */
+.jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
 /* A hint under a field it isn't inside the label of, clear of that field's focus ring. */
 p.clear {
   margin-top: calc(var(--focus-ring-width) + var(--focus-ring-offset) + 0.25rem);
@@ -199,6 +207,7 @@ textarea.statement {
 }
 
 .section h2 {
+  scroll-margin-top: 1rem;
   margin: 0 0 0.25rem;
   font-family: var(--gah-font-sans);
   font-size: 1.25rem;
