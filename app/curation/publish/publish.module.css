@@ -651,7 +651,7 @@
   gap: 0.35rem;
 }
 
-/* A link that is the one way on (Load the updated ledger): the primary's fill. */
+/* A link that is the one way on (Load the latest changes): the primary's fill. */
 .primaryLink {
   gap: 0.45rem;
   border-color: var(--curator-primary);

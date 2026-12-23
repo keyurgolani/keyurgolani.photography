@@ -257,7 +257,7 @@ test('follows a publish from this screen: Restore waits while it runs, then the 
     await open(page);
     const bar = page.locator('main form[data-sticky-bar]');
     await bar.locator('button[value="validate"]').click();
-    await expect(page.locator('#result-heading')).toHaveText('Catalog revision is valid');
+    await expect(page.locator('#result-heading')).toHaveText('Ready to publish');
     // Hold the publish in flight long enough to see History pause.
     await page.route(`${origin()}/curation/publish**`, async (route) => {
         if (route.request().method() === 'POST') await new Promise((resolve) => setTimeout(resolve, 2500));

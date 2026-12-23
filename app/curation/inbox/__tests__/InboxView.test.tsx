@@ -276,30 +276,32 @@ describe('the list', () => {
 });
 
 describe('the detail', () => {
-    it('leads with the file name, its folder and capture date, and the photograph; the photo ID at the top, the revision in Source facts, each once in full', () => {
+    it('leads with the file name, its folder and capture date, and the photograph, then the form; the photo ID and the revision are in Source facts, each once in full', () => {
         renderInbox();
         expect(screen.getByRole('img', { name: 'Candidate photograph harbor-1.jpg' })).toHaveAttribute('src', expect.stringMatching(/^\/api\/curation\/media\//));
         expect(screen.getByRole('heading', { level: 2, name: 'harbor-1.jpg' })).toBeInTheDocument();
         expect(screen.getByText('In trips, captured 1 June 2024')).toBeInTheDocument();
-        const top = screen.getByRole('heading', { level: 2, name: 'harbor-1.jpg' }).closest('header')!.nextElementSibling as HTMLElement;
+        // A new photograph's form comes straight after its name: nothing the curator has to read past.
+        const form = screen.getByRole('heading', { level: 2, name: 'harbor-1.jpg' }).closest('header')!.nextElementSibling as HTMLElement;
+        expect(within(form).getByLabelText('Draft description')).toBeInTheDocument();
+        expect(screen.queryByText('System response')).toBeNull();
         const facts = screen.getByRole('region', { name: 'Source facts' });
         // The whole value is one text node, so a copy takes it whole, with no line break inside.
-        for (const [where, label, full] of [[top, 'Stable photo identity', P(9)], [facts, 'Asset revision', REV]] as const) {
-            const cell = within(where).getByText(label).nextElementSibling as HTMLElement;
+        for (const [label, full] of [['Photo ID', P(9)], ['Asset revision', REV]] as const) {
+            const cell = within(facts).getByText(label).nextElementSibling as HTMLElement;
             expect(cell.childNodes).toHaveLength(1);
             expect(cell.firstChild?.nodeType).toBe(Node.TEXT_NODE);
             expect(cell.textContent).toBe(full);
             expect(cell).not.toHaveAttribute('title');
         }
-        expect(within(top).getByText('System response')).toBeInTheDocument();
         expect(screen.getByText('Draft only')).toBeInTheDocument();
         // A new photograph has no published statement to keep.
         expect(screen.queryByText('Published statement remains unchanged.')).toBeNull();
-        // The top keeps to human facts: no hash there. Source facts sit apart from the suggestion, and don't repeat the photo ID.
-        expect(top).not.toHaveTextContent(REV);
-        expect(within(top).queryByText('Asset revision')).toBeNull();
-        expect(facts).not.toHaveTextContent(P(9));
-        expect(within(facts).getByText('Source file').parentElement!.nextElementSibling).toHaveTextContent(/^Asset revision/);
+        // The top keeps to human facts: no ID or hash there. Source facts sit apart from the suggestion.
+        expect(form).not.toHaveTextContent(REV);
+        expect(form).not.toHaveTextContent(P(9));
+        expect(within(facts).getByText('Source file').parentElement!.nextElementSibling).toHaveTextContent(/^Photo ID/);
+        expect(within(facts).getByText('Photo ID').parentElement!.nextElementSibling).toHaveTextContent(/^Asset revision/);
         expect(within(facts).getByText('Identity status').nextElementSibling).toHaveTextContent('Source present');
         expect(within(facts).getByText('Referenced by').nextElementSibling).toHaveTextContent('Nothing');
         // One date format: the capture date and the observed time in words, each with its stored value in <time>.
@@ -353,7 +355,7 @@ describe('the detail', () => {
         expect(within(facts).queryByText('Failure')).toBeNull();
         expect(screen.getAllByText(/watcher doesn't read|not a format the watcher reads/)).toHaveLength(1);
         // "No photo ID", as a value, in the detail.
-        expect(screen.getByText('Stable photo identity').nextElementSibling).toHaveTextContent(/^No photo ID$/);
+        expect(screen.getByText('Photo ID').nextElementSibling).toHaveTextContent(/^No photo ID$/);
         // No photograph, so no published statement to keep.
         expect(screen.queryByText('Published statement remains unchanged.')).toBeNull();
     });
@@ -1449,8 +1451,8 @@ describe("a phone's list view", () => {
     /** The stylesheet's phone width, matched or not, for this test's matchMedia. */
     const width = (phone: boolean) => {
         const listeners = new Set<() => void>();
-        const list = { matches: phone, media: '(max-width: 767px)', addEventListener: (_: string, fn: () => void) => listeners.add(fn), removeEventListener: (_: string, fn: () => void) => listeners.delete(fn) };
-        const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => (query === '(max-width: 767px)' ? list : { matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList);
+        const list = { matches: phone, media: '(max-width: 767px), (max-width: 1023px) and (max-height: 29.99rem)', addEventListener: (_: string, fn: () => void) => listeners.add(fn), removeEventListener: (_: string, fn: () => void) => listeners.delete(fn) };
+        const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => (query === '(max-width: 767px), (max-width: 1023px) and (max-height: 29.99rem)' ? list : { matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList);
         return {
             spy,
             resize(next: boolean) {

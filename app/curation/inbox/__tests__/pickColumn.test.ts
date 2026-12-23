@@ -40,7 +40,7 @@ describe("the Inbox row's checkbox column", () => {
     it('makes each of the wide screen\'s two scrolling panels the containing block of what is positioned inside it', () => {
         const wide: Record<string, string>[] = [];
         CSS.walkAtRules('media', (media) => {
-            if (media.params !== '(min-width: 768px)') return;
+            if (media.params !== '(min-width: 1024px), (min-width: 768px) and (min-height: 30rem)') return;
             media.walkRules((rule: Rule) => {
                 if (rule.selectors.includes('.body > .list') && rule.selectors.includes('.detail > .fields')) {
                     const found: Record<string, string> = {};

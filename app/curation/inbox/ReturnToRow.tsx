@@ -43,8 +43,8 @@ function restore(fromCache: boolean) {
     target.focus({ preventScroll: true });
 }
 
-/** The phone layout's width, where the list view shows the list alone. As the stylesheet's breakpoint. */
-const PHONE = '(max-width: 767px)';
+/** The phone layout, held either way, where the list view shows the list alone. As the stylesheet's breakpoint. */
+const PHONE = '(max-width: 767px), (max-width: 1023px) and (max-height: 29.99rem)';
 
 /**
  * On a phone's list view no item is open, so the row the server marked

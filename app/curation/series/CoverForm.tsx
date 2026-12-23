@@ -7,7 +7,7 @@ import { orderSeries } from './actions';
 import { errorFor, offWhile, useOrder } from './useOrder';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
-import { placeLabel, type SequencePhoto, type SeriesOrderView } from '@/lib/curation/series-view';
+import { IDLE_ORDER, placeLabel, type SequencePhoto, type SeriesOrderView } from '@/lib/curation/series-view';
 
 /** A focal point as the page shows it: a percentage, to a tenth, from the record's 0 to 1. */
 const percentOf = (value: number) => String(Math.round(value * 1000) / 10);
@@ -135,10 +135,13 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
     const ready = useHydrated();
     const coverRef = useRef<HTMLSelectElement>(null);
     const focalRef = useRef<HTMLInputElement>(null);
+    // One action, two forms: each has its own answer, under the button that was pressed.
+    const openingAnswerRef = useRef<HTMLDivElement>(null);
+    const opened = state.status !== 'idle' && state.action === 'opening';
     useEffect(() => {
         if (state.status === 'idle') return;
         const field = state.status === 'invalid' ? state.field : undefined;
-        ((field === 'cover' ? coverRef.current : field === 'focal' ? focalRef.current : null) ?? answerRef.current)?.focus();
+        ((field === 'cover' ? coverRef.current : field === 'focal' ? focalRef.current : null) ?? (opened ? openingAnswerRef : answerRef).current)?.focus();
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [state]);
@@ -176,6 +179,7 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                             </button>
                         </div>
                     </form>
+                    <SeriesAnswer state={opened ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} />
                     <form key={`opening:${order.openingPhotoId ?? ''}`} className={series.subform} method="post" onSubmit={submit('opening')} aria-labelledby="opening-form-heading" {...submitGate(ready)}>
                         <h3 id="opening-form-heading">Opening photograph</h3>
                         <OpeningField photos={photos} openingPhotoId={order.openingPhotoId} options={options} />
@@ -188,9 +192,9 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                             </button>
                         </div>
                     </form>
+                    <SeriesAnswer state={opened ? state : IDLE_ORDER} regionRef={openingAnswerRef} refreshHref={`/curation/series/${seriesId}`} />
                 </>
             )}
-            <SeriesAnswer state={state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} />
         </section>
     );
 }

@@ -70,6 +70,8 @@ class OrderFormError extends Error {
     }
 }
 
+/** Thrown when what was asked for is what's stored already. No one's mistake, so it isn't a refusal. */
+class UnchangedOrder extends Error {}
 /** Thrown for a record that moved or went since the page loaded. */
 class StaleOrder extends Error {}
 /** Thrown for a refusal the page words itself. */
@@ -399,7 +401,7 @@ async function runSeriesOp(kind: SeriesOrderKind, form: FormData, root: string, 
         if (op.kind === 'insert') await checkAddable(root, registry, op.photoId, name);
         const result = await applySequenceOp({ dataRoot: root }, op, { expectedVersion, actor: EDITOR, lock, review: reviewOf(base) });
         if (!result.ok) throw await seriesRefusal(result.error, request, op, before, name, root);
-        if (!result.changed) throw new OrderFormError(UNCHANGED[kind]);
+        if (!result.changed) throw new UnchangedOrder(UNCHANGED[kind]);
         const notes = await Promise.all(result.consequences.map((consequence) => consequenceText(consequence, before, name)));
         return [await doneText(request, before, name), ...notes, NOTHING_PUBLIC].join(' ');
     });
@@ -531,7 +533,7 @@ async function runSiteOp(kind: WorkOrderKind, form: FormData, root: string, base
         if ((site?.version ?? 0) !== expectedVersion) throw new StaleOrder(WORK_STALE);
         const known = await knownSeries(root);
         const change = kind === 'work-order' ? workChange(request as WorkRequest, site, known) : featuredChange(request as string[], site, known);
-        if ('unchanged' in change) throw new OrderFormError(change.unchanged);
+        if ('unchanged' in change) throw new UnchangedOrder(change.unchanged);
         const op: SequenceOp = { kind: kind === 'work-order' ? 'setSeriesOrder' : 'setFeaturedSeries', seriesIds: change.seriesIds };
         const result = await applySequenceOp({ dataRoot: root }, op, { expectedVersion, actor: EDITOR, lock, review: reviewOf(base) });
         if (!result.ok) {
@@ -542,7 +544,7 @@ async function runSiteOp(kind: WorkOrderKind, form: FormData, root: string, base
             if (result.error.code === 'unknown-series') throw new RefusedOrder(`${kind === 'work-order' ? 'Work order' : 'The featured series'} names a series the draft doesn't hold, so it can't be saved. ${NOTHING} Refresh and try again; the server log names it.`);
             throw new RefusedOrder(REFUSED);
         }
-        if (!result.changed) throw new OrderFormError('Nothing changed.');
+        if (!result.changed) throw new UnchangedOrder('Nothing changed.');
         return `${change.done} ${NOTHING_PUBLIC}`;
     });
 }
@@ -571,6 +573,7 @@ export async function runOrderAction(scope: 'series' | 'work', form: unknown, op
         return answer('done', done);
     } catch (error) {
         if (error instanceof OrderFormError) return answer('invalid', error.message, error.field ? { field: error.field } : {});
+        if (error instanceof UnchangedOrder) return answer('unchanged', error.message);
         if (error instanceof StaleOrder) return answer('stale', error.message);
         if (error instanceof BusyOrder || error instanceof LockTimeoutError || error instanceof LockLostError) return answer('busy', BUSY_ANSWER);
         if (error instanceof RefusedOrder) return answer('refused', error.message);

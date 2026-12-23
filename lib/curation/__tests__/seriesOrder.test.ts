@@ -121,7 +121,7 @@ describe("A series' sequence", { timeout: 30_000 }, () => {
         // Where it is already, and a position the series doesn't have, write nothing.
         const now = await series(root, HARBOR);
         const bytes = authored(root);
-        expect(await run(orderForm(now, 'move', { photoId: p[2], position: '2' }))).toMatchObject({ status: 'invalid', message: "That's where it is already, so nothing changed." });
+        expect(await run(orderForm(now, 'move', { photoId: p[2], position: '2' }))).toMatchObject({ status: 'unchanged', message: "That's where it is already, so nothing changed." });
         expect(await run(orderForm(now, 'move', { photoId: p[2], position: '4' }))).toMatchObject({ status: 'invalid', field: 'position', message: "There's no position 4 in this series, which would hold 3 photographs. Nothing was written." });
         expect(await run(orderForm(now, 'insert', { photoId: p[6], position: '5' }))).toMatchObject({ status: 'invalid', field: 'position', message: "There's no position 5 in this series, which would hold 4 photographs. Nothing was written." });
         for (const position of ['0', '-1', '1.5', 'first', '']) {
@@ -203,7 +203,7 @@ describe('The cover and the opening photograph', { timeout: 30_000 }, () => {
         expect((await series(root, HARBOR)).cover).toEqual({ photoId: p[2] });
         shown = await series(root, HARBOR);
         const bytes = authored(root);
-        expect(await run(orderForm(shown, 'cover', { photoId: p[2], focal: 'none' }))).toMatchObject({ status: 'invalid', message: "That's the cover already, as it stands, so nothing changed." });
+        expect(await run(orderForm(shown, 'cover', { photoId: p[2], focal: 'none' }))).toMatchObject({ status: 'unchanged', message: "That's the cover already, as it stands, so nothing changed." });
         for (const [focalX, focalY] of [['101', '50'], ['-1', '50'], ['50', ''], ['fifty', '50'], ['50', '1e2']]) {
             expect(await run(orderForm(shown, 'cover', { photoId: p[2], focal: 'set', focalX, focalY })), `${focalX},${focalY}`).toMatchObject({ status: 'invalid', field: 'focal', message: 'A focal point is two numbers from 0 to 100: how far across the photograph, and how far down. Nothing was written.' });
         }
@@ -217,7 +217,7 @@ describe('The cover and the opening photograph', { timeout: 30_000 }, () => {
         expect(await run(orderForm(shown, 'opening', { photoId: p[2] }))).toMatchObject({ status: 'done', action: 'opening', message: `fixture-0003.jpg is the opening photograph now. ${PUBLIC}` });
         expect((await series(root, HARBOR)).openingPhotoId).toBe(p[2]);
         shown = await series(root, HARBOR);
-        expect(await run(orderForm(shown, 'opening', { photoId: p[2] }))).toMatchObject({ status: 'invalid', message: "That's the opening photograph already, so nothing changed." });
+        expect(await run(orderForm(shown, 'opening', { photoId: p[2] }))).toMatchObject({ status: 'unchanged', message: "That's the opening photograph already, so nothing changed." });
         expect(await run(orderForm(shown, 'opening', { photoId: 'none' }))).toMatchObject({ status: 'done', message: `The series has no opening photograph now, so it opens on its first photograph. ${PUBLIC}` });
         expect((await series(root, HARBOR)).openingPhotoId).toBeUndefined();
     });
@@ -233,7 +233,7 @@ describe('Chapters', { timeout: 30_000 }, () => {
         shown = await series(root, HARBOR);
         expect(await run(orderForm(shown, 'chapter-move', { chapterId: dawn.id, startPhotoId: p[2] }))).toMatchObject({ status: 'done', action: 'chapter-move', message: `The chapter Dawn starts at fixture-0003.jpg now. ${PUBLIC}` });
         shown = await series(root, HARBOR);
-        expect(await run(orderForm(shown, 'chapter-move', { chapterId: dawn.id, startPhotoId: p[2] }))).toMatchObject({ status: 'invalid', message: 'The chapter starts there already, so nothing changed.' });
+        expect(await run(orderForm(shown, 'chapter-move', { chapterId: dawn.id, startPhotoId: p[2] }))).toMatchObject({ status: 'unchanged', message: 'The chapter starts there already, so nothing changed.' });
         expect(await run(orderForm(shown, 'chapter-remove', { chapterId: dawn.id }))).toMatchObject({ status: 'done', action: 'chapter-remove', message: `Removed the chapter Dawn. Its photographs stay where they are. ${PUBLIC}` });
         const after = await series(root, HARBOR);
         expect(after.chapters).toEqual([]);
@@ -366,8 +366,8 @@ describe('Work order and the featured series', { timeout: 30_000 }, () => {
         expect((await site(root)).seriesOrder).toEqual([COAST]);
         const bytes = authored(root);
         expect(await work(workForm(await site(root), 'work-order', { seriesId: COAST, move: 'off' }))).toMatchObject({ status: 'invalid', message: 'Work order needs at least one series, so Coast stays. Nothing was written.' });
-        expect(await work(workForm(await site(root), 'work-order', { seriesId: COAST, move: 'up' }))).toMatchObject({ status: 'invalid', message: 'Coast is first in Work order already, so nothing changed.' });
-        expect(await work(workForm(await site(root), 'work-order', { seriesId: COAST, move: 'on' }))).toMatchObject({ status: 'invalid', message: 'Coast is in Work order already, so nothing changed.' });
+        expect(await work(workForm(await site(root), 'work-order', { seriesId: COAST, move: 'up' }))).toMatchObject({ status: 'unchanged', message: 'Coast is first in Work order already, so nothing changed.' });
+        expect(await work(workForm(await site(root), 'work-order', { seriesId: COAST, move: 'on' }))).toMatchObject({ status: 'unchanged', message: 'Coast is in Work order already, so nothing changed.' });
         expect(authored(root)).toEqual(bytes);
         expect(await work(workForm(await site(root), 'work-order', { seriesId: HARBOR, move: 'on' }))).toMatchObject({ status: 'done', message: `Put Harbor on Work, last. ${PUBLIC}` });
         expect((await site(root)).seriesOrder).toEqual([COAST, HARBOR]);
@@ -454,7 +454,7 @@ describe('Work order and the featured series', { timeout: 30_000 }, () => {
         expect(await work(workForm(await site(root), 'featured', {}))).toMatchObject({ status: 'done', message: `No series is featured now, so Home has nothing to open on, and a publish waits until a published series is featured again. ${PUBLIC}` });
         expect((await site(root)).featuredSeriesIds).toEqual([]);
         const bytes = authored(root);
-        expect(await work(workForm(await site(root), 'featured', {}))).toMatchObject({ status: 'invalid', message: 'Nothing changed.' });
+        expect(await work(workForm(await site(root), 'featured', {}))).toMatchObject({ status: 'unchanged', message: 'Nothing changed.' });
         expect(await work(workForm(await site(root), 'featured', { featured: ['harbor'] }))).toMatchObject({ status: 'invalid', message: 'The form names no series. Refresh the page.' });
         expect(authored(root)).toEqual(bytes);
     });
@@ -513,6 +513,11 @@ describe("The screens' reads", { timeout: 30_000 }, () => {
         if (loaded.state !== 'ready') throw new Error(loaded.state);
         const [first] = catalog.photos;
         expect(loaded.order.photos[0].thumbnailUrl).toBe(`/api/curation/media/${first.id}/${first.assetRevision}/${catalog.profileId}/w400.webp`);
+        // The Series screen's row shows its cover the same way.
+        const screen = await loadSeriesScreen();
+        if (screen.state !== 'ready') throw new Error(screen.state);
+        const cover = catalog.photos.find((photo) => photo.id === loaded.order.cover?.photoId)!;
+        expect(screen.rows[0].coverUrl).toBe(`/api/curation/media/${cover.id}/${cover.assetRevision}/${catalog.profileId}/w400.webp`);
     });
 
     it('read the Work order and the featured series for the Series screen, with the site version', async () => {
@@ -590,7 +595,7 @@ it('never puts a host path, an internal ID, a field key, a CLI flag or a command
     await take(run(orderForm({ ...harbor, version: 9 }, 'move', { photoId: p[1], position: '1' })));
     cleanups.push(setDataDir(path.join(root, 'nowhere')));
     await take(run(orderForm(harbor, 'move', { photoId: p[1], position: '1' })));
-    expect(new Set(answers.map((state) => state.status))).toEqual(new Set(['invalid', 'done', 'stale', 'busy', 'refused', 'failed']));
+    expect(new Set(answers.map((state) => state.status))).toEqual(new Set(['invalid', 'done', 'unchanged', 'stale', 'busy', 'refused', 'failed']));
     const tmp = [root, os.tmpdir(), fs.realpathSync(os.tmpdir())];
     for (const state of answers) {
         if (state.status === 'idle') continue;
