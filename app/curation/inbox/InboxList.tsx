@@ -5,7 +5,7 @@ import EmptyArrival from './EmptyArrival';
 import EventBadge from './EventBadge';
 import ReturnToRow from './ReturnToRow';
 import { ageLabel, ANY_QUERY, bulkChoices, inboxQueryString, listPage, rowLabels, STATUS_FILTERS, TYPE_FILTERS, type InboxQuery } from '@/lib/curation/inbox-list';
-import { fileParts, itemName, summaryText, type InboxItem, type InboxView, type ItemGroup } from '@/lib/curation/inbox-view';
+import { fileParts, itemName, summaryText, titleAdds, type InboxItem, type InboxView, type ItemGroup } from '@/lib/curation/inbox-view';
 
 type ReadyView = Extract<InboxView, { state: 'ready' }>;
 
@@ -41,8 +41,8 @@ function Thumbnail({ url }: { url: string | null }) {
 
 /**
  * A row leads with its file's name, which is what tells one photograph from
- * the next; the type's title is the small line under it, beside the folder
- * and the ID's head and tail.
+ * the next, then its type, and the type's title only where it says more. One
+ * small line holds the folder, the ID's head and tail, and the age.
  */
 /** A row's link, which keeps the list's filters and page, so a wide screen's list stays as it was beside the item. */
 const rowHref = (item: Pick<InboxItem, 'id'>, query: InboxQuery) => `/curation/inbox${inboxQueryString(query, { item: item.id })}#item`;
@@ -73,18 +73,18 @@ function ItemLink({ item, selected, query, readAt, pick }: { item: InboxItem; se
             <a className={styles.item} id={`row-${item.id}`} data-row={item.id} href={rowHref(item, query)} aria-current={selected ? 'true' : undefined}>
                 <Thumbnail url={item.thumbnailUrl} />
                 <span className={styles.itemText}>
-                    <EventBadge type={item.type} settled={item.group === 'settled'} />
                     <strong className={styles.itemName}>{itemName(item)}</strong>
-                    <span className={styles.itemTitle}>{item.title}</span>
+                    <EventBadge type={item.type} settled={item.group === 'settled'} />
+                    {titleAdds(item) ? <span className={styles.itemTitle}>{item.title}</span> : null}
                     <span className={styles.itemMeta}>
                         {folder === null || item.type === 'library-unavailable' ? null : <span className={styles.itemFile}>{folder}/</span>}
                         <small>{item.shortId}</small>
+                        {age ? (
+                            <span className={styles.itemAge}>
+                                <time dateTime={item.observedAt}>{age}</time>
+                            </span>
+                        ) : null}
                     </span>
-                    {age ? (
-                        <span className={styles.itemAge}>
-                            <time dateTime={item.observedAt}>{age}</time>
-                        </span>
-                    ) : null}
                     {item.waiting ? <span className={styles.waitingNote}>Waiting: {item.waiting}</span> : null}
                     {item.placedBy ? <span className={styles.waitingNote}>Already placed</span> : null}
                 </span>
@@ -121,8 +121,9 @@ function Filters({ query }: { query: InboxQuery }) {
                 </select>
             </div>
             <div className={styles.filterActions}>
-                <button type="submit" className={styles.button}>
-                    Apply filters
+                {/* One word on screen, so the three fit one row; its name still says what it applies. */}
+                <button type="submit" className={styles.button} aria-label="Apply filters">
+                    Apply
                 </button>
                 {filtered ? (
                     <a className={styles.linkButton} href="/curation/inbox">

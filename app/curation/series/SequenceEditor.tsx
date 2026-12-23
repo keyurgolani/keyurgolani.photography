@@ -94,19 +94,20 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                                         </span>
                                     ) : null}
                                 </div>
-                                {/* Each name starts with the button's words, then the photograph's place and name, so no two rows share one even when titles repeat (contract rule 2). */}
+                                {/* On a phone the words step aside for the icons (series.module.css .actionWord), so the order shows on one screen.
+                                    Each name starts with the button's words, then the photograph's place and name, so no two rows share one even when titles repeat (contract rule 2). */}
                                 <div className={series.memberActions}>
                                     <button type="button" className={styles.button} data-control="up" aria-label={`Move up: ${place}`} onClick={() => move(photo.id, index, 'up')} {...offWhile(pending || index === 0)}>
                                         <ArrowUp size={16} aria-hidden="true" />
-                                        Move up
+                                        <span className={series.actionWord}>Move up</span>
                                     </button>
                                     <button type="button" className={styles.button} data-control="down" aria-label={`Move down: ${place}`} onClick={() => move(photo.id, index, 'down')} {...offWhile(pending || index === count - 1)}>
                                         <ArrowDown size={16} aria-hidden="true" />
-                                        Move down
+                                        <span className={series.actionWord}>Move down</span>
                                     </button>
-                                    <button type="button" className={styles.button} aria-label={`Remove: ${place}`} onClick={() => send('remove', { photoId: photo.id })} {...offWhile(pending)}>
+                                    <button type="button" className={`${styles.button} ${series.takeOut}`} aria-label={`Remove: ${place}`} onClick={() => send('remove', { photoId: photo.id })} {...offWhile(pending)}>
                                         <X size={16} aria-hidden="true" />
-                                        Remove
+                                        <span className={series.actionWord}>Remove</span>
                                     </button>
                                 </div>
                             </li>

@@ -57,9 +57,11 @@ describe('the public routes', () => {
             'app/api/curation/logout/route.ts',
             'app/api/curation/media/[photoId]/[assetRevision]/[profileId]/[variant]/route.ts',
             'app/curation/CuratorHeader.tsx',
+            'app/curation/SignOut.tsx',
             'app/curation/inbox/ArrivalStrip.tsx',
             // #14 (v2.0.0 A8): the bulk form, the error summary, and the poll with its offline state.
             'app/curation/inbox/BulkActions.tsx',
+            'app/curation/inbox/DraftNote.tsx',
             'app/curation/inbox/EmptyArrival.tsx',
             'app/curation/inbox/ErrorSummary.tsx',
             'app/curation/inbox/EventBadge.tsx',

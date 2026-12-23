@@ -52,6 +52,21 @@ describe('SameOriginPostForm', () => {
     await vi.waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'));
   });
 
+  it('runs onDone only when the post went through', async () => {
+    const onDone = vi.fn();
+    const { container } = render(<SameOriginPostForm action="/api/curation/logout" submitLabel="Sign out" onDone={onDone} />);
+    const button = screen.getByRole('button', { name: 'Sign out' });
+    await vi.waitFor(() => expect(button).toBeEnabled());
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ redirected: false }));
+    fireEvent.submit(container.querySelector('form')!);
+    await screen.findByRole('alert');
+    expect(onDone).not.toHaveBeenCalled();
+    // The same page's fragment, so jsdom follows the answer without loading anything.
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ redirected: true, url: `${window.location.href}#signed-out` }));
+    fireEvent.submit(container.querySelector('form')!);
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  });
+
   it("puts the line that says a post didn't go through under the fields, ahead of the button, when asked", async () => {
     const { alert, button, refusal } = await failOnce(true);
     // After the server's refusal and the field, before the button: one home for every refusal.

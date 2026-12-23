@@ -28,6 +28,7 @@ beforeEach(() => {
     sent.forms = [];
     sent.answer = null;
     sent.hold = null;
+    window.sessionStorage.clear();
 });
 
 function row(overrides: Partial<SeriesRow> = {}): SeriesRow {

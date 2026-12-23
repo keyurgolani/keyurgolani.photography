@@ -255,6 +255,73 @@ textarea.statement {
   }
 }
 
+/* The chosen photograph, whole and never cropped, so a focal point is a share of the picture itself: the box is the
+   picture's own size. */
+.chosenPhoto {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: min(20rem, 100%);
+  margin-top: 0.75rem;
+}
+
+.chosenPhoto img {
+  display: block;
+  max-width: 100%;
+  max-height: 20rem;
+  border-radius: var(--gah-radius);
+  background: var(--gah-ground);
+}
+
+.chosenPhoto[data-focal] {
+  cursor: crosshair;
+}
+
+/* White inside, dark outside, in every theme: it sits on a photograph, not on the page. */
+.focalMark {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 0 0 1px #000;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+/* A photograph's own buttons in the sequence. Remove acts at once, so it stands apart from the moves. Under 22rem the
+   three wrap, and Remove starts a row of its own. */
+@media (min-width: 22rem) {
+  .member .takeOut {
+    margin-inline-start: 0.75rem;
+  }
+}
+
+/* On a phone they're icons beside the name, 44 px each, so a series' order fits a screen. Each keeps its name
+   (aria-label). A window narrower than this leaves the name too little room, so there they stay under it. */
+@media (min-width: 22rem) and (max-width: 639px) {
+  .member {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+  }
+
+  .member .memberActions {
+    grid-column: auto;
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+  }
+
+  .member .memberActions button {
+    width: 44px;
+    padding: 0;
+  }
+
+  .actionWord {
+    display: none;
+  }
+}
+
 .focal {
   margin-top: 1rem;
   padding-bottom: 0.625rem;

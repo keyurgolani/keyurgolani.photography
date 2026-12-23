@@ -1,22 +1,131 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderSeries } from './actions';
 import { errorFor, offWhile, useOrder } from './useOrder';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
-import { placeLabel, type SeriesOrderView } from '@/lib/curation/series-view';
+import { placeLabel, type SequencePhoto, type SeriesOrderView } from '@/lib/curation/series-view';
 
 /** A focal point as the page shows it: a percentage, to a tenth, from the record's 0 to 1. */
 const percentOf = (value: number) => String(Math.round(value * 1000) / 10);
 
+type Cover = SeriesOrderView['cover'];
+
+/** A press on the photograph as percentages of it, to a tenth, as the fields take them. */
+function pointOf(event: MouseEvent<HTMLElement>): { x: string; y: string } {
+    const box = event.currentTarget.getBoundingClientRect();
+    const share = (at: number, size: number) => percentOf(size > 0 ? Math.min(1, Math.max(0, at / size)) : 0.5);
+    return { x: share(event.clientX - box.left, box.width), y: share(event.clientY - box.top, box.height) };
+}
+
+/** A typed percentage as the mark's place, or null while it isn't one. */
+const placeOf = (typed: string) => (typed.trim() !== '' && Number(typed) >= 0 && Number(typed) <= 100 ? `${Number(typed)}%` : null);
+
+/**
+ * The chosen photograph, whole, so what a crop would leave out shows: the
+ * w400 WebP the sequence's rows use, never the original. Hidden from a
+ * screen reader, whose list and number fields say the same.
+ */
+function ChosenPhoto({ photo, point, onPoint }: { photo: SequencePhoto | undefined; point?: { x: string; y: string } | null; onPoint?: (point: { x: string; y: string }) => void }) {
+    if (!photo?.thumbnailUrl) return null;
+    const left = point ? placeOf(point.x) : null;
+    const top = point ? placeOf(point.y) : null;
+    return (
+        <span className={series.chosenPhoto} data-focal={onPoint ? 'true' : undefined} aria-hidden="true" onClick={onPoint ? (event) => onPoint(pointOf(event)) : undefined}>
+            <img src={photo.thumbnailUrl} alt="" decoding="async" />
+            {left !== null && top !== null ? <span className={series.focalMark} style={{ left, top }} /> : null}
+        </span>
+    );
+}
+
+interface CoverFieldsProps {
+    photos: SequencePhoto[];
+    cover: Cover;
+    options: ReactNode;
+    coverRef: RefObject<HTMLSelectElement | null>;
+    focalRef: RefObject<HTMLInputElement | null>;
+    coverError: string | null;
+    focalError: string | null;
+}
+
+/** The cover's list, its photograph, and its focal point. A press on the photograph, or a typed number, chooses "At the point below". */
+function CoverFields({ photos, cover, options, coverRef, focalRef, coverError, focalError }: CoverFieldsProps) {
+    const focal = cover?.focalPoint ?? null;
+    const [photoId, setPhotoId] = useState(cover?.photoId ?? '');
+    const [set, setSet] = useState(focal !== null);
+    const [point, setPoint] = useState({ x: percentOf(focal?.x ?? 0.5), y: percentOf(focal?.y ?? 0.5) });
+    const place = (next: { x: string; y: string }) => {
+        setPoint(next);
+        setSet(true);
+    };
+    return (
+        <>
+            <label className={styles.label}>
+                Cover photograph
+                <select ref={coverRef} className={styles.control} name="photoId" value={photoId} onChange={(event) => setPhotoId(event.target.value)} aria-invalid={coverError ? true : undefined} aria-describedby={coverError ? 'cover-error' : undefined}>
+                    {cover === null ? <option value="">Choose the cover</option> : null}
+                    {options}
+                </select>
+            </label>
+            {coverError ? (
+                <p className={styles.fieldError} id="cover-error" data-state="invalid">
+                    {coverError}
+                </p>
+            ) : null}
+            {cover === null ? <p className={styles.hint}>The series has no cover. A published series needs one before a publish.</p> : null}
+            <ChosenPhoto photo={photos.find((photo) => photo.id === photoId)} point={set ? point : null} onPoint={place} />
+            <fieldset className={`${styles.sequence} ${series.focal}`} aria-labelledby="focal-legend" aria-describedby="focal-hint">
+                <legend id="focal-legend">Focal point</legend>
+                <label className={styles.slot}>
+                    <input type="radio" name="focal" value="none" checked={!set} onChange={() => setSet(false)} />
+                    None: crop around the middle
+                </label>
+                <label className={styles.slot}>
+                    <input type="radio" name="focal" value="set" checked={set} onChange={() => setSet(true)} />
+                    At the point below
+                </label>
+                <div className={series.focalPoint}>
+                    <label className={styles.label}>
+                        Across, %
+                        <input ref={focalRef} className={styles.control} type="number" name="focalX" min={0} max={100} step={0.1} inputMode="decimal" value={point.x} onChange={(event) => place({ ...point, x: event.target.value })} aria-invalid={focalError ? true : undefined} aria-describedby={focalError ? 'focal-error' : undefined} />
+                    </label>
+                    <label className={styles.label}>
+                        Down, %
+                        <input className={styles.control} type="number" name="focalY" min={0} max={100} step={0.1} inputMode="decimal" value={point.y} onChange={(event) => place({ ...point, y: event.target.value })} aria-invalid={focalError ? true : undefined} aria-describedby={focalError ? 'focal-error' : undefined} />
+                    </label>
+                </div>
+            </fieldset>
+        </>
+    );
+}
+
+/** The opening photograph's list and its photograph. */
+function OpeningField({ photos, openingPhotoId, options }: { photos: SequencePhoto[]; openingPhotoId: string | null; options: ReactNode }) {
+    const [photoId, setPhotoId] = useState(openingPhotoId ?? 'none');
+    return (
+        <>
+            <label className={styles.label}>
+                Opening photograph
+                <select className={styles.control} name="photoId" value={photoId} onChange={(event) => setPhotoId(event.target.value)} aria-describedby="opening-hint">
+                    <option value="none">None: open on the first photograph</option>
+                    {options}
+                </select>
+            </label>
+            {/* None opens on the first, so that's the one shown. */}
+            <ChosenPhoto photo={photoId === 'none' ? photos[0] : photos.find((photo) => photo.id === photoId)} />
+        </>
+    );
+}
+
 /**
  * A series' cover, with its focal point, and its opening photograph
  * (#150's 2b), each one of its photographs, chosen from a list and set with
- * a button. The focal point is two numbers, across and down, so nothing
- * here needs a pointer. Each form opens on what the series holds, and is
+ * a button. The chosen photograph shows whole under its list, and a press on
+ * the cover's sets the focal point there. The focal point is two numbers too,
+ * across and down, so nothing here needs a pointer. Each form opens on what the series holds, and is
  * keyed by it, so the page's refresh after a change opens it on what was
  * stored.
  */
@@ -52,40 +161,7 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                     {/* noValidate: the server words a refusal, by the field, rather than the browser. */}
                     <form key={`cover:${cover?.photoId ?? ''}:${focal ? `${focal.x},${focal.y}` : ''}`} className={series.subform} method="post" noValidate onSubmit={submit('cover')} aria-labelledby="cover-form-heading" {...submitGate(ready)}>
                         <h3 id="cover-form-heading">Cover</h3>
-                        <label className={styles.label}>
-                            Cover photograph
-                            <select ref={coverRef} className={styles.control} name="photoId" defaultValue={cover?.photoId ?? ''} aria-invalid={coverError ? true : undefined} aria-describedby={coverError ? 'cover-error' : undefined}>
-                                {cover === null ? <option value="">Choose the cover</option> : null}
-                                {options}
-                            </select>
-                        </label>
-                        {coverError ? (
-                            <p className={styles.fieldError} id="cover-error" data-state="invalid">
-                                {coverError}
-                            </p>
-                        ) : null}
-                        {cover === null ? <p className={styles.hint}>The series has no cover. A published series needs one before a publish.</p> : null}
-                        <fieldset className={`${styles.sequence} ${series.focal}`} aria-labelledby="focal-legend" aria-describedby="focal-hint">
-                            <legend id="focal-legend">Focal point</legend>
-                            <label className={styles.slot}>
-                                <input type="radio" name="focal" value="none" defaultChecked={focal === null} />
-                                None: crop around the middle
-                            </label>
-                            <label className={styles.slot}>
-                                <input type="radio" name="focal" value="set" defaultChecked={focal !== null} />
-                                At the point below
-                            </label>
-                            <div className={series.focalPoint}>
-                                <label className={styles.label}>
-                                    Across, %
-                                    <input ref={focalRef} className={styles.control} type="number" name="focalX" min={0} max={100} step={0.1} inputMode="decimal" defaultValue={percentOf(focal?.x ?? 0.5)} aria-invalid={focalError ? true : undefined} aria-describedby={focalError ? 'focal-error' : undefined} />
-                                </label>
-                                <label className={styles.label}>
-                                    Down, %
-                                    <input className={styles.control} type="number" name="focalY" min={0} max={100} step={0.1} inputMode="decimal" defaultValue={percentOf(focal?.y ?? 0.5)} aria-invalid={focalError ? true : undefined} aria-describedby={focalError ? 'focal-error' : undefined} />
-                                </label>
-                            </div>
-                        </fieldset>
+                        <CoverFields photos={photos} cover={cover} options={options} coverRef={coverRef} focalRef={focalRef} coverError={coverError} focalError={focalError} />
                         {focalError ? (
                             <p className={styles.fieldError} id="focal-error" data-state="invalid">
                                 {focalError}
@@ -102,13 +178,7 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                     </form>
                     <form key={`opening:${order.openingPhotoId ?? ''}`} className={series.subform} method="post" onSubmit={submit('opening')} aria-labelledby="opening-form-heading" {...submitGate(ready)}>
                         <h3 id="opening-form-heading">Opening photograph</h3>
-                        <label className={styles.label}>
-                            Opening photograph
-                            <select className={styles.control} name="photoId" defaultValue={order.openingPhotoId ?? 'none'} aria-describedby="opening-hint">
-                                <option value="none">None: open on the first photograph</option>
-                                {options}
-                            </select>
-                        </label>
+                        <OpeningField photos={photos} openingPhotoId={order.openingPhotoId} options={options} />
                         <p className={styles.hint} id="opening-hint">
                             The photograph Home opens on while this series is featured.
                         </p>

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import SameOriginPostForm from '@/components/site/SameOriginPostForm';
 import StatusPage from '@/components/site/StatusPage';
 import { requireCurator } from '@/lib/curation/auth';
+import SignOut from './SignOut';
 
 /**
  * Where the login sends a signed-in curator: a way into the Inbox, and Sign
@@ -21,7 +21,7 @@ export default async function CurationPage() {
       actions={
         <>
           <Link href="/curation/inbox">Open the inbox</Link>
-          <SameOriginPostForm action="/api/curation/logout" submitLabel="Sign out" />
+          <SignOut />
         </>
       }
     >

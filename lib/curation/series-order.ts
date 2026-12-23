@@ -2,19 +2,17 @@ import { checkChapterTitle, isFocalPoint, placementAt } from '../catalog/edit-fi
 import { codePointName } from '../catalog/plain-text';
 import { REVISION_ID_RE, SERIES_ID_RE } from '../catalog/schema';
 import { applySequenceOp, type Actor, type Consequence, type OrderError, type SequenceOp, type SeriesOp } from '../catalog/sequence';
-import type { AuthoredPhoto, AuthoredSeries, AuthoredSite } from '../catalog/types';
+import type { AuthoredSeries, AuthoredSite } from '../catalog/types';
 import { readActivePointer, readAuthoredRecord, readAuthoredSeries, readWorkingLayer, RecordUnusableError } from '../catalog/working-layer';
 import { AUTHORED_LEASE_MS, AUTHORED_LOCK, AUTHORED_WAIT_MS, AuthoredWriteError } from '../catalog/working-layer-writer';
 import { PHOTO_ID_RE } from '../identity/ids';
-import { currentProfileId } from '../identity/profile';
 import { readRegistry } from '../identity/registry';
 import type { Registry } from '../identity/types';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
 import { LockLostError, LockTimeoutError, withLock, type LockContext } from '../storage/lock';
 import { scrub } from './commands';
-import { curatorThumbnailUrl } from './inbox';
+import { photoName, photoThumbnail } from './inbox';
 import { WEB_ACTOR } from './inbox-form';
-import { fileParts } from './inbox-view';
 import {
     BUSY_ANSWER,
     NOTHING_PUBLIC,
@@ -219,14 +217,6 @@ function toOp(request: Request, record: AuthoredSeries): SeriesOp {
     }
 }
 
-/** A photograph's name on the page: its title, or its file's name. Never its ID. */
-function nameOf(photo: Pick<AuthoredPhoto, 'title'> | null | undefined, registry: Registry | null, photoId: string): string {
-    const title = photo?.title?.trim();
-    if (title) return title;
-    const source = registry?.photos[photoId]?.source.path;
-    return source ? fileParts(source).name : 'A photograph';
-}
-
 /** Names photographs for an answer, reading each one's record once. A record that can't be read is named by its file. */
 function photoNamer(root: string, registry: Registry | null): (photoId: string | undefined) => Promise<string> {
     const names = new Map<string, Promise<string>>();
@@ -234,7 +224,7 @@ function photoNamer(root: string, registry: Registry | null): (photoId: string |
         if (photoId === undefined) return Promise.resolve('A photograph');
         let name = names.get(photoId);
         if (!name) {
-            name = readAuthoredRecord(root, 'photo', photoId).then((photo) => nameOf(photo, registry, photoId), () => nameOf(null, registry, photoId));
+            name = readAuthoredRecord(root, 'photo', photoId).then((photo) => photoName(photo, registry, photoId), () => photoName(null, registry, photoId));
             names.set(photoId, name);
         }
         return name;
@@ -603,16 +593,6 @@ export async function runOrderAction(scope: 'series' | 'work', form: unknown, op
     }
 }
 
-/** The w400 thumbnail of the set a photograph pins, from the curator-only route, or null while none is ready. */
-function thumbnailOf(registry: Registry | null, photoId: string, assetRevision: string | undefined): string | null {
-    const known = registry?.photos[photoId];
-    const revision = assetRevision ?? known?.source.observedRevision;
-    if (!known || revision === undefined) return null;
-    const profiles = known.revisions[revision]?.profiles ?? {};
-    const profileId = profiles[currentProfileId()]?.state === 'ready' ? currentProfileId() : Object.entries(profiles).find(([, entry]) => entry.state === 'ready')?.[0];
-    return profileId === undefined ? null : curatorThumbnailUrl(photoId, revision, profileId);
-}
-
 /**
  * A series' order for its page: its photographs in sequence, its cover, opening photograph and chapters, and the
  * photographs it can take. Two photographs the page would name alike are named by their library paths instead.
@@ -625,7 +605,7 @@ export async function seriesOrderView(root: string, record: AuthoredSeries): Pro
     const photos = new Map(layer.photos.map((photo) => [photo.id, photo]));
     const holders = new Map<string, AuthoredSeries[]>();
     for (const entry of layer.series) for (const photoId of entry.photoIds) holders.set(photoId, [...(holders.get(photoId) ?? []), entry]);
-    const shown = (photoId: string): SequencePhoto => ({ id: photoId, name: nameOf(photos.get(photoId), registry, photoId), thumbnailUrl: thumbnailOf(registry, photoId, photos.get(photoId)?.assetRevision) });
+    const shown = (photoId: string): SequencePhoto => ({ id: photoId, name: photoName(photos.get(photoId), registry, photoId), thumbnailUrl: photoThumbnail(registry, photoId, photos.get(photoId)?.assetRevision) });
     const members = record.photoIds.map(shown);
     const published = record.visibility === 'published';
     const addable: AddablePhoto[] = layer.photos

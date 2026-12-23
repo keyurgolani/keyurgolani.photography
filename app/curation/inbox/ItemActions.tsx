@@ -6,7 +6,9 @@ import styles from '../curator.module.css';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
 import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, releaseItem, reopenItem, restoreItem, retryItem } from './actions';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
-import { itemUrl, moveOn } from './journey';
+import DraftNote from './DraftNote';
+import { carryDraft, forgetDraft, itemBasis, itemUrl, moveOn, rememberDraft, rememberedDraft } from './journey';
+import Thumbnail from '../series/Thumbnail';
 import {
     ARCHIVE_TAKEDOWN,
     archiveQuestion,
@@ -506,7 +508,7 @@ function ReleaseForm({ detail, activeRevisionId, state, pending, ready, slot, su
 }
 
 /** The suggestion a new photograph comes with, as fields the curator can change before approving. */
-function SuggestionFields({ detail, series, seriesProblem, answer }: Pick<ItemActionsProps, 'detail' | 'series' | 'seriesProblem'> & { answer: InboxActionState }) {
+function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pick<ItemActionsProps, 'detail' | 'series' | 'seriesProblem'> & { answer: InboxActionState; saving: boolean }) {
     const start = formStart(detail, series.map((option) => option.id));
     const initialSeries = start.series;
     const known = (id: string) => series.some((option) => option.id === id);
@@ -522,6 +524,35 @@ function SuggestionFields({ detail, series, seriesProblem, answer }: Pick<ItemAc
     const saved = defaultDescription(detail);
     const [description, setDescription] = useState(saved?.kind === 'described' ? saved.text : '');
     const [decorative, setDecorative] = useState(saved?.kind === 'decorative');
+    // What the form holds that nothing has saved yet, kept in this tab (journey.ts), since every row is a page of its own.
+    const savedText = saved?.kind === 'described' ? saved.text : '';
+    const unsaved = seriesTouched || placement !== null || description !== savedText || decorative !== (saved?.kind === 'decorative');
+    const basis = itemBasis(detail.version, saved);
+    const [kept, setKept] = useState(true);
+    const restored = useRef(false);
+    useEffect(() => {
+        if (restored.current) {
+            if (unsaved) setKept(rememberDraft(detail.id, basis, { description, decorative: decorative ? 'on' : 'off', ...(seriesTouched ? { series: seriesValue } : {}), ...(placement === null ? {} : { placement }) }));
+            else forgetDraft(detail.id);
+            return;
+        }
+        // The first run, once the page is hydrated: the server can't know the draft, so the form opens on what's stored.
+        restored.current = true;
+        const draft = rememberedDraft(detail.id, basis);
+        if (draft === null) return;
+        setDescription(draft.description ?? savedText);
+        setDecorative(draft.decorative === 'on');
+        // A series or a position the page no longer offers is left out, and a position never moves to another series.
+        const seriesKept = draft.series !== undefined && (draft.series === 'unassigned' || known(draft.series)) ? draft.series : null;
+        if (seriesKept !== null) {
+            setSeriesValue(seriesKept);
+            setSeriesTouched(true);
+        } else if (draft.series !== undefined) return;
+        const into = series.find((option) => option.id === (seriesKept ?? seriesValue));
+        if (draft.placement !== undefined && into && (draft.placement === 'start' || draft.placement === 'end' || into.members.some((member) => `after:${member.photoId}` === draft.placement))) setPlacement(draft.placement);
+        // Only what the form holds writes the draft.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [description, decorative, seriesValue, seriesTouched, placement]);
 
     const suggested = detail.suggestions.series;
     const suggestedPlacement = detail.suggestions.placement;
@@ -563,6 +594,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer }: Pick<ItemAc
     }, [description]);
     // A position chosen for one series means nothing in another, so a new series starts from its own default.
     const pickSeries = (value: string) => {
+        if (saving) return;
         setSeriesValue(value);
         setSeriesTouched(true);
         setPlacement(null);
@@ -622,6 +654,8 @@ function SuggestionFields({ detail, series, seriesProblem, answer }: Pick<ItemAc
                     onKeyDown={(event) => {
                         if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
                     }}
+                    // What's changed while an answer is out would be in neither the draft nor the page that follows it.
+                    readOnly={saving}
                     onChange={(event) => setDescription(event.target.value.replace(/[^\S\r\n]*(?:\r\n|[\r\n])+\s*/g, ' '))}
                     aria-invalid={descriptionError ? true : undefined}
                     aria-describedby={descriptionError ? 'description-error description-hint' : 'description-hint'}
@@ -638,7 +672,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer }: Pick<ItemAc
                 {descriptionHint(detail)}
             </p>
             <label className={styles.check}>
-                <input type="checkbox" checked={decorative} onChange={(event) => setDecorative(event.target.checked)} onKeyDown={keepEnterOffChoices} />
+                <input type="checkbox" checked={decorative} onChange={(event) => saving || setDecorative(event.target.checked)} onKeyDown={keepEnterOffChoices} />
                 Decorative: it needs no description
             </label>
             {/* The box's state, sent every time, so unchecked means not decorative. */}
@@ -651,6 +685,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer }: Pick<ItemAc
                     value={editor ? 'editor' : placementShown}
                     disabled={!chosen}
                     onChange={(event) => {
+                        if (saving) return;
                         if (event.target.value === 'editor') {
                             setEditor(true);
                             return;
@@ -673,20 +708,23 @@ function SuggestionFields({ detail, series, seriesProblem, answer }: Pick<ItemAc
             </label>
             {chosen && suggestedPlacement && suggested?.value === chosen.id ? (
                 <p className={styles.hint}>
-                    Suggested {placementLabel(suggestedPlacement.value, chosen.members).toLowerCase()}, {suggestedPlacement.confidence} confidence, by {suggestedPlacement.producedBy}.
+                    Suggested {placementLabel(suggestedPlacement.value, chosen.members).replace(/^A/, 'a')}, {suggestedPlacement.confidence} confidence, by {suggestedPlacement.producedBy}.
                 </p>
             ) : null}
             {chosen && editor ? (
                 <fieldset className={styles.sequence}>
                     <legend>Place it in {chosen.label}</legend>
                     <label className={styles.slot}>
-                        <input type="radio" name="sequenceSlot" value="start" checked={placementShown === 'start'} onChange={() => setPlacement('start')} onKeyDown={keepEnterOffChoices} />
+                        <input type="radio" name="sequenceSlot" value="start" checked={placementShown === 'start'} onChange={() => saving || setPlacement('start')} onKeyDown={keepEnterOffChoices} />
                         At the start
                     </label>
                     {members.map((member, index) => (
                         <div key={member.photoId}>
                             <div className={styles.member}>
-                                {String(chosen.members.findIndex((entry) => entry.photoId === member.photoId) + 1).padStart(2, '0')} {member.shortId}
+                                <Thumbnail url={member.thumbnailUrl ?? null} />
+                                <span>
+                                    {String(chosen.members.findIndex((entry) => entry.photoId === member.photoId) + 1).padStart(2, '0')} {member.name ?? member.shortId}
+                                </span>
                             </div>
                             <label className={styles.slot}>
                                 <input
@@ -694,7 +732,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer }: Pick<ItemAc
                                     name="sequenceSlot"
                                     value={`after:${member.photoId}`}
                                     checked={placementShown === `after:${member.photoId}` || (index === members.length - 1 && placementShown === 'end')}
-                                    onChange={() => setPlacement(index === members.length - 1 ? 'end' : `after:${member.photoId}`)}
+                                    onChange={() => saving || setPlacement(index === members.length - 1 ? 'end' : `after:${member.photoId}`)}
                                     onKeyDown={keepEnterOffChoices}
                                 />
                                 {index === members.length - 1 ? 'At the end' : `After photograph ${String(chosen.members.findIndex((entry) => entry.photoId === member.photoId) + 1).padStart(2, '0')}`}
@@ -703,6 +741,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer }: Pick<ItemAc
                     ))}
                 </fieldset>
             ) : null}
+            {unsaved ? <DraftNote kept={kept} /> : null}
         </section>
     );
 }
@@ -756,10 +795,16 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         const panel = document.getElementById('item-details');
         if (panel) panel.scrollTop = pin.panelTop;
     }, [state, detail]);
+    // Saved, approved or dismissed: what was typed is in the draft, or done with.
+    useEffect(() => {
+        if (state.status === 'done' && state.eventId === detail.id && (state.action === 'edit' || state.action === 'approve' || state.action === 'dismiss')) forgetDraft(detail.id);
+    }, [state, detail.id]);
     // After an approval or Decide later, open the next item that needs a decision (owner, 2026-10-25). Reopen and the rest stay on the item.
     useEffect(() => {
         if (state.status !== 'done' || (state.action !== 'approve' && state.action !== 'defer') || state.eventId !== detail.id) return;
         if (sentVersion.current === null || detail.version === sentVersion.current) return;
+        // Decide later saves nothing that was typed, so it stays kept, for when the item is opened again.
+        if (state.action === 'defer') carryDraft(detail.id, sentVersion.current, detail.version);
         sentVersion.current = null;
         const fromName = fileParts(detail.sourcePath).name;
         moveOn({ to: nextItemId(seen, detail.id, open), from: detail.id, fromName, message: arrivalMessage(state.action, fromName, state.message) });
@@ -803,10 +848,10 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
             <form method="post" onSubmit={submit} aria-label="Review" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 {/* The form version the page showed, so a form left open across a refresh never reads as another item's. */}
-                {fields ? <SuggestionFields key={detail.version} detail={detail} series={series} seriesProblem={seriesProblem} answer={state} /> : null}
+                {fields ? <SuggestionFields key={detail.version} detail={detail} series={series} seriesProblem={seriesProblem} answer={state} saving={pending} /> : null}
                 {note}
                 {anyButton ? (
-                    <div className={styles.actions}>
+                    <div className={`${styles.actions} ${styles.reviewActions}`}>
                         {/* An action the inbox can't take yet stays visible with its reason, before the live ones and quieter than them. */}
                         {unavailable ? (
                             <button type="button" className={`${styles.button} ${styles.unavailable}`} disabled aria-describedby={confirmReason !== null ? 'confirm-unavailable' : 'primary-unavailable'}>

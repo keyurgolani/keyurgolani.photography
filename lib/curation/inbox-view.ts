@@ -45,6 +45,14 @@ export function itemTitle(type: CurationEventType, waiting: boolean): string {
     }
 }
 
+/** The types whose own title only says their badge again ("Processing failure", "Processing failed"). */
+const TITLE_REPEATS: ReadonlySet<CurationEventType> = new Set(['new', 'missing', 'processing-failure', 'library-unavailable']);
+
+/** Whether a row's title says more than its badge: what a replacement waits for, or how an item was settled. */
+export function titleAdds(item: Pick<InboxItem, 'type' | 'title'>): boolean {
+    return !(TITLE_REPEATS.has(item.type) && item.title === itemTitle(item.type, false));
+}
+
 /**
  * #17: a settled missing item's title, so the list's settled group never reads "Source file missing" for a source
  * that's back or a photograph that's archived. Null for every other item, which keeps its type's title.
@@ -244,7 +252,15 @@ export interface SeriesOption {
     label: string;
     visibility: 'draft' | 'published' | 'hidden';
     /** In authored order. */
-    members: { photoId: string; shortId: string }[];
+    members: SeriesMember[];
+}
+
+export interface SeriesMember {
+    photoId: string;
+    shortId: string;
+    /** Its title or its file's name, and its w400 thumbnail or null, both only where the open item offers a position. */
+    name?: string;
+    thumbnailUrl?: string | null;
 }
 
 export interface InboxDetail extends InboxItem {
@@ -674,12 +690,14 @@ export function defaultPlacement(detail: Pick<InboxDetail, 'edits' | 'suggestion
 }
 
 /** A position in words, for a select or a message. */
-export function placementLabel(placement: Placement, members: readonly { photoId: string; shortId: string }[]): string {
+export function placementLabel(placement: Placement, members: readonly Pick<SeriesMember, 'photoId' | 'shortId' | 'name'>[]): string {
     if (placement === 'start') return 'At the start';
     if (placement === 'end') return 'At the end';
     const index = members.findIndex((member) => member.photoId === placement.after);
     if (index < 0) return `After ${placement.after.slice(0, 11)}`;
-    return `After photograph ${String(index + 1).padStart(2, '0')} (${members[index].shortId})`;
+    const place = String(index + 1).padStart(2, '0');
+    const { name, shortId } = members[index];
+    return name ? `After ${place}, ${name}` : `After photograph ${place} (${shortId})`;
 }
 
 /** `ph_7f3a…91c2`: an ID's prefix, then the first and last four characters, as the mockup shows IDs and revisions. */

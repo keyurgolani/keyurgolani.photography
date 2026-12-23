@@ -31,7 +31,7 @@ export default async function SeriesPage() {
     }
     return (
         <div className={styles.page}>
-            <CuratorHeader active="series" publishHref="/curation/publish" />
+            <CuratorHeader active="series" />
             {screen === 'failed' || screen.state === 'not-ready' ? (
                 <main className={styles.state}>
                     <h1>The series can&apos;t be read right now</h1>
