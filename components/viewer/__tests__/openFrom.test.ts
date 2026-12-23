@@ -104,6 +104,17 @@ describe('the modal closes back into its place', () => {
         expect(layer.isConnected).toBe(false);
     });
 
+    it('goes in its mat, which ends as the one its place has', () => {
+        const dialog = modal(imageAt(new DOMRect(200, 100, 600, 400)));
+        dialog.querySelector('figure')!.style.boxShadow = '0px 0px 0px 14px white';
+        const anchor = link(new DOMRect(20, 300, 300, 200));
+        anchor.querySelector('img')!.style.boxShadow = '0px 0px 0px 5px white';
+        returnTo(dialog, anchor);
+        const flight = callOn(document.body.querySelector('body > [aria-hidden="true"] img'))!;
+        expect(flight.keyframes[0].boxShadow).toContain('7.000px');
+        expect(flight.keyframes[1].boxShadow).toContain('5px');
+    });
+
     it('waits over a place whose own file is still loading, then goes', () => {
         const anchor = document.createElement('a');
         const slow = imageAt(new DOMRect(20, 300, 300, 200), false);

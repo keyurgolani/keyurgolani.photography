@@ -90,6 +90,18 @@ export function openFrom(dialog: HTMLDialogElement, link: Element | null): void 
     for (const type of ENDS) dialog.addEventListener(type, end, true);
 }
 
+/** The mat and frame the theme puts round an element. */
+const surroundOf = (element: Element | null) => (element === null ? '' : getComputedStyle(element).boxShadow) || 'none';
+
+/** A surround drawn `by` times as thick, for a print that is laid out small and scaled up by as much. */
+const thinned = (surround: string, by: number) => surround.replace(/-?[\d.]+px/g, (length) => `${(parseFloat(length) * by).toFixed(3)}px`);
+
+/** The mat a photograph has in its place: its slot's when it fills the slot, else its own edge, as an upright print in a wide slot has. */
+function matOf(image: HTMLImageElement, box: Box): string {
+    const slot = image.closest('[data-photo]');
+    return surroundOf(slot !== null && Math.abs(slot.getBoundingClientRect().width - box.width) < 2 ? slot : image);
+}
+
 /** How long the copy stays over a place whose own file is still loading. */
 const HOLD_MS = 1500;
 
@@ -131,7 +143,9 @@ export function returnToPage(viewer: HTMLElement, photoId: string): void {
 
 type Edges = [top: number, right: number, bottom: number, left: number];
 
-const inset = (edges: Edges) => `inset(${edges.map((edge) => `${edge}px`).join(' ')})`;
+/** Room for the mat, which is drawn outside the photograph, on a side that isn't cut. */
+const MAT_ROOM = 64;
+const inset = (edges: Edges) => `inset(${edges.map((edge) => `${edge < 1 ? -MAT_ROOM : edge}px`).join(' ')})`;
 
 /** How much of `from` the Viewer hides on each side: a zoomed photograph past its stage, one part way through a move, or one read past, under the header. */
 function hiddenEdges(dialog: HTMLElement, from: Box): Edges | null {
@@ -157,7 +171,8 @@ function openUp(copy: HTMLElement, flight: Animation, cut: Edges): void {
 /**
  * The modal is about to leave the page: a copy of the photograph on it goes to its place on the series page while the
  * ground fades. It starts as the visitor sees it, cut where the Viewer cuts it, whenever they close, and goes with the
- * page if they scroll on meanwhile. One with no place on screen there fades where it is.
+ * page if they scroll on meanwhile, in the mat it hangs in here, which thins to the one it has there. One with no place
+ * on screen there fades where it is.
  */
 export function returnTo(dialog: HTMLDialogElement, link: Element | null): void {
     // Measured in the next frame: the page may have just scrolled to the photograph, and its entrance follows the scroll.
@@ -192,9 +207,11 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
     const stand = (at: Box) => {
         copy.style.cssText = `position:absolute;max-width:none;transform-origin:0 0;left:${at.left}px;top:${at.top}px;width:${at.width}px;height:${at.height}px`;
     };
+    const mat = surroundOf(shown.closest(PRINT));
     stand(from);
     const cut = hiddenEdges(viewer, from);
     if (cut !== null) copy.style.clipPath = inset(cut);
+    copy.style.boxShadow = mat;
     layer.append(copy);
     when((link) => {
         const fading = ground.animate([{ opacity: 1 }, { opacity: 0 }], timing);
@@ -211,7 +228,13 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
         stand(box);
         // Its own place is empty until the photograph is back in it.
         image.animate([{ opacity: 0 }, { opacity: 0 }], FLIGHT.duration - 30);
-        const flight = copy.animate([{ transform: move(from, box) }, { transform: 'none' }], { ...FLIGHT, fill: 'forwards' });
+        const flight = copy.animate(
+            [
+                { transform: move(from, box), boxShadow: thinned(mat, box.width / from.width) },
+                { transform: 'none', boxShadow: matOf(image, box) },
+            ],
+            { ...FLIGHT, fill: 'forwards' },
+        );
         if (cut !== null) openUp(copy, flight, [cut[0] * (box.height / from.height), cut[1] * (box.width / from.width), cut[2] * (box.height / from.height), cut[3] * (box.width / from.width)]);
         flight.onfinish = () => {
             if (image.complete) return landed();
