@@ -268,7 +268,7 @@ test.describe("About's portrait in the intro", () => {
         expect(await page.locator('main img').evaluateAll((images) => images.filter((el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth === 0).length)).toBe(0);
     });
 
-    test('a return visit skips the intro and starts with the badge in its place, for its 3 s', async ({ page }, testInfo) => {
+    test('a return visit skips the intro and starts with the controls up and the badge in its place, for its 3 s', async ({ page }, testInfo) => {
         runsOn(testInfo, 'desktop', 'mobile');
         setPhotoFixtures(page, ['white', 'gray', 'black']);
         await page.goto('/');
@@ -285,6 +285,7 @@ test.describe("About's portrait in the intro", () => {
         if (testInfo.project.name === 'desktop') await navLink(page, 'Home').click();
         else await navLink(page, 'Home').tap();
         await expect(page).toHaveURL('/');
+        await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
         await expect(badge(page)).toHaveAttribute('data-lingering', '');
         await expect(main(page)).toHaveAttribute('data-home-intro', 'settled');
         await expect(page.locator('[class*="grainOverlay"]')).toHaveCount(0);

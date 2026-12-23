@@ -22,7 +22,8 @@ function Slides({ shown, loaded, contain }: { shown?: string; loaded: boolean; c
   useCopyTone(carousel, shown, loaded);
   return (
     <div ref={carousel}>
-      {['a', 'b'].map((id) => (
+      {/* A tone is kept per photograph for the tab, so a test that starts with none takes one no other test measures. */}
+      {['a', 'b', 'new-1', 'new-2'].map((id) => (
         <div key={id} data-photo-id={id} data-crop={id === contain ? 'contain' : 'cover'} aria-hidden={id !== shown}>
           <img alt="" src={`/${id}.webp`} />
         </div>
@@ -70,6 +71,20 @@ describe('useCopyTone', () => {
     view.rerender(home('a', true, true, 'a'));
     await act(async () => undefined);
     expect(root.hasAttribute('data-copy-tone')).toBe(false);
+  });
+
+  it('coming back starts in the tone the photograph had, before it is measured again', async () => {
+    withBoxes();
+    tone.next = 'dark';
+    const first = render(home('new-2', false));
+    expect(first.getByTestId('home').hasAttribute('data-copy-tone')).toBe(false);
+    first.rerender(home('b', true));
+    await act(async () => undefined);
+    first.unmount();
+    tone.calls = 0;
+    const second = render(home('b', false));
+    expect(tone.calls).toBe(0);
+    expect(second.getByTestId('home').getAttribute('data-copy-tone')).toBe('dark');
   });
 
   it("keeps its tone when the image can't be read now, and measures again once the image loads its new source (M5)", async () => {
@@ -144,10 +159,10 @@ describe('useCopyTone', () => {
     // jsdom lays nothing out; the copy needs a box to sample under.
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 40, top: 480, right: 600, bottom: 720, width: 560, height: 240, x: 40, y: 480, toJSON: () => ({}) });
     tone.next = 'dark';
-    const view = render(home('a', false));
+    const view = render(home('new-1', false));
     const root = view.getByTestId('home');
     expect(root.hasAttribute('data-copy-tone')).toBe(false);
-    await act(async () => view.rerender(home('a', true)));
+    await act(async () => view.rerender(home('new-1', true)));
     expect(root.getAttribute('data-copy-tone')).toBe('dark');
     tone.next = 'light';
     await act(async () => view.rerender(home('b', true)));
@@ -157,7 +172,7 @@ describe('useCopyTone', () => {
   });
 
   it("measures nothing with no copy on the page, so the theme keeps its own scrim", async () => {
-    const view = render(home('a', true, false));
+    const view = render(home('new-2', true, false));
     await act(async () => undefined);
     expect(view.getByTestId('home').hasAttribute('data-copy-tone')).toBe(false);
     expect(tone.calls).toBe(0);

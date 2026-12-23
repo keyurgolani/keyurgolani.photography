@@ -48,8 +48,9 @@ export type ChromeEvent =
   | { type: 'loadingTimedOut' }
   | { type: 'introReported'; phase: IntroPhase };
 
+/** With no opening to play, as on coming back, the chrome is up from the first frame, so the menu just used stays put. */
 export function initialChrome({ loading, intro }: { loading: boolean; intro: IntroPhase }): ChromeState {
-  return { visibility: 'immersive', holds: new Set(), loading, photo: 'unknown', intro };
+  return { visibility: loading || intro !== 'settled' ? 'immersive' : 'interactive', holds: new Set(), loading, photo: 'unknown', intro };
 }
 
 const withHold = (holds: ReadonlySet<string>, reason: string) => (holds.has(reason) ? holds : new Set(holds).add(reason));

@@ -51,11 +51,17 @@ function Home({ loading = false, onNext = () => {}, onRender = () => {} }: HomeO
   );
 }
 
-/** Settled Home with a photograph on screen, unless `photo` is false or it's loading. */
-function renderHome({ photo = true, ...options }: HomeOptions & { photo?: boolean } = {}) {
+/**
+ * Settled Home with a photograph on screen, unless `photo` is false or it's loading, once the chrome it comes back with
+ * has receded. `fresh` leaves it as it mounts.
+ */
+function renderHome({ photo = true, fresh = false, ...options }: HomeOptions & { photo?: boolean; fresh?: boolean } = {}) {
   const onNext = vi.fn();
   const view = render(<Home onNext={onNext} {...options} />);
-  if (photo && !options.loading) act(() => api.reportPhoto('shown'));
+  if (photo && !options.loading) {
+    act(() => api.reportPhoto('shown'));
+    if (!fresh) recede();
+  }
   const main = view.container.querySelector('main')!;
   return {
     ...view,
@@ -431,9 +437,8 @@ describe('HomeChromeController', () => {
       recede();
     });
 
-    it('focus outside the chrome at hydration changes nothing', () => {
+    it('focus outside the chrome at hydration holds nothing', () => {
       hydrateHome(() => {});
-      expect(state()).toBe('immersive');
       expect(holds()).toBe('');
     });
   });
@@ -764,8 +769,8 @@ describe('HomeChromeController', () => {
       expect(state()).toBe('interactive');
     });
 
-    it('an opening that ends in a hidden tab shows the chrome once the tab is looked at, and a return visit never does', () => {
-      const first = renderHome({ loading: true });
+    it('an opening that ends in a hidden tab shows the chrome once the tab is looked at', () => {
+      renderHome({ loading: true });
       act(() => setDocumentVisibility('hidden'));
       act(() => api.reportPhoto('shown'));
       act(() => api.reportIntro('settled'));
@@ -773,11 +778,22 @@ describe('HomeChromeController', () => {
       expect(state()).toBe('immersive');
       act(() => setDocumentVisibility('visible'));
       expect(state()).toBe('interactive');
+    });
+
+    it('coming back starts with the chrome up, for one idle, and in a hidden tab once it is looked at', () => {
+      const first = renderHome({ fresh: true });
+      expect(state()).toBe('interactive');
+      advance(IDLE - 1);
+      expect(state()).toBe('interactive');
+      recede();
+      expect(state()).toBe('immersive');
       first.unmount();
 
-      renderHome();
-      advance(IDLE);
-      expect(state()).toBe('immersive');
+      setDocumentVisibility('hidden');
+      renderHome({ fresh: true });
+      advance(IDLE * 2);
+      act(() => setDocumentVisibility('visible'));
+      expect(state()).toBe('interactive');
     });
 
     it("a mouse that moves while the intro plays leaves the chrome asleep, as v1.1.0's did, and focus or a key still wakes it", () => {
@@ -860,6 +876,7 @@ describe('HomeChromeController', () => {
 
     it('switched on mid-session skips the next fade', () => {
       renderHome();
+      visibilities = [];
       move();
       act(() => setPrefersReducedMotion(true));
       move();

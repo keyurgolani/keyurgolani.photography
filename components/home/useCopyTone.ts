@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, type RefObject } from 'react';
 import { boxOf, copyTone, positionOf, unionOf, type Box } from '../badgePlace';
 
 /** How long a resize or a rotation settles before the tone is measured again. */
 export const TONE_SETTLE_MS = 150;
+
+/** Each photograph's tone as last measured in this tab, so a Home come back to paints its first frame in it. */
+const measured = new Map<string, string>();
 
 /**
  * The tone of the photograph under Home's copy, on Home's root as `data-copy-tone`: measured once the photograph on
@@ -17,6 +20,14 @@ export const TONE_SETTLE_MS = 150;
  * measure stops fetching and decoding (#209).
  */
 export function useCopyTone(carousel: RefObject<HTMLElement | null>, photoId: string | undefined, loaded: boolean) {
+  // Coming back, the copy is up from the first frame, and the measure lands a moment later: without the tone it had, the
+  // scrim would show in the theme's own and then change. The measure below still has the last word.
+  useLayoutEffect(() => {
+    const tone = photoId === undefined ? undefined : measured.get(photoId);
+    const root = carousel.current?.closest('main');
+    if (tone && root && !root.hasAttribute('data-copy-tone')) root.setAttribute('data-copy-tone', tone);
+  }, [carousel, photoId]);
+
   useEffect(() => {
     const root = carousel.current?.closest('main');
     if (!root) return;
@@ -42,7 +53,9 @@ export function useCopyTone(carousel: RefObject<HTMLElement | null>, photoId: st
       pending?.abort();
       pending = new AbortController();
       void copyTone(image, copy, { position: positionOf(getComputedStyle(image).objectPosition), signal: pending.signal }).then((tone) => {
-        if (current && run === latest && tone !== null) root.setAttribute('data-copy-tone', tone);
+        if (!current || run !== latest || tone === null) return;
+        root.setAttribute('data-copy-tone', tone);
+        if (photoId !== undefined) measured.set(photoId, tone);
       });
     };
     const later = () => {

@@ -43,11 +43,11 @@ type HomeChromeControllerProps = {
 } & { [attribute: `data-${string}`]: string | undefined };
 
 /**
- * The one owner of Home chrome visibility. Home starts immersive, with the
+ * The one owner of Home chrome visibility. A first visit starts immersive, with the
  * chrome invisible and untargetable but still in the document, and any intent
  * shows it: a mouse or pen that moves once the intro has settled, focus, a
  * key, a wheel or scroll, or a first tap, which only reveals. The end of the opening shows it once too, so a
- * first-time visitor sees whose site it is and that there are controls. It recedes `idleMs` after the last activity
+ * first-time visitor sees whose site it is and that there are controls, and coming back starts with it up. It recedes `idleMs` after the last activity
  * unless a hold stands. It renders Home's `<main>` with the state as data
  * attributes, and one setTimeout arms the idle, so mouse movement doesn't
  * re-render Home.
@@ -112,10 +112,10 @@ export default function HomeChromeController({
     send({ type: 'activity' });
   }, [send]);
 
-  // Once per opening, as it ends: a visitor who does nothing sees the name, the title and the controls for one idle, then
-  // the photograph alone. A return visit has no opening, and a hidden tab waits until it's looked at.
+  // Once per visit to Home, as its opening ends, or at once on coming back, which has none: a visitor who does nothing sees
+  // the name, the title and the controls for one idle, then the photograph alone. A hidden tab waits until it's looked at.
   const opening = state.loading || state.intro !== 'settled';
-  const introduced = useRef(!opening);
+  const introduced = useRef(false);
   useEffect(() => {
     if (introduced.current || opening || !documentVisible) return;
     introduced.current = true;
