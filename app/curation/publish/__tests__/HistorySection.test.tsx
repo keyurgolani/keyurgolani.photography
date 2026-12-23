@@ -80,7 +80,7 @@ describe('the restore dialog with editorial errors', () => {
         editorial: {
             lead: "Today's checks flag 2 styles on revision 4.",
             rules: [
-                { id: 'accent.contrast', label: "Accept Salt Roads' accent color: it's hard to read on the Viewer's dark bands" },
+                { id: 'accent.contrast', label: "Accept Salt Roads' accent color: it's hard to read on the Viewer's dark ground" },
                 { id: 'accent.format', label: "Accept Low Tide Hours' accent color: it isn't a color the site can show" },
             ],
             note: 'Restoring brings them back as they were, and History records that you accepted them.',
@@ -135,7 +135,7 @@ describe('the restore dialog with editorial errors', () => {
             ['INPUT', 'accept', 'accent.contrast'],
             ['INPUT', 'accept', 'accent.format'],
         ]);
-        expect(within(group).getByRole('checkbox', { name: "Accept Salt Roads' accent color: it's hard to read on the Viewer's dark bands" })).not.toBeChecked();
+        expect(within(group).getByRole('checkbox', { name: "Accept Salt Roads' accent color: it's hard to read on the Viewer's dark ground" })).not.toBeChecked();
         expect(group.textContent).not.toMatch(/accent\.(contrast|format)/);
         expect(within(group).getByText('Restoring brings them back as they were, and History records that you accepted them.')).toBeInTheDocument();
     });

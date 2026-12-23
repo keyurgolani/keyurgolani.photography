@@ -286,15 +286,17 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                     {photo.caption !== null && <p className={styles.caption}>{photo.caption}</p>}
                 </div>
                 {(showDescription || (photo.description === null && pendingCopy !== null)) && (
-                    // The label goes with the text: hidden together, or heard together. The pending copy is never an alt.
+                    // The words follow the title as they are. Only the pending copy, a note and not the photograph's words, takes the label.
                     <div className={styles.description} aria-hidden={showDescription && altShown ? true : undefined}>
-                        <p className={styles.label}>{DESCRIPTION_LABEL}</p>
                         {showDescription ? (
                             <p className={styles.descriptionText}>{photo.description}</p>
                         ) : (
-                            <p className={styles.pending} data-description="pending">
-                                {pendingCopy}
-                            </p>
+                            <>
+                                <p className={styles.label}>{DESCRIPTION_LABEL}</p>
+                                <p className={styles.pending} data-description="pending">
+                                    {pendingCopy}
+                                </p>
+                            </>
                         )}
                     </div>
                 )}

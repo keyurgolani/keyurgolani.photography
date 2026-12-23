@@ -43,8 +43,8 @@ async function openViewer(page: Page, photoId: string): Promise<void> {
 
 /**
  * Everything on the page the browser keeps in place while it scrolls (fixed or sticky), marked, for checkSurface's
- * chrome: none may cover a control's focus ring. The Viewer has none of its own today (#7, decided: no sticky
- * header, since the fixed stage keeps the controls in view), so this catches one added later.
+ * chrome: none may cover a control's focus ring. The Viewer's header is the one it has (#7 had decided against it,
+ * since the fixed stage keeps the controls in view; the reading area under the stage doesn't).
  */
 async function fixedChrome(page: Page): Promise<Locator[]> {
     const count = await page.evaluate(() => {
@@ -306,7 +306,7 @@ async function titleLine(page: Page) {
         };
         const reading = root.querySelector('section[aria-labelledby]');
         const title = reading?.querySelector('h2:not(.sr-only)') ?? null;
-        const lead = reading?.querySelector('h2 ~ p, h2 ~ div p:not(:first-child)') ?? null;
+        const lead = reading?.querySelector('h2 ~ p, div:has(> h2) + div > p') ?? null;
         const leadTop = lead?.getBoundingClientRect().top ?? NaN;
         const lineHeight = lead ? parseFloat(getComputedStyle(lead).lineHeight) : NaN;
         return {
@@ -322,8 +322,8 @@ async function titleLine(page: Page) {
 }
 
 /**
- * The reading area's pieces as the first screen cuts them: the title (when shown), the caption, the Description label
- * and its text, and the technical toggle. Only running text (the caption and the description) may run across the fold.
+ * The reading area's pieces as the first screen cuts them: the title (when shown), the caption, the
+ * description, and the technical toggle. Only running text (the caption and the description) may run across the fold.
  * `lead` marks the pieces in the title line's block (the title and the caption), which comes first. `block` is the
  * reading area's child each piece sits in, so a test can tell the first block shown from the ones after it.
  */
@@ -334,7 +334,7 @@ async function foldPieces(page: Page) {
         const pieces = [...reading.querySelectorAll('h2:not(.sr-only), :scope > p, :scope > div > p, :scope > div > button')];
         return pieces.map((element) => {
             const { top, bottom } = element.getBoundingClientRect();
-            const running = element.tagName === 'P' && (element.parentElement === reading || element.previousElementSibling !== null);
+            const running = element.tagName === 'P';
             const block = blocks.findIndex((child) => child === element || child.contains(element));
             return { text: element.textContent?.trim().slice(0, 40) ?? '', top, bottom, running, lead: element.parentElement === lead, block };
         });
@@ -384,9 +384,11 @@ test('on a wide screen, the first screen ends on whole elements for every mix of
                 if (mix.photoId === P[0]) {
                     expect(line.leadText).toBe('Fixture authored caption.');
                     expect(line.leadLineBottom, `${at}: the caption's first line shows`).toBeLessThanOrEqual(line.innerHeight);
+                } else {
+                    expect(line.leadLineBottom, `${at}: the description's first line shows in the caption's place`).toBeLessThanOrEqual(line.innerHeight);
                 }
-                // The fold falls in the gap after the title line: the caption's first line, or the title alone.
-                const after = pieces[mix.photoId === P[0] ? 2 : 1];
+                // The fold falls in the gap after the title line: the caption's first line, or the description's.
+                const after = pieces[2];
                 expect(after.top, `${at}: "${after.text}", after the title line, starts under the fold`).toBeGreaterThanOrEqual(line.innerHeight);
             } else {
                 // No title (9a's fixed stage): the stage doesn't grow into the title line's room. The first block the
@@ -427,8 +429,47 @@ test('on a wide screen under 40rem tall, a phone held sideways or a laptop at 15
         await page.setViewportSize(size);
         await openViewer(page, P[0]);
         const line = await titleLine(page);
-        // All the header (3.5rem) and the stage chrome (4rem) leave, with no room kept for the title line.
-        expect(line.frame && line.frame.bottom - line.frame.top, `${size.width} by ${size.height}`).toBeCloseTo(size.height - 120, 0);
+        // All the header (3.25rem) and the stage's padding (1.5rem) leave, with no room kept for the title line. At 960 by
+        // 600 the 3:2 photograph meets its other limit first, 80vw across.
+        expect(line.frame && line.frame.bottom - line.frame.top, `${size.width} by ${size.height}`).toBeCloseTo(Math.min(size.height - 76, (0.8 * size.width * 2) / 3), 0);
+        // The first screen ends where the stage does, so no strip of the reading area shows with nothing in it.
+        expect(line.reading?.top, `${size.width} by ${size.height}: the reading area starts at the fold`).toBeCloseTo(size.height, 0);
+    }
+});
+
+test('Zoom opens on the middle of the photograph', async ({ page }) => {
+    // Small enough a window that the fixture's 900 px photograph has more to show zoomed.
+    if (page.viewportSize()!.width > 800) await page.setViewportSize({ width: 800, height: 600 });
+    await openViewer(page, P[0]);
+    await zoom(page).click();
+    const region = page.getByRole('region', { name: 'Zoomed photograph' });
+    const off = await region.evaluate((stage) => {
+        const [box, frame] = [stage.getBoundingClientRect(), stage.querySelector('figure')!.getBoundingClientRect()];
+        return { across: frame.left + frame.width / 2 - (box.left + stage.clientWidth / 2), down: frame.top + frame.height / 2 - (box.top + stage.clientHeight / 2), range: stage.scrollWidth - stage.clientWidth };
+    });
+    expect(off.range, 'the zoomed photograph is wider than the stage').toBeGreaterThan(0);
+    expect(Math.abs(off.across), 'centered across').toBeLessThanOrEqual(1);
+    // A phone's stage is padded at its top alone, so the middle down is off by half of that.
+    expect(Math.abs(off.down), 'centered down').toBeLessThanOrEqual(12);
+});
+
+test('on a wide screen, Zoom keeps the stage, Previous and Next, and the reading area where they are', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The wide layout.');
+    for (const size of [
+        { width: 1440, height: 900 },
+        { width: 844, height: 390 },
+    ]) {
+        await page.setViewportSize(size);
+        await openViewer(page, P[0]);
+        const places = async () => ({
+            stage: await page.locator('[data-viewer-stage]').boundingBox(),
+            next: await next(page).boundingBox(),
+            reading: await page.locator('[data-viewer-reading]').boundingBox(),
+        });
+        const before = await places();
+        await zoom(page).click();
+        await expect(page.locator('[data-zoomed]')).toHaveCount(1);
+        expect(await places(), `${size.width} by ${size.height}`).toEqual(before);
     }
 });
 
@@ -535,7 +576,7 @@ test('the Viewer passes the #1 checks with its fixed chrome, at both scroll ends
 
 test('a screen reader hears the description once, from the image, on a direct load with and without a caption (bug 9)', async ({ page }) => {
     // P[0] has a caption, so the reading area shows only the caption. P[1] has none, so the reading area shows the
-    // description too, hidden from a screen reader with its label.
+    // description too, hidden from a screen reader, and neither shows a "Description" label.
     for (const [photoId, description] of [
         [P[0], 'Fixture description of the harbor.'],
         [P[1], 'Fixture description of photograph 0002.'],
@@ -546,7 +587,7 @@ test('a screen reader hears the description once, from the image, on a direct lo
         const lines = tree.split('\n').filter((line) => line.includes(description));
         expect(lines, photoId).toHaveLength(1);
         expect(lines[0], photoId).toMatch(new RegExp(`^\\s*- img "${description.replace(/[.]/g, '\\.')}"`));
-        await expect(page.getByRole('main').getByText('Description', { exact: true }), photoId).toHaveCount(photoId === P[1] ? 1 : 0);
+        await expect(page.getByRole('main').getByText('Description', { exact: true }), photoId).toHaveCount(0);
     }
 });
 
@@ -615,6 +656,22 @@ test('the technical details open apart from the photograph, and the first photog
     if (!image || !facts) throw new Error('No box');
     const overlap = Math.min(image.y + image.height, facts.y + facts.height) - Math.max(image.y, facts.y);
     expect(overlap, 'the panel never covers the photograph').toBeLessThanOrEqual(0);
+});
+
+test('Close, the position and Zoom stay on screen at the foot of the page, over the reading area', async ({ page }) => {
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 480 });
+    await openViewer(page, P[1]);
+    await technical(page).click();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect(await page.evaluate(() => scrollY), 'the page scrolled').toBeGreaterThan(60);
+    expect((await header(page).boundingBox())!.y).toBeCloseTo(0, 0);
+    for (const control of [close(page), zoom(page)]) await expect(control).toBeInViewport({ ratio: 1 });
+    // On top, not under the photograph or its controls.
+    const onTop = await zoom(page).evaluate((button) => {
+        const { left, top, width, height } = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+    });
+    expect(onTop).toBe(true);
 });
 
 test('one tap moves to the next photograph, and one tap opens the technical details', async ({ page }, testInfo) => {
@@ -687,16 +744,16 @@ test('a failed photograph says so, keeps its alt, and Retry loads the same varia
     expect(await page.evaluate(() => document.activeElement?.hasAttribute('data-viewer-current') ?? false)).toBe(true);
 });
 
-/** Each theme's Viewer (spec §3 and §5, R2-P1-1): its ground and ink, and whether it keeps today's bands. */
+/** Each theme's Viewer (spec §3 and §5, R2-P1-1): its ground and ink, and whether its print keeps today's hairline. No theme has bands. */
 const VIEWER_THEMES = {
-    // Dark is today's Viewer; Black the print alone on black (the OLED spec), with no bands and no surround.
-    dark: { paints: 'dark', ground: 'rgb(17, 21, 19)', ink: 'rgb(246, 244, 238)', bands: true, surround: false },
-    light: { paints: 'light', ground: 'rgb(235, 229, 217)', ink: 'rgb(41, 35, 29)', bands: false, surround: true },
-    bright: { paints: 'bright', ground: 'rgb(255, 255, 255)', ink: 'rgb(11, 11, 11)', bands: false, surround: true },
-    black: { paints: 'black', ground: 'rgb(0, 0, 0)', ink: 'rgb(245, 245, 245)', bands: false, surround: false },
+    // Dark is today's Viewer without its bands; Black the print alone on black (the OLED spec), with no bands and no surround.
+    dark: { paints: 'dark', ground: 'rgb(17, 21, 19)', ink: 'rgb(246, 244, 238)', hairline: true, surround: false },
+    light: { paints: 'light', ground: 'rgb(235, 229, 217)', ink: 'rgb(41, 35, 29)', hairline: false, surround: true },
+    bright: { paints: 'bright', ground: 'rgb(255, 255, 255)', ink: 'rgb(11, 11, 11)', hairline: false, surround: true },
+    black: { paints: 'black', ground: 'rgb(0, 0, 0)', ink: 'rgb(245, 245, 245)', hairline: false, surround: false },
 } as const;
 
-/** The checks every theme's Viewer takes, once it is open: its ground and ink, its bands or none, and its print. */
+/** The checks every theme's Viewer takes, once it is open: its ground and ink, no bands, and its print. */
 async function expectViewerTheme(page: Page, want: (typeof VIEWER_THEMES)[keyof typeof VIEWER_THEMES]) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', want.paints);
     const colors = await page.locator('[data-surface="viewer"]').evaluate((root) => {
@@ -705,9 +762,8 @@ async function expectViewerTheme(page: Page, want: (typeof VIEWER_THEMES)[keyof 
     });
     expect(colors).toEqual({ ground: want.ground, ink: want.ink, accent: '#c08040' });
     const bands = await page.locator('[data-surface="viewer"]').evaluate((root) => getComputedStyle(root).backgroundImage);
-    if (want.bands) expect(bands, "today's bands").toMatch(/^linear-gradient\(/);
     // The root's background is the bands' layer over the ground's, so every layer is none.
-    else expect(bands.split(',').map((layer) => layer.trim()), 'no bands').toEqual(bands.split(',').map(() => 'none'));
+    expect(bands.split(',').map((layer) => layer.trim()), 'no bands').toEqual(bands.split(',').map(() => 'none'));
     // The body behind the root is the same ground, so an overscroll never shows the site's.
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(want.ground);
     // No theme control: the Viewer renders no SiteNav.
@@ -745,7 +801,7 @@ async function expectViewerTheme(page: Page, want: (typeof VIEWER_THEMES)[keyof 
     expect(2 * look.room, 'the reserved room is at most 50 px').toBeLessThanOrEqual(50);
     const [w, h] = look.ratio.split('/').map(Number);
     expect(look.sizes, "the sizes the record's shape implies, in every theme").toBe(fitSizes(w, h));
-    if (want.bands) {
+    if (want.hairline) {
         expect(look.shadow, "Dark's print has no surround").toBe('none');
         expect(look.outline, "today's hairline").toBe('solid');
         expect(look.fit, "today's fit").toBe('fill');
@@ -784,7 +840,7 @@ const VIEWER_SIZES = [undefined, { width: 1024, height: 768 }, { width: 1440, he
 
 for (const [choice, want] of Object.entries(VIEWER_THEMES)) {
     for (const size of VIEWER_SIZES) {
-        test(`the Viewer in ${choice}${size ? ` at ${size.width}` : ''}: its own ground under the body too, and ${want.bands ? "today's bands and a bare print with its hairline" : want.surround ? 'a matted print with room for its mat, bare when zoomed' : 'a bare print on black, with no hairline'}`, async ({ page }, testInfo) => {
+        test(`the Viewer in ${choice}${size ? ` at ${size.width}` : ''}: its own ground under the body too, and ${want.hairline ? "a bare print with today's hairline" : want.surround ? 'a matted print with room for its mat, bare when zoomed' : 'a bare print on black, with no hairline'}`, async ({ page }, testInfo) => {
             if (size) {
                 test.skip(testInfo.project.name !== 'desktop', 'The set widths run on the desktop project.');
                 await page.setViewportSize(size);

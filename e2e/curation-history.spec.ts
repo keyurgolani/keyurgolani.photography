@@ -438,7 +438,7 @@ test.describe('accepting what today’s checks flag', () => {
         await page.waitForURL(/\?restored=6#history-result-heading$/);
         await expect(page.locator('#history-result-heading')).toHaveText('Revision 4 is live again');
         await expect(page.locator('#history-result-heading')).toBeFocused();
-        await expect(page.locator('#entry-6').getByText("Accepted at restore: an accent color that's hard to read on the Viewer's dark bands.")).toBeVisible();
+        await expect(page.locator('#entry-6').getByText("Accepted at restore: an accent color that's hard to read on the Viewer's dark ground.")).toBeVisible();
         expect((await listActivations(fixture.root)).at(-1)).toMatchObject({ kind: 'rollback', acceptedRules: ['accent.contrast'] });
     });
 

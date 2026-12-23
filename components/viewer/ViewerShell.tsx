@@ -14,8 +14,9 @@ import { StageMotion } from './stageMotion';
 import ViewerChrome, { type ViewerChromeActions } from './ViewerChrome';
 import { quietRouteAnnouncer } from './routeAnnouncer';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type ViewerPeek, type ViewerShellContext } from './viewerContext';
-import { isViewerPath, stepForKey, type ViewerStep } from './viewerKeys';
+import { PAN_STEP, isViewerPath, panForKey, stepForKey, type ViewerStep } from './viewerKeys';
 import { useDoubleTap } from './useDoubleTap';
+import { useMousePan } from './useMousePan';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
 import { whenIdle } from './whenIdle';
 import { UNAVAILABLE_ANNOUNCEMENT, accentValue, boundaryText, moveText, offlineText } from './viewerLabels';
@@ -67,6 +68,8 @@ async function revisedOf(response: Response): Promise<Revised> {
 export const REVISION_CHECK_MS = 30_000;
 /** A move's announcement waits this long after its photograph arrives, so rapid presses give one message (#178). */
 export const ANNOUNCE_SETTLE_MS = 250;
+/** About how long the browser glides the zoomed photograph after an arrow press: a press inside it goes on from where that one was heading. */
+const PAN_SETTLE_MS = 400;
 
 /** Whether the browser says it's offline at the press. Unknown counts as online. */
 function offlineNow(): boolean {
@@ -471,6 +474,15 @@ export default function ViewerShell({ mode, children }: { mode: ViewerMode; chil
         };
     }, [mode, ready, close, unzoom]);
 
+    // Zoom opens on the photograph's middle, where its subject usually is, not its top left corner. A double-tap runs this
+    // too (flushSync), before it measures and scrolls on to the place tapped, so the finger's place still wins.
+    useLayoutEffect(() => {
+        const stage = zoomed ? rootRef.current?.querySelector<HTMLElement>(`${STAGE_SELECTOR}[data-zoomed]`) : null;
+        if (!stage) return;
+        stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
+        stage.scrollTop = (stage.scrollHeight - stage.clientHeight) / 2;
+    }, [zoomed]);
+
     // When the zoomed region resets with focus in it, its tabIndex goes and focus would drop to the body: put it on Zoom.
     const wasZoomed = useRef(false);
     useLayoutEffect(() => {
@@ -669,6 +681,46 @@ export default function ViewerShell({ mode, children }: { mode: ViewerMode; chil
         window.history.replaceState(window.history.state, '', `${canonical.pathname}${window.location.search}${window.location.hash}`);
     }, [chrome, unavailable, photoHref]);
 
+    /** Where the last arrow press is taking the zoomed photograph, so quick presses add up while it still glides there. */
+    const panning = useRef<{ left: number; top: number; until: number } | null>(null);
+    // A wheel, a drag, a change of zoom or another photograph ends the glide, so the next arrow starts from where the photograph is.
+    useEffect(() => {
+        const root = rootRef.current;
+        const stop = () => {
+            panning.current = null;
+        };
+        stop();
+        root?.addEventListener('wheel', stop, { capture: true, passive: true });
+        root?.addEventListener('pointerdown', stop, true);
+        return () => {
+            root?.removeEventListener('wheel', stop, true);
+            root?.removeEventListener('pointerdown', stop, true);
+        };
+    }, [zoomed, chrome?.photoId]);
+    /**
+     * An arrow while zoomed moves the photograph (panForKey), wherever focus is but on the photograph itself, which
+     * scrolls natively, and in the reading area, where Up and Down are the page's. True once it has moved it: at an
+     * edge the key is left alone, so Up and Down go on to the page, as they do from the photograph.
+     */
+    const panZoomed = useCallback(
+        (event: KeyboardEvent): boolean => {
+            const pan = panForKey(event);
+            const stage = rootRef.current?.querySelector<HTMLElement>(`${STAGE_SELECTOR}[data-zoomed]`);
+            if (pan === null || !stage) return false;
+            const active = document.activeElement;
+            if (active !== null && (stage.contains(active) || active.closest('[data-viewer-reading]') !== null)) return false;
+            const from = panning.current !== null && event.timeStamp < panning.current.until ? panning.current : { left: stage.scrollLeft, top: stage.scrollTop };
+            const within = (value: number, range: number) => Math.min(Math.max(value, 0), Math.max(range, 0));
+            const left = within(from.left + pan.x * PAN_STEP, stage.scrollWidth - stage.clientWidth);
+            const top = within(from.top + pan.y * PAN_STEP, stage.scrollHeight - stage.clientHeight);
+            if (left === from.left && top === from.top) return false;
+            panning.current = { left, top, until: event.timeStamp + PAN_SETTLE_MS };
+            stage.scrollTo({ left, top, behavior: reduced ? 'auto' : 'smooth' });
+            return true;
+        },
+        [reduced],
+    );
+
     // Keys come from the document in both modes, so they still work when focus falls to the body under the open
     // modal (Tab past the end, or a tap on the photograph in WebKit). In the modal, a key aimed anywhere but the
     // body or the dialog is someone else's; the inert page behind it can't hold focus anyway.
@@ -695,14 +747,18 @@ export default function ViewerShell({ mode, children }: { mode: ViewerMode; chil
                 unzoom();
                 return;
             }
-            const direction = stepForKey(event, zoomedRef.current);
+            if (zoomedRef.current) {
+                if (panZoomed(event)) event.preventDefault();
+                return;
+            }
+            const direction = stepForKey(event, false);
             if (direction === null) return;
             event.preventDefault();
             stepRef.current(direction);
         };
         document.addEventListener('keydown', onKey);
         return () => document.removeEventListener('keydown', onKey);
-    }, [mode, unzoom]);
+    }, [mode, unzoom, panZoomed]);
 
     // A double-tap on the photograph is Zoom, and does nothing where Zoom does nothing (no usable set), so it can't leave
     // the shell zoomed with nothing on screen to show it, which would stop the swipe.
@@ -716,6 +772,8 @@ export default function ViewerShell({ mode, children }: { mode: ViewerMode; chil
         doubleTapRef.current = hasImage ? toggleZoom : () => undefined;
     }, [hasImage, toggleZoom]);
     useDoubleTap(rootRef, { toggleRef: doubleTapRef, photoId: chrome?.photoId ?? null });
+    // A mouse's double-click is the same Zoom, and it drags the zoomed photograph.
+    useMousePan(rootRef, doubleTapRef);
 
     const actions = useMemo<ViewerChromeActions>(() => ({ step: (direction) => step(direction), close }), [step, close]);
     const busy = pending !== null;

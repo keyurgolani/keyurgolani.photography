@@ -791,7 +791,7 @@ const SLICE_A_RULES: RuleDefinition[] = [
             .map(({ record, accent }) => ({
                 record,
                 field: 'accent',
-                message: `${accent} has less than ${MIN_ACCENT_CONTRAST}:1 contrast against the Viewer's dark bands.`,
+                message: `${accent} has less than ${MIN_ACCENT_CONTRAST}:1 contrast against the Viewer's dark ground.`,
                 hint: 'Pick a lighter color.',
             })),
     },

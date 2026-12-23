@@ -46,8 +46,8 @@ import { INBOX_HYDRATION_TIMEOUT, waitForInboxForms } from '../../test/helpers/i
 // (the gutter) and its line-height (the loading label's).
 // Self-tests inject a change into the head that must fail the gate: Home's scrim and --gah-ink 1/255 off, the glass
 // blur at 13px, a photograph's opacity at .96 and its corners square, About's link labels underlined red, a hovered
-// nav link white, the intro's grain at .12 and a hovered Home control, both with motion allowed, the Viewer's bands
-// gone, and in the no-JavaScript Inbox, F12's note with 1 px of padding or its colour 1/255 off, its margin-inline
+// nav link white, the intro's grain at .12 and a hovered Home control, both with motion allowed, the Viewer's bar
+// tint gone, and in the no-JavaScript Inbox, F12's note with 1 px of padding or its colour 1/255 off, its margin-inline
 // 1 px off the gutter or its line-height 0.1 px off the label's, 1 px more margin under the loading label, and no note.
 //
 // What the gate can't see is raster only: how the browser draws a blur, a resample or an antialiased edge. The pixel
@@ -2015,7 +2015,7 @@ test.describe('the visitor site', () => {
         // FOLD_PAINT pins a folded element's ::before and ::after to no text: a word on the title link's ::after must fail.
         ["a folded link's ::after with text at rest", '/work', 'main ul li h2 a::after{content:"x"!important}', undefined, undefined, { seen: '(folded)::after content: "x"' }],
         // The Viewer's own theme tokens ride its module (themes PR 4): one leaking into Dark must fail it.
-        ["the Viewer's bands gone", `${series}/photo/${HOME_OPENING}`, '[data-surface="viewer"]{--cc-bands:none!important}', undefined, undefined],
+        ["the Viewer's bar tint gone", `${series}/photo/${HOME_OPENING}`, '[data-surface="viewer"]{--cc-chrome:#0000!important}', undefined, undefined],
         // The Viewer heading's folded title (#175): its own ink must fail as a fold line, the first mutant on any fold
         // that its inherited check sees. A size change needs none: the h1's box, compared at 0 px, catches it.
         ["the Viewer heading's title red", `${series}/photo/${HOME_OPENING}`, '[data-surface="viewer"] header h1 > span{color:rgb(255 0 0)!important}', undefined, undefined, { seen: '>span (folded) color: rgb(255, 0, 0)' }],

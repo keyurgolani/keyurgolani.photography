@@ -130,11 +130,15 @@ test.describe('a directly loaded Viewer is a page', () => {
         await page.keyboard.press('ArrowLeft');
         await expect(page).toHaveURL(`${origin()}${href(P[0])}`);
         expect(await focusIsMarked(page)).toBe(true);
-        // Zoomed, the arrows belong to the photograph's scroll region.
+        // Zoomed, the arrows move the photograph under the stage, with focus still on Zoom. In a window small enough that
+        // the fixture's 900 px photograph has more to show.
+        if (page.viewportSize()!.width > 800) await page.setViewportSize({ width: 800, height: 600 });
         await page.keyboard.press('Enter');
         await expect(zoom).toHaveAttribute('aria-pressed', 'true');
         await page.keyboard.press('ArrowRight');
         await page.keyboard.press('ArrowRight');
+        await expect.poll(() => page.locator('[data-zoomed]').evaluate((stage) => stage.scrollLeft)).toBeGreaterThan(0);
+        expect(await focusIsMarked(page)).toBe(true);
         await expect(page).toHaveURL(`${origin()}${href(P[0])}`);
         await expect(zoom).toHaveAttribute('aria-pressed', 'true');
         // Next resets zoom and moves in one press.
@@ -177,6 +181,26 @@ test.describe('opened from the series page, the Viewer is a modal dialog', () =>
         await expect(dialog(page).getByRole('button', { name: 'Close' })).toBeFocused();
         // The series page is still there, under the dialog, so focus can return to it.
         await expect(entry(page, P[1])).toBeAttached();
+    });
+
+    test('lays out as the photograph\'s own page does: the same header, stage and reading area, header wrapped or not', async ({ page }) => {
+        const places = () =>
+            viewer(page).evaluate((root) =>
+                ['header', '[data-viewer-stage]', '[data-viewer-reading]'].map((part) => {
+                    const { top, height } = root.querySelector(part)!.getBoundingClientRect();
+                    return { part, top, height };
+                }),
+            );
+        for (const text of ['100%', '200%']) {
+            const enlarge = () => page.evaluate((size) => document.documentElement.style.setProperty('font-size', size), text);
+            await openFromSeries(page, P[1]);
+            await enlarge();
+            const modal = await places();
+            await page.goto(`${origin()}${href(P[1])}`);
+            await waitForHydration(page);
+            await enlarge();
+            expect(modal, `${text} text`).toEqual(await places());
+        }
     });
 
     test('Tab and Shift+Tab never leave the dialog for the series page behind it', async ({ page }) => {
