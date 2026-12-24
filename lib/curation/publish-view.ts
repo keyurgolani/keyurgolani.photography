@@ -494,7 +494,7 @@ function reasonDetail(entry: FieldReviewState, activations: readonly Activation[
         case 'item-unreadable':
             return waitsFor === null ? 'Its Inbox item needs a decision again.' : `Waits for ${waitsFor}, whose Inbox item needs a decision again.`;
         default:
-            return HINT_ONLY[entry.reason ?? 'no-record'] ?? 'Review the change, then validate again.';
+            return HINT_ONLY[entry.reason ?? 'no-record'] ?? 'Review the change, then check it again.';
     }
 }
 
@@ -634,7 +634,7 @@ function fixOf(change: CatalogChange, input: LedgerInput, names: Names): Fix | u
         };
         return { type: 'restamp', record: actionName(change, first, names, input), label, target, field: fieldName(first) };
     }
-    return { type: 'hint', text: HINT_ONLY[first.reason ?? 'no-record'] ?? 'Review the change with the photos command, then validate again.' };
+    return { type: 'hint', text: HINT_ONLY[first.reason ?? 'no-record'] ?? 'Review the change with the photos command, then check it again.' };
 }
 
 /** The fields #13's rebase left in conflict, by record (the `working.conflicts` rule's input). */
@@ -649,7 +649,7 @@ function conflictFields(layer: WorkingLayer): { kind: IssueRecord['kind']; id: s
 
 /** A conflict's fix: the edit that settles the field, with the record's full ID. Marking it reviewed would leave the conflicts entry. */
 function conflictFix(change: CatalogChange): Fix {
-    return { type: 'hint', text: 'Keep one value with photos edit, which clears the conflict, then validate again.', command: `photos edit ${change.record.kind === 'site' ? 'site' : change.record.id}` };
+    return { type: 'hint', text: 'Keep one value with photos edit, which clears the conflict, then check it again.', command: `photos edit ${change.record.kind === 'site' ? 'site' : change.record.id}` };
 }
 
 /** The owner's name for a field: "order" for a series' photoIds, "description" for a photo's alt. */
@@ -929,7 +929,7 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
         const own = { record: change.record, field: change.field };
         const fields = conflict || (reasons.length === 0 && seen.errors.length === 0 && !lacks) ? [blockerField(change, own, names)] : reasons.map(({ entry }) => blockerField(change, entry, names));
         seen.blocker.field = list([...new Set([...(lacks ? [PHOTO_FIELD.alt] : []), ...fields, ...seen.errors.map((error) => fieldName({ record: error.record, field: baseField(error.field) }))])]);
-        seen.blocker.message = [conflict ? 'This field changed both here and in the live revision, in different ways.' : '', lacks ? NO_DESCRIPTION : '', ...reasons.map(({ text }) => text), issueText(seen.errors, input, names)].filter(Boolean).join(' ') || 'Review the change, then validate again.';
+        seen.blocker.message = [conflict ? 'This field changed both here and in the live revision, in different ways.' : '', lacks ? NO_DESCRIPTION : '', ...reasons.map(({ text }) => text), issueText(seen.errors, input, names)].filter(Boolean).join(' ') || 'Review the change, then check it again.';
         // The way to each error's fix. A fix already on the row is where its description is settled.
         const ways = waysOf(seen.errors, input, names).filter((way) => row.fix?.type !== 'description' || way.label !== 'Describe it');
         if (ways.length > 0) {

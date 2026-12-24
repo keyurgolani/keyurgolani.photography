@@ -87,7 +87,7 @@ export interface UsePublishedFix {
 }
 
 /** Ends what Use the published value says, but not when it left nothing to publish. */
-export const VALIDATE_AGAIN = ' Validate again before you publish.';
+export const VALIDATE_AGAIN = ' Check it again before you publish.';
 
 /** What takes a Use the published value back: the version it wrote, the published value's hash and the live revision then. `text` says whose value it replaced. */
 export interface UndoPublished {
@@ -616,9 +616,9 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
     const validated = answer?.kind === 'valid' || (answer?.kind === 'busy' && answer.retry === 'publish') || (answer?.kind === 'failed' && answer.live === null && answer.retry === 'publish');
     const blocking = fresh ? blockers.length : blockingRows(ledger) + blockers.filter((blocker) => blocker.rowId === null).length;
     let reason: string | undefined;
-    if (fresh) reason = blockers.length === 1 ? 'Fix the change above, then validate again.' : 'Fix the changes above, then validate again.';
-    else if (answer?.kind === 'not-validated') reason = 'Validate revision first. Publish unlocks once it passes.';
-    else if (!validated) reason = blocking > 0 ? `${blocking === 1 ? '1 change blocks' : `${blocking} changes block`} publishing. ${blocking === 1 ? 'Fix it' : 'Fix them'}, then validate.` : 'Publish unlocks after Validate revision passes.';
+    if (fresh) reason = blockers.length === 1 ? 'Fix the change above, then check it again.' : 'Fix the changes above, then check it again.';
+    else if (answer?.kind === 'not-validated') reason = 'Check it first. Publish unlocks after the check.';
+    else if (!validated) reason = blocking > 0 ? `${blocking === 1 ? '1 change blocks' : `${blocking} changes block`} publishing. ${blocking === 1 ? 'Fix it' : 'Fix them'}, then check it.` : 'Publish unlocks after the check, which makes nothing public.';
     return {
         mode: 'draft',
         heading: `Review revision ${n}`,
@@ -659,7 +659,7 @@ export function resultCopy(answer: Answer, view: ScreenView, timeZone = 'UTC'): 
         case 'blocked-at-publish':
             return { tone: 'alert', heading: 'Nothing was published', body: [answer.lead, ...warningsLine(answer.warnings)] };
         case 'valid':
-            return { tone: 'done', heading: 'Ready to publish', body: ['Every check passed. Validating made nothing public.', answer.stakes, ...warningsLine(answer.warnings)] };
+            return { tone: 'done', heading: 'Ready to publish', body: ['Every check passed. Checking made nothing public.', answer.stakes, ...warningsLine(answer.warnings)] };
         case 'published':
             // The owner's words (v1.2.1), in place of the mockup's "published atomically" and its ETag line.
             return { tone: 'done', heading: `Revision ${answer.live.number} is live`, body: ['Visitors get it on their next page load.'] };
@@ -671,14 +671,14 @@ export function resultCopy(answer: Answer, view: ScreenView, timeZone = 'UTC'): 
             return { tone: 'change', heading: someoneHeading(answer.live, answer.by), body: [`${publisherLine(answer.by, timeZone, true)} Nothing was published from here.`] };
         case 'busy': {
             const since = answer.since ? `It started at ${timeOf(answer.since, timeZone)}. ` : '';
-            const again = answer.retry === 'validate' ? 'Validate again when it finishes.' : 'Publish again when it finishes.';
+            const again = answer.retry === 'validate' ? 'Check it again when it finishes.' : 'Publish again when it finishes.';
             const heading = answer.lock === 'catalog' ? 'Another publish or restore is running' : 'Another change to the working catalog is being saved';
             return { tone: 'change', heading, body: [`${since}Nothing changed here. ${again}`] };
         }
         case 'failed':
             return { tone: 'alert', heading: answer.heading, body: [answer.body] };
         case 'not-validated':
-            return { tone: 'change', heading: `Revision ${n} isn't validated yet`, body: ['Nothing was published. Validate revision first; Publish unlocks once it passes.'] };
+            return { tone: 'change', heading: `Revision ${n} isn't checked yet`, body: ['Nothing was published. Check it first; Publish unlocks after the check.'] };
         default:
             return null;
     }

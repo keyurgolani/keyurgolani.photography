@@ -124,7 +124,7 @@ describe('Use the published value (A9)', () => {
     it("puts the live revision's order back, says so, and the page reads the ledger again", async () => {
         const screen = await view();
         const state = await publishAction(IDLE_STATE, publishedForm(screen, rowAbout(screen, MOVED)));
-        expect(state.answer).toMatchObject({ kind: 'reverted', text: 'The published order of Salt Roads is back in the draft. Validate again before you publish.' });
+        expect(state.answer).toMatchObject({ kind: 'reverted', text: 'The published order of Salt Roads is back in the draft. Check it again before you publish.' });
         expect(state.result).toBeNull();
         expect(revalidated).toEqual(['/curation/publish']);
         const after = await view();

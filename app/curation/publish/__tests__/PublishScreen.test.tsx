@@ -43,7 +43,7 @@ describe('PublishScreen', () => {
         expect(regions[0]).toHaveTextContent('');
         const form = container.querySelector('form[data-sticky-bar]');
         expect(form).not.toBeNull();
-        expect(within(form as HTMLElement).getByRole('button', { name: 'Validate revision' })).toBeInTheDocument();
+        expect(within(form as HTMLElement).getByRole('button', { name: 'Check it' })).toBeInTheDocument();
         expect(within(form as HTMLElement).getByRole('button', { name: 'Publish revision 3' })).toHaveAttribute('aria-disabled', 'true');
         expect(within(form as HTMLElement).getByRole('button', { name: 'Publish revision 3' })).toHaveAttribute('aria-describedby', 'publish-reason');
         expect(container.querySelector('iframe')).toHaveAttribute('inert');
@@ -91,7 +91,7 @@ describe('PublishScreen', () => {
         const first = [...view.ledger.authored, ...view.ledger.derived].find((row) => row.blocks) as LedgerRow;
         const { container, unmount } = show({});
         for (const name of ['2 block publishing', '2 changes block publishing']) expect(screen.getByRole('link', { name })).toHaveAttribute('href', `#${first.id}-summary`);
-        expect(container.querySelector('#publish-reason')).toHaveTextContent('2 changes block publishing. Fix them, then validate.');
+        expect(container.querySelector('#publish-reason')).toHaveTextContent('2 changes block publishing. Fix them, then check it.');
         const target = container.querySelector(`#${first.id}-summary`) as HTMLElement;
         target.scrollIntoView = () => undefined;
         fireEvent.click(screen.getByRole('link', { name: '2 changes block publishing' }));
@@ -167,7 +167,7 @@ describe('PublishScreen', () => {
         Element.prototype.scrollIntoView = () => undefined;
         const undo = { kind: 'series' as const, id: 'ser_salt', field: 'photoIds', version: 9, valueHash: 'a'.repeat(64), active: view.active.revisionId, record: 'order of Salt Roads', text: 'The published order of Salt Roads took the place of yours.' };
         const answers: PublishState['answer'][] = [
-            { kind: 'reverted', text: 'The published order is back. Validate again before you publish.', undo },
+            { kind: 'reverted', text: 'The published order is back. Check it again before you publish.', undo },
             { kind: 'fix-refused', rowId: '', text: 'Try again in a moment.', retry: true },
             { kind: 'finished', text: 'Finished.' },
             { kind: 'reverted', text: 'Your order is back.' },
@@ -274,7 +274,7 @@ describe('the warnings on the Publish screen', () => {
         const { default: PublishScreen } = await import('../PublishScreen');
         render(<PublishScreen view={{ ...view, blockers: [] }} previewHref="/curation/preview/x" openFix={null} action={validated(warnings)} />);
         await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Validate revision' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Check it' }));
         });
         const section = screen.getByRole('region', { name: "3 warnings, which don't block publishing" });
         // A warning, not an error: the change tone, never the alert's, and an icon with the words, never colour alone.
@@ -303,7 +303,7 @@ describe('the warnings on the Publish screen', () => {
         const { default: PublishScreen } = await import('../PublishScreen');
         render(<PublishScreen view={{ ...view, blockers: [] }} previewHref="/curation/preview/x" openFix={null} action={validated([warnings[2]])} />);
         await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Validate revision' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Check it' }));
         });
         expect(screen.getByRole('heading', { name: "1 warning, which doesn't block publishing" })).toBeInTheDocument();
         expect(screen.getByText("1 warning, listed above, which doesn't block publishing.")).toBeInTheDocument();

@@ -70,7 +70,7 @@ test('puts the published order back from the stale row, says so where focus land
     const mine = own?.kind === 'series' ? own.photoIds : null;
     await page.getByRole('button', { name: USE_ORDER }).click();
     const notice = page.locator('#reverted-notice');
-    await expect(notice).toHaveText('The published order of Salt Roads is back in the draft. Validate again before you publish.');
+    await expect(notice).toHaveText('The published order of Salt Roads is back in the draft. Check it again before you publish.');
     await expect(notice).toBeFocused();
     await expect(page.getByText(MOVED)).toHaveCount(0);
     const live = await readRevisionFile(fixture.root, fixture.revisions[1]);
