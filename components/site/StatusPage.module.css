@@ -46,7 +46,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 1.125rem;
+  padding: 0 1rem;
   border: 1px solid var(--gah-rule-strong);
   border-radius: var(--gah-radius);
   background: none;
