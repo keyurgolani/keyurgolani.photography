@@ -452,6 +452,26 @@ test.describe('signed in', () => {
         }
     });
 
+    test('signs in inside the frame once the session has ended, and shows the preview again', async ({ browser }) => {
+        const { context, page } = await signedIn(browser);
+        try {
+            const full = `${origin()}/curation/preview/${draftId}`;
+            await page.goto(full);
+            const site = page.frameLocator('iframe');
+            await expect(site.getByRole('link', { name: 'Work' }).first()).toBeVisible();
+            await context.clearCookies();
+            // A link in the frame, followed without a page load, lands on the sign-in there.
+            await site.getByRole('link', { name: 'Work' }).first().click();
+            await site.getByLabel('Passphrase').fill(server().passphrase);
+            await site.getByRole('button', { name: 'Sign in' }).click();
+            await expect(page).toHaveURL(full);
+            await expect(site.getByRole('link', { name: 'Work' }).first()).toBeVisible();
+            await expect(site.getByLabel('Passphrase')).toHaveCount(0);
+        } finally {
+            await context.close();
+        }
+    });
+
     test('ends at logout: the preview, its images and its mirrors send the browser to the login again', async ({ browser }) => {
         const { context, page } = await signedIn(browser);
         try {

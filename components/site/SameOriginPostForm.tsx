@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { framedBy } from './framedBy';
 
 interface SameOriginPostFormProps {
   /** The same-origin URL the form posts to. */
@@ -15,6 +16,10 @@ interface SameOriginPostFormProps {
   alertClassName?: string;
   /** Puts that line after the fields, ahead of the button, where a form shows its refusals under the field. It follows the button otherwise. */
   alertBeforeButton?: boolean;
+  /** Where the answer leads when it went through as meant. In a frame, the page around it then loads again instead. */
+  doneAt?: string;
+  /** Asked before each post; false sends nothing. */
+  confirm?: () => boolean;
   /** Runs once the post went through, before the page goes on. */
   onDone?: () => void;
   /** The fields before the button, if any. */
@@ -22,7 +27,9 @@ interface SameOriginPostFormProps {
 }
 
 /**
- * A form that posts with fetch, then goes where the answer led.
+ * A form that posts with fetch, then goes where the answer led. In the
+ * preview's frame the whole window goes: the page the answer names may not
+ * be framed, so the frame would be left blank.
  *
  * The curator's pages send `Referrer-Policy: no-referrer`, and under that
  * policy a browser sends `Origin: null` on a plain form post, which the
@@ -48,6 +55,8 @@ export default function SameOriginPostForm({
   buttonClassName,
   alertClassName,
   alertBeforeButton = false,
+  doneAt,
+  confirm,
   onDone,
   children,
 }: SameOriginPostFormProps) {
@@ -68,7 +77,7 @@ export default function SameOriginPostForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending) return;
+    if (sending || confirm?.() === false) return;
     setSending(true);
     setFailed(false);
     try {
@@ -77,7 +86,11 @@ export default function SameOriginPostForm({
       const response = await fetch(action, { method: 'POST', body, credentials: 'same-origin', cache: 'no-store' });
       if (response.redirected && new URL(response.url).origin === window.location.origin) {
         onDone?.();
-        window.location.assign(response.url);
+        const around = framedBy();
+        if (around === null) window.location.assign(response.url);
+        // Signed in: the page around the frame loads again, at the place it was, and its frame with it.
+        else if (doneAt !== undefined && response.url === new URL(doneAt, window.location.href).href) around.location.reload();
+        else around.location.assign(response.url);
         return;
       }
       setFailed(true);

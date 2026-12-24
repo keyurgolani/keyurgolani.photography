@@ -45,20 +45,20 @@ export default async function SeriesPage() {
                 <main className={series.body}>
                     <h1>Series</h1>
                     <p className={series.lead}>Every series in the draft, in Work order and then by title. What you change here changes the draft. {NOTHING_PUBLIC}</p>
-                    <div className={series.layout}>
-                        <SeriesList rows={screen.rows} unreadable={screen.unreadable} />
-                        <NewSeriesForm activeRevisionId={screen.activeRevisionId} />
-                    </div>
-                    {screen.work === null ? (
-                        <p className={series.unreadable}>Work order and the featured series can&apos;t be read right now, so they can&apos;t be changed here. The server log names the problem.</p>
-                    ) : (
+                    <Turns>
                         <div className={series.layout}>
-                            <Turns>
+                            <SeriesList rows={screen.rows} unreadable={screen.unreadable} />
+                            <NewSeriesForm activeRevisionId={screen.activeRevisionId} />
+                        </div>
+                        {screen.work === null ? (
+                            <p className={series.unreadable}>Work order and the featured series can&apos;t be read right now, so they can&apos;t be changed here. The server log names the problem.</p>
+                        ) : (
+                            <div className={series.layout}>
                                 <WorkOrderEditor work={screen.work} activeRevisionId={screen.activeRevisionId} />
                                 <FeaturedForm work={screen.work} activeRevisionId={screen.activeRevisionId} />
-                            </Turns>
-                        </div>
-                    )}
+                            </div>
+                        )}
+                    </Turns>
                 </main>
             )}
         </div>

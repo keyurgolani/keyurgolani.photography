@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import styles from '../curator.module.css';
+import DraftNote from '../inbox/DraftNote';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
+import { useKeptChoice } from '../inbox/useKeptText';
 import { orderSeries } from './actions';
 import Thumbnail from './Thumbnail';
 import { errorFor, offWhile, useOrder, type Press } from './useOrder';
@@ -72,6 +74,7 @@ function PhotoStrip({ photos, photoId, onChoose }: { photos: SequencePhoto[]; ph
 }
 
 interface CoverFieldsProps {
+    seriesId: string;
     photos: SequencePhoto[];
     cover: Cover;
     options: ReactNode;
@@ -95,14 +98,24 @@ interface Choice {
     point: Point;
 }
 
+/** The choice as a tab keeps it. */
+const keptOf = ({ photoId, set, point }: Choice): Record<string, string> => ({ photoId, focal: set ? 'set' : 'none', ...point });
+const choiceOf = ({ photoId, focal, x, y }: Record<string, string>): Choice => ({ photoId, set: focal === 'set', point: { x, y } });
+/** A typed percentage to a tenth, as the page shows a stored one. */
+const tenth = (typed: string) => (typed.trim() === '' ? '' : percentOf(Number(typed) / 100));
+
 /** The cover's list, its photograph, and its focal point. A press on the photograph, or a typed number, chooses "At the point below". */
-function CoverFields({ photos, cover, options, coverRef, focalRef, coverError, focalError }: CoverFieldsProps) {
+function CoverFields({ seriesId, photos, cover, options, coverRef, focalRef, coverError, focalError }: CoverFieldsProps) {
     const focal = cover?.focalPoint ?? null;
     const stored: Choice = { photoId: cover?.photoId ?? '', set: focal !== null, point: { x: percentOf(focal?.x ?? 0.5), y: percentOf(focal?.y ?? 0.5) } };
-    const [chosen, setChosen] = useState<Choice>(stored);
+    const sameAsStored = (one: Choice) => one.photoId === stored.photoId && one.set === stored.set && (!one.set || (tenth(one.point.x) === stored.point.x && tenth(one.point.y) === stored.point.y));
+    const isHere = (id: string) => id === '' || photos.some((photo) => photo.id === id);
+    const choice = useKeptChoice(`cover:${seriesId}`, (fields) => sameAsStored(choiceOf(fields)), (fields) => !isHere(fields.photoId));
+    const chosen = choice.chosen ? choiceOf(choice.chosen) : stored;
+    const setChosen = (next: Choice) => choice.choose(keptOf(next));
     // One taken out of the series can't be the cover, and the browser would show the first photograph in its place, with
     // this one's focal point. So the form goes back to the stored cover, and to this choice if the photograph is put back.
-    const now = chosen.photoId === '' || photos.some((photo) => photo.id === chosen.photoId) ? chosen : stored;
+    const now = isHere(chosen.photoId) ? chosen : stored;
     const { photoId, set, point } = now;
     // A focal point is a place in one photograph, so another one starts with none, and the stored cover with its own.
     const choose = (next: string) => setChosen(next === stored.photoId ? stored : { photoId: next, set: false, point: MIDDLE });
@@ -146,16 +159,20 @@ function CoverFields({ photos, cover, options, coverRef, focalRef, coverError, f
                     </label>
                 </div>
             </fieldset>
+            {sameAsStored(now) ? null : <DraftNote kept={choice.kept} />}
         </>
     );
 }
 
 /** The opening photograph's list and its photograph. */
-function OpeningField({ photos, openingPhotoId, options }: { photos: SequencePhoto[]; openingPhotoId: string | null; options: ReactNode }) {
+function OpeningField({ seriesId, photos, openingPhotoId, options }: { seriesId: string; photos: SequencePhoto[]; openingPhotoId: string | null; options: ReactNode }) {
     const stored = openingPhotoId ?? 'none';
-    const [chosen, setPhotoId] = useState(stored);
+    const isHere = (id: string) => id === 'none' || photos.some((photo) => photo.id === id);
+    const choice = useKeptChoice(`opening:${seriesId}`, (fields) => fields.photoId === stored, (fields) => !isHere(fields.photoId));
+    const chosen = choice.chosen?.photoId ?? stored;
+    const setPhotoId = (next: string) => choice.choose({ photoId: next });
     // As the cover's: a choice that left the series goes back to the stored one.
-    const photoId = chosen === 'none' || photos.some((photo) => photo.id === chosen) ? chosen : stored;
+    const photoId = isHere(chosen) ? chosen : stored;
     return (
         <>
             <label className={styles.label}>
@@ -168,6 +185,7 @@ function OpeningField({ photos, openingPhotoId, options }: { photos: SequencePho
             <PhotoStrip photos={photos} photoId={photoId} onChoose={setPhotoId} />
             {/* None opens on the first, so that's the one shown. */}
             <ChosenPhoto photo={photoId === 'none' ? photos[0] : photos.find((photo) => photo.id === photoId)} />
+            {photoId === stored ? null : <DraftNote kept={choice.kept} />}
         </>
     );
 }
@@ -232,7 +250,7 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                     {/* noValidate: the server words a refusal, by the field, rather than the browser. */}
                     <form key={`cover:${cover ? `${cover.photoId}:${heldBy(cover)}` : ''}`} className={series.subform} method="post" noValidate onSubmit={submit('cover', coverPress)} aria-labelledby="cover-form-heading" {...submitGate(ready)}>
                         <h3 id="cover-form-heading">Cover</h3>
-                        <CoverFields photos={photos} cover={cover} options={options} coverRef={coverRef} focalRef={focalRef} coverError={coverError} focalError={focalError} />
+                        <CoverFields seriesId={seriesId} photos={photos} cover={cover} options={options} coverRef={coverRef} focalRef={focalRef} coverError={coverError} focalError={focalError} />
                         {focalError ? (
                             <p className={styles.fieldError} id="focal-error" data-state="invalid">
                                 {focalError}
@@ -257,7 +275,7 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                     <SeriesAnswer state={opened ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} offers={lastCover} onPutBack={putBack} pending={pending} />
                     <form key={`opening:${order.openingPhotoId ?? ''}`} className={series.subform} method="post" onSubmit={submit('opening', openingPress)} aria-labelledby="opening-form-heading" {...submitGate(ready)}>
                         <h3 id="opening-form-heading">Opening photograph</h3>
-                        <OpeningField photos={photos} openingPhotoId={order.openingPhotoId} options={options} />
+                        <OpeningField seriesId={seriesId} photos={photos} openingPhotoId={order.openingPhotoId} options={options} />
                         <p className={styles.hint} id="opening-hint">
                             The photograph Home opens on while this series is featured.
                         </p>

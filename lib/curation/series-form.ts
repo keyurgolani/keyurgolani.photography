@@ -8,6 +8,7 @@ import { canonicalJson } from '../storage/canonical';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
 import { LockLostError, LockTimeoutError, withLock } from '../storage/lock';
 import { scrub } from './commands';
+import { couldntFinish } from './failure';
 import { photoThumbnail } from './inbox';
 import { WEB_ACTOR } from './inbox-form';
 import { madeBefore, noteMade, SERIES_KEY_RE } from './series-made';
@@ -298,9 +299,9 @@ export async function runSeriesAction(kind: SeriesActionKind, form: unknown, opt
             return answer('refused', seriesId, REFUSED);
         }
         if (error instanceof LockTimeoutError || error instanceof LockLostError) return answer('busy', seriesId, BUSY_ANSWER);
-        // Storage errors can name a host path, so only the kind of failure shows here. The server log keeps the rest.
+        // The server log keeps what the answer leaves out (failure.ts).
         console.error(`[curation] The series ${kind} on ${seriesId ?? 'a new series'} failed:`, error);
-        return answer('failed', seriesId, `The curator couldn't finish that (${error instanceof Error ? error.name : 'an error'}). Refresh and check the series before trying again.`);
+        return answer('failed', seriesId, couldntFinish('curator', 'series', error));
     }
 }
 

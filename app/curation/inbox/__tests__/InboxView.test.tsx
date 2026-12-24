@@ -19,6 +19,7 @@ import {
     type InboxView,
     type SeriesOption,
 } from '@/lib/curation/inbox-view';
+import { ITEM_CHANGED_EVENT } from '@/lib/curation/inbox-watch';
 import { createCurationSink } from '@/lib/curation/sink';
 import { setDataDir } from '@/test/helpers/tempDataRoot';
 
@@ -57,6 +58,7 @@ vi.mock('../actions', () => {
 
 const { default: InboxList } = await import('../InboxList');
 const { default: InboxDetailView } = await import('../InboxDetailView');
+const { keepPage } = await import('../../keepPage');
 const { default: WatcherNotice } = await import('../WatcherNotice');
 const { navigation, rememberedRow, rememberRow } = await import('../journey');
 
@@ -1574,5 +1576,26 @@ describe('the watcher notice (#14)', () => {
     it('says nothing about the watcher inside the item while it checks in', () => {
         render(<InboxDetailView view={view()} />);
         expect(within(document.getElementById('item')!).queryByRole('link', { name: /watcher/ })).toBeNull();
+    });
+});
+
+describe("the poll's word that the open item changed", () => {
+    it('blames another tab or the command line, unless a press here got no answer: then it may be that one (m-424)', async () => {
+        const changed = (id: string) => act(async () => void window.dispatchEvent(new CustomEvent(ITEM_CHANGED_EVENT, { detail: { id, version: 3 } })));
+        const mine = view({ items: [item({ id: EVT(77) })], selected: detail({ id: EVT(77) }) });
+        const first = renderInbox(mine);
+        await changed(EVT(77));
+        expect(screen.getByText(/in another tab or from the command line/)).toBeInTheDocument();
+        first.unmount();
+        vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
+        const form = new FormData();
+        form.set('eventId', EVT(77));
+        form.set('version', '3');
+        await keepPage<null, FormData>(async () => Promise.reject(new TypeError('Failed to fetch')))(null, form);
+        vi.unstubAllGlobals();
+        renderInbox(mine);
+        await changed(EVT(77));
+        expect(screen.getByText(/Your earlier press, the one that got no answer, may have been saved/)).toBeInTheDocument();
+        expect(screen.queryByText(/from the command line/)).toBeNull();
     });
 });

@@ -5,7 +5,7 @@ import { ArchiveRestore, Check, Plus, Save } from 'lucide-react';
 import styles from '../curator.module.css';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
 import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, releaseItem, reopenItem, restoreItem, retryItem } from './actions';
-import { keepPage } from '../keepPage';
+import { keepPage, pressUnanswered } from '../keepPage';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import DraftNote from './DraftNote';
 import OlderWords from './OlderWords';
@@ -155,6 +155,9 @@ const KEPT_EDITS = ' Your edits are still in the form, so copy anything you want
 
 /** #14 (A8): what the stale alert says when the poll, not an action, sees the item move. */
 export const POLLED_STALE = 'This item changed since the page loaded, in another tab or from the command line, so an action on it now would write nothing.';
+
+/** The same, when a press here got no answer: what the poll saw may be that press, saved after all. */
+const POLLED_OWN = 'This item changed since the page loaded. Your earlier press, the one that got no answer, may have been saved.';
 
 /**
  * #14 (A8): an item that changed since the page loaded, from an action's stale answer or the poll. `role="alert"`, so
@@ -1067,7 +1070,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
             {/* Every answer but a dismissal, a bind or an archive lands here, right under the buttons that produced it. */}
             <AnswerRegion show={slot === 'actions'} state={state} detail={detail} regionRef={answerRef} />
             {/* #14 (A8): the poll's word that the item moved, unless an action already said so. */}
-            {polledFor === detail.version && state.status !== 'stale' ? <StaleAlert message={POLLED_STALE} detail={detail} /> : null}
+            {polledFor === detail.version && state.status !== 'stale' ? <StaleAlert message={pressUnanswered(detail.id, detail.version) ? POLLED_OWN : POLLED_STALE} detail={detail} /> : null}
 
             {/* #17: on a held missing item, before Bind and Archive, which settle it once it's released. */}
             {detail.release ? <ReleaseForm key={`release-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}

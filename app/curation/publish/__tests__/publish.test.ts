@@ -364,7 +364,7 @@ describe('the review fixes', () => {
         if (record === null) throw new Error('No photo record');
         await writeAuthoredRecord({ ...record, alt: { kind: 'described', text: 'Changed in the Inbox meanwhile.', reviewed: false } }, { expectedVersion: record.version, root: fixture.root });
         const refused = await publishAction(blocked, form({ intent: 'mark-description', rowId: added.id, photoId: BREAKWATER, version: added.fix.version, valueHash: added.fix.valueHash, active: screen.active.revisionId }));
-        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: added.id, text: 'The description changed since the page loaded, so nothing was written.' });
+        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: added.id, text: 'The description changed since the page loaded, so nothing was written.', moved: true });
         expect(refused.result).toBe(blocked.result);
         expect((await readAuthoredRecord(fixture.root, 'photo', BREAKWATER))?.alt).toMatchObject({ text: 'Changed in the Inbox meanwhile.', reviewed: false });
         expect(revalidated).not.toContain('/curation/publish');
@@ -380,7 +380,7 @@ describe('the review fixes', () => {
         await writeAuthoredRecord({ ...series, photoIds: reordered }, { expectedVersion: series.version, root: fixture.root });
         const stamped = (await readAuthoredRecord(fixture.root, 'series', SALT_ROADS))?.review?.fields.photoIds;
         const refused = await publishAction(IDLE_STATE, form({ intent: 'mark-reviewed', rowId: moved.id, kind: 'series', id: SALT_ROADS, version: moved.fix.target.version, hashes: JSON.stringify(moved.fix.target.hashes), field: moved.fix.field, active: screen.active.revisionId }));
-        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: moved.id, text: 'The order changed since the page loaded, so nothing was written.' });
+        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: moved.id, text: 'The order changed since the page loaded, so nothing was written.', moved: true });
         expect((await readAuthoredRecord(fixture.root, 'series', SALT_ROADS))?.review?.fields.photoIds).toEqual(stamped);
     });
 

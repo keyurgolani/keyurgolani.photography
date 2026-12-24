@@ -1,10 +1,10 @@
 import { readRevisionFile } from './repository';
-import { coverAssetOf, hashValue, noteHandMade, stampsOf } from './review';
+import { coverAssetOf, hashValue, noteHandMade, publishedValue, stampsOf } from './review';
 import { readReviewContext } from './review-context';
 import { ReviewRefusedError, reviewNow } from './review-write';
 import { parseAuthoredRecord, type AuthoredKind } from './schema';
-import type { AuthoredRecord } from './types';
-import { canUsePublished, publishedValueCheck } from './use-published-rules';
+import type { AuthoredRecord, RevisionContent } from './types';
+import { authoredFromPublished, canUsePublished, publishedValueCheck } from './use-published-rules';
 import { readDocumentVersion } from '../storage/document';
 import { LockTimeoutError, withLock } from '../storage/lock';
 import { authoredRecordDir, readActivePointer, readAuthoredRecord, readWorkingLayer } from './working-layer';
@@ -42,7 +42,9 @@ export interface UsePublishedInput {
  * Write the published value of `input.field`, or throw: ReviewRefusedError
  * (`active-moved`, `inbox`, `not-clearable`), or AuthoredWriteError with
  * VERSION_CONFLICT when the version or the value moved, AUTHORED_LOCKED
- * when the lock stays busy. Returns the record as written.
+ * when the lock stays busy. Returns the record as written, by this call or
+ * by the same one just before it, whose answer may have been lost: nothing
+ * is written twice, and its undo can still be offered.
  */
 export async function writePublishedValue(input: UsePublishedInput, options: { waitMs?: number } = {}): Promise<AuthoredRecord> {
     const { root, record: ref, field, baseRevisionId } = input;
@@ -55,11 +57,12 @@ export async function writePublishedValue(input: UsePublishedInput, options: { w
             }
             if (pointer === null) throw new ReviewRefusedError('not-clearable', 'Nothing is published yet, so there is no published value.');
             const record = (await readAuthoredRecord(root, ref.kind, ref.id)) as AuthoredRecord | null;
+            const active = await readRevisionFile(root, pointer.revisionId);
+            if (active === null) throw new Error('The active pointer names a revision with no file.');
+            if (record !== null && (await alreadyWritten(root, record, input, active.content))) return record;
             if (record === null || record.version !== input.version || hashValue((record as unknown as Record<string, unknown>)[field]) !== input.valueHash) {
                 throw new AuthoredWriteError('VERSION_CONFLICT', ref, 'The value moved.');
             }
-            const active = await readRevisionFile(root, pointer.revisionId);
-            if (active === null) throw new Error('The active pointer names a revision with no file.');
             const layer = await readWorkingLayer(root);
             const [{ state, inbox }] = await reviewNow(root, ref, [field], { pointer, active, layer });
             // The same check the screen and photos diff offer by, the new-image guard included (A9 review).
@@ -101,6 +104,15 @@ async function beforePublished(root: string, written: AuthoredRecord, field: str
     const [was, is] = [before, written] as unknown as Record<string, unknown>[];
     const others = [...new Set([...Object.keys(was), ...Object.keys(is)])].filter((key) => key !== field && !WRITTEN_WITH.has(key));
     return others.every((key) => hashValue(was[key]) === hashValue(is[key])) ? before : null;
+}
+
+/** Whether `record`, one version on from the caller's, is what this very call would have written: the caller's value then, the published one now, and nothing else changed. */
+async function alreadyWritten(root: string, record: AuthoredRecord, { record: ref, field, version, valueHash }: UsePublishedInput, active: RevisionContent): Promise<boolean> {
+    if (record.version !== version + 1) return false;
+    const before = await beforePublished(root, record, field);
+    if (before === null || hashValue((before as unknown as Record<string, unknown>)[field]) !== valueHash) return false;
+    const published = authoredFromPublished(record, field, publishedValue(active, { record: ref, field }));
+    return published.ok && hashValue(published.value) === hashValue((record as unknown as Record<string, unknown>)[field]);
 }
 
 /** Whether undoPublishedValue() can take back what writePublishedValue() just wrote, so the screen offers only what it can do. */

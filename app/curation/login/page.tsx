@@ -104,6 +104,7 @@ export default async function CuratorLoginPage({ searchParams }: { searchParams:
             alertClassName={styles.refusal}
             alertBeforeButton
             action="/api/curation/login"
+            doneAt="/curation"
             submitLabel="Sign in"
             pendingLabel="Signing in…"
           >

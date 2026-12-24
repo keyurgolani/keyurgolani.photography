@@ -37,6 +37,7 @@ const { default: SequenceEditor } = await import('../SequenceEditor');
 const { default: CoverForm } = await import('../CoverForm');
 const { default: ChapterEditor } = await import('../ChapterEditor');
 const { default: SeriesEditForm } = await import('../SeriesEditForm');
+const { default: NewSeriesForm } = await import('../NewSeriesForm');
 const { FeaturedForm, WorkOrderEditor } = await import('../WorkOrder');
 const { Turns } = await import('../Turns');
 const { Line, makeLine, useTurn } = await import('../useTurn');
@@ -158,6 +159,7 @@ function WorkPage() {
     serve(worked, () => shownWork, setWork);
     return (
         <Turns>
+            <NewSeriesForm activeRevisionId={null} />
             <WorkOrderEditor work={work} activeRevisionId={null} />
             <FeaturedForm work={work} activeRevisionId={null} />
         </Turns>
@@ -291,6 +293,35 @@ describe('two presses in a row, in two sections of a page (m-432)', () => {
 });
 
 describe('answers in two sections (m-384)', () => {
+    it('shows a message only where the button was pressed, New series among them (m-419)', async () => {
+        render(<WorkPage />);
+        const failed = { refuse: "The curator couldn't finish that." };
+        server.next = [failed, failed, failed];
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Night ferries' } });
+        const shows = (name: string) => section(name).queryAllByText(failed.refuse).length;
+        await press('Make series');
+        await answerNext();
+        expect([shows('New series'), shows('Work order')]).toEqual([1, 0]);
+        await press('Move down: 1. Harbor');
+        await answerNext();
+        expect([shows('New series'), shows('Work order')]).toEqual([0, 1]);
+        // It waits for nobody, and the title is still there to press again.
+        await press('Make series');
+        await answerNext();
+        expect([shows('New series'), shows('Work order')]).toEqual([1, 0]);
+        expect(screen.getByLabelText('Title')).toHaveValue('Night ferries');
+    });
+
+    it("clears Save's answer too once another section's change is sent (m-419)", async () => {
+        render(<SeriesPage />);
+        server.next = [{ refuse: 'Not those words.' }];
+        await press('Save');
+        await answerNext();
+        expect(screen.getByText('Not those words.')).toBeInTheDocument();
+        await press('Move down: 1. Photo 1');
+        expect(screen.queryByText('Not those words.')).toBeNull();
+    });
+
     it("clears the other sections' answers when a change is sent, so two never contradict each other", async () => {
         render(<SeriesPage />);
         await press('Set cover');
@@ -742,5 +773,50 @@ describe('what is typed for the next chapter (m-436)', () => {
         await answerNext();
         expect(shownOrder.chapters.map((chapter) => chapter.title)).toEqual(['Dawn', 'Dusk']);
         expect([title().value, start().value]).toEqual(['Noon', P(2)]);
+    });
+});
+
+describe('a cover chosen and not set yet (left-4)', () => {
+    const form = (name: string) => within(screen.getByRole('form', { name }));
+    const cover = () => form('Cover');
+
+    it('is kept in the tab, with its focal point, and said to be unsaved, until it is set', async () => {
+        const first = render(<SeriesPage />);
+        expect(cover().queryByText(/Not saved yet/)).toBeNull();
+        fireEvent.change(cover().getByLabelText('Cover photograph'), { target: { value: P(3) } });
+        fireEvent.change(cover().getByLabelText('Across, %'), { target: { value: '12.5' } });
+        fireEvent.change(form('Opening photograph').getByLabelText('Opening photograph'), { target: { value: P(4) } });
+        expect(cover().getByText('Not saved yet. Kept in this tab.')).toBeInTheDocument();
+        first.unmount();
+        render(<SeriesPage />);
+        expect(cover().getByLabelText('Cover photograph')).toHaveValue(P(3));
+        expect(cover().getByLabelText('Across, %')).toHaveValue(12.5);
+        expect(cover().getByRole('radio', { name: 'At the point below' })).toBeChecked();
+        expect(cover().getByText('Not saved yet. Kept in this tab.')).toBeInTheDocument();
+        expect(form('Opening photograph').getByLabelText('Opening photograph')).toHaveValue(P(4));
+        await press('Set opening photograph');
+        await answerNext();
+        expect(form('Opening photograph').queryByText(/Not saved yet/)).toBeNull();
+        expect(window.sessionStorage.getItem(`curation-draft:opening:${SERIES}`)).toBeNull();
+        expect(cover().getByLabelText('Cover photograph')).toHaveValue(P(3));
+    });
+
+    it("isn't unsaved once it's what is stored again, and typing on the way there isn't undone", () => {
+        render(<SeriesPage />);
+        const across = () => cover().getByLabelText('Across, %');
+        fireEvent.change(across(), { target: { value: '' } });
+        expect(across()).toHaveValue(null);
+        expect(cover().getByText(/Not saved yet/)).toBeInTheDocument();
+        fireEvent.change(across(), { target: { value: '40.0' } });
+        expect((across() as HTMLInputElement).value).toBe('40.0');
+        expect(cover().queryByText(/Not saved yet/)).toBeNull();
+        expect(window.sessionStorage.getItem(`curation-draft:cover:${SERIES}`)).toBeNull();
+    });
+
+    it('is let go when its photograph has left the series since', () => {
+        window.sessionStorage.setItem(`curation-draft:cover:${SERIES}`, JSON.stringify({ basis: 'typed', fields: { photoId: P(9), focal: 'none', x: '50', y: '50' } }));
+        render(<SeriesPage />);
+        expect(cover().getByLabelText('Cover photograph')).toHaveValue(P(1));
+        expect(window.sessionStorage.getItem(`curation-draft:cover:${SERIES}`)).toBeNull();
     });
 });

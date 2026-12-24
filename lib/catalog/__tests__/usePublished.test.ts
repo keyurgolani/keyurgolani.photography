@@ -157,6 +157,19 @@ describe('writePublishedValue()', () => {
         expect(after.candidateId).not.toBe(before.candidateId);
     });
 
+    it('answers the same call sent again as done, writing nothing more, so a lost answer still has its undo (left-5)', async () => {
+        const input = await inputFor('photoIds');
+        const written = await writePublishedValue(input);
+        expect(await writePublishedValue(input)).toEqual(written);
+        expect(await series(SALT_ROADS)).toEqual(written);
+        expect(await canUndoPublished(fixture.root, written, 'photoIds')).toBe(true);
+        // Another value than the one shown, or any write since, is a change of someone else's.
+        await expect(writePublishedValue({ ...input, valueHash: hashValue(['ph_other']) })).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+        const { version, ...rest } = await series(SALT_ROADS);
+        await writeAuthoredRecord({ ...rest, version, title: 'Renamed since' }, { expectedVersion: version, root: fixture.root });
+        await expect(writePublishedValue(input)).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+    });
+
     it('refuses and writes nothing when the version, the value or the live revision moved', async () => {
         const input = await inputFor('photoIds');
         const version = (await series(SALT_ROADS)).version;
