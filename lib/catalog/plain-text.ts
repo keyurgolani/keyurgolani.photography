@@ -80,6 +80,9 @@ export type PlainTextProblem =
     | { kind: 'line-break' }
     | { kind: 'length'; length: number; limit: number };
 
+/** `value` as plainText() stores it when it passes, for a form to tell whether what's typed there would change anything. */
+export const asStored = (value: string): string => value.replace(/\r\n?/g, '\n').trim().normalize('NFC');
+
 /**
  * `value` as it is stored: line breaks as LF, trimmed, checked by
  * refusedCharacter(), NFC, and at most `limit` characters (code points). A

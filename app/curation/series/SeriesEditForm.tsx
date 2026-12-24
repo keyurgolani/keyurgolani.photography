@@ -11,6 +11,7 @@ import { saveSeries } from './actions';
 import SeriesAnswer from './SeriesAnswer';
 import { UNSENT, useLatest, useTurn } from './useTurn';
 import series from './series.module.css';
+import { asStored } from '@/lib/catalog/plain-text';
 import { IDLE_SERIES, NOTHING_PUBLIC, VISIBILITIES, VISIBILITY_HINT, VISIBILITY_LABEL, type SeriesActionState, type SeriesDetail, type SeriesField } from '@/lib/curation/series-view';
 
 const save = keepPage(saveSeries);
@@ -32,6 +33,9 @@ function focusTarget(refs: Refs, field: SeriesField): HTMLElement | null {
 /** The answer's words when it's about `name`, shown by that field. */
 const errorFor = (state: SeriesActionState, name: SeriesField) => (state.status === 'invalid' && state.field === name ? state.message : null);
 
+/** Whether what's typed would change what's stored: the server trims it, so a space at the end is nothing to save. */
+const differs = (typed: string, stored: string) => typed !== stored && asStored(typed) !== stored;
+
 /** The three texts, as one value: what typing was typed over. */
 const textOf = (detail: SeriesDetail) => JSON.stringify([detail.title, detail.statement, detail.shortStatement]);
 
@@ -47,7 +51,7 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
     const [shortStatement, setShortStatement] = useState(detail.shortStatement);
     // Typed and not saved yet, kept in this tab (journey.ts) against the text it was typed over, not the version, which
     // a change to the series' order moves on too.
-    const unsaved = title !== detail.title || statement !== detail.statement || shortStatement !== detail.shortStatement;
+    const unsaved = differs(title, detail.title) || differs(statement, detail.statement) || differs(shortStatement, detail.shortStatement);
     const [kept, setKept] = useState(true);
     const restored = useRef(false);
     useEffect(() => {
@@ -216,10 +220,9 @@ export default function SeriesEditForm({ detail, activeRevisionId }: { detail: S
     // Each answer is a new state, so this runs once for each: the field it's about takes focus, or the answer does.
     useEffect(() => {
         if (answered.status === 'idle') return;
-        if (answered.status === 'done') {
-            forgetDraft(detail.id);
-            if (away(refs.title.current?.closest('form'))) return;
-        }
+        // Either way the draft holds what was sent.
+        if (answered.status === 'done' || answered.status === 'unchanged') forgetDraft(detail.id);
+        if (answered.status === 'done' && away(refs.title.current?.closest('form'))) return;
         ((answered.field ? focusTarget(refs, answered.field) : null) ?? answerRef.current)?.focus();
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps

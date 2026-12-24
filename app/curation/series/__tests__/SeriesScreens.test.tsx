@@ -26,6 +26,7 @@ const { default: SeriesList } = await import('../SeriesList');
 const { default: NewSeriesForm } = await import('../NewSeriesForm');
 const { default: SeriesEditForm } = await import('../SeriesEditForm');
 
+const NOTE = 'Not saved yet. Kept in this tab.';
 const LIVE = `rev_${'b'.repeat(64)}`;
 
 beforeEach(() => {
@@ -265,5 +266,23 @@ describe("a series' page", () => {
         expect(status).toHaveFocus();
         expect(screen.getByLabelText('Title')).toHaveValue('Harbor at first light');
         expect(document.querySelector('input[name="version"]')).toHaveValue('5');
+    });
+
+    it('calls nothing unsaved that the server would store as it is, before a save and after one (m-437)', async () => {
+        const { rerender } = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ title: 'Café' })} />);
+        for (const [label, value] of [['Title', ' Cafe\u0301 '], ['Statement', 'The harbor before the ferries.\n\nA second paragraph.\n']]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+        expect(screen.queryByText(NOTE)).toBeNull();
+        expect(window.sessionStorage).toHaveLength(0);
+        sent.answer = answer('unchanged', 'edit', 'Nothing changed, so there is nothing to save.');
+        await submit(screen.getByRole('button', { name: 'Save' }));
+        expect(screen.queryByText(NOTE)).toBeNull();
+        fireEvent.change(screen.getByLabelText('Statement'), { target: { value: 'New words. ' } });
+        expect(screen.getByText(NOTE)).toBeInTheDocument();
+        sent.answer = answer('done', 'edit', 'Saved to the draft.', { serial: 2 });
+        await submit(screen.getByRole('button', { name: 'Save' }));
+        rerender(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ title: 'Café', version: 5, statement: 'New words.' })} />);
+        expect(screen.getByLabelText('Statement')).toHaveValue('New words.');
+        expect(screen.queryByText(NOTE)).toBeNull();
+        expect(window.sessionStorage).toHaveLength(0);
     });
 });
