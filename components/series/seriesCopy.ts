@@ -26,8 +26,27 @@ const COVER_BOXES: PhotoBox[] = [
 export const coverSizes = (image: { width: number; height: number } | null) =>
     image === null ? '(min-width: 485px) 93.4vw, calc(100vw - 2rem)' : photoSizes(image, 'contain', COVER_BOXES);
 
-/** Sequence thumbnails, a quarter of the row less its gaps on wide screens, a third on tablets, and half on phones. */
-export const ENTRY_SIZES = '(min-width: 64rem) 23vw, (min-width: 40rem) 33vw, 50vw';
+/**
+ * A sequence frame's width: a quarter, a third or half of the window, less its share of the gutters and gaps
+ * (SeriesPage.module.css, .entries). Light's and Bright's mats make it a little narrower, never wider.
+ */
+const ENTRY_WIDTHS = [
+    { media: '(min-width: 64rem)', vw: 25, lessRem: 2 },
+    { media: '(min-width: 40rem)', vw: 33, lessRem: 1.25 },
+    { vw: 50, lessRem: 1.25 },
+];
+
+/**
+ * A sequence thumbnail's sizes: it's shown whole in a frame of `slotRatio`, so an upright one asks for less than the
+ * frame's width. Without its dimensions there's no photograph, and the frame's width stands.
+ */
+export const entrySizes = (image: { width: number; height: number } | null, slotRatio: number) =>
+    photoSizes(image ?? { width: slotRatio, height: 1 }, 'contain', ENTRY_WIDTHS.map((width) => ({ ...width, ratio: slotRatio })));
+
+/** The frames' shapes, as SeriesPage.module.css has them: 3:2, and 4:5 where every photograph is upright. */
+export const SLOT_RATIO = 3 / 2;
+export const TALL_SLOT_RATIO = 4 / 5;
+
 /** The next series' cover at the end: the column on a phone, 26rem from there up (SeriesPage.module.css). */
 export const NEXT_SIZES = '(min-width: 28rem) 26rem, calc(100vw - 2rem)';
 export const SEQUENCE_HEADING = 'Sequence';

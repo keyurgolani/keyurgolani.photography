@@ -13,7 +13,7 @@ import { altOf, capturedSource, coverEntryName, locationLines, yearsLabel } from
 import { COVER_ID } from './returnPosition';
 import styles from './SeriesPage.module.css';
 
-export { ENTRY_SIZES, SEQUENCE_HEADING } from './seriesCopy';
+export { SEQUENCE_HEADING } from './seriesCopy';
 
 export interface SeriesPageProps {
     page: PublishedSeriesPage;

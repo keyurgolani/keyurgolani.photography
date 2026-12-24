@@ -12,7 +12,7 @@ import { fetchSeriesPage, readSeriesPages, SERIES_RESTORED_EVENT, writeSeriesPag
 import {
     addedLabel,
     END_OF_SERIES,
-    ENTRY_SIZES,
+    entrySizes,
     failedLabel,
     loadingLabel,
     OFFLINE,
@@ -22,7 +22,9 @@ import {
     SHOW_EARLIER,
     SHOW_MORE,
     showingLabel,
+    SLOT_RATIO,
     START_OF_SERIES,
+    TALL_SLOT_RATIO,
     tryAgainLabel,
 } from './seriesCopy';
 import { altOf } from './seriesLabels';
@@ -107,7 +109,7 @@ const failureText = (from: number, to: number) => (typeof navigator !== 'undefin
  * number inside it, and the title and description beside it, visible without
  * hover. `id="photo-<photoId>"` is what #5's Back and #9's Close return to.
  */
-function EntryList({ entries, total }: { entries: SeriesEntry[]; total: number }) {
+function EntryList({ entries, total, slotRatio }: { entries: SeriesEntry[]; total: number; slotRatio: number }) {
     return (
         <ol className={styles.entries} start={entries[0]?.position ?? 1}>
             {entries.map((entry) => (
@@ -121,7 +123,7 @@ function EntryList({ entries, total }: { entries: SeriesEntry[]; total: number }
                         // The focus ring clears the thumbnail's surround (--ring-room, SeriesPage.module.css).
                         data-ring-room=""
                     >
-                        <SeriesPhoto image={entry.image} alt="" sizes={ENTRY_SIZES} frameClassName={styles.thumbFrame} crop="contain" />
+                        <SeriesPhoto image={entry.image} alt="" sizes={entrySizes(entry.image, slotRatio)} frameClassName={styles.thumbFrame} crop="contain" />
                         {/* Unpadded, so the visible number is part of the link's name (WCAG 2.5.3). */}
                         <span className={styles.position} data-position="" data-grow-copy="">
                             {entry.position}
@@ -385,6 +387,8 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
 
     const { entries } = view;
     const sections = sequenceSections(entries, chapters);
+    const tall = allUpright(serverPage, total);
+    const slotRatio = tall ? TALL_SLOT_RATIO : SLOT_RATIO;
     const waiting = loading !== null || restoring !== null;
     const more = rangeOf('more', entries, total);
     const earlier = rangeOf('earlier', entries, total);
@@ -394,7 +398,7 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
     const earlierState = restoring ? 'restoring' : loading === 'earlier' ? 'loading' : failed === 'earlier' ? 'error' : 'idle';
 
     return (
-        <section ref={section} className={styles.sequence} data-shape={allUpright(serverPage, total) ? 'tall' : undefined} aria-labelledby="series-sequence" aria-busy={restoring ? true : undefined}>
+        <section ref={section} className={styles.sequence} data-shape={tall ? 'tall' : undefined} aria-labelledby="series-sequence" aria-busy={restoring ? true : undefined}>
             <h2 id="series-sequence" className={styles.sequenceHeading}>
                 {SEQUENCE_HEADING}
             </h2>
@@ -430,14 +434,14 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
             )}
 
             {sections.map((part, index) => {
-                if (part.chapter === null) return <EntryList key="lead" entries={part.entries} total={total} />;
+                if (part.chapter === null) return <EntryList key="lead" entries={part.entries} total={total} slotRatio={slotRatio} />;
                 const headingId = `series-chapter-${index}`;
                 return (
                     <section key={part.chapter.id} className={styles.chapter} aria-labelledby={headingId}>
                         <h3 id={headingId} className={styles.chapterTitle}>
                             {part.chapter.title}
                         </h3>
-                        <EntryList entries={part.entries} total={total} />
+                        <EntryList entries={part.entries} total={total} slotRatio={slotRatio} />
                     </section>
                 );
             })}
