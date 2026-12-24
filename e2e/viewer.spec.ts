@@ -866,7 +866,7 @@ test('a failed photograph says so, keeps its alt, and Retry loads the same varia
     });
     await openViewer(page, P[1]);
     const missing = page.locator('[data-surface="viewer"] [data-photo="unavailable"]');
-    await expect(missing).toContainText('This photograph could not be loaded.');
+    await expect(missing).toContainText('This photograph didn’t load.');
     await expect(missing).toContainText('Fixture description of photograph 0002.');
     // The failed box carries the alt, so the reading area's copy stays hidden: heard once (bug 9).
     const tree = await page.locator('body').ariaSnapshot();
@@ -892,7 +892,7 @@ test('on a phone held sideways, a failed photograph says what happened, with Ret
         await page.setViewportSize(size);
         await openViewer(page, P[1]);
         const missing = page.locator('[data-surface="viewer"] [data-photo="unavailable"]');
-        await expect(missing).toContainText('This photograph could not be loaded.');
+        await expect(missing).toContainText('This photograph didn’t load.');
         // A long description, as a real one is.
         await missing.locator('p').nth(1).evaluate((alt) => (alt.textContent = 'An old brick clock tower rises above trees beside a calm channel of the river. '.repeat(4)));
         const [box, said, retry] = await Promise.all([missing, missing.locator('p').first(), missing.getByRole('button', { name: 'Retry' })].map((part) => part.boundingBox()));

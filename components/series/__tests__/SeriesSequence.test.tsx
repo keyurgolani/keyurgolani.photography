@@ -200,7 +200,7 @@ describe('SeriesSequence', () => {
         fireEvent.click(more());
         await flush();
         expect(status()).toBe(failedLabel(101, 200));
-        expect(status()).toBe('Couldn’t load photographs 101 to 200.');
+        expect(status()).toBe('Photographs 101 to 200 didn’t load.');
         const retry = screen.getByRole('button', { name: tryAgainLabel(101, 200) });
         expect(retry).toHaveAccessibleName('Try again: photographs 101 to 200');
         expect(document.activeElement).toBe(retry);
@@ -372,7 +372,7 @@ describe('SeriesSequence', () => {
         fireEvent.click(more());
         await flush();
         expect(status()).toBe(`${failedLabel(101, 200)} ${OFFLINE}`);
-        expect(status()).toBe('Couldn’t load photographs 101 to 200. You appear to be offline.');
+        expect(status()).toBe('Photographs 101 to 200 didn’t load. You appear to be offline.');
     });
 
     it('formats counts past a thousand with a comma', () => {
@@ -583,9 +583,9 @@ describe('SeriesSequence on a deep entry (?photo=, B5)', () => {
         fireEvent.click(earlier());
         await flush();
         expect(positions()).toHaveLength(100);
-        expect(status()).toBe('Couldn’t load photographs 1 to 100.');
+        expect(status()).toBe('Photographs 1 to 100 didn’t load.');
         // The reason is beside the control too: the status is a whole page of photographs below it.
-        expect(earlierLine()).toHaveTextContent('Couldn’t load photographs 1 to 100.');
+        expect(earlierLine()).toHaveTextContent('Photographs 1 to 100 didn’t load.');
         expect(earlierLine()).toHaveAttribute('aria-hidden', 'true');
         const retry = screen.getByRole('button', { name: 'Try again: photographs 1 to 100' });
         expect(document.activeElement).toBe(retry);

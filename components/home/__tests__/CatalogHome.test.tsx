@@ -688,7 +688,7 @@ describe('CatalogHome', () => {
         } else {
           // Every image failed before hydration: the opening walk tries the next, which failed too.
           expect(holds()).toBe('no-photo');
-          expect(failure()).toBe('These photographs can’t be shown right now.');
+          expect(failure()).toBe('These photographs didn’t load.');
         }
       });
     }
@@ -819,7 +819,7 @@ describe('CatalogHome', () => {
       fail(0);
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
       expect(slideImage(3)).toBeInTheDocument();
-      expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+      expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
       expect(button('Retry')).toBeInTheDocument();
       expect(button('Skip')).toBeInTheDocument();
       expect(loading()).toBe('false');
@@ -858,7 +858,7 @@ describe('CatalogHome', () => {
       // The failure was that visit's: 0 fetches again, with 4 still on screen.
       expect(failure()).toBe('');
       fail(0);
-      expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+      expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(4));
     });
 
@@ -881,7 +881,7 @@ describe('CatalogHome', () => {
       load(3);
       click('Next photograph');
       fail(0);
-      expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+      expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
       load(0);
       expect(failure()).toBe('');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(0));
@@ -914,7 +914,7 @@ describe('CatalogHome', () => {
       load(3);
       click('Next photograph');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
-      expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+      expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
       expect(button('Skip')).toBeInTheDocument();
       // Nothing to fetch again.
       expect(queryButton('Retry')).toBeNull();
@@ -931,7 +931,7 @@ describe('CatalogHome', () => {
       expect(slideImage(0)?.parentElement?.querySelector('source[type="image/avif"]')).toBeNull();
       current.mockReturnValue(`http://localhost${image(0).variants.w1200.webp.url}`);
       fail(0);
-      expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+      expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
       expect(button('Retry')).toBeInTheDocument();
     });
 
@@ -1099,7 +1099,7 @@ describe('CatalogHome', () => {
       click('Next photograph');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(1));
       expect(heading()).toBe('Fixture series A');
-      expect(status().textContent).toBe('Couldn’t load photograph 02 of 03 in Fixture series B');
+      expect(status().textContent).toBe('Photograph 2 of 3 in Fixture series B didn’t load.');
       expect(said().textContent).toBe('2 of 4, Described photograph 1');
       // Skip moves on to 9, which loads: now B is on screen, so the chrome and the announcement follow.
       click('Skip');
@@ -1117,7 +1117,7 @@ describe('CatalogHome', () => {
       expect(status().textContent).toBe('');
       click('Next photograph');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(8));
-      expect(status().textContent).toBe('Couldn’t load photograph 03 of 03');
+      expect(status().textContent).toBe('Photograph 3 of 3 didn’t load.');
       // And it doesn't come back when the note goes: the next move is inside B.
       click('Next photograph');
       load(7);
@@ -1371,7 +1371,7 @@ describe('CatalogHome', () => {
       load(3);
       click('Next photograph');
       await flush();
-      expect(failure()).toBe('Couldn’t load photograph 05 of 06');
+      expect(failure()).toBe('Photograph 5 of 6 didn’t load.');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
       fetch.mockImplementation(async () => ok([3, 4, 5]));
       const before = live(fetch).length;
@@ -1417,7 +1417,7 @@ describe('CatalogHome', () => {
       click('Next photograph');
       await flush();
       expect(document.querySelector(`[data-photo-id="${id(4)}"] img`)).toBeNull();
-      expect(failure()).toBe('Couldn’t load photograph 05 of 06');
+      expect(failure()).toBe('Photograph 5 of 6 didn’t load.');
     });
 
     it('re-renders from the new revision once on a 409, however many requests get one', async () => {
@@ -1515,7 +1515,7 @@ describe('CatalogHome', () => {
         click('Next photograph');
         load(0);
         await decodes.reject(0);
-        expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+        expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
       });
 
@@ -1622,15 +1622,15 @@ describe('CatalogHome', () => {
         fail(0);
         fail(4);
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
-        expect(failure()).toBe('Some photographs couldn’t load.');
+        expect(failure()).toBe('Some photographs didn’t load.');
         // A polite notice: in the status region, never an alert.
-        expect(screen.getByText('Some photographs couldn’t load.').closest('[role="status"]')).not.toBeNull();
+        expect(screen.getByText('Some photographs didn’t load.').closest('[role="status"]')).not.toBeNull();
         expect(screen.queryByRole('alert')).toBeNull();
         expect(playback()).toBe('held');
         expect(holds()).toBe('');
         advance(HOME_AUTO_ADVANCE_MS * 3);
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
-        expect(failure()).toBe('Some photographs couldn’t load.');
+        expect(failure()).toBe('Some photographs didn’t load.');
         // Suspended, the button offers Play, and Play takes it up again a full interval later.
         click('Play slideshow');
         expect(playback()).toBe('advancing');
@@ -1657,7 +1657,7 @@ describe('CatalogHome', () => {
         expect(playback()).toBe('advancing');
         fail(4);
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
-        expect(failure()).toBe('Some photographs couldn’t load.');
+        expect(failure()).toBe('Some photographs didn’t load.');
         expect(playback()).toBe('held');
       });
 
@@ -1721,7 +1721,7 @@ describe('CatalogHome', () => {
         fail(3);
         fail(0);
         expect(homeState()).toBe('image-unavailable');
-        expect(failure()).toBe('These photographs can’t be shown right now.');
+        expect(failure()).toBe('These photographs didn’t load.');
         expect(button('Retry')).toBeInTheDocument();
         expect(queryButton('Skip')).toBeNull();
         // Next stays, the visitor's own way on.
@@ -1762,7 +1762,7 @@ describe('CatalogHome', () => {
         load(3);
         click('Next photograph');
         fail(0);
-        expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+        expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
         click('Skip');
         // Skip's move is on its way: the note and its buttons stay until it lands.
         expect(button('Skip')).toBeInTheDocument();
@@ -1804,7 +1804,7 @@ describe('CatalogHome', () => {
         advance(HOME_LOADING_TIMEOUT_MS - 1);
         expect(main()).toHaveAttribute('data-interface-state', 'immersive');
         advance(1);
-        expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+        expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
         expect(main()).toHaveAttribute('data-interface-state', 'interactive');
         expect(holds()).toBe('notice');
         expect(playback()).toBe('advancing');
@@ -1833,7 +1833,7 @@ describe('CatalogHome', () => {
         load(3);
         click('Next photograph');
         advance(HOME_LOADING_TIMEOUT_MS);
-        expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+        expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
         load(0);
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(0));
         expect(failure()).toBe('');
@@ -1853,7 +1853,7 @@ describe('CatalogHome', () => {
         tick();
         click('Pause slideshow');
         fail(0);
-        expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+        expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
         expect(button('Skip')).toBeInTheDocument();
       });
     });
@@ -2010,7 +2010,7 @@ describe('CatalogHome', () => {
         tick();
         fail(0);
         fail(4);
-        expect(failure()).toBe('Some photographs couldn’t load.');
+        expect(failure()).toBe('Some photographs didn’t load.');
         click('Retry');
         load(4);
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(4));
@@ -2055,7 +2055,7 @@ describe('CatalogHome', () => {
           online();
           fail(4);
           fail(1);
-          expect(failure()).toBe('Some photographs couldn’t load.');
+          expect(failure()).toBe('Some photographs didn’t load.');
           expect(playback()).toBe('held');
           online();
           load(1);
@@ -2069,7 +2069,7 @@ describe('CatalogHome', () => {
           click('Pause slideshow');
           click('Next photograph');
           fail(0);
-          expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+          expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
           online();
           load(0);
           expect(shownSlide()).toHaveAttribute('data-photo-id', id(0));
@@ -2134,7 +2134,7 @@ describe('CatalogHome', () => {
         advance(HOME_LOADING_TIMEOUT_MS - 3000 - 1);
         expect(failure()).toBe('');
         advance(1);
-        expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+        expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
       });
 
       it('a focused Skip that lands gives focus to Next, whichever control started the earlier move (6)', async () => {
@@ -2176,7 +2176,7 @@ describe('CatalogHome', () => {
         load(3);
         click('Next photograph');
         await flushAll();
-        expect(failure()).toBe('Couldn’t load photograph 05 of 06');
+        expect(failure()).toBe('Photograph 5 of 6 didn’t load.');
         fetch.mockImplementation(async () => ({ ok: true, status: 200, json: async () => ({ revisionId: REVISION, photos: [photo(3), photo(4, { image: null }), photo(5)] }) }) as unknown as Response);
         focus('Retry');
         click('Retry');
@@ -2329,10 +2329,10 @@ describe('CatalogHome', () => {
     const ofSize = (count: number) => published({ order: Array.from({ length: count }, (_, n) => n), opening: 2 });
 
     it.each([
-      [9, '03 / 09', 'Couldn’t load photograph 04 of 09'],
-      [10, '03 / 10', 'Couldn’t load photograph 04 of 10'],
-      [100, '003 / 100', 'Couldn’t load photograph 004 of 100'],
-      [120, '003 / 120', 'Couldn’t load photograph 004 of 120'],
+      [9, '03 / 09', 'Photograph 4 of 9 didn’t load.'],
+      [10, '03 / 10', 'Photograph 4 of 10 didn’t load.'],
+      [100, '003 / 100', 'Photograph 4 of 100 didn’t load.'],
+      [120, '003 / 120', 'Photograph 4 of 120 didn’t load.'],
     ])('pads the counter and the failure line to the digits of %i photographs', async (count, counter, line) => {
       await renderHome(ofSize(count));
       expect(position()).toBe(counter);
@@ -2353,7 +2353,7 @@ describe('CatalogHome', () => {
       load(3);
       click('Next photograph');
       fail(200);
-      expect(failure()).toBe('Couldn’t load photograph 001 of 120 in Fixture series B');
+      expect(failure()).toBe('Photograph 1 of 120 in Fixture series B didn’t load.');
     });
   });
 });

@@ -287,7 +287,7 @@ describe('StoryViewer', () => {
         const missing = container.querySelector('[data-photo="unavailable"]');
         // It says what happened, keeps the alt for everyone, and offers Retry (#7).
         expect(missing).toHaveTextContent(FAILED_LABEL);
-        expect(FAILED_LABEL).toBe('This photograph could not be loaded.');
+        expect(FAILED_LABEL).toBe('This photograph didn’t load.');
         expect(within(missing as HTMLElement).getByText(FAILED_LABEL).className).toMatch(/failedLabel/);
         expect(within(missing as HTMLElement).getByText('A fixture description of the visible scene.')).toBeInTheDocument();
         expect(within(missing as HTMLElement).getByRole('button', { name: RETRY_LABEL })).toBeInTheDocument();

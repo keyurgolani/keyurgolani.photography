@@ -8,7 +8,7 @@ export const ZOOM_LABEL = 'Zoom';
 /** The series page's missing-image copy (#5), for a photo whose revision holds no usable set. */
 export const UNAVAILABLE_LABEL = 'Photograph unavailable';
 /** A photograph whose file failed, its WebP retry included (#6): said above its alt, with RETRY_LABEL. */
-export const FAILED_LABEL = 'This photograph could not be loaded.';
+export const FAILED_LABEL = 'This photograph didn’t load.';
 
 /** The button under it. */
 export const RETRY_LABEL = 'Retry';
@@ -128,7 +128,7 @@ export function failedText(moved: string | null): string {
 
 /** A move asked for offline, by the controls and in the live region (#178). It doesn't navigate. */
 export function offlineText(step: 'previous' | 'next'): string {
-    return `You’re offline. The ${step} photograph couldn’t load.`;
+    return `You’re offline. The ${step} photograph didn’t load.`;
 }
 
 /** A photograph unpublished, or moved to another series, while the Viewer had it open or was moving to it (#178). */

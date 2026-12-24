@@ -170,7 +170,7 @@ function Peek({ side, peek }: { side: 'previous' | 'next'; peek: ViewerPeek }) {
         <div className={styles.peek} data-viewer-peek={side} aria-hidden="true">
             {image === null || failed ? (
                 <div className={styles.missing} style={image === null ? undefined : ({ '--ratio': `${image.width} / ${image.height}` } as CSSProperties)}>
-                    <span className={styles.missingLabel}>{UNAVAILABLE_LABEL}</span>
+                    {failed ? <span className={styles.failedLabel}>{FAILED_LABEL}</span> : <span className={styles.missingLabel}>{UNAVAILABLE_LABEL}</span>}
                 </div>
             ) : (
                 <div className={styles.frame} style={{ '--ratio': `${image.width} / ${image.height}` } as CSSProperties}>

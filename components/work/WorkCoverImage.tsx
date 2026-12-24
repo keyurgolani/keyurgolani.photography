@@ -42,7 +42,7 @@ export default function WorkCoverImage({ cover, loading = 'lazy', span = 'wide',
             <div className={`${styles.frame} ${styles.fallback}`} data-cover="unavailable">
                 {/* Hidden from assistive tech, as the cover itself is decorative: the title names the entry's link. */}
                 <span className={styles.fallbackText} aria-hidden="true">
-                    Cover unavailable
+                    {failed ? 'This cover didn’t load.' : 'Cover unavailable'}
                 </span>
             </div>
         );
