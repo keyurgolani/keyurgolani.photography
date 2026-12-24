@@ -424,6 +424,53 @@ describe('pulling the photograph down', () => {
     });
 });
 
+describe('one drag, one owner: its first clear direction moves or closes, never both', () => {
+    /** One slow finger, as a browser sends it: each pointer event, then its touch event. Along `points`, from 200, 300. */
+    const finger = (points: [number, number][]) => {
+        let now = 0;
+        vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => now);
+        const at = ([x, y]: [number, number]) => ({ identifier: 1, clientX: x, clientY: y, target: stage() });
+        const last = points[points.length - 1];
+        pointer(stage(), 'pointerdown', { x: 200, y: 300 });
+        fireEvent.touchStart(stage(), { touches: [at([200, 300])], changedTouches: [at([200, 300])] });
+        for (const [x, y] of points) {
+            now += 100;
+            pointer(stage(), 'pointermove', { x, y });
+            fireEvent.touchMove(stage(), { touches: [at([x, y])], changedTouches: [at([x, y])] });
+        }
+        now += 100;
+        pointer(stage(), 'pointerup', { x: last[0], y: last[1] });
+        fireEvent.touchEnd(stage(), { touches: [], changedTouches: [at(last)] });
+    };
+    const current = () => document.querySelector<HTMLElement>('[data-viewer-current]') as HTMLElement;
+
+    it('a pull that drifts sideways settles back', () => {
+        renderShell('modal', 2, { withImage: true });
+        finger([[200, 315], [200, 330], [120, 360], [60, 385]]);
+        expect(router.replace).not.toHaveBeenCalled();
+        expect(router.back).not.toHaveBeenCalled();
+        expect(current().style.transform).toBe('');
+    });
+
+    it('a swipe that drifts down never closes, though its first moves came in one', () => {
+        renderShell('modal', 2, { withImage: true });
+        // The browser hands over a frame's moves together: across first, then further down than across.
+        const coalesced = [[212, 302], [214, 320]].map(([x, y]) => ({ clientX: x, clientY: y, timeStamp: 0 }));
+        const event = new Event('pointermove', { bubbles: true });
+        Object.assign(event, { pointerId: 1, clientX: 214, clientY: 320, isPrimary: true, pointerType: 'touch', getCoalescedEvents: () => coalesced });
+        const at = (x: number, y: number) => ({ identifier: 1, clientX: x, clientY: y, target: stage() });
+        pointer(stage(), 'pointerdown', { x: 200, y: 300 });
+        fireEvent.touchStart(stage(), { touches: [at(200, 300)] });
+        fireEvent(stage(), event);
+        expect(root()).toHaveAttribute('data-gesture', 'swiping');
+        fireEvent.touchMove(stage(), { touches: [at(214, 320)] });
+        fireEvent.touchMove(stage(), { touches: [at(214, 450)] });
+        fireEvent.touchEnd(stage(), { touches: [], changedTouches: [at(214, 450)] });
+        expect(router.back).not.toHaveBeenCalled();
+        expect(current().style.transform).toBe('');
+    });
+});
+
 describe('two fingers on the photograph', () => {
     const image = () => screen.getByRole('img');
     const zoomed = () => stage().hasAttribute('data-zoomed');

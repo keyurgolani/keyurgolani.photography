@@ -615,6 +615,14 @@ test.describe('the photograph follows the finger (9a)', () => {
         await short.lift();
         await expect.poll(async () => (await photograph.boundingBox())!.y).toBeCloseTo(rest, 0);
         await expect(dialog(page)).toBeVisible();
+        // One that sets off down and drifts sideways is still the pull: it goes back, and never to the next photograph.
+        const drifts = await holdFinger(page, from);
+        await drifts.moveTo({ x: from.x, y: from.y + 30 });
+        await drifts.moveTo({ x: from.x - 140, y: from.y + 85 });
+        await page.waitForTimeout(120);
+        await drifts.lift();
+        await expect.poll(async () => (await photograph.boundingBox())!.y).toBeCloseTo(rest, 0);
+        await expectStill(page, P[1], 2);
         const long = await holdFinger(page, from);
         await long.moveTo({ x: from.x, y: from.y + 20 });
         await long.moveTo({ x: from.x, y: from.y + 170 });

@@ -92,8 +92,9 @@ export function usePullClose(rootRef: RefObject<HTMLElement | null>, shellRef: R
             if (pull === null || touch === undefined) return;
             const [across, down] = [touch.clientX - pull.x, touch.clientY - pull.y];
             if (pull.from === null) {
-                // Up is a scroll and across a swipe. Down from the first pixel, before the browser makes up its own mind.
-                if (down <= Math.abs(across) || !event.cancelable) {
+                // Up is a scroll and across a swipe. Down from the first pixel, before the browser makes up its own mind. The
+                // swipe settles its axis first, on moves this event leaves out, and one it has is never the pull's too.
+                if (down <= Math.abs(across) || !event.cancelable || root.dataset.gesture === 'swiping') {
                     if (Math.max(Math.abs(across), Math.abs(down)) >= CLAIM_SLOP) pull = null;
                     return;
                 }
