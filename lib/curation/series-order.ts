@@ -601,7 +601,7 @@ function featuredChange(ticked: readonly string[], site: AuthoredSite | null, { 
         return entry && entry.visibility !== 'published' ? [seriesName(entry.title)] : [];
     });
     const waits = unpublished.length > 0 ? ` Only a published series can be featured, so a publish waits until ${unpublished.join(' and ')} ${unpublished.length === 1 ? 'is' : 'are'} published or not featured.` : '';
-    const lead = titles.length === 1 ? `${titles[0]} is featured now, so Home opens on it.` : `Featured now: ${titles.join(', then ')}. Home opens on the first of them a publish holds.`;
+    const lead = titles.length === 1 ? `${titles[0]} is featured now, so Home opens on it.` : `Featured now: ${titles.join(', then ')}. Home starts on one of them at random each visit.`;
     return { seriesIds, done: `${lead}${waits}${note}` };
 }
 

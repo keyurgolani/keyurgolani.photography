@@ -552,13 +552,13 @@ describe('Work order and the featured series', { timeout: 30_000 }, () => {
 
     it('sets the featured series, keeping their order, warns of one not published, and clears them', async () => {
         const { root } = await world();
-        expect(await work(workForm(await site(root), 'featured', { featured: [COAST, HARBOR] }))).toMatchObject({ status: 'done', action: 'featured', message: `Featured now: Harbor, then Coast. Home opens on the first of them a publish holds. ${PUBLIC}` });
+        expect(await work(workForm(await site(root), 'featured', { featured: [COAST, HARBOR] }))).toMatchObject({ status: 'done', action: 'featured', message: `Featured now: Harbor, then Coast. Home starts on one of them at random each visit. ${PUBLIC}` });
         expect((await site(root)).featuredSeriesIds).toEqual([HARBOR, COAST]);
         expect((await site(root)).review?.fields.featuredSeriesIds).toMatchObject({ origin: 'curator', actor: WEB_ACTOR });
         expect(await work(workForm(await site(root), 'featured', { featured: [COAST] }))).toMatchObject({ status: 'done', message: `Coast is featured now, so Home opens on it. ${PUBLIC}` });
         expect(await work(workForm(await site(root), 'featured', { featured: [COAST, DRAFT] }))).toMatchObject({
             status: 'done',
-            message: `Featured now: Coast, then Salt roads. Home opens on the first of them a publish holds. Only a published series can be featured, so a publish waits until Salt roads is published or not featured. ${PUBLIC}`,
+            message: `Featured now: Coast, then Salt roads. Home starts on one of them at random each visit. Only a published series can be featured, so a publish waits until Salt roads is published or not featured. ${PUBLIC}`,
         });
         expect(await work(workForm(await site(root), 'featured', {}))).toMatchObject({ status: 'done', message: `No series is featured now, so Home has nothing to open on, and a publish waits until a published series is featured again. ${PUBLIC}` });
         expect((await site(root)).featuredSeriesIds).toEqual([]);
