@@ -16,7 +16,7 @@
 }
 
 /* The About tokens, which #11's ExternalLinks.module.css reads for its ink,
-   ground, rule, and focus ring. A link's box is drawn in the theme's strong
+   ground and rule. A link's box is drawn in the theme's strong
    rule, 3:1 or more on its paper, but in Black, which draws none at rest. */
 .root {
   --about-ground: var(--lts-paper);
@@ -343,8 +343,20 @@
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
+  transition: text-underline-offset var(--motion-fast) var(--ease-standard);
+}
+
+/* Pressed: the menu's 2 px line, as Work's foot has. */
+.footLink:active {
+  text-decoration-thickness: 2px;
 }
 
 .footLink:focus-visible {
   text-underline-offset: 0.4em;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .footLink:hover {
+    text-underline-offset: 0.4em;
+  }
 }

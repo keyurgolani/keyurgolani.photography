@@ -196,7 +196,6 @@
   display: block;
   /* Never past the widest file there is (--file-width, from SeriesPage), so a small one isn't stretched soft. */
   width: min(100%, var(--cover-height) * (var(--ratio)), var(--file-width, 100%));
-  border-radius: var(--gah-radius);
   color: inherit;
   text-decoration: none;
 }
@@ -343,7 +342,6 @@
 .entry {
   --ring-room: var(--gah-room-sm, 0px);
   display: block;
-  border-radius: var(--gah-radius);
   color: inherit;
   text-decoration: none;
 }
@@ -583,6 +581,18 @@
   font-weight: 500;
   font-size: var(--gah-type-ui);
   cursor: pointer;
+  transition: var(--control-fade);
+}
+
+/* Pressed, it gives, as every button does. */
+@media (prefers-reduced-motion: no-preference) {
+  .moreButton {
+    transition: var(--control-fade), scale var(--motion-base) var(--ease-spring);
+  }
+
+  .moreButton:not([aria-disabled='true']):active {
+    scale: var(--press-scale);
+  }
 }
 
 .moreButton[aria-disabled='true'] {
@@ -687,7 +697,7 @@
   overflow-wrap: anywhere;
   text-decoration: underline 1px transparent;
   text-underline-offset: 0.2em;
-  transition: text-decoration-color var(--motion-base) var(--ease-standard);
+  transition: text-decoration-color var(--motion-fast) var(--ease-standard);
 }
 
 .nextLink:is(:focus-visible, :has([data-pending])) .nextTitle {
@@ -711,15 +721,15 @@
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
-  transition: text-underline-offset var(--motion-base) var(--ease-standard);
+  transition: text-underline-offset var(--motion-fast) var(--ease-standard);
 }
 
 .allWork:is(:focus-visible, :has([data-pending])) {
   text-underline-offset: 0.4em;
 }
 
-/* Pressed, and its page on the way: the menu's 2 px line. */
-.allWork:has([data-pending]) {
+/* Pressed, and while its page is on the way: the menu's 2 px line. */
+.allWork:is(:active, :has([data-pending])) {
   text-decoration-thickness: 2px;
 }
 

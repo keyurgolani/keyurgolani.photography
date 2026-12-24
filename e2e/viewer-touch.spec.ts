@@ -1210,7 +1210,7 @@ test.describe('presentation', () => {
         if (!testInfo.project.use.hasTouch) {
             for (const control of controls.slice(0, 2)) {
                 await control.hover();
-                expect((await paintOf(control)).border, `${control} on hover`).toBe('rgb(244, 246, 245)');
+                await expect(control, 'on hover').toHaveCSS('border-top-color', 'rgb(244, 246, 245)');
             }
         }
         for (const name of ['Previous photograph', 'Next photograph']) {

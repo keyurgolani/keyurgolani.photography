@@ -110,23 +110,23 @@
 .theme-menu-preview {
   position: relative;
   display: grid;
-  width: 44px;
-  height: 32px;
+  width: 2.75rem;
+  height: 2rem;
   place-items: center;
   border-radius: var(--gah-radius);
   box-shadow: 0 0 0 1px var(--gah-preview-rule, var(--gah-rule));
 }
 
 .theme-menu-preview-photo {
-  width: 26px;
-  height: 17px;
+  width: 1.625rem;
+  height: 1.0625rem;
   background: linear-gradient(180deg, #49678f 0%, #c99a7a 62%, #2d2a35 63%, #1b1a22 100%);
 }
 
 .theme-menu-preview[data-preview='light'] { background: #ebe5d9; }
 .theme-menu-preview[data-preview='light'] .theme-menu-preview-photo { box-shadow: 0 0 0 3px #f8f5ee, 0 3px 5px -2px rgb(60 42 20 / 0.45); }
 .theme-menu-preview[data-preview='bright'] { background: #ffffff; }
-.theme-menu-preview[data-preview='bright'] .theme-menu-preview-photo { width: 22px; height: 14px; box-shadow: 0 0 0 3px #ffffff, 0 0 0 4px #111111; }
+.theme-menu-preview[data-preview='bright'] .theme-menu-preview-photo { width: 1.375rem; height: 0.875rem; box-shadow: 0 0 0 3px #ffffff, 0 0 0 4px #111111; }
 .theme-menu-preview[data-preview='dark'] { background: #080a09; }
 .theme-menu-preview[data-preview='dark'] .theme-menu-preview-photo { border-radius: 1px; }
 /* Black's is the print alone, edge to edge in a square tile: the OLED review's P2-3, so it never twins Dark's inset print. */

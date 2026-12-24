@@ -46,7 +46,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 1.125rem;
+  padding: 0 1rem;
   border: 1px solid var(--gah-rule-strong);
   border-radius: var(--gah-radius);
   background: none;
@@ -56,7 +56,7 @@
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), scale var(--motion-base) var(--ease-spring);
+  transition: var(--control-fade), scale var(--motion-base) var(--ease-spring);
 }
 
 .actions > a:first-child,
@@ -70,7 +70,7 @@
 /* Pressed, it gives, and it stays down and underlined while its page is on the way, as Home's buttons do. */
 @media (prefers-reduced-motion: no-preference) {
   .actions > :is(:active, [aria-busy='true'], :has([data-pending])) {
-    scale: 0.95;
+    scale: var(--press-scale);
   }
 }
 

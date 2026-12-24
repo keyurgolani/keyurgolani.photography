@@ -204,11 +204,11 @@
 @media (prefers-reduced-motion: no-preference) {
   .enter,
   .work {
-    transition: scale var(--motion-base) var(--ease-spring);
+    transition: var(--control-fade), scale var(--motion-base) var(--ease-spring);
   }
 
   :is(.enter, .work):is(:active, :has([data-pending])) {
-    scale: 0.95;
+    scale: var(--press-scale);
   }
 }
 

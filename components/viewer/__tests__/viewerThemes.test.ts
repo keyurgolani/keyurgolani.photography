@@ -130,6 +130,14 @@ describe('the Viewer in Black (OLED)', () => {
   });
 });
 
+it.each(['dark', 'black', ...THEMES])('an arrow with nowhere to go still reads, at 3:1, in %s', (theme) => {
+  const share = /^color-mix\(in srgb, var\(--cc-label\) (\d+)%, transparent\)$/.exec(value(".step[aria-disabled='true']", 'color') ?? '')?.[1];
+  const site = siteTokens(theme);
+  const ground = rgba(site['--gah-ground']);
+  const [r, g, b, a] = rgba(resolve('var(--gah-label)', site));
+  expect(contrast(over(`rgba(${r}, ${g}, ${b}, ${(a * Number(share)) / 100})`, ground), ground)).toBeGreaterThanOrEqual(3);
+});
+
 describe.each(THEMES)('the Viewer in %s', (theme) => {
   const viewer = tokens(theme, '.viewer');
 

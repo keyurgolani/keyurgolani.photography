@@ -6,6 +6,7 @@ import type { MouseEvent } from 'react';
 import { isBefore, markViewerClose } from '@/components/series/returnPosition';
 import type { ViewerChromeState, ViewerMode } from './viewerContext';
 import type { ViewerStep } from './viewerKeys';
+import { LONE_ICON, WORD_ICON } from '../iconSizes';
 import { positionRoom } from '../positionLabel';
 import { CLOSE_LABEL, NEXT_LABEL, PREVIOUS_LABEL, ZOOM_LABEL, headingLabel, positionLabel } from './viewerLabels';
 import styles from './StoryViewer.module.css';
@@ -26,8 +27,8 @@ export interface ViewerChromeProps {
 }
 
 const STEPS = {
-    previous: { label: PREVIOUS_LABEL, className: styles.previous, icon: <ArrowLeft aria-hidden="true" size={20} /> },
-    next: { label: NEXT_LABEL, className: styles.next, icon: <ArrowRight aria-hidden="true" size={20} /> },
+    previous: { label: PREVIOUS_LABEL, className: styles.previous, icon: <ArrowLeft aria-hidden="true" {...LONE_ICON} /> },
+    next: { label: NEXT_LABEL, className: styles.next, icon: <ArrowRight aria-hidden="true" {...LONE_ICON} /> },
 } as const;
 
 /**
@@ -90,12 +91,12 @@ export default function ViewerChrome({ state, mode, headingId, zoomed, onZoom, a
             <header className={styles.header}>
                 {mode === 'modal' && actions !== null ? (
                     <button type="button" className={styles.control} onClick={actions.close} data-viewer-close="">
-                        <X aria-hidden="true" size={18} />
+                        <X aria-hidden="true" {...WORD_ICON} />
                         {CLOSE_LABEL}
                     </button>
                 ) : (
                     <Link href={closeHref} replace prefetch={false} className={styles.control} onClick={mode === 'page' ? (event) => onPageClose(event, closeHref, actions) : undefined}>
-                        <X aria-hidden="true" size={18} />
+                        <X aria-hidden="true" {...WORD_ICON} />
                         {CLOSE_LABEL}
                     </Link>
                 )}
@@ -122,7 +123,7 @@ export default function ViewerChrome({ state, mode, headingId, zoomed, onZoom, a
                     data-asleep={hasImage && onZoom === undefined ? '' : undefined}
                     onClick={hasImage ? onZoom : undefined}
                 >
-                    {zoomed && hasImage ? <ZoomOut aria-hidden="true" size={18} /> : <ZoomIn aria-hidden="true" size={18} />}
+                    {zoomed && hasImage ? <ZoomOut aria-hidden="true" {...WORD_ICON} /> : <ZoomIn aria-hidden="true" {...WORD_ICON} />}
                     {ZOOM_LABEL}
                 </button>
             </header>

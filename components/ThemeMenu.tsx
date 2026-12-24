@@ -2,6 +2,7 @@
 
 import { Check } from 'lucide-react';
 import { type FocusEvent, lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { WORD_ICON } from './iconSizes';
 import QuietBoundary from './QuietBoundary';
 import { useThemeChoice } from './ThemeContext';
 import { THEME_CHOICES, type ThemeChoice } from './themeChoices';
@@ -223,7 +224,7 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
                   <span className="theme-menu-name">{THEME_LABELS[value].name}</span>
                   <span className="theme-menu-note">{THEME_LABELS[value].note}</span>
                 </span>
-                <Check size={16} strokeWidth={2} className="theme-menu-check" aria-hidden="true" />
+                <Check {...WORD_ICON} className="theme-menu-check" aria-hidden="true" />
               </label>
             ))}
           </fieldset>
