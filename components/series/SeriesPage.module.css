@@ -9,6 +9,17 @@
   color: var(--gah-ink);
 }
 
+/* The page's words stop growing at about 1500 px and its photographs don't. From 1920 px the words grow with the window
+   again, by the steps Home's take (HomeChrome.module.css). The page's own title and the menu keep their size. */
+@media (min-width: 120rem) {
+  .page {
+    --gah-type-title: clamp(2.25rem, 1.875vw, 3rem);
+    --gah-type-statement: clamp(1.1875rem, 1vw, 1.5rem);
+    --gah-type-ui: clamp(0.875rem, 0.73vw, 1rem);
+    --gah-type-label: clamp(0.75rem, 0.625vw, 0.875rem);
+  }
+}
+
 .header {
   max-width: 44rem;
   /* The All bodies of work link's box is taller than its words, so they start where the other pages' first words do. */
