@@ -7,7 +7,8 @@ import { VARIANT_FORMATS, VARIANT_WIDTHS } from '@/lib/identity/variants';
 import { mediaUrl } from '@/lib/media/url';
 import { setPrefersReducedMotion } from '@/test/matchMedia';
 import StoryViewer from '../StoryViewer';
-import ViewerShell from '../ViewerShell';
+import ViewerShell, { MOVE_WAIT_MS } from '../ViewerShell';
+import { lateText, offlineText } from '../viewerLabels';
 import ViewerUnavailable from '../ViewerUnavailable';
 import type { ViewerMode } from '../viewerContext';
 
@@ -650,6 +651,48 @@ describe('offline (#178)', () => {
         drag(-150);
         expect(router.replace).not.toHaveBeenCalled();
         expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You're offline. The next photograph couldn't load.");
+    });
+
+    const place = () => document.querySelector('header p')?.textContent;
+    const go = (connected: boolean) => {
+        online = connected;
+        act(() => {
+            window.dispatchEvent(new Event(connected ? 'online' : 'offline'));
+        });
+    };
+
+    it.each(['page', 'modal'] as const)('in the %s, a connection lost while a move is on its way says so, keeps the photograph and its number, and the move goes on when it returns', (mode) => {
+        const view = renderShell(mode, 2);
+        const here = place();
+        fireEvent.click(step('Next photograph'));
+        expect(place()).not.toBe(here);
+        go(false);
+        expect(place()).toBe(here);
+        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent(offlineText('next'));
+        expect(announcer()).toHaveTextContent(offlineText('next'));
+        // Its page still waits (pageRequests), so a press asks for nothing more.
+        fireEvent.click(step('Next photograph'));
+        go(true);
+        expect(document.querySelector('[data-viewer-offline]')).toBeNull();
+        view.move(3);
+        expect(router.replace).toHaveBeenCalledTimes(1);
+        fireEvent.click(step('Previous photograph'));
+        expect(router.replace).toHaveBeenLastCalledWith(photoHref(2), { scroll: false });
+    });
+
+    it('gives the controls back when a move never comes, so a press asks again', () => {
+        vi.useFakeTimers();
+        renderShell('page', 2);
+        const here = place();
+        fireEvent.click(step('Next photograph'));
+        advance(MOVE_WAIT_MS - 1);
+        expect(document.querySelector('[data-viewer-offline]')).toBeNull();
+        advance(1);
+        expect(place()).toBe(here);
+        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent(lateText('next'));
+        fireEvent.click(step('Next photograph'));
+        expect(document.querySelector('[data-viewer-offline]')).toBeNull();
+        expect(router.replace).toHaveBeenCalledTimes(2);
     });
 
     it('an end offline is still the end', () => {
