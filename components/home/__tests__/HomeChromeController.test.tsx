@@ -577,6 +577,74 @@ describe('HomeChromeController', () => {
     });
   });
 
+  describe('a second tap on the photograph', () => {
+    /** The first tap, which only shows the controls, and its click. */
+    const reveal = (photo: Element) => {
+      pointer(photo, 'pointerdown');
+      pointer(photo, 'pointerup');
+      click(photo);
+      expect(state()).toBe('interactive');
+    };
+
+    it('puts the controls away, and its click does not bring them back', () => {
+      const { photo, chrome } = renderHome();
+      reveal(photo);
+      advance(1000);
+      // Up, the chrome's own layer covers the photograph.
+      pointer(chrome, 'pointerdown');
+      expect(state()).toBe('interactive');
+      pointer(chrome, 'pointerup');
+      expect(state()).toBe('receding');
+      advance(FADE);
+      click(chrome);
+      expect(state()).toBe('immersive');
+      reveal(photo);
+    });
+
+    it('goes at once with reduced motion', () => {
+      setPrefersReducedMotion(true);
+      const { photo, chrome } = renderHome();
+      reveal(photo);
+      pointer(chrome, 'pointerdown');
+      pointer(chrome, 'pointerup');
+      click(chrome);
+      expect(state()).toBe('immersive');
+    });
+
+    it('leaves them for a drag, a long press, a mouse, a cancelled touch, a control, and a miss in the navigation', () => {
+      const { photo, chrome, next } = renderHome();
+      reveal(photo);
+      pointer(chrome, 'pointerdown', { clientX: 200 });
+      pointer(chrome, 'pointerup', { clientX: 140 });
+      expect(state()).toBe('interactive');
+      pointer(chrome, 'pointerdown');
+      advance(501);
+      pointer(chrome, 'pointerup');
+      expect(state()).toBe('interactive');
+      pointer(chrome, 'pointerdown', { pointerType: 'mouse' });
+      pointer(chrome, 'pointerup', { pointerType: 'mouse' });
+      expect(state()).toBe('interactive');
+      pointer(chrome, 'pointerdown');
+      pointer(chrome, 'pointercancel');
+      pointer(chrome, 'pointerup');
+      expect(state()).toBe('interactive');
+      for (const target of [next, chrome.querySelector('[data-chrome-region="nav"]')!]) {
+        pointer(target, 'pointerdown');
+        pointer(target, 'pointerup');
+        expect(state()).toBe('interactive');
+      }
+    });
+
+    it('leaves them while anything holds them up', () => {
+      const { photo, chrome } = renderHome();
+      reveal(photo);
+      act(() => api.hold('dialog'));
+      pointer(chrome, 'pointerdown');
+      pointer(chrome, 'pointerup');
+      expect(state()).toBe('interactive');
+    });
+  });
+
   describe('hover and press', () => {
     it('a mouse resting on a control holds the chrome, moving to another control keeps it, and leaving starts a fresh idle', () => {
       const { next, link, photo } = renderHome();

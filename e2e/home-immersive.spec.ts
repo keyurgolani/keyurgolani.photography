@@ -1029,8 +1029,11 @@ test.describe('the #1 checks', () => {
         await checkSurface(page, { controls: [sequenceControls(page), primary(page).locator('a, button')], chrome: [primary(page), themeToggle(page)] });
 
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-        if (isMobile) await revealByTap(page);
-        else await revealByMouse(page);
+        if (isMobile) {
+            // Up already from the keyboard, they'd go at a tap.
+            await expectHomeImmersive(page);
+            await revealByTap(page);
+        } else await revealByMouse(page);
         await expectNoA11yViolations(page);
         await expect(main(page)).not.toHaveAttribute('data-interface-state', 'immersive');
     });

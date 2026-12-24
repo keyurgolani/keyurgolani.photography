@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDocumentVisible } from '../motion/useDocumentVisible';
 import { usePrefersReducedMotion } from '../motion/usePrefersReducedMotion';
+import { claimsTouch } from '../viewer/swipe';
 import { HOME_CHROME_FADE_MS, HOME_CHROME_FIRST_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from './homeChromeConfig';
 import { HOVER, initialChrome, KEYBOARD_FOCUS, MENU, PRESS, reduceChrome, type ChromeEvent, type ChromeState, type IntroPhase } from './homeChrome';
 import { ChromeContext, useChromeContext, type ChromeContextValue, type HomeChromeApi, type HomeState } from './useHomeChrome';
@@ -14,6 +15,10 @@ const CONTROL = 'a[href], button, input, select, textarea';
 const NAV_ID = 'home-nav';
 /** Pressed alone, these only modify another key, so they aren't activity. */
 const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
+/** Where a second tap leaves the controls up: a near miss of a link in the navigation, or of a button on its glass. */
+const NOT_THE_PHOTOGRAPH = '[data-chrome-region="nav"], [data-glass]';
+/** A touch longer than this is a press, and one that went CLAIM_SLOP is a drag. */
+const TAP_MS = 500;
 /** The first gesture's click guard disarms this long after the gesture ends. */
 const GUARD_EXPIRY_MS = 500;
 
@@ -51,7 +56,7 @@ type HomeChromeControllerProps = {
  * key, a wheel or scroll, or a first tap, which only reveals. While the opening plays over a photograph that's in, a
  * press or a key other than Tab ends the opening instead. It shows once too, a moment after the opening ends, so a
  * first-time visitor sees whose site it is and that there are controls, and coming back starts with it up. It recedes `idleMs` after the last activity
- * unless a hold stands. It renders Home's `<main>` with the state as data
+ * unless a hold stands, or at once for a tap on the photograph while it's up. It renders Home's `<main>` with the state as data
  * attributes, and one setTimeout arms the idle, so mouse movement doesn't
  * re-render Home.
  */
@@ -294,6 +299,29 @@ export default function HomeChromeController({
       }
     };
 
+    // A finger down on the photograph while the controls are up. A second finger or a drag ends it.
+    let tap: { pointerId: number; x: number; y: number; t: number } | null = null;
+    const onTapStart = (event: PointerEvent) => {
+      tap = null;
+      if (!event.isPrimary || event.pointerType !== 'touch' || stateRef.current.visibility !== 'interactive') return;
+      if (!(event.target instanceof Element) || controlIn(chromeRef.current, event.target) || event.target.closest(NOT_THE_PHOTOGRAPH)) return;
+      tap = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, t: event.timeStamp };
+    };
+    // The second tap puts the controls away, as photo apps do. Anything holding them up still does.
+    const onTapEnd = (event: PointerEvent) => {
+      const start = tap;
+      tap = null;
+      if (start === null || event.pointerId !== start.pointerId || event.timeStamp - start.t > TAP_MS) return;
+      if (claimsTouch(event.clientX - start.x, event.clientY - start.y) !== null || stateRef.current.holds.size > 0) return;
+      // Its click would count as the next activity.
+      disarmClickGuard();
+      clickGuard = { expiry: setTimeout(disarmClickGuard, GUARD_EXPIRY_MS) };
+      send({ type: 'idleElapsed', skipFade: reducedMotionRef.current });
+    };
+    const onTapCancel = () => {
+      tap = null;
+    };
+
     const onPointerEnd = (event: PointerEvent) => {
       if (gesturePointer !== null && event.pointerId === gesturePointer) {
         gesturePointer = null;
@@ -368,6 +396,10 @@ export default function HomeChromeController({
       if (!endsOpening()) activity();
     };
 
+    // Before onPointerDown, which wakes the controls: the first tap only shows them.
+    root.addEventListener('pointerdown', onTapStart);
+    document.addEventListener('pointerup', onTapEnd);
+    document.addEventListener('pointercancel', onTapCancel);
     root.addEventListener('pointermove', onPointerMove);
     root.addEventListener('pointerdown', onPointerDown);
     root.addEventListener('click', onClick, true);
@@ -378,6 +410,9 @@ export default function HomeChromeController({
     document.addEventListener('keydown', onKeyDown, true);
     document.addEventListener('keyup', onKeyUp, true);
     return () => {
+      root.removeEventListener('pointerdown', onTapStart);
+      document.removeEventListener('pointerup', onTapEnd);
+      document.removeEventListener('pointercancel', onTapCancel);
       root.removeEventListener('pointermove', onPointerMove);
       root.removeEventListener('pointerdown', onPointerDown);
       root.removeEventListener('click', onClick, true);
@@ -391,7 +426,7 @@ export default function HomeChromeController({
       disarmClickGuard();
       root.removeAttribute('data-reveal-gesture');
     };
-  }, [activity, recheckKeyboardFocus, setHeld]);
+  }, [activity, recheckKeyboardFocus, send, setHeld]);
 
   // Focus, hover, scroll, and the open theme menu inside the chrome.
   useEffect(() => {
