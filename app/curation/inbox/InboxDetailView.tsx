@@ -293,7 +293,8 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                     key={detail.id}
                     detail={detail}
                     order={view.items.map((item) => item.id)}
-                    open={view.items.filter((item) => item.group === 'judgment').map((item) => item.id)}
+                    // A held item waits for the library, so only another held one, as when releasing them, moves on to it.
+                    open={view.items.filter((item) => item.group === 'judgment' && (detail.held || !item.held)).map((item) => item.id)}
                     activeRevisionId={view.activeRevisionId}
                     series={view.series}
                     seriesProblem={view.seriesProblem}

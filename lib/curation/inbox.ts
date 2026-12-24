@@ -89,7 +89,9 @@ function groupOf(event: CurationEvent, waiting: string | null, placed: boolean, 
     return needsJudgment(event, waiting, placed) ? 'judgment' : 'waiting';
 }
 
-const GROUP_ORDER: Record<ItemGroup, number> = { judgment: 0, unplaced: 1, waiting: 2, deferred: 3, placed: 4, settled: 5 };
+const GROUP_ORDER: Record<ItemGroup, number> = { judgment: 0, unplaced: 1, waiting: 2, deferred: 3, placed: 5, settled: 6 };
+/** Items the open library item holds come after all there is to decide or look at again, and before what's done. */
+const orderOf = (item: InboxItem): number => (item.held ? 4 : GROUP_ORDER[item.group]);
 
 function itemOf(event: CurationEvent, registry: Registry | null, waiting: string | null, placed: string | null, unplaced: string | null, held: boolean): InboxItem {
     const ready = readyProfile(event, registry);
@@ -571,7 +573,7 @@ async function readItems(root: string) {
     const placements = await placedItems(root, events);
     const items = events
         .map((event) => itemOf(event, registry, waitingReason(event, registry, profileId), placements.placed.get(event.id) ?? null, placements.unplaced.get(event.id) ?? null, held.has(event.id)))
-        .sort((a, b) => GROUP_ORDER[a.group] - GROUP_ORDER[b.group]);
+        .sort((a, b) => orderOf(a) - orderOf(b));
     const counts = {
         // A held item waits for the library, so it's left out of the judgment count, here and in the summary.
         needsJudgment: items.filter((item) => item.group === 'judgment' && !item.held).length,
@@ -612,7 +614,9 @@ export async function loadInbox(selectedId: string | null, options: LoadInboxOpt
 
     const wanted = selectedId !== null && EVENT_ID_RE.test(selectedId) ? selectedId : null;
     const query = options.query ?? ANY_QUERY;
-    const fallback = items.find((item) => item.group === 'judgment' && matchesQuery(item, query)) ?? null;
+    const candidates = items.filter((item) => item.group === 'judgment' && matchesQuery(item, query));
+    // A held item waits for the library, so it opens by itself only where a filter leaves nothing else to open.
+    const fallback = candidates.find((item) => !item.held) ?? (query.status !== null || query.type !== null ? candidates[0] : undefined) ?? null;
     const chosen = selectedId === null ? fallback : wanted === null ? null : (items.find((item) => item.id === wanted) ?? null);
     const event = chosen ? events.find((entry) => entry.id === chosen.id) ?? null : null;
     const selected = event && chosen ? await detailOf(root, event, chosen, registry, scrubbed, series) : null;

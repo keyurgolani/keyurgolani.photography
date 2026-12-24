@@ -196,6 +196,20 @@
   text-transform: uppercase;
 }
 
+/* #17's held items, folded while the library is away. The marker and the heading share a line. */
+.heldGroup > summary {
+  min-height: 44px;
+  padding: 0.75rem 1rem 0.25rem;
+  color: var(--gah-label);
+  font-size: var(--gah-type-label);
+  cursor: pointer;
+}
+
+.heldGroup > summary > .groupHeading {
+  display: inline;
+  padding: 0;
+}
+
 .items {
   margin: 0;
   padding: 0;

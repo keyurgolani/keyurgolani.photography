@@ -95,6 +95,8 @@ function ItemLink({ item, selected, query, readAt, pick, folder }: { item: Inbox
     );
 }
 
+const HELD_HEADING = 'On hold until the library is back';
+
 interface FolderRun {
     /** The folder said once above the rows, or null where each row says its own. */
     heading: string | null;
@@ -217,8 +219,9 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
     const canUnassign = [...choices.values()].some((choice) => choice.unassigned);
     const bulk = canDefer || canUnassign;
     const pickOf = (item: InboxItem) => (bulk ? { label: labels.get(item.id) ?? itemName(item), pickable: (choices.get(item.id)?.defer ?? false) || (choices.get(item.id)?.unassigned ?? false) } : null);
-    const judgment = shown.items.filter((item) => item.group === 'judgment');
-    const others = (['unplaced', 'waiting', 'deferred', 'placed', 'settled'] as const).map((group) => ({ group, items: shown.items.filter((item) => item.group === group) }));
+    const judgment = shown.items.filter((item) => item.group === 'judgment' && !item.held);
+    // #17's held items stand as a group of their own, in readItems()'s order.
+    const others = (['unplaced', 'waiting', 'deferred', 'held', 'placed', 'settled'] as const).map((group) => ({ group, items: shown.items.filter((item) => (item.held ? 'held' : item.group) === group) }));
     const empty = view.items.length === 0 && view.problems.length === 0;
     const rows: Record<string, BulkRow> = Object.fromEntries(shown.items.map((item) => [item.id, { label: labels.get(item.id) ?? itemName(item), href: rowHref(item, listQuery) }]));
     const firstPick = shown.items.find((item) => pickOf(item)?.pickable)?.id ?? null;
@@ -235,14 +238,26 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
             ) : null}
             {others
                 .filter(({ items }) => items.length > 0)
-                .map(({ group, items }) => (
-                    <div key={group}>
-                        <h2 className={styles.groupHeading} id={`group-${group}`}>
-                            {GROUP_HEADINGS[group]}
-                        </h2>
-                        <Rows items={items} label={GROUP_HEADINGS[group]} row={link} />
-                    </div>
-                ))}
+                .map(({ group, items }) =>
+                    group === 'held' ? (
+                        // Folded, since nothing in it can be decided until the library is back: open where it's what was asked for.
+                        <details key={group} className={styles.heldGroup} open={items.length === shown.items.length || items.some((item) => item.id === selectedId)}>
+                            <summary>
+                                <h2 className={styles.groupHeading}>
+                                    {HELD_HEADING} ({view.held})
+                                </h2>
+                            </summary>
+                            <Rows items={items} label={HELD_HEADING} row={link} />
+                        </details>
+                    ) : (
+                        <div key={group}>
+                            <h2 className={styles.groupHeading} id={`group-${group}`}>
+                                {GROUP_HEADINGS[group]}
+                            </h2>
+                            <Rows items={items} label={GROUP_HEADINGS[group]} row={link} />
+                        </div>
+                    ),
+                )}
         </>
     );
     return (
