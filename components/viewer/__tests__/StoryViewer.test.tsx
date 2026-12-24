@@ -213,9 +213,13 @@ describe('StoryViewer', () => {
     it('toggles Zoom as a pressed state, and the zoomed photograph sits in a scroll region the keyboard can reach', () => {
         const { container } = renderViewer();
         const zoom = screen.getByRole('button', { name: 'Zoom' });
+        // The glass's plus, then its minus: what the next press does.
+        const glass = () => zoom.querySelector('svg')?.classList.value;
+        expect(glass()).toMatch(/zoom-in/);
         zoom.focus();
         fireEvent.click(zoom);
         expect(zoom).toHaveAttribute('aria-pressed', 'true');
+        expect(glass()).toMatch(/zoom-out/);
         expect(document.activeElement).toBe(zoom);
         const region = screen.getByRole('region', { name: 'Zoomed photograph' });
         expect(region).toHaveAttribute('tabindex', '0');
