@@ -11,19 +11,20 @@
 
 .header {
   max-width: 44rem;
-  padding: clamp(3rem, 9vw, 7.5rem) 0 clamp(2rem, 4vw, 3.5rem);
+  /* The All work link's box is taller than its words, so they start where the other pages' first words do. */
+  padding: calc(var(--page-top) - 0.75rem) 0 clamp(2rem, 4vw, 3.5rem);
 }
 
-/* On a wide screen the statement sits beside the title and the facts, so the cover starts on the first screen. The facts
-   follow the statement in the DOM and hold no control, so the Tab order is the same either way. */
+/* On a wide screen the statement sits beside the title, so the cover starts on the first screen. */
 @media (min-width: 64rem) {
   .header {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    /* Never narrower than 7.5 times the title's size, so "Fourth on the Lake" keeps to one line. */
+    grid-template-columns: minmax(calc(7.5 * var(--gah-type-display)), 5fr) minmax(0, 7fr);
     grid-template-rows: auto auto 1fr;
     column-gap: clamp(2rem, 5vw, 5rem);
     max-width: none;
-    padding-top: clamp(2.5rem, 4vw, 4rem);
+    padding-bottom: 1.5rem;
   }
 
   .header > * {
@@ -32,14 +33,15 @@
 
   .header > .statement {
     grid-column: 2;
-    grid-row: 2 / span 2;
-    margin-top: 0;
+    /* Beside the All work link too, its first line level with it, so a long statement leaves more of the cover in view. */
+    grid-row: 1 / span 3;
+    margin-top: 0.75rem;
   }
 }
 
 /* The All work link above the title (#5), the same link as the one at the end. */
 .back {
-  margin: 0 0 clamp(1rem, 2.5vw, 1.75rem);
+  margin: 0 0 clamp(0.75rem, 2.5vw, 1.75rem);
 }
 
 /* The serif and its weight come from the global heading rule. */
@@ -74,7 +76,6 @@
 
 /* Derived: set in the sans at label size, under a rule, so the facts never read as authored copy. */
 .facts {
-  max-width: 44rem;
   margin-top: clamp(1.75rem, 3vw, 2.5rem);
   padding-top: 1rem;
   border-top: 1px solid var(--gah-rule);
@@ -112,6 +113,20 @@
   overflow-wrap: anywhere;
 }
 
+/* Every place, one after another, since a place is often "Kerry Park, Seattle, Washington" and a line for each made a long
+   list. It takes the rest of the facts' row, or a row of its own on a phone. */
+.places {
+  flex: 1 1 14rem;
+}
+
+.places li {
+  display: inline;
+}
+
+.places li + li::before {
+  content: ' \B7  ';
+}
+
 .source {
   display: block;
   margin-top: 0.125rem;
@@ -119,8 +134,8 @@
   font-size: var(--gah-type-label);
 }
 
-/* The cover at its own aspect ratio, no taller than 82svh, so a tall photograph
-   still leaves the sequence in reach. The cap is on the width (82svh times the
+/* The cover at its own aspect ratio, no taller than --cover-height, so a tall photograph
+   still leaves the sequence in reach. The cap is on the width (that height times the
    photograph's ratio, from SeriesPhoto's --ratio), not a max-height, which
    would shorten the box without narrowing it and crop the photograph. The
    fallback box keeps 3:2. */
@@ -131,7 +146,15 @@
   --series-cover-surround: var(--gah-surround-md, none);
   --series-cover-mark: var(--gah-surround-md, 0 0 0 1px var(--gah-rule-strong));
   --series-cover-room: var(--gah-room-md, 0px);
+  --cover-height: 82svh;
   margin: 0;
+}
+
+/* A little smaller on a laptop, so more of it shows on arrival. */
+@media (min-width: 64rem) and (max-height: 50rem) {
+  .stage {
+    --cover-height: 72svh;
+  }
 }
 
 @media (max-width: 39.99rem) {
@@ -147,7 +170,7 @@
   position: relative;
   display: block;
   overflow: hidden;
-  width: min(100%, calc(82svh * var(--ratio)));
+  width: min(100%, var(--cover-height) * (var(--ratio)));
   border-radius: var(--gah-photo-radius, var(--gah-radius));
   background: var(--gah-surface);
   box-shadow: var(--series-cover-surround);
@@ -162,14 +185,15 @@
   /* The focus ring clears the surround ([data-ring-room], globals.css). */
   --ring-room: var(--series-cover-room);
   display: block;
-  width: min(100%, calc(82svh * var(--ratio)));
+  /* Never past the widest file there is (--file-width, from SeriesPage), so a small one isn't stretched soft. */
+  width: min(100%, var(--cover-height) * (var(--ratio)), var(--file-width, 100%));
   border-radius: var(--gah-radius);
   color: inherit;
   text-decoration: none;
 }
 
 /* Inside the link the frame takes the link's --ratio, so a cover whose image
-   fails keeps the photograph's shape, and with it the 82svh cap. */
+   fails keeps the photograph's shape, and with it the height cap. */
 .coverLink .coverFrame {
   --ratio: inherit;
   width: 100%;
@@ -703,12 +727,13 @@
   }
 }
 
-/* A phone held sideways: the cover stands beside the words, so a series opens on its photograph there too. In Black it
-   meets the screen's edge on the right alone. */
-@media (min-width: 40rem) and (max-height: 30rem) {
+/* A phone held sideways, or a low window on a laptop: the cover stands beside the words, so a series opens on its
+   photograph there too. Its column is only as wide as the cover needs, and the words take the rest. In Black it meets the
+   screen's edge on the right alone. */
+@media (min-width: 35rem) and (max-height: 30rem), (min-width: 64rem) and (max-height: 44rem) {
   .page > article {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-columns: minmax(0, 1fr) min(56%, 82svh * (var(--cover-ratio, 3 / 2)));
     column-gap: 2rem;
     align-items: start;
   }
@@ -724,6 +749,7 @@
   }
 
   .page > article > .stage {
+    --cover-height: 82svh;
     grid-column: 2;
     margin: 1.25rem 0 0;
   }
@@ -732,12 +758,54 @@
     margin-right: calc(-1 * var(--site-gutter));
   }
 
+  :global(html[data-theme='black']) .page > article > .stage > .coverLink {
+    margin-left: auto;
+  }
+
   .header > .statement {
     margin-top: 1.25rem;
   }
 
   .back {
     margin: 0;
+  }
+}
+
+/* A cover taller than it's wide stands beside the words on every wide screen (data-cover, from SeriesPage): under them it
+   left most of the row empty. The same layout as above, with the page's own space over it. */
+@media (min-width: 64rem) and (min-height: 44.01rem) {
+  .page > article[data-cover='tall'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(56%, 82svh * (var(--cover-ratio)));
+    column-gap: clamp(2rem, 5vw, 5rem);
+    align-items: start;
+  }
+
+  .page > [data-cover='tall'] > * {
+    grid-column: 1 / -1;
+  }
+
+  .page > [data-cover='tall'] > .header {
+    display: block;
+    grid-column: 1;
+  }
+
+  .page > [data-cover='tall'] > .stage {
+    --cover-height: 82svh;
+    grid-column: 2;
+    margin: var(--page-top) 0 0;
+  }
+
+  :global(html[data-theme='black']) .page > [data-cover='tall'] > .stage {
+    margin-right: calc(-1 * var(--site-gutter));
+  }
+
+  :global(html[data-theme='black']) .page > [data-cover='tall'] > .stage > .coverLink {
+    margin-left: auto;
+  }
+
+  .page > [data-cover='tall'] > .header > .statement {
+    margin-top: clamp(1.25rem, 2.5vw, 2rem);
   }
 }
 

@@ -1,17 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { coverSizes, entrySizes, SLOT_RATIO, TALL_SLOT_RATIO } from '../seriesCopy';
+import { coverSizes, entrySizes, SLOT_RATIO, TALL_SLOT_RATIO, tallCover } from '../seriesCopy';
 
-// The series cover is drawn at its own shape, at most 82svh tall, in the column: the window less its two gutters,
+// The series cover is drawn at its own shape, at most 82svh tall (72svh on a laptop), in the column: the window less its two gutters,
 // clamp(1rem, 3.3vw, 3rem) each (styles/tokens.css). #6's size rule then asks for the narrower of the column and the
 // photograph at 82vh, the same rule Work's covers and Home's slide take.
+const PHONE_SIDEWAYS = '(min-width: 35rem) and (max-height: 30rem)';
+const LOW_WINDOW = '(min-width: 64rem) and (max-height: 44rem)';
+/** Beside the words, where the screen is low: 56vw, or the photograph at 82vh. */
+const beside = (aspect: string, atHeight: string, places = [PHONE_SIDEWAYS, LOW_WINDOW]) => places.map((media) => `${media} and (min-aspect-ratio: ${aspect}) ${atHeight}, ${media} 56vw, `).join('');
+
 describe('the series cover\'s sizes', () => {
     it('takes the gutters off the column, 2rem on a phone and 6.6vw past 485 px, and the 82vh cap where it binds', () => {
         expect(coverSizes({ width: 2400, height: 1600 })).toBe(
-            '(min-width: 485px) and (min-aspect-ratio: 1317/1000) 123vh, (min-width: 485px) 93.4vw, (min-aspect-ratio: 1230/1000) 123vh, calc(100vw - 2rem)',
+            beside('2196/1000', '123vh') + '(min-width: 64rem) and (max-height: 50rem) and (min-aspect-ratio: 1156/1000) 108vh, (min-width: 64rem) and (max-height: 50rem) 93.4vw, (min-width: 485px) and (min-aspect-ratio: 1317/1000) 123vh, (min-width: 485px) 93.4vw, (min-aspect-ratio: 1230/1000) 123vh, calc(100vw - 2rem)',
         );
         expect(coverSizes({ width: 1600, height: 2400 })).toBe(
-            '(min-width: 485px) and (min-aspect-ratio: 585/1000) 54.67vh, (min-width: 485px) 93.4vw, (min-aspect-ratio: 547/1000) 54.67vh, calc(100vw - 2rem)',
+            beside('976/1000', '54.67vh', ['(min-width: 64rem)', PHONE_SIDEWAYS, LOW_WINDOW]) + '(min-width: 64rem) and (max-height: 50rem) and (min-aspect-ratio: 514/1000) 48vh, (min-width: 64rem) and (max-height: 50rem) 93.4vw, (min-width: 485px) and (min-aspect-ratio: 585/1000) 54.67vh, (min-width: 485px) 93.4vw, (min-aspect-ratio: 547/1000) 54.67vh, calc(100vw - 2rem)',
         );
+    });
+
+    it('counts an upright or square cover as tall, and no wider one', () => {
+        expect([800 / 1000, 1, 1080 / 1059, 5 / 4, 3 / 2].map((shape) => tallCover({ width: shape * 1000, height: 1000 }))).toEqual([true, true, true, false, false]);
     });
 
     it('asks for the column without the photograph\'s dimensions', () => {

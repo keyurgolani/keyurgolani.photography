@@ -127,8 +127,8 @@ export interface SeriesFacts {
      * when none is dated.
      */
     captured: { fromYear: number; toYear: number; datedCount: number; source: 'capture-dates' } | null;
-    /** Distinct authored `location` values in sequence order. Null when no member has one. Never from GPS. */
-    locations: { values: string[]; source: 'photograph-records' } | null;
+    /** Distinct authored `location` values in sequence order, and how many entries carry one. Null when no member has one. Never from GPS. */
+    locations: { values: string[]; placedCount: number; source: 'photograph-records' } | null;
 }
 
 /** What `generateMetadata` needs, with paths only: the page makes them absolute on the site origin, or leaves them out. */
@@ -282,14 +282,17 @@ function factsOf(series: SeriesRecord, members: readonly Photo[], photoCount: nu
         ? { fromYear: Number(from.slice(0, 4)), toYear: Number(to.slice(0, 4)), datedCount, source: 'capture-dates' as const }
         : null;
     const values: string[] = [];
+    let placedCount = 0;
     for (const photo of members) {
         const location = text(photo.location)?.trim();
-        if (location && !values.includes(location)) values.push(location);
+        if (!location) continue;
+        placedCount++;
+        if (!values.includes(location)) values.push(location);
     }
     return {
         photoCount: { value: photoCount, source: 'published-sequence' },
         captured,
-        locations: values.length ? { values, source: 'photograph-records' } : null,
+        locations: values.length ? { values, placedCount, source: 'photograph-records' } : null,
     };
 }
 

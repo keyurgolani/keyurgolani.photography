@@ -199,7 +199,8 @@ describe('every screen projection serializes byte for byte as pinned', () => {
             // adds ?photo= pages for the second page, the first, another series' photograph and an unknown one.
             // Each entry carries its photograph's `caption`, the owner's note, here and in the continuation.
             // The page names the next series, `next`, with its slug and its cover's public image; without those two the pin is what it was.
-            series: '312745499eafd29b0be0ee12fbe4b102f72bf4190e98e5588ac5137f07139884',
+            // Round four: the series' places carry how many photographs name one (placedCount).
+            series: '9d3254cd0afb547e3dcfcbfc3a1ad572273b9a240cc104207e72833d38b1d76a',
             // v2.0.0: each continuation page carries prevHref for Show earlier, and the walk follows it back from each ?photo= page.
             continuation: 'a3be1f664237093278957ccc9b463140302fdc9da8fcae996f56c465458885fd',
             // v2.0.0: a letter-case variant, and a published photo under any other slug in shape, answer a 308 to its one home.
@@ -217,7 +218,7 @@ describe('every screen projection serializes byte for byte as pinned', () => {
             work: 'c41aff700e0986dba4d483d4bf8a51310a0c8556b147acb3cacb77cee2d7ee9f',
             // 16-2: a series page's continuation path comes from the route builder, so a preview's points at its own mirror.
             // v2.0.0: as on the public routes.
-            series: '2b1b48814e8e905dd8b687ab40f8e244d434ba5d8256ef453cf2641742971702',
+            series: 'd39c35c5d3c74cd42623a17e14e8846c96766886fdc7fd1e0ba54abc9de61a46',
             continuation: 'f703e4d9a93da81c077cb1ef639c8ce1f49e7e243a029bdd64444493dffa0f26',
             // #178: as on the public routes.
             viewer: '4af51c5ea70b029aa5a5c6c7bde4d32f149256c39c5472b6c00a2aba548ba890',

@@ -28,6 +28,8 @@
 
   --site-nav-height: 3.5rem;
   --site-gutter: clamp(1rem, 3.3vw, 3rem);
+  /* From the navigation to a page's first words, on Work, a series and About. */
+  --page-top: clamp(1.5rem, 4.5vw, 4rem);
   /* Motion: a control's answer, a surface coming or going, and a slow drift. Every stylesheet takes its durations from
      these, but for the few set pieces styles/__tests__/motionTokens.test.ts names. components/motion/tokens.ts has the
      same values for scripts. */

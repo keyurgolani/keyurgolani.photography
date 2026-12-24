@@ -8,8 +8,8 @@ import SeriesEndLinks from './SeriesEndLinks';
 import SeriesPhoto from './SeriesPhoto';
 import SeriesReturn from './SeriesReturn';
 import SeriesSequence from './SeriesSequence';
-import { coverSizes } from './seriesCopy';
-import { altOf, capturedSource, coverEntryName, locationLines, yearsLabel } from './seriesLabels';
+import { coverSizes, tallCover } from './seriesCopy';
+import { altOf, capturedSource, coverEntryName, placesSource, yearsLabel } from './seriesLabels';
 import { COVER_ID } from './returnPosition';
 import styles from './SeriesPage.module.css';
 
@@ -58,15 +58,15 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
                     </div>
                 )}
                 {facts.locations !== null && (
-                    <div className={styles.fact}>
+                    <div className={`${styles.fact} ${styles.places}`}>
                         <dt>{facts.locations.values.length === 1 ? 'Location' : 'Locations'}</dt>
                         <dd data-source={facts.locations.source}>
                             <ul>
-                                {locationLines(facts.locations.values).map((line) => (
-                                    <li key={line}>{line}</li>
+                                {facts.locations.values.map((place) => (
+                                    <li key={place}>{place}</li>
                                 ))}
                             </ul>
-                            <span className={styles.source}>From the photograph records</span>
+                            <span className={styles.source}>{placesSource(facts.locations.placedCount, total)}</span>
                         </dd>
                     </div>
                 )}
@@ -101,7 +101,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
     const workHref = `${page.workHref}#${workEntryId(page.slug)}`;
     return (
         <main className={styles.page} data-catalog-revision={page.catalogRevision}>
-            <article aria-labelledby="series-title">
+            <article aria-labelledby="series-title" data-cover={cover && tallCover(cover.image) ? 'tall' : undefined} style={cover ? ({ '--cover-ratio': `${cover.image.width} / ${cover.image.height}` } as CSSProperties) : undefined}>
                 <header className={styles.header}>
                     {/* A paragraph, not a nav: SiteNav is the page's one navigation landmark. */}
                     <p className={styles.back}>
@@ -130,7 +130,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                             prefetch={false}
                             aria-label={coverEntryName({ title: cover.title, alt: altOf(cover.description), position: cover.position, total })}
                             className={styles.coverLink}
-                            style={{ '--ratio': `${cover.image.width} / ${cover.image.height}` } as CSSProperties}
+                            style={{ '--ratio': `${cover.image.width} / ${cover.image.height}`, '--file-width': `${cover.image.variants.w1920.webp.width}px` } as CSSProperties}
                             // The focus ring clears the cover's surround (--ring-room, SeriesPage.module.css).
                             data-ring-room=""
                         >

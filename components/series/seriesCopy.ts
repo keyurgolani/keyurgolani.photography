@@ -7,15 +7,24 @@
 
 import { photoSizes, type PhotoBox } from '@/components/photoSizes';
 
+/** Where the cover stands beside the words, on a phone held sideways and in a low window: 56% of the page at most. */
+const BESIDE = ['(min-width: 35rem) and (max-height: 30rem)', '(min-width: 64rem) and (max-height: 44rem)'];
+
 /**
  * The cover's box: the column, the window less its two gutters, which are
  * clamp(1rem, 3.3vw, 3rem) each (styles/tokens.css), so 2rem off under 485 px
- * and 6.6vw off over it, and at most 82svh tall (SeriesPage.module.css).
+ * and 6.6vw off over it, and at most 82svh tall, or 72svh on a laptop (SeriesPage.module.css).
  */
 const COVER_BOXES: PhotoBox[] = [
+    ...BESIDE.map((media) => ({ media, vw: 56, heightVh: 82 })),
+    { media: '(min-width: 64rem) and (max-height: 50rem)', vw: 93.4, heightVh: 72 },
     { media: '(min-width: 485px)', vw: 93.4, heightVh: 82 },
     { vw: 100, lessRem: 2, heightVh: 82 },
 ];
+
+/** A cover taller than it's wide, or as good as square, stands beside the words on every wide screen. */
+export const tallCover = (image: { width: number; height: number }) => image.width / image.height < 1.1;
+const TALL_BOX: PhotoBox = { media: '(min-width: 64rem)', vw: 56, heightVh: 82 };
 
 /**
  * The cover's sizes by #6's size rule: drawn at its own shape, it's shown
@@ -24,7 +33,7 @@ const COVER_BOXES: PhotoBox[] = [
  * Without its dimensions, the column.
  */
 export const coverSizes = (image: { width: number; height: number } | null) =>
-    image === null ? '(min-width: 485px) 93.4vw, calc(100vw - 2rem)' : photoSizes(image, 'contain', COVER_BOXES);
+    image === null ? '(min-width: 485px) 93.4vw, calc(100vw - 2rem)' : photoSizes(image, 'contain', tallCover(image) ? [TALL_BOX, ...COVER_BOXES] : COVER_BOXES);
 
 /**
  * A sequence frame's width from two across up: a quarter, a third or half of the window, less its share of the gutters
