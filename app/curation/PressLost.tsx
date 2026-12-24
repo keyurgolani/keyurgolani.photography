@@ -5,10 +5,11 @@ import { WifiOff, X } from 'lucide-react';
 import styles from './curator.module.css';
 import { PRESS_LOST_EVENT, type Lost } from './keepPage';
 
-/** Unreachable can't say nothing was written: the press may have arrived and only its answer been lost. */
+/** Only a press the server turned away can say nothing was written: any other may have arrived, and only its answer been lost. */
 const TEXT: Record<Lost, string> = {
     unreachable: "The curator can't be reached, so that may not have been saved. This page is as you left it. Check your connection, then press the button again.",
     'signed-out': "You're signed out, so that wasn't saved. This page is as you left it. Sign in again in a new tab, then come back and press the button again.",
+    'signed-out-since': "You're signed out, and what you pressed may have been saved before that. This page is as you left it. Sign in again in a new tab, then come back and press the button again.",
     updated: "The curator was updated while this page was open, so that wasn't saved. Refresh the page, then do it again.",
 };
 
@@ -36,7 +37,7 @@ export default function PressLost() {
             <button type="button" className={styles.pressLostClose} aria-label="Close" onClick={() => setLost(null)}>
                 <X size={18} aria-hidden="true" />
             </button>
-            {lost === 'signed-out' ? (
+            {lost === 'signed-out' || lost === 'signed-out-since' ? (
                 <a className={styles.linkButton} href="/curation/login" target="_blank" rel="noopener">
                     Sign in
                     <span className={styles.visuallyHidden}> (opens in a new tab)</span>

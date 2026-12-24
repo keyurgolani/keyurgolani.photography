@@ -9,6 +9,7 @@ import {
     loginRedirectPath,
     redirectScheme,
 } from './lib/curation/auth/policy';
+import { SIGNED_OUT_ANSWER } from './lib/curation/auth/answers';
 import { UNAVAILABLE_HEADERS, UNAVAILABLE_HTML } from './lib/curation/auth/unavailable';
 import { hasEncodedSeparator, isUnderPhotos, resolvedPathname } from './utils/publicDerivatives';
 
@@ -62,18 +63,20 @@ function reachesPhotos(url: string): boolean {
     return hasEncodedSeparator(pathname) || isUnderPhotos(pathname);
 }
 
-const DENIAL_TEXT: Record<number, string> = { 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 421: 'Misdirected Request' };
+const DENIAL_TEXT: Record<number, string> = { 401: SIGNED_OUT_ANSWER, 403: 'Forbidden', 404: 'Not Found', 421: 'Misdirected Request' };
 
 /**
  * A refused curator request, with every curator response header. A 503,
  * the curator's setup incomplete, is the one fixed page in
- * lib/curation/auth/unavailable.ts, the same on every path and method.
+ * lib/curation/auth/unavailable.ts, the same on every path and method. A
+ * server action's is `text/plain` and nothing more, the one type whose words
+ * Next's client passes on to the page.
  */
-function curatorDenial(status: number): NextResponse {
+function curatorDenial(status: number, action = false): NextResponse {
     if (status === 503) return new NextResponse(UNAVAILABLE_HTML, { status, headers: UNAVAILABLE_HEADERS });
     return new NextResponse(DENIAL_TEXT[status], {
         status,
-        headers: { ...CURATOR_RESPONSE_HEADERS, ...CURATOR_FRAME_POLICY, ...PLAIN_TEXT },
+        headers: { ...CURATOR_RESPONSE_HEADERS, ...CURATOR_FRAME_POLICY, ...PLAIN_TEXT, ...(action ? { 'Content-Type': 'text/plain' } : {}) },
     });
 }
 
@@ -174,7 +177,7 @@ export function proxy(request: NextRequest): NextResponse {
                 const scheme = redirectScheme({ host, forwardedProto: request.headers.get('x-forwarded-proto') }, process.env);
                 return toLogin(host.toLowerCase(), scheme, request.headers.get('cookie'));
             }
-            return curatorDenial(denial.status);
+            return curatorDenial(denial.status, action);
         }
         const response = NextResponse.next();
         for (const [name, value] of Object.entries(CURATOR_RESPONSE_HEADERS)) response.headers.set(name, value);

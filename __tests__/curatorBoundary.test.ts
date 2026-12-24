@@ -9,6 +9,7 @@ import nextConfig from '../next.config.mjs';
 import { makeCuratorSecrets, type TestCuratorSecrets } from '../test/helpers/curatorSecrets';
 import { resetLoginForTests } from '../lib/curation/auth/login';
 import { CURATOR_FRAME_POLICY, CURATOR_RESPONSE_HEADERS } from '../lib/curation/auth/policy';
+import { SIGNED_OUT_ANSWER } from '../lib/curation/auth/answers';
 import { deleteSession, resetSessionsForTests, SESSION_COOKIE, signSessionId, createSession } from '../lib/curation/auth/sessions';
 import { SUBMIT_GATE_SCRIPT } from '../components/site/submitGateScript';
 import { THEME_INIT_SCRIPT } from '../components/site/themeScript';
@@ -232,6 +233,14 @@ describe('proxy.ts and the curator session', () => {
             expect(response.status, `${method} ${pathname} ${JSON.stringify(extra)}`).toBe(401);
             expectCuratorHeaders(response);
         }
+    });
+
+    it("tells a server action's page that the press never ran, in words Next's client passes on", async () => {
+        // Next hands the page an error's words only for exactly `text/plain`; keepPage.ts reads them.
+        const response = await send('/curation/inbox', { method: 'POST', headers: { origin: CURATOR_ORIGIN, 'next-action': ACTION_ID } });
+        expect(response.headers.get('content-type')).toBe('text/plain');
+        expect(await response.text()).toBe(SIGNED_OUT_ANSWER);
+        expect((await send('/api/curation/events')).headers.get('content-type')).toBe('text/plain; charset=utf-8');
     });
 
     it('builds the login redirect on the allowed Host it came in on', async () => {
