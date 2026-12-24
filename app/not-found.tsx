@@ -24,6 +24,7 @@ export default async function NotFound() {
     <>
       <SiteNav lost />
       <StatusPage
+        arrives
         heading="Page not found"
         actions={
           <>

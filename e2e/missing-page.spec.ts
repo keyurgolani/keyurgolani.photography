@@ -1,12 +1,17 @@
 import type { Page } from '@playwright/test';
 import { publish } from '../lib/catalog/publish';
 import { createTestCatalog, type TestCatalog } from '../lib/catalog/testing';
+import { readAuthoredRecord } from '../lib/catalog/working-layer';
+import { writeAuthoredRecord } from '../lib/catalog/working-layer-writer';
 import { READY_TIMEOUT, startCatalogServer, type CatalogServer } from './support/catalogServer';
 import { waitForHydration } from './support/hydration';
 import { expect, test } from './support/test';
 
 // What a visitor meets when a page isn't there: a dead series or photograph link, with scripts and without, by its own
-// address and by a move inside the site. Its own catalog and server.
+// address and by a move inside the site; and a series taken down while one of its photographs is open. Its own catalog and
+// server, since the last test publishes. The tests run in order.
+
+test.describe.configure({ mode: 'serial' });
 
 const HOOK_TIMEOUT = READY_TIMEOUT + 60_000;
 const id = (n: number) => `ph_00000000-0000-4000-8000-${String(n + 70).padStart(12, '0')}`;
@@ -87,8 +92,15 @@ test('the tab says so by any way in, and a page opened directly leaves focus whe
     await page.goto(`${origin()}/work`);
     await waitForHydration(page);
     await moveTo(page, '/work/none');
-    await expect(heading(page)).toBeVisible();
+    await expect(heading(page)).toBeFocused();
     await expect(page).toHaveTitle(TITLE);
+    // Said once, by the heading; then the next page is announced as ever.
+    const announcer = page.locator('next-route-announcer');
+    await expect(announcer).toHaveAttribute('aria-hidden', 'true');
+    await actions(page).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Bodies of work' })).toBeVisible();
+    await expect(announcer).not.toHaveAttribute('aria-hidden');
+    await expect.poll(() => announcer.evaluate((host) => host.shadowRoot?.textContent)).toBe('Work · Keyur Golani Photography');
 });
 
 test.describe('with scripts off', () => {
@@ -111,4 +123,26 @@ test.describe('with scripts off', () => {
         await actions(page).first().click();
         await expect(page.getByRole('heading', { level: 1, name: 'Fixture <shore>' })).toBeVisible();
     });
+});
+
+test('a series taken down under an open photograph says so: focus on the heading, and the tab', async ({ page }) => {
+    await page.clock.install();
+    // Not the first series, which Home features and so can't be hidden.
+    await page.goto(`${origin()}/work/pier`);
+    await waitForHydration(page);
+    await page.locator(`[id="photo-${id(2)}"]`).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    if (!catalog) throw new Error('No catalog');
+    const record = await readAuthoredRecord(catalog.root, 'series', 'ser_e2e-pier');
+    if (record === null) throw new Error('No series record');
+    await writeAuthoredRecord({ ...record, visibility: 'hidden' }, { expectedVersion: record.version, root: catalog.root });
+    const outcome = await publish({ dataRoot: catalog.root, actor: 'e2e', confirmLaunch: true, logger: { log: () => undefined } });
+    expect(outcome.outcome, outcome.message).toBe('PUBLISHED');
+    await page.clock.fastForward(30_000);
+    await expect(heading(page)).toBeFocused();
+    await expect(page).toHaveTitle(TITLE);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // Nothing the photograph held is left on the page: it scrolls, and the menu answers.
+    await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Work' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Bodies of work' })).toBeVisible();
 });

@@ -405,6 +405,8 @@ describe('the Viewer\'s share metadata', () => {
         }
         // Inside the Viewer it's the photograph that is gone, a photograph moved out of the series among them.
         expect(await generateInterceptedMetadata(props('route-b', P[0]))).toEqual({ title: { absolute: 'This photograph is no longer here · Keyur Golani Photography' } });
+        // Its whole series gone, the not-found page takes the Viewer's place.
+        expect(await generateInterceptedMetadata(props('route-hidden', P[5]))).toEqual({ title: { absolute: 'Page not found · Keyur Golani Photography' } });
     });
 
     it('gives a redirect, or a catalog that can\'t be read, no metadata of its own', async () => {

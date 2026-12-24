@@ -72,7 +72,10 @@ export interface SeriesLeft {
  * exists. A former slug finds the series under its new one.
  */
 export async function seriesLeftFor(slug: string, photoId: string): Promise<SeriesLeft | null> {
-    if ((await answerFor(slug, photoId, false)).kind !== 'not-found') return null;
+    return (await answerFor(slug, photoId, false)).kind === 'not-found' ? publishedSeries(slug) : null;
+}
+
+async function publishedSeries(slug: string): Promise<SeriesLeft | null> {
     const answer = await seriesPageFrom(getActiveCatalog, slug, publicRoutes);
     const series = answer.kind === 'redirect' ? await seriesPageFrom(getActiveCatalog, answer.slug, publicRoutes) : answer;
     return series.kind === 'ok' ? { href: series.page.metadata.canonicalPath, title: series.page.metadata.title } : null;
@@ -89,7 +92,8 @@ export async function generateInterceptedMetadata(props: ViewerRouteProps): Prom
 async function metadataFor({ params }: ViewerRouteProps, intercepted: boolean): Promise<Metadata> {
     const { slug, photoId } = await params;
     const result = await answerFor(slug, photoId, intercepted);
-    if (result.kind === 'not-found') return intercepted ? unavailableMetadata : notFoundMetadata;
+    // Mid-visit it's the photograph that is gone, unless its series went too, and the not-found page took its place.
+    if (result.kind === 'not-found') return intercepted && (await publishedSeries(slug)) ? unavailableMetadata : notFoundMetadata;
     if (result.kind !== 'ok') return {};
     const { series, photo, position, total } = result.viewer;
     const hasOrigin = getSiteOrigin() !== null;
