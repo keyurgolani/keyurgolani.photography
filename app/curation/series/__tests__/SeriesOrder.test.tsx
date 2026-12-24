@@ -281,6 +281,24 @@ describe("a series' sequence", () => {
         expect(photo).toHaveAccessibleDescription(/Choose a photograph to add/);
     });
 
+    it('shows the photographs together as a grid of the same list, whose numbers still move them', async () => {
+        render(<SequenceEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
+        const toggle = screen.getByRole('button', { name: 'See them together' });
+        expect(toggle).toHaveAttribute('aria-pressed', 'false');
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute('aria-pressed', 'true');
+        const cells = within(sequence()).getAllByRole('listitem');
+        expect(cells).toHaveLength(3);
+        expect(cells[0]).toHaveTextContent('Cover');
+        // The number alone in each cell, named by the photograph.
+        expect(within(sequence()).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['1. Ferry at dawn', '2. harbor-2.jpg', '3. harbor-3.jpg'].map((name) => `${name}: move to a position`));
+        fireEvent.click(screen.getByRole('button', { name: '3. harbor-3.jpg: move to a position' }));
+        await press(screen.getByRole('button', { name: 'First' }));
+        expect(sent.forms.at(-1)?.fields).toMatchObject({ op: 'move', photoId: P(3), position: '1' });
+        fireEvent.click(toggle);
+        expect(screen.getByRole('button', { name: /^Move up: 1/ })).toBeInTheDocument();
+    });
+
     describe('Move to position, in the row', () => {
         const number = (name: string) => screen.getByRole('button', { name: `${name}: move to a position` });
         const form = () => within(screen.getByRole('form', { name: /to a position$/ }));

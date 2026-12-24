@@ -370,6 +370,39 @@ textarea.statement {
   }
 }
 
+/* See them together: the same list as a grid of whole photographs, none cropped, each over its number. A form opens in
+   its own cell, so no other photograph moves. */
+.together {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 1rem 0.75rem;
+  border: 0;
+}
+
+.together > .member {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  border: 0;
+}
+
+.together > .member > :is(img, [data-thumb]) {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: none;
+}
+
+.together > .taken {
+  grid-column: 1 / -1;
+}
+
+.together .placeForm input {
+  width: 100%;
+}
+
 /* Photographs, to choose by sight: rows that wrap, scrolling past the fourth, which is cut so it says there's more, and
    on a phone one row to swipe, which bleeds to the screen's edge for the same reason. The padding is the chosen one's
    ring's room. */

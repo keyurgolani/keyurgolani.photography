@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowDownUp, ArrowUp, Plus, Undo2, X } from 'lucide-react';
+import { ArrowDown, ArrowDownUp, ArrowUp, LayoutGrid, Plus, Undo2, X } from 'lucide-react';
 import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderSeries } from './actions';
@@ -28,7 +28,8 @@ const orderOf = (photos: readonly { id: string }[]) => photos.map((photo) => pho
  * A series' sequence (#150's 2b): its photographs in order, each with Move
  * up, Move down and Remove, and a number that opens Move to position in the
  * row, for a long series, and a name that opens its words there, then Add a
- * photograph.
+ * photograph. See them together shows the same list as a grid of whole
+ * photographs, each with its number, to judge how they follow one another.
  * Every control is a button or a form field, so the keyboard does all of
  * it; nothing is drag-only. A move keeps focus on the button pressed, on the
  * photograph's new row, so pressing it again moves it on, also before the
@@ -72,6 +73,8 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const [placing, setPlacing] = useState<string | null>(null);
     /** The photograph whose name is pressed, with its words open in its row. */
     const [editing, setEditing] = useState<string | null>(null);
+    /** The whole photographs side by side, in place of the rows. */
+    const [together, setTogether] = useState(false);
     /** Those with words typed and not saved, once the page is hydrated: only the tab knows them. */
     const [unsaved, setUnsaved] = useState<readonly string[]>([]);
     const readUnsaved = () => setUnsaved(latest.current.photos.filter((photo) => holdsWords(photo.id)).map((photo) => photo.id));
@@ -117,7 +120,8 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     };
     const closeWords = (photoId: string) => {
         pressed.current = { photoId, control: 'name' };
-        focusPressed();
+        // The grid has no names to go back to.
+        if (!focusPressed()) answerRef.current?.focus();
         setEditing(null);
     };
     /** Any other change of the sequence: the last move is over, and so is its hold on focus. */
@@ -246,7 +250,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                         ) : (
                             <span>1.</span>
                         )}{' '}
-                        {photo.words ? (
+                        {together ? null : photo.words ? (
                             <button
                                 type="button"
                                 className={`${series.memberName} ${series.nameButton}`}
@@ -276,22 +280,24 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                 </div>
                 {/* On a phone the words step aside for the icons (series.module.css .actionWord), so the order shows on one screen.
                     Each name starts with the button's words, then the photograph's place and name, so no two rows share one even when titles repeat (contract rule 2). */}
-                <div className={series.memberActions}>
-                    <button type="button" className={styles.button} data-control="up" aria-label={`Move up: ${place}`} onClick={() => step(photo.id, 'up')} {...offWhile((pending && moving !== photo.id) || index === 0)}>
-                        <ArrowUp size={16} aria-hidden="true" />
-                        <span className={series.actionWord}>Move up</span>
-                    </button>
-                    <button type="button" className={styles.button} data-control="down" aria-label={`Move down: ${place}`} onClick={() => step(photo.id, 'down')} {...offWhile((pending && moving !== photo.id) || index === count - 1)}>
-                        <ArrowDown size={16} aria-hidden="true" />
-                        <span className={series.actionWord}>Move down</span>
-                    </button>
-                    <button type="button" className={`${styles.button} ${series.takeOut}`} data-control="out" aria-label={`Remove: ${place}`} onClick={() => remove(photo.id)} {...offWhile(pending)}>
-                        <X size={16} aria-hidden="true" />
-                        <span className={series.actionWord}>Remove</span>
-                    </button>
-                </div>
+                {together ? null : (
+                    <div className={series.memberActions}>
+                        <button type="button" className={styles.button} data-control="up" aria-label={`Move up: ${place}`} onClick={() => step(photo.id, 'up')} {...offWhile((pending && moving !== photo.id) || index === 0)}>
+                            <ArrowUp size={16} aria-hidden="true" />
+                            <span className={series.actionWord}>Move up</span>
+                        </button>
+                        <button type="button" className={styles.button} data-control="down" aria-label={`Move down: ${place}`} onClick={() => step(photo.id, 'down')} {...offWhile((pending && moving !== photo.id) || index === count - 1)}>
+                            <ArrowDown size={16} aria-hidden="true" />
+                            <span className={series.actionWord}>Move down</span>
+                        </button>
+                        <button type="button" className={`${styles.button} ${series.takeOut}`} data-control="out" aria-label={`Remove: ${place}`} onClick={() => remove(photo.id)} {...offWhile(pending)}>
+                            <X size={16} aria-hidden="true" />
+                            <span className={series.actionWord}>Remove</span>
+                        </button>
+                    </div>
+                )}
                 {placing === photo.id ? <PlaceForm name={place} index={index} count={count} onMove={(to) => moveToPlace(photo.id, to)} onClose={() => closePlace(photo.id)} off={offWhile(pending && moving !== photo.id)} /> : null}
-                {editing === photo.id && photo.words ? (
+                {editing === photo.id && photo.words && !together ? (
                     <PhotoWordsForm
                         key={basisOf(photo.words)}
                         photoId={photo.id}
@@ -341,10 +347,18 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
         <section className={series.section} aria-labelledby="sequence-heading">
             <h2 id="sequence-heading">Sequence</h2>
             <p className={styles.hint}>The order visitors see the photographs in. {count > 1 ? 'Press a photograph’s number to send it straight to another place. ' : ''}{count > 0 ? 'Press its name to change its title, description or caption. ' : ''}Each change goes to the draft only. {NOTHING_PUBLIC}</p>
+            {count > 1 ? (
+                <div className={styles.actions}>
+                    <button type="button" className={styles.button} aria-pressed={together} onClick={() => setTogether(!together)}>
+                        <LayoutGrid size={16} aria-hidden="true" />
+                        See them together
+                    </button>
+                </div>
+            ) : null}
             {rows.length === 0 ? (
                 <p className={series.empty}>No photographs yet. Add one below.</p>
             ) : (
-                <ol ref={listRef} className={series.sequenceList} aria-label="Photographs in order">
+                <ol ref={listRef} className={`${series.sequenceList} ${together ? series.together : ''}`} aria-label="Photographs in order">
                     {rows}
                 </ol>
             )}
