@@ -167,6 +167,8 @@ describe('the Work summary', () => {
                 }]))])),
                 focalPoint: { x: 0.2, y: 0.3 },
                 crop: 'cover',
+                // In the first row, so with its soft preview.
+                lqip: expect.stringMatching(/^data:image\/webp;base64,/),
             },
         });
     });
@@ -230,15 +232,25 @@ describe('serialization', () => {
             expect(Object.keys(summary).sort()).toEqual(['cover', 'derived', 'href', 'id', 'shortStatement', 'slug', 'title']);
             expect(Object.keys(summary.derived)).toEqual(['photoCount']);
             // `unfocused` only on a cover with no focal point of its own.
-            expect(Object.keys(summary.cover ?? {}).filter((key) => key !== 'unfocused').sort()).toEqual(['crop', 'focalPoint', 'height', 'photoId', 'variants', 'width']);
+            expect(Object.keys(summary.cover ?? {}).filter((key) => key !== 'unfocused' && key !== 'lqip').sort()).toEqual(['crop', 'focalPoint', 'height', 'photoId', 'variants', 'width']);
             for (const width of VARIANT_WIDTHS) {
                 for (const format of VARIANT_FORMATS) expect(Object.keys(summary.cover?.variants[width][format] ?? {}).sort()).toEqual(['url', 'width']);
             }
         }
     });
 
-    it('carries no statement, alias, chapter, accent, photo copy, alt, LQIP, camera fact, or source path', () => {
-        const json = JSON.stringify(workOf());
+    it('sends a soft preview for the first two covers alone, and none for a photograph shown whole', () => {
+        const previews = (of: CandidateContent) => workOf(of).series.map((summary) => summary.cover?.lqip?.slice(0, 16));
+        const plain = content();
+        const covers = plain.series.map((series) => plain.photos.find((photo) => photo.id === series.cover.photoId)!);
+        for (const photo of covers) photo.crop = 'cover';
+        expect(previews(plain)).toEqual(['data:image/webp;', 'data:image/webp;', undefined]);
+        covers[0].crop = 'contain';
+        expect(previews(plain)).toEqual([undefined, 'data:image/webp;', undefined]);
+    });
+
+    it('carries no statement, alias, chapter, accent, photo copy, alt, camera fact, or source path, and no other image data', () => {
+        const json = JSON.stringify(workOf()).replace(/"lqip":"data:image\/webp;base64,[^"]*",?/g, '');
         for (const planted of Object.values(SENTINELS)) expect(json).not.toContain(planted);
         for (const field of ['statement"', 'slugAliases', 'chapters', 'accent', 'photoIds', 'lqip', 'alt', 'technical', 'assetRevision', 'profileId', 'capturedAt', 'data:image', 'Fixture Make']) {
             expect(json).not.toContain(field);
@@ -455,7 +467,7 @@ describe('Work on published revisions', { timeout: 60_000 }, () => {
         expect(atOne.work.series.map((summary) => [summary.slug, summary.href, summary.derived.photoCount])).toEqual([['fixture-a', '/work/fixture-a', 2], ['fixture-b', '/work/fixture-b', 1]]);
         expect(atOne.work.series.every((summary) => summary.cover !== null)).toBe(true);
         const json = JSON.stringify(atOne);
-        for (const planted of [SENTINELS.draftTitle, SENTINELS.draftShort, 'fixture-draft', 'Fixture statement', 'fixture-0001.jpg', 'data:image']) expect(json).not.toContain(planted);
+        for (const planted of [SENTINELS.draftTitle, SENTINELS.draftShort, 'fixture-draft', 'Fixture statement', 'fixture-0001.jpg']) expect(json).not.toContain(planted);
 
         const record = (await readWorkingLayer(root)).series.find((series) => series.slug === 'fixture-a');
         if (!record) throw new Error('No fixture-a record');

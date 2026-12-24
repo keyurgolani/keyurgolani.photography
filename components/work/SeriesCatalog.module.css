@@ -113,6 +113,8 @@
   border-radius: var(--gah-photo-radius, var(--gah-radius));
   background: var(--gah-surface);
   box-shadow: var(--work-surround);
+  /* The first covers' soft preview, cropped where the photograph will be (components/ResponsivePhoto.tsx). */
+  --photo-lqip-position: var(--focal-x, 50%) var(--focal-y, 50%);
 }
 
 /* The photograph's own box, which travels to the series page without its surround (components/coverTravel.ts). */
@@ -388,6 +390,7 @@
   /* An upright cover with no focal point of its own loses its foot to the row's height, not its head, and grows from its
      top edge. */
   .frame[data-cover='cover'][data-keep='top'] .cover {
+    --photo-lqip-position: 50% 0;
     object-position: 50% 0;
     transform-origin: 50% 0;
   }
