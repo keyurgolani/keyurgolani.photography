@@ -41,6 +41,17 @@ export interface StoryViewerProps {
 
 type ViewerImage = NonNullable<PublishedViewerPhoto['photo']['image']>;
 
+interface PhotographProps {
+    photoId: string;
+    image: ViewerImage;
+    alt: string;
+    zoomed: boolean;
+    largest: number;
+    /** Whether its file has failed, which StoryViewer keeps, since the shell's controls answer to it too. */
+    failed: boolean;
+    setFailed(failed: boolean): void;
+}
+
 /**
  * The photograph in its fitted box, reserved from the record's shape before
  * the file arrives. If the file fails (ResponsivePhoto retries a failed AVIF
@@ -49,10 +60,9 @@ type ViewerImage = NonNullable<PublishedViewerPhoto['photo']['image']>;
  * still there for everyone, and Retry, which loads the same files again in a
  * new image, as the connection's return does on its own. Previous, Next, Close, and the reading area stay where they were.
  */
-function Photograph({ photoId, image, alt, zoomed, largest }: { photoId: string; image: ViewerImage; alt: string; zoomed: boolean; largest: number }) {
+function Photograph({ photoId, image, alt, zoomed, largest, failed, setFailed }: PhotographProps) {
     const frame = useRef<HTMLElement>(null);
     const retryButton = useRef<HTMLButtonElement>(null);
-    const [failed, setFailed] = useState(false);
     /** Each Retry is a new image: a failed one doesn't fetch again. */
     const [attempt, setAttempt] = useState(0);
     /** Set by Retry, whose button goes with the failure, so focus lands on the photograph's box instead of the page. */
@@ -219,6 +229,10 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
     const accent = accentValue(photo.accent, series.accent);
     const placeOnly = photo.namedByPlace && photo.title === null;
     const { image } = photo;
+    /** The file that failed, by its URL, so the next photograph starts without the last one's failure. */
+    const file = image?.variants.w1200.webp.url ?? null;
+    const [failedFile, setFailedFile] = useState<string | null>(null);
+    const failed = file !== null && failedFile === file;
     const chrome = useMemo<ViewerChromeState>(
         () => ({
             photoId: photo.id,
@@ -229,6 +243,7 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
             position,
             total,
             hasImage: image !== null,
+            failed,
             namedByPlace: photo.namedByPlace && photo.title === null,
             accent,
             seriesSlug: series.slug,
@@ -239,7 +254,7 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
             title: photo.title,
             description: photo.description,
         }),
-        [photo.id, photo.namedByPlace, photo.title, photo.description, series.title, series.slug, closeHref, previousHref, nextHref, position, total, image, accent, viewer.catalogRevision, viewer.previousPhotoId, viewer.nextPhotoId],
+        [photo.id, photo.namedByPlace, photo.title, photo.description, series.title, series.slug, closeHref, previousHref, nextHref, position, total, image, failed, accent, viewer.catalogRevision, viewer.previousPhotoId, viewer.nextPhotoId],
     );
     const report = shell?.report;
     // Before paint, so the shell's controls replace these in the same frame and show this photograph's state.
@@ -296,8 +311,17 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                             <span className={styles.missingLabel}>{UNAVAILABLE_LABEL}</span>
                         </div>
                     ) : (
-                        // Keyed on the file, so the next photograph starts without the last one's failure.
-                        <Photograph key={image.variants.w1200.webp.url} photoId={photo.id} image={image} alt={photo.alt} zoomed={zoomedIn} largest={largest ?? image.variants.w1920.webp.width} />
+                        // Keyed on the file, so the next photograph starts afresh.
+                        <Photograph
+                            key={file}
+                            photoId={photo.id}
+                            image={image}
+                            alt={photo.alt}
+                            zoomed={zoomedIn}
+                            largest={largest ?? image.variants.w1920.webp.width}
+                            failed={failed}
+                            setFailed={(value) => setFailedFile(value ? file : null)}
+                        />
                     )}
                     {nextPeek && <Peek key={viewer.nextPhotoId} side="next" peek={nextPeek} />}
                 </div>
