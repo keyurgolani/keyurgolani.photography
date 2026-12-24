@@ -197,7 +197,8 @@
 
 /* Only these rules decide whether the chrome shows. Immersive, it's
    invisible and takes no pointer, yet stays in the document for focus and
-   screen readers. Keyboard focus shows it at once, before hydration too. */
+   screen readers. Keyboard focus shows it at once, before hydration too, and a pressed link keeps it up while its page
+   is on the way, so a slow connection never takes the answer to the press away. */
 .chrome,
 .vignette {
   opacity: 0;
@@ -227,7 +228,7 @@
   opacity: 1;
 }
 
-.root:has(.chrome :focus-visible) :is(.chrome, .vignette) {
+.root:has(.chrome :is(:focus-visible, [data-pending])) :is(.chrome, .vignette) {
   --chrome-shown: 1;
   opacity: 1;
   transition: none;
@@ -239,7 +240,7 @@
 
 /* Receding, the chrome still takes the pointer, so a tap during the fade lands. */
 .root:is([data-interface-state='interactive'], [data-interface-state='receding']) .chrome,
-.root:has(.chrome :focus-visible) .chrome {
+.root:has(.chrome :is(:focus-visible, [data-pending])) .chrome {
   pointer-events: auto;
 }
 

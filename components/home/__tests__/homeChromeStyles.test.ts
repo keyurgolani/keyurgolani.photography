@@ -20,6 +20,13 @@ describe("Home's chrome fades its pieces, not its layer", () => {
     expect(last(".root[data-interface-state='receding'] .chrome", 'opacity')).toBe('1');
   });
 
+  it('stays up for keyboard focus, and for a pressed link while its page is on the way', () => {
+    const held = '.root:has(.chrome :is(:focus-visible, [data-pending]))';
+    expect(last(`${held} :is(.chrome, .vignette)`, 'opacity')).toBe('1');
+    expect(last(`${held} :is(.chrome, .vignette)`, '--chrome-shown')).toBe('1');
+    expect(last(`${held} .chrome`, 'pointer-events')).toBe('auto');
+  });
+
   it('fades every piece by the one number', () => {
     expect(last('.chrome :is(.nav > *, .story > * > *, .sequence > * > *)', 'opacity')).toBe('var(--chrome-shown)');
   });
