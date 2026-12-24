@@ -115,10 +115,10 @@ function photoFrom(form: FormData, name: string, missing: { message: string; fie
     return photoId;
 }
 
-/** A 1-based position the page offered. */
-function positionFrom(form: FormData): number {
+/** A 1-based position the page offered. Work order has no field for one, so its answer is about none. */
+function positionFrom(form: FormData, about: OrderField | null = 'position'): number {
     const position = field(form, 'position') ?? '';
-    if (!/^[1-9]\d{0,5}$/.test(position)) invalid(`Choose a position from 1. ${NOTHING}`, 'position');
+    if (!/^[1-9]\d{0,5}$/.test(position)) invalid(`Choose a position from 1. ${NOTHING}`, about ?? undefined);
     return Number(position);
 }
 
@@ -486,12 +486,13 @@ function moved(order: readonly string[], seriesId: string, move: 'up' | 'down', 
 type SiteChange = { seriesIds: string[]; done: string } | { unchanged: string };
 
 /** What a site form asks for, read before the lock. The change itself is worked out under it, from the records as the write finds them. */
-type WorkRequest = { seriesId: string; move: 'up' | 'down' | 'off' | 'on' };
+type WorkRequest = { seriesId: string; move: 'up' | 'down' | 'off' | 'on' } | { seriesId: string; move: 'to'; position: number };
 
 function workRequest(form: FormData): WorkRequest {
     const seriesId = field(form, 'seriesId') ?? '';
     if (!SERIES_ID_RE.test(seriesId)) invalid('The form names no series. Refresh the page.');
     const move = field(form, 'move');
+    if (move === 'to') return { seriesId, move, position: positionFrom(form, null) };
     if (move !== 'up' && move !== 'down' && move !== 'off' && move !== 'on') return invalid('The form is missing a field. Refresh the page.');
     return { seriesId, move };
 }
@@ -513,10 +514,12 @@ function droppedNote(count: number, list: 'Work order' | 'The featured series'):
 }
 
 /**
- * A Work order change: a series up or down past the next one shown, off Work, or on it, last. Entries for series the
+ * A Work order change: a series up or down past the next one shown, to a place among those shown, off Work, or on it,
+ * last. Entries for series the
  * draft no longer holds are left out, since `photos series order`'s rules refuse the whole list while any is there.
  */
-function workChange({ seriesId, move }: WorkRequest, site: AuthoredSite | null, { readable, kept }: Known): SiteChange {
+function workChange(request: WorkRequest, site: AuthoredSite | null, { readable, kept }: Known): SiteChange {
+    const { seriesId, move } = request;
     const entry = readable.get(seriesId);
     // A series the screen can't read isn't one it offers, so it isn't one it moves.
     if (!entry) throw new StaleOrder(WORK_STALE);
@@ -539,7 +542,19 @@ function workChange({ seriesId, move }: WorkRequest, site: AuthoredSite | null, 
         const needed = entry.visibility === 'published' ? ' A published series needs a place in Work order, so a publish waits until it has one again, or is a draft.' : '';
         return { seriesIds: rest, done: `Took ${title} off Work.${needed}${note}` };
     }
-    const next = moved(order, seriesId, move, (id) => readable.has(id));
+    const isShown = (id: string) => readable.has(id);
+    if (request.move === 'to') {
+        const to = request.position;
+        const count = order.filter(isShown).length;
+        if (to > count) return invalid(`There's no place ${to} in Work order, which lists ${count} series. ${NOTHING}`);
+        const place = (list: readonly string[]) => list.filter(isShown).indexOf(seriesId) + 1;
+        if (place(order) === to) return only(`${title} is there in Work order already, so nothing changed.`);
+        // A step at a time, as the buttons go, so a series the screen can't show keeps its place.
+        let seriesIds = order;
+        while (place(seriesIds) !== to) seriesIds = moved(seriesIds, seriesId, place(seriesIds) > to ? 'up' : 'down', isShown)!;
+        return { seriesIds, done: `Moved ${title} to place ${to} of ${count} in Work order.${note}` };
+    }
+    const next = moved(order, seriesId, request.move as 'up' | 'down', isShown);
     if (next === null) return only(`${title} is ${move === 'up' ? 'first' : 'last'} in Work order already, so nothing changed.`);
     const shown = next.filter((id) => readable.has(id));
     return { seriesIds: next, done: `Moved ${title} to place ${shown.indexOf(seriesId) + 1} of ${shown.length} in Work order.${note}` };

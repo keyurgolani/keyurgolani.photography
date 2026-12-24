@@ -183,7 +183,7 @@ describe("a series' sequence", () => {
         expect(screen.getAllByRole('status')[0]).toHaveTextContent('Put Ferry at dawn back at position 1 of 3.');
     });
 
-    it('keeps every button focusable and sends nothing more while an action is out', async () => {
+    it("keeps every button focusable while an action is out, and only the moving photograph's own moves still on", async () => {
         let release = () => undefined as void;
         sent.hold = new Promise<void>((resolve) => {
             release = resolve;
@@ -193,8 +193,10 @@ describe("a series' sequence", () => {
         down.focus();
         await press(down);
         expect(down).toHaveFocus();
-        for (const button of within(sequence()).getAllByRole('button')) expect(button).toHaveAttribute('aria-disabled', 'true');
-        await press(screen.getByRole('button', { name: 'Remove: 2. harbor-2.jpg' }));
+        const on = within(sequence()).getAllByRole('button').filter((button) => button.getAttribute('aria-disabled') !== 'true');
+        // It shows at its new place already, where further presses move it on (m-383).
+        expect(on.map((button) => button.getAttribute('aria-label'))).toEqual(['Move up: 2. Ferry at dawn', 'Move down: 2. Ferry at dawn']);
+        await press(screen.getByRole('button', { name: 'Remove: 1. harbor-2.jpg' }));
         expect(sent.forms).toHaveLength(1);
         await act(async () => release());
         expect(screen.getByRole('button', { name: 'Remove: 2. harbor-2.jpg' })).not.toHaveAttribute('aria-disabled');
@@ -209,7 +211,7 @@ describe("a series' sequence", () => {
         const { rerender } = render(<SequenceEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
         await press(screen.getByRole('button', { name: 'Move down: 1. Ferry at dawn' }));
         // A second press, on another row, before the first answer: it sends nothing, and changes nothing.
-        await press(screen.getByRole('button', { name: 'Move down: 2. harbor-2.jpg' }));
+        await press(screen.getByRole('button', { name: 'Move down: 1. harbor-2.jpg' }));
         expect(sent.forms).toHaveLength(1);
         await act(async () => release());
         const [first, second, third] = order().photos;
@@ -480,7 +482,7 @@ describe("the Series screen's Work order and featured series", () => {
         sent.answer = answer('done', 'work-order', 'Moved Coast to place 1 of 2 in Work order. Nothing is public until you publish.');
         const { rerender } = render(<WorkOrderEditor work={WORK} activeRevisionId={LIVE} />);
         await press(screen.getByRole('button', { name: 'Move up: 2. Coast' }));
-        await press(screen.getByRole('button', { name: 'Move down: 1. Harbor' }));
+        await press(screen.getByRole('button', { name: 'Move up: 2. Harbor' }));
         expect(sent.forms).toHaveLength(1);
         await act(async () => release());
         rerender(<WorkOrderEditor work={{ ...WORK, version: 4, order: [WORK.order[1], WORK.order[0]] }} activeRevisionId={LIVE} />);

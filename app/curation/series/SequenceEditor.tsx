@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Plus, Undo2, X } from 'lucide-react';
 import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderSeries } from './actions';
 import Thumbnail from './Thumbnail';
 import { errorFor, offWhile, useOrder } from './useOrder';
+import { useMoves } from './useMoves';
 import { useLatest } from './useTurn';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
@@ -20,14 +21,15 @@ type Pressed = { photoId: string; control: 'up' | 'down' | 'out' };
  * up, Move down and Remove, then Add a photograph and Move to a position.
  * Every control is a button or a form field, so the keyboard does all of
  * it; nothing is drag-only. A move keeps focus on the button pressed, on the
- * photograph's new row, so pressing it again moves it on, and the answer is
+ * photograph's new row, so pressing it again moves it on, also before the
+ * answer (useMoves.ts), and the answer is
  * read out from the region; any other answer takes focus itself, or the
  * field it's about does. Remove's answer stands where the photograph was,
  * with Put it back, which stays until it's used or another one is taken
  * out: a press that's refused or lost doesn't take it away. Each change goes to the draft only.
  */
 export default function SequenceEditor({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, send, submit, answerRef, away, undos, lost, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, send, sendMore, submit, answerRef, away, undos, lost, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
     // Add and Move to a position submit by hand, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const listRef = useRef<HTMLOListElement>(null);
@@ -42,15 +44,23 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const count = photos.length;
     const chapterAt = new Map(order.chapters.map((chapter) => [chapter.startPhotoId, chapter.title]));
 
-    const move = (photoId: string, index: number, control: 'up' | 'down') => {
-        // A press while an action is out sends nothing, so it mustn't take over where the answer puts focus either.
-        if (pending || (control === 'up' ? index === 0 : index === count - 1)) return;
-        pressed.current = { photoId, control };
-        send('move', { fields: { photoId, position: String(control === 'up' ? index : index + 2) } });
+    const { shown, moving, settle, move } = useMoves('move', { rows: photos, pending, send, sendMore, press: (photoId, _from, to) => ({ fields: { photoId, position: String(to + 1) } }) });
+    const step = (photoId: string, control: 'up' | 'down') => {
+        // A press that doesn't count mustn't take over where the answer puts focus either.
+        if (move(photoId, control)) pressed.current = { photoId, control };
+    };
+    /** Any other change of the sequence: the last move is over, and so is its hold on focus. */
+    const other = () => {
+        settle();
+        pressed.current = null;
+    };
+    const submitOther = (op: string) => (event: FormEvent<HTMLFormElement>) => {
+        if (!pending) other();
+        submit(op)(event);
     };
     const remove = (photoId: string) => {
         if (pending) return;
-        pressed.current = null;
+        other();
         // Worked out as it goes: a press that waited for a new cover goes with that cover.
         send('remove', () => {
             const { photos: now, cover, openingPhotoId, chapters } = latest.current;
@@ -73,16 +83,21 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const taken = [lost, undos.remove].find((undo) => undo?.kind === 'remove' && !photos.some((photo) => photo.id === undo.id)) ?? null;
     /** Remove's answer, while it's the last one, is said there. */
     const justTaken = taken !== null && taken === undos.remove && state.status === 'done' && state.action === 'remove';
+    /** Focus on the control pressed last, on the photograph's row as it is now. */
+    const focusPressed = () => {
+        const last = pressed.current;
+        const button = last && listRef.current?.querySelector<HTMLButtonElement>(`[data-photo="${CSS.escape(last.photoId)}"] [data-control="${last.control}"]`);
+        button?.focus();
+        return !!button;
+    };
     // Each answer is a new state, so this runs once for each.
     useEffect(() => {
         if (answered.status === 'idle') return;
         const last = pressed.current;
-        pressed.current = null;
         if (answered.status === 'done' && answered.action === 'insert' && !last) addRef.current?.reset();
         if (away()) return;
         if (answered.status === 'done' && last) {
-            const button = listRef.current?.querySelector<HTMLButtonElement>(`[data-photo="${CSS.escape(last.photoId)}"] [data-control="${last.control}"]`);
-            if (button) return button.focus();
+            if (focusPressed()) return;
         }
         const field = answered.status === 'invalid' ? answered.field : undefined;
         const target = field === 'addPhoto' ? addPhotoRef.current : field === 'position' ? (answered.action === 'insert' ? addPositionRef.current : moveRef.current) : null;
@@ -90,6 +105,15 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [answered]);
+    // The row moves at once, so its button is kept in view, and given focus back if moving it in the page took that.
+    const movingTo = moving === null ? -1 : shown.findIndex((row) => row.id === moving);
+    useEffect(() => {
+        if (movingTo === -1 || pressed.current?.photoId !== moving) return;
+        if (document.activeElement === document.body) focusPressed();
+        else if (listRef.current?.contains(document.activeElement)) document.activeElement?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+        // Once for each place it's shown at.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [movingTo]);
     const addError = errorFor(state, 'addPhoto');
     // A position is refused by the form that sent it: Add's, or Move to a position's.
     const positionError = (kind: 'insert' | 'move') => (state.status !== 'idle' && state.action === kind ? errorFor(state, 'position') : null);
@@ -98,7 +122,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const inSeries = order.addable.filter((photo) => photo.heldBy === null);
     const elsewhere = order.addable.filter((photo) => photo.heldBy !== null);
 
-    const rows: ReactNode[] = photos.map((photo, index) => {
+    const rows: ReactNode[] = shown.map((photo, index) => {
         const chapter = chapterAt.get(photo.id);
         const place = placeLabel(index, photo.name);
         const notes = [order.cover?.photoId === photo.id ? 'Cover' : null, order.openingPhotoId === photo.id ? 'Opening photograph' : null, chapter !== undefined ? `Starts the chapter ${chapter}` : null].filter((note) => note !== null);
@@ -120,11 +144,11 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                 {/* On a phone the words step aside for the icons (series.module.css .actionWord), so the order shows on one screen.
                     Each name starts with the button's words, then the photograph's place and name, so no two rows share one even when titles repeat (contract rule 2). */}
                 <div className={series.memberActions}>
-                    <button type="button" className={styles.button} data-control="up" aria-label={`Move up: ${place}`} onClick={() => move(photo.id, index, 'up')} {...offWhile(pending || index === 0)}>
+                    <button type="button" className={styles.button} data-control="up" aria-label={`Move up: ${place}`} onClick={() => step(photo.id, 'up')} {...offWhile((pending && moving !== photo.id) || index === 0)}>
                         <ArrowUp size={16} aria-hidden="true" />
                         <span className={series.actionWord}>Move up</span>
                     </button>
-                    <button type="button" className={styles.button} data-control="down" aria-label={`Move down: ${place}`} onClick={() => move(photo.id, index, 'down')} {...offWhile(pending || index === count - 1)}>
+                    <button type="button" className={styles.button} data-control="down" aria-label={`Move down: ${place}`} onClick={() => step(photo.id, 'down')} {...offWhile((pending && moving !== photo.id) || index === count - 1)}>
                         <ArrowDown size={16} aria-hidden="true" />
                         <span className={series.actionWord}>Move down</span>
                     </button>
@@ -148,6 +172,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                         className={styles.button}
                         onClick={() => {
                             if (pending) return;
+                            other();
                             pressed.current = { photoId: taken.id, control: 'out' };
                             putBack(taken);
                         }}
@@ -174,7 +199,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
             )}
             <SeriesAnswer state={justTaken ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} />
 
-            <form ref={addRef} className={series.subform} method="post" onSubmit={submit('insert')} aria-labelledby="add-photo-heading" {...submitGate(ready)}>
+            <form ref={addRef} className={series.subform} method="post" onSubmit={submitOther('insert')} aria-labelledby="add-photo-heading" {...submitGate(ready)}>
                 <h3 id="add-photo-heading">Add a photograph</h3>
                 {order.addable.length === 0 ? (
                     <p className={styles.hint}>No approved photograph is free to add. Approve new ones in the Inbox first.</p>
@@ -240,7 +265,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
             </form>
 
             {count > 2 ? (
-                <form className={series.subform} method="post" onSubmit={submit('move')} aria-labelledby="move-photo-heading" {...submitGate(ready)}>
+                <form className={series.subform} method="post" onSubmit={submitOther('move')} aria-labelledby="move-photo-heading" {...submitGate(ready)}>
                     <h3 id="move-photo-heading">Move to a position</h3>
                     <label className={styles.label}>
                         Photograph

@@ -415,3 +415,88 @@ describe('Put it back after a press that failed (m-417)', () => {
         expect(server.forms.at(-1)).toMatchObject({ photoId: P(3), wasCover: 'none' });
     });
 });
+
+describe('quick presses on Move (m-383)', () => {
+    const names = () => within(screen.getByRole('list', { name: 'Photographs in order' })).getAllByRole('listitem').map((row) => row.querySelector('[class*="memberName"]')?.textContent);
+    const down = (id: number) => document.querySelector<HTMLButtonElement>(`[data-photo="${P(id)}"] [data-control="down"]`)!;
+    const again = async (button: HTMLButtonElement) => {
+        await act(async () => {
+            button.focus();
+            fireEvent.click(button);
+        });
+    };
+
+    it('shows the new place at once, and sends the presses made meanwhile as one move to where they add up to', async () => {
+        render(<SeriesPage />);
+        for (let n = 0; n < 4; n += 1) await again(down(1));
+        expect(sent()).toEqual(['move@7']);
+        expect(names()).toEqual(['1. Photo 2', '2. Photo 3', '3. Photo 4', '4. Photo 5', '5. Photo 1']);
+        await answerNext();
+        expect(server.forms.map(({ op, photoId, position, version }) => [op, photoId, position, version])).toEqual([['move', P(1), '2', '7'], ['move', P(1), '5', '8']]);
+        expect(names().at(-1)).toBe('5. Photo 1');
+        await answerNext();
+        expect(sent()).toHaveLength(2);
+        expect(shownOrder.photos.map((photo) => photo.id)).toEqual([P(2), P(3), P(4), P(5), P(1)]);
+        expect(down(1)).toHaveFocus();
+    });
+
+    it('takes a press back again, and sends nothing more when they come to nothing', async () => {
+        render(<SeriesPage />);
+        await again(down(1));
+        await again(down(1));
+        await press('Move up: 3. Photo 1');
+        await answerNext();
+        expect(sent()).toEqual(['move@7']);
+        expect(names()[1]).toBe('2. Photo 1');
+        // And the line is free.
+        await press('Set cover');
+        expect(sent()).toHaveLength(2);
+    });
+
+    it('adds up a second run on the same photograph from where it is, not from the run before', async () => {
+        render(<SeriesPage />);
+        await again(down(1));
+        await answerNext();
+        await again(down(1));
+        expect(server.forms.at(-1)).toMatchObject({ position: '3', version: '8' });
+    });
+
+    it('puts the row back where it is stored when the move is refused, or gets no answer', async () => {
+        render(<SeriesPage />);
+        for (const fails of [{ refuse: 'It is the only one.' }, 'lost' as const]) {
+            server.next = [fails];
+            await again(down(2));
+            expect(names()[2]).toBe('3. Photo 2');
+            await answerNext();
+            expect(names()[1]).toBe('2. Photo 2');
+        }
+    });
+
+    it('does the same for Work order, by the place among the series it lists', async () => {
+        render(<WorkPage />);
+        const button = () => document.querySelector<HTMLButtonElement>('[data-series="ser_harbor"] [data-control="down"]')!;
+        for (let n = 0; n < 3; n += 1) await again(button());
+        await answerNext();
+        await answerNext();
+        expect(server.forms.map(({ move, position }) => [move, position])).toEqual([['down', undefined], ['to', '4']]);
+        expect(shownWork.order.map((entry) => entry.title)).toEqual(['Coast', 'Salt roads', 'Ferries', 'Harbor']);
+    });
+});
+
+it('keeps the button in view while its photograph moves at once (m-383)', async () => {
+    const seen: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+        seen.push(this.getAttribute('aria-label') ?? '');
+    };
+    try {
+        render(<SeriesPage />);
+        screen.getByRole('button', { name: 'Move down: 1. Photo 1' }).focus();
+        await press('Move down: 1. Photo 1');
+        await press('Move down: 2. Photo 1');
+        expect(seen).toEqual(['Move down: 2. Photo 1', 'Move down: 3. Photo 1']);
+        await answerNext();
+        await answerNext();
+    } finally {
+        delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+});

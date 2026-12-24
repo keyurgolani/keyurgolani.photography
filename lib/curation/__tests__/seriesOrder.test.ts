@@ -395,6 +395,24 @@ describe('Work order and the featured series', { timeout: 30_000 }, () => {
         expect((await site(root)).seriesOrder).toEqual([COAST, HARBOR]);
     });
 
+    it('moves a series straight to a place, as several presses add up to, past one it can\'t read (m-383)', async () => {
+        const { root } = await world();
+        expect(await work(workForm(await site(root), 'work-order', { seriesId: HARBOR, move: 'to', position: '3' }))).toMatchObject({ status: 'done', message: `Moved Harbor to place 3 of 3 in Work order. ${PUBLIC}` });
+        expect((await site(root)).seriesOrder).toEqual([DRAFT, COAST, HARBOR]);
+        fs.writeFileSync(path.join(authoredRecordDir(root, 'series', DRAFT), 'v1.json'), '{ not json');
+        expect(await work(workForm(await site(root), 'work-order', { seriesId: HARBOR, move: 'to', position: '1' }))).toMatchObject({ status: 'done', message: `Moved Harbor to place 1 of 2 in Work order. ${PUBLIC}` });
+        expect((await site(root)).seriesOrder).toEqual([DRAFT, HARBOR, COAST]);
+        const bytes = authored(root);
+        expect(await work(workForm(await site(root), 'work-order', { seriesId: HARBOR, move: 'to', position: '1' }))).toMatchObject({ status: 'unchanged' });
+        for (const position of ['3', '0', 'x', '']) {
+            const refused = await work(workForm(await site(root), 'work-order', { seriesId: HARBOR, move: 'to', position }));
+            expect(refused).toMatchObject({ status: 'invalid' });
+            // Work order has no field for it, so the answer itself says it.
+            expect(refused).not.toHaveProperty('field');
+        }
+        expect(authored(root)).toEqual(bytes);
+    });
+
     it("keeps a series it can't read in its place, and moves past it", async () => {
         const { root } = await world();
         fs.writeFileSync(path.join(authoredRecordDir(root, 'series', DRAFT), 'v1.json'), '{ not json');

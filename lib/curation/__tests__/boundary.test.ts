@@ -108,6 +108,7 @@ describe('the public routes', () => {
             'app/curation/series/[seriesId]/page.tsx',
             'app/curation/series/actions.ts',
             'app/curation/series/page.tsx',
+            'app/curation/series/useMoves.ts',
             'app/curation/series/useOrder.ts',
             'app/curation/series/useTurn.ts',
         ]);

@@ -6,6 +6,7 @@ import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderWork } from './actions';
 import { offWhile, useOrder } from './useOrder';
+import { useMoves } from './useMoves';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
 import { VISIBILITY_LABEL, type WorkOrderView } from '@/lib/curation/series-view';
@@ -21,27 +22,49 @@ type Pressed = { seriesId: string; control: 'up' | 'down' };
  * order`'s path, so Work order never ends up empty.
  */
 export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, send, submit, answerRef, away, refresh } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, send, sendMore, submit, answerRef, away, refresh } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
     // Put on Work submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const listRef = useRef<HTMLOListElement>(null);
     const pressed = useRef<Pressed | null>(null);
     const count = work.order.length;
-    const move = (seriesId: string, index: number, control: 'up' | 'down') => {
-        // A press while an action is out sends nothing, so it mustn't take over where the answer puts focus either.
-        if (pending || (control === 'up' ? index === 0 : index === count - 1)) return;
-        pressed.current = { seriesId, control };
-        send('work-order', { fields: { seriesId, move: control } });
+    const { shown, moving, settle, move } = useMoves('work-order', {
+        rows: work.order,
+        pending,
+        send,
+        sendMore,
+        press: (seriesId, from, to) => ({ fields: { seriesId, ...(Math.abs(to - from) === 1 ? { move: to < from ? 'up' : 'down' } : { move: 'to', position: String(to + 1) }) } }),
+    });
+    const step = (seriesId: string, control: 'up' | 'down') => {
+        // A press that doesn't count mustn't take over where the answer puts focus either.
+        if (move(seriesId, control)) pressed.current = { seriesId, control };
     };
+    /** Any other change of Work order: the last move is over, and so is its hold on focus. */
+    const other = () => {
+        if (pending) return;
+        settle();
+        pressed.current = null;
+    };
+    /** Focus on the control pressed last, on the series' row as it is now. */
+    const focusPressed = () => {
+        const last = pressed.current;
+        const button = last && listRef.current?.querySelector<HTMLButtonElement>(`[data-series="${CSS.escape(last.seriesId)}"] [data-control="${last.control}"]`);
+        button?.focus();
+        return !!button;
+    };
+    // The row moves at once, so its button is kept in view, and given focus back if moving it in the page took that.
+    const movingTo = moving === null ? -1 : shown.findIndex((row) => row.id === moving);
+    useEffect(() => {
+        if (movingTo === -1 || pressed.current?.seriesId !== moving) return;
+        if (document.activeElement === document.body) focusPressed();
+        else if (listRef.current?.contains(document.activeElement)) document.activeElement?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+        // Once for each place it's shown at.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [movingTo]);
     useEffect(() => {
         if (answered.status === 'idle') return;
-        const last = pressed.current;
-        pressed.current = null;
         if (away()) return;
-        if (answered.status === 'done' && last) {
-            const button = listRef.current?.querySelector<HTMLButtonElement>(`[data-series="${CSS.escape(last.seriesId)}"] [data-control="${last.control}"]`);
-            if (button) return button.focus();
-        }
+        if (answered.status === 'done' && focusPressed()) return;
         answerRef.current?.focus();
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -56,7 +79,7 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
                 <p className={series.empty}>Work lists no series yet.</p>
             ) : (
                 <ol ref={listRef} className={series.workList} aria-label="Work order">
-                    {work.order.map((entry, index) => {
+                    {shown.map((entry, index) => {
                         // By place too, so two series titled alike never share a button's name (contract rule 2).
                         const place = `${index + 1}. ${entry.title}`;
                         return (
@@ -71,15 +94,15 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
                                 </span>
                                 {/* As a photograph's in its series: where the row is narrow, icons alone, each still named (series.module.css). */}
                                 <span className={series.memberActions}>
-                                    <button type="button" className={styles.button} data-control="up" aria-label={`Move up: ${place}`} onClick={() => move(entry.id, index, 'up')} {...offWhile(pending || index === 0)}>
+                                    <button type="button" className={styles.button} data-control="up" aria-label={`Move up: ${place}`} onClick={() => step(entry.id, 'up')} {...offWhile((pending && moving !== entry.id) || index === 0)}>
                                         <ArrowUp size={16} aria-hidden="true" />
                                         <span className={series.actionWord}>Move up</span>
                                     </button>
-                                    <button type="button" className={styles.button} data-control="down" aria-label={`Move down: ${place}`} onClick={() => move(entry.id, index, 'down')} {...offWhile(pending || index === count - 1)}>
+                                    <button type="button" className={styles.button} data-control="down" aria-label={`Move down: ${place}`} onClick={() => step(entry.id, 'down')} {...offWhile((pending && moving !== entry.id) || index === count - 1)}>
                                         <ArrowDown size={16} aria-hidden="true" />
                                         <span className={series.actionWord}>Move down</span>
                                     </button>
-                                    <button type="button" className={`${styles.button} ${series.takeOut}`} aria-label={`Take off Work: ${place}`} onClick={() => send('work-order', { fields: { seriesId: entry.id, move: 'off' } })} {...offWhile(pending)}>
+                                    <button type="button" className={`${styles.button} ${series.takeOut}`} aria-label={`Take off Work: ${place}`} onClick={() => { other(); send('work-order', { fields: { seriesId: entry.id, move: 'off' } }); }} {...offWhile(pending)}>
                                         <X size={16} aria-hidden="true" />
                                         <span className={series.actionWord}>Take off Work</span>
                                     </button>
@@ -90,7 +113,7 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
                 </ol>
             )}
             {work.offWork.length > 0 ? (
-                <form className={series.subform} method="post" onSubmit={submit('work-order', { fields: { move: 'on' } })} aria-labelledby="put-on-work-heading" {...submitGate(ready)}>
+                <form className={series.subform} method="post" onSubmit={(event) => { other(); submit('work-order', { fields: { move: 'on' } })(event); }} aria-labelledby="put-on-work-heading" {...submitGate(ready)}>
                     <h3 id="put-on-work-heading">Put on Work</h3>
                     <label className={styles.label}>
                         Series
