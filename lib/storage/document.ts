@@ -311,6 +311,17 @@ function checkStamp(file: string, version: number, parsed: Record<string, unknow
     return { value: { ...body, version }, handMade: !own };
 }
 
+function parseVersion(file: string, version: number, text: string): StoredVersion {
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(text);
+    } catch (error) {
+        throw new CorruptDocumentError(file, error instanceof Error ? error.message : String(error));
+    }
+    if (!isRecord(parsed)) throw new CorruptDocumentError(file, 'expected a JSON object');
+    return { version, file, ...checkStamp(file, version, parsed) };
+}
+
 /**
  * Read the newest version in `dir`, or null when it has none. Throws
  * CorruptDocumentError when it isn't a JSON object, EditedInPlaceError when
@@ -339,14 +350,22 @@ export async function readVersionedDocument(dir: string, { hooks }: { hooks?: Re
         } finally {
             await handle.close();
         }
-        let parsed: unknown;
-        try {
-            parsed = JSON.parse(text);
-        } catch (error) {
-            throw new CorruptDocumentError(file, error instanceof Error ? error.message : String(error));
-        }
-        if (!isRecord(parsed)) throw new CorruptDocumentError(file, 'expected a JSON object');
-        return { version, file, ...checkStamp(file, version, parsed) };
+        return parseVersion(file, version, text);
+    }
+}
+
+/**
+ * Read one version by its number, or null when it isn't there: never
+ * written, or pruned. For what the newest replaced, which stays while
+ * KEEP_VERSIONS holds it. It throws as readVersionedDocument() does.
+ */
+export async function readDocumentVersion(dir: string, version: number): Promise<StoredVersion | null> {
+    const file = versionFile(dir, version);
+    try {
+        return parseVersion(file, version, await fs.promises.readFile(/*turbopackIgnore: true*/ file, 'utf8'));
+    } catch (error) {
+        if (hasErrorCode(error, 'ENOENT')) return null;
+        throw error;
     }
 }
 

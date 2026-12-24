@@ -15,6 +15,7 @@ import { AUTHORED_LOCK, writeAuthoredRecord } from '../../catalog/working-layer-
 import { withLock } from '../../storage/lock';
 import { WEB_ACTOR } from '../inbox-form';
 import { createCurationFixture } from './curationFixtures';
+import { noteMade, seriesMadeDir } from '../series-made';
 import { loadSeriesDetail, loadSeriesScreen, runSeriesAction } from '../series-form';
 import type { SeriesActionState } from '../series-view';
 
@@ -184,6 +185,52 @@ describe('New series', { timeout: 30_000 }, () => {
         expect(await run('create', createForm({ title: 'Night ferries' }))).toMatchObject({ status: 'refused', message: unreadable });
         expect(await run('create', createForm({ title: 'Night ferries', slug: 'night-ferries' }))).toMatchObject({ status: 'refused', message: unreadable });
         expect(authored(root)).toEqual(before);
+    });
+
+    const KEY = 'a'.repeat(32);
+
+    it('makes one series when a press is repeated after its answer was lost (m-418)', async () => {
+        const { root } = await world();
+        for (const fields of [{ title: 'Harbour at dusk', key: KEY } as Record<string, string>, { title: 'Harbour at dawn', slug: 'dawn', key: 'b'.repeat(32) }]) {
+            const first = await run('create', createForm(fields));
+            if (first.status !== 'done' || first.seriesId === null) throw new Error('not made');
+            const before = authored(root);
+            expect(await run('create', createForm(fields))).toMatchObject({ status: 'done', seriesId: first.seriesId, href: first.href, message: `${fields.title} was already made by your earlier press, so no second one was made.` });
+            expect(authored(root)).toEqual(before);
+        }
+    });
+
+    it('still finds it once it was renamed or given photographs meanwhile, and names it as it is now', async () => {
+        const { root } = await world();
+        await run('create', createForm({ title: 'Harbour at dusk', key: KEY }));
+        await run('edit', editForm(await series(root, 'ser_harbour-at-dusk'), { title: 'Dusk', statement: 'Words.', shortStatement: 'Words.', visibility: 'hidden' }));
+        expect(await run('create', createForm({ title: 'Harbour at dusk', key: KEY }))).toMatchObject({ status: 'done', seriesId: 'ser_harbour-at-dusk', title: 'Dusk' });
+    });
+
+    it('makes another for another title, address or form, so nothing asked for is left out', async () => {
+        const { root } = await world();
+        await run('create', createForm({ title: 'Harbour at dusk', key: KEY }));
+        expect(await run('create', createForm({ title: 'Night ferries', key: KEY }))).toMatchObject({ seriesId: 'ser_night-ferries' });
+        expect(await run('create', createForm({ title: 'Harbour at dusk', slug: 'dusk', key: KEY }))).toMatchObject({ seriesId: 'ser_dusk' });
+        expect(await run('create', createForm({ title: 'Harbour at dusk', key: 'b'.repeat(32) }))).toMatchObject({ seriesId: 'ser_harbour-at-dusk-2' });
+        expect(await run('create', createForm({ title: 'Harbour at dusk', key: KEY }))).toMatchObject({ seriesId: 'ser_harbour-at-dusk' });
+        const before = authored(root);
+        expect(await run('create', createForm({ title: 'Harbour at noon', key: 'no key' }))).toMatchObject({ status: 'invalid' });
+        expect(authored(root)).toEqual(before);
+    });
+
+    it('never takes a note for a series that was not made, though another has its ID now', async () => {
+        const { root } = await world();
+        await withLock(AUTHORED_LOCK, { root, leaseMs: 60_000 }, (lock) => noteMade(root, { key: KEY, title: 'Night ferries', typed: '', seriesId: 'ser_night-ferries', reviewedAt: '2026-01-01T00:00:00.000Z' }, lock));
+        await writeAuthoredRecord(elsewhere('ser_night-ferries', 'elsewhere'), { expectedVersion: 0, root });
+        expect(await run('create', createForm({ title: 'Night ferries', key: KEY }))).toMatchObject({ status: 'done', seriesId: 'ser_night-ferries-2' });
+    });
+
+    it('makes a series all the same when the notes cannot be read', async () => {
+        const { root } = await world();
+        fs.mkdirSync(seriesMadeDir(root), { recursive: true });
+        fs.writeFileSync(path.join(seriesMadeDir(root), 'v1.json'), '{ not json');
+        expect(await run('create', createForm({ title: 'Night ferries', key: KEY }))).toMatchObject({ status: 'done', seriesId: 'ser_night-ferries' });
     });
 
     it('checks the web address under the same hold of the authored lock as the write', async () => {

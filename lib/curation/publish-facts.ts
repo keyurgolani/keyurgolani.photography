@@ -84,6 +84,21 @@ export interface UsePublishedFix {
     note?: string;
 }
 
+/** Ends what Use the published value says, but not when it left nothing to publish. */
+export const VALIDATE_AGAIN = ' Validate again before you publish.';
+
+/** What takes a Use the published value back: the version it wrote, the published value's hash and the live revision then. `text` says whose value it replaced. */
+export interface UndoPublished {
+    kind: UsePublishedFix['kind'];
+    id: string;
+    field: string;
+    version: number;
+    valueHash: string;
+    active: string;
+    record: string;
+    text: string;
+}
+
 export interface LedgerRow {
     id: string;
     kind: KindLabel;
@@ -214,7 +229,8 @@ export type Answer =
     | { kind: 'not-validated' }
     | { kind: 'fixed'; rowId: string }
     /** A9: Use the published value wrote the live value back; the row leaves the ledger, so this says what happened. */
-    | { kind: 'reverted'; text: string }
+    /** `undo`: what puts the draft's own value back. An undo's own answer has none. */
+    | { kind: 'reverted'; text: string; undo?: UndoPublished }
     /** `retry`: what refused it passes, a busy catalog or a write that failed, so the same press may go through. */
     | { kind: 'fix-refused'; rowId: string; text: string; retry?: true }
     /** Finishing what a publish or restore left: done, or why not. */
@@ -227,7 +243,7 @@ export interface Publisher {
     at: string;
 }
 
-export type Intent = 'validate' | 'publish' | 'mark-description' | 'mark-reviewed' | 'use-published' | 'finish';
+export type Intent = 'validate' | 'publish' | 'mark-description' | 'mark-reviewed' | 'use-published' | 'undo-published' | 'finish';
 
 /**
  * A9's watch (lib/curation/publish-watch.ts): what the server says when the

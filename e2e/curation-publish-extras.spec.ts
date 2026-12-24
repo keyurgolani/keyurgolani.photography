@@ -66,6 +66,8 @@ test('puts the published order back from the stale row, says so where focus land
     await open(page);
     await expect(page.getByText(MOVED)).toBeVisible();
     await expect(page.getByText('This puts back the whole published order of Salt Roads.')).toBeVisible();
+    const own = await readAuthoredRecord(fixture.root, 'series', SALT_ROADS);
+    const mine = own?.kind === 'series' ? own.photoIds : null;
     await page.getByRole('button', { name: USE_ORDER }).click();
     const notice = page.locator('#reverted-notice');
     await expect(notice).toHaveText('The published order of Salt Roads is back in the draft. Validate again before you publish.');
@@ -74,6 +76,14 @@ test('puts the published order back from the stale row, says so where focus land
     const live = await readRevisionFile(fixture.root, fixture.revisions[1]);
     const record = await readAuthoredRecord(fixture.root, 'series', SALT_ROADS);
     expect(record?.kind === 'series' ? record.photoIds : null).toEqual(live?.content.series.find((series) => series.id === SALT_ROADS)?.photoIds);
+
+    // One press puts the owner's own order back, and its row waits for the decision again.
+    await page.getByRole('button', { name: named('Put it back: your order of Salt Roads') }).click();
+    await expect(notice).toHaveText('Your order of Salt Roads is back in the draft, and needs your decision again before you publish.');
+    await expect(notice).toBeFocused();
+    await expect(page.getByText(MOVED)).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Put it back/ })).toHaveCount(0);
+    expect((await readAuthoredRecord(fixture.root, 'series', SALT_ROADS)) as unknown).toMatchObject({ photoIds: mine });
 });
 
 test('announces a row that went stale after the page loaded, once a minute passes, in the one live region', async ({ page }) => {

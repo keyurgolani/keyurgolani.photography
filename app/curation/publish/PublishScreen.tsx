@@ -15,6 +15,7 @@ import {
     IDLE_STATE,
     orderRuns,
     resultCopy,
+    VALIDATE_AGAIN,
     type ActionState,
     type Answer,
     type Blocker,
@@ -29,6 +30,7 @@ import {
     type ReviewLabel,
     type RevisionFacts,
     type ScreenView,
+    type UndoPublished,
     type UsePublishedFix,
     type WatchAnswer,
 } from '@/lib/curation/publish-facts';
@@ -279,6 +281,45 @@ function RefusalStrip({ refusal }: { refusal: Refusal }) {
                 </a>
             )}
         </div>
+    );
+}
+
+/**
+ * What Use the published value did, and Put it back for each value it took
+ * the place of while this page is open. Only the newest per record can go
+ * back, since a later write to the record moved its version. An offer stands
+ * through other answers, and one that was refused for good says why instead.
+ */
+function PublishedNotice({ text, offers, onUndo, ctx }: { text: string | null; offers: readonly UndoPublished[]; onUndo: (undo: UndoPublished) => void; ctx: FixContext }) {
+    const ready = useHydrated();
+    const refused = ctx.refusal?.intent === 'undo-published' ? ctx.refusal : null;
+    return (
+        <>
+            {text ? (
+                <p id="reverted-notice" tabIndex={-1} className={`${curator.notice} ${styles.reverted}`} data-tone="done">
+                    <Check size={16} aria-hidden="true" />
+                    {text}
+                </p>
+            ) : null}
+            {refused ? <RefusalStrip refusal={refused} /> : null}
+            {offers.map((offer) => (
+                <form key={`${offer.kind}:${offer.id}`} action={ctx.dispatch} onSubmit={() => onUndo(offer)} className={curator.notice} {...submitGate(ready)}>
+                    <input type="hidden" name="intent" value="undo-published" />
+                    <input type="hidden" name="kind" value={offer.kind} />
+                    <input type="hidden" name="id" value={offer.id} />
+                    <input type="hidden" name="field" value={offer.field} />
+                    <input type="hidden" name="version" value={offer.version} />
+                    <input type="hidden" name="valueHash" value={offer.valueHash} />
+                    <input type="hidden" name="active" value={offer.active} />
+                    <p>{offer.text}</p>
+                    <button type="submit" className={curator.button} aria-disabled={ctx.busy || undefined} onClick={(event) => ctx.guard(event, 'undo-published')}>
+                        <Undo2 size={16} aria-hidden="true" />
+                        Put it back
+                        <span className={curator.visuallyHidden}>: your {offer.record}</span>
+                    </button>
+                </form>
+            ))}
+        </>
     );
 }
 
@@ -865,6 +906,9 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
     pendingNow.current = pending;
     const answerKind = state.result?.kind;
     const pointerMoved = answerKind !== undefined && (POINTER_MOVED.has(answerKind) || (state.result?.kind === 'failed' && state.result.live !== null));
+    // What Use the published value replaced, to put back until another revision is live or this page is left.
+    const [undos, setUndos] = useState<readonly UndoPublished[]>([]);
+    const undoing = useRef<UndoPublished | null>(null);
     // The press that's waiting, for the live region and the pending label. Set on the click, before the post.
     const [sent, setSent] = useState<Intent | null>(null);
     const [open, setOpen] = useState<string | null>(openFix);
@@ -986,6 +1030,10 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
         answered.current = state.serial;
         const answer = state.answer;
         if (!answer) return;
+        // Put back, or refused for good: that offer is over.
+        const over = state.intent === 'undo-published' && (answer.kind === 'reverted' || (answer.kind === 'fix-refused' && !answer.retry)) ? undoing.current : null;
+        const made = answer.kind === 'reverted' ? answer.undo : undefined;
+        if (over || made) setUndos((now) => [...now.filter((undo) => undo !== over && !(made && undo.kind === made.kind && undo.id === made.id)), ...(made ? [made] : [])]);
         if (answer.kind === 'fixed' || answer.kind === 'reverted') setOpen(null);
         const id = answer.kind === 'fix-refused' ? 'fix-refusal' : answer.kind === 'fixed' ? `${answer.rowId}-summary` : answer.kind === 'reverted' ? 'reverted-notice' : answer.kind === 'finished' || answer.kind === 'finish-refused' ? 'finish-notice' : 'result-heading';
         requestAnimationFrame(() => {
@@ -1009,6 +1057,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
     const finish = state.answer?.kind === 'finished' || state.answer?.kind === 'finish-refused' ? state.answer : null;
     const { ledger } = facts;
     const nothing = facts.mode === 'nothing';
+    const published = <PublishedNotice text={nothing ? reverted?.replace(VALIDATE_AGAIN, '') ?? null : reverted} offers={pointerMoved || baseMoved ? [] : undos.filter((undo) => undo.active === view.active.revisionId)} onUndo={(undo) => (undoing.current = undo)} ctx={ctx} />;
     return (
         <main className={styles.body} data-layout={nothing ? 'column' : 'columns'}>
             {/* The screen's one live region: there from the first paint and empty, so the text a press puts in it is read. */}
@@ -1037,6 +1086,8 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                         {finish.text}
                     </p>
                 ) : null}
+                {/* With nothing left to publish there's no ledger to say it in. */}
+                {nothing ? published : null}
                 {nothing && !view.unfinished ? (
                     <p className={styles.inboxLink}>
                         <a className={curator.linkButton} href="/curation/inbox">
@@ -1053,12 +1104,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                             {facts.ledgerHeading}
                         </h2>
                         {facts.outOfDate ? <p className={styles.outOfDate}>{facts.outOfDate}</p> : null}
-                        {reverted ? (
-                            <p id="reverted-notice" tabIndex={-1} className={`${curator.notice} ${styles.reverted}`} data-tone="done">
-                                <Check size={16} aria-hidden="true" />
-                                {reverted}
-                            </p>
-                        ) : null}
+                        {published}
                         <Group heading={facts.groups.authored} rows={ledger.authored} tone="authored" facts={facts} ctx={ctx} />
                         <Group heading={facts.groups.derived} rows={ledger.derived} tone="derived" facts={facts} ctx={ctx} />
                         <Group heading="Source health" rows={ledger.health} tone="health" facts={facts} ctx={ctx} />

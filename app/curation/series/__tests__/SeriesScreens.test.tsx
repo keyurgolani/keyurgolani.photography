@@ -7,12 +7,16 @@ import type { SeriesActionState, SeriesDetail, SeriesRow } from '@/lib/curation/
 // lib/curation/__tests__/seriesForm.test.ts's.
 
 // `answer` is what the next action answers; `hold`, when set, keeps every action pending until the test lets it go.
-const sent = vi.hoisted(() => ({ forms: [] as { action: string; fields: Record<string, string> }[], answer: null as SeriesActionState | null, hold: null as Promise<void> | null }));
+const sent = vi.hoisted(() => ({ forms: [] as { action: string; fields: Record<string, string> }[], answer: null as SeriesActionState | null, lose: false, hold: null as Promise<void> | null }));
 
 vi.mock('../actions', () => {
     const make = (action: 'create' | 'edit') => async (_previous: SeriesActionState, form: FormData): Promise<SeriesActionState> => {
         sent.forms.push({ action, fields: Object.fromEntries([...form.entries()].map(([name, value]) => [name, String(value)])) });
         if (sent.hold) await sent.hold;
+        if (sent.lose) {
+            sent.lose = false;
+            throw new TypeError('Failed to fetch');
+        }
         return sent.answer ?? { status: 'done', action, seriesId: 'ser_harbor', message: 'Done.', serial: sent.forms.length };
     };
     return { createSeries: make('create'), saveSeries: make('edit') };
@@ -22,12 +26,16 @@ const { default: SeriesList } = await import('../SeriesList');
 const { default: NewSeriesForm } = await import('../NewSeriesForm');
 const { default: SeriesEditForm } = await import('../SeriesEditForm');
 
+const { forgetDrafts } = await import('../../inbox/journey');
+
+const NOTE = 'Not saved yet. Kept in this tab.';
 const LIVE = `rev_${'b'.repeat(64)}`;
 
 beforeEach(() => {
     sent.forms = [];
     sent.answer = null;
     sent.hold = null;
+    sent.lose = false;
     window.sessionStorage.clear();
 });
 
@@ -98,10 +106,26 @@ describe('New series', () => {
         fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Night ferries' } });
         fireEvent.change(screen.getByLabelText(/Web address/), { target: { value: 'ferries-at-night' } });
         await submit(screen.getByRole('button', { name: 'Make series' }));
-        expect(sent.forms).toEqual([{ action: 'create', fields: { base: LIVE, title: 'Night ferries', slug: 'ferries-at-night' } }]);
+        expect(sent.forms).toEqual([{ action: 'create', fields: { base: LIVE, title: 'Night ferries', slug: 'ferries-at-night', key: expect.stringMatching(/^[0-9a-f]{32}$/) } }]);
         // The server counts a title's characters by code point, so the field doesn't cut it short by UTF-16 units.
         expect(screen.getByLabelText('Title')).not.toHaveAttribute('maxLength');
         expect(screen.getByLabelText(/Web address/)).toHaveAccessibleDescription(/Leave it empty to make one from the title/);
+    });
+
+    it('sends one key until a series is made, after a lost answer and after leaving the page too, then another (m-418)', async () => {
+        const press = () => submit(screen.getByRole('button', { name: 'Make series' }));
+        const keys = () => sent.forms.map(({ fields }) => fields.key);
+        const { unmount } = render(<NewSeriesForm activeRevisionId={LIVE} />);
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Night ferries' } });
+        sent.lose = true;
+        await press();
+        unmount();
+        render(<NewSeriesForm activeRevisionId={LIVE} />);
+        await press();
+        expect(keys()[1]).toBe(keys()[0]);
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Night ferries' } });
+        await press();
+        expect(keys()[2]).not.toBe(keys()[0]);
     });
 
     it('announces a made series with a way to open it, takes focus there, and empties the form', async () => {
@@ -114,6 +138,47 @@ describe('New series', () => {
         expect(within(status).getByRole('link', { name: 'Open Night ferries' })).toHaveAttribute('href', '/curation/series/ser_night-ferries');
         expect(status).toHaveFocus();
         expect(screen.getByLabelText('Title')).toHaveValue('');
+    });
+
+    /** Presses the button, and answers what comes back when called. */
+    async function pressSlowly(name: string) {
+        let release = () => undefined as void;
+        sent.hold = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        await submit(screen.getByRole('button', { name }));
+        return () => act(async () => release());
+    }
+
+    it('leaves what is typed for the next one while the last is being made, and the typing (m-436)', async () => {
+        const { unmount } = render(<NewSeriesForm activeRevisionId={LIVE} />);
+        const title = screen.getByLabelText('Title');
+        const slug = screen.getByLabelText(/Web address/);
+        fireEvent.change(title, { target: { value: 'Night ferries' } });
+        fireEvent.change(slug, { target: { value: 'ferries' } });
+        const answered = await pressSlowly('Make series');
+        title.focus();
+        fireEvent.change(title, { target: { value: 'Salt ro' } });
+        await answered();
+        expect(title).toHaveValue('Salt ro');
+        expect(title).toHaveFocus();
+        expect(slug).toHaveValue('');
+        expect(screen.getByRole('status')).toHaveTextContent('Done.');
+        unmount();
+        render(<NewSeriesForm activeRevisionId={LIVE} />);
+        expect(screen.getByLabelText('Title')).toHaveValue('Salt ro');
+    });
+
+    it("changes no visibility while a save is out, as it changes no word (m-436)", async () => {
+        render(<SeriesEditForm activeRevisionId={LIVE} detail={detail()} />);
+        fireEvent.click(screen.getByRole('radio', { name: /Hidden/ }));
+        const answered = await pressSlowly('Save');
+        expect(screen.getByRole('radiogroup', { name: 'Visibility' })).toHaveAttribute('aria-readonly', 'true');
+        fireEvent.click(screen.getByRole('radio', { name: /Draft/ }));
+        expect(screen.getByRole('radio', { name: /Hidden/ })).toBeChecked();
+        await answered();
+        fireEvent.click(screen.getByRole('radio', { name: /Draft/ }));
+        expect(screen.getByRole('radio', { name: /Draft/ })).toBeChecked();
     });
 
     it('shows a refusal by the field it is about, marks the field, and moves focus to it', async () => {
@@ -244,5 +309,134 @@ describe("a series' page", () => {
         expect(status).toHaveFocus();
         expect(screen.getByLabelText('Title')).toHaveValue('Harbor at first light');
         expect(document.querySelector('input[name="version"]')).toHaveValue('5');
+    });
+
+    it('calls nothing unsaved that the server would store as it is, before a save and after one (m-437)', async () => {
+        const { rerender } = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ title: 'Café' })} />);
+        for (const [label, value] of [['Title', ' Cafe\u0301 '], ['Statement', 'The harbor before the ferries.\n\nA second paragraph.\n']]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+        expect(screen.queryByText(NOTE)).toBeNull();
+        expect(window.sessionStorage).toHaveLength(0);
+        sent.answer = answer('unchanged', 'edit', 'Nothing changed, so there is nothing to save.');
+        await submit(screen.getByRole('button', { name: 'Save' }));
+        expect(screen.queryByText(NOTE)).toBeNull();
+        fireEvent.change(screen.getByLabelText('Statement'), { target: { value: 'New words. ' } });
+        expect(screen.getByText(NOTE)).toBeInTheDocument();
+        sent.answer = answer('done', 'edit', 'Saved to the draft.', { serial: 2 });
+        await submit(screen.getByRole('button', { name: 'Save' }));
+        rerender(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ title: 'Café', version: 5, statement: 'New words.' })} />);
+        expect(screen.getByLabelText('Statement')).toHaveValue('New words.');
+        expect(screen.queryByText(NOTE)).toBeNull();
+        expect(window.sessionStorage).toHaveLength(0);
+    });
+
+    describe('a chosen visibility (m-386)', () => {
+        const radio = (name: RegExp) => screen.getByRole('radio', { name });
+
+        it('is called unsaved, is there again after leaving the page, and goes with the save', async () => {
+            const { unmount } = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'draft' })} />);
+            fireEvent.click(radio(/Hidden/));
+            expect(screen.getByText(NOTE)).toBeInTheDocument();
+            unmount();
+            const { rerender } = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'draft' })} />);
+            expect(radio(/Hidden/)).toBeChecked();
+            expect(screen.getByText(NOTE)).toBeInTheDocument();
+            await submit(screen.getByRole('button', { name: 'Save' }));
+            expect(sent.forms[0].fields.visibility).toBe('hidden');
+            rerender(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'hidden', version: 5 })} />);
+            expect(screen.queryByText(NOTE)).toBeNull();
+            expect(window.sessionStorage).toHaveLength(0);
+        });
+
+        it('stays when the order or the words were changed elsewhere, and going back to the stored one forgets it', () => {
+            const { unmount } = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'draft' })} />);
+            fireEvent.click(radio(/Hidden/));
+            unmount();
+            render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'draft', version: 6, title: 'Renamed elsewhere' })} />);
+            expect(radio(/Hidden/)).toBeChecked();
+            fireEvent.click(radio(/Draft/));
+            expect(screen.queryByText(NOTE)).toBeNull();
+            expect(window.sessionStorage).toHaveLength(0);
+        });
+
+        it('goes at sign-out with the words', () => {
+            render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'draft' })} />);
+            fireEvent.click(radio(/Hidden/));
+            forgetDrafts();
+            expect(window.sessionStorage).toHaveLength(0);
+        });
+    });
+
+    describe('words typed before the series changed elsewhere (m-385)', () => {
+        const newer = detail({ version: 6, title: 'Renamed elsewhere', statement: 'Newer words.' });
+        const offer = (field: string) => screen.queryByRole('group', { name: `The ${field} typed before the series changed` });
+        const use = (field: string) => submit(screen.getByRole('button', { name: `Use these words: ${field}` }));
+        const typed = 'My first line.\n\nMy second.';
+        const typedThenChanged = () => {
+            const first = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail()} />);
+            fireEvent.change(screen.getByLabelText('Statement'), { target: { value: typed } });
+            first.unmount();
+            return render(<SeriesEditForm activeRevisionId={LIVE} detail={newer} />);
+        };
+
+        it('are offered above their own field after Refresh, never put in it, and one press uses them', async () => {
+            typedThenChanged();
+            expect(screen.getByLabelText('Statement')).toHaveValue('Newer words.');
+            expect(offer('statement')).toHaveTextContent('My first line. My second.');
+            // Only what was typed: the title was left alone here.
+            expect(offer('title')).toBeNull();
+            await use('statement');
+            expect(screen.getByLabelText('Statement')).toHaveValue(typed);
+            expect(screen.getByLabelText('Statement')).toHaveFocus();
+            expect(offer('statement')).toBeNull();
+            expect(screen.getByText(NOTE)).toBeInTheDocument();
+        });
+
+        it('are offered when the page is read again in place too, and stay through a save of something else', async () => {
+            const { rerender } = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail()} />);
+            fireEvent.change(screen.getByLabelText('Statement'), { target: { value: typed } });
+            rerender(<SeriesEditForm activeRevisionId={LIVE} detail={newer} />);
+            expect(offer('statement')).not.toBeNull();
+            fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Mine' } });
+            await submit(screen.getByRole('button', { name: 'Save' }));
+            rerender(<SeriesEditForm activeRevisionId={LIVE} detail={{ ...newer, version: 7, title: 'Mine' }} />);
+            expect(offer('statement')).not.toBeNull();
+            expect(offer('title')).toBeNull();
+        });
+
+        it('change places with what is typed there now, and go for good with Discard', async () => {
+            const { unmount } = typedThenChanged();
+            fireEvent.change(screen.getByLabelText('Statement'), { target: { value: 'Something else.' } });
+            await use('statement');
+            expect(screen.getByLabelText('Statement')).toHaveValue(typed);
+            expect(offer('statement')).toHaveTextContent('Something else.');
+            await submit(screen.getByRole('button', { name: 'Discard: statement' }));
+            unmount();
+            render(<SeriesEditForm activeRevisionId={LIVE} detail={newer} />);
+            expect(offer('statement')).toBeNull();
+            expect(screen.getByLabelText('Statement')).toHaveValue(typed);
+        });
+
+        it('are not offered once the series holds them, as after a save or a lost answer to one', () => {
+            const first = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail()} />);
+            fireEvent.change(screen.getByLabelText('Statement'), { target: { value: 'Newer words. ' } });
+            fireEvent.click(screen.getByRole('radio', { name: /Hidden/ }));
+            first.unmount();
+            render(<SeriesEditForm activeRevisionId={LIVE} detail={{ ...newer, visibility: 'hidden' }} />);
+            expect(screen.queryByRole('group')).toBeNull();
+            expect(window.sessionStorage).toHaveLength(0);
+        });
+
+        it('leave a chosen visibility to be chosen again, when it too was changed elsewhere', async () => {
+            const first = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'draft' })} />);
+            fireEvent.click(screen.getByRole('radio', { name: /Hidden/ }));
+            first.unmount();
+            render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'published', version: 6 })} />);
+            expect(screen.getByRole('radio', { name: /Published/ })).toBeChecked();
+            expect(screen.getByRole('group', { name: 'The visibility chosen before the series changed' })).toHaveTextContent('Hidden');
+            await submit(screen.getByRole('button', { name: 'Choose it again: visibility' }));
+            expect(screen.getByRole('radio', { name: /Hidden/ })).toBeChecked();
+            expect(screen.getByRole('radio', { name: /Hidden/ })).toHaveFocus();
+            expect(screen.queryByRole('group')).toBeNull();
+        });
     });
 });

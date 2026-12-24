@@ -90,6 +90,8 @@ export const NOTHING_PUBLIC = 'Nothing is public until you publish.';
 
 export const DONE_ANSWER = {
     create: (title: string) => `Made ${seriesName(title)}, a draft. ${NOTHING_PUBLIC}`,
+    /** The press before this one made it, and its answer was lost. */
+    repeat: (title: string) => `${seriesName(title)} was already made by your earlier press, so no second one was made.`,
     edit: `Saved to the draft. ${NOTHING_PUBLIC}`,
 } as const;
 
