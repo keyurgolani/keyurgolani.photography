@@ -479,6 +479,22 @@ describe('CatalogHome', () => {
       expect(position()).toBe('04 / 04');
     });
 
+    it("opens on the photograph itself in the curator's preview, with no opening before it, and still waits for it to play", async () => {
+      const { default: CatalogHome } = await import('../CatalogHome');
+      render(
+        <StrictMode>
+          <CatalogHome home={published()} opened />
+        </StrictMode>,
+      );
+      expect(screen.queryByTestId('hero-reveal')).toBeNull();
+      expect(loading()).toBe('false');
+      expect(main()).toHaveAttribute('data-home-intro', 'settled');
+      expect(position()).toBe('03 / 04');
+      expect(playback()).not.toBe('advancing');
+      load(3);
+      expect(playback()).toBe('advancing');
+    });
+
     /** The page opened again in the same tab: the module's memory goes, the tab's own storage stays. */
     const reload = async () => {
       vi.resetModules();

@@ -10,8 +10,9 @@ import { openPreview, previewMetadata } from '../../preview';
 /**
  * Home in the draft preview (#16): #4's projection and #2's CatalogHome on
  * the candidate, with the preview's routes, starting on one of the draft's
- * featured series at random as the site does. Home remounts on the draft ID,
- * so no screen mixes two drafts.
+ * featured series at random as the site does, but with the opening already
+ * over, so the first photograph can be checked at once. Home remounts on the
+ * draft ID, so no screen mixes two drafts.
  */
 export const dynamic = 'force-dynamic';
 
@@ -32,5 +33,5 @@ export default async function PreviewHome({ params }: PreviewPageProps) {
     const route = homeRouteOf(catalog, routes, homeStartPick());
     // An open preview is always a catalog that reads, so Home is the only answer.
     if (route.kind !== 'home') throw new TypeError(`homeRouteOf answered ${route.kind} for a draft`);
-    return <CatalogHome home={previewMediaUrls(route.home, routes)} />;
+    return <CatalogHome home={previewMediaUrls(route.home, routes)} opened />;
 }
