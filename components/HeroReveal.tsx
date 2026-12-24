@@ -392,6 +392,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
           {/* Grain Overlay — covers viewport, hole expands via mask-image */}
           <motion.div
             className={styles.grainOverlay}
+            data-home-opening=""
             style={{
               WebkitMaskImage: maskImage,
               maskImage: maskImage,
@@ -406,6 +407,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
           {/* Ripple Glows — soft radial pulses, faded out as a group on exit */}
           <div
             className={styles.ripples}
+            data-home-opening=""
             style={{
               opacity: ripplesExiting ? 0 : 1,
               transition: 'opacity 0.5s ease-out',
@@ -445,6 +447,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
           className={phase === 'settled' ? styles.badge : styles.portrait}
           style={{ transform: portraitTransform }}
           data-badge-place={placeKind ?? 'v1.1.0'}
+          data-home-opening={phase === 'settled' ? undefined : ''}
           data-home-badge={phase === 'settled' ? '' : undefined}
           // Once the opening is over it's decoration: About has the portrait with its description, and here a screen reader
           // met it before the photograph, faded or not.
