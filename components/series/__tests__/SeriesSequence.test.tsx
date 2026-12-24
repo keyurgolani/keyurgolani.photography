@@ -372,7 +372,7 @@ describe('SeriesSequence', () => {
         fireEvent.click(more());
         await flush();
         expect(status()).toBe(`${failedLabel(101, 200)} ${OFFLINE}`);
-        expect(status()).toBe('Photographs 101 to 200 didn’t load. You appear to be offline.');
+        expect(status()).toBe('Photographs 101 to 200 didn’t load. You’re offline.');
     });
 
     it('formats counts past a thousand with a comma', () => {

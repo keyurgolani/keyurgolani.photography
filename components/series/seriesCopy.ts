@@ -77,7 +77,7 @@ export const SHOW_MORE = 'Show more photographs';
 export const SHOW_EARLIER = 'Show earlier photographs';
 export const SERIES_UPDATED = 'This series was updated.';
 export const RELOAD_SERIES = 'Show the updated series';
-export const OFFLINE = 'You appear to be offline.';
+export const OFFLINE = 'You’re offline.';
 
 /** Counts as the site writes them, with a comma past a thousand, the same on the server and in every browser. */
 const count = new Intl.NumberFormat('en-US');
