@@ -388,12 +388,12 @@
   }
 }
 
-/* A wide screen under 40rem tall, mostly a phone held sideways: the photograph is what the visitor turned it for, so the
+/* A wide screen under 49rem tall, a phone held sideways or a small laptop's window: the photograph is what the visitor turned it for, so the
    header and the stage's padding give it all they can. A smaller phone held sideways, under 48rem wide and 30rem tall, is
    the same screen and takes the same layout, Previous and Next beside the photograph (the narrow block below leaves it). The header is its 44 px buttons and the accent rule with 2 px
    each side, 3.25rem, and the stage chrome is exactly the padding, so the reading area starts at the fold. fitSizes()
    in viewerSizes.ts counts both. */
-@media (min-width: 48rem) and (max-height: 39.99rem), (min-width: 30rem) and (max-height: 29.99rem) {
+@media (min-width: 48rem) and (max-height: 48.99rem), (min-width: 30rem) and (max-height: 29.99rem) {
   .viewer {
     --viewer-header: 3.25rem;
     --viewer-stage-chrome: 1.5rem;
@@ -440,6 +440,23 @@
   .lead:not(:has(> .title, > .caption)) + * {
     align-content: start;
     min-height: calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement));
+  }
+}
+
+/* From 40 to 49rem tall, a small laptop's window, the title line's room comes in as the height grows: the photograph
+   holds its size and gives it only the height past 40rem, so one more pixel never shows a much smaller photograph.
+   After the block above, whose lead it replaces. */
+@media (min-width: 48rem) and (max-height: 48.99rem) {
+  .viewer {
+    --viewer-reading-lead: clamp(0px, 100dvh - 40rem, var(--viewer-reading-allowance));
+  }
+}
+
+/* Until the title fits whole in that room, the stage's ground takes it, so the first screen never cuts through the title. */
+@media (min-width: 48rem) and (min-height: 40rem) and (max-height: 44.59rem) {
+  .viewport,
+  .viewport[data-zoomed] {
+    height: calc(100dvh - var(--viewer-header));
   }
 }
 

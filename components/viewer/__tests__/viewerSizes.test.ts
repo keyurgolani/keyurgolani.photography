@@ -22,13 +22,15 @@ describe('fitSizes', () => {
     });
 
     it('splits wide screens where the CSS does: the title line\'s room starts at 40rem tall, where the offset rule stops', () => {
-        const reserves = new Set<string>();
+        const reserves = new Map<string, string>();
         css.walkAtRules('media', (rule: AtRule) => {
-            rule.walkDecls('--viewer-reading-lead', () => {
-                reserves.add(rule.params);
+            rule.walkDecls('--viewer-reading-lead', (decl) => {
+                reserves.set(rule.params, decl.value);
             });
         });
-        expect([...reserves]).toEqual(['(min-width: 48rem) and (min-height: 40rem)']);
+        // In this order: up to 49rem the second replaces the first, growing from nothing at 40rem, so one more pixel of height never halves the photograph.
+        expect([...reserves.keys()]).toEqual(['(min-width: 48rem) and (min-height: 40rem)', '(min-width: 48rem) and (max-height: 48.99rem)']);
+        expect(reserves.get('(min-width: 48rem) and (max-height: 48.99rem)')).toBe('clamp(0px, 100dvh - 40rem, var(--viewer-reading-allowance))');
         expect(fitSizes(2400, 1600)).toContain('(min-width: 48rem) and (height < 40rem) ');
     });
 
@@ -36,6 +38,8 @@ describe('fitSizes', () => {
         const leads = new Map<string, string>();
         const blocks = new Map<string, string>();
         css.walkAtRules('media', (rule: AtRule) => {
+            // The one a small laptop's window replaces it with, above, is the same for every photograph too.
+            if (rule.params.includes('max-height')) return;
             rule.walkDecls('--viewer-reading-lead', (decl) => {
                 leads.set((decl.parent as Rule).selector, decl.value.replace(/\s+/g, ' '));
             });
@@ -61,7 +65,7 @@ describe('fitSizes', () => {
         const rem = (property: string) => {
             let value: string | undefined;
             css.walkRules('.viewer', (rule) => {
-                if (rule.parent?.type !== 'atrule' || (rule.parent as AtRule).params !== '(min-width: 48rem) and (max-height: 39.99rem), (min-width: 30rem) and (max-height: 29.99rem)') return;
+                if (rule.parent?.type !== 'atrule' || (rule.parent as AtRule).params !== '(min-width: 48rem) and (max-height: 48.99rem), (min-width: 30rem) and (max-height: 29.99rem)') return;
                 rule.walkDecls(property, (decl) => {
                     value = decl.value;
                 });

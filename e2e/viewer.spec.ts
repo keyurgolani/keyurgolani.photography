@@ -437,6 +437,21 @@ test('on a wide screen under 40rem tall, a phone held sideways or a laptop at 15
     }
 });
 
+test('a wide window that grows past 40rem tall never shows a much smaller photograph', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The wide layout.');
+    await openViewer(page, P[0]);
+    let last = 0;
+    for (const height of [600, 639, 640, 641, 680, 700, 713, 714, 767, 768, 783, 784, 785, 860]) {
+        await page.setViewportSize({ width: 1366, height });
+        const { frame, title } = await titleLine(page);
+        expect(title!.top < height && title!.bottom > height, `at ${height} px tall, the fold cuts the title`).toBe(false);
+        const tall = frame!.bottom - frame!.top;
+        // The bar and the padding grow by 28 px at 49rem, the one step left. It was 190 at 40rem.
+        expect(tall, `at ${height} px tall`).toBeGreaterThan(last - 30);
+        last = Math.max(last, tall);
+    }
+});
+
 test('Zoom opens on the middle of the photograph', async ({ page }) => {
     // Small enough a window that the fixture's 900 px photograph has more to show zoomed.
     if (page.viewportSize()!.width > 800) await page.setViewportSize({ width: 800, height: 600 });
