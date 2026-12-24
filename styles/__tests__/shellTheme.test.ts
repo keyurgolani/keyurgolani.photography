@@ -30,11 +30,11 @@ const LEGACY_VARIABLES = (() => {
 const SHELL_CSS = ['components/site/SiteNav.module.css', 'styles/theme-menu-popover.css'];
 const SHELL_TSX = ['components/site/SiteNav.tsx', 'components/ThemeMenu.tsx'];
 
-/** The rules whose selector names a theme. */
+/** The rules whose selector names a theme. data-theme-swap names none: it marks the frames any theme lands in. */
 function themedRules(file: string): Rule[] {
   const found: Rule[] = [];
   parse(file).walkRules((rule) => {
-    if (rule.selector.includes('data-theme')) found.push(rule);
+    if (/data-theme(?!-swap)/.test(rule.selector)) found.push(rule);
   });
   return found;
 }

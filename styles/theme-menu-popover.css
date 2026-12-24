@@ -185,3 +185,12 @@
     outline: 2px solid Highlight;
   }
 }
+
+/* While a new theme lands (data-theme-swap, components/ThemeContext.tsx), links and buttons take their colours at once:
+   the page crossfades as one picture, and a box still fading from the old theme would sit dark on light paper. Only
+   those, so a slide changing on Home at that moment still finishes. Here, not in app/globals.css, to stay off first
+   load: the menu needs this sheet to open. */
+[data-theme-swap] :is(a, button),
+[data-theme-swap] :is(a, button) * {
+  transition: none !important;
+}
