@@ -145,7 +145,7 @@ test.beforeEach(async ({ page }) => {
     await signIn(page, curator.origin, curator.passphrase);
 });
 
-test('the header leads to Series, which lists the working layer and passes the #1 checks', async ({ page }) => {
+test('the header leads to Series, which lists the working layer and passes the #1 checks', async ({ page, isMobile }) => {
     await open(page, '/curation/inbox');
     await expect(page.getByRole('region', { name: 'Watcher' })).toHaveCount(0);
     const screens = page.getByRole('navigation', { name: 'Curation' });
@@ -164,7 +164,10 @@ test('the header leads to Series, which lists the working layer and passes the #
     // From the keyboard, as a keyboard user would, so the focus ring shows where focus goes.
     await page.keyboard.press('Tab');
     await checkSurface(page, { controls: [list.getByRole('link'), page.getByLabel('Title', { exact: true }), page.getByLabel(/Web address/), page.getByRole('button', { name: 'Make series' })] });
-    await expectMinTargetSize(page.locator('header a, header button'));
+    // View site shows only where the header has room for it.
+    const header = page.locator('header').locator('a:visible, button:visible');
+    await expect(header).toHaveCount(isMobile ? 6 : 7);
+    await expectMinTargetSize(header);
 });
 
 test('makes a series, then renames it and writes its statement, each saved to the draft only', async ({ page }) => {
