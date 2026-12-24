@@ -138,7 +138,8 @@
 
 /* On an upright phone each photograph is shown whole, on the theme's own ground, between the menu and the words: filling
    the screen showed a third of a landscape one. The foot is the room the words and the controls take there. Nothing grows,
-   which would crop it again, and as neither photograph covers the other, both fade. */
+   which would crop it again. Two of different shapes don't cover each other, so both fade, and their light adds up: what
+   one loses the other gains, so the ground never shows through where both are. */
 @media (max-width: 39.99rem) and (orientation: portrait) {
   .carousel {
     position: absolute;
@@ -147,6 +148,11 @@
     height: auto;
     box-shadow: none;
     background: none;
+    isolation: isolate;
+  }
+
+  .slide {
+    mix-blend-mode: plus-lighter;
   }
 
   .slideImage {

@@ -102,8 +102,13 @@ describe("Home's change of photograph", () => {
     expect(inMotion[".carousel:not(:has(.active[data-crop='contain'])) .slide.outgoing"].transition).toBe('opacity var(--motion-fast) linear var(--transition-duration)');
   });
 
-  it('fades one out as the next fades in on an upright phone', () => {
+  it('fades one out as the next fades in on an upright phone, at one pace, and adds their light, so the ground never shows through both', () => {
     expect(whole).toEqual([".carousel:not(:has(.active[data-crop='contain'])) .slide.outgoing transition: opacity var(--transition-duration) var(--transition-ease)"]);
+    expect(declarations('.slide').transition).toBe('opacity var(--transition-duration) var(--transition-ease)');
+    const adds: string[] = [];
+    root.walkDecls(/^(mix-blend-mode|isolation)$/, (decl) => void adds.push(`${(decl.parent!.parent as AtRule).params} ${(decl.parent as Rule).selector} ${decl.value}`));
+    // Among the photographs alone, over a carousel that paints nothing itself there.
+    expect(adds).toEqual(['(max-width: 39.99rem) and (orientation: portrait) .carousel isolate', '(max-width: 39.99rem) and (orientation: portrait) .slide plus-lighter']);
   });
 
   it('leaves Black its dip to black, and changes nothing outside motion', () => {
