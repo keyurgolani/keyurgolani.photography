@@ -132,8 +132,11 @@
   display: inline;
 }
 
+/* The dot stays with the place before it, so no line starts with one, and it isn't read out. The first line is for a
+   browser that can't keep it quiet. */
 .places li + li::before {
-  content: ' \B7  ';
+  content: '\A0\B7  ';
+  content: '\A0\B7  ' / ' ';
 }
 
 .source {
