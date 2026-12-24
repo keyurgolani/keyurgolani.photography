@@ -140,10 +140,12 @@ main[data-interface-state],
 [data-photo-id] img {
   position: static !important;
   display: block !important;
-  width: auto !important;
-  max-width: 100% !important;
+  /* As wide as the sheet whatever size the screen asked for, a phone's small file too, and a tall one whole. */
+  width: 100% !important;
   height: auto !important;
   max-height: 75vh !important;
+  object-fit: contain !important;
+  object-position: left top !important;
   margin-bottom: 1.5rem !important;
   opacity: 1 !important;
   background: none !important;
