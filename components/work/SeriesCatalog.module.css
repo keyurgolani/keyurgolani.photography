@@ -201,8 +201,8 @@
 .seriesTitle {
   margin: 0;
   font-size: var(--gah-type-title);
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+  line-height: var(--gah-title-leading);
+  letter-spacing: var(--gah-title-tracking);
   overflow-wrap: anywhere;
 }
 

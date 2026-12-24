@@ -16,6 +16,10 @@
   /* The step between the interface and a statement: short sentences and notes. */
   --gah-type-body: 1rem;
   --gah-label-tracking: 0.045em;
+  /* A title's lines and letters, at every size it's set. A subtitle's letters are the global heading rule's. */
+  --gah-title-leading: 1.05;
+  --gah-title-tracking: -0.03em;
+  --gah-subtitle-leading: 1.2;
 
   --gah-ground: #080a09;
   --gah-surface: #111412;

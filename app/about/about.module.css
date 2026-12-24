@@ -203,8 +203,8 @@
   font-family: var(--font-serif), serif;
   font-size: var(--gah-type-title);
   font-weight: 400;
-  line-height: 1;
-  letter-spacing: -0.03em;
+  line-height: var(--gah-title-leading);
+  letter-spacing: var(--gah-title-tracking);
   text-wrap: balance;
 }
 
@@ -261,7 +261,7 @@
   font-size: var(--lts-type-heading);
   font-weight: 400;
   line-height: 1.02;
-  letter-spacing: -0.04em;
+  letter-spacing: var(--gah-display-tracking);
   /* The tight tracking closes the word spaces too, so "A curious" nearly read as one word. */
   word-spacing: 0.08em;
   overflow-wrap: anywhere;
