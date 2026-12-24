@@ -115,6 +115,7 @@ describe('the public routes', () => {
             'app/curation/series/Thumbnail.tsx',
             'app/curation/series/Turns.tsx',
             'app/curation/series/WorkOrder.tsx',
+            'app/curation/series/[seriesId]/not-found.tsx',
             'app/curation/series/[seriesId]/page.tsx',
             'app/curation/series/actions.ts',
             'app/curation/series/page.tsx',
