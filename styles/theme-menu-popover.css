@@ -154,6 +154,13 @@
   text-wrap: balance;
 }
 
+/* The swatch answers for its whole button, so its tooltip shows wherever the pointer rests on it. */
+.theme-menu-swatch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
 /* The checked choice: a check mark in the accent, and the preview ringed in it. */
 .theme-menu-check {
   margin-right: 0.125rem;

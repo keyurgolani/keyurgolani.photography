@@ -115,7 +115,8 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
           }
         }}
       >
-        <span className="theme-menu-swatch" aria-hidden="true" />
+        {/* The tooltip is the swatch's, not the button's, whose name already says Theme: a screen reader would hear it twice. */}
+        <span className="theme-menu-swatch" title="Theme" aria-hidden="true" />
         <span className="sr-only">Theme: </span>
         {THEME_CHOICES.map((value) => (
           <span key={value} className="sr-only" data-name-for={value}>

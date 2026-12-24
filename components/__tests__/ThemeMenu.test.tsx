@@ -49,6 +49,12 @@ describe('ThemeMenu', () => {
     expect(html).not.toContain('popovertarget');
   });
 
+  it('has a tooltip for the pointer that a screen reader never hears', () => {
+    render(<ThemeMenu />);
+    expect(screen.getByTitle('Theme')).toHaveAttribute('aria-hidden', 'true');
+    expect(button()).not.toHaveAccessibleDescription();
+  });
+
   it('holds a press made before the styles land, marked busy, and opens the menu once they do (R2-P3-3)', async () => {
     render(<ThemeMenu />);
     expect(button()).not.toHaveAttribute('popovertarget');
