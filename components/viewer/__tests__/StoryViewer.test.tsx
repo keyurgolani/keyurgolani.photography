@@ -232,7 +232,10 @@ describe('StoryViewer', () => {
         const { container, unmount } = renderViewer({ viewer: model({}, { nextPhotoId: null, nextSeries: { slug: 'fixture-b', title: 'Fixture series B' } }), nextHref: null });
         const link = screen.getByRole('link', { name: 'Next series: Fixture series B' });
         expect(link).toHaveAttribute('href', '/work/fixture-b');
-        expect(container.querySelector('[data-viewer-reading]')?.lastElementChild).toContainElement(link);
+        // Only whose photographs these are comes after it.
+        const foot = container.querySelector('[data-viewer-reading]')?.lastElementChild;
+        expect(foot).toHaveTextContent('© Keyur Golani');
+        expect(foot?.previousElementSibling).toContainElement(link);
         unmount();
         renderViewer();
         expect(screen.queryByRole('link', { name: /^Next series/ })).toBeNull();

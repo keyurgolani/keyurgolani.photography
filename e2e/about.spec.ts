@@ -58,9 +58,10 @@ test('Tab goes through the skip link and SiteNav, its theme control last, then t
     expect(back).toEqual(stops.slice(0, -1).reverse());
 });
 
-test('a phone ends on Home and Work, close under the links, and a wider window has no foot', async ({ page, isMobile }) => {
+test('a phone ends on Home and Work, close under the links, and a wider window has only whose photographs these are', async ({ page, isMobile }) => {
     await openAbout(page);
     const foot = page.getByRole('contentinfo').getByRole('link');
+    await expect(page.getByRole('contentinfo').getByText('© Keyur Golani')).toBeVisible();
     if (!isMobile) return expect(foot).toHaveCount(0);
     await expect(foot).toHaveText(['Home', 'Work']);
     await expectMinTargetSize(foot, 44);

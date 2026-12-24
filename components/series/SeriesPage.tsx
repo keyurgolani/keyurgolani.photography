@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { coverTravelName } from '@/components/coverTravel';
 import { keepRoads } from '@/components/keepRoads';
+import Copyright from '@/components/site/Copyright';
 import LinkPending from '@/components/site/LinkPending';
 import type { PublishedSeriesPage, SeriesFacts } from '@/lib/catalog/projections/series';
 import { workEntryId } from '@/components/work/titleId';
@@ -185,6 +186,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                     {page.next !== null && <NextSeries next={page.next} label={NEXT_SERIES} />}
                     <SeriesEndLinks workHref={workHref} allWork={ALL_WORK} />
                 </div>
+                <Copyright />
             </article>
         </main>
     );

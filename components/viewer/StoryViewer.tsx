@@ -6,6 +6,7 @@ import { WORD_ICON } from '@/components/iconSizes';
 import IntentPrefetchLink from '@/components/IntentPrefetchLink';
 import { keepRoads } from '@/components/keepRoads';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
+import Copyright from '@/components/site/Copyright';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 // Types only: the projection pulls the catalog schema and node:crypto in, which must stay out of the client bundle.
 import type { PublishedViewerPhoto } from '@/lib/catalog/projections/viewer';
@@ -392,7 +393,7 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                         </div>
                     </div>
                 )}
-                {/* The Viewer stops at the last photograph, so its words end with the way on. Last, so it moves nothing. */}
+                {/* The Viewer stops at the last photograph, so its words end with the way on. After them, so it moves nothing. */}
                 {nextSeries && (
                     <p>
                         <IntentPrefetchLink href={seriesHref(nextSeries.slug)} className={styles.control}>
@@ -400,6 +401,7 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                         </IntentPrefetchLink>
                     </p>
                 )}
+                <Copyright />
             </section>
         </>
     );
