@@ -480,7 +480,7 @@ html[data-theme='light'] {
 }
 ```
 
-The same `tokens.css` has the motion and glass tokens, and `styles/scroll-grow.css` has the scroll effect with its own. The `--background-color` family in `app/globals.css` is what's left of an older two-theme look.
+The same `tokens.css` has the motion and glass tokens, and `styles/scroll-grow.css` has the scroll effect with its own.
 
 ## 📦 Tech Stack
 

@@ -23,7 +23,7 @@
   width: 100%;
   aspect-ratio: 3394 / 3620;
   border-radius: 9999px;
-  background: var(--background-color);
+  background: var(--gah-ground);
   /* Light's: the badge in a paper mat with its lift shadows, warm. <html> always carries a theme, and Bright, Dark and
      Black each set their own below, so this is Light's alone. */
   box-shadow:

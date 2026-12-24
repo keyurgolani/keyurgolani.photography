@@ -64,9 +64,6 @@ html[data-theme='black'] {
      ring over a pale print. */
   --focus-ring-light: #ffffff;
   --focus-ring-dark: #000000;
-  /* The legacy variables Home's intro and the legacy Gallery paint with. */
-  --background-color: #000000;
-  --primary-color: #f5f5f5;
 }
 
 html[data-theme='light'] {
@@ -92,8 +89,6 @@ html[data-theme='light'] {
   --gah-radius: 2px;
   --focus-ring-light: #1d2f48;
   --focus-ring-dark: #fbf8f2;
-  --background-color: #ebe5d9;
-  --primary-color: #29231d;
 }
 
 html[data-theme='bright'] {
@@ -128,8 +123,6 @@ html[data-theme='bright'] {
   --focus-ring-dark: #ffffff;
   --gah-popover-radius: 0px;
   --gah-popover-shadow: none;
-  --background-color: #ffffff;
-  --primary-color: #0b0b0b;
 }
 
 /* The photo surround, sm and md (spec §3): Work's covers and the series' cover take md (sm on a phone), the sequence's

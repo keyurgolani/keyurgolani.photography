@@ -10,7 +10,7 @@
 .grainBackground {
   position: absolute;
   inset: 0;
-  background-color: var(--background-color);
+  background-color: var(--gah-ground);
 }
 
 /* Grain texture layer on top of solid background */

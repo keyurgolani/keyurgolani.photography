@@ -423,7 +423,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
                   marginLeft: -profileRadius,
                   marginTop: -profileRadius,
                   borderRadius: '50%',
-                  background: 'radial-gradient(circle, transparent 40%, var(--primary-color) 55%, transparent 70%)',
+                  background: 'radial-gradient(circle, transparent 40%, var(--gah-ink) 55%, transparent 70%)',
                   filter: 'blur(8px)',
                   zIndex: 41,
                   pointerEvents: 'none' as const,

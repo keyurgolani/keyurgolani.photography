@@ -40,8 +40,13 @@ function themedRules(file: string): Rule[] {
 }
 
 describe('the legacy theme variables', () => {
-  it('are found, so the checks below have something to look for', () => {
-    expect(LEGACY_VARIABLES).toEqual(expect.arrayContaining(['--background-color', '--primary-color', '--secondary-color']));
+  it('are found, so the checks below have something to look for, and name no colour: the tokens have those', () => {
+    expect(LEGACY_VARIABLES).toEqual(['--transition-duration', '--transition-ease']);
+  });
+
+  it('left no colour behind in any stylesheet or component', () => {
+    const files = ['app/globals.css', 'styles/themes.css', 'components/HeroReveal.module.css', 'components/HeroReveal.tsx', 'components/ProfilePicture.module.css', 'tailwind.config.ts'];
+    expect(files.filter((file) => /--(background|primary|secondary)-color/.test(source(file)))).toEqual([]);
   });
 });
 
