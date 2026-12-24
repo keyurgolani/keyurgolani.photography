@@ -118,8 +118,8 @@ function placeOf(link: Element | null, shown: HTMLImageElement): { image: HTMLIm
     return { image, box: { left: left + (width - w) / 2, top: top + (height - h) / 2, width: w, height: h } };
 }
 
-/** How many frames a photograph's own page waits for the series page to settle on the photograph: a third of a second. */
-const SETTLE_FRAMES = 20;
+/** How long a photograph's own page waits for the series page to settle on the photograph. In time, not frames, which a slow device has fewer of. */
+const SETTLE_MS = 150;
 
 /**
  * The photograph's own page is about to give way to the series page: the photograph goes to its place there, as the
@@ -128,13 +128,13 @@ const SETTLE_FRAMES = 20;
  */
 export function returnToPage(viewer: HTMLElement, photoId: string): void {
     const layer = leave(viewer, (go) => {
-        let frames = 0;
+        const since = performance.now();
         const look = () => {
             const entry = document.getElementById(entryId(photoId));
             if (entry === null) return layer?.remove();
             // The photograph's own entry, or the cover when that's what opened it.
             const focused = document.activeElement?.closest(`a[href$="/photo/${photoId}"]`) ?? null;
-            if (focused === null && ++frames < SETTLE_FRAMES) requestAnimationFrame(look);
+            if (focused === null && performance.now() - since < SETTLE_MS) requestAnimationFrame(look);
             else go(focused ?? entry);
         };
         requestAnimationFrame(look);

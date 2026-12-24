@@ -226,8 +226,9 @@ export default function SeriesReturn({ path, slug, revisionId, total, firstPosit
         const state: unknown = window.history.state;
         const asked = photoInUrl();
         // Back from a photograph's own page finds no record when an earlier return used it up (Forward, a reload, Back): the
-        // photograph just left says where, and the browser's own offset stands if that shows it.
-        const left = asked === null ? viewerLeft(path) : null;
+        // photograph just left says where, and the browser's own offset stands if that shows it. So does Forward from one, to
+        // a page whose ?photo= has had its turn. The closing photograph waits for that focus to fly to (openFrom's returnToPage).
+        const left = asked === null || arrivalOf(state) === asked ? viewerLeft(path) : null;
         const record = readReturn(state) ?? (left === null ? null : { photoId: left, opener: 'entry' as const, scrollY: window.scrollY });
         // The visitor reloaded the series page: the browser keeps its own place, nothing was just closed, and the record is spent.
         if (hydrated.current && navigationType() === 'reload') {

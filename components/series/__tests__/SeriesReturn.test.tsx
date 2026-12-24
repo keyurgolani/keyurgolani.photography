@@ -400,6 +400,14 @@ describe('?photo= (#5, #6 deep entry, B5)', () => {
         expect(document.activeElement).toBe(byId(`photo-${A}`));
     });
 
+    it('lands on the photograph just left when Forward comes back to a page whose ?photo= was used', () => {
+        at(`?photo=${A}`, { ...NEXT_KEYS, [ARRIVAL_KEY]: A });
+        noteViewer(`/work/harbor/photo/${B}`);
+        mount({ focusPhotoId: A });
+        noteViewer(null);
+        expect(document.activeElement).toBe(byId(`photo-${B}`));
+    });
+
     it.each([
         ['a photograph the server didn\'t find', `?photo=${B}`, null, 'navigate'],
         ['a reload of the page', `?photo=${B}`, B, 'reload'],

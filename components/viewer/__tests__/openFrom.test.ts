@@ -190,6 +190,21 @@ describe("the photograph's own page closes into its place on the series page", (
         expect(callOn(layer()!.querySelector('img'))!.keyframes[0].transform).toBe('translate(180px, -200px) scale(2, 2)');
     });
 
+    it('goes to its place after 150 ms, however few frames those were, when nothing there takes focus', () => {
+        const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+        returnToPage(page(), 'ph_a');
+        const entry = link(new DOMRect(20, 300, 300, 200));
+        entry.id = 'photo-ph_a';
+        entry.href = '/work/harbor/photo/ph_a';
+        now.mockReturnValue(1100);
+        frame();
+        expect(calls).toHaveLength(0);
+        now.mockReturnValue(1160);
+        frame();
+        expect(callOn(layer()!.querySelector('img'))).toBeDefined();
+        now.mockRestore();
+    });
+
     it('shows any other page at once', () => {
         returnToPage(page(), 'ph_a');
         frame();
