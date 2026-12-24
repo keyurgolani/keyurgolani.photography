@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { startTransition } from 'react';
 import { sans, serif } from '@/app/fonts';
 import StatusPage from '@/components/site/StatusPage';
-import { ERROR_HEADING, errorCopy, useOnline } from '@/components/site/onlineStatus';
+import { ERROR_HEADING, ERROR_TITLE, errorCopy, useOnline } from '@/components/site/onlineStatus';
 import { THEME_INIT_SCRIPT } from '@/components/site/themeScript';
 import { useStoredChoice } from '@/components/site/useStoredChoice';
 import '@/styles/tokens.css';
@@ -37,6 +37,7 @@ export default function GlobalError({ reset }: GlobalErrorProps) {
   return (
     <html lang="en" data-theme="dark" data-theme-choice="system" suppressHydrationWarning className={`${serif.variable} ${sans.variable}`}>
       <head>
+        <title>{ERROR_TITLE}</title>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <noscript>
           <style>{'[data-theme-control]{display:none}'}</style>

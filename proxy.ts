@@ -11,6 +11,7 @@ import {
 } from './lib/curation/auth/policy';
 import { SIGNED_OUT_ANSWER } from './lib/curation/auth/answers';
 import { UNAVAILABLE_HEADERS, UNAVAILABLE_HTML } from './lib/curation/auth/unavailable';
+import { PHOTO_ADDRESS_HEADER, photoAddress } from './lib/site/photoAddress';
 import { hasEncodedSeparator, isUnderPhotos, resolvedPathname } from './utils/publicDerivatives';
 
 /** The body Next's /_next/image sends for a `url` images.localPatterns doesn't allow. */
@@ -150,7 +151,8 @@ const READ_METHODS = new Set(['GET', 'HEAD']);
  * - `/gallery` gets a 308 to `/work` (galleryMoved()), behind the two checks
  *   above, so the curator process answers it only on the curator's `Host`.
  * - The series and Viewer pages pass with SERIES_CACHE_CONTROL, so their
- *   308s are never stored.
+ *   308s are never stored, and a photograph's address goes on in a request
+ *   header, for the not-found page to offer its series.
  * - Home, Work and About pass with KEPT_CACHE_CONTROL, so a browser may keep
  *   them for Back. Not on the curator process, which is never cached.
  * - Everything under /assets/photos gets a 404, at any depth: the original
@@ -217,7 +219,10 @@ export function proxy(request: NextRequest): NextResponse {
     if (pathname === GALLERY_PATH && READ_METHODS.has(method)) return galleryMoved(request);
     if (isUnderPhotos(pathname)) return notFound();
     if (SERIES_PAGE_RE.test(pathname) && READ_METHODS.has(method)) {
-        const response = NextResponse.next();
+        const headers = new Headers(request.headers);
+        if (photoAddress(pathname)) headers.set(PHOTO_ADDRESS_HEADER, pathname);
+        else headers.delete(PHOTO_ADDRESS_HEADER);
+        const response = NextResponse.next({ request: { headers } });
         response.headers.set('Cache-Control', SERIES_CACHE_CONTROL);
         return response;
     }

@@ -2,11 +2,12 @@
 // its plain exports sit beside the route components in viewerRoute.tsx without breaking Fast Refresh.
 import type { Metadata } from 'next';
 import { cache } from 'react';
-import { viewerTitle } from '@/components/viewer/viewerLabels';
+import { UNAVAILABLE_HEADING, viewerTitle } from '@/components/viewer/viewerLabels';
+import { seriesPageFrom } from '@/lib/catalog/projections/series';
 import { viewerPhotoFrom } from '@/lib/catalog/projections/viewer';
 import { getActiveCatalog, publicRoutes } from '@/lib/catalog/public-reader';
 import { getSiteOrigin } from '@/lib/site/config';
-import { siteOpenGraph } from '@/lib/site/metadata';
+import { notFoundMetadata, SITE_NAME, siteOpenGraph } from '@/lib/site/metadata';
 import type { PageSearchParams } from '@/lib/site/redirect';
 
 export interface ViewerRouteProps {
@@ -46,9 +47,9 @@ export const answerFor = (slug: string, photoId: string, intercepted: boolean) =
 
 /**
  * Share metadata from the published photo and its series only. Every
- * not-found, redirect, and unavailable answer gets `{}`, so title and
- * body match whichever case it was, with Next's noindex on the not-found
- * page. URLs are paths Next resolves against the root layout's
+ * not-found gets its page's own title, and a redirect or unavailable answer
+ * `{}`, so title and body match whichever case it was, with Next's noindex
+ * on the not-found page. URLs are paths Next resolves against the root layout's
  * getMetadataBase(). Without a valid SITE_URL that base is localhost, so the
  * canonical link, og:url, and the share image are left out instead. A photo
  * with no usable set has no share image either, as on #5's series page. The
@@ -58,6 +59,31 @@ export async function generateMetadata(props: ViewerRouteProps): Promise<Metadat
     return metadataFor(props, false);
 }
 
+/** A published series, as a page that lost one of its photographs offers it. */
+export interface SeriesLeft {
+    href: string;
+    title: string;
+}
+
+/**
+ * The series a dead photograph link names, or null when there's no such link
+ * to offer: the photograph is there, or the series isn't published. A draft
+ * or hidden series answers as an unknown one does, so the link never says one
+ * exists. A former slug finds the series under its new one.
+ */
+export async function seriesLeftFor(slug: string, photoId: string): Promise<SeriesLeft | null> {
+    return (await answerFor(slug, photoId, false)).kind === 'not-found' ? publishedSeries(slug) : null;
+}
+
+async function publishedSeries(slug: string): Promise<SeriesLeft | null> {
+    const answer = await seriesPageFrom(getActiveCatalog, slug, publicRoutes);
+    const series = answer.kind === 'redirect' ? await seriesPageFrom(getActiveCatalog, answer.slug, publicRoutes) : answer;
+    return series.kind === 'ok' ? { href: series.page.metadata.canonicalPath, title: series.page.metadata.title } : null;
+}
+
+/** What a photograph gone mid-visit says, for the intercepted route and its not-found (ViewerUnavailable). */
+export const unavailableMetadata: Metadata = { title: { absolute: `${UNAVAILABLE_HEADING} · ${SITE_NAME}` } };
+
 /** The intercepted route's metadata: the same, for the answer it gives (interceptedFor). */
 export async function generateInterceptedMetadata(props: ViewerRouteProps): Promise<Metadata> {
     return metadataFor(props, true);
@@ -66,6 +92,8 @@ export async function generateInterceptedMetadata(props: ViewerRouteProps): Prom
 async function metadataFor({ params }: ViewerRouteProps, intercepted: boolean): Promise<Metadata> {
     const { slug, photoId } = await params;
     const result = await answerFor(slug, photoId, intercepted);
+    // Mid-visit it's the photograph that is gone, unless its series went too, and the not-found page took its place.
+    if (result.kind === 'not-found') return intercepted && (await publishedSeries(slug)) ? unavailableMetadata : notFoundMetadata;
     if (result.kind !== 'ok') return {};
     const { series, photo, position, total } = result.viewer;
     const hasOrigin = getSiteOrigin() !== null;

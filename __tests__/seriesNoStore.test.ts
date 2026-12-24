@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PHOTO_ADDRESS_HEADER, photoAddress } from '../lib/site/photoAddress';
 import { KEPT_CACHE_CONTROL, proxy, SERIES_CACHE_CONTROL } from '../proxy';
 
 // The series page and the Viewer answer 308s that a rollback can undo (#5, #7), so the proxy sets their
@@ -35,6 +36,23 @@ describe('Cache-Control on the series and Viewer paths', () => {
 
     it.each(['/no-such-page', '/work/harbor/photo', '/work/harbor/photo/x/more', '/work/harbor/extra'])('leaves %s to its own route', async (pathname) => {
         expect((await respond(pathname)).headers.get('cache-control'), pathname).toBeNull();
+    });
+});
+
+// The not-found page offers a dead photograph link's series, and Next doesn't tell it which address it answers.
+describe("a photograph's address, for the not-found page", () => {
+    const forwarded = async (pathname: string, headers: Record<string, string> = {}) =>
+        (await proxy(new NextRequest(new URL(pathname, 'http://localhost:3000'), { headers }))).headers.get(`x-middleware-request-${PHOTO_ADDRESS_HEADER}`);
+
+    it('goes on with the request, whatever the visitor sent under that name', async () => {
+        expect(await forwarded('/work/harbor/photo/nope?x=1')).toBe('/work/harbor/photo/nope');
+        expect(await forwarded('/work/harbor/photo/nope', { [PHOTO_ADDRESS_HEADER]: '/work/other/photo/x' })).toBe('/work/harbor/photo/nope');
+        expect(await forwarded('/work/harbor', { [PHOTO_ADDRESS_HEADER]: '/work/other/photo/x' })).toBeNull();
+    });
+
+    it('is read only as a photograph\'s', () => {
+        expect(photoAddress('/work/harbor/photo/nope')).toEqual({ slug: 'harbor', photoId: 'nope' });
+        for (const path of [null, '', '/', '/work/harbor', '/work/harbor/photo', '/work/harbor/photo/x/more', '/curation/work/harbor/photo/x']) expect(photoAddress(path), String(path)).toBeNull();
     });
 });
 

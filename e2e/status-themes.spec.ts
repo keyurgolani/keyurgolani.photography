@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
-import { ERROR_HEADING } from '../components/site/onlineStatus';
+import { ERROR_HEADING, ERROR_TITLE } from '../components/site/onlineStatus';
 import { READY_TIMEOUT, startCatalogServer, type CatalogServer } from './support/catalogServer';
 import { waitForHydration } from './support/hydration';
 import { expect, test } from './support/test';
@@ -156,6 +156,7 @@ test.describe('the error page', () => {
                 await expect(page.locator('html')).toHaveAttribute('data-theme', want.paints);
                 const seen = await paint(page);
                 expect(seen.heading.text).toBe(ERROR_HEADING);
+                await expect(page).toHaveTitle(ERROR_TITLE);
                 // Try again, in the action's fill. (The root layout's own error page, global-error.tsx, adds a way home
                 // edged in the strong rule. A browser test can't reach it.)
                 expectReads(seen, want.ground, 1);

@@ -35,7 +35,6 @@
   --gah-scrim-rgb: 235 229 217;
   --gah-scrim-ink: #29231d;
   --gah-control-ink: #29231d;
-  --gah-action-hover: #1d3757;
   --gah-panel-alpha: 0.78;
 }
 
@@ -48,7 +47,6 @@
   --gah-scrim-rgb: 255 255 255;
   --gah-scrim-ink: #0b0b0b;
   --gah-control-ink: #0b0b0b;
-  --gah-action-hover: #333;
   --gah-panel-alpha: 0.78;
   /* Short enough to end inside the frame. */
   --glass-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.45);

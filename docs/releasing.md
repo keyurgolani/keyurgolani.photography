@@ -66,7 +66,7 @@ Dependabot opens grouped weekly version updates against `next`, as `.github/depe
 
 ### The no-JavaScript 404 on each Next.js bump
 
-With JavaScript off, a series or Viewer address that doesn't resolve answers 404 with the not-found title and `noindex`, but an empty page ([#177](https://github.com/keyurgolani/keyurgolani.photography/issues/177)). The page throws `notFound()`, which Next catches only in a client error boundary, and React's server renderer never runs error boundaries. So Next sends its fixed error shell, `<html id="__next_error__">` with an empty `<body>`, and the not-found page arrives only in its payload, for the browser's JavaScript to draw. An address no route matches, such as `/no-such-page`, renders in full, since nothing throws. Next 16.4.2, which `v2.0.0` ships, 16.4.5 and 16.5.0-canary.44 all still do this, so it's a known limit. `proxy.ts` can't work around it: it reads nothing from the data root, so it can't tell which addresses exist, and Next hides the RSC headers from it, so it can't tell a page load from a soft navigation.
+With JavaScript off, a series or Viewer address that doesn't resolve answers 404 with the not-found title and `noindex`, and a plain copy of the not-found page in a `<noscript>` ([#177](https://github.com/keyurgolani/keyurgolani.photography/issues/177)). The page throws `notFound()`, which Next catches only in a client error boundary, and React's server renderer never runs error boundaries. So Next sends its fixed error shell, `<html id="__next_error__">` with an empty `<body>`, and the not-found page arrives only in its payload, for the browser's JavaScript to draw. An address no route matches, such as `/no-such-page`, renders in full, since nothing throws. Next 16.4.2, which `v2.0.0` ships, 16.4.5 and 16.5.0-canary.44 all still do this. What a client component gives `useServerInsertedHTML` before the throw still goes out with the shell, so the two pages send the plain copy that way (`components/site/Missing.tsx`), and `e2e/missing-page.spec.ts` fails if a Next upgrade stops it. `proxy.ts` can't work around it: it reads nothing from the data root, so it can't tell which addresses exist, and Next hides the RSC headers from it, so it can't tell a page load from a soft navigation.
 
 Recheck it on every PR that bumps `next`, which Dependabot opens in its `next-react` group. On the PR's branch, after `npm ci`:
 
@@ -118,13 +118,13 @@ With `V=16.4.2`, the version `v2.0.0` ships, this prints:
 2315-    )
 ```
 
-If either answer changes, Next may now render the not-found page on the server. Then the bump goes in a PR of its own, through the full gate, and that PR shows the fix. On a server for `e2e/series.spec.ts`'s catalog, whose `sentinel-draft` series is a draft, this prints `0` today and `1` once it's fixed:
+If either answer changes, Next may now render the not-found page on the server. Then the bump goes in a PR of its own, through the full gate, and that PR shows the fix. On a server for `e2e/series.spec.ts`'s catalog, whose `sentinel-draft` series is a draft, this prints `0` today, since the plain copy's `<main>` has no class, and `1` once it's fixed:
 
 ```bash
-curl -s http://127.0.0.1:<port>/work/sentinel-draft | grep -c '>All bodies of work<'
+curl -s http://127.0.0.1:<port>/work/sentinel-draft | grep -c '<main class'
 ```
 
-In the same PR, `e2e/series.spec.ts`'s "every not-found case answers the same status, title, and page" and `e2e/viewer.spec.ts`'s "a former series slug answers 308 to the canonical URL…", which today check only the title in the raw HTML, switch to asserting the not-found page there: its `<main>`, its heading and its "All bodies of work" link. The known limit then comes out of the release notes.
+In the same PR, `e2e/series.spec.ts`'s "every not-found case answers the same status, title, and page" and `e2e/viewer.spec.ts`'s "a former series slug answers 308 to the canonical URL…", which today check only the title in the raw HTML, switch to asserting the not-found page there: its `<main>`, its heading and its "All bodies of work" link. `Missing` goes back to a plain `notFound()`, and the known limit comes out of the release notes.
 
 ## Rulesets
 

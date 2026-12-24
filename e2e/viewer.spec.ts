@@ -110,10 +110,12 @@ test('a former series slug answers 308 to the canonical URL, and nothing it can\
         const response = await request.get(`${origin()}${path}`, { maxRedirects: 0 });
         expect(response.status(), path).toBe(404);
         const html = await response.text();
-        // A notFound() inside a nested segment sends Next's error shell, with the not-found title, and the page in its payload.
+        // A notFound() inside a nested segment sends Next's error shell, with the not-found title, a plain copy for no scripts, and the page in its payload.
         expect(html, path).toContain('<title>Page not found · Keyur Golani Photography</title>');
         // The payload echoes the requested path, so a segment the visitor sent isn't a leak.
-        const leaks = ['Fixture harbor', 'Fixture ridge', 'data-surface="viewer"', ...SENTINELS].filter((text) => !path.includes(text));
+        // A dead photograph of a published series offers that series (e2e/missing-page.spec.ts), and no other case names one.
+        if (path.startsWith('/work/harbor/')) expect(html, path).toContain('Go to Fixture harbor');
+        const leaks = [...(path.startsWith('/work/harbor/') ? [] : ['Fixture harbor']), 'Fixture ridge', 'data-surface="viewer"', ...SENTINELS].filter((text) => !path.includes(text));
         for (const text of leaks) expect(html, `${path}: ${text}`).not.toContain(text);
     }
 });

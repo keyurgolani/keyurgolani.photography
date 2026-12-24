@@ -5,7 +5,7 @@ import { lazy, Suspense, useRef, useState, useTransition } from 'react';
 import QuietBoundary from '@/components/QuietBoundary';
 import StaticSiteNav from '@/components/site/StaticSiteNav';
 import StatusPage from '@/components/site/StatusPage';
-import { ERROR_HEADING, errorCopy, useOnline } from '@/components/site/onlineStatus';
+import { ERROR_HEADING, ERROR_TITLE, errorCopy, useOnline } from '@/components/site/onlineStatus';
 import { useStoredChoice } from '@/components/site/useStoredChoice';
 
 // The full nav loads when the page shows, not with every route: an error boundary's module is in every route's first
@@ -45,12 +45,14 @@ export default function ErrorPage({ reset }: ErrorPageProps) {
   };
   return (
     <>
+      <title>{ERROR_TITLE}</title>
       <QuietBoundary key={nav.attempt} fallback={<StaticSiteNav />} onFailed={() => (navFailed.current = true)}>
         <Suspense fallback={<StaticSiteNav />}>
           <nav.Nav />
         </Suspense>
       </QuietBoundary>
       <StatusPage
+        arrives
         heading={ERROR_HEADING}
         actions={
           <button type="button" onClick={tryAgain} aria-busy={trying || undefined}>

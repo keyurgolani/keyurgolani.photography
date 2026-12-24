@@ -235,10 +235,9 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  /* The action's near-white is too close to the ink to step up to, so hover steps down toward the ground. */
   .button:enabled:not([aria-disabled='true']):hover {
-    border-color: var(--gah-action-hover, color-mix(in srgb, var(--gah-action) 82%, var(--gah-ground)));
-    background: var(--gah-action-hover, color-mix(in srgb, var(--gah-action) 82%, var(--gah-ground)));
+    border-color: var(--gah-action-hover);
+    background: var(--gah-action-hover);
     color: var(--gah-action-hover-ink, var(--gah-action-ink));
   }
 

@@ -25,6 +25,8 @@
   --gah-glass-blur: 12px;
   --gah-action: #eff4f1;
   --gah-action-ink: #101412;
+  /* The filled button under the pointer, one answer on every page. Too near white to step up, so Dark steps down. */
+  --gah-action-hover: #c6cbc8;
   --gah-radius: 3px;
 
   /* The widths the layout changes at, which @media can't read from a token. In rem, so they follow the visitor's own text
@@ -34,7 +36,7 @@
   --site-nav-height: 3.5rem;
   /* Never under a phone's notch when it's held sideways: the same room on both sides, so everything stays centred. */
   --site-gutter: max(clamp(1rem, 3.3vw, 3rem), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
-  /* From the navigation to a page's first words, on Work, a series and About. */
+  /* From the navigation to a page's first words, on Work, a series, About and the status pages. */
   --page-top: clamp(1.5rem, 4.5vw, 4rem);
   /* Motion: a control's answer, a surface coming or going, and a slow drift. Every stylesheet takes its durations from
      these, but for the few set pieces styles/__tests__/motionTokens.test.ts names. components/motion/tokens.ts has the

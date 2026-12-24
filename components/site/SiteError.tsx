@@ -26,6 +26,7 @@ export default function SiteError({ reset }: { reset: () => void }) {
     <>
       <SiteNav />
       <StatusPage
+        arrives
         heading={ERROR_HEADING}
         actions={
           <button type="button" onClick={tryAgain} aria-busy={trying || undefined}>

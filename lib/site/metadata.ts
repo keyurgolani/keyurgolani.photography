@@ -4,6 +4,14 @@ import { getSiteOrigin } from './config';
 export const SITE_NAME = 'Keyur Golani Photography';
 
 /**
+ * What a page that isn't there answers with: app/not-found.tsx, and a series or photograph whose lookup says not-found.
+ * Theirs has to say it too: Next takes the not-found page's own title only for the HTML it sends, and the browser then
+ * puts the route's in its place. Absolute, not through the root template: under a layout with a parallel slot (the
+ * Viewer's @modal, #9), Next resolves the not-found metadata once per slot, and the second pass drops the template.
+ */
+export const notFoundMetadata: Metadata = { title: { absolute: `Page not found · ${SITE_NAME}` } };
+
+/**
  * The site-wide Open Graph fields. Next replaces a nested metadata object
  * instead of merging it, so any page that sets `openGraph` spreads this first.
  */

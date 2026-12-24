@@ -133,7 +133,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .enter:hover {
-    background: var(--gah-action-hover, #fff);
+    background: var(--gah-action-hover);
     color: var(--gah-action-hover-ink, var(--gah-action-ink));
   }
 }
