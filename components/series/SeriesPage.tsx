@@ -145,7 +145,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                             />
                         </Link>
                         <figcaption className={styles.stageNote}>
-                            Photograph {cover.position} of {total}
+                            {cover.title === null ? 'Photograph' : `${cover.title},`} {cover.position} of {total}
                         </figcaption>
                     </figure>
                 )}

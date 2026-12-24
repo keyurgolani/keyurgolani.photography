@@ -644,6 +644,7 @@ describe('the page', () => {
         // The entry leaves the description to its caption. The cover has none, so its name keeps it.
         expect(doc.getElementById(`photo-${P[1]}`)?.getAttribute('aria-label')).toBe('Fixture cover title, photograph 3 of 6');
         const coverName = photoEntryName({ title: 'Fixture cover title', alt: { kind: 'described', text: describedText(P[1]) ?? '' }, position: 3, total: 6 });
+        expect(doc.querySelector('main figure figcaption')?.textContent).toBe('Fixture cover title, 3 of 6');
         expect(doc.getElementById('series-cover')?.getAttribute('aria-label')).toBe(`${coverName}, series cover`);
     });
 
