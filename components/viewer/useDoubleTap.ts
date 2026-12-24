@@ -3,6 +3,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { DOUBLE_TAP_IDLE, DOUBLE_TAP_INTERVAL, placeOnPhoto, reduceDoubleTap, zoomScrollBy, type DoubleTapInput, type DoubleTapState } from './doubleTap';
+import { ownTouch } from './ownTouch';
 import { isPinched } from './swipe';
 import { STAGE_SELECTOR } from './useSwipe';
 
@@ -45,7 +46,8 @@ export function zoomAt(root: HTMLElement, toggle: () => void, at: { x: number; y
  * `touchend` makes no click, so the second tap can't press what the new layout put under it. The browser fires each
  * pointer event before its touch event, so the lift that fires comes first.
  *
- * One tap alone, once no second can come (DOUBLE_TAP_INTERVAL), is `tapRef`'s.
+ * One tap alone, once no second can come (DOUBLE_TAP_INTERVAL), is `tapRef`'s. A tap on a control there, Try again on a
+ * photograph that failed, is only the control's (ownTouch).
  *
  * `toggleRef` and `tapRef` are the shell's, kept current by it; `photoId` is there for the reset.
  */
@@ -80,7 +82,7 @@ export function useDoubleTap(rootRef: RefObject<HTMLElement | null>, { toggleRef
         const onDown = (event: PointerEvent) => {
             fired = false;
             const target = event.target instanceof Element ? event.target : null;
-            const onStage = target !== null && target.closest(STAGE_SELECTOR) !== null;
+            const onStage = target !== null && target.closest(STAGE_SELECTOR) !== null && !ownTouch(target);
             const eligible = event.pointerType === 'touch' && onStage && !isPinched(window.visualViewport?.scale);
             apply({ type: 'down', pointerId: event.pointerId, x: event.clientX, y: event.clientY, t: event.timeStamp, primary: event.isPrimary, eligible });
         };

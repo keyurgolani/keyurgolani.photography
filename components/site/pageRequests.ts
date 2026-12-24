@@ -8,7 +8,10 @@
  * answer was lost could then run twice. Here it's only a visitor page's own request, which changes nothing.
  */
 
-/** Next's headers: a page asked for, and the two that mark one asked for ahead, which nobody is waiting for. */
+/**
+ * Next's headers: a page asked for, and the two that mark one asked for ahead, which nobody is waiting for. A whole page
+ * asked for ahead, as the Viewer asks for its neighbors, has neither: only its low priority tells it from a press.
+ */
 const PAGE = 'rsc';
 const AHEAD = ['next-router-prefetch', 'next-router-segment-prefetch'];
 /** How long a failed request gets for the browser to say it's offline: the two can come in either order. */
@@ -49,7 +52,7 @@ async function connection(pathname: string): Promise<boolean> {
 }
 
 function isPage(init: RequestInit | undefined): boolean {
-    if (init?.method !== undefined && init.method !== 'GET') return false;
+    if ((init?.method !== undefined && init.method !== 'GET') || init?.priority === 'low') return false;
     const headers = new Headers(init?.headers);
     return headers.has(PAGE) && !AHEAD.some((name) => headers.has(name));
 }

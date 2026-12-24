@@ -389,6 +389,30 @@ describe('pulling the photograph down', () => {
         expect(router.back).not.toHaveBeenCalled();
     });
 
+    it('leaves a drag on a button, or on words that scroll inside the photograph\'s box, to them', () => {
+        renderShell('modal', 2, { withImage: true });
+        const words = current().appendChild(document.createElement('div'));
+        const line = words.appendChild(document.createElement('p'));
+        const button = current().appendChild(document.createElement('button'));
+        const dragOn = (target: Element) => {
+            const at = (y: number) => ({ touches: [{ identifier: 1, clientX: 200, clientY: y, target }], changedTouches: [{ identifier: 1, clientX: 200, clientY: y, target }] });
+            fireEvent.touchStart(target, at(300));
+            const free = fireEvent.touchMove(target, at(460));
+            fireEvent.touchEnd(target, { ...at(460), touches: [] });
+            return free;
+        };
+        words.style.overflowY = 'auto';
+        vi.spyOn(words, 'clientHeight', 'get').mockReturnValue(200);
+        const height = vi.spyOn(words, 'scrollHeight', 'get').mockReturnValue(320);
+        expect(dragOn(line)).toBe(true);
+        expect(dragOn(button)).toBe(true);
+        expect(router.back).not.toHaveBeenCalled();
+        // Words that fit have nothing to scroll, so there the pull is the photograph's.
+        height.mockReturnValue(200);
+        expect(dragOn(line)).toBe(false);
+        expect(router.back).toHaveBeenCalledOnce();
+    });
+
     it('closes under reduced motion too, with the photograph still under the finger', () => {
         setPrefersReducedMotion(true);
         renderShell('modal', 2, { withImage: true });
@@ -397,6 +421,53 @@ describe('pulling the photograph down', () => {
         touch('touchEnd', 200, 450);
         expect(router.back).toHaveBeenCalledOnce();
         setPrefersReducedMotion(false);
+    });
+});
+
+describe('one drag, one owner: its first clear direction moves or closes, never both', () => {
+    /** One slow finger, as a browser sends it: each pointer event, then its touch event. Along `points`, from 200, 300. */
+    const finger = (points: [number, number][]) => {
+        let now = 0;
+        vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => now);
+        const at = ([x, y]: [number, number]) => ({ identifier: 1, clientX: x, clientY: y, target: stage() });
+        const last = points[points.length - 1];
+        pointer(stage(), 'pointerdown', { x: 200, y: 300 });
+        fireEvent.touchStart(stage(), { touches: [at([200, 300])], changedTouches: [at([200, 300])] });
+        for (const [x, y] of points) {
+            now += 100;
+            pointer(stage(), 'pointermove', { x, y });
+            fireEvent.touchMove(stage(), { touches: [at([x, y])], changedTouches: [at([x, y])] });
+        }
+        now += 100;
+        pointer(stage(), 'pointerup', { x: last[0], y: last[1] });
+        fireEvent.touchEnd(stage(), { touches: [], changedTouches: [at(last)] });
+    };
+    const current = () => document.querySelector<HTMLElement>('[data-viewer-current]') as HTMLElement;
+
+    it('a pull that drifts sideways settles back', () => {
+        renderShell('modal', 2, { withImage: true });
+        finger([[200, 315], [200, 330], [120, 360], [60, 385]]);
+        expect(router.replace).not.toHaveBeenCalled();
+        expect(router.back).not.toHaveBeenCalled();
+        expect(current().style.transform).toBe('');
+    });
+
+    it('a swipe that drifts down never closes, though its first moves came in one', () => {
+        renderShell('modal', 2, { withImage: true });
+        // The browser hands over a frame's moves together: across first, then further down than across.
+        const coalesced = [[212, 302], [214, 320]].map(([x, y]) => ({ clientX: x, clientY: y, timeStamp: 0 }));
+        const event = new Event('pointermove', { bubbles: true });
+        Object.assign(event, { pointerId: 1, clientX: 214, clientY: 320, isPrimary: true, pointerType: 'touch', getCoalescedEvents: () => coalesced });
+        const at = (x: number, y: number) => ({ identifier: 1, clientX: x, clientY: y, target: stage() });
+        pointer(stage(), 'pointerdown', { x: 200, y: 300 });
+        fireEvent.touchStart(stage(), { touches: [at(200, 300)] });
+        fireEvent(stage(), event);
+        expect(root()).toHaveAttribute('data-gesture', 'swiping');
+        fireEvent.touchMove(stage(), { touches: [at(214, 320)] });
+        fireEvent.touchMove(stage(), { touches: [at(214, 450)] });
+        fireEvent.touchEnd(stage(), { touches: [], changedTouches: [at(214, 450)] });
+        expect(router.back).not.toHaveBeenCalled();
+        expect(current().style.transform).toBe('');
     });
 });
 
@@ -508,6 +579,31 @@ describe('one tap on the photograph', () => {
         expect(bare()).toBe(false);
         view.unmount();
         renderShell('page', 2);
+        tap();
+        advance(1000);
+        expect(bare()).toBe(false);
+    });
+
+    const fail = () => fireEvent.error(screen.getByRole('img'));
+
+    it('is the button\'s own on Try again, which leaves the controls where they are when the photograph arrives', () => {
+        renderShell('page', 2, { withImage: true });
+        fail();
+        const retry = screen.getByRole('button', { name: 'Try again' });
+        tap(retry);
+        fireEvent.click(retry);
+        expect(screen.getByRole('img')).toBeInTheDocument();
+        advance(1000);
+        expect(bare()).toBe(false);
+    });
+
+    it('never leaves a photograph that fails without its controls', () => {
+        renderShell('page', 2, { withImage: true });
+        tap();
+        advance(350);
+        expect(bare()).toBe(true);
+        fail();
+        expect(bare()).toBe(false);
         tap();
         advance(1000);
         expect(bare()).toBe(false);
@@ -1130,6 +1226,8 @@ describe('offline (#178)', () => {
         advance(1);
         expect(place()).toBe(here);
         expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent(lateText('next'));
+        // In the words of the buttons (RETRY_LABEL).
+        expect(lateText('next')).toBe('The next photograph is taking a long time. Try again.');
         fireEvent.click(step('Next photograph'));
         expect(document.querySelector('[data-viewer-offline]')).toBeNull();
         expect(router.replace).toHaveBeenCalledTimes(2);

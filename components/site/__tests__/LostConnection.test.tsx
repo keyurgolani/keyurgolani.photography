@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act, render, screen } from '@testing-library/react';
 import * as nextHeaders from 'next/dist/client/components/app-router-headers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -137,6 +138,45 @@ describe('LostConnection', () => {
     expect(notice()).not.toBeNull();
     network.mockResolvedValue(new Response('page'));
     await go(true);
+  });
+
+  /** A whole page asked for ahead, as the Viewer does for its neighbours: only its priority tells it from a press. */
+  const ahead = { ...page, priority: 'low' } as RequestInit;
+
+  it('leaves a page asked for ahead to Next: it waits for nothing, and nothing says it was chosen', async () => {
+    render(<LostConnection />);
+    await go(false);
+    network.mockImplementation(gone);
+    const failed = vi.fn();
+    void window.fetch('/work/harbor/photo/ph_2', ahead).catch(failed);
+    await advance(300);
+    expect(failed).toHaveBeenCalledOnce();
+    expect(notice()).toBeNull();
+    expect(network).toHaveBeenCalledTimes(1);
+  });
+
+  it('and one never takes the place of the page the visitor chose', async () => {
+    render(<LostConnection />);
+    const { response, cut } = half();
+    network.mockResolvedValueOnce(response);
+    const failed = vi.fn();
+    void window.fetch('/work/harbor', page).then((answer) => answer.text()).catch(failed);
+    await advance(0);
+    network.mockResolvedValueOnce(new Response('page'));
+    void window.fetch('/work/harbor/photo/ph_2', ahead);
+    cut();
+    await go(false);
+    await advance(300);
+    await go(true);
+    await advance(0);
+    expect(failed).toHaveBeenCalledOnce();
+  });
+
+  it("reads the priority Next's own prefetches carry, and its navigations don't", () => {
+    const source = (file: string) => readFileSync(`node_modules/next/dist/client/components/${file}.js`, 'utf8');
+    expect(source('segment-cache/cache')).toMatch(/async function fetchPrefetchResponse\(url, headers\) \{\s+const fetchPriority = 'low';/);
+    expect(source('router-reducer/fetch-server-response')).toMatch(/createFetch\)?\(url, headers, 'auto', true/);
+    expect(source('router-reducer/fetch-server-response')).toContain('priority: fetchPriority || undefined');
   });
 
   it('goes once the visitor is on another page', async () => {

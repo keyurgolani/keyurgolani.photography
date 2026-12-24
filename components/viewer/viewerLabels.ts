@@ -131,7 +131,7 @@ export function offlineText(step: 'previous' | 'next'): string {
 
 /** A move that has taken too long with the connection still there (MOVE_WAIT_MS): the photograph stays, and a press asks again. */
 export function lateText(step: 'previous' | 'next'): string {
-    return `The ${step} photograph is taking a long time. Press again to retry.`;
+    return `The ${step} photograph is taking a long time. Try again.`;
 }
 
 /** A photograph unpublished, or moved to another series, while the Viewer had it open or was moving to it (#178). */

@@ -1,6 +1,7 @@
 import type { Metadata, ResolvingMetadata } from 'next';
 import CatalogHome from '../components/home/CatalogHome';
 import { NO_SCRIPT_HOME_STYLE } from '../components/home/noScriptStyle';
+import KeepPlace from '../components/site/KeepPlace';
 import { artist } from '../data/artist';
 import { homeStartPick } from '../lib/catalog/homePick';
 import { CatalogUnavailableError, getActiveCatalog, publicRoutes } from '../lib/catalog/public-reader';
@@ -44,6 +45,7 @@ export default async function HomePage() {
                 <style>{NO_SCRIPT_HOME_STYLE}</style>
             </noscript>
             <CatalogHome home={route.home} portrait={portrait} />
+            <KeepPlace home />
         </>
     );
 }
