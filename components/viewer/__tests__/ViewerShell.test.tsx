@@ -441,6 +441,19 @@ describe('ViewerShell, as the modal', () => {
         expect(router.replace).toHaveBeenLastCalledWith(photoHref(2), { scroll: false });
     });
 
+    it('keeps the series page\'s scroll offset out of its history entry, which a reload would put on the photograph\'s own page', () => {
+        // jsdom has no scrollRestoration, so what's set is read back as a plain property.
+        const { unmount } = renderShell('modal', 2);
+        expect(window.history.scrollRestoration).toBe('manual');
+        unmount();
+        expect(window.history.scrollRestoration).toBe('auto');
+        // Reloaded, the entry is the page's: it keeps its own offset from when it's left.
+        window.history.scrollRestoration = 'manual';
+        renderShell('page', 2);
+        window.dispatchEvent(new Event('pagehide'));
+        expect(window.history.scrollRestoration).toBe('auto');
+    });
+
     it('closes the dialog when it unmounts without asking for a Back, and leaves no listener', () => {
         const { unmount } = renderShell('modal', 2);
         const element = dialog() as HTMLDialogElement;

@@ -515,6 +515,21 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         flight.current = { reduced, linkOf };
     }, [reduced, linkOf]);
     const linkShown = (closing = false) => (shownPhoto.current === null ? null : (flight.current.linkOf?.(shownPhoto.current, closing) ?? null));
+    // The modal's history entry keeps no scroll offset: the browser's would be the series page's under it, and a reload
+    // shows the photograph's own page, which starts at its top. That page's own offset is kept again from when it's left.
+    // Each entry has its own setting, but a new one starts with the last one's, so the page that follows is put right.
+    useEffect(() => {
+        const keep = () => {
+            window.history.scrollRestoration = 'auto';
+        };
+        if (mode === 'modal') window.history.scrollRestoration = 'manual';
+        else window.addEventListener('pagehide', keep);
+        return () => {
+            window.removeEventListener('pagehide', keep);
+            keep();
+        };
+    }, [mode]);
+
     // Before the stage's motion and the open dialog, whose own cleanups put the photograph to rest and close the dialog: it's
     // still where the visitor saw it, part way through a move included.
     useLayoutEffect(
