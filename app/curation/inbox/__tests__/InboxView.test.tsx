@@ -1621,7 +1621,7 @@ describe("the poll's word that the open item changed", () => {
         const mine = view({ items: [item({ id: EVT(77) })], selected: detail({ id: EVT(77) }) });
         const first = renderInbox(mine);
         await changed(EVT(77));
-        expect(screen.getByText(/in another tab or from the command line/)).toBeInTheDocument();
+        expect(screen.getByText(/somewhere else or by the watcher/)).toBeInTheDocument();
         first.unmount();
         vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
         const form = new FormData();

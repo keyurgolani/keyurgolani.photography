@@ -186,7 +186,7 @@ function editsNow(id: string): string {
 }
 
 /** #14 (A8): what the stale alert says when the poll, not an action, sees the item move. */
-export const POLLED_STALE = 'This item changed since the page loaded, in another tab or from the command line, so an action on it now would save nothing.';
+export const POLLED_STALE = 'This item changed since the page loaded, somewhere else or by the watcher, so an action on it now would save nothing.';
 
 /** The same, when a press here got no answer: what the poll saw may be that press, saved after all. */
 const POLLED_OWN = 'This item changed since the page loaded. Your earlier press, the one that got no answer, may have been saved.';
