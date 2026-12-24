@@ -78,7 +78,8 @@
   --about-frame-ground: var(--lts-frame-ground, #101311);
   display: flex;
   flex-direction: column;
-  margin: 0;
+  /* The mat hangs outside the column, as on Work, so the photo and the name start on the words' own edge. */
+  margin: 0 calc(-1 * var(--about-frame));
   border: var(--about-frame) solid var(--lts-frame);
   background: var(--about-frame-ground);
   box-shadow: var(--lts-shadow);
