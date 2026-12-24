@@ -636,6 +636,17 @@ test('on a short wide screen, the ring round Close and Zoom stays whole on scree
     }
 });
 
+test.describe('with scripts off', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('there is no Zoom, which nothing would answer, and Close and Next are links', async ({ page }) => {
+        await page.goto(`${origin()}${href(P[0])}`);
+        await expect(page.getByRole('link', { name: 'Close', exact: true })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Next photograph' })).toBeVisible();
+        await expect(page.locator('[data-viewer-zoom]')).toBeHidden();
+    });
+});
+
 test('the Viewer passes the #1 checks with its fixed chrome, at both scroll ends and at 320 px with 200% text, and its controls reflow', async ({ page }) => {
     await openViewer(page, P[1]);
     const controls = [close(page), zoom(page), previous(page), next(page), technical(page)];

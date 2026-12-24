@@ -281,6 +281,13 @@
   flex: none;
 }
 
+/* Zoom needs the script. Its room stays, so the place keeps the middle of the bar. */
+@media (scripting: none) {
+  .zoom {
+    visibility: hidden;
+  }
+}
+
 .zoom {
   margin-left: auto;
 }
