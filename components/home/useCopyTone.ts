@@ -10,6 +10,21 @@ export const TONE_SETTLE_MS = 150;
 const measured = new Map<string, string>();
 
 /**
+ * Sets the tone, or none, all at once. Enter the series fades for a pointer (CatalogHome.module.css), and through that
+ * fade its ground and its words crossed at the same grey, so the words went for a moment. The title never fades.
+ */
+function turn(root: HTMLElement, tone: string | null) {
+  if (root.getAttribute('data-copy-tone') === tone) return;
+  const links = [...root.querySelectorAll<HTMLElement>('[data-chrome-region="story"] a')];
+  for (const link of links) link.style.transition = 'none';
+  if (tone === null) root.removeAttribute('data-copy-tone');
+  else root.setAttribute('data-copy-tone', tone);
+  // Read, so the new colours are in place before the fade is back.
+  for (const link of links) void getComputedStyle(link).backgroundColor;
+  for (const link of links) link.style.transition = '';
+}
+
+/**
  * The tone of the photograph under Home's copy, on Home's root as `data-copy-tone`: measured once the photograph on
  * screen (`photoId`, in the slide stack under `carousel`) has loaded, at each slide change, and again whenever its
  * image loads a new source (a rotation or a wider window picks a larger srcset candidate, M5) or the copy or the
@@ -25,7 +40,7 @@ export function useCopyTone(carousel: RefObject<HTMLElement | null>, photoId: st
   useLayoutEffect(() => {
     const tone = photoId === undefined ? undefined : measured.get(photoId);
     const root = carousel.current?.closest('main');
-    if (tone && root && !root.hasAttribute('data-copy-tone')) root.setAttribute('data-copy-tone', tone);
+    if (tone && root && !root.hasAttribute('data-copy-tone')) turn(root, tone);
   }, [carousel, photoId]);
 
   useEffect(() => {
@@ -37,7 +52,7 @@ export function useCopyTone(carousel: RefObject<HTMLElement | null>, photoId: st
     // A contain photograph leaves the mat under part of the copy, and copyTone samples as if the photograph covered its
     // box, so it isn't measured: the theme's own scrim applies, with no tone from a photograph before it.
     if (image.closest('[data-crop="contain"]')) {
-      root.removeAttribute('data-copy-tone');
+      turn(root, null);
       return;
     }
     let current = true;
@@ -54,7 +69,7 @@ export function useCopyTone(carousel: RefObject<HTMLElement | null>, photoId: st
       pending = new AbortController();
       void copyTone(image, copy, { position: positionOf(getComputedStyle(image).objectPosition), signal: pending.signal }).then((tone) => {
         if (!current || run !== latest || tone === null) return;
-        root.setAttribute('data-copy-tone', tone);
+        turn(root, tone);
         if (photoId !== undefined) measured.set(photoId, tone);
       });
     };
