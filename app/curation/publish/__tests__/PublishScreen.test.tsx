@@ -84,6 +84,28 @@ describe('PublishScreen', () => {
         expect(screen.queryByRole('region', { name: 'Also blocks publishing' })).toBeNull();
     });
 
+    it('leaves a review button on after a refusal that passes, and turns it off once the change moved', async () => {
+        const { default: PublishScreen } = await import('../PublishScreen');
+        const row = [...view.ledger.authored, ...view.ledger.derived].find((entry) => entry.fix?.type === 'restamp') as LedgerRow;
+        const answers = [
+            { kind: 'fix-refused' as const, rowId: row.id, text: 'Try again in a moment.', retry: true as const },
+            { kind: 'fix-refused' as const, rowId: row.id, text: 'The order changed since the page loaded, so nothing was written.' },
+        ];
+        const press = vi.fn(async (previous: PublishState): Promise<PublishState> => ({ ...previous, serial: previous.serial + 1, intent: 'mark-reviewed', answer: answers[previous.serial] }));
+        const { container } = render(<PublishScreen view={view} previewHref="/curation/preview/x" openFix={null} action={press} />);
+        const button = () => container.querySelector(`#${row.id} form:has(input[value="mark-reviewed"]) button`) as HTMLButtonElement;
+        await act(async () => fireEvent.click(button()));
+        const strip = await screen.findByText('Try again in a moment.');
+        expect(strip.parentElement?.querySelector('a')).toBeNull();
+        expect(button()).not.toHaveAttribute('aria-disabled');
+        expect(button()).not.toHaveAttribute('data-off');
+        await act(async () => fireEvent.click(button()));
+        await screen.findByText(/^The order changed since/);
+        expect(press).toHaveBeenCalledTimes(2);
+        expect(button()).toHaveAttribute('aria-disabled', 'true');
+        expect(screen.getByRole('link', { name: 'Load the latest changes' })).toBeInTheDocument();
+    });
+
     // A9 (#182).
     it('shows a text change with <del> and <ins>, each with a hidden word a screen reader says', async () => {
         const { default: PublishScreen } = await import('../PublishScreen');

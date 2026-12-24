@@ -213,7 +213,8 @@ export type Answer =
     | { kind: 'fixed'; rowId: string }
     /** A9: Use the published value wrote the live value back; the row leaves the ledger, so this says what happened. */
     | { kind: 'reverted'; text: string }
-    | { kind: 'fix-refused'; rowId: string; text: string };
+    /** `retry`: what refused it passes, a busy catalog or a write that failed, so the same press may go through. */
+    | { kind: 'fix-refused'; rowId: string; text: string; retry?: true };
 
 /** Who made the active revision live, read from its activation: a publish or a rollback, by an actor, at a time. */
 export interface Publisher {

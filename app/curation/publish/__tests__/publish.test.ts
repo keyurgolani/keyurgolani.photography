@@ -339,6 +339,19 @@ describe('the review fixes', () => {
         expect((await readAuthoredRecord(fixture.root, 'series', SALT_ROADS))?.review?.fields.photoIds).toEqual(stamped);
     });
 
+    it('says a review refused by a busy catalog can be pressed again, and the same press then goes through', async () => {
+        const { AUTHORED_LOCK } = await import('@/lib/catalog/working-layer-writer');
+        const { withLock } = await import('@/lib/storage/lock');
+        const screen = await view();
+        const moved = rowAbout(screen, 'Pier lamps moves from position 7 to 2 in Salt Roads');
+        if (moved.fix?.type !== 'restamp') throw new Error('No restamp fix');
+        const { target, field } = moved.fix;
+        const press = (previous: PublishState) => publishAction(previous, form({ intent: 'mark-reviewed', rowId: moved.id, kind: 'series', id: SALT_ROADS, version: target.version, hashes: JSON.stringify(target.hashes), field, active: screen.active.revisionId }));
+        const busy = await withLock(AUTHORED_LOCK, { root: fixture.root, leaseMs: 60_000, waitMs: 0 }, () => press(IDLE_STATE));
+        expect(busy.answer).toEqual({ kind: 'fix-refused', rowId: moved.id, text: 'Another write holds the working catalog, so nothing was written. Try again in a moment.', retry: true });
+        expect((await press(busy)).answer).toEqual({ kind: 'fixed', rowId: moved.id });
+    }, 60_000);
+
     it("refuses a stamp for a value the screen didn't show, even at the version it read", async () => {
         const screen = await view();
         const moved = rowAbout(screen, 'Pier lamps moves from position 7 to 2 in Salt Roads');
