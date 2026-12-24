@@ -584,6 +584,17 @@
   }
 }
 
+/* Skip the photographs, over the Sequence heading, and there only while it has the keyboard's focus. */
+.skip {
+  position: absolute;
+  z-index: 2;
+  background: var(--gah-raised);
+}
+
+.skip:not(:focus-visible) {
+  clip-path: inset(50%);
+}
+
 /* The sequence ends here, spaced as Work's end is: the next series in the owner's order, by its cover and its title, then the
    links Work ends with and All work. Nothing wraps, so the last series has only those links. */
 .end {

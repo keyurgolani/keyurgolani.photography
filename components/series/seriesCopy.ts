@@ -67,6 +67,7 @@ export const SEQUENCE_HEADING = 'Sequence';
  * through the one polite status line under the sequence, with the range it
  * added and whether it reached an end.
  */
+export const SKIP_PHOTOGRAPHS = 'Skip the photographs';
 export const SHOW_MORE = 'Show more photographs';
 export const SHOW_EARLIER = 'Show earlier photographs';
 export const SERIES_UPDATED = 'This series was updated.';

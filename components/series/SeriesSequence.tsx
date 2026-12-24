@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
+import { skip } from '@/components/site/skip';
 import { photoEntryName } from '@/lib/a11y/photoName';
 import type { SeriesChapter, SeriesEntry } from '@/lib/catalog/projections/series';
 import { SERIES_PAGE_SIZE, sequenceSections } from '@/lib/catalog/series-sections';
@@ -21,6 +22,7 @@ import {
     SHOW_EARLIER,
     SHOW_MORE,
     showingLabel,
+    SKIP_PHOTOGRAPHS,
     SLOT_RATIO,
     START_OF_SERIES,
     TALL_SLOT_RATIO,
@@ -30,6 +32,8 @@ import { altOf } from './seriesLabels';
 import styles from './SeriesPage.module.css';
 
 const RELOAD_ID = 'series-reload';
+/** Right after the last photograph loaded: before Show more, or what follows the sequence. */
+const AFTER_ID = 'series-after';
 
 const subscribeNever = () => () => undefined;
 
@@ -402,6 +406,10 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
 
     return (
         <section ref={section} className={styles.sequence} data-shape={tall ? 'tall' : undefined} aria-labelledby="series-sequence" aria-busy={restoring ? true : undefined}>
+            {/* A Tab stop for each photograph is a long way to the links at the end. Seen only while it has the keyboard's focus. */}
+            <a href={`#${AFTER_ID}`} className={`${styles.moreButton} ${styles.skip}`} onClick={skip}>
+                {SKIP_PHOTOGRAPHS}
+            </a>
             <h2 id="series-sequence" className={styles.sequenceHeading}>
                 {SEQUENCE_HEADING}
             </h2>
@@ -446,6 +454,9 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
                     </section>
                 );
             })}
+
+            {/* The margin brings what follows into view with it, where a browser scrolls by the least. */}
+            <span id={AFTER_ID} tabIndex={-1} className="sr-only" style={{ scrollMarginBottom: '50vh' }} />
 
             {/* Only a series longer than one page has the controls. */}
             {(nextHref !== null || prevHref !== null) && (

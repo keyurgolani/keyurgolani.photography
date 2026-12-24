@@ -93,6 +93,19 @@ describe('SeriesSequence', () => {
         expect(screen.queryByRole('status')).toBeNull();
     });
 
+    it('leads with a link past the photographs, to just before Show more, leaving the address alone', () => {
+        show();
+        const skip = screen.getByRole('link', { name: 'Skip the photographs' });
+        expect(skip.compareDocumentPosition(link(1) as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        const { href } = window.location;
+        fireEvent.click(skip);
+        const landed = document.activeElement as HTMLElement;
+        expect(landed.id).toBe(skip.getAttribute('href')?.slice(1));
+        expect(link(100)!.compareDocumentPosition(landed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(landed.compareDocumentPosition(more()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(window.location.href).toBe(href);
+    });
+
     it('gives a series of upright photographs alone upright frames, and any other the usual ones', () => {
         const file = { url: '/media/x.webp', width: 400 };
         const variants = Object.fromEntries(['w400', 'w800', 'w1200', 'w1920'].map((rung) => [rung, { avif: file, webp: file }]));
