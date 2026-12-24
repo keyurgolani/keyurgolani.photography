@@ -75,6 +75,24 @@ describe('SeriesPhoto', () => {
         expect(frame?.textContent).toBe('');
     });
 
+    it('asks again when the connection returns, once each time, so a file that is gone rests as missing', () => {
+        const { container } = render(<SeriesPhoto {...base} image={image()} />);
+        const missing = () => container.querySelector('[data-photo="unavailable"]');
+        const first = container.querySelector('img');
+        fireEvent(window, new Event('online'));
+        expect(container.querySelector('img'), 'a photograph that has not failed is left alone').toBe(first);
+        fireEvent.error(first as HTMLImageElement);
+        fireEvent(window, new Event('offline'));
+        expect(missing()).not.toBeNull();
+        fireEvent(window, new Event('online'));
+        expect(missing()).toBeNull();
+        expect(container.querySelector('img')).not.toBe(first);
+        fireEvent.error(container.querySelector('img') as HTMLImageElement);
+        expect(missing(), 'it failed again, and stays so until the next return').not.toBeNull();
+        fireEvent(window, new Event('online'));
+        expect(missing()).toBeNull();
+    });
+
     it('retries a failed AVIF file with WebP before it shows the fallback (#6)', () => {
         const current = vi.spyOn(HTMLImageElement.prototype, 'currentSrc', 'get').mockReturnValue(`http://localhost${mediaUrl(REF, 'w800', 'avif')}`);
         try {

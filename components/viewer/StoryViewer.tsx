@@ -5,6 +5,7 @@ import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useStat
 import ResponsivePhoto from '@/components/ResponsivePhoto';
 // Types only: the projection pulls the catalog schema and node:crypto in, which must stay out of the client bundle.
 import type { PublishedViewerPhoto } from '@/lib/catalog/projections/viewer';
+import { useWhenBackOnline } from '@/components/site/onlineStatus';
 import ViewerChrome from './ViewerChrome';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerPeek } from './viewerContext';
 import {
@@ -42,7 +43,7 @@ type ViewerImage = NonNullable<PublishedViewerPhoto['photo']['image']>;
  * file with WebP first, and catches a failure from before hydration), the box
  * keeps its place and shape and says so, with the alt, so the description is
  * still there for everyone, and Retry, which loads the same files again in a
- * new image. Previous, Next, Close, and the reading area stay where they were.
+ * new image, as the connection's return does on its own. Previous, Next, Close, and the reading area stay where they were.
  */
 function Photograph({ photoId, image, alt, zoomed, largest }: { photoId: string; image: ViewerImage; alt: string; zoomed: boolean; largest: number }) {
     const frame = useRef<HTMLElement>(null);
@@ -90,6 +91,12 @@ function Photograph({ photoId, image, alt, zoomed, largest }: { photoId: string;
         if (failed) retryButton.current?.focus({ preventScroll: true });
         else frame.current?.focus({ preventScroll: true });
     }, [refocus, failed, attempt]);
+    // The connection is back: ask again, as Retry does, but leave focus alone unless it's on Retry, which goes.
+    useWhenBackOnline(failed, () => {
+        setRefocus(document.activeElement === retryButton.current);
+        setAttempt((value) => value + 1);
+        setFailed(false);
+    });
     const shape = { '--ratio': `${image.width} / ${image.height}` } as CSSProperties;
     if (failed) {
         return (
