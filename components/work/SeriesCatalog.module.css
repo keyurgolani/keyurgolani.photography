@@ -223,7 +223,6 @@
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-label);
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 /* Hover parity: keyboard focus marks the title the same way a pointer does. On the h2, as today, so the line runs

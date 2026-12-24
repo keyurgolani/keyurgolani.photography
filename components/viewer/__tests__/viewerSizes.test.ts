@@ -114,7 +114,7 @@ describe('zoomWidth (#7)', () => {
 });
 
 describe('the failed photograph\'s sentence (#7)', () => {
-    it('reads in sentence case, as written, not in the missing-image label\'s capitals', () => {
+    it('reads in sentence case, as written', () => {
         const rules: Rule[] = [];
         css.walkRules((rule) => {
             if (rule.selector.split(',').some((part) => part.trim() === '.failedLabel')) rules.push(rule);

@@ -89,7 +89,6 @@
   font-size: var(--gah-type-label);
   font-weight: 500;
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 .factList {
@@ -103,7 +102,6 @@
   color: var(--gah-ink-muted);
   font-size: var(--gah-type-label);
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 .fact dd {
@@ -254,7 +252,6 @@
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-label);
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 .sequence {

@@ -638,7 +638,6 @@
   color: var(--cc-label);
   font-size: var(--gah-type-label);
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 /* A file that failed (#7): what happened, the alt, and Retry, stacked at the box's foot. The box keeps the
@@ -662,7 +661,6 @@
   margin-top: auto;
 }
 
-/* The sentence says what happened, so it reads as written, in sentence case, not in the missing-image label's capitals. */
 .failedLabel {
   margin: 0;
   color: var(--cc-ink);
@@ -894,7 +892,6 @@
   font-size: var(--gah-type-label);
   font-weight: 500;
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 .pending {
