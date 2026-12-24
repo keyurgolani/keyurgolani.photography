@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashValue } from '@/lib/catalog/review';
-import { readRevisionFile, writeActivePointer } from '@/lib/catalog/repository';
+import { listActivations, readRevisionFile, writeActivePointer } from '@/lib/catalog/repository';
 import { rollback } from '@/lib/catalog/rollback';
 import { runVerifyCommand } from '@/lib/catalog/verify-cli';
 import { mediaFilePath } from '@/lib/media/path';
@@ -187,6 +187,27 @@ describe('Validate and Publish', () => {
         expect(JSON.stringify({ ...live, ledger: undefined })).not.toMatch(/draft|preview/i);
     });
 
+    it('knows on load, on the right rows, everything Validate would stop on', async () => {
+        await fixBoth(fixture);
+        const base = fixture.revisions[1];
+        const edit = async (kind: 'series', id: string, change: object) => {
+            const record = await readAuthoredRecord(fixture.root, kind, id);
+            if (record === null) throw new Error(`No ${id}`);
+            await writeAuthoredRecord({ ...record, ...change }, { expectedVersion: record.version, root: fixture.root, review: { baseRevisionId: base, origin: 'curator', actor: 'curator:web', reviewedAt: new Date().toISOString() } });
+        };
+        // One published series loses its cover, and another both its statements.
+        await edit('series', SALT_ROADS, { cover: null });
+        await edit('series', LOW_TIDE, { statement: '', shortStatement: '' });
+        const screen = await view();
+        const gone = rowAbout(screen, /^Salt Roads leaves the site/);
+        expect(gone).toMatchObject({ blocks: true, detail: expect.stringMatching(/^The series has no cover\. Set a cover from its photographs\./) });
+        expect(screen.blockers.map((blocker) => blocker.message)).toEqual(expect.arrayContaining(['A published series needs a statement.', 'A published series needs a short statement.']));
+        const answer = answerOf(await act(screen, 'validate'));
+        if (answer.kind !== 'blocked') throw new Error(answer.kind);
+        expect(answer.blockers).toEqual(screen.blockers);
+        expect(answer.lead).toMatch(new RegExp(`^${screen.blockers.length} changes need you`));
+    });
+
     it("won't publish without a passing validation of this candidate, even when the form skips the page's gate", async () => {
         const screen = await view();
         const state = await publishAction(IDLE_STATE, form({ intent: 'publish', draftId: screen.draftId, active: screen.active.revisionId }));
@@ -288,6 +309,51 @@ describe('Validate and Publish', () => {
     });
 });
 
+describe('a publish that stopped after visitors got it, on the page loaded again', () => {
+    const quietly = async <T,>(run: () => Promise<T>): Promise<T> => {
+        const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            return await run();
+        } finally {
+            errors.mockRestore();
+        }
+    };
+
+    it.each([11, 12])('says so after step %i, and Finish publishing settles it with no new entry', async (step) => {
+        await fixBoth(fixture);
+        const screen = await view();
+        expect(screen.unfinished).toBeUndefined();
+        const valid = await act(screen, 'validate');
+        crash.after = step;
+        expect((await quietly(() => act(screen, 'publish', valid))).answer).toMatchObject({ kind: 'failed', heading: "Revision 3 is live, but the publish didn't finish" });
+        const entries = (await listActivations(fixture.root)).length;
+
+        const again = await view();
+        expect(again).toMatchObject({ unfinished: 'publish', kind: 'nothing', active: { number: 3 } });
+        expect(displayFacts(again, null, null)).toMatchObject({ heading: 'Finish the publish', countLine: "Revision 3 is live, but the publish didn't finish.", countAlert: true });
+
+        const press = () => publishAction(IDLE_STATE, form({ intent: 'finish', active: again.active.revisionId }));
+        const release = await holdCatalogLock(fixture);
+        expect((await press()).answer).toEqual({ kind: 'finish-refused', text: 'Another publish or restore is running, so nothing was written. Try again once it finishes.' });
+        await release();
+        expect((await press()).answer).toEqual({ kind: 'finished', text: 'Revision 3 is finished. Your draft and History have caught up with it.' });
+        expect(revalidated).toContain('/curation/publish');
+        const done = await view();
+        expect(done).toMatchObject({ kind: 'nothing', active: { number: 3 } });
+        expect(done.unfinished).toBeUndefined();
+        const after = await listActivations(fixture.root);
+        expect(after).toHaveLength(entries);
+        expect(after.every((entry) => entry.status === 'committed')).toBe(true);
+    });
+
+    it("refuses to finish a revision that's no longer live, and writes nothing", async () => {
+        const answer = (await quietly(() => publishAction(IDLE_STATE, form({ intent: 'finish', active: fixture.revisions[0] })))).answer;
+        expect(answer?.kind).toBe('finish-refused');
+        expect((await readActivePointer(fixture.root))?.revisionId).toBe(fixture.revisions[1]);
+        expect((await publishAction(IDLE_STATE, form({ intent: 'finish', active: 'nonsense' }))).answer?.kind).toBe('finish-refused');
+    });
+});
+
 describe('the review fixes', () => {
     it('refuses Mark description ready with nothing written once the description moved, and keeps the result in place', async () => {
         const screen = await view();
@@ -317,6 +383,19 @@ describe('the review fixes', () => {
         expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: moved.id, text: 'The order changed since the page loaded, so nothing was written.' });
         expect((await readAuthoredRecord(fixture.root, 'series', SALT_ROADS))?.review?.fields.photoIds).toEqual(stamped);
     });
+
+    it('says a review refused by a busy catalog can be pressed again, and the same press then goes through', async () => {
+        const { AUTHORED_LOCK } = await import('@/lib/catalog/working-layer-writer');
+        const { withLock } = await import('@/lib/storage/lock');
+        const screen = await view();
+        const moved = rowAbout(screen, 'Pier lamps moves from position 7 to 2 in Salt Roads');
+        if (moved.fix?.type !== 'restamp') throw new Error('No restamp fix');
+        const { target, field } = moved.fix;
+        const press = (previous: PublishState) => publishAction(previous, form({ intent: 'mark-reviewed', rowId: moved.id, kind: 'series', id: SALT_ROADS, version: target.version, hashes: JSON.stringify(target.hashes), field, active: screen.active.revisionId }));
+        const busy = await withLock(AUTHORED_LOCK, { root: fixture.root, leaseMs: 60_000, waitMs: 0 }, () => press(IDLE_STATE));
+        expect(busy.answer).toEqual({ kind: 'fix-refused', rowId: moved.id, text: 'Another write holds the working catalog, so nothing was written. Try again in a moment.', retry: true });
+        expect((await press(busy)).answer).toEqual({ kind: 'fixed', rowId: moved.id });
+    }, 60_000);
 
     it("refuses a stamp for a value the screen didn't show, even at the version it read", async () => {
         const screen = await view();

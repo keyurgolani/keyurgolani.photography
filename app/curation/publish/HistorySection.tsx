@@ -196,7 +196,7 @@ function RestoreDialog({ plan, zone, staticOpen, action, onClose }: DialogProps)
 
     // A done restore loads the page that shows it.
     useEffect(() => {
-        if (answer?.kind === 'restored') window.location.assign(`${PUBLISH_PAGE}?restored=${answer.sequence}${answer.rebased ? '' : '&rebased=0'}#history-result-heading`);
+        if (answer?.kind === 'restored') window.location.assign(`${PUBLISH_PAGE}?restored=${answer.sequence}#history-result-heading`);
     }, [answer]);
 
     // Focus by phase: the first unchecked box, the empty reason, the pending button, or the answer's heading with its whole box in view.
@@ -348,7 +348,8 @@ function RestoreDialog({ plan, zone, staticOpen, action, onClose }: DialogProps)
                             </ul>
                         </>
                     )}
-                    {plan.draftNote ? (
+                    {/* It says what a restore will do, so an answer with none left to make takes it away. */}
+                    {plan.draftNote && !moved && !settledReason ? (
                         <div className={`${curator.notice} ${styles.draftNote}`} data-tone="change">
                             <p>
                                 <CircleAlert size={15} aria-hidden="true" />
@@ -390,7 +391,7 @@ function RestoreDialog({ plan, zone, staticOpen, action, onClose }: DialogProps)
                     <div className={styles.field}>
                         <label htmlFor="restore-reason">Why are you restoring it?</label>
                         <p id="restore-reason-hint" className={styles.hint}>
-                            {settledReason ? 'Not saved: nothing was restored.' : 'Saved with this entry in History.'}
+                            {settledReason && result?.reason !== 'saved' ? (result?.reason === 'unused' ? 'Not saved: it was already live.' : 'Not saved: nothing was restored.') : 'Saved with this entry in History.'}
                         </p>
                         <textarea
                             id="restore-reason"
@@ -466,7 +467,7 @@ export default function HistorySection({ view: loaded, action, openRestore }: Hi
             <p className={styles.lead}>{view.lead}</p>
             {publishing ? (
                 <p id="history-paused" className={styles.paused}>
-                    {sent === 'publish' ? 'You can restore again once this publish finishes.' : sent === 'validate' ? 'You can restore again once this check finishes.' : 'You can restore again once this review is saved.'}
+                    {sent === 'publish' ? 'You can restore again once this publish finishes.' : sent === 'validate' ? 'You can restore again once this check finishes.' : sent === 'finish' ? 'You can restore again once this finishes.' : 'You can restore again once this review is saved.'}
                 </p>
             ) : null}
             {view.done ? (

@@ -30,8 +30,8 @@ export interface LedgerInput {
     /** The answer's errors, or null on a page load, where the review state predicts them. */
     issues: readonly Issue[] | null;
     /**
-     * On a page load, the issues the load's own check of the draft found, or null when it ran none. Only their
-     * warnings are read: the review state predicts the errors.
+     * On a page load, the issues the load's own check of the draft found, or null when it ran none. The reviews and
+     * conflicts it stops on are read from the draft itself, so they show without it.
      */
     diagnostics?: readonly Issue[] | null;
     /** A `/media` URL for an image of the candidate (the preview's mirror) and of the active revision. */
@@ -606,15 +606,53 @@ function blockerField(change: CatalogChange, entry: Pick<FieldReviewState, 'reco
     return fieldName(entry);
 }
 
-/** One blocker's message, in the owner's words where the reason is known. */
-function blockerMessage(change: CatalogChange, entry: FieldReviewState | undefined, issue: Issue | null, input: LedgerInput): string {
-    if (entry && entry.state !== 'reviewed') {
-        const detail = reasonDetail(entry, input.activations, activeNumber(input), (e) => stampBase(input.layer, e));
-        const lead = entry.state === 'stale' ? 'Stale review' : isGeneratedAlt(entry) ? null : 'Not reviewed';
-        return lead ? `${lead}: ${detail.charAt(0).toLowerCase()}${detail.slice(1)}` : detail;
-    }
-    void change;
-    return issue ? `${issue.message}${issue.hint ? ` ${issue.hint}` : ''}` : 'Review the change, then validate again.';
+/** Why a row waits on a review, in the owner's words where the reason is known. */
+function reviewMessage(entry: FieldReviewState, input: LedgerInput): string {
+    const detail = reasonDetail(entry, input.activations, activeNumber(input), (e) => stampBase(input.layer, e));
+    const lead = entry.state === 'stale' ? 'Stale review' : isGeneratedAlt(entry) ? null : 'Not reviewed';
+    return lead ? `${lead}: ${detail.charAt(0).toLowerCase()}${detail.slice(1)}` : detail;
+}
+
+/** The errors a row's own review entries or conflict already word. */
+const REVIEW_CODES: ReadonlySet<string> = new Set(['review.authored-change', 'working.conflicts']);
+
+const list = (parts: readonly string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`);
+
+const NEEDS_RE = /^A published series needs (a .+)\.$/;
+
+/** Several errors in one message: each in its rule's words, with what a series still needs in one sentence. */
+function issueText(issues: readonly Issue[]): string {
+    const needs = issues.flatMap((issue) => NEEDS_RE.exec(issue.message)?.[1] ?? []);
+    const texts = issues.map((issue) => {
+        const need = NEEDS_RE.exec(issue.message)?.[1];
+        if (need) return need === needs[0] ? `A published series needs ${list(needs)}.` : '';
+        return `${issue.message}${issue.hint ? ` ${issue.hint}` : ''}`;
+    });
+    return [...new Set(texts)].filter(Boolean).join(' ');
+}
+
+/** "alt.text" is the description and "photoIds[3]" the order, as the ledger names them. */
+const baseField = (field: string) => field.split(/[.[]/)[0];
+
+/** The series a Work order error is about. The rule's record is the site for them all, so only its message names it. */
+function orderedSeries(issue: Issue): string | null {
+    return issue.code === 'refs.series-order' ? /^The published series (\S+) has no place/.exec(issue.message)?.[1] ?? null : null;
+}
+
+/**
+ * The row an error marks: the first that rests on its field, else the one that
+ * adds or takes away its whole record, as a new series without a statement
+ * has. A Work order error marks its own series' row, never another's.
+ */
+function rowOf(issue: Issue, built: Built): string | null {
+    const changes = [...built.change];
+    const seriesId = orderedSeries(issue);
+    if (seriesId !== null) return changes.find(([, change]) => change.record.kind === 'series' && change.record.id === seriesId && change.review.fields.some((entry) => entry.record.kind === 'site' && entry.field === 'seriesOrder'))?.[0] ?? null;
+    const on = (field: string) => {
+        const key = keyOf(issue.record, field);
+        return changes.find(([, change]) => keyOf(change.record, change.field) === key || change.review.fields.some((entry) => keyOf(entry.record, entry.field) === key));
+    };
+    return (on(issue.field) ?? on(baseField(issue.field)) ?? on(''))?.[0] ?? null;
 }
 
 /**
@@ -646,7 +684,7 @@ function warningTarget(record: IssueRecord, input: LedgerInput, names: Names, bu
 /**
  * The join: the ledger's rows and the blocker list, from the diff, the review
  * context and the answer's diagnostics (or, on a page load, what the review
- * state predicts the gate refuses). Every blocker that names a changed
+ * state predicts the gate refuses and the load's own check finds). Every blocker that names a changed
  * record and field marks exactly that row, with its label, the badge and its
  * fix; a diagnostic with no row is listed on its own, with no link. A
  * warning never blocks: it is listed apart, in its rule's own words.
@@ -658,17 +696,19 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
     const warned: Issue[] = [];
     const warn = (issue: Issue) => warned.push(issue);
     const blockers: Blocker[] = [];
-    const marked = new Set<string>();
+    // One blocker per row, however many errors it has, so the count is of changes.
+    const marked = new Map<string, { detail: string | undefined; errors: Issue[]; blocker: Blocker }>();
+    const rowless = new Map<string, { errors: Issue[]; blocker: Blocker }>();
     const conflicts = conflictFields(input.layer);
     const conflictOf = (change: CatalogChange) => conflicts.some((key) => key.kind === change.record.kind && key.id === change.record.id && (change.field === key.field || change.field.startsWith(`${key.field}[`)));
 
-    const mark = (rowId: string, entry: FieldReviewState | undefined, issue: Issue | null) => {
+    const mark = (rowId: string, issue: Issue | null) => {
         const row = built.rows.get(rowId);
         const change = built.change.get(rowId);
         if (!row || !change) return;
-        if (!marked.has(rowId)) {
-            marked.add(rowId);
-            const conflict = conflictOf(change);
+        const conflict = conflictOf(change);
+        let seen = marked.get(rowId);
+        if (!seen) {
             const fix = conflict ? conflictFix(change) : fixOf(change, input, names);
             row.blocks = true;
             if (fix) row.fix = fix;
@@ -680,49 +720,53 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
             }
             // Every blocker names its row's record, so the list and the row say the same thing.
             const record = names.record(change.record);
-            blockers.push({
-                key: rowId,
-                rowId,
-                record,
-                field: entry ? blockerField(change, entry, names) : blockerField(change, { record: change.record, field: change.field }, names),
-                message: conflict ? 'This field changed both here and in the live revision, in different ways.' : blockerMessage(change, entry, issue, input),
-                link: linkOf(fix, record),
-            });
+            seen = { detail: row.detail, errors: [], blocker: { key: rowId, rowId, record, field: '', message: '', link: linkOf(fix, record) } };
+            marked.set(rowId, seen);
+            blockers.push(seen.blocker);
         }
+        // What the row waits on: a conflict, or each review that waits for its own reason, the fix's first.
+        const waits = conflict ? [] : change.review.fields.filter((entry) => entry.state !== 'reviewed').map((entry) => ({ entry, text: reviewMessage(entry, input) }));
+        const reasons = waits.filter(({ text }, index) => waits.findIndex((other) => other.text === text) === index);
+        if (issue && !REVIEW_CODES.has(issue.code) && !(issue.code === 'description.required' && waits.some(({ entry }) => isGeneratedAlt(entry)))) seen.errors.push(issue);
+        const own = { record: change.record, field: change.field };
+        const fields = conflict || (reasons.length === 0 && seen.errors.length === 0) ? [blockerField(change, own, names)] : reasons.map(({ entry }) => blockerField(change, entry, names));
+        seen.blocker.field = list([...new Set([...fields, ...seen.errors.map((error) => fieldName({ record: error.record, field: baseField(error.field) }))])]);
+        seen.blocker.message = [conflict ? 'This field changed both here and in the live revision, in different ways.' : '', ...reasons.map(({ text }) => text), issueText(seen.errors)].filter(Boolean).join(' ') || 'Review the change, then validate again.';
+        // The row says it too: before Validate it's the only place that does.
+        if (seen.errors.length > 0) row.detail = [issueText(seen.errors), seen.detail].filter(Boolean).join(' ');
+    };
+
+    const block = (issue: Issue) => {
+        const rowId = rowOf(issue, built);
+        if (rowId !== null) {
+            mark(rowId, issue);
+            return;
+        }
+        // One entry per record here too: a series no change adds, say, with everything it lacks.
+        const seriesId = orderedSeries(issue);
+        const record: IssueRecord = seriesId ? { kind: 'series', id: seriesId } : issue.record;
+        const key = record.kind === 'site' ? `issue:${issue.code}:${issue.field}:${issue.message}` : `issue:${keyOf(record, '')}`;
+        const errors = [...(rowless.get(key)?.errors ?? []), issue];
+        const blocker: Blocker = { key, rowId: null, record: names.record(record), field: list([...new Set(errors.map((error) => (error.field ? fieldName({ record: error.record, field: baseField(error.field) }) : error.code)))]), message: issueText(errors), link: { type: 'none' } };
+        const seen = rowless.get(key);
+        if (seen) Object.assign(seen.blocker, blocker);
+        else blockers.push(blocker);
+        rowless.set(key, { errors, blocker: seen?.blocker ?? blocker });
     };
 
     if (input.issues === null) {
         // A page load: every visible change waiting on a review blocks, as review.authored-change and description.required would.
         for (const [rowId, change] of built.change) {
             if (!change.visible) continue;
-            const entry = change.review.fields.find((field) => field.state !== 'reviewed');
             // A rebase conflict blocks too (working.conflicts), and the load predicts it from the layer, not the rules.
-            if (entry || conflictOf(change)) mark(rowId, entry, null);
+            if (change.review.fields.some((field) => field.state !== 'reviewed') || conflictOf(change)) mark(rowId, null);
         }
-        for (const issue of input.diagnostics ?? []) if (issue.severity === 'warning') warn(issue);
-    } else {
-        for (const issue of input.issues) {
-            // A warning is listed on its own and never marks a row.
-            if (issue.severity !== 'error') {
-                warn(issue);
-                continue;
-            }
-            const issueKey = keyOf(issue.record, issue.field);
-            let hit = false;
-            for (const [rowId, change] of built.change) {
-                const entry = change.review.fields.find((field) => keyOf(field.record, field.field) === issueKey);
-                const own = keyOf(change.record, change.field) === issueKey;
-                if (!entry && !own) continue;
-                hit = true;
-                mark(rowId, entry && entry.state !== 'reviewed' ? entry : change.review.fields.find((field) => field.state !== 'reviewed'), issue);
-                break;
-            }
-            if (!hit) {
-                const key = `issue:${issue.code}:${issueKey}`;
-                if (blockers.some((blocker) => blocker.key === key)) continue;
-                blockers.push({ key, rowId: null, record: names.record(issue.record), field: issue.field ? fieldName({ record: issue.record, field: issue.field }) : issue.code, message: `${issue.message}${issue.hint ? ` ${issue.hint}` : ''}`, link: { type: 'none' } });
-            }
-        }
+    }
+    // What Validate said, or this load's own check: an error it would stop on shows before anyone presses it.
+    for (const issue of input.issues ?? input.diagnostics ?? []) {
+        // A warning is listed on its own and never marks a row.
+        if (issue.severity === 'error') block(issue);
+        else warn(issue);
     }
 
     const ledger: Ledger = { authored: [], derived: [], health: [] };
@@ -732,8 +776,7 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
     const rank = (blocker: Blocker) => (blocker.rowId === null ? order.length : order.indexOf(blocker.rowId));
     blockers.sort((a, b) => rank(a) - rank(b));
     const warnings = warned.map((issue): PublishWarning => {
-        // "alt.text" is the description, as the ledger names it.
-        const field = fieldName({ record: issue.record, field: issue.field.split(/[.[]/)[0] });
+        const field = fieldName({ record: issue.record, field: baseField(issue.field) });
         const { record, link } = warningTarget(issue.record, input, names, built);
         return { key: `${issue.code} ${issue.record.kind} ${issue.record.id} ${issue.field}`, record, field, message: issue.message, hint: issue.hint ?? null, link };
     });
@@ -776,6 +819,8 @@ export function panelLines(diff: CatalogDiff, candidate: CandidateContent, activ
     const name = names.series(seriesId);
     const nowCount = now?.derived.photoCount ?? 0;
     const count = was && was.derived.photoCount !== nowCount ? `${name}: ${nowCount} ${nowCount === 1 ? 'photograph' : 'photographs'}, was ${was.derived.photoCount}` : `${name}: ${nowCount} ${nowCount === 1 ? 'photograph' : 'photographs'}`;
+    // A series the live revision lacks has published nothing to keep.
+    if (now && !was) return { count, copyLine: /\S/.test(now.statement) ? 'New series.' : 'New series. It has no statement yet.' };
     const touched = (field: string) => diff.changes.some((change) => change.visible && change.record.kind === 'series' && change.record.id === seriesId && change.field === field);
     const statement = touched('statement') ? 'The statement changes.' : 'The statement stays as published.';
     const short = touched('shortStatement') ? ' The short statement changes.' : '';

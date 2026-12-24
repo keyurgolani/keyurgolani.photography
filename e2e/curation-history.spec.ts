@@ -235,11 +235,11 @@ test('answers lock held at once, keeps the reason, and Restore is the retry', as
     await expect(page.locator('#history-result-heading')).toHaveText('Revision 2 is live again');
 });
 
-test('restores with a draft pending: the dialog warns, the draft stays, and the done notice leads to the conflict', async ({ page }) => {
+test('restores with a draft pending: the dialog says what the draft keeps, and the done notice leads to the conflict', async ({ page }) => {
     fixture = await createPublishFixture({ dir: DIR });
     await open(page);
     await openDialog(page, 1);
-    await expect(dialog(page).getByText(/^Your draft stays, and this screen then compares it against revision 1\./)).toBeVisible();
+    await expect(dialog(page).getByText(/^Your draft goes back to revision 1 as well\. Changes you haven't published stay on top of it\./)).toBeVisible();
     await confirm(page);
     await page.waitForURL(/\?restored=\d+/);
     await expect(page.locator('#history-result-heading')).toHaveText('Revision 1 is live again');

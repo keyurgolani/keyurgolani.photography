@@ -4,7 +4,7 @@ import type { FieldReviewReason, FieldReviewState, InboxItem, ReviewContext } fr
 import type { CandidateContent, Issue, RevisionContent, WorkingLayer } from '../../catalog/types';
 import { actorPhrase, countLine, displayFacts, orderRuns, resultCopy, rollbackStakes, rollbackWarning, timeOf, type Ledger, type PublishWarning, type ScreenView } from '../publish-facts';
 import { localize } from '../publish-history';
-import { buildLedger } from '../publish-view';
+import { buildLedger, Names, panelLines } from '../publish-view';
 
 // #16's Publish screen (16-3): the join over 16-1's reason list, and the
 // facts each state shows, on hand-made inputs. The real data roots are in
@@ -91,6 +91,56 @@ describe('the join, over 16-1 reasons', () => {
         expect(rows.filter((row) => row.blocks).map((row) => row.summary)).toEqual(['Pier lamps: the description changes']);
         expect(blockers).toHaveLength(2);
         expect(blockers[1]).toMatchObject({ rowId: null, record: 'ser_elsewhere', link: { type: 'none' }, message: 'An unknown photo. Remove it.' });
+    });
+
+    describe('every error in one round', () => {
+        const error = (code: string, record: Issue['record'], field: string, message: string, hint?: string): Issue => ({ code, severity: 'error', record, field, message, ...(hint ? { hint } : {}) });
+        const site: Issue['record'] = { kind: 'site', id: 'site' };
+        const stamped = (record: Issue['record'], field: string): FieldReviewState => ({ record, field, state: 'reviewed' });
+        const seriesRow = (id: string, digit: string, category: CatalogChange['category']): CatalogChange => change('edited', { id: digit.repeat(16), record: { kind: 'series', id }, field: '', category, review: { state: 'reviewed', fields: [stamped(site, 'seriesOrder'), stamped({ kind: 'series', id }, 'visibility')] } });
+        const offWork = (id: string) => error('refs.series-order', site, 'seriesOrder', `The published series ${id} has no place in the Work order.`, 'Add it to seriesOrder.');
+
+        it('says everything a new series lacks in its one blocker', () => {
+            const record: Issue['record'] = { kind: 'series', id: SERIES };
+            const { blockers } = ledgerFor([seriesRow(SERIES, 'a', 'new')], [
+                error('description.series-copy', record, 'statement', 'A published series needs a statement.'),
+                error('description.series-copy', record, 'shortStatement', 'A published series needs a short statement.'),
+                error('order.cover', record, 'cover.photoId', 'The cover, ph_x, is not in the series.'),
+            ]);
+            expect(blockers).toHaveLength(1);
+            expect(blockers[0]).toMatchObject({ rowId: 'chg-aaaaaaaaaaaaaaaa', record: 'View test', field: 'statement, short statement and cover', message: 'A published series needs a statement and a short statement. The cover, ph_x, is not in the series.', link: { type: 'row' } });
+        });
+
+        it('lists each series off Work under its own name, on its own row where it has one', () => {
+            const { ledger, blockers } = ledgerFor([seriesRow(SERIES, 'a', 'removed'), seriesRow('ser_other', 'b', 'removed')], [offWork('ser_other'), offWork(SERIES), offWork('ser_unlisted')]);
+            expect(blockers.map(({ rowId, record, field }) => [rowId, record, field])).toEqual([
+                ['chg-aaaaaaaaaaaaaaaa', 'View test', 'Work order'],
+                ['chg-bbbbbbbbbbbbbbbb', 'ser_other', 'Work order'],
+                [null, 'ser_unlisted', 'Work order'],
+            ]);
+            expect(ledger.authored.every((row) => row.blocks)).toBe(true);
+        });
+
+        it('names what else is wrong beside a review the row waits on, and says the review once', () => {
+            const { blockers } = ledgerFor([change('generated')], [
+                error('description.required', { kind: 'photo', id: PHOTO }, 'alt', 'Nobody has reviewed this suggested description yet.', 'Read it.'),
+                error('description.filename', { kind: 'photo', id: PHOTO }, 'alt.text', "The description is the source file's name.", 'Say what it shows.'),
+            ]);
+            expect(blockers).toHaveLength(1);
+            expect(blockers[0].field).toBe('description');
+            expect(blockers[0].message).toBe(`${ledgerFor([change('generated')]).blockers[0].message} The description is the source file's name. Say what it shows.`);
+            expect(blockers[0].message).not.toContain('Read it.');
+        });
+
+        it('lists a record no change is about once, with every error it has', () => {
+            const at = (n: number) => error('order.unknown-photo', { kind: 'series', id: 'ser_elsewhere' }, 'photoIds', `Unknown photo ${n}.`);
+            const lacks = [at(1), at(2), at(1), offWork('ser_elsewhere')];
+            expect(ledgerFor([], lacks).blockers.map(({ record, field, message }) => [record, field, message])).toEqual([
+                ['ser_elsewhere', 'order and Work order', 'Unknown photo 1. Unknown photo 2. The published series ser_elsewhere has no place in the Work order. Add it to seriesOrder.'],
+            ]);
+            // The site's own errors aren't about one thing, so each keeps its entry.
+            expect(ledgerFor([], [error('refs.featured', site, 'featuredSeriesIds[0]', 'One.'), error('refs.featured', site, 'featuredSeriesIds[1]', 'Two.')]).blockers).toHaveLength(2);
+        });
     });
 
     it('never blocks a reviewed row, and lists source health apart, as no change', () => {
@@ -295,10 +345,24 @@ describe('warnings, which never block a publish', () => {
         expect(listed(mixed.warnings)).toEqual(expected);
     });
 
-    it("lists a page load's warnings from its own check of the draft, whose errors the review state predicts instead", () => {
+    it("lists a page load's warnings and errors from its own check of the draft, as Validate would", () => {
         const { blockers, warnings } = ledgerFor([], null, [...three, blocking]);
-        expect(blockers).toEqual([]);
+        expect(blockers).toEqual(ledgerFor([], [...three, blocking]).blockers);
+        expect(blockers).toHaveLength(1);
         expect(listed(warnings)).toEqual(expected);
+    });
+
+    it('marks a reviewed row on load when the check would stop on it, says why on the row, and counts one with no row', () => {
+        const record: Issue['record'] = { kind: 'series', id: SERIES };
+        const gone = change('edited', { field: '', category: 'removed', review: { state: 'reviewed', fields: [{ record, field: 'cover', state: 'reviewed', by: 'curator:web', at: '2026-10-26T14:05:00.000Z' }] } });
+        const { ledger, blockers } = ledgerFor([gone], null, [issue('order.cover', 'error', record, 'cover', 'The series has no cover.', 'Set a cover from its photographs.'), issue('refs.non-empty', 'error', { kind: 'site', id: 'site' }, 'featuredSeriesIds', 'No featured series would be published.')]);
+        expect(ledger.authored[0]).toMatchObject({ blocks: true, review: 'reviewed' });
+        expect(localize(ledger.authored[0].detail ?? '')).toBe('The series has no cover. Set a cover from its photographs. Reviewed from this screen on 26 October.');
+        expect(blockers.map((blocker) => [blocker.record, blocker.field, blocker.link.type])).toEqual([['View test', 'cover', 'row'], ['Home', 'featured series', 'none']]);
+        const facts = displayFacts(view({ ledger, blockers }), null, null);
+        expect(facts.countLine).toBe('1 change for visitors: 1 you made, 0 automatic. 2 block publishing.');
+        // A check that passes is the gate's word.
+        expect(displayFacts(view({ ledger, blockers }), { kind: 'valid', stakes: '' }, null).countLine).toBe('1 change for visitors: 1 you made, 0 automatic.');
     });
 
     it('lists none when there are none, or no check has run', () => {
@@ -373,5 +437,19 @@ describe('warnings, which never block a publish', () => {
         expect(body({ kind: 'blocked', lead: 'L', blockers: [], ledger: empty, warnings: all })).toContain("3 warnings, listed above, which don't block publishing.");
         expect(body({ kind: 'blocked-at-publish', lead: 'L', blockers: [], ledger: empty, warnings: one })).toContain("1 warning, listed above, which doesn't block publishing.");
         for (const answer of [{ kind: 'valid' as const, stakes: 'S', warnings: [] }, { kind: 'valid' as const, stakes: 'S' }]) expect(body(answer).join(' ')).not.toMatch(/warning/);
+    });
+});
+
+describe("the panel's line on a series' copy", () => {
+    const lines = (statement: string, active: RevisionContent) => {
+        const candidate = { ...content, series: [{ ...content.series[0], statement }] } as CandidateContent;
+        return panelLines({ activeRevisionId: REV(2), empty: false, changes: [] }, candidate, active, SERIES, new Names({ active, candidate, layer, registry: null })).copyLine;
+    };
+
+    it('says a new series is new, and that it has no statement, never that one stays as published', () => {
+        const without = { ...content, series: [] };
+        expect(lines('Words.', without)).toBe('New series.');
+        expect(lines(' ', without)).toBe('New series. It has no statement yet.');
+        expect(lines('S', content)).toBe('The statement stays as published.');
     });
 });

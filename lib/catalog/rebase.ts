@@ -246,8 +246,11 @@ type SiteBase =
  * unreadable one it compares against an empty base, so an order that differs
  * from the target's keeps the owner's and raises a conflict. Conflicts only
  * fire when a base should exist and can't be read.
+ *
+ * `returning`: the series a restore publishes again, which take their place
+ * on Work from the target when the order lacks them.
  */
-function mergeSite(site: AuthoredSite, base: SiteBase, target: RevisionFile, snapshot: AuthoredSite | null): Merged<AuthoredSite> {
+function mergeSite(site: AuthoredSite, base: SiteBase, target: RevisionFile, snapshot: AuthoredSite | null, returning: readonly string[]): Merged<AuthoredSite> {
     const next: AuthoredSite = { ...site };
     const conflicts: Conflict[] = [];
     const compared: string[] = [];
@@ -263,6 +266,7 @@ function mergeSite(site: AuthoredSite, base: SiteBase, target: RevisionFile, sna
         baseAuthored: snapshot ? snapshot.seriesOrder : site.baseSeriesOrder,
         base: base.kind === 'known' ? base.seriesIds : base.kind === 'none' ? targetIds : [],
         target: targetIds,
+        returning,
     };
     // With a repeated entry rebaseSeriesOrder() leaves the order as it is and decides nothing, so a stored conflict
     // stays. Otherwise it compares the order, and returns no conflict once the owner's order and the target's agree.
@@ -333,7 +337,12 @@ export async function rebaseWorkingLayer(options: RebaseOptions): Promise<Rebase
                     ? { kind: 'known', featuredSeriesIds: revision.content.site.featuredSeriesIds, seriesIds: revision.content.series.map((series) => series.id) }
                     : { kind: 'unreadable' };
             }
-            await write(layer.site, mergeSite(layer.site, base, target, snapshot?.site ?? null));
+            // A publish compiled its series from this order, so only a restore brings one back. Its record has to be on the
+            // site's own base, or already published: any other keeps the visibility it has below.
+            const site = layer.site;
+            const seriesIds = base.kind === 'known' && options.published !== true ? base.seriesIds : null;
+            const returning = seriesIds === null ? [] : layer.series.filter((series) => targetSeries.has(series.id) && !seriesIds.includes(series.id) && (series.visibility === 'published' || series.baseRevisionId === site.baseRevisionId)).map((series) => series.id);
+            await write(site, mergeSite(site, base, target, snapshot?.site ?? null, returning));
         }
         for (const series of layer.series) {
             if (series.baseRevisionId === target.revisionId) continue;

@@ -34,7 +34,7 @@ import { ledgerOf, pointerFacts, readinessOf, readSnapshot, revisionFacts, type 
  */
 
 const REASON = 'Publish screen';
-const INTENTS: readonly Intent[] = ['validate', 'publish', 'mark-description', 'mark-reviewed', 'use-published'];
+const INTENTS: readonly Intent[] = ['validate', 'publish', 'mark-description', 'mark-reviewed', 'use-published', 'finish'];
 const AUTHORED_KINDS: readonly AuthoredKind[] = ['site', 'series', 'photo'];
 
 const text = (form: FormData, name: string): string | null => {
@@ -48,7 +48,7 @@ const integer = (form: FormData, name: string): number | null => {
 };
 
 function next(previous: PublishState, intent: Intent | null, answer: Answer): PublishState {
-    const result = answer.kind === 'fixed' || answer.kind === 'reverted' ? null : answer.kind === 'fix-refused' ? previous.result : answer;
+    const result = answer.kind === 'fixed' || answer.kind === 'reverted' || answer.kind === 'finished' ? null : answer.kind === 'fix-refused' || answer.kind === 'finish-refused' ? previous.result : answer;
     return { serial: previous.serial + 1, intent, answer, result };
 }
 
@@ -204,7 +204,7 @@ async function stamp<T>(
     done: (written: T) => Answer = () => ({ kind: 'fixed', rowId }),
 ): Promise<PublishState> {
     const status = dataRootStatus({ write: true });
-    if (status.state !== 'ready' || status.root === null) return next(previous, intent, { kind: 'fix-refused', rowId, text: "The data root isn't ready, so nothing was written." });
+    if (status.state !== 'ready' || status.root === null) return next(previous, intent, { kind: 'fix-refused', rowId, text: "The data root isn't ready, so nothing was written.", retry: true });
     const pageActive = previewDraftId(text(form, 'active'));
     let written: T;
     try {
@@ -215,11 +215,11 @@ async function stamp<T>(
         if (error instanceof FixRefused) return next(previous, intent, { kind: 'fix-refused', rowId, text: error.message });
         if (error instanceof ReviewRefusedError) return reviewRefused(previous, intent, rowId, what, error);
         if (error instanceof AuthoredWriteError && error.code === 'VERSION_CONFLICT') return refused(previous, intent, rowId, what);
-        if (error instanceof AuthoredWriteError && error.code === 'AUTHORED_LOCKED') return next(previous, intent, { kind: 'fix-refused', rowId, text: 'Another write holds the working catalog, so nothing was written. Try again in a moment.' });
+        if (error instanceof AuthoredWriteError && error.code === 'AUTHORED_LOCKED') return next(previous, intent, { kind: 'fix-refused', rowId, text: 'Another write holds the working catalog, so nothing was written. Try again in a moment.', retry: true });
         console.error('[curation] A Publish screen review could not be written:', error);
         // The failure names the action that failed (A9 review).
         const failed = intent === 'use-published' ? "The published value couldn't be written" : "The review couldn't be written";
-        return next(previous, intent, { kind: 'fix-refused', rowId, text: `${failed}, so nothing changed. The server log names what failed.` });
+        return next(previous, intent, { kind: 'fix-refused', rowId, text: `${failed}, so nothing changed. The server log names what failed.`, retry: true });
     }
     // A fix changes the review context, so the page reads the ledger again and the curator validates again.
     revalidatePath('/curation/publish');
@@ -358,6 +358,32 @@ export async function watchPublish(input: { draftId: unknown; active: unknown } 
     }
 }
 
+/**
+ * Finish what a publish or restore left after visitors got its revision: a
+ * rollback to the revision that's already live, which only settles it, as
+ * `photos rollback` run again does. It makes no revision and no new entry,
+ * and refuses once another revision is live. Publish can't stand in: after a
+ * half-done restore the draft compiles to another revision.
+ */
+async function finish(previous: PublishState, form: FormData): Promise<PublishState> {
+    const refuse = (body: string) => next(previous, 'finish', { kind: 'finish-refused', text: body });
+    const active = previewDraftId(text(form, 'active'));
+    const status = dataRootStatus({ write: true });
+    if (status.state !== 'ready' || status.root === null) return refuse("The data root isn't ready, so nothing was written.");
+    if (active === null) return refuse('The page sent no live revision, so nothing was written. Load the page again.');
+    const result = await rollback({ dataRoot: status.root, revisionId: active, expectedActiveRevisionId: active, actor: WEB_ACTOR, reason: REASON, waitMs: 0 });
+    if (result.outcome === 'ACTIVE_CHANGED') return refuse('Another revision went live since the page loaded, so nothing was written. Load the page again.');
+    if (result.outcome === 'CATALOG_LOCKED') return refuse('Another publish or restore is running, so nothing was written. Try again once it finishes.');
+    if (result.outcome === 'NO_CHANGES' && result.rebased === false) return refuse("Another write holds the working catalog, so your draft hasn't caught up yet. Try again in a moment.");
+    if (result.outcome !== 'NO_CHANGES') {
+        console.error(`[curation] The Publish screen could not finish the live revision: ${result.outcome}: ${result.message}`);
+        return refuse("It couldn't be finished. The server log names what failed.");
+    }
+    revalidatePath('/curation/publish');
+    const live = await pointerFacts(status.root).catch(() => null);
+    return next(previous, 'finish', { kind: 'finished', text: live ? `Revision ${live.live.number} is finished. Your draft and History have caught up with it.` : 'It is finished.' });
+}
+
 /** The screen's one action: the form's `intent` picks Validate, Publish, or a review fix. */
 export async function publishAction(previous: PublishState, form: FormData): Promise<PublishState> {
     await requireCurator();
@@ -366,6 +392,7 @@ export async function publishAction(previous: PublishState, form: FormData): Pro
     if (intent === 'validate' || intent === 'publish') return validateOrPublish(previous, form, intent);
     if (intent === 'mark-description') return markDescriptionReady(previous, form);
     if (intent === 'mark-reviewed') return markReviewed(previous, form);
+    if (intent === 'finish') return finish(previous, form);
     if (intent === 'use-published') return putBackPublished(previous, form);
     return previous;
 }
@@ -457,6 +484,8 @@ export async function restoreAction(previous: RestoreState, form: FormData): Pro
             holderSince: result.holder?.acquiredAt ?? null,
             reasons,
             settled: Boolean(result.recovery?.committed),
+            // A press whose answer was lost, or one that stopped halfway, made the entry with this reason.
+            reasonSaved: live?.kind === 'rollback' && live.actor === WEB_ACTOR && live.revisionId === revisionId && live.reason === reason,
             ...(result.plan?.verify ? { verify: result.plan.verify.reason } : {}),
         }),
     });

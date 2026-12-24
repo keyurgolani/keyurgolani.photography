@@ -78,8 +78,8 @@ export async function readSnapshot(): Promise<Snapshot | null> {
 }
 
 /**
- * The ledger, its blockers and its warnings for a snapshot: the blockers predicted on a page load (`issues` null),
- * with the warnings from `checked`, the load's own check of the draft; or both from an answer's diagnostics.
+ * The ledger, its blockers and its warnings for a snapshot: on a page load (`issues` null), what the review state
+ * predicts and what `checked`, the load's own check of the draft, found; or both from an answer's diagnostics.
  */
 export function ledgerOf(snapshot: Snapshot, issues: readonly Issue[] | null, checked: readonly Issue[] | null = null): { ledger: Ledger; blockers: Blocker[]; warnings: PublishWarning[] } {
     const routes = previewRoutes(snapshot.compiled.candidateId);
@@ -110,16 +110,29 @@ export async function readinessOf(root: string, revisionId: string, registry?: R
 }
 
 /**
- * The load's own check of the draft, or null when it throws: the warnings it lists never block, so a check that fails
- * lists none and leaves the page, its ledger, History and Restore, as they are. The log names why.
+ * The load's own check of the draft, or null when it throws: Validate and Publish run every rule again, so a check that
+ * fails lists nothing and leaves the page, its ledger, History and Restore, as they are. The log names why.
  */
 function checkedOrNull(snapshot: Snapshot): Issue[] | null {
     try {
         return checkDraft(snapshot.root, snapshot);
     } catch (error) {
-        console.error('[curation] The Publish screen could not check the draft for warnings:', error);
+        console.error('[curation] The Publish screen could not check the draft:', error);
         return null;
     }
+}
+
+/**
+ * What stopped after its last visible step: a live revision whose activation
+ * is still pending, or whose working layer hasn't moved onto it, which is
+ * what the next publish's recover() would settle. A pointer moved by hand
+ * names no activation of its own, and stays the rollback line's to report.
+ */
+function unfinishedOf({ pointer, activations, layer }: Snapshot): ScreenView['unfinished'] {
+    const live = activations.find((entry) => entry.activationId === pointer.activationId && entry.revisionId === pointer.revisionId);
+    if (!live) return undefined;
+    const behind = [layer.site, ...layer.series, ...layer.photos].some((record) => record !== null && record.baseRevisionId !== pointer.revisionId);
+    return live.status === 'pending' || (live.status === 'committed' && behind) ? live.kind : undefined;
 }
 
 /** The view for a snapshot, as a page load shows it, with what readinessOf() said of its active revision. */
@@ -136,11 +149,13 @@ export function viewOf(snapshot: Snapshot, rollbackReady: RollbackReadiness = { 
     // The series page, scrolled inside the frame to the changed photograph: the Viewer would bring its own Close and Zoom,
     // which an inert frame can't use, and a `#photo-` fragment scrolls the Publish page too (round 2 of the mockup).
     const at = (routes: typeof live) => (series ? routes.seriesHref(series.slug) : routes.workHref());
-    const kind: ScreenView['kind'] = draftId === active.revisionId ? 'nothing' : diff.empty ? 'no-visible-change' : 'ledger';
+    // Until the draft catches up, its difference from the live revision isn't what the owner changed, so none is shown.
+    const unfinished = unfinishedOf(snapshot);
+    const kind: ScreenView['kind'] = unfinished || draftId === active.revisionId ? 'nothing' : diff.empty ? 'no-visible-change' : 'ledger';
     // The Nothing states show the live site as it is: its own series, at the top.
     const liveSeries = kind === 'ledger' ? series : active.content.series[0];
     const lines = kind === 'ledger' ? panelLines(diff, compiled.content, active.content, target.seriesId, names) : liveLines(active, names);
-    // The warnings come from the same rules `photos validate` runs, on the draft this load compiled, so they're current
+    // The errors and warnings come from the same rules `photos validate` runs, on the draft this load compiled, so they're current
     // with the registry's source health too, which the draft's ID doesn't cover. About a third of the read's own time.
     const { ledger, blockers, warnings } = kind === 'ledger' ? ledgerOf(snapshot, null, checkedOrNull(snapshot)) : { ledger: { authored: [], derived: [], health: [] }, blockers: [], warnings: [] };
     return {
@@ -159,6 +174,7 @@ export function viewOf(snapshot: Snapshot, rollbackReady: RollbackReadiness = { 
             liveSrc: kind === 'ledger' ? at(live) : liveSeries ? live.seriesHref(liveSeries.slug) : live.workHref(),
             ...(kind === 'ledger' && series && target.photoId ? { scrollToId: `photo-${target.photoId}` } : {}),
         },
+        ...(unfinished ? { unfinished } : {}),
         rollbackReady,
     };
 }
@@ -177,7 +193,7 @@ export function conflictRows(view: ScreenView): { rowId: string; record: string 
 }
 
 /** The page's query: 15-4's `?history=`, `?check=` and `?restored=`. */
-export type PageQuery = Pick<HistoryLoadOptions, 'shown' | 'check' | 'restored' | 'rebased'>;
+export type PageQuery = Pick<HistoryLoadOptions, 'shown' | 'check' | 'restored'>;
 
 /** The page's read. A read error is logged without its details on the page, which can name a host path. */
 export async function loadPublishPage(query: PageQuery = {}): Promise<PublishPage> {
@@ -188,7 +204,7 @@ export async function loadPublishPage(query: PageQuery = {}): Promise<PublishPag
         snapshot = await readSnapshot();
         if (snapshot === null) return { state: 'not-launched' };
         view = viewOf(snapshot, await readinessOf(snapshot.root, snapshot.active.revisionId, snapshot.registry));
-        history = await loadHistoryView(snapshot.root, { ...query, draftPending: view.kind === 'ledger', conflicts: conflictRows(view) });
+        history = await loadHistoryView(snapshot.root, { ...query, rebased: view.unfinished === undefined, draftPending: view.kind === 'ledger' || view.unfinished !== undefined, conflicts: conflictRows(view) });
     } catch (error) {
         console.error('[curation] The Publish screen could not be read:', error);
         return { state: 'unreadable' };

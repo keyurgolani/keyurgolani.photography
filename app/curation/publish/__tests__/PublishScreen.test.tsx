@@ -72,6 +72,53 @@ describe('PublishScreen', () => {
         expect(screen.getByText(/^Suggested by the Inbox on 25 October\. Nobody has reviewed it\.$/)).toBeInTheDocument();
     });
 
+    it('lists on load what blocks and is none of the changes, and nothing when there is none', async () => {
+        const { default: PublishScreen } = await import('../PublishScreen');
+        const other = { key: 'issue:x', rowId: null, record: 'Winter Lights', field: 'Work order', message: 'It has no place.', link: { type: 'none' as const } };
+        const { unmount } = render(<PublishScreen view={{ ...view, blockers: [...view.blockers, other] }} previewHref="/curation/preview/x" openFix={null} action={action} />);
+        const region = screen.getByRole('region', { name: 'Also blocks publishing' });
+        expect(within(region).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Winter Lights · Work orderIt has no place.']);
+        expect(screen.getByText(/ 3 block publishing\.$/)).toBeInTheDocument();
+        unmount();
+        render(<PublishScreen view={view} previewHref="/curation/preview/x" openFix={null} action={action} />);
+        expect(screen.queryByRole('region', { name: 'Also blocks publishing' })).toBeNull();
+    });
+
+    it('leaves a review button on after a refusal that passes, and turns it off once the change moved', async () => {
+        const { default: PublishScreen } = await import('../PublishScreen');
+        const row = [...view.ledger.authored, ...view.ledger.derived].find((entry) => entry.fix?.type === 'restamp') as LedgerRow;
+        const answers = [
+            { kind: 'fix-refused' as const, rowId: row.id, text: 'Try again in a moment.', retry: true as const },
+            { kind: 'fix-refused' as const, rowId: row.id, text: 'The order changed since the page loaded, so nothing was written.' },
+        ];
+        const press = vi.fn(async (previous: PublishState): Promise<PublishState> => ({ ...previous, serial: previous.serial + 1, intent: 'mark-reviewed', answer: answers[previous.serial] }));
+        const { container } = render(<PublishScreen view={view} previewHref="/curation/preview/x" openFix={null} action={press} />);
+        const button = () => container.querySelector(`#${row.id} form:has(input[value="mark-reviewed"]) button`) as HTMLButtonElement;
+        await act(async () => fireEvent.click(button()));
+        const strip = await screen.findByText('Try again in a moment.');
+        expect(strip.parentElement?.querySelector('a')).toBeNull();
+        expect(button()).not.toHaveAttribute('aria-disabled');
+        expect(button()).not.toHaveAttribute('data-off');
+        await act(async () => fireEvent.click(button()));
+        await screen.findByText(/^The order changed since/);
+        expect(press).toHaveBeenCalledTimes(2);
+        expect(button()).toHaveAttribute('aria-disabled', 'true');
+        expect(screen.getByRole('link', { name: 'Load the latest changes' })).toBeInTheDocument();
+    });
+
+    it('offers to finish a restore that stopped halfway, and says why when it is refused', async () => {
+        const { default: PublishScreen } = await import('../PublishScreen');
+        const press = vi.fn(async (previous: PublishState, form: FormData): Promise<PublishState> => ({ ...previous, serial: 1, intent: 'finish', answer: { kind: 'finish-refused', text: `Refused ${String(form.get('intent'))}.` } }));
+        render(<PublishScreen view={{ ...view, kind: 'nothing', unfinished: 'rollback' }} previewHref="/curation/preview/x" openFix={null} action={press} />);
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Finish the restore');
+        expect(screen.getByText("Revision 2 is live, but the restore didn't finish.")).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Open the Inbox' })).toBeNull();
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish restoring' })));
+        const notice = await screen.findByText('Refused finish.');
+        expect(notice).toHaveAttribute('id', 'finish-notice');
+        expect(screen.getByRole('button', { name: 'Finish restoring' })).not.toHaveAttribute('aria-disabled');
+    });
+
     // A9 (#182).
     it('shows a text change with <del> and <ins>, each with a hidden word a screen reader says', async () => {
         const { default: PublishScreen } = await import('../PublishScreen');
