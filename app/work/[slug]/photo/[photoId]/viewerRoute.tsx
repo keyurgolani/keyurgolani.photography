@@ -1,11 +1,12 @@
 // The Viewer route's answer (#7), shared by the photo page and the intercepted route (#9), which each set their own
 // segment config. Kept out of page.tsx, whose exports Next checks. The lookups and metadata are in viewerLookup.ts.
 import { notFound, permanentRedirect } from 'next/navigation';
+import Missing from '@/components/site/Missing';
 import StoryViewer from '@/components/viewer/StoryViewer';
 import { DESCRIPTION_PENDING_COPY } from '@/lib/catalog/projections/viewer';
 import { CatalogUnavailableError, publicRoutes } from '@/lib/catalog/public-reader';
 import { redirectLocation } from '@/lib/site/redirect';
-import { answerFor, type ViewerRouteProps } from './viewerLookup';
+import { answerFor, seriesLeftFor, type ViewerRouteProps } from './viewerLookup';
 
 /**
  * One published photograph in its series (#7). The canonical URL renders the
@@ -38,7 +39,8 @@ async function viewerAnswer({ params, searchParams }: ViewerRouteProps, { interc
         case 'redirect':
             return permanentRedirect(redirectLocation(publicRoutes.photoHref(result.slug, result.photoId), await searchParams));
         case 'not-found':
-            return notFound();
+            // The intercepted one only answers a script, with ViewerUnavailable.
+            return intercepted ? notFound() : <Missing series={await seriesLeftFor(slug, photoId)} />;
         case 'unavailable':
             throw new CatalogUnavailableError(result.reason);
         case 'ok': {

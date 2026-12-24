@@ -36,6 +36,8 @@ const Redirected = vi.hoisted(
 );
 
 vi.mock('next/navigation', () => ({
+    // Only Next's own render collects it (e2e/missing-page.spec.ts).
+    useServerInsertedHTML: () => undefined,
     notFound: () => {
         throw NOT_FOUND;
     },
