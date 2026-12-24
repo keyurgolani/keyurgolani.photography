@@ -158,7 +158,11 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
     /** The photograph's place on the series page, for the modal's opening and closing (viewerShellLoader's LinkOf). */
     const linkOf = useCallback<LinkOf>((photoId, closing = false) => {
         const pressed = opener.current;
-        if (pressed?.photoId === photoId && pressed.element.isConnected) return pressed.element;
+        if (pressed?.photoId === photoId && pressed.element.isConnected) {
+            // Asked for before the closing movement measures, so the photograph flies to where the page ends up.
+            if (closing) revealOnBack(pressed.element, true);
+            return pressed.element;
+        }
         const entry = document.getElementById(entryId(photoId));
         if (closing && entry !== null) revealOnBack(entry);
         return entry;

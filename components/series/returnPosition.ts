@@ -143,6 +143,13 @@ export function focusInView(target: HTMLElement): HTMLElement {
     return target;
 }
 
+/** Whether `target`'s middle is off the screen: the page was laid out again under it, as when the phone was turned. */
+function lost(target: Element): boolean {
+    const box = target.getBoundingClientRect();
+    const middle = box.top + box.height / 2;
+    return middle < 0 || middle > window.innerHeight;
+}
+
 /** Brings `target` to the middle of the view, unless all of it is in view already. */
 export function reveal(target: Element): void {
     const box = target.getBoundingClientRect();
@@ -152,12 +159,16 @@ export function reveal(target: Element): void {
 /**
  * reveal() during a Back. The browser puts the entry's old offset back a frame after the page renders, whatever
  * `history.scrollRestoration` says by then, so this looks again in the next two frames, before each is painted.
+ * With `onlyLost`, for the photograph that was pressed, one partly in view stays where the visitor had it.
  */
-export function revealOnBack(target: Element): void {
-    reveal(target);
+export function revealOnBack(target: Element, onlyLost = false): void {
+    const look = () => {
+        if (!onlyLost || lost(target)) reveal(target);
+    };
+    look();
     requestAnimationFrame(() => {
-        reveal(target);
-        requestAnimationFrame(() => reveal(target));
+        look();
+        requestAnimationFrame(look);
     });
 }
 

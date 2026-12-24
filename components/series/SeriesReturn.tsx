@@ -18,6 +18,7 @@ import {
     RESTORE_WAIT_MS,
     restoreReturn,
     reveal,
+    revealOnBack,
     scheduleRestore,
     takeViewerClose,
     viewerLeft,
@@ -277,8 +278,11 @@ export default function SeriesReturn({ path, slug, revisionId, total, firstPosit
         if (record === null) return;
         const shown = photoIdOf(previous);
         const moved = shown === record.photoId ? null : document.getElementById(entryId(shown));
-        if (moved === null) restoreReturn(record);
-        else {
+        if (moved === null) {
+            // Laid out again meanwhile, as when the phone was turned, the old offset the browser puts back shows other photographs.
+            const target = restoreReturn(record);
+            if (target !== null) revealOnBack(target, true);
+        } else {
             reveal(moved);
             moved.focus({ preventScroll: true });
         }
