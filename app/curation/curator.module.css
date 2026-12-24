@@ -889,31 +889,37 @@ p.fieldError {
   gap: 0.5rem 0.6rem;
 }
 
-.arrival svg {
+.arrival > svg {
   margin-top: 0.15rem;
   color: var(--curator-lock-icon);
 }
 
-/* Under the sentence, beside the check, where the strip is narrow. */
-.notice.arrival a {
+/* Under the sentence, beside the check: the last series again, where there's one, and the way back. */
+.arrivalWays {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
   grid-column: 2;
-  justify-self: start;
+}
+
+.arrivalWays :is(a, .button) {
   margin-top: 0;
 }
 
-/* On the wide layout the item's strip has room for one row: the check, the sentence, the way back. */
+/* On the wide layout the item's strip has room for one row, with only the way back: the check, the sentence, the link. */
 @media (min-width: 1024px), (min-width: 768px) and (min-height: 30rem) {
-  .arrivalStrip .arrival {
+  .arrivalStrip .arrival:not(:has(span > *)) {
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     padding: 0.375rem 0.375rem 0.375rem 0.75rem;
   }
 
-  .arrivalStrip .arrival svg {
+  .arrivalStrip .arrival:not(:has(span > *)) > svg {
     margin-top: 0;
   }
 
-  .arrivalStrip .notice.arrival a {
+  .arrivalStrip .arrival:not(:has(span > *)) .arrivalWays {
     grid-column: auto;
   }
 }

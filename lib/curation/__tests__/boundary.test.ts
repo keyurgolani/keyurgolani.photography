@@ -84,6 +84,8 @@ describe('the public routes', () => {
             // #14 (v2.0.0 A2): the watcher warning and its item pointer, which only the Inbox page and its item view load.
             'app/curation/inbox/WatcherNotice.tsx',
             'app/curation/inbox/actions.ts',
+            // Round four: where the arrival strip takes the form's "Put it in … too".
+            'app/curation/inbox/arrivalSlot.ts',
             'app/curation/inbox/journey.ts',
             'app/curation/inbox/loading.tsx',
             'app/curation/inbox/page.tsx',

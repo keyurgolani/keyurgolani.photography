@@ -1,6 +1,7 @@
 'use client';
 
 import { startTransition, useActionState, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { ArchiveRestore, Check, Plus, Save } from 'lucide-react';
 import styles from '../curator.module.css';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
@@ -8,6 +9,7 @@ import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem
 import { keepPage, pressUnanswered } from '../keepPage';
 import PressButton from '../PressButton';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
+import { useArrivalSlot } from './arrivalSlot';
 import DraftNote from './DraftNote';
 import OlderWords from './OlderWords';
 import { carryDraft, dropOlderWords, forgetDraft, itemBasis, itemUrl, keepOlderWords, keepUnderDecorative, lastSeries, moveOn, olderWords, rememberDraft, rememberedDraft, rememberSeries, setAside, underDecorative } from './journey';
@@ -605,6 +607,8 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
     const [last, setLast] = useState<string | null>(null);
     useEffect(() => setLast(lastSeries()), []);
     const again = seriesTouched ? null : (series.find((option) => option.id === last && option.id !== seriesValue) ?? null);
+    const [took, setTook] = useState<string | null>(null);
+    const arrivalSlot = useArrivalSlot();
     const seriesRef = useRef<HTMLSelectElement>(null);
     // A photograph a series already holds moves: approving it into another takes it out of the one it's in.
     const from = movesFrom(detail, start, chosen?.id ?? null);
@@ -722,6 +726,24 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         setPlacement(null);
         setEditor(false);
     };
+    // In the strip that says where the last one went, while it shows: that's in view when the item opens, and this list isn't.
+    const againButton = again ? (
+        <button
+            type="button"
+            className={`${styles.button} ${styles.again}`}
+            onClick={(event) => {
+                pickSeries(again.id);
+                setTook(again.id);
+                // The button goes with the press, so focus goes to the list that now shows the series.
+                // A pointer's page stays where it is; a key's follows the focus, which can be a screen away from the strip.
+                seriesRef.current?.focus({ preventScroll: event.detail > 0 });
+            }}
+            {...submitOff(saving)}
+        >
+            <Plus size={16} aria-hidden="true" />
+            {movesFrom(detail, start, again.id) ? `Move it to ${again.label}` : `Put it in ${again.label} too`}
+        </button>
+    ) : null;
     const members = chosen?.members.filter((member) => member.photoId !== detail.photoId) ?? [];
     const options = ['start', 'end', ...members.map((member) => `after:${member.photoId}`)];
 
@@ -752,21 +774,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             <p className={styles.hint}>{caption}</p>
             {move ? <p className={styles.hint}>{move}</p> : null}
             {from ? <input type="hidden" name="moveFrom" value={from} /> : null}
-            {again ? (
-                <button
-                    type="button"
-                    className={`${styles.button} ${styles.again}`}
-                    onClick={() => {
-                        pickSeries(again.id);
-                        // The button goes with the press, so focus goes to the list that now shows the series.
-                        seriesRef.current?.focus({ preventScroll: true });
-                    }}
-                    {...submitOff(saving)}
-                >
-                    <Plus size={16} aria-hidden="true" />
-                    {movesFrom(detail, start, again.id) ? `Move it to ${again.label}` : `Put it in ${again.label} too`}
-                </button>
-            ) : null}
+            {arrivalSlot ? createPortal(againButton ?? (took !== null && took === seriesValue ? <p>It goes in {chosen?.label} when you approve it.</p> : null), arrivalSlot) : againButton}
             {evidence.length > 0 ? (
                 <ul className={styles.evidence}>
                     {evidence.map((line, index) => (
