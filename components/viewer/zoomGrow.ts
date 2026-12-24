@@ -28,6 +28,9 @@ export function matOf(image: Element): string {
     return worn === 'none' ? getComputedStyle(boxOf(image)).boxShadow || 'none' : worn;
 }
 
+/** A mat with every colour taken out, and its size kept. */
+const unseen = (mat: string) => mat.replace(/[a-z]+\([^)]*\)/g, 'transparent');
+
 /**
  * Zoom's change of size as a movement: the photograph is already laid out at its new size, and grows or shrinks into it
  * from `from`, where it was. Only the image moves, inside its box, so the zoomed region's scroll and every measure of
@@ -55,6 +58,10 @@ export function growFrom(stage: HTMLElement, { box: from, mat }: ZoomStart, box 
         // The image is scaled, and its mat with it, so it starts as thick as it was.
         start.boxShadow = mat.replace(/(-?[\d.]+)px/g, (_, length) => `${Number(length) / scale}px`);
         end.boxShadow = own;
+        // Fading in or out, a mat keeps its size and only its colour goes: Safari's engine paints no further out than the
+        // shadow the movement starts with, so one growing from nothing would show only once the photograph is in.
+        if (mat === 'none') start.boxShadow = unseen(own);
+        if (own === 'none') end.boxShadow = unseen(String(start.boxShadow));
     }
     const growing = image.animate([start, end], timing);
     const moves = [growing];
