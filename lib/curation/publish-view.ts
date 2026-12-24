@@ -299,9 +299,9 @@ export function summaryOf(change: CatalogChange, input: Pick<LedgerInput, 'activ
     const after = change.after as Record<string, Json> | Json[] | null;
     if (record.kind === 'site') {
         if (field === 'featuredSeriesIds') {
-            const was = Array.isArray(before) ? before : [];
+            // Every one, since Home starts on any of them.
             const now = Array.isArray(after) ? after : [];
-            return now.length > 0 && now[0] !== was[0] ? `Home features ${names.series(String(now[0]))} first` : 'Home features other series';
+            return now.length > 0 ? `Home features ${list(now.map((id) => names.series(String(id))))}` : 'Home features no series';
         }
         return 'The Work order changes';
     }

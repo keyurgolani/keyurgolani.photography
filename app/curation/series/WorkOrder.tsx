@@ -164,9 +164,9 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
 /**
  * The featured series (#150's 2b): a box for each published series, and
  * each one featured now, whatever its visibility, so it can be unticked.
- * Home opens on the first featured series a publish holds, so the order is
- * kept: those featured already stay first, then the new ones in the page's
- * order. Through `photos series featured`' path.
+ * Home starts on any of them, at random, and plays them in their order, so
+ * the order is kept: those featured already stay first, then the new ones in
+ * the page's order. Through `photos series featured`' path.
  */
 export function FeaturedForm({ work, activeRevisionId }: { work: WorkOrderView; activeRevisionId: string | null }) {
     const { state, answered, pending, submit, answerRef, away, refresh } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
@@ -198,7 +198,7 @@ export function FeaturedForm({ work, activeRevisionId }: { work: WorkOrderView; 
                         ))}
                     </fieldset>
                     <p className={styles.hint} id="featured-hint">
-                        Home opens on the first featured series a publish holds. Only a published series can be featured.
+                        Home starts on one of these at random each visit, then plays through them all. Only a published series can be featured.
                     </p>
                     <div className={styles.actions}>
                         <button type="submit" className={styles.button} {...offWhile(pending)}>

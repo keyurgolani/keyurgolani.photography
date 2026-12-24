@@ -172,7 +172,7 @@ export interface WorkOrderView {
     offWork: WorkSeries[];
     /** Every series the screen can show, in Work order and then by title, for the featured choice. */
     all: WorkSeries[];
-    /** The featured series' IDs, in their order: Home opens on the first one a publish holds. */
+    /** The featured series' IDs, in the order Home plays them, from whichever it starts on. */
     featured: string[];
 }
 
