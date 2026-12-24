@@ -46,6 +46,7 @@ const BRIGHT = [
   '--lts-rule-strong:#767676',
   '--lts-frame:#fff',
   '--lts-shadow:0 0 0 2px #111',
+  '--lts-frame-width:10px',
   '--lts-caption-bg:#fff',
   '--lts-caption-ink:#0b0b0b',
 ].join(';');
@@ -68,4 +69,7 @@ export const ABOUT_THEMES_CSS =
   // The body's ground under the page is each theme's own ground, which is its paper here.
   'html[data-theme=dark],html[data-theme=light],html[data-theme=bright],html[data-theme=black]{--gah-about-ground:var(--gah-ground)}' +
   `[data-theme=dark] [data-surface=about]{${DARK}}[data-theme=light] [data-surface=about]{${LIGHT}}[data-theme=bright] [data-surface=about]{${BRIGHT}}` +
-  `[data-theme=black] [data-surface=about]{${BLACK}}`;
+  `[data-theme=black] [data-surface=about]{${BLACK}}` +
+  // A phone takes the small mat, as Work's covers do (--gah-surround-sm, styles/themes.css).
+  '@media (max-width:39.99rem){[data-theme=light] [data-surface=about]{--lts-frame-width:6px}' +
+  '[data-theme=bright] [data-surface=about]{--lts-frame-width:5px;--lts-shadow:0 0 0 1px #111}}';
