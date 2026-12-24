@@ -112,7 +112,6 @@ const SENTINELS = [
     'sentinel-hidden',
     'sentinel-old-hidden',
     'old-fixture-a',
-    'SENTINEL caption',
     'SENTINEL credit',
     'SENTINEL make',
     'private/SENTINEL-source.jpg',
@@ -138,7 +137,7 @@ beforeAll(async () => {
             {
                 id: P[0],
                 title: 'Fixture title one',
-                caption: 'SENTINEL caption',
+                caption: 'Fixture caption one.',
                 credit: 'SENTINEL credit',
                 technical: { Make: 'SENTINEL make' },
                 location: 'Fixture location one',
@@ -551,14 +550,14 @@ describe('the page', () => {
         expect(names).toEqual(
             ORDER_A.map((photoId, index) => {
                 const text = describedText(photoId);
-                // A titled one leaves its description to the caption under it (rule 2).
-                const title = photoOf(photoId).title ?? null;
-                return photoEntryName({ title, alt: text === null || title !== null ? { kind: 'decorative' } : { kind: 'described', text }, position: index + 1, total: 6 });
+                // A titled one leaves its description to the words under it, unless those are the owner's note (rule 2).
+                const { title = null, caption = null } = photoOf(photoId);
+                return photoEntryName({ title, alt: text === null || (title !== null && caption === null) ? { kind: 'decorative' } : { kind: 'described', text }, position: index + 1, total: 6 });
             }),
         );
         expect(names[1]).toBe('Photograph 2 of 6');
         // P[0] is titled, so its name leads with the title (#5).
-        expect(names[0]).toBe('Fixture title one, photograph 1 of 6');
+        expect(names[0]).toBe(`Fixture title one, ${describedText(P[0])?.replace(/[\s.,;:]+$/, '')}, photograph 1 of 6`);
         expect(new Set(names).size).toBe(names.length);
         for (const entry of entries) for (const img of entry.querySelectorAll('img')) expect(img.getAttribute('alt')).toBe('');
     });
@@ -572,11 +571,11 @@ describe('the page', () => {
         }
     });
 
-    it('shows each entry\'s position, title, and description without hover', async () => {
+    it('shows each entry\'s position, title, and the owner\'s note, or else its description, without hover', async () => {
         const doc = await documentOf();
         const items = [...doc.querySelectorAll('main ol > li')];
         const first = items[0];
-        expect(first.querySelector('p')?.textContent).toBe(`1 Fixture title one${describedText(P[0])}`);
+        expect(first.querySelector('p')?.textContent).toBe('1 Fixture title oneFixture caption one.');
         // The decorative photo has only its number to show.
         expect(items[1].querySelector('p')?.textContent).toBe('2 ');
         expect(items[2].querySelector('p')?.textContent).toBe(`3 ${describedText(P[1])}`);

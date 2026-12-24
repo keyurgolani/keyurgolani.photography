@@ -59,7 +59,6 @@ const SENTINELS = [
     'sentinel-hidden',
     'sentinel-old-hidden',
     'old-harbor',
-    'SENTINEL caption',
     'SENTINEL credit',
     'private/SENTINEL-source.jpg',
     '#5e7173',
@@ -87,7 +86,7 @@ test.beforeAll(async () => {
         seed: 51,
         withAssets: true,
         photos: [
-            { ...photo(0), title: 'Fixture harbor title', location: 'Fixture quay', caption: 'SENTINEL caption', credit: 'SENTINEL credit', sourcePath: 'private/SENTINEL-source.jpg', capturedAt: CAPTURE_DAY },
+            { ...photo(0), title: 'Fixture harbor title', location: 'Fixture quay', caption: 'Fixture harbor note', credit: 'SENTINEL credit', sourcePath: 'private/SENTINEL-source.jpg', capturedAt: CAPTURE_DAY },
             photo(1),
             { ...photo(2), alt: { kind: 'decorative' } },
             photo(3),
@@ -371,8 +370,9 @@ test('the sequence keeps the authored order across its chapter, each entry a lin
     await expect(chapter.locator('ol')).toHaveAttribute('start', '3');
     await expect(chapter.locator('ol > li > a')).toHaveCount(3);
     await expect(entry(page, P[0]).locator('xpath=..').locator('p')).toContainText('Fixture harbor title');
-    // A titled photograph's name is its title and place: its description is in the caption right after it (rule 2).
-    await expect(entry(page, P[0])).toHaveAccessibleName('Fixture harbor title, photograph 2 of 5');
+    // The owner's note is what shows, so the link's name keeps the description (rule 2).
+    await expect(entry(page, P[0]).locator('xpath=..').locator('p')).toContainText('Fixture harbor note');
+    await expect(entry(page, P[0])).toHaveAccessibleName(/^Fixture harbor title, .+, photograph 2 of 5$/);
     const end = page.getByRole('main').getByRole('link', { name: 'All work', exact: true }).last();
     await expect(end).toHaveAttribute('href', '/work#series-harbor');
 });

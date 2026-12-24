@@ -106,7 +106,7 @@ const failureText = (from: number, to: number) => (typeof navigator !== 'undefin
  * One run of the sequence as an ordered list that starts at its first
  * position, so numbering runs across chapters. Each entry is one link to its
  * Viewer URL, named by photoEntryName(), with the thumbnail inside it, and
- * its number, title and description under it, visible without hover.
+ * its number, title and note or description under it, visible without hover.
  * `id="photo-<photoId>"` is what #5's Back and #9's Close return to.
  */
 function EntryList({ entries, total, slotRatio }: { entries: SeriesEntry[]; total: number; slotRatio: number }) {
@@ -118,8 +118,8 @@ function EntryList({ entries, total, slotRatio }: { entries: SeriesEntry[]; tota
                         id={`photo-${entry.photoId}`}
                         href={entry.href}
                         prefetch={false}
-                        // The caption right after the link says the description, so a titled entry's name leaves it out (rule 2).
-                        aria-label={photoEntryName({ title: entry.title, alt: altOf(entry.title === null ? entry.description : null), position: entry.position, total })}
+                        // Where the words right after the link are the description, a titled entry's name leaves it out (rule 2).
+                        aria-label={photoEntryName({ title: entry.title, alt: altOf(entry.title === null || entry.caption !== null ? entry.description : null), position: entry.position, total })}
                         className={styles.entry}
                         // The focus ring clears the thumbnail's surround (--ring-room, SeriesPage.module.css).
                         data-ring-room=""
@@ -131,7 +131,8 @@ function EntryList({ entries, total, slotRatio }: { entries: SeriesEntry[]; tota
                             {entry.position}
                         </span>{' '}
                         {entry.title !== null && <span className={styles.entryTitle}>{entry.title}</span>}
-                        {entry.description !== null && <span className={styles.description}>{entry.description}</span>}
+                        {/* The owner's note where there is one, else the description. */}
+                        {(entry.caption ?? entry.description) !== null && <span className={styles.description}>{entry.caption ?? entry.description}</span>}
                     </p>
                 </li>
             ))}
