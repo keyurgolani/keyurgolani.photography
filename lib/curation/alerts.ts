@@ -1,6 +1,7 @@
 import { currentProfileId } from '../identity/profile';
 import { readRegistry } from '../identity/registry';
 import { printable } from './commands';
+import { damagedTwins } from './damaged';
 import { needsJudgment, shortPhotoId, waitingReason, type CurationEvent } from './events';
 import { photoHolders, type ReferenceCache } from './holders';
 import { ageText } from './inbox-view';
@@ -124,11 +125,12 @@ export async function inboxAlerts(root: string, clock: () => number = Date.now):
     const registry = events.length > 0 ? await readRegistry(root).catch(() => null) : null;
     const profileId = currentProfileId();
     const placements = await placedItems(root, events);
+    const twins = damagedTwins(events, registry);
     let needsReview = 0;
     for (const event of events) {
         const ageSeconds = Math.max(0, Math.floor((now - Date.parse(event.observedAt)) / 1000));
         const base = { eventId: event.id, version: event.version, type: event.type, status: event.status, photoId: event.photoId, sourcePath: event.derivedFacts.sourcePath, since: event.observedAt, ageSeconds };
-        if (needsJudgment(event, waitingReason(event, registry, profileId), placements.placed.has(event.id))) needsReview++;
+        if (!twins.has(event.id) && needsJudgment(event, waitingReason(event, registry, profileId), placements.placed.has(event.id))) needsReview++;
         const series = placements.unplaced.get(event.id);
         if (series !== undefined) {
             stale.push({ ...base, series });

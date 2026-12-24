@@ -30,6 +30,7 @@ import { libraryCauseText } from './library';
 import { archiveMissing, bindAmbiguous, bindReplacement, bindSuggestions, confirmMissing, confirmReplacement, leaveInDraft, linkedNewItems, resolveItem } from './resolutions';
 import { decisionState, pendingMergeOf, type DecisionState } from './binds';
 import { inInboxOrder } from './capture-order';
+import { damagedTwins } from './damaged';
 import { EventUnusableError, listEvents, readEvent, type EventProblem } from './repository';
 import { MAX_DESCRIPTION_LENGTH, MAX_REASON_LENGTH, ownerText } from './text';
 
@@ -351,12 +352,15 @@ async function list(root: string, command: Extract<CurationCommand, { command: '
     const { events: stored, problems } = await listEvents(root);
     const registry = stored.length > 0 ? await readRegistry(root).catch(() => null) : null;
     // The order the Inbox lists them in.
-    const events = inInboxOrder(stored, registry);
+    const ordered = inInboxOrder(stored, registry);
+    // As the Inbox: a file that can't be read is its failure's item alone. --all still lists both.
+    const twins = damagedTwins(ordered, registry);
+    const events = command.filter === 'all' ? ordered : ordered.filter((event) => !twins.has(event.id));
     const profileId = currentProfileId();
     const waiting = new Map(events.map((event) => [event.id, waitingReason(event, registry, profileId)]));
     const { placed, unplaced, unknown } = await placedItems(root, events);
     const shown = events.filter((event) => matches(command.filter, event, placed.has(event.id), unplaced.has(event.id)));
-    const judgment = events.filter((event) => needsJudgment(event, waiting.get(event.id) ?? null, placed.has(event.id))).length;
+    const judgment = events.filter((event) => !twins.has(event.id) && needsJudgment(event, waiting.get(event.id) ?? null, placed.has(event.id))).length;
     const waitingCount = [...waiting.values()].filter((reason) => reason !== null).length;
     if (command.json) {
         const summary = shown.map((event) => ({ id: event.id, version: event.version, type: event.type, status: event.status, photoId: event.photoId, sourcePath: event.derivedFacts.sourcePath, observedAt: event.observedAt, waiting: waiting.get(event.id) ?? null, placed: placed.get(event.id) ?? null, unplaced: unplaced.get(event.id) ?? null }));

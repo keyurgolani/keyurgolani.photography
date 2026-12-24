@@ -22,6 +22,9 @@ export const BADGE_LABELS: Record<CurationEventType, string> = {
     'library-unavailable': 'Library unavailable',
 };
 
+/** Why a photograph whose file can't be decoded can't be placed. */
+export const DAMAGED_FILE = "This file can't be read, so it can't be placed. Put a good copy in its place in the library, and it can be.";
+
 /** The item's title in the list, by type. */
 /** #17: a replacement left in draft whose set the writer refused because the source moved on to a newer file. */
 export const SUPERSEDED_TITLE = 'Superseded by a newer file';

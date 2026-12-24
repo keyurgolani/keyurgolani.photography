@@ -10,7 +10,7 @@ import { printable, scrub } from './commands';
 import { couldntFinish } from './failure';
 import { photoHolderEntries } from './holders';
 import { EVENT_ID_RE, type CurationEvent, type CuratorDescription } from './events';
-import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DONE_ANSWER, MOVED_ANSWER, fileParts, matchAnswer, parsePlacementValue, RELEASED_ANSWER, RELEASED_NO_REASON, restoreAnswer, unseenByVisitors, type InboxActionKind, type InboxActionState } from './inbox-view';
+import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DAMAGED_FILE, DONE_ANSWER, MOVED_ANSWER, fileParts, matchAnswer, parsePlacementValue, RELEASED_ANSWER, RELEASED_NO_REASON, restoreAnswer, unseenByVisitors, type InboxActionKind, type InboxActionState } from './inbox-view';
 import { readDraftPlan } from './pins';
 import { readEvent } from './repository';
 import { archiveMissing, bindAmbiguous, bindReplacement, confirmMissing, confirmReplacement, leaveInDraft, linkedNewItems, resolveItem } from './resolutions';
@@ -269,6 +269,7 @@ const REFUSAL_WORDING: [RegExp, (match: RegExpMatchArray) => string][] = [
     [/ is (open|deferred|dismissed|approved|failed|resolved), so it can't be ([a-z]+)\./, (match) => `This item is ${match[1]}, so it can't be ${match[2]}. Refresh the inbox.`],
     // #17: a bulk approval of a photograph whose bytes are an archived one's, which only its own Restore brings back.
     [/bytes are the archived photograph /, () => 'It matches an archived photograph, so it can only be restored or dismissed. Open it to decide. Nothing was saved.'],
+    [/ can't be decoded, so there is nothing to place/, () => `${DAMAGED_FILE} Nothing was saved.`],
     // Bulk Leave unassigned on a ticked row that isn't a new photograph, as Select all can tick one.
     [/^Only a new photograph is approved into the draft/, () => "Only a new photograph is approved into the draft. Open this item to decide it on its own. Nothing was saved."],
     // #17's approve, while a bind that merges the photograph waits for the watcher.

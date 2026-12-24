@@ -10,6 +10,7 @@ import type { Registry } from '../identity/types';
 import { dataRootStatus } from '../storage/config';
 import { LockTimeoutError, withLock, type LockContext } from '../storage/lock';
 import { pendingMergeOf, pendingRestoreOf } from './binds';
+import { cannotBeRead } from './damaged';
 import { backAtItsPath, unplacedApproval, type CurationDecision, type CurationEvent, type CurationEventStatus, type CuratorDescription, type CuratorEdits, type Placement } from './events';
 import { mergeBlockers, photoHolders } from './holders';
 import { ownerCopyOf } from './owner-copy';
@@ -485,6 +486,9 @@ export function approveEvent(
         const original = photo.duplicateOf === null ? undefined : registry.photos[photo.duplicateOf];
         if (original !== undefined && original.sourceHealth === 'archived' && original.mergedInto === undefined) {
             return restoreArchived(step, input, root, photoId, original.photoId, photo.source.path);
+        }
+        if (!input.restoreOnly && cannotBeRead(registry, photoId, assetRevision)) {
+            fail('refused', `${photoId}'s file can't be decoded, so there is nothing to place. Put a good copy in its place in the library. Nothing was written.`);
         }
         if (input.restoreOnly) fail('stale', `${photoId}'s bytes are no archived photograph's now, so there is nothing to restore. Nothing was written.`);
 

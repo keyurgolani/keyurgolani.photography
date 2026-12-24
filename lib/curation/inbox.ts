@@ -10,11 +10,13 @@ import { decisionState, pendingAnswerAt, pendingArchiveOf, pendingBindOf, pendin
 import { candidateOf } from './candidates';
 import { inInboxOrder } from './capture-order';
 import { printable, scrub } from './commands';
+import { cannotBeRead, damagedTwins } from './damaged';
 import { backAtItsPath, closeCauseOf, EVENT_ID_RE, FAILURE_TEXT, needsJudgment, waitingReason, type CurationEvent } from './events';
 import { photoHolderEntries, type ReferenceCache } from './holders';
 import {
     bindWaitingText,
     CONFIRM_UNAVAILABLE,
+    DAMAGED_FILE,
     fileParts,
     humanDate,
     itemName,
@@ -308,7 +310,7 @@ function abilities(event: CurationEvent, registry: Registry | null): InboxDetail
     const merged = event.photoId !== null && registry?.photos[event.photoId]?.mergedInto !== undefined;
     const settles = missingSettles(event, registry);
     return {
-        approve: event.type === 'new' && (event.status === 'open' || event.status === 'deferred'),
+        approve: event.type === 'new' && (event.status === 'open' || event.status === 'deferred') && !cannotBeRead(registry, event.photoId, event.assetRevision),
         edit: open,
         defer: event.status === 'open' || event.status === 'failed',
         dismiss: open,
@@ -334,6 +336,7 @@ function abilities(event: CurationEvent, registry: Registry | null): InboxDetail
 function primaryUnavailable(event: CurationEvent, can: InboxDetail['can'], replacement: ReplacementDraft | null, bindWaiting: BindWaiting | null, archiveWaiting: boolean, registry: Registry | null, references: HolderRef[] | null): string | null {
     // #17: a new photograph a pending bind merges can't be approved, so the page says why before any click.
     if (event.type === 'new' && bindWaiting?.kind === 'merge') return bindWaitingText(bindWaiting, printable(event.derivedFacts.sourcePath));
+    if (event.type === 'new' && (event.status === 'open' || event.status === 'deferred') && cannotBeRead(registry, event.photoId, event.assetRevision)) return DAMAGED_FILE;
     if (!can.defer) return null;
     if (event.type === 'replacement') return replacementHint(replacement);
     if (event.type !== 'missing') return null;
@@ -652,7 +655,9 @@ async function readItems(root: string) {
     const { events: stored, problems } = await listEvents(root);
     const registry = stored.length > 0 ? await readRegistry(root).catch(() => null) : null;
     // Before the groups are split off, so each keeps it, and the next item and a group's placement follow the list.
-    const events = inInboxOrder(stored, registry);
+    // A file that can't be read is its failure's item alone.
+    const twins = damagedTwins(stored, registry);
+    const events = inInboxOrder(stored, registry).filter((event) => !twins.has(event.id));
     // #17: the missing items the open library item holds, as `photos status` counts them (lib/curation/alerts.ts).
     const library = events.find((event) => event.id === LIBRARY_EVENT_ID) ?? null;
     const held = new Set(heldMissingIds(events, library));
@@ -671,7 +676,7 @@ async function readItems(root: string) {
     };
     // The held count and the banner are the page's alone: the summary the poll reads carries neither.
     const banner: InboxLibrary | null = libraryOpen(library) ? { cause: libraryCauseText(library.derivedFacts.library), held: held.size, itemId: library.id } : null;
-    return { events, problems, registry, placements, items, counts, arrivals, held: held.size, banner };
+    return { events, twins, problems, registry, placements, items, counts, arrivals, held: held.size, banner };
 }
 
 export interface LoadInboxOptions {
@@ -696,11 +701,12 @@ export async function loadInbox(selectedId: string | null, options: LoadInboxOpt
     const root = status.root;
     const readAt = new Date((options.now ?? Date.now)()).toISOString();
     const scrubbed = (text: string) => scrub(text, [root, configuredLibraryRoot()]);
-    const { events, problems, registry, placements, items, counts, arrivals, held, banner } = await readItems(root);
+    const { events, twins, problems, registry, placements, items, counts, arrivals, held, banner } = await readItems(root);
     const active = (await readActivePointer(root))?.revisionId ?? null;
     const { series, problem } = await seriesOptions(root);
 
-    const wanted = selectedId !== null && EVENT_ID_RE.test(selectedId) ? selectedId : null;
+    // A link to an item its failure stands for opens the failure.
+    const wanted = selectedId !== null && EVENT_ID_RE.test(selectedId) ? (twins.get(selectedId) ?? selectedId) : null;
     const query = options.query ?? ANY_QUERY;
     const candidates = items.filter((item) => item.group === 'judgment' && matchesQuery(item, query));
     // A held item waits for the library, so it opens by itself only where a filter leaves nothing else to open.
