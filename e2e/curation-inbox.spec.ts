@@ -182,7 +182,7 @@ test.beforeEach(async ({ page }) => {
     await signIn(page, curator.origin, curator.passphrase);
 });
 
-test('the curator header leads, and an empty inbox says once that nothing requires judgment', async ({ page }) => {
+test('the curator header leads, and an empty inbox says once that nothing needs a decision', async ({ page }) => {
     // The login lands on /curation, which leads on to the inbox.
     await page.getByRole('link', { name: 'Open the inbox' }).click();
     await expect(page).toHaveURL(`${curatorOrigin()}/curation/inbox`);
@@ -194,15 +194,15 @@ test('the curator header leads, and an empty inbox says once that nothing requir
     await expect(page.getByRole('heading', { level: 1, name: 'Curation inbox' })).toBeVisible();
     // Said once: no count above it, and nothing beside it on a wide screen.
     await expect(summary(page)).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Nothing requires judgment' })).toBeVisible();
-    await expect(page.getByText(/Nothing (requires judgment|to review)/)).toHaveCount(1);
+    await expect(page.getByRole('heading', { name: 'Nothing needs a decision' })).toBeVisible();
+    await expect(page.getByText(/Nothing (needs a decision|to review)/)).toHaveCount(1);
 });
 
 test('lists what the watcher opened, and shows the selected photograph from the curator-only route', async ({ page }) => {
     await openInboxItems(data());
     await openInbox(page);
-    await expect(summary(page)).toHaveText('8 items require judgment');
-    const list = page.getByRole('list', { name: 'Requires judgment' });
+    await expect(summary(page)).toHaveText('8 items need a decision');
+    const list = page.getByRole('list', { name: 'Needs a decision' });
     await expect(list.getByRole('link')).toHaveCount(8);
     // Each row leads with its source file's name, so rows of new photographs tell apart.
     const approveName = path.posix.basename(FRESH_SOURCES[FRESH.approve]);
@@ -236,9 +236,7 @@ test('lists what the watcher opened, and shows the selected photograph from the 
     const response = await page.request.get(`${curatorOrigin()}${await preview.getAttribute('src')}`);
     expect(response.status()).toBe(200);
     expect(response.headers()['cache-control']).toContain('no-store');
-    // A new photograph has no published statement to keep; the missing published one below does.
-    await expect(page.getByText('Published statement remains unchanged.')).toHaveCount(0);
-    await expect(page.getByRole('combobox', { name: 'Suggested series' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Series', exact: true })).toBeVisible();
     // Three lines at least, for a sentence.
     const description = page.getByRole('textbox', { name: 'Draft description' });
     const empty = (await description.boundingBox())!.height;
@@ -249,7 +247,8 @@ test('lists what the watcher opened, and shows the selected photograph from the 
     expect(await description.evaluate((box) => box.scrollHeight - box.clientHeight)).toBeLessThanOrEqual(1);
     await description.fill('');
     // Each ID shows once, in full, and copies whole: the selected text is the value, on one line.
-    for (const [label, value] of [['Photo ID', FRESH.approve], ['Asset revision', data().revisionOf(FRESH.approve)]]) {
+    await page.getByText('More about this file').click();
+    for (const [label, value] of [['Photo ID', FRESH.approve], ['File version', data().revisionOf(FRESH.approve)]]) {
         const cell = page.locator('#item dt').filter({ hasText: new RegExp(`^${label}$`) }).locator('xpath=following-sibling::dd[1]');
         await expect(cell).toHaveCount(1);
         const copied = await cell.evaluate((dd) => {
@@ -429,8 +428,8 @@ test("reads times in the browser's zone with no hydration error, from server HTM
 test('approves a new photograph into the draft with the typed description, and publishes nothing', async ({ page }) => {
     const before = layers();
     await openInbox(page, eventOf(FRESH.approve));
-    await page.getByRole('combobox', { name: 'Suggested series' }).selectOption(INBOX_SERIES.draft.id);
-    await page.getByRole('combobox', { name: 'Proposed sequence position' }).selectOption('start');
+    await page.getByRole('combobox', { name: 'Series', exact: true }).selectOption(INBOX_SERIES.draft.id);
+    await page.getByRole('combobox', { name: 'Position in the series' }).selectOption('start');
     await page.getByRole('textbox', { name: 'Draft description' }).fill('A harbor wall at first light, typed in the e2e.');
     await pressWhileHeld(page, page.getByRole('button', { name: 'Approve into draft' }));
     // The next item that needs a decision opens, in list order, with its heading focused, and says what was done.
@@ -443,7 +442,7 @@ test('approves a new photograph into the draft with the typed description, and p
     // The approved item is one link away, where Reopen is.
     await page.getByRole('link', { name: 'Open arrival-approve.jpg again' }).click();
     await waitForHydration(page);
-    await expect(page.getByText('Suggestion approved')).toBeVisible();
+    await expect(page.locator('#item header').getByText('Approved', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Reopen' })).toBeVisible();
     expect(layers()).toEqual(before);
     expect((await readAuthoredRecord(data().root, 'photo', FRESH.approve))?.alt).toEqual({ kind: 'described', text: 'A harbor wall at first light, typed in the e2e.', reviewed: true });
@@ -485,7 +484,7 @@ test('clears a saved Decorative flag the curator unchecks, so the description ga
     await page.getByRole('button', { name: 'Save edits' }).click();
     await expect(answer(page, 'done')).toHaveText(/^Saved your edits/);
     expect((await readEvent(data().root, eventOf(FRESH.decorative)))?.edits?.description).toBeNull();
-    await page.getByRole('combobox', { name: 'Suggested series' }).selectOption(INBOX_SERIES.published.id);
+    await page.getByRole('combobox', { name: 'Series', exact: true }).selectOption(INBOX_SERIES.published.id);
     await page.getByRole('button', { name: 'Approve into draft' }).click();
     await expect(answer(page, 'done')).toContainText('no description yet');
     expect((await readAuthoredRecord(data().root, 'photo', FRESH.decorative))?.alt).toBeNull();
@@ -496,7 +495,7 @@ test('clears a saved Decorative flag the curator unchecks, so the description ga
 
 test('stores the series it shows after a refused answer', async ({ page }) => {
     await openInbox(page, eventOf(FRESH.refused));
-    const series = page.getByRole('combobox', { name: 'Suggested series' });
+    const series = page.getByRole('combobox', { name: 'Series', exact: true });
     await series.selectOption(INBOX_SERIES.draft.id);
     const description = page.getByRole('textbox', { name: 'Draft description' });
     await description.fill('<b>Harbor</b>');
@@ -547,7 +546,7 @@ test('approves "Leave unassigned" when no rules file suggests a series, from the
     await openInbox(page);
     if (isMobile) {
         // A phone shows the list alone, with no row marked current, since nothing is open; the curator opens the first.
-        const rows = page.getByRole('list', { name: 'Requires judgment' }).getByRole('link');
+        const rows = page.getByRole('list', { name: 'Needs a decision' }).getByRole('link');
         await expect(page.locator('#inbox-list a[aria-current]')).toHaveCount(0);
         await rows.first().click();
         await waitForHydration(page);
@@ -555,7 +554,7 @@ test('approves "Leave unassigned" when no rules file suggests a series, from the
         await expect(page).toHaveURL(`${curatorOrigin()}/curation/inbox`);
     }
     await expect(itemHeading(page, FRESH.unassigned)).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Suggested series' })).toHaveValue('unassigned');
+    await expect(page.getByRole('combobox', { name: 'Series', exact: true })).toHaveValue('unassigned');
     await page.getByRole('button', { name: 'Approve into draft' }).click();
     // It moves on from there too, and says what it did.
     await expect(page).toHaveURL(`${curatorOrigin()}/curation/inbox?item=${eventOf(FRESH.reopen)}#item`);
@@ -569,7 +568,7 @@ test('approves "Leave unassigned" when no rules file suggests a series, from the
 
 test('clears a decorative flag on a reopened item, so the description gate holds the photo back', async ({ page }) => {
     await openInbox(page, eventOf(FRESH.reopen));
-    await page.getByRole('combobox', { name: 'Suggested series' }).selectOption(INBOX_SERIES.published.id);
+    await page.getByRole('combobox', { name: 'Series', exact: true }).selectOption(INBOX_SERIES.published.id);
     await page.getByRole('checkbox', { name: /Decorative/ }).check();
     await page.getByRole('button', { name: 'Approve into draft' }).click();
     await expect(page).toHaveURL(/\?item=evt_[0-9a-f]{24}#item$/);
@@ -583,7 +582,7 @@ test('clears a decorative flag on a reopened item, so the description gate holds
     await expect(page).toHaveURL(`${curatorOrigin()}/curation/inbox?item=${eventOf(FRESH.reopen)}#item`);
     // The reopened form starts from the photo record and the series that holds it.
     await openInbox(page, eventOf(FRESH.reopen));
-    await expect(page.getByRole('combobox', { name: 'Suggested series' })).toHaveValue(INBOX_SERIES.published.id);
+    await expect(page.getByRole('combobox', { name: 'Series', exact: true })).toHaveValue(INBOX_SERIES.published.id);
     const box = page.getByRole('checkbox', { name: /Decorative/ });
     await expect(box).toBeChecked();
     await box.uncheck();
@@ -648,6 +647,8 @@ test('shows a phone one item at a time, and Back to inbox or the browser Back re
     await expect(page.locator('#item-heading')).toBeInViewport();
     // Back to inbox stays at the top while the form scrolls, so the way out is always one tap.
     const backLink = page.getByRole('link', { name: 'Back to inbox' });
+    // With every fact open, the item is long enough to scroll well past its top.
+    await page.getByText('More about this file').click();
     await page.evaluate(() => window.scrollTo(0, 1200));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(600);
     await expect(backLink).toBeInViewport({ ratio: 1 });
@@ -706,8 +707,8 @@ test('Decide later moves on to the next item too, and the last decision, from th
     const missing = events.find((event) => event.type === 'missing')!;
     const failed = events.find((event) => event.type === 'processing-failure')!;
     await openInbox(page, missing.id, { landed: true });
-    // The active revision holds it, so its published statement is kept, and the page says so.
-    await expect(page.getByText('Published statement remains unchanged.')).toBeVisible();
+    // The active revision holds it, and the page says so.
+    await expect(page.getByText('Still live')).toBeVisible();
     await pressWhileHeld(page, page.getByRole('button', { name: 'Decide later', exact: true }));
     await expect(page).toHaveURL(`${curatorOrigin()}/curation/inbox?item=${failed.id}#item`);
     await waitForHydration(page);
@@ -718,7 +719,7 @@ test('Decide later moves on to the next item too, and the last decision, from th
     // The last one, from /curation/inbox with no item: a wide screen shows it beside the list, a phone opens its row.
     await openInbox(page);
     if (isMobile) {
-        await page.getByRole('list', { name: 'Requires judgment' }).getByRole('link').first().click();
+        await page.getByRole('list', { name: 'Needs a decision' }).getByRole('link').first().click();
         await waitForHydration(page);
     }
     await expect(page.getByRole('heading', { level: 2, name: path.posix.basename(FAILED_SOURCE) })).toBeVisible();
@@ -726,11 +727,11 @@ test('Decide later moves on to the next item too, and the last decision, from th
     // Nothing else needs a decision, so the inbox opens on its empty state and says so.
     await expect(page).toHaveURL(`${curatorOrigin()}/curation/inbox`);
     await waitForHydration(page);
-    await expect(page.getByText('Nothing requires judgment right now.')).toBeFocused();
+    await expect(page.getByText('Nothing needs a decision right now.')).toBeFocused();
     await expect(answer(page, 'done')).toHaveText(`Left ${path.posix.basename(FAILED_SOURCE)} for later. Nothing in the draft changed.Open ${path.posix.basename(FAILED_SOURCE)} again`);
-    // Said once: the focused line says nothing requires judgment.
-    await expect(page.getByText('Nothing else requires judgment')).toHaveCount(0);
-    await expect(summary(page)).toHaveText(/^0 of \d+ items require judgment/);
+    // Said once: the focused line says nothing needs a decision.
+    await expect(page.getByText('Nothing else needs a decision')).toHaveCount(0);
+    await expect(summary(page)).toHaveText(/^0 of \d+ items need a decision/);
     await expect(page.getByRole('link', { name: `Open ${path.posix.basename(FAILED_SOURCE)} again` })).toBeVisible();
     for (const id of [missing.id, failed.id]) expect((await readEvent(data().root, id))?.status).toBe('deferred');
 });
@@ -745,7 +746,7 @@ test('confirms a replacement from the page into the draft only, and the boundary
     const file = path.posix.basename(REPLACED_SOURCE);
     const base = (await readActivePointer(root))?.revisionId ?? null;
     const pinned = async () => (await readAuthoredRecord(root, 'photo', REPLACED))?.assetRevision;
-    const confirm = page.getByRole('button', { name: 'Confirm new asset revision' });
+    const confirm = page.getByRole('button', { name: 'Use the new version' });
 
     // Never confirmed: Confirm is live, in the primary place, and the hint says what Decide later and Confirm each do.
     await openInbox(page, eventId);
@@ -812,18 +813,18 @@ test('says what a replacement\'s draft holds before and after Reopen and Decide 
     // Confirmed: in the draft only, and nothing on the item offers or recommends Decide later, or a series or description.
     expect(await pinned()).toBe(REPLACEMENT_REVISION);
     await openInbox(page, eventId);
-    await expect(page.locator('header').getByText('New version confirmed', { exact: true })).toBeVisible();
-    await expect(page.getByText('Suggestion approved')).toHaveCount(0);
-    await expect(page.getByText('The draft uses the new version. Visitors keep the current one until you publish.')).toBeVisible();
-    await expect(page.getByText(/^Live in the active revision/)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Confirm new asset revision' })).toHaveCount(0);
+    await expect(page.locator('header').getByText('New version chosen', { exact: true })).toBeVisible();
+    await expect(page.locator('#item').getByText('Approved', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('The draft uses the new version. What visitors see stays the same until you publish.')).toBeVisible();
+    await expect(page.getByText(/^Live on the site/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Use the new version' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Decide later', exact: true })).toHaveCount(0);
     await expect(page.getByText(/choose Decide later|series or description/)).toHaveCount(0);
     await expect(page.getByText('Reopen it to leave the new version out of the draft. Decide later then puts the earlier version back.')).toBeVisible();
 
     // Reopened: the draft still uses the new version, and the item says before the click that Decide later puts the earlier one back.
     await reopen('Reopened. The draft still uses the new version until you decide.');
-    await expect(hint).toHaveText('The draft uses the new version, confirmed earlier. Decide later puts the earlier version back in the draft. Nothing is published until you publish.');
+    await expect(hint).toHaveText('The draft uses the new version, as you chose earlier. Decide later puts the earlier version back in the draft. Nothing is published until you publish.');
     await decidedLater(`Left ${file} for later. The draft is back on the earlier version of this photograph, and the next publish uses that one.`);
     expect(await pinned()).toBe(earlier);
 
@@ -843,7 +844,7 @@ test('says what a replacement\'s draft holds before and after Reopen and Decide 
     await reopen('Reopened. The draft still uses the new version until you decide.');
     const third = `sha256-${'c'.repeat(64)}`;
     await edit(third);
-    const moved = "This photograph's draft moved to another version after the new one was confirmed, so Decide later can't tell which one to put back. Set its version with photos edit, or dismiss this item.";
+    const moved = "This photograph's draft moved to another version after you chose the new one, so Decide later can't tell which one to put back. Set its version with photos edit, or dismiss this item.";
     for (let attempt = 0; attempt < 2; attempt += 1) {
         await openInbox(page, eventId);
         await expect(hint).toHaveText(moved);
@@ -852,8 +853,8 @@ test('says what a replacement\'s draft holds before and after Reopen and Decide 
         await expect(later).toBeDisabled();
         await expect(later).toHaveAccessibleDescription(moved);
         // Confirm can still work, so it's live, and the hint about Decide later isn't its description.
-        await expect(page.getByRole('button', { name: 'Confirm new asset revision' })).toBeEnabled();
-        await expect(page.getByRole('button', { name: 'Confirm new asset revision' })).not.toHaveAccessibleDescription(moved);
+        await expect(page.getByRole('button', { name: 'Use the new version' })).toBeEnabled();
+        await expect(page.getByRole('button', { name: 'Use the new version' })).not.toHaveAccessibleDescription(moved);
         // Said once, and nothing to refresh.
         await expect(page.getByText(moved)).toHaveCount(1);
         await expect(page.getByRole('link', { name: 'Refresh and review again' })).toHaveCount(0);
@@ -880,7 +881,7 @@ test('binds a missing photograph to the file found at its last path, and the ite
     await expect(form.getByRole('radio', { name: 'Another file in the library' })).toBeChecked();
     const before = { event: await readEvent(root, missingId), decisions: pendingDecisions() };
     await bind.click();
-    const refused = "That isn't a path inside the library. Type it from the library's top folder, such as harbor/landscape.jpg. Nothing was written.";
+    const refused = "That isn't a path inside the library. Type it from the library's top folder, such as harbor/landscape.jpg. Nothing was saved.";
     await expect(form.getByText(refused)).toBeVisible();
     await expect(field).toHaveAttribute('aria-invalid', 'true');
     await expect(field).toBeFocused();

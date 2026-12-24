@@ -155,7 +155,7 @@ test.describe('with JavaScript, before the page hydrates', () => {
                 await page.locator('#item').getByRole('textbox', { name: 'Reason' }).fill('An export from another app; the JPEG is already in.');
                 await page.locator('#item').getByRole('button', { name: 'Dismiss', exact: true }).click();
             } else if (where.item === 'replacement') {
-                await page.locator('#item').getByRole('button', { name: 'Confirm new asset revision' }).click();
+                await page.locator('#item').getByRole('button', { name: 'Use the new version' }).click();
             } else if (where.item === 'bind') {
                 const bind = page.locator('#item form[aria-label="Bind"]');
                 await bind.getByRole('radio').first().check();

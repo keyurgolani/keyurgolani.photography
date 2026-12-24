@@ -10,7 +10,7 @@ beforeEach(freshPage);
 
 const show = (overrides: Partial<InboxDetail>) => {
     const selected = detail({
-        status: 'open', group: 'judgment', observedAt: '2026-02-01T00:00:00.000Z', lastObservedAt: '2026-02-01T00:00:00.000Z', identity: 'Source present', derivatives: 'None', facts: [], candidates: [], references: [],
+        status: 'open', group: 'judgment', observedAt: '2026-02-01T00:00:00.000Z', lastObservedAt: '2026-02-01T00:00:00.000Z', identity: 'In the library', derivatives: 'None', facts: [], candidates: [], references: [],
         failure: null, failureCode: null, waiting: null, placedBy: null, unplacedSeries: null, bindWaiting: null, reviewedAt: null, reviewedBy: null, resolvedBy: null, assetRevision: null, capturedDate: null, previewUrl: null, fromPath: null,
         retryWaiting: '2026-02-03T12:00:00.000Z',
         ...overrides,

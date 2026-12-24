@@ -60,8 +60,8 @@ test('a new photograph: Enter on Decorative, a sequence radio or a select sends 
     await expect(decorative).toBeChecked({ checked: was });
 
     // The sequence editor's radios, for the published series.
-    await review.getByRole('combobox', { name: 'Suggested series' }).selectOption(INBOX_SERIES.published.id);
-    await review.getByRole('combobox', { name: 'Proposed sequence position' }).selectOption('editor');
+    await review.getByRole('combobox', { name: 'Series', exact: true }).selectOption(INBOX_SERIES.published.id);
+    await review.getByRole('combobox', { name: 'Position in the series' }).selectOption('editor');
     const slots = review.getByRole('group', { name: /^Place it in / }).getByRole('radio');
     const start = slots.first();
     await start.check();
@@ -74,9 +74,9 @@ test('a new photograph: Enter on Decorative, a sequence radio or a select sends 
     await expect(slots.nth(1)).toBeFocused();
 
     // Last, since on some platforms Enter opens a select's menu, which Escape closes.
-    const series = review.getByRole('combobox', { name: 'Suggested series' });
+    const series = review.getByRole('combobox', { name: 'Series', exact: true });
     await series.focus();
-    await sends.nothingSent('Enter on Suggested series', async () => {
+    await sends.nothingSent('Enter on Series', async () => {
         await page.keyboard.press('Enter');
         await page.keyboard.press('Escape');
     });

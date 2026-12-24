@@ -26,6 +26,7 @@ import {
     settledMissingTitle,
     shortIdOf,
     SUPERSEDED_TITLE,
+    unseenByVisitors,
     type HolderRef,
     type InboxDetail,
     type InboxItem,
@@ -175,15 +176,18 @@ async function bindWaitingOf(root: string, event: CurationEvent, registry: Regis
     return null;
 }
 
+/** Where a photograph's file stands, as the registry has it. */
+const HEALTH: Record<Registry['photos'][string]['sourceHealth'], string> = { present: 'In the library', missing: 'Missing from the library', ambiguous: 'Matches more than one photograph', archived: 'Archived' };
+
 function identityText(event: CurationEvent, registry: Registry | null): string {
     // The photo ID itself shows once, at the top of the item, so this says only what the registry knows of it.
     if (event.photoId === null) return 'None yet. This file has no photo ID.';
     const photo = registry?.photos[event.photoId];
-    if (!photo) return 'The registry no longer holds its photo ID.';
-    const parts = [`Source ${photo.sourceHealth}`];
+    if (!photo) return 'The watcher no longer holds its photo ID.';
+    const parts = [HEALTH[photo.sourceHealth]];
     if (photo.mergedInto) parts.push(`merged into ${photo.mergedInto}`);
     if (photo.duplicateOf) parts.push(`a copy of ${photo.duplicateOf}`);
-    if (event.assetRevision !== null && photo.source.observedRevision !== event.assetRevision) parts.push(`its source now holds ${photo.source.observedRevision}`);
+    if (event.assetRevision !== null && photo.source.observedRevision !== event.assetRevision) parts.push(`its file is now version ${photo.source.observedRevision}`);
     return parts.join(', ');
 }
 
@@ -218,7 +222,7 @@ function derivativeText(event: CurationEvent, registry: Registry | null): { text
     if (event.photoId === null || event.assetRevision === null) return { text: 'None. Nothing was made from it.', ready: null };
     const revision = registry?.photos[event.photoId]?.revisions[event.assetRevision];
     const profiles = revision ? Object.entries(revision.profiles) : [];
-    if (profiles.length === 0) return { text: 'None built yet.', ready: null };
+    if (profiles.length === 0) return { text: 'None made yet.', ready: null };
     const ready = readyProfile(event, registry);
     const text = profiles.map(([id, entry]) => entryText(id, entry)).join(', ');
     return { text, ready };
@@ -232,7 +236,7 @@ function factsOf(event: CurationEvent): InboxDetail['facts'] {
     if (facts.width && facts.height) rows.push({ label: 'Size', value: `${facts.width} x ${facts.height}` });
     if (facts.sourceFormat) rows.push({ label: 'Format', value: facts.sourceFormat });
     if (facts.folder) rows.push({ label: 'Folder', value: printable(facts.folder) });
-    if (facts.duplicateOf) rows.push({ label: 'Same bytes as', value: facts.duplicateOf });
+    if (facts.duplicateOf) rows.push({ label: 'Same file as', value: facts.duplicateOf });
     // A6's library item (#14, A8): what the watcher found, in words that name no path.
     if (event.type === 'library-unavailable') {
         const cause = libraryCauseText(facts.library);
@@ -241,8 +245,12 @@ function factsOf(event: CurationEvent): InboxDetail['facts'] {
     return rows;
 }
 
+/** Evidence names a series by ID with its title after it, which would read as the title twice. */
+const TWICE = /\b(\S.*) \(\1\)/;
+
 /** A line that names series by ID, as a suggestion's evidence does, with their titles instead. */
-const titled = (text: string, series: readonly SeriesOption[]) => text.replace(/\bser_[a-z0-9][a-z0-9_-]*/g, (id) => seriesName(series, id));
+const titled = (text: string, series: readonly SeriesOption[]) =>
+    text.replace(/\bser_[a-z0-9][a-z0-9_-]*/g, (id) => seriesName(series, id)).replace(TWICE, '$1');
 
 /** What a decision did, by title and file name. The records it wrote, and any identity decision, are `curation show`'s, by ID. */
 function decisionDetail(decision: CurationEvent['decisions'][number], series: readonly SeriesOption[], registry: Registry | null): string {
@@ -322,7 +330,7 @@ function abilities(event: CurationEvent, registry: Registry | null): InboxDetail
  * Decide later does with the draft now; for a missing source, what settles it, or why Bind and Archive wait (#118). A
  * settled item (approved, dismissed, or #17's resolved or archived missing item) offers no Decide later, so it gets none.
  */
-function primaryUnavailable(event: CurationEvent, can: InboxDetail['can'], replacement: ReplacementDraft | null, bindWaiting: BindWaiting | null, archiveWaiting: boolean, registry: Registry | null): string | null {
+function primaryUnavailable(event: CurationEvent, can: InboxDetail['can'], replacement: ReplacementDraft | null, bindWaiting: BindWaiting | null, archiveWaiting: boolean, registry: Registry | null, references: HolderRef[] | null): string | null {
     // #17: a new photograph a pending bind merges can't be approved, so the page says why before any click.
     if (event.type === 'new' && bindWaiting?.kind === 'merge') return bindWaitingText(bindWaiting, printable(event.derivedFacts.sourcePath));
     if (!can.defer) return null;
@@ -330,7 +338,8 @@ function primaryUnavailable(event: CurationEvent, can: InboxDetail['can'], repla
     if (event.type !== 'missing') return null;
     if (bindWaiting?.kind === 'bind') return MISSING_HINT.bindWaiting;
     if (archiveWaiting) return MISSING_HINT.archiveWaiting;
-    return missingSettles(event, registry).back ? MISSING_HINT.back : MISSING_HINT.open;
+    if (missingSettles(event, registry).back) return MISSING_HINT.back;
+    return unseenByVisitors(references) ? MISSING_HINT.unseen : MISSING_HINT.open;
 }
 
 /**
@@ -529,7 +538,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         reviewedAt: event.reviewedAt,
         reviewedBy: event.reviewedBy === null ? null : printable(event.reviewedBy),
         can,
-        primaryUnavailable: primaryUnavailable(event, can, replacement, bindWaiting, archiveWaiting, registry),
+        primaryUnavailable: primaryUnavailable(event, can, replacement, bindWaiting, archiveWaiting, registry, references),
         confirmUnavailable,
         linkedFiles,
         suggestedFiles,
@@ -573,7 +582,7 @@ async function matchOf(root: string, event: CurationEvent, registry: Registry | 
                         path: printable(registry.photos[id].source.path),
                         series: series.filter((option) => option.members.some((member) => member.photoId === id)).map((option) => option.label),
                         thumbnailUrl: photoThumbnail(registry, id, records.get(id)?.assetRevision),
-                        unavailable: refusal === null ? null : pageWording(refusal).replace(/ Nothing was written\.$/, ''),
+                        unavailable: refusal === null ? null : pageWording(refusal).replace(/ Nothing was saved\.$/, ''),
                     };
                 }),
             ),
@@ -648,7 +657,7 @@ async function readItems(root: string) {
     // The same lookup `curation list` and `show` use, so the page and the CLI count alike.
     const placements = await placedItems(root, events);
     const items = events
-        .map((event) => itemOf(event, registry, waitingReason(event, registry, profileId), placements.placed.get(event.id) ?? null, placements.unplaced.get(event.id) ?? null, held.has(event.id)))
+        .map((event) => itemOf(event, registry, waitingReason(event, registry, profileId) && 'its new web copies are still being made', placements.placed.get(event.id) ?? null, placements.unplaced.get(event.id) ?? null, held.has(event.id)))
         .sort((a, b) => orderOf(a) - orderOf(b));
     const counts = {
         // A held item waits for the library, so it's left out of the judgment count, here and in the summary.
@@ -679,7 +688,7 @@ export interface LoadInboxOptions {
 export async function loadInbox(selectedId: string | null, options: LoadInboxOptions = {}): Promise<InboxView> {
     const status = dataRootStatus();
     if (status.state !== 'ready' || status.root === null) {
-        return { state: 'not-ready', message: `The data root is ${status.state}, so the inbox can't be read. Nothing was written.` };
+        return { state: 'not-ready', message: `The data folder is ${status.state}, so the inbox can't be read. Nothing was changed.` };
     }
     const root = status.root;
     const readAt = new Date((options.now ?? Date.now)()).toISOString();

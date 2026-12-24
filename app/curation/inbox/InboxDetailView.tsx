@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import styles from '../curator.module.css';
 import ArrivalStrip from './ArrivalStrip';
 import { WatcherPointer } from './WatcherNotice';
@@ -11,7 +11,6 @@ import { ANY_QUERY, inboxQueryString, listPage, type InboxQuery } from '@/lib/cu
 import {
     failureNotice,
     fileParts,
-    hasPublishedStatement,
     identityLine,
     itemName,
     placedText,
@@ -54,26 +53,36 @@ function Facts({ rows }: { rows: FactRow[] }) {
     );
 }
 
+/** The facts that show without opening the rest: which file it is, and what's wrong with it. */
+const FIRST_FACTS: readonly string[] = ['Source file', 'Capture date', 'Size', 'Cause', 'Failure'];
+
 /**
  * What the watcher saw, kept apart from anything the curator decides, with
- * the photo ID and the asset revision in full, once each. A processing
- * failure's reason is in the strip at the top of the item.
+ * the photo ID and the asset revision in full, once each, folded with the
+ * rest that's seldom needed. A processing failure's reason is in the strip at
+ * the top of the item.
  */
 function SourceFacts({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
+    // The library itself is no file and no photograph, so it has none of theirs.
+    const library = detail.type === 'library-unavailable';
     const rows: FactRow[] = [
-        { label: 'Source file', value: detail.sourcePath },
-        // Each ID in full, once, as one run of text.
-        { label: 'Photo ID', value: detail.photoId ?? 'No photo ID', mono: detail.photoId !== null },
-        { label: 'Asset revision', value: detail.assetRevision ?? 'None', mono: detail.assetRevision !== null },
-        ...(detail.fromPath ? [{ label: 'Moved from', value: detail.fromPath }] : []),
-        { label: 'Identity status', value: detail.identity },
-        { label: 'Derivatives', value: detail.derivatives },
+        ...(library
+            ? []
+            : [
+                  { label: 'Source file', value: detail.sourcePath },
+                  // Each ID in full, once, as one run of text.
+                  { label: 'Photo ID', value: detail.photoId ?? 'No photo ID', mono: detail.photoId !== null },
+                  { label: 'File version', value: detail.assetRevision ?? 'None', mono: detail.assetRevision !== null },
+                  ...(detail.fromPath ? [{ label: 'Moved from', value: detail.fromPath }] : []),
+                  { label: 'File status', value: detail.identity },
+                  { label: 'Web copies', value: detail.derivatives },
+              ]),
         ...detail.facts,
         // A processing failure's reason is in the strip at the top while it's open, and here once it's settled.
         ...(detail.failure && failureNotice(detail) === null ? [{ label: 'Failure', value: detail.failure }] : []),
-        ...(detail.candidates.length > 0 ? [{ label: 'Candidates', value: detail.candidates.join(', ') }] : []),
-        { label: 'Referenced by', value: referencedByText(detail.references, view.series) },
-        { label: 'Active revision', value: view.activeRevisionId ?? 'None yet', mono: view.activeRevisionId !== null },
+        ...(detail.candidates.length > 0 ? [{ label: 'May be', value: detail.candidates.join(', ') }] : []),
+        ...(library ? [] : [{ label: 'Used in', value: referencedByText(detail.references, view.series) }]),
+        { label: 'Live revision', value: view.activeRevisionId ?? 'None yet', mono: view.activeRevisionId !== null },
         {
             label: 'Observed',
             value:
@@ -103,7 +112,14 @@ function SourceFacts({ view, detail }: { view: ReadyView; detail: InboxDetail })
             <h3 className={styles.boxTitle} id="source-facts">
                 Source facts
             </h3>
-            <Facts rows={rows} />
+            {/* The library's own few facts have nothing to fold. */}
+            <Facts rows={library ? rows : rows.filter((row) => FIRST_FACTS.includes(row.label))} />
+            {library ? null : (
+                <details className={styles.more}>
+                    <summary>More about this file</summary>
+                    <Facts rows={rows.filter((row) => !FIRST_FACTS.includes(row.label))} />
+                </details>
+            )}
         </section>
     );
 }
@@ -113,31 +129,27 @@ function TypeBox({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
         return (
             <section className={styles.box} aria-labelledby="type-box">
                 <h3 className={styles.boxTitle} id="type-box">
-                    Identity-preserving replacement
+                    Same photograph, new file
                 </h3>
                 <Facts
                     rows={[
-                        { label: 'Series membership', value: seriesMembershipText(detail.photoId, detail.references, view.series) },
-                        { label: 'Authored fields', value: `Title, description, and story stay attached to ${detail.shortId}` },
-                        { label: 'Switch policy', value: 'Use the new bytes only after all derivatives succeed' },
+                        { label: 'Series', value: seriesMembershipText(detail.photoId, detail.references, view.series) },
+                        { label: 'Your words', value: 'Its title, description and story stay with it' },
+                        { label: 'New version', value: 'Ready to use once all its web copies are made' },
                     ]}
                 />
             </section>
         );
     }
-    // Settled, as when #17's watcher saw the source back or an archive took it: nothing is left to recover.
-    if (detail.type === 'missing' && detail.group !== 'settled') {
+    // Settled, as when #17's watcher saw the source back or an archive took it: nothing is left to recover. And only where
+    // the live site is known to show the photograph.
+    if (detail.type === 'missing' && detail.group !== 'settled' && detail.references?.some((ref) => ref.kind === 'revision')) {
         return (
             <section className={styles.box} aria-labelledby="type-box">
                 <h3 className={styles.boxTitle} id="type-box">
-                    Published output protected
+                    Still on the site
                 </h3>
-                <p>The source binding is unresolved. The current catalog and its derivatives keep serving while you choose how to recover it.</p>
-                <ul className={styles.history}>
-                    <li>Locate or restore source file</li>
-                    <li>Bind an intentional replacement</li>
-                    <li>Archive after removing series references</li>
-                </ul>
+                <p>Visitors keep seeing this photograph, from its web copies, while you choose what to do about its file.</p>
             </section>
         );
     }
@@ -209,6 +221,8 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
         );
     }
     const labelOf = (seriesId: string) => seriesName(view.series, seriesId);
+    // No photograph to show, so its item is the form alone.
+    const library = detail.type === 'library-unavailable';
     const file = { ...fileParts(detail.sourcePath), name: itemName(detail) };
     const status = statusLabel(detail);
     const failure = failureNotice(detail);
@@ -227,27 +241,30 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
             <WatcherPointer watcher={view.watcher} />
             {/* What the last approval or Decide later did, above the photograph and the form, when it opened this item. */}
             <ArrivalStrip key={detail.id} itemId={detail.id} />
-            <div className={styles.photo}>
-                {/* Sticky on a wide screen, so the photograph stays in view while the curator describes it. */}
-                <div className={styles.photoFrame}>
-                    <EventBadge type={detail.type} settled={detail.group === 'settled'} />
-                    {detail.previewUrl ? (
-                        // A private, uncached preview of one derivative, so next/image's optimizer and its cache stay out of it.
-                        <img src={detail.previewUrl} alt={`Candidate photograph ${file.name}`} width={800} decoding="async" />
-                    ) : (
-                        <p className={styles.noPreview}>{detail.match ? 'No preview: the watcher makes one once it knows whose file this is.' : detail.photoId === null ? 'No photograph: nothing was made from this file.' : 'No preview yet: no derivative set is ready.'}</p>
-                    )}
+            {library ? null : (
+                <div className={styles.photo}>
+                    {/* Sticky on a wide screen, so the photograph stays in view while the curator describes it. */}
+                    <div className={styles.photoFrame}>
+                        <EventBadge type={detail.type} settled={detail.group === 'settled'} />
+                        {detail.previewUrl ? (
+                            // A private, uncached preview of one derivative, so next/image's optimizer and its cache stay out of it.
+                            <img src={detail.previewUrl} alt={`Candidate photograph ${file.name}`} width={800} decoding="async" />
+                        ) : (
+                            <p className={styles.noPreview}>{detail.match ? 'No preview: the watcher makes one once it knows whose file this is.' : detail.photoId === null ? 'No photograph: nothing was made from this file.' : 'No preview yet: its web copies aren\'t ready.'}</p>
+                        )}
+                    </div>
                 </div>
-            </div>
+            )}
             {/* On a wide screen this scrolls on its own beside the photograph (#145), so it's a named region a keyboard can reach. */}
             <div className={styles.fields} id="item-details" role="region" aria-label="Item details" tabIndex={0}>
                 <header className={styles.fieldsHeader}>
                     <div>
+                        {library ? <EventBadge type={detail.type} settled={detail.group === 'settled'} /> : null}
                         {/* tabIndex -1: LandOnItem focuses it when a row or the next item opens, and it stays out of the tab order. */}
                         <h2 id="item-heading" tabIndex={-1}>
                             {file.name}
                         </h2>
-                        <p className={styles.identityLine}>{detail.type === 'library-unavailable' ? 'The whole library, as the watcher reads it' : identityLine(detail.sourcePath, detail.capturedDate)}</p>
+                        <p className={styles.identityLine}>{library ? 'The whole library, as the watcher reads it' : identityLine(detail.sourcePath, detail.capturedDate)}</p>
                     </div>
                     {status.text === null ? null : (
                         <span className={styles.status} data-tone={status.tone ?? undefined}>
@@ -267,8 +284,8 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                 <Facts
                     rows={[
                         // Nothing for a new photograph that waits for its decision: that's every arrival, and its status says it's a draft.
-                        ...(response === SYSTEM_RESPONSE.new ? [] : [{ label: 'System response', value: response }]),
-                        ...(detail.waiting ? [{ label: 'Waiting', value: `${sentence(detail.waiting)}. Act on it once the set is ready.` }] : []),
+                        ...(response === SYSTEM_RESPONSE.new ? [] : [{ label: 'What happened', value: response }]),
+                        ...(detail.waiting ? [{ label: 'Waiting', value: `${sentence(detail.waiting)}. Act on it once they're ready.` }] : []),
                         // #17: a new photograph's pending merge says so under its unavailable approve instead.
                         ...(detail.bindWaiting?.kind === 'bind' ? [{ label: 'Bind waiting', value: bindWaitingText(detail.bindWaiting) }] : []),
                         // A processing failure says it in its strip above.
@@ -288,18 +305,6 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                     activeRevisionId={view.activeRevisionId}
                     series={view.series}
                     seriesProblem={view.seriesProblem}
-                    // Only where the photograph has a published statement to keep: the active revision holds it.
-                    note={
-                        hasPublishedStatement(detail) ? (
-                            <div className={styles.lock}>
-                                <Check size={17} aria-hidden="true" />
-                                <p>
-                                    <strong>Published statement remains unchanged.</strong>
-                                    Automatic analysis can draft a revision, but it cannot edit the public series or its order.
-                                </p>
-                            </div>
-                        ) : null
-                    }
                 />
                 <SourceFacts view={view} detail={detail} />
                 {detail.decisions.length > 0 ? (

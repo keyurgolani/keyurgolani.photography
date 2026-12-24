@@ -128,12 +128,12 @@ describe('the last series, offered in the strip that says where the last one wen
         expect(screen.getAllByRole('button', { name: 'Put it in Monsoon too' })).toEqual([offer]);
         expect(strip().getByRole('link', { name: 'Open IMG_1.jpg again' })).toBeInTheDocument();
         await press('Put it in Monsoon too');
-        expect(screen.getByLabelText('Suggested series')).toHaveValue('ser_monsoon');
-        expect(screen.getByLabelText('Suggested series')).toHaveFocus();
+        expect(screen.getByLabelText('Series')).toHaveValue('ser_monsoon');
+        expect(screen.getByLabelText('Series')).toHaveFocus();
         expect(strip().getByText('It goes in Monsoon when you approve it.')).toBeInTheDocument();
         expect(sent).toHaveLength(0);
         // Another choice, and the strip says nothing untrue.
-        fireEvent.change(screen.getByLabelText('Suggested series'), { target: { value: '' } });
+        fireEvent.change(screen.getByLabelText('Series'), { target: { value: '' } });
         expect(screen.queryByText('It goes in Monsoon when you approve it.')).toBeNull();
     });
 

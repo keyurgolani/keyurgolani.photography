@@ -33,7 +33,7 @@ export const detail = (overrides: Partial<InboxDetail> = {}) =>
 /** The item's forms, as the page shows them. `Actions` is ItemActions, imported once the test has mocked its actions. */
 export const itemOf = (Actions: typeof ItemActions) => (overrides: Partial<InboxDetail> = {}) => {
     const shown = detail(overrides);
-    return createElement(Actions, { key: shown.id, detail: shown, order: [EVT], open: [], activeRevisionId: null, series: SERIES, seriesProblem: null, note: null });
+    return createElement(Actions, { key: shown.id, detail: shown, order: [EVT], open: [], activeRevisionId: null, series: SERIES, seriesProblem: null });
 };
 export const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole('button', { name })));
 

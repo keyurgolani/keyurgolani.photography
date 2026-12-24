@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { startTransition, useActionState, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type FormEvent, type MouseEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ArchiveRestore, Check, Plus, Save } from 'lucide-react';
 import styles from '../curator.module.css';
@@ -18,6 +18,7 @@ import { KEPT_FIELD, keptFieldKey, useKeptText } from './useKeptText';
 import Thumbnail from '../series/Thumbnail';
 import {
     ARCHIVE_TAKEDOWN,
+    ARCHIVE_UNSEEN,
     archiveQuestion,
     arrivalMessage,
     decideLaterRefuses,
@@ -48,6 +49,7 @@ import {
     seriesName,
     suggestedFileLabel,
     suggestionEvidence,
+    unseenByVisitors,
     type InboxActionKind,
     type InboxActionState,
     type InboxDetail,
@@ -88,8 +90,6 @@ interface ItemActionsProps {
     activeRevisionId: string | null;
     series: SeriesOption[];
     seriesProblem: string | null;
-    /** The "Published statement remains unchanged" note, between the suggestion and the actions, where the photograph has one. */
-    note: ReactNode;
 }
 
 /** The fields every item form sends: the item, and the versions the page showed, which the action checks under the lock. */
@@ -166,7 +166,7 @@ function summaryEntries(state: Answered, detail: InboxDetail): SummaryEntry[] {
 const KEPT_EDITS = ' Your edits are still in the form, so copy anything you want to keep before you refresh.';
 
 /** #14 (A8): what the stale alert says when the poll, not an action, sees the item move. */
-export const POLLED_STALE = 'This item changed since the page loaded, in another tab or from the command line, so an action on it now would write nothing.';
+export const POLLED_STALE = 'This item changed since the page loaded, in another tab or from the command line, so an action on it now would save nothing.';
 
 /** The same, when a press here got no answer: what the poll saw may be that press, saved after all. */
 const POLLED_OWN = 'This item changed since the page loaded. Your earlier press, the one that got no answer, may have been saved.';
@@ -264,7 +264,7 @@ const WORKING: Record<InboxActionKind, string> = {
     dismiss: 'Dismissing…',
     retry: 'Asking…',
     reopen: 'Reopening…',
-    confirm: 'Confirming…',
+    confirm: 'Switching…',
     bind: 'Binding…',
     archive: 'Archiving…',
     restore: 'Restoring…',
@@ -529,14 +529,15 @@ function ArchiveForm({ detail, activeRevisionId, series, state, pending, out, re
         archiveRef.current?.focus();
     };
     const now = nowInText(detail.references, series);
-    const question = archiveQuestion(fileParts(detail.sourcePath).name);
+    const unseen = unseenByVisitors(detail.references);
+    const question = archiveQuestion(fileParts(detail.sourcePath).name, unseen);
     return (
         <details className={styles.more} ref={more}>
-            <summary>Archive and take it down</summary>
+            <summary>{unseen ? 'Archive it' : 'Archive and take it down'}</summary>
             <form method="post" onSubmit={submit} aria-label="Archive" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 <p className={styles.hint} id="archive-takedown">
-                    {ARCHIVE_TAKEDOWN}
+                    {unseen ? ARCHIVE_UNSEEN : ARCHIVE_TAKEDOWN}
                 </p>
                 {now ? <p className={styles.hint}>{now}</p> : null}
                 <label className={styles.label}>
@@ -856,7 +857,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
     return (
         <section className={styles.box} aria-labelledby="suggestion-heading">
             <h3 className={styles.boxTitle} id="suggestion-heading">
-                Reviewable suggestion
+                Place it
             </h3>
             {/* The shown series is always sent, so what the page shows is what an approval stores; Save edits counts it only once it's changed. */}
             {seriesValue !== '' ? <input type="hidden" name="series" value={seriesValue} /> : null}
@@ -865,7 +866,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             {placement !== null && chosen ? <input type="hidden" name="placement" value={placement} /> : null}
 
             <label className={styles.label}>
-                Suggested series
+                Series
                 <select ref={seriesRef} className={styles.control} value={seriesValue} onChange={(event) => pickSeries(event.target.value)} onKeyDown={keepEnterOffChoices}>
                     {seriesValue === '' ? <option value="">Choose a series</option> : null}
                     {series.map((option) => (
@@ -877,7 +878,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                     <option value="unassigned">Leave unassigned</option>
                 </select>
             </label>
-            <p className={styles.hint}>{caption}</p>
+            {caption ? <p className={styles.hint}>{caption}</p> : null}
             {move ? <p className={styles.hint}>{move}</p> : null}
             {from ? <input type="hidden" name="moveFrom" value={from} /> : null}
             {arrivalSlot ? createPortal(againButton ?? (took !== null && took === seriesValue ? <p>It goes in {chosen?.label} when you approve it.</p> : null), arrivalSlot) : againButton}
@@ -888,7 +889,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                     ))}
                 </ul>
             ) : null}
-            {unknownSuggestion ? <p className={styles.hint}>The suggested series {unknownSuggestion} isn&apos;t in the working layer any more.</p> : null}
+            {unknownSuggestion ? <p className={styles.hint}>The suggested series {unknownSuggestion} isn&apos;t in the draft any more.</p> : null}
             {seriesProblem ? <p className={styles.hint}>{seriesProblem}</p> : null}
 
             {offered('title')}
@@ -964,7 +965,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             <input type="hidden" name="decorative" value={decorative ? 'on' : 'off'} />
 
             <label className={styles.label}>
-                Proposed sequence position
+                Position in the series
                 <select
                     className={styles.control}
                     value={editor ? 'editor' : placementShown}
@@ -993,7 +994,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             </label>
             {chosen && suggestedPlacement && suggested?.value === chosen.id ? (
                 <p className={styles.hint}>
-                    Suggested {placementLabel(suggestedPlacement.value, chosen.members).replace(/^A/, 'a')}, {suggestedPlacement.confidence} confidence, by {suggestedPlacement.producedBy}.
+                    Suggested {placementLabel(suggestedPlacement.value, chosen.members).replace(/^A/, 'a')}, {suggestedPlacement.confidence} confidence.
                 </p>
             ) : null}
             {chosen && editor ? (
@@ -1038,7 +1039,7 @@ const SAVES_NO_FIELDS: readonly unknown[] = ['defer', 'dismiss', 'reopen', 'retr
 const MOVES_ON: readonly InboxActionKind[] = ['edit', 'approve', 'defer'];
 
 /** 14-1's actions on the selected item, each a form the page's server actions take. */
-export default function ItemActions({ detail, order, open, activeRevisionId, series, seriesProblem, note }: ItemActionsProps) {
+export default function ItemActions({ detail, order, open, activeRevisionId, series, seriesProblem }: ItemActionsProps) {
     const [answered, dispatch, pending] = useActionState(dispatchByIntent, IDLE);
     const [pressed, setPressed] = useState<InboxActionKind | null>(null);
     const out = pending ? pressed : null;
@@ -1173,7 +1174,6 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 {/* The form version the page showed, so a form left open across a refresh never reads as another item's. */}
                 {fields ? <SuggestionFields key={detail.version} detail={detail} series={series} seriesProblem={seriesProblem} answer={state} saving={pending} /> : null}
-                {note}
                 {anyButton ? (
                     <div className={`${styles.actions} ${styles.reviewActions}`}>
                         {/* An action the inbox can't take yet stays visible with its reason, before the live ones and quieter than them. */}

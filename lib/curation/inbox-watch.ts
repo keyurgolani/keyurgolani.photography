@@ -370,7 +370,7 @@ export function inboxNews(page: InboxPageFacts, answer: InboxWatchAnswer, announ
             if (!announced.has('rebased')) news.keys.push('rebased');
         }
     } else if (more > 0 && !announced.has(`arrived:${more}`)) {
-        const count = more === 1 ? '1 new item needs judgment.' : `${more} new items need judgment.`;
+        const count = more === 1 ? '1 new item needs a decision.' : `${more} new items need a decision.`;
         // After a refusal the page stays stale until it refreshes, so the count follows the sentence that says so.
         news.arrival = announced.has('rebased') ? `${REBASED_LINE} ${count}` : count;
         news.keys.push(`arrived:${more}`);

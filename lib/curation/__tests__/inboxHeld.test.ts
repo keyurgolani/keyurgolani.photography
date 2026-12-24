@@ -104,8 +104,8 @@ describe('held items on the Inbox (#17)', { timeout: 60_000 }, () => {
         // The two new photographs, the missing item from before the outage, and the library item itself.
         expect(view.needsJudgment).toBe(4);
         expect(view.held).toBe(20);
-        expect(summaryText({ needsJudgment: 5, held: 3, waiting: 0 })).toBe('5 items require judgment, 3 held');
-        expect(summaryText(view)).toMatch(/^4 of \d+ items require judgment, 20 held/);
+        expect(summaryText({ needsJudgment: 5, held: 3, waiting: 0 })).toBe('5 items need a decision, 3 held');
+        expect(summaryText(view)).toMatch(/^4 of \d+ items need a decision, 20 held/);
     });
 
     it('lists the held items under the Status filter\'s Held, which the URL takes as ?status=held', async () => {

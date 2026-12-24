@@ -312,7 +312,7 @@ describe('the bulk actions', () => {
         }
         expect(await editEvent({ root: f.root, eventId: a, expectedVersion: 1, expectedBase: null, actor: 'curator:web', choices: { seriesId: other } })).toMatchObject({ ok: true });
         const saved = await runInboxBulk('series', bulkForm(null, [`${a}:2`], { series: DRAFT }));
-        expect(saved).toMatchObject({ status: 'refused', results: [{ message: 'This item has another series saved on it. Open it to approve it into that series, or change it there. Nothing was written.' }] });
+        expect(saved).toMatchObject({ status: 'refused', results: [{ message: 'This item has another series saved on it. Open it to approve it into that series, or change it there. Nothing was saved.' }] });
         // b is placed in the other series, then reopened, so it's in that one while its item asks again.
         expect(await runInboxBulk('series', bulkForm(null, [`${b}:1`], { series: other }))).toMatchObject({ status: 'done' });
         expect(await reopenEvent({ root: f.root, eventId: b, expectedVersion: 2, expectedBase: null, actor: 'curator:web' })).toMatchObject({ ok: true });

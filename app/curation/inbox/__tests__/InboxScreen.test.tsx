@@ -78,7 +78,7 @@ function detail(overrides: Partial<InboxDetail> = {}): InboxDetail {
         lastObservedAt: '2026-02-01T00:00:00.000Z',
         capturedDate: null,
         fromPath: null,
-        identity: 'Source present',
+        identity: 'In the library',
         derivatives: 'p_1 ready',
         previewUrl: null,
         facts: [],
@@ -215,6 +215,11 @@ describe('the filters, paging and age labels', () => {
         expect(screen.getByRole('link', { name: /The photo library/ })).toBeInTheDocument();
         expect(screen.getByRole('heading', { level: 2, name: 'The photo library' })).toBeInTheDocument();
         expect(screen.getByText('The library root is missing')).toBeInTheDocument();
+        // It's no file and no photograph, so it has no picture's place, no file's rows and no word on what visitors see.
+        expect(screen.queryByText(/nothing was made from this file/)).toBeNull();
+        for (const row of ['Source file', 'Photo ID', 'Web copies', 'Used in']) expect(screen.queryByText(row)).toBeNull();
+        expect(screen.queryByText('Draft only')).toBeNull();
+        expect(within(screen.getByRole('region', { name: 'Item details' })).getAllByText('Library unavailable')[0]).toHaveAttribute('data-tone', 'alert');
     });
 });
 
@@ -276,7 +281,7 @@ describe('the bulk actions', () => {
             { id: 'ser_kutch', label: 'Kutch', visibility: 'draft' as const, members: [] },
         ];
         window.sessionStorage.setItem('curation-inbox:last-series', JSON.stringify('ser_kutch'));
-        sent.bulk = { status: 'invalid', kind: 'series', message: 'Choose a series first. Nothing was written.', field: 'series', results: [], serial: 1 };
+        sent.bulk = { status: 'invalid', kind: 'series', message: 'Choose a series first. Nothing was saved.', field: 'series', results: [], serial: 1 };
         render(<InboxList view={view({ items: three(), series })} query={ANY} />);
         fireEvent.click(screen.getByRole('checkbox', { name: 'Select photo-1.jpg' }));
         const ask = screen.getByRole('button', { name: 'Put in series' });
@@ -324,7 +329,7 @@ describe('the bulk actions', () => {
             message: 'Left 1 of 2 items for later.',
             results: [
                 { eventId: EVT(1), status: 'done', message: 'Left for later.' },
-                { eventId: EVT(2), status: 'stale', message: 'This item changed since the page loaded, so nothing was written. Refresh and review it again.' },
+                { eventId: EVT(2), status: 'stale', message: 'This item changed since the page loaded, so nothing was saved. Refresh and review it again.' },
             ],
             serial: 1,
         };
@@ -345,10 +350,10 @@ describe('the bulk actions', () => {
     });
 
     it('link the checkboxes from the summary when nothing was selected', async () => {
-        sent.bulk = { status: 'invalid', kind: 'defer', message: 'Select at least one item first. Nothing was written.', field: 'items', results: [], serial: 1 };
+        sent.bulk = { status: 'invalid', kind: 'defer', message: 'Select at least one item first. Nothing was saved.', field: 'items', results: [], serial: 1 };
         render(<InboxList view={view({ items: three() })} query={ANY} />);
         await press(screen.getByRole('button', { name: 'Decide later on selected' }));
-        const summary = screen.getByRole('region', { name: 'Select at least one item first. Nothing was written.' });
+        const summary = screen.getByRole('region', { name: 'Select at least one item first. Nothing was saved.' });
         const link = within(summary).getByRole('link', { name: 'The items to select' });
         await press(link);
         const box = screen.getByRole('checkbox', { name: 'Select photo-1.jpg' });
@@ -600,7 +605,7 @@ describe("an item's answers", () => {
     });
 
     it('show a refused submit as one error summary that links the item', async () => {
-        sent.answer = { status: 'refused', action: 'approve', eventId: EVT(1), message: "This photograph is already in a series, and approving doesn't take it out of one. Nothing was written.", serial: 1 };
+        sent.answer = { status: 'refused', action: 'approve', eventId: EVT(1), message: "This photograph is already in a series, and approving doesn't take it out of one. Nothing was saved.", serial: 1 };
         renderItem();
         await press(screen.getByRole('button', { name: 'Approve into draft' }));
         const summary = screen.getByRole('region', { name: /already in a series/ });
@@ -624,7 +629,7 @@ describe("an item's answers", () => {
     });
 
     it('show a stale answer as an alert, outside the polite region, that says the unsaved edits are kept', async () => {
-        sent.answer = { status: 'stale', action: 'approve', eventId: EVT(1), message: 'This item changed since the page loaded, so nothing was written. Refresh and review it again.', serial: 1 };
+        sent.answer = { status: 'stale', action: 'approve', eventId: EVT(1), message: 'This item changed since the page loaded, so nothing was saved. Refresh and review it again.', serial: 1 };
         renderItem();
         fireEvent.change(screen.getByRole('textbox', { name: 'Draft description' }), { target: { value: 'Typed, not saved.' } });
         await press(screen.getByRole('button', { name: 'Approve into draft' }));
@@ -675,7 +680,7 @@ describe("an item's answers", () => {
     });
 
     it('take the stale answer away once the page shows a newer version (S4)', async () => {
-        sent.answer = { status: 'stale', action: 'approve', eventId: EVT(1), message: 'This item changed since the page loaded, so nothing was written. Refresh and review it again.', serial: 1 };
+        sent.answer = { status: 'stale', action: 'approve', eventId: EVT(1), message: 'This item changed since the page loaded, so nothing was saved. Refresh and review it again.', serial: 1 };
         const v = (version: number) => view({ selected: detail({ version }) });
         const { rerender } = render(
             <main>
@@ -725,7 +730,7 @@ describe('the poll', () => {
         expect(fetcher).toHaveBeenCalledTimes(1);
         expect(fetcher.mock.calls[0][0]).toBe(`/api/curation/inbox/summary?item=${EVT(1)}&since=7`);
         const region = screen.getByRole('status', { name: 'Inbox updates' });
-        expect(region).toHaveTextContent('2 new items need judgment.');
+        expect(region).toHaveTextContent('2 new items need a decision.');
         expect(within(region).getByRole('link', { name: 'Refresh the inbox' })).toBeInTheDocument();
         // C1 review: the region says "Refresh the inbox" once, as the link, not again in the sentence before it.
         expect(region.textContent?.match(/Refresh the inbox/g)).toHaveLength(1);
@@ -741,23 +746,23 @@ describe('the poll', () => {
         fetcher.mockImplementation(async () => ({ status: 200, ok: true, type: 'basic', json: async () => summary({ needsJudgment: 3, arrived: 1, item: null }) }) as Response);
         await tick(INBOX_WATCH_INTERVAL_MS);
         const region = screen.getByRole('status', { name: 'Inbox updates' });
-        const arrival = within(region).getByText(/1 new item needs judgment\./);
+        const arrival = within(region).getByText(/1 new item needs a decision\./);
         // The same arrival, said already, and now the watcher stopped: only the watcher is news.
         fetcher.mockImplementation(async () => ({ status: 200, ok: true, type: 'basic', json: async () => summary({ needsJudgment: 3, arrived: 1, item: null, watcher: { state: 'missing' } }) }) as Response);
         await tick(INBOX_WATCH_INTERVAL_MS);
         expect(region).toHaveTextContent(/watcher stopped checking in/);
         // The arrival line stays where it was, the same node, and its link is still there once. The region isn't atomic,
         // so a screen reader reads what was added beside it, not the whole region with the arrival again.
-        expect(within(region).getByText(/1 new item needs judgment\./)).toBe(arrival);
+        expect(within(region).getByText(/1 new item needs a decision\./)).toBe(arrival);
         expect(within(region).getByRole('link', { name: 'Refresh the inbox' })).toBeInTheDocument();
         expect(region.textContent?.match(/Refresh the inbox/g)).toHaveLength(1);
-        expect(region.textContent?.match(/1 new item needs judgment\./g)).toHaveLength(1);
+        expect(region.textContent?.match(/1 new item needs a decision\./g)).toHaveLength(1);
         // A third word about the watcher replaces the second, beside the arrival, which still holds.
         fetcher.mockImplementation(async () => ({ status: 200, ok: true, type: 'basic', json: async () => summary({ needsJudgment: 3, arrived: 1, item: null }) }) as Response);
         await tick(INBOX_WATCH_INTERVAL_MS);
         expect(region).toHaveTextContent('The watcher is checking in again.');
         expect(region).not.toHaveTextContent(/watcher stopped checking in/);
-        expect(within(region).getByText(/1 new item needs judgment\./)).toBe(arrival);
+        expect(within(region).getByText(/1 new item needs a decision\./)).toBe(arrival);
         expect(region.textContent?.match(/Refresh the inbox/g)).toHaveLength(1);
     });
 
@@ -767,7 +772,7 @@ describe('the poll', () => {
         await tick(INBOX_WATCH_INTERVAL_MS);
         const region = screen.getByRole('status', { name: 'Inbox updates' });
         const arrival = within(region).getByRole('link', { name: 'Refresh the inbox' }).closest('p') as HTMLElement;
-        expect(arrival).toHaveTextContent(/^1 new item needs judgment\. Refresh the inbox$/);
+        expect(arrival).toHaveTextContent(/^1 new item needs a decision\. Refresh the inbox$/);
         expect(region).toHaveTextContent(/watcher stopped checking in/);
         fetcher.mockImplementation(async () => ({ status: 200, ok: true, type: 'basic', json: async () => summary({ needsJudgment: 3, arrived: 1, item: null }) }) as Response);
         await tick(INBOX_WATCH_INTERVAL_MS);
@@ -788,7 +793,7 @@ describe('the poll', () => {
         await tick(INBOX_WATCH_ONLINE_GAP_MS);
         const region = screen.getByRole('status', { name: 'Inbox updates' });
         const arrival = within(region).getByRole('link', { name: 'Refresh the inbox' }).closest('p') as HTMLElement;
-        expect(arrival).toHaveTextContent(/^1 new item needs judgment\. Refresh the inbox$/);
+        expect(arrival).toHaveTextContent(/^1 new item needs a decision\. Refresh the inbox$/);
         expect(region).toHaveTextContent('Back online.');
         await act(async () => {
             window.dispatchEvent(new Event('offline'));
@@ -811,12 +816,12 @@ describe('the poll', () => {
         fetcher.mockImplementation(async () => ({ status: 200, ok: true, type: 'basic', json: async () => summary({ needsJudgment: 4, arrived: 2, item: null, watcher: { state: 'missing' } }) }) as Response);
         await tick(INBOX_WATCH_INTERVAL_MS);
         const second = within(region).getByRole('link', { name: 'Refresh the inbox' }).closest('p') as HTMLElement;
-        expect(second).toHaveTextContent(/^2 new items need judgment\. Refresh the inbox$/);
+        expect(second).toHaveTextContent(/^2 new items need a decision\. Refresh the inbox$/);
         // A new node, so the region reads the new count as an addition.
         expect(second).not.toBe(first);
         expect(first.isConnected).toBe(false);
         expect(region).not.toHaveTextContent(/watcher stopped checking in/);
-        expect(region).not.toHaveTextContent('1 new item needs judgment.');
+        expect(region).not.toHaveTextContent('1 new item needs a decision.');
         expect(region.querySelectorAll('p')).toHaveLength(1);
         expect(region.textContent?.match(/Refresh the inbox/g)).toHaveLength(1);
     });
@@ -858,7 +863,7 @@ describe('the poll', () => {
         });
         await tick(INBOX_WATCH_ONLINE_GAP_MS);
         const region = screen.getByRole('status', { name: 'Inbox updates' });
-        expect([...region.querySelectorAll('p')].map((line) => line.textContent)).toEqual(['Back online. The inbox is checking for changes again.', '1 new item needs judgment. Refresh the inbox']);
+        expect([...region.querySelectorAll('p')].map((line) => line.textContent)).toEqual(['Back online. The inbox is checking for changes again.', '1 new item needs a decision. Refresh the inbox']);
     });
 
     it('reads only what changed in its region: a status is atomic by default, so it says aria-atomic="false"', () => {
@@ -1003,7 +1008,7 @@ describe('the poll', () => {
         expect(screen.getByRole('status', { name: 'Inbox updates' })).toHaveTextContent(/^The inbox has changed since this page loaded\. Refresh the inbox$/);
         await tick(INBOX_WATCH_INTERVAL_MS);
         expect(fetcher.mock.calls.at(-1)?.[0]).toBe('/api/curation/inbox/summary?since=3');
-        expect(screen.getByRole('status', { name: 'Inbox updates' })).toHaveTextContent('1 new item needs judgment.');
+        expect(screen.getByRole('status', { name: 'Inbox updates' })).toHaveTextContent('1 new item needs a decision.');
     });
 
     it('says the inbox changed, with its one Refresh link, when the server refuses the cursor after new items, never a count from the new cursor', async () => {
@@ -1011,7 +1016,7 @@ describe('the poll', () => {
         fetcher.mockImplementation(async () => ({ status: 200, ok: true, type: 'basic', json: async () => summary({ needsJudgment: 5, arrived: 3, item: null }) }) as Response);
         await tick(INBOX_WATCH_INTERVAL_MS);
         const region = screen.getByRole('status', { name: 'Inbox updates' });
-        expect(region).toHaveTextContent('3 new items need judgment.');
+        expect(region).toHaveTextContent('3 new items need a decision.');
         // The data root was restored: the server refuses since=7, and the read without it counts from its own cursor.
         // Even with a count in that answer, it's against a history the page never saw, so it isn't said.
         fetcher.mockImplementation(async (url: string) =>
@@ -1023,15 +1028,15 @@ describe('the poll', () => {
         expect(fetcher.mock.calls.slice(-2).map(([url]) => url)).toEqual(['/api/curation/inbox/summary?since=7', '/api/curation/inbox/summary']);
         const changed = within(region).getByRole('link', { name: 'Refresh the inbox' }).closest('p') as HTMLElement;
         expect(changed).toHaveTextContent(/^The inbox has changed since this page loaded\. Refresh the inbox$/);
-        expect(region).not.toHaveTextContent('1 new item needs judgment.');
-        expect(region).not.toHaveTextContent('3 new items need judgment.');
+        expect(region).not.toHaveTextContent('1 new item needs a decision.');
+        expect(region).not.toHaveTextContent('3 new items need a decision.');
         expect(region.textContent?.match(/Refresh the inbox/g)).toHaveLength(1);
         // From the new cursor on, a count is said, even one the page said before the restore, but the page is stale until
         // it refreshes, so the count follows the sentence that says so, in the same line, a new node.
         await tick(INBOX_WATCH_INTERVAL_MS);
         expect(fetcher.mock.calls.at(-1)?.[0]).toBe('/api/curation/inbox/summary?since=3');
         const counted = within(region).getByRole('link', { name: 'Refresh the inbox' }).closest('p') as HTMLElement;
-        expect(counted).toHaveTextContent(/^The inbox has changed since this page loaded\. 3 new items need judgment\. Refresh the inbox$/);
+        expect(counted).toHaveTextContent(/^The inbox has changed since this page loaded\. 3 new items need a decision\. Refresh the inbox$/);
         expect(counted).not.toBe(changed);
         expect(region.querySelectorAll('p')).toHaveLength(1);
         expect(region.textContent?.match(/The inbox has changed/g)).toHaveLength(1);

@@ -51,7 +51,7 @@ export default async function InboxPage({ searchParams }: InboxPageProps) {
             {view === 'failed' ? (
                 <main className={styles.state}>
                     <h1>The inbox can&apos;t be read right now</h1>
-                    <p>Something in the data root couldn&apos;t be read, so nothing is shown and nothing was written. The server log names what failed.</p>
+                    <p>A file in the data folder couldn&apos;t be read, so nothing is shown and nothing was changed. The server log names it.</p>
                     <a className={styles.linkButton} href="/curation/inbox">
                         Try again
                     </a>

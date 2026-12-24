@@ -38,7 +38,7 @@ import { readEvent } from './repository';
  */
 
 /** What bulk Decide later answers for a type it doesn't take (A8 review S1). */
-export const DEFER_TYPE_REFUSAL = "Decide later on selected takes new photographs and files the watcher couldn't process. Open this item to decide it on its own. Nothing was written.";
+export const DEFER_TYPE_REFUSAL = "Decide later on selected takes new photographs and files the watcher couldn't process. Open this item to decide it on its own. Nothing was saved.";
 
 /** As many as one page of the list shows, which is all a curator can check at once. */
 export const MAX_BULK_ITEMS = INBOX_PAGE_SIZE;
@@ -71,18 +71,18 @@ export async function runInboxBulk(kind: BulkKind, form: unknown, options: Param
     serial += 1;
     const safeKind: BulkKind = kind === 'unassigned' || kind === 'series' ? kind : 'defer';
     const refuse = (message: string, field: 'items' | 'series' = 'items'): InboxBulkState => ({ status: 'invalid', kind: safeKind, message, field, results: [], serial });
-    if (kind !== safeKind) return refuse('That bulk action is not one the inbox offers. Refresh the inbox. Nothing was written.');
-    if (!(form instanceof FormData)) return refuse('The form was empty. Refresh the inbox. Nothing was written.');
+    if (kind !== safeKind) return refuse('That bulk action is not one the inbox offers. Refresh the inbox. Nothing was saved.');
+    if (!(form instanceof FormData)) return refuse('The form was empty. Refresh the inbox. Nothing was saved.');
     const base = form.get('base');
-    if (typeof base !== 'string' || (base !== 'none' && !REVISION_ID_RE.test(base))) return refuse("The form carries no active revision. Refresh the inbox. Nothing was written.");
+    if (typeof base !== 'string' || (base !== 'none' && !REVISION_ID_RE.test(base))) return refuse("The form carries no active revision. Refresh the inbox. Nothing was saved.");
     const entries = form.getAll('items');
-    if (entries.length === 0) return refuse('Select at least one item first. Nothing was written.');
-    if (entries.length > MAX_BULK_ITEMS) return refuse(`A bulk action takes at most ${MAX_BULK_ITEMS} items, one page of the list. Nothing was written.`);
+    if (entries.length === 0) return refuse('Select at least one item first. Nothing was saved.');
+    if (entries.length > MAX_BULK_ITEMS) return refuse(`A bulk action takes at most ${MAX_BULK_ITEMS} items, one page of the list. Nothing was saved.`);
     const items: { eventId: string; version: string }[] = [];
     for (const entry of entries) {
         const match = typeof entry === 'string' ? ENTRY_RE.exec(entry) : null;
-        if (match === null || !EVENT_ID_RE.test(match[1])) return refuse('A selected item carries no item or version the inbox can read. Refresh the inbox. Nothing was written.');
-        if (items.some((item) => item.eventId === match[1])) return refuse('An item is selected more than once. Refresh the inbox. Nothing was written.');
+        if (match === null || !EVENT_ID_RE.test(match[1])) return refuse('A selected item carries no item or version the inbox can read. Refresh the inbox. Nothing was saved.');
+        if (items.some((item) => item.eventId === match[1])) return refuse('An item is selected more than once. Refresh the inbox. Nothing was saved.');
         items.push({ eventId: match[1], version: match[2] });
     }
     const results: BulkResult[] = [];
@@ -92,9 +92,9 @@ export async function runInboxBulk(kind: BulkKind, form: unknown, options: Param
     if (kind === 'series') {
         // The series is the whole selection's choice, so one that isn't there refuses it whole, once.
         const wanted = form.get('series');
-        if (typeof wanted !== 'string' || !SERIES_ID_RE.test(wanted)) return refuse('Choose a series first. Nothing was written.', 'series');
+        if (typeof wanted !== 'string' || !SERIES_ID_RE.test(wanted)) return refuse('Choose a series first. Nothing was saved.', 'series');
         const record = root === null ? null : await readAuthoredRecord(root, 'series', wanted).catch(() => null);
-        if (record === null) return refuse("That series isn't in the draft any more, or can't be read. Refresh the inbox. Nothing was written.", 'series');
+        if (record === null) return refuse("That series isn't in the draft any more, or can't be read. Refresh the inbox. Nothing was saved.", 'series');
         series = wanted;
         into = `into ${printable(record.title.trim()) || 'the series'}, in the draft`;
     }
@@ -117,7 +117,7 @@ export async function runInboxBulk(kind: BulkKind, form: unknown, options: Param
             single.set('decorative', 'off');
         }
         const answer = await runInboxAction(kind === 'defer' ? 'defer' : 'approve', single, { ...options, ...(kind === 'defer' ? {} : { keepSavedSeries: true }) });
-        if (answer.status === 'idle') results.push({ eventId, status: 'failed', message: "The inbox couldn't finish that. Nothing was written." });
+        if (answer.status === 'idle') results.push({ eventId, status: 'failed', message: "The inbox couldn't finish that. Nothing was saved." });
         else results.push({ eventId, status: answer.status, message: answer.message, ...(answer.status === 'done' && answer.message !== PLAIN[kind] ? { note: true } : {}) });
     }
     const done = results.filter((result) => result.status === 'done').length;
