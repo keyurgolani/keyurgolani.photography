@@ -69,7 +69,7 @@
 /* Paper: a toned sheet, the header and reading area on a lighter one, the print in Light's mat with a bevel. */
 :global(html[data-theme='light']) .viewer {
   --cc-ink-soft: #3a3229;
-  --cc-chrome: #f2ede3;
+  --cc-chrome: var(--gah-raised);
   --cc-rule: rgba(41, 35, 29, 0.16);
   --gah-surround-lg: var(--gah-print-edge), 0 0 0 15px var(--gah-mat-fill), 0 0 0 16px rgba(41, 35, 29, 0.08), 0 22px 40px -18px rgba(60, 42, 20, 0.45);
   --gah-room-lg: 16px;

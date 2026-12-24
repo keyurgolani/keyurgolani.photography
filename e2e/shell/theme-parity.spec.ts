@@ -56,7 +56,7 @@ const ROUTES: readonly Route[] = [
     // The Viewer paints its own ground on the body too (#7): today's Chromatic Chapters in Dark, Light's paper in Light.
     { name: 'the Viewer', path: `/work/${HOME_SERIES.slug}/photo/${HOME_OPENING}`, nav: false, ground: CC_GROUND, light: LIGHT_PAPER, bottom: 'chrome',
         // Dark's rgba(8, 11, 10, 0.9) over the bands' edge, and Light's solid sheet.
-        chrome: { dark: [9, 12, 11], light: [242, 237, 227] } },
+        chrome: { dark: [9, 12, 11], light: [245, 241, 232] } },
     // About's paper is plain, in every theme.
     { name: 'About', path: '/about', nav: true, ground: GAH_GROUND, light: LIGHT_PAPER, bottom: 'ground', tolerance: 10 },
     { name: 'the 404', path: '/does-not-exist', nav: true, ground: GAH_GROUND, light: LIGHT_PAPER, bottom: 'ground' },

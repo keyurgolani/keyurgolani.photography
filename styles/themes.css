@@ -88,10 +88,10 @@ html[data-theme='light'] {
   --glass-edge: rgba(255, 255, 255, 0.9);
   --glass-sheen: linear-gradient(170deg, rgba(255, 255, 255, 0.45), transparent 55%);
   --gah-action: #2a4a72;
-  --gah-action-ink: #fbf8f2;
+  --gah-action-ink: #f8f5ee;
   --gah-radius: 2px;
   --focus-ring-light: #1d2f48;
-  --focus-ring-dark: #fbf8f2;
+  --focus-ring-dark: #f8f5ee;
   --background-color: #ebe5d9;
   --primary-color: #29231d;
 }
