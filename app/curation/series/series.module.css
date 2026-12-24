@@ -127,7 +127,7 @@
   margin-top: 0;
 }
 
-/* A series' page: the way back, the heading, its facts, then the form, one readable column. */
+/* A series' page: the way back, the heading, its facts, then its parts, one readable column. */
 .detail {
   max-width: 44rem;
 }
@@ -199,7 +199,7 @@ textarea.statement {
   padding: 0 0.625rem 0.5rem calc(0.625rem + 1.25rem);
 }
 
-/* 2b: a series' order, under its text form, each part its own section with a rule above it. */
+/* A series' page's parts, each with a rule above it. */
 .section {
   margin-top: 2.5rem;
   padding-top: 1.25rem;
