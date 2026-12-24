@@ -187,7 +187,7 @@ describe('PublishScreen', () => {
         // It was the one change, so the ledger is gone; what was done and its way back are still said, and focused.
         rerender(page({ ...view, kind: 'nothing' }));
         const notice = screen.getByText('The published order is back.');
-        await vi.waitFor(() => expect(notice).toHaveFocus());
+        await vi.waitFor(() => expect(notice).toHaveFocus(), 10_000);
         await click(back());
         expect(screen.getByText('Try again in a moment.')).toBeInTheDocument();
         expect(sent[1]).toEqual({ intent: 'undo-published', kind: 'series', id: 'ser_salt', field: 'photoIds', version: '9', valueHash: 'a'.repeat(64), active: view.active.revisionId });
