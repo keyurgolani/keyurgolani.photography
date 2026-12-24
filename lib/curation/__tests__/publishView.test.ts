@@ -135,7 +135,29 @@ describe('the join, over 16-1 reasons', () => {
                 error('order.cover', record, 'cover.photoId', 'The cover, ph_x, is not in the series.'),
             ]);
             expect(blockers).toHaveLength(1);
-            expect(blockers[0]).toMatchObject({ rowId: 'chg-aaaaaaaaaaaaaaaa', record: 'View test', field: 'statement, short statement and cover', message: 'A published series needs a statement and a short statement. The cover, ph_x, is not in the series.', link: { type: 'row' } });
+            expect(blockers[0]).toMatchObject({ rowId: 'chg-aaaaaaaaaaaaaaaa', record: 'View test', field: 'statement, short statement and cover', message: 'A published series needs a statement and a short statement. The cover, ph_x, is not in the series.', link: { type: 'none' } });
+        });
+
+        it('links each error to the control that settles it, and names series and photographs, never their IDs', () => {
+            const record: Issue['record'] = { kind: 'series', id: SERIES };
+            const page = `/curation/series/${SERIES}`;
+            const waysFor = (...errors: Issue[]) => ledgerFor([], errors).blockers.map(({ message, ways }) => [message, ways ?? []]);
+            expect(waysFor(offWork(SERIES))).toEqual([['The published series View test has no place in the Work order.', [{ label: 'Put it on Work', name: 'View test', href: '/curation/series#put-on-work-heading' }]]]);
+            expect(waysFor(error('refs.featured', site, 'featuredSeriesIds[1]', `${SERIES} is not a published series.`))).toEqual([['View test is not a published series.', [{ label: 'Choose what Home features', href: '/curation/series#featured-heading' }]]]);
+            // Both words are on one page, so one link, to the first that's missing.
+            const needs = (field: string, word: string) => error('description.series-copy', record, field, `A published series needs a ${word}.`);
+            expect(waysFor(needs('statement', 'statement'), needs('shortStatement', 'short statement'))[0][1]).toEqual([{ label: 'Write it', name: 'View test', href: `${page}#series-statement` }]);
+            expect(waysFor(error('order.cover', record, 'cover', 'The series has no cover.'))[0][1]).toEqual([{ label: 'Choose its cover', name: 'View test', href: `${page}#cover-heading` }]);
+            // Only a series with a record has a page to open.
+            expect(waysFor(error('refs.membership', { kind: 'photo', id: PHOTO }, 'series', `The photograph is in more than one published series: ${SERIES}, ser_gone.`))[0][1]).toEqual([{ label: 'Open the series', name: 'View test', href: page }]);
+            // An address is changed with photos edit, so no screen is offered.
+            expect(waysFor(error('route.reserved', record, 'slug', "about is reserved for the site's own routes."))[0][1]).toEqual([]);
+        });
+
+        it('puts the same links on the row, in place of a link back to it', () => {
+            const { ledger, blockers } = ledgerFor([seriesRow(SERIES, 'a', 'new')], null, [error('description.series-copy', { kind: 'series', id: SERIES }, 'statement', 'A published series needs a statement.')]);
+            expect(ledger.authored[0].ways).toEqual([{ label: 'Write it', name: 'View test', href: `/curation/series/${SERIES}#series-statement` }]);
+            expect(blockers[0]).toMatchObject({ link: { type: 'none' }, ways: ledger.authored[0].ways });
         });
 
         it('lists each series off Work under its own name, on its own row where it has one', () => {
@@ -163,7 +185,7 @@ describe('the join, over 16-1 reasons', () => {
             const at = (n: number) => error('order.unknown-photo', { kind: 'series', id: 'ser_elsewhere' }, 'photoIds', `Unknown photo ${n}.`);
             const lacks = [at(1), at(2), at(1), offWork('ser_elsewhere')];
             expect(ledgerFor([], lacks).blockers.map(({ record, field, message }) => [record, field, message])).toEqual([
-                ['ser_elsewhere', 'order and Work order', 'Unknown photo 1. Unknown photo 2. The published series ser_elsewhere has no place in the Work order. Add it to seriesOrder.'],
+                ['ser_elsewhere', 'order and Work order', 'Unknown photo 1. Unknown photo 2. The published series ser_elsewhere has no place in the Work order.'],
             ]);
             // The site's own errors aren't about one thing, so each keeps its entry.
             expect(ledgerFor([], [error('refs.featured', site, 'featuredSeriesIds[0]', 'One.'), error('refs.featured', site, 'featuredSeriesIds[1]', 'Two.')]).blockers).toHaveLength(2);
@@ -385,7 +407,7 @@ describe('warnings, which never block a publish', () => {
         const { ledger, blockers } = ledgerFor([gone], null, [issue('order.cover', 'error', record, 'cover', 'The series has no cover.', 'Set a cover from its photographs.'), issue('refs.non-empty', 'error', { kind: 'site', id: 'site' }, 'featuredSeriesIds', 'No featured series would be published.')]);
         expect(ledger.authored[0]).toMatchObject({ blocks: true, review: 'reviewed' });
         expect(localize(ledger.authored[0].detail ?? '')).toBe('The series has no cover. Set a cover from its photographs. Reviewed from this screen on 26 October.');
-        expect(blockers.map((blocker) => [blocker.record, blocker.field, blocker.link.type])).toEqual([['View test', 'cover', 'row'], ['Home', 'featured series', 'none']]);
+        expect(blockers.map((blocker) => [blocker.record, blocker.field, blocker.link.type])).toEqual([['View test', 'cover', 'none'], ['Home', 'featured series', 'none']]);
         const facts = displayFacts(view({ ledger, blockers }), null, null);
         expect(facts.countLine).toBe('1 change for visitors: 1 you made, 0 automatic. 2 block publishing.');
         // A check that passes is the gate's word.

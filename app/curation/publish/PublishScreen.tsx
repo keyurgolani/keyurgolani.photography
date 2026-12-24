@@ -32,6 +32,7 @@ import {
     type ScreenView,
     type UndoPublished,
     type UsePublishedFix,
+    type Way,
     type WatchAnswer,
 } from '@/lib/curation/publish-facts';
 import { createWatch, watchNews } from '@/lib/curation/publish-watch';
@@ -491,6 +492,15 @@ function FixAction({ row, fix, ctx }: { row: LedgerRow; fix: Fix; ctx: FixContex
     );
 }
 
+/** The links to where a blocker is fixed, on another screen. */
+function Ways({ ways }: { ways: readonly Way[] | undefined }) {
+    return ways?.map((way) => (
+        <a key={`${way.label} ${way.name}`} className={curator.linkButton} href={way.href}>
+            {way.name ? `${way.label}: ${way.name}` : way.label}
+        </a>
+    ));
+}
+
 /** A9: Use the published value, a native submit in its own form, named for the record; the server action is the gate. */
 function UsePublishedAction({ row, fix, ctx }: { row: LedgerRow; fix: UsePublishedFix; ctx: FixContext }) {
     const ready = useHydrated();
@@ -557,9 +567,10 @@ function Row({ row, facts, ctx }: { row: LedgerRow; facts: DisplayFacts; ctx: Fi
             {row.detail && facts.mode !== 'live' ? <p className={styles.detail}>{localize(row.detail, ctx.zone)}</p> : null}
             {/* While its fix is open, the fix shows the same values beside the photograph. */}
             {row.compare && !fixOpen ? <Comparison compare={row.compare} labels={facts.compareLabels} /> : null}
-            {(row.fix || row.usePublished) && facts.showFixes && blocks ? (
+            {(row.fix || row.ways || row.usePublished) && facts.showFixes && blocks ? (
                 <div className={styles.rowFix}>
                     {row.fix ? <FixAction row={row} fix={row.fix} ctx={ctx} /> : null}
+                    <Ways ways={row.ways} />
                     {row.usePublished ? <UsePublishedAction row={row} fix={row.usePublished} ctx={ctx} /> : null}
                 </div>
             ) : null}
@@ -735,6 +746,7 @@ function BlockerList({ blockers, ctx }: { blockers: readonly Blocker[]; ctx: Fix
                     <span>{blocker.message}</span>
                     <span className={styles.errorActions}>
                         <BlockerLink blocker={blocker} ctx={ctx} />
+                        <Ways ways={blocker.ways} />
                     </span>
                 </li>
             ))}

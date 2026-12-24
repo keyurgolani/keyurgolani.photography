@@ -5,7 +5,7 @@ import { USE_PUBLISHED_REASONS, publishedValueOffer } from '../catalog/use-publi
 import { INBOX_REASONS, isGeneratedAlt, restampReason, type RestampReason } from '../catalog/review-reasons';
 import type { Activation, AuthoredRecord, CandidateContent, CandidatePhotoRecord, Issue, IssueRecord, PublicPhotoRecord, RevisionContent, WorkingLayer } from '../catalog/types';
 import type { Registry } from '../identity/types';
-import { type Blocker, type BlockerLink, type Compare, type Fix, type KindLabel, type Ledger, type LedgerRow, type Picture, type PublishWarning, type ReviewLabel, type ReviewTarget, type UsePublishedFix } from './publish-facts';
+import { type Blocker, type BlockerLink, type Compare, type Fix, type KindLabel, type Ledger, type LedgerRow, type Picture, type PublishWarning, type ReviewLabel, type ReviewTarget, type UsePublishedFix, type Way } from './publish-facts';
 import { textDiff } from './text-diff';
 import { fileParts, shortIdOf } from './inbox-view';
 import { dayToken } from './publish-history';
@@ -671,13 +671,17 @@ const list = (parts: readonly string[]) => (parts.length < 2 ? parts.join('') : 
 
 const NEEDS_RE = /^A published series needs (a .+)\.$/;
 
+/** A rule's words with each record's own name in place of its ID. */
+const named = (text: string, names: Names) => text.replace(/\b(ser|ph)_[A-Za-z0-9][A-Za-z0-9_-]*/g, (id, kind) => (kind === 'ser' ? names.series(id) : names.photo(id)));
+
 /** Several errors in one message: each in its rule's words, with what a series still needs in one sentence. */
-function issueText(issues: readonly Issue[]): string {
+function issueText(issues: readonly Issue[], names: Names): string {
     const needs = issues.flatMap((issue) => NEEDS_RE.exec(issue.message)?.[1] ?? []);
     const texts = issues.map((issue) => {
         const need = NEEDS_RE.exec(issue.message)?.[1];
         if (need) return need === needs[0] ? `A published series needs ${list(needs)}.` : '';
-        return `${issue.message}${issue.hint ? ` ${issue.hint}` : ''}`;
+        // "Add it to seriesOrder." is for whoever edits the file; here the link beside it says what to do.
+        return named(`${issue.message}${issue.hint && issue.code !== 'refs.series-order' ? ` ${issue.hint}` : ''}`, names);
     });
     return [...new Set(texts)].filter(Boolean).join(' ');
 }
@@ -688,6 +692,47 @@ const baseField = (field: string) => field.split(/[.[]/)[0];
 /** The series a Work order error is about. The rule's record is the site for them all, so only its message names it. */
 function orderedSeries(issue: Issue): string | null {
     return issue.code === 'refs.series-order' ? /^The published series (\S+) has no place/.exec(issue.message)?.[1] ?? null : null;
+}
+
+const SERIES_SCREEN = '/curation/series';
+/** Where on a series' own page each field a rule stops on is set. */
+const SERIES_PLACE: Record<string, [label: string, hash: string]> = {
+    title: ['Write it', ''],
+    statement: ['Write it', '#series-statement'],
+    shortStatement: ['Write it', '#series-short-statement'],
+    cover: ['Choose its cover', '#cover-heading'],
+    openingPhotoId: ['Choose its opening photograph', '#cover-heading'],
+    chapters: ['Set its chapters', '#chapters-heading'],
+    photoIds: ['Choose its photographs', '#sequence-heading'],
+};
+
+/**
+ * Where to fix what these errors stop on: one link for each thing to do, to the control that does it. Nothing for a rule
+ * no screen can settle, such as an address, which `photos edit` changes; nor for a series with no record to open.
+ */
+function waysOf(errors: readonly Issue[], input: LedgerInput, names: Names): Way[] {
+    const ways: Way[] = [];
+    const add = (way: Way) => {
+        if (!ways.some((entry) => entry.label === way.label && entry.name === way.name)) ways.push(way);
+    };
+    const toSeries = (id: string, label: string, hash = '') => {
+        if (SERIES_ID_RE.test(id) && input.layer.series.some((series) => series.id === id)) add({ label, name: names.series(id), href: `${SERIES_SCREEN}/${encodeURIComponent(id)}${hash}` });
+    };
+    for (const issue of errors) {
+        const { code, record } = issue;
+        const field = baseField(issue.field);
+        const offWork = orderedSeries(issue);
+        if (offWork) add({ label: 'Put it on Work', name: names.series(offWork), href: `${SERIES_SCREEN}#put-on-work-heading` });
+        else if (record.kind === 'site' && field === 'seriesOrder') add({ label: 'Open the Work order', href: `${SERIES_SCREEN}#work-order-heading` });
+        else if (record.kind === 'site' && field === 'featuredSeriesIds') add({ label: 'Choose what Home features', href: `${SERIES_SCREEN}#featured-heading` });
+        else if (code === 'refs.membership') for (const [id] of issue.message.matchAll(/\bser_[a-z0-9_-]+/g)) toSeries(id, 'Open the series');
+        else if (record.kind === 'series' && /^(?:order|description)\./.test(code)) toSeries(record.id, ...(SERIES_PLACE[field] ?? ['Open the series', '']));
+        else if (record.kind === 'photo' && code.startsWith('description.')) {
+            const item = describeItem(record.id, input.review);
+            if (item) add({ label: 'Describe it', name: names.photo(record.id), href: `/curation/inbox?item=${item.id}#item` });
+        }
+    }
+    return ways;
 }
 
 /**
@@ -737,8 +782,8 @@ function warningTarget(record: IssueRecord, input: LedgerInput, names: Names, bu
  * context and the answer's diagnostics (or, on a page load, what the review
  * state predicts the gate refuses and the load's own check finds). Every blocker that names a changed
  * record and field marks exactly that row, with its label, the badge and its
- * fix; a diagnostic with no row is listed on its own, with no link. A
- * warning never blocks: it is listed apart, in its rule's own words.
+ * fix; a diagnostic with no row is listed on its own. Each error links to the
+ * control that settles it, where a screen has one. A warning never blocks: it is listed apart, in its rule's own words.
  */
 export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blocker[]; warnings: PublishWarning[] } {
     const names = new Names(input);
@@ -783,9 +828,17 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
         const own = { record: change.record, field: change.field };
         const fields = conflict || (reasons.length === 0 && seen.errors.length === 0 && !lacks) ? [blockerField(change, own, names)] : reasons.map(({ entry }) => blockerField(change, entry, names));
         seen.blocker.field = list([...new Set([...(lacks ? [PHOTO_FIELD.alt] : []), ...fields, ...seen.errors.map((error) => fieldName({ record: error.record, field: baseField(error.field) }))])]);
-        seen.blocker.message = [conflict ? 'This field changed both here and in the live revision, in different ways.' : '', lacks ? NO_DESCRIPTION : '', ...reasons.map(({ text }) => text), issueText(seen.errors)].filter(Boolean).join(' ') || 'Review the change, then validate again.';
+        seen.blocker.message = [conflict ? 'This field changed both here and in the live revision, in different ways.' : '', lacks ? NO_DESCRIPTION : '', ...reasons.map(({ text }) => text), issueText(seen.errors, names)].filter(Boolean).join(' ') || 'Review the change, then validate again.';
+        // The way to each error's fix. A fix already on the row is where its description is settled.
+        const ways = waysOf(seen.errors, input, names).filter((way) => row.fix?.type !== 'description' || way.label !== 'Describe it');
+        if (ways.length > 0) {
+            seen.blocker.ways = ways;
+            row.ways = ways;
+            // The row itself has nothing more to press than these.
+            if (!row.fix) seen.blocker.link = { type: 'none' };
+        }
         // The row says it too: before Validate it's the only place that does.
-        if (seen.errors.length > 0) row.detail = [issueText(seen.errors), seen.detail].filter(Boolean).join(' ');
+        if (seen.errors.length > 0) row.detail = [issueText(seen.errors, names), seen.detail].filter(Boolean).join(' ');
     };
 
     const block = (issue: Issue) => {
@@ -799,7 +852,8 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
         const record: IssueRecord = seriesId ? { kind: 'series', id: seriesId } : issue.record;
         const key = record.kind === 'site' ? `issue:${issue.code}:${issue.field}:${issue.message}` : `issue:${keyOf(record, '')}`;
         const errors = [...(rowless.get(key)?.errors ?? []), issue];
-        const blocker: Blocker = { key, rowId: null, record: names.record(record), field: list([...new Set(errors.map((error) => (error.field ? fieldName({ record: error.record, field: baseField(error.field) }) : error.code)))]), message: issueText(errors), link: { type: 'none' } };
+        const ways = waysOf(errors, input, names);
+        const blocker: Blocker = { key, rowId: null, record: names.record(record), field: list([...new Set(errors.map((error) => (error.field ? fieldName({ record: error.record, field: baseField(error.field) }) : error.code)))]), message: issueText(errors, names), link: { type: 'none' }, ...(ways.length > 0 ? { ways } : {}) };
         const seen = rowless.get(key);
         if (seen) Object.assign(seen.blocker, blocker);
         else blockers.push(blocker);

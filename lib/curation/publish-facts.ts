@@ -101,6 +101,13 @@ export interface UndoPublished {
     text: string;
 }
 
+/** A link out to the control that clears a blocker: "Put it on Work: Monsoon". */
+export interface Way {
+    label: string;
+    name?: string;
+    href: string;
+}
+
 export interface LedgerRow {
     id: string;
     kind: KindLabel;
@@ -110,6 +117,8 @@ export interface LedgerRow {
     blocks: boolean;
     compare?: Compare;
     fix?: Fix;
+    /** Where to fix what a rule stops on, when that's on another screen. */
+    ways?: Way[];
     usePublished?: UsePublishedFix;
 }
 
@@ -129,6 +138,7 @@ export interface Blocker {
     field: string;
     message: string;
     link: BlockerLink;
+    ways?: Way[];
 }
 
 /**

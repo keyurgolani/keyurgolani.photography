@@ -74,10 +74,11 @@ describe('PublishScreen', () => {
 
     it('lists on load what blocks and is none of the changes, and nothing when there is none', async () => {
         const { default: PublishScreen } = await import('../PublishScreen');
-        const other = { key: 'issue:x', rowId: null, record: 'Winter Lights', field: 'Work order', message: 'It has no place.', link: { type: 'none' as const } };
+        const other = { key: 'issue:x', rowId: null, record: 'Winter Lights', field: 'Work order', message: 'It has no place.', link: { type: 'none' as const }, ways: [{ label: 'Put it on Work', name: 'Winter Lights', href: '/curation/series#put-on-work-heading' }] };
         const { unmount } = render(<PublishScreen view={{ ...view, blockers: [...view.blockers, other] }} previewHref="/curation/preview/x" openFix={null} action={action} />);
         const region = screen.getByRole('region', { name: 'Also blocks publishing' });
-        expect(within(region).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Winter Lights · Work orderIt has no place.']);
+        expect(within(region).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Winter Lights · Work orderIt has no place.Put it on Work: Winter Lights']);
+        expect(within(region).getByRole('link', { name: 'Put it on Work: Winter Lights' })).toHaveAttribute('href', '/curation/series#put-on-work-heading');
         expect(screen.getByRole('link', { name: '3 block publishing' })).toBeInTheDocument();
         unmount();
         render(<PublishScreen view={view} previewHref="/curation/preview/x" openFix={null} action={action} />);
