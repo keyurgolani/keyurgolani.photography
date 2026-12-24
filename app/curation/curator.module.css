@@ -1111,8 +1111,9 @@ main.state {
 
 /* A tablet held upright: the list keeps a column, and the photograph sits above its form rather than in a sliver beside it. */
 @media (min-width: 768px) and (max-width: 1023px) and (min-height: 30rem) {
+  /* Wide enough for a row's longest badge on one line beside its tick box and thumbnail. */
   .body {
-    grid-template-columns: 17rem minmax(0, 1fr);
+    grid-template-columns: 19rem minmax(0, 1fr);
   }
 
   .detail {
