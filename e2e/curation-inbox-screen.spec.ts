@@ -8,6 +8,7 @@ import { READY_TIMEOUT } from './support/catalogServer';
 import { signIn, startCuratorServer, type CuratorServer } from './support/curatorServer';
 import { createInboxFixture, fact, FAILED_SOURCE, FRESH, INBOX_SERIES, openInboxItems, type InboxFixture } from './support/curation-inbox';
 import { waitForHydration } from './support/hydration';
+import { expectReflow } from './support/reflow';
 import { checkSurface } from './support/surface';
 import { expect, test } from './support/test';
 
@@ -87,6 +88,13 @@ async function openFilters(page: Page) {
     await expect(filters).toBeVisible();
     return filters;
 }
+
+test("at 320 px with 200% text, the header's and an item's controls stay inside the screen, clear of each other", async ({ page }) => {
+    await openInbox(page);
+    await expectReflow(page.locator('header').first().locator('a:visible, button:visible'));
+    await openInbox(page, `?item=${newItem(FRESH.approve)}#item`);
+    await expectReflow(page.locator('#item').getByRole('form', { name: 'Review' }).getByRole('button'));
+});
 
 const list = (page: Page) => page.locator('#inbox-list');
 const rows = (page: Page) => list(page).locator('a[data-row]');

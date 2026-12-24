@@ -50,9 +50,11 @@
 
 /* Header */
 
+/* The two sides share what the tabs leave, so the tabs stand in the middle. What doesn't fit wraps, as text at twice
+   its size doesn't (contract rule 9), here and in the rules under "Twice the text" below. */
 .header {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
   min-height: var(--site-nav-height);
@@ -61,9 +63,14 @@
   background: var(--curator-header);
 }
 
+.wordmark,
+.headerEnd {
+  min-width: max-content;
+  flex: 1 1 0;
+}
+
 .wordmark {
   display: inline-flex;
-  width: max-content;
   min-height: 44px;
   align-items: center;
   gap: 0.625rem;
@@ -76,6 +83,7 @@
 
 .monogram {
   display: inline-grid;
+  flex: none;
   width: 2rem;
   height: 2rem;
   place-items: center;
@@ -140,7 +148,7 @@
 
 .body {
   display: grid;
-  grid-template-columns: minmax(16rem, 30%) 1fr;
+  grid-template-columns: minmax(min(16rem, 40%), 30%) 1fr;
   min-height: calc(100svh - var(--site-nav-height));
 }
 
@@ -151,11 +159,16 @@
 
 .listHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   padding: 1rem;
   border-bottom: 1px solid var(--curator-rule);
+}
+
+.listHeader > div {
+  flex: 1 1 7rem;
 }
 
 .listHeader h1 {
@@ -459,6 +472,7 @@
 
 .fields {
   min-width: 0;
+  container-type: inline-size;
   padding: 1.5rem clamp(1rem, 4%, 2.5rem) 2.5rem;
 }
 
@@ -510,20 +524,24 @@
   margin: 1rem 0;
 }
 
+/* A name and its value, side by side, or one over the other where the value would have under 10rem. */
 .facts > div {
-  display: grid;
-  grid-template-columns: 9.5rem minmax(0, 1fr);
-  gap: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
   padding: 0.5rem 0;
   border-top: 1px solid var(--curator-rule);
   font-size: var(--gah-type-label);
 }
 
 .facts dt {
+  flex: 0 1 9.5rem;
   color: var(--gah-ink-muted);
 }
 
 .facts dd {
+  min-width: 0;
+  flex: 1 1 10rem;
   margin: 0;
   color: var(--gah-ink-soft);
   overflow-wrap: anywhere;
@@ -1142,7 +1160,7 @@ main.state {
 @media (min-width: 768px) and (max-width: 1023px) and (min-height: 30rem) {
   /* Wide enough for a row's longest badge on one line beside its tick box and thumbnail. */
   .body {
-    grid-template-columns: 19rem minmax(0, 1fr);
+    grid-template-columns: min(19rem, 45%) minmax(0, 1fr);
   }
 
   .detail {
@@ -1165,26 +1183,20 @@ main.state {
 /* The mockup's mobile frame: the header stacks, the list sits above the detail. */
 @media (max-width: 767px) {
   /* Sign out shares the wordmark's row, so the header takes two rows, not three. */
+  /* Room for the title and Sign out side by side at 320. */
   .header {
-    grid-template-columns: 1fr auto;
-    grid-template-areas:
-      'mark end'
-      'screens screens';
+    column-gap: 0.5rem;
   }
 
   .wordmark {
-    grid-area: mark;
+    min-width: 0;
+    flex-basis: auto;
   }
 
-  .headerEnd {
-    grid-area: end;
-  }
-
-  /* Three screens since #150's Series: they wrap to a second row where a phone can't fit them in one. */
   .screens {
-    grid-area: screens;
+    order: 1;
+    flex: 1 0 100%;
     flex-wrap: wrap;
-    justify-content: stretch;
   }
 
   .screen {
@@ -1326,8 +1338,7 @@ main.state {
   }
 
   .facts > div {
-    grid-template-columns: 1fr;
-    gap: 0.125rem;
+    display: grid;
   }
 
   .actions {
@@ -1351,6 +1362,19 @@ main.state {
 
   .reviewActions .button svg {
     display: none;
+  }
+}
+
+/* Twice the text (contract rule 9): a form with this little room beside its letters keeps its actions in the flow, a
+   row each, since at the bottom edge they'd cover most of it. */
+@container (max-width: 16.5rem) {
+  .reviewActions {
+    position: static;
+    flex-wrap: wrap;
+  }
+
+  .reviewActions .button {
+    flex: 1 1 100%;
   }
 }
 
