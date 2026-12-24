@@ -7,7 +7,7 @@ import EventBadge from './EventBadge';
 import FilterFold from './FilterFold';
 import ReturnToRow from './ReturnToRow';
 import { ageLabel, ANY_QUERY, bulkChoices, inboxQueryString, listPage, rowLabels, STATUS_FILTERS, TYPE_FILTERS, type InboxQuery } from '@/lib/curation/inbox-list';
-import { BADGE_LABELS, fileParts, itemName, summaryText, titleAdds, type InboxItem, type InboxView, type ItemGroup } from '@/lib/curation/inbox-view';
+import { BADGE_LABELS, fileParts, itemName, summaryText, visibilityNote, titleAdds, type InboxItem, type InboxView, type ItemGroup } from '@/lib/curation/inbox-view';
 
 type ReadyView = Extract<InboxView, { state: 'ready' }>;
 
@@ -224,6 +224,7 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
     const others = (['unplaced', 'waiting', 'deferred', 'held', 'placed', 'settled'] as const).map((group) => ({ group, items: shown.items.filter((item) => (item.held ? 'held' : item.group) === group) }));
     const empty = view.items.length === 0 && view.problems.length === 0;
     const rows: Record<string, BulkRow> = Object.fromEntries(shown.items.map((item) => [item.id, { label: labels.get(item.id) ?? itemName(item), href: rowHref(item, listQuery) }]));
+    const intoSeries = view.series.map((option) => ({ id: option.id, label: `${option.label}${visibilityNote(option)}` }));
     const firstPick = shown.items.find((item) => pickOf(item)?.pickable)?.id ?? null;
     const range = shown.total === 0 ? null : shown.pages > 1 ? `Showing ${shown.from} to ${shown.to} of ${shown.total} items` : filtered ? `${shown.total} ${shown.total === 1 ? 'item matches' : 'items match'} these filters` : null;
     const link = (item: InboxItem, folder: string | null) => <ItemLink key={item.id} item={item} folder={folder} selected={item.id === selectedId} query={listQuery} readAt={view.readAt} pick={pickOf(item)} />;
@@ -312,7 +313,7 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
             {groups}
             {/* The bulk form after the rows, which stay in lists of their own: each checkbox names the form. It's there while
                 there are rows at all, so its answer outlasts the last row it could take. */}
-            {shown.items.length > 0 ? <BulkActions base={view.activeRevisionId} rows={rows} canDefer={canDefer} canUnassign={canUnassign} firstPick={firstPick === null ? null : `pick-${firstPick}`} /> : null}
+            {shown.items.length > 0 ? <BulkActions base={view.activeRevisionId} rows={rows} canDefer={canDefer} canUnassign={canUnassign} series={intoSeries} firstPick={firstPick === null ? null : `pick-${firstPick}`} /> : null}
             <Pager query={listQuery} page={shown.page} pages={shown.pages} />
             {view.placementUnknown ? (
                 <p className={styles.empty} role="status">

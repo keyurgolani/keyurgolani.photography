@@ -6,7 +6,7 @@ import styles from '../curator.module.css';
 import { keepPage } from '../keepPage';
 import { bulkItems } from './actions';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
-import { carryDraft, forgetPicks, holdsDraft, rememberedPicks, rememberPick } from './journey';
+import { carryDraft, forgetPicks, holdsDraft, lastSeries, rememberedPicks, rememberPick, rememberSeries } from './journey';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
 import { BULK_FORM_ID, BULK_IDLE, bulkNotes, DEFER_LABEL } from '@/lib/curation/inbox-view';
 
@@ -23,6 +23,8 @@ interface BulkActionsProps {
     rows: Record<string, BulkRow>;
     canDefer: boolean;
     canUnassign: boolean;
+    /** The series Put in series offers, by ID, each named as an item's own form names it. */
+    series: { id: string; label: string }[];
     /** The first checkbox's ID, which a refusal about the selection links to. */
     firstPick: string | null;
 }
@@ -31,13 +33,13 @@ interface BulkActionsProps {
 const boxesOf = (form: HTMLFormElement | null) => [...(form?.elements ?? [])].filter((element): element is HTMLInputElement => element instanceof HTMLInputElement && element.name === 'items');
 
 const sendBulk = keepPage(bulkItems);
-/** Why Leave unassigned left a row alone: what's typed on it is in this tab only, which the server can't see. */
+/** Why an approval left a row alone: what's typed on it is in this tab only, which the server can't see. */
 const HELD_WORDS = "It has words you haven't saved. Open it first.";
 const BULK_HINT = 'Leave unassigned approves into the draft, with no series.';
 
 /**
- * #14 (A8): the list's bulk Decide later (the mockup's "Leave in draft") and Leave unassigned, under the rows it acts
- * on. Its bar shows once a row is ticked, and stays at the bottom edge while the rows scroll, with how many are ticked,
+ * #14 (A8): the list's bulk Decide later (the mockup's "Leave in draft"), Leave unassigned and Put in series, under
+ * the rows it acts on. Its bar shows once a row is ticked, and stays at the bottom edge while the rows scroll, with how many are ticked,
  * so it's there from any row and in nobody's way before. The answer takes its place there. The rows stay in the list's
  * own lists, as before A8, and each one a bulk action can take has a checkbox that belongs to this form by its `form`
  * attribute (BULK_FORM_ID). Its value is the row's item and the version the page showed, so the server checks every
@@ -47,12 +49,21 @@ const BULK_HINT = 'Leave unassigned approves into the draft, with no series.';
  * form has no plain-post route, so it waits at the submit gate until it has mounted (useHydrated.ts): with scripts
  * running, a press before that does nothing, never a plain POST.
  */
-export default function BulkActions({ base, rows, canDefer, canUnassign, firstPick }: BulkActionsProps) {
+export default function BulkActions({ base, rows, canDefer, canUnassign, series, firstPick }: BulkActionsProps) {
     const [state, dispatch, pending] = useActionState(sendBulk, BULK_IDLE);
     const ready = useHydrated();
     // The rows Decide later was sent for, each with its version. It saves nothing typed on them, so each draft moves on
     // to the version the answer made, one on, as it does from the item's own page.
     const deferred = useRef<string[]>([]);
+    // Put in series asks which one, starting from the last one this tab approved into, as an item's own form offers it.
+    const [choosing, setChoosing] = useState(false);
+    const [into, setInto] = useState('');
+    const sentInto = useRef('');
+    const choose = () => {
+        const last = lastSeries();
+        if (into === '' && last !== null && series.some((option) => option.id === last)) setInto(last);
+        setChoosing(!choosing);
+    };
     useEffect(() => {
         if (state.status === 'idle') return;
         const done = new Set(state.results.filter((result) => result.status === 'done').map((result) => result.eventId));
@@ -62,6 +73,8 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
             if (done.has(id)) carryDraft(id, Number(version), Number(version) + 1);
         }
         deferred.current = [];
+        if (state.kind === 'series' && done.size > 0) rememberSeries(sentInto.current);
+        if (state.status === 'done') setChoosing(false);
     }, [state]);
     const formRef = useRef<HTMLFormElement>(null);
     const answerRef = useRef<HTMLDivElement>(null);
@@ -104,13 +117,13 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
     }, [state]);
     // The last press: the rows as they were then, since an approved one leaves the list, and the ones it left out.
     const [press, setPress] = useState<{ rows: Record<string, BulkRow>; held: string[]; sent: boolean; serial: number }>({ rows: {}, held: [], sent: true, serial: 0 });
-    // A tick answers "Select at least one item first", so that refusal goes with it, and so does an answer that all went
+    // A tick, or a series picked, answers the refusal that asked for it, so that goes with it, and so does an answer that all went
     // through, which would only stand in the next selection's way. The boxes are the form's own, out in the rows.
     const [ticked, setTicked] = useState<typeof state | null>(null);
     useEffect(() => {
         if (state.status !== 'invalid' && state.status !== 'done') return;
         const heard = ({ target }: Event) => {
-            if (target instanceof HTMLInputElement && target.checked && target.form?.id === BULK_FORM_ID) setTicked(state);
+            if ((target instanceof HTMLInputElement && target.checked && target.form?.id === BULK_FORM_ID) || (target instanceof HTMLSelectElement && target.id === 'bulk-series')) setTicked(state);
         };
         document.addEventListener('change', heard);
         return () => document.removeEventListener('change', heard);
@@ -123,12 +136,12 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
         // Only a bulk button sends this form, so a submit no bulk button made, as Enter on a box can be, sends nothing.
         // Where Enter on a box would press the first button, the box stops it (PickBox). The form's data takes the
         // checked boxes the form owns by their `form` attribute, outside it in the rows.
-        if (!(submitter instanceof HTMLButtonElement) || submitter.name !== 'intent' || (submitter.value !== 'defer' && submitter.value !== 'unassigned')) return;
+        if (!(submitter instanceof HTMLButtonElement) || submitter.name !== 'intent' || !['defer', 'unassigned', 'series'].includes(submitter.value)) return;
         const form = new FormData(event.currentTarget);
         form.set(submitter.name, submitter.value);
         // An approval saves only what the server holds, so a row with words typed here and not saved isn't sent.
         const picked = form.getAll('items').map(String);
-        const held = submitter.value === 'unassigned' ? picked.filter((value) => holdsDraft(value.split(':')[0])) : [];
+        const held = submitter.value !== 'defer' ? picked.filter((value) => holdsDraft(value.split(':')[0])) : [];
         const sent = picked.length === 0 || held.length < picked.length;
         if (held.length > 0) {
             form.delete('items');
@@ -136,6 +149,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
         }
         setPress({ rows, held: held.map((value) => value.split(':')[0]), sent, serial: press.serial + 1 });
         if (!sent) return;
+        sentInto.current = into;
         deferred.current = submitter.value === 'defer' ? form.getAll('items').map(String) : [];
         startTransition(() => dispatch(form));
     };
@@ -179,7 +193,28 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
                         Leave unassigned
                     </button>
                 ) : null}
+                {canUnassign && series.length > 0 ? (
+                    <button type="button" className={styles.button} aria-expanded={choosing} aria-controls="bulk-into" onClick={choose}>
+                        Put in series
+                    </button>
+                ) : null}
             </div>
+            {canUnassign && series.length > 0 ? (
+                <div className={styles.bulkInto} id="bulk-into" hidden={!choosing}>
+                    <label htmlFor="bulk-series">Series for the selected rows</label>
+                    <select className={styles.control} id="bulk-series" name="series" value={into} onChange={(event) => setInto(event.target.value)} onKeyDown={keepEnterOffChoices}>
+                        <option value="">Choose a series</option>
+                        {series.map((option) => (
+                            <option key={option.id} value={option.id}>
+                                {option.label}
+                            </option>
+                        ))}
+                    </select>
+                    <button type="submit" name="intent" value="series" className={styles.button} aria-label="Approve selected into this series" {...off}>
+                        Approve
+                    </button>
+                </div>
+            ) : null}
             {canUnassign ? (
                 <p className={styles.hint} id="bulk-unassigned-hint">
                     {BULK_HINT}
@@ -209,7 +244,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
                 ) : null}
             </div>
             {answered?.status === 'invalid' ? (
-                <ErrorSummary id="bulk-summary" title={answered.message} focusKey={answered.serial} state="invalid" entries={firstPick ? [{ text: 'The items to select', href: `#${firstPick}`, target: firstPick }] : []} />
+                <ErrorSummary id="bulk-summary" title={answered.message} focusKey={answered.serial} state="invalid" entries={answered.field === 'series' ? [{ text: 'The series to put them in', href: '#bulk-series', target: 'bulk-series' }] : firstPick ? [{ text: 'The items to select', href: `#${firstPick}`, target: firstPick }] : []} />
             ) : left.length > 0 ? (
                 <ErrorSummary id="bulk-summary" title={leftTitle} focusKey={press.sent ? (answered?.serial ?? 0) : -press.serial} state={answered?.status ?? 'refused'} entries={entries} />
             ) : null}

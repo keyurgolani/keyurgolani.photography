@@ -1633,6 +1633,39 @@ main.state {
   cursor: pointer;
 }
 
+/* The three fit one row on a phone. */
+.bulkBar {
+  column-gap: 0.375rem;
+}
+
+.bulkBar > .button {
+  padding-inline: 0.5rem;
+}
+
+/* Which series, once Put in series asks. */
+.bulkInto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.5rem;
+  font-size: var(--gah-type-label);
+}
+
+.bulkInto > label {
+  grid-column: 1 / -1;
+}
+
+.bulkInto[hidden],
+.bulk:not([data-picked]) > .bulkInto {
+  display: none;
+}
+
+/* The bar stands taller while it asks. */
+.list:has(> .bulk[data-picked] > .bulkInto:not([hidden])) > :not(.bulk) :is(li, .item, .pickBox) {
+  scroll-margin-bottom: 16rem;
+}
+
 /* A row that takes focus scrolls clear of the bar. On the rows, since the page's own padding (app/globals.css) would
    count the bar's buttons as out of view too, and scroll the list under each press of Tab. */
 .list:has(> .bulk[data-picked]) :is(li, .item, .pickBox, .pager a) {

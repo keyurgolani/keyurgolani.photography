@@ -6,7 +6,7 @@ import { listEvents, readEvent } from '../lib/curation/repository';
 import { createCurationSink } from '../lib/curation/sink';
 import { READY_TIMEOUT } from './support/catalogServer';
 import { signIn, startCuratorServer, type CuratorServer } from './support/curatorServer';
-import { createInboxFixture, fact, FAILED_SOURCE, FRESH, openInboxItems, type InboxFixture } from './support/curation-inbox';
+import { createInboxFixture, fact, FAILED_SOURCE, FRESH, INBOX_SERIES, openInboxItems, type InboxFixture } from './support/curation-inbox';
 import { waitForHydration } from './support/hydration';
 import { checkSurface } from './support/surface';
 import { expect, test } from './support/test';
@@ -239,6 +239,28 @@ test('Decide later on two selected items sends one version each, and lists the o
     await expect(page.getByRole('status', { name: 'Bulk answer' })).toHaveText('Left 1 of 2 items for later.');
     expect(await readEvent(data().root, moved)).toEqual(before);
     expect((await readEvent(data().root, kept))?.status).toBe('deferred');
+});
+
+test('ticking rows brings their actions to the bottom edge, and Put in series approves them into one series (m-247, m-250)', async ({ page }) => {
+    const picked = [newItem(FRESH.approve), newItem(FRESH.reopen)];
+    await openInbox(page, '?type=new');
+    const bulk = list(page).getByRole('form', { name: 'Bulk actions' });
+    await expect(bulk.getByRole('button', { name: 'Decide later on selected' })).toBeHidden();
+    for (const id of picked) await list(page).locator(`input[type="checkbox"][value^="${id}:"]`).check();
+    await expect(bulk.getByRole('status', { name: 'Rows selected' })).toHaveText('2 selected');
+    await expect(bulk.getByRole('button', { name: 'Decide later on selected' })).toBeInViewport();
+    // By keyboard, so checkSurface() sees the focus rings a keyboard shows.
+    await bulk.getByRole('button', { name: 'Put in series' }).press('Enter');
+    const series = bulk.getByRole('combobox', { name: 'Series for the selected rows' });
+    await checkSurface(page, { controls: [bulk.getByRole('button'), series] });
+    await series.selectOption(INBOX_SERIES.draft.id);
+    await bulk.getByRole('button', { name: 'Approve selected into this series' }).click();
+    const answer = page.getByRole('status', { name: 'Bulk answer' });
+    await expect(answer).toContainText('Approved 2 new photographs into');
+    await expect(answer).toBeInViewport();
+    await expect(answer).toBeFocused();
+    await expect(series).toBeHidden();
+    for (const id of picked) expect((await readEvent(data().root, id))?.status).toBe('approved');
 });
 
 test('polls the summary every minute: says new items once, and raises a stale alert on the open item that keeps the typed text', async ({ page }) => {

@@ -96,6 +96,7 @@ test.describe('without JavaScript', () => {
                 expect.arrayContaining([
                     'the list: defer',
                     'the list: unassigned',
+                    'the list: series',
                     'a new photograph: edit',
                     'a new photograph: defer',
                     'a new photograph: approve',

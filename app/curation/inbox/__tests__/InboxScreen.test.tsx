@@ -263,6 +263,30 @@ describe('the bulk actions', () => {
         expect(boxes[0]).toHaveFocus();
     });
 
+    it('ask which series Put in series means, offer the last one, and send it with the ticked rows (m-250)', async () => {
+        const series = [
+            { id: 'ser_harbor', label: 'Harbor', visibility: 'published' as const, members: [] },
+            { id: 'ser_kutch', label: 'Kutch', visibility: 'draft' as const, members: [] },
+        ];
+        window.sessionStorage.setItem('curation-inbox:last-series', JSON.stringify('ser_kutch'));
+        sent.bulk = { status: 'invalid', kind: 'series', message: 'Choose a series first. Nothing was written.', field: 'series', results: [], serial: 1 };
+        render(<InboxList view={view({ items: three(), series })} query={ANY} />);
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select photo-1.jpg' }));
+        const ask = screen.getByRole('button', { name: 'Put in series' });
+        expect(ask).toHaveAttribute('aria-expanded', 'false');
+        expect(document.getElementById('bulk-into')).not.toBeVisible();
+        fireEvent.click(ask);
+        const select = screen.getByRole('combobox', { name: 'Series for the selected rows' });
+        expect(select).toHaveValue('ser_kutch');
+        expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Choose a series', 'Harbor', 'Kutch (draft)']);
+        await press(screen.getByRole('button', { name: 'Approve selected into this series' }));
+        expect(sent.forms[0].fields).toEqual(expect.arrayContaining([['items', `${EVT(1)}:2`], ['series', 'ser_kutch'], ['intent', 'series']]));
+        // The refusal links the series, and picking one answers it.
+        expect(screen.getByRole('link', { name: 'The series to put them in' })).toHaveAttribute('href', '#bulk-series');
+        fireEvent.change(select, { target: { value: 'ser_harbor' } });
+        expect(screen.queryByRole('region', { name: /Choose a series/ })).toBeNull();
+    });
+
     it('take the focus to the answer once every ticked row went through and the bar is gone, and keep it past the last row (m-247)', async () => {
         sent.bulk = { status: 'done', kind: 'unassigned', message: 'Approved 1 new photograph into the draft, unassigned.', results: [{ eventId: EVT(1), status: 'done', message: '' }], serial: 1 };
         const { rerender } = render(<InboxList view={view({ items: [item(1)] })} query={ANY} />);
@@ -360,7 +384,7 @@ describe('the bulk answers (A8 review)', () => {
         html.innerHTML = renderToString(<InboxList view={view()} query={ANY} />);
         const form = html.querySelector('#inbox-bulk') as HTMLFormElement;
         const buttons = [...form.querySelectorAll('button[name="intent"]')] as HTMLButtonElement[];
-        expect(buttons.map((button) => button.value)).toEqual(['defer', 'unassigned']);
+        expect(buttons.map((button) => button.value)).toEqual(['defer', 'unassigned', 'series']);
         // Without JavaScript nothing gates, so nothing is disabled for want of it; with it, the head's script drops a
         // press until the form says it's ready.
         for (const button of buttons) expect(button).toBeEnabled();

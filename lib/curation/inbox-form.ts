@@ -231,6 +231,7 @@ const PAGE_WORDING: [RegExp, string][] = [
 const REFUSAL_WORDING: [RegExp, (match: RegExpMatchArray) => string][] = [
     // A8 review S2: bulk Leave unassigned on an item with a series saved on it.
     [/has the series \S+ saved on it, so leaving it unassigned would drop that choice/, () => 'This item has a series saved on it, so Leave unassigned would drop that choice. Open it to approve it into that series, or change it there. Nothing was written.'],
+    [/has the series \S+ saved on it, so putting it in another would drop that choice/, () => 'This item has another series saved on it. Open it to approve it into that series, or change it there. Nothing was written.'],
     [/is already in .*an approval doesn't take a photograph out of a series/, () => "This photograph is already in a series, and approving doesn't take it out of one. Keep its series to approve it. Nothing was written."],
     [/can't be read, so nothing shows whether one holds/, () => "A series can't be read, so nothing shows whether one still holds this photograph. Nothing was written."],
     [/^There is no series /, () => "That series isn't in the working layer any more. Refresh the inbox. Nothing was written."],
