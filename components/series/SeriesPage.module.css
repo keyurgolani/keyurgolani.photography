@@ -871,8 +871,9 @@
     margin-top: 1.25rem;
   }
 
+  /* Only as far from the title as large text needs: at the usual size the link's own box is room enough. */
   .back {
-    margin: 0;
+    margin: 0 0 max(0px, 0.75rem - 12px);
   }
 }
 
