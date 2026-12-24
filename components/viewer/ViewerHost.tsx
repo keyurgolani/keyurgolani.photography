@@ -3,6 +3,7 @@
 import { usePathname, useSelectedLayoutSegments } from 'next/navigation';
 import { use, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { entryId, focusHeading, revealOnBack } from '@/components/series/returnPosition';
+import { focusAfterPress, watchPresses } from './pressFocus';
 import { useLandingHold } from './routeAnnouncer';
 import type { ViewerMode } from './viewerContext';
 import { cancelViewerShellLoad, loadViewerShell, preloadViewerShell, viewerShellLoaded, type LinkOf } from './viewerShellLoader';
@@ -81,6 +82,9 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
     const busy = useRef<HTMLElement | null>(null);
     const holdLanding = useLandingHold();
 
+    // Before a press can open or close the modal, so the focus either one moves knows what pressed it.
+    useEffect(() => watchPresses(), []);
+
     useEffect(() => {
         const onClick = (event: MouseEvent) => {
             if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -140,7 +144,7 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
             if (recorded !== null) {
                 const moved = shown.current === recorded.photoId ? null : document.getElementById(entryId(shown.current));
                 const entry = moved ?? (recorded.element.isConnected ? recorded.element : document.getElementById(entryId(recorded.photoId)));
-                if (entry !== null) entry.focus({ preventScroll: moved !== null });
+                if (entry !== null) focusAfterPress(entry, { preventScroll: moved !== null });
                 else if (focusHeading() !== null) holdLanding();
             }
         }

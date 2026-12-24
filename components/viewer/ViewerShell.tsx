@@ -12,6 +12,7 @@ import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import type { PeekPhotoState } from '@/lib/catalog/projections/viewer';
 import { StageMotion } from './stageMotion';
 import ViewerChrome, { type ViewerChromeActions } from './ViewerChrome';
+import { focusAfterPress } from './pressFocus';
 import { quietRouteAnnouncer } from './routeAnnouncer';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type ViewerPeek, type ViewerShellContext } from './viewerContext';
 import { PAN_STEP, isViewerPath, panForKey, stepForKey, type ViewerStep } from './viewerKeys';
@@ -523,6 +524,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         dialog.addEventListener('close', close);
         if (!dialog.open) {
             dialog.showModal();
+            if (dialog.contains(document.activeElement)) focusAfterPress(document.activeElement as HTMLElement, { preventScroll: true });
             if (!flight.current.reduced) openFrom(dialog, linkShown());
         }
         return () => {
