@@ -5,7 +5,8 @@ import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderSeries } from './actions';
 import Thumbnail from './Thumbnail';
-import { errorFor, offWhile, useOrder } from './useOrder';
+import { errorFor, offWhile, useOrder, type Press } from './useOrder';
+import { useLatest } from './useTurn';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
 import { IDLE_ORDER, placeLabel, type SequencePhoto, type SeriesOrderView } from '@/lib/curation/series-view';
@@ -178,7 +179,7 @@ function OpeningField({ photos, openingPhotoId, options }: { photos: SequencePho
  * stored.
  */
 export default function CoverForm({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, submit, answerRef, away, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, submit, answerRef, away, offer, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
     // Both forms submit by hand, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const coverRef = useRef<HTMLSelectElement>(null);
@@ -194,6 +195,23 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [answered]);
     const { photos, cover } = order;
+    const latest = useLatest(order);
+    // Each worked out as it goes, so what it puts back is what it replaced.
+    const coverPress = (): Press => {
+        const { cover: was, photos: now } = latest.current;
+        const photo = now.find((entry) => entry.id === was?.photoId);
+        if (!was || !photo) return { fields: {} };
+        const wasCover = was.focalPoint ? `${was.focalPoint.x},${was.focalPoint.y}` : 'none';
+        return { fields: {}, undo: { kind: 'cover', op: 'cover', id: photo.id, left: wasCover, text: `${photo.name} was the cover before${was.focalPoint ? ', with a focal point of its own' : ''}.`, fields: () => ({ photoId: photo.id, back: 'yes', wasCover }) } };
+    };
+    const openingPress = (): Press => {
+        const { openingPhotoId: was, photos: now } = latest.current;
+        const photo = now.find((entry) => entry.id === was);
+        return { fields: {}, undo: { kind: 'opening', op: 'opening', id: photo?.id ?? 'none', text: photo ? `${photo.name} was the opening photograph before.` : 'The series had no opening photograph before.', fields: () => ({ photoId: photo?.id ?? 'none' }) } };
+    };
+    const isHere = (id: string) => photos.some((photo) => photo.id === id);
+    const lastCover = offer('cover', ({ id, left }) => isHere(id) && (cover?.photoId !== id || left !== (cover.focalPoint ? `${cover.focalPoint.x},${cover.focalPoint.y}` : 'none')));
+    const lastOpening = offer('opening', ({ id }) => (id === 'none' ? order.openingPhotoId !== null : isHere(id) && order.openingPhotoId !== id));
     const focal = cover?.focalPoint ?? null;
     const coverError = errorFor(state, 'cover');
     const focalError = errorFor(state, 'focal');
@@ -210,7 +228,7 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
             ) : (
                 <>
                     {/* noValidate: the server words a refusal, by the field, rather than the browser. */}
-                    <form key={`cover:${cover?.photoId ?? ''}:${focal ? `${focal.x},${focal.y}` : ''}`} className={series.subform} method="post" noValidate onSubmit={submit('cover')} aria-labelledby="cover-form-heading" {...submitGate(ready)}>
+                    <form key={`cover:${cover?.photoId ?? ''}:${focal ? `${focal.x},${focal.y}` : ''}`} className={series.subform} method="post" noValidate onSubmit={submit('cover', coverPress)} aria-labelledby="cover-form-heading" {...submitGate(ready)}>
                         <h3 id="cover-form-heading">Cover</h3>
                         <CoverFields photos={photos} cover={cover} options={options} coverRef={coverRef} focalRef={focalRef} coverError={coverError} focalError={focalError} />
                         {focalError ? (
@@ -227,8 +245,8 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                             </button>
                         </div>
                     </form>
-                    <SeriesAnswer state={opened ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} />
-                    <form key={`opening:${order.openingPhotoId ?? ''}`} className={series.subform} method="post" onSubmit={submit('opening')} aria-labelledby="opening-form-heading" {...submitGate(ready)}>
+                    <SeriesAnswer state={opened ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} offers={lastCover} onPutBack={putBack} pending={pending} />
+                    <form key={`opening:${order.openingPhotoId ?? ''}`} className={series.subform} method="post" onSubmit={submit('opening', openingPress)} aria-labelledby="opening-form-heading" {...submitGate(ready)}>
                         <h3 id="opening-form-heading">Opening photograph</h3>
                         <OpeningField photos={photos} openingPhotoId={order.openingPhotoId} options={options} />
                         <p className={styles.hint} id="opening-hint">
@@ -240,7 +258,7 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                             </button>
                         </div>
                     </form>
-                    <SeriesAnswer state={opened ? state : IDLE_ORDER} regionRef={openingAnswerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} />
+                    <SeriesAnswer state={opened ? state : IDLE_ORDER} regionRef={openingAnswerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} offers={lastOpening} onPutBack={putBack} pending={pending} />
                 </>
             )}
         </section>

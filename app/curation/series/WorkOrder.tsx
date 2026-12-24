@@ -5,14 +5,18 @@ import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderWork } from './actions';
-import { offWhile, useOrder } from './useOrder';
-import { useMoves } from './useMoves';
+import { offWhile, useOrder, type Press } from './useOrder';
+import { movedTo, useMoves } from './useMoves';
+import { useLatest } from './useTurn';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
 import { VISIBILITY_LABEL, type WorkOrderView } from '@/lib/curation/series-view';
 
 /** The control a row's last press was, so focus can go back to it on the series' new row. */
 type Pressed = { seriesId: string; control: 'up' | 'down' };
+
+/** An order, to tell whether it's still the one a change left. */
+const orderOf = (rows: readonly { id: string }[]) => rows.map((row) => row.id).join(' ');
 
 /**
  * The Work order (#150's 2b): the series Work lists, in its order, each with
@@ -22,19 +26,38 @@ type Pressed = { seriesId: string; control: 'up' | 'down' };
  * order`'s path, so Work order never ends up empty.
  */
 export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, send, sendMore, submit, answerRef, away, refresh } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, send, sendMore, submit, answerRef, away, undos, offer, putBack, refresh } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
     // Put on Work submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const listRef = useRef<HTMLOListElement>(null);
     const pressed = useRef<Pressed | null>(null);
     const count = work.order.length;
+    const latest = useLatest(work.order);
+    const undoneBy = useLatest(undos);
     const { shown, moving, settle, move } = useMoves('work-order', {
         rows: work.order,
         pending,
         send,
         sendMore,
-        press: (seriesId, from, to) => ({ fields: { seriesId, ...(Math.abs(to - from) === 1 ? { move: to < from ? 'up' : 'down' } : { move: 'to', position: String(to + 1) }) } }),
+        press: (seriesId, from, to) => {
+            const now = latest.current;
+            const fields = { seriesId, ...(Math.abs(to - from) === 1 ? { move: to < from ? 'up' : 'down' } : { move: 'to', position: String(to + 1) }) };
+            const left = orderOf(movedTo(now, from, to));
+            const before = undoneBy.current.move;
+            // Moved on from where the last move left it: one longer move, back to where that one started.
+            if (before?.id === seriesId && before.left === orderOf(now)) return before.index === to ? { fields, undoes: before } : { fields, undo: { ...before, left } };
+            const back = () => ({ seriesId, move: 'to', position: String(Math.min(from, latest.current.length - 1) + 1) });
+            return { fields, undo: { kind: 'move', op: 'work-order', id: seriesId, text: `${now[from].title} was at place ${from + 1} before.`, index: from, left, fields: back } };
+        },
     });
+    const takeOff = (seriesId: string): Press => {
+        const now = latest.current;
+        const from = now.findIndex((entry) => entry.id === seriesId);
+        const fields = { seriesId, move: 'off' };
+        if (from === -1) return { fields };
+        return { fields, undo: { kind: 'off', op: 'work-order', id: seriesId, text: `${now[from].title} is off Work.`, fields: () => ({ seriesId, move: 'on', position: String(from + 1) }) } };
+    };
+    const offers = [...offer('off', ({ id }) => work.offWork.some((entry) => entry.id === id), true), ...offer('move', ({ id, index }) => work.order.some((entry, at) => entry.id === id && at !== index))];
     const step = (seriesId: string, control: 'up' | 'down') => {
         // A press that doesn't count mustn't take over where the answer puts focus either.
         if (move(seriesId, control)) pressed.current = { seriesId, control };
@@ -102,7 +125,7 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
                                         <ArrowDown size={16} aria-hidden="true" />
                                         <span className={series.actionWord}>Move down</span>
                                     </button>
-                                    <button type="button" className={`${styles.button} ${series.takeOut}`} aria-label={`Take off Work: ${place}`} onClick={() => { other(); send('work-order', { fields: { seriesId: entry.id, move: 'off' } }); }} {...offWhile(pending)}>
+                                    <button type="button" className={`${styles.button} ${series.takeOut}`} aria-label={`Take off Work: ${place}`} onClick={() => { other(); send('work-order', () => takeOff(entry.id)); }} {...offWhile(pending)}>
                                         <X size={16} aria-hidden="true" />
                                         <span className={series.actionWord}>Take off Work</span>
                                     </button>
@@ -112,7 +135,7 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
                     })}
                 </ol>
             )}
-            <SeriesAnswer state={state} regionRef={answerRef} refreshHref="/curation/series" onRefresh={refresh} pinned />
+            <SeriesAnswer state={state} regionRef={answerRef} refreshHref="/curation/series" onRefresh={refresh} pinned offers={offers} onPutBack={(undo) => { other(); putBack(undo); }} pending={pending} />
             {work.offWork.length > 0 ? (
                 <form className={series.subform} method="post" onSubmit={(event) => { other(); submit('work-order', { fields: { move: 'on' } })(event); }} aria-labelledby="put-on-work-heading" {...submitGate(ready)}>
                     <h3 id="put-on-work-heading">Put on Work</h3>

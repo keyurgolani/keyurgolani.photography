@@ -32,8 +32,12 @@ export interface Undo {
     /** What it's about, so an offer that can't be kept any more isn't made. */
     id: string;
     text: string;
-    /** Where in the list it's offered, when it's offered there. */
+    /** Where in the list it was, from 0. */
     index?: number;
+    /** The chapter the photograph started, which a move or Remove leaves with the next one. */
+    chapter?: string;
+    /** What the change left behind, to tell whether it still stands: for a move, the order, so the same row moved on from there is one longer move, put back in one; else the place or point it had. */
+    left?: string;
 }
 
 /** What a press sends: its fields, and what would undo it, or which undo it is. */
@@ -44,7 +48,13 @@ export interface Press {
 }
 
 /** A press, or what works one out as it goes, from the page then. Null sends nothing. */
-export type Sending = Press | (() => Press | null);
+export type Sending = Press | ((form: FormData) => Press | null);
+
+/** What a section offers to put back, and whether it's the last answer's own, which then says it. */
+export interface Offer {
+    undo: Undo;
+    fresh: boolean;
+}
 
 interface Sent extends Omit<Press, 'fields'> {
     form: FormData;
@@ -59,23 +69,24 @@ interface Sent extends Omit<Press, 'fields'> {
 interface Kept {
     answer: OrderActionState;
     undos: Readonly<Record<string, Undo>>;
-    lost: Undo | null;
+    lost: Readonly<Record<string, Undo>>;
+    /** The one the last answer added. */
+    fresh: Undo | null;
     /** What the page showed when the answer's press went. */
     shown: string;
 }
 
-const NOTHING_YET: Kept = { answer: IDLE_ORDER, undos: {}, lost: null, shown: '' };
+const NOTHING_YET: Kept = { answer: IDLE_ORDER, undos: {}, lost: {}, fresh: null, shown: '' };
 
 export function useOrder(action: OrderAction, carried: Record<string, string>) {
     const run = useMemo(() => {
         const kept = keepPage(action);
         return async (previous: Kept, { form, shown, undo, undoes }: Sent): Promise<Kept> => {
             const answer = await kept(previous.answer, form);
-            if (answer === previous.answer) return undo ? { ...previous, lost: undo } : previous;
-            if (answer.status !== 'done') return { ...previous, answer, shown };
-            const undos = Object.fromEntries(Object.entries(previous.undos).filter(([, one]) => one !== undoes));
-            const lost = previous.lost === undoes || previous.lost?.kind === undo?.kind ? null : previous.lost;
-            return { answer, undos: undo ? { ...undos, [undo.kind]: undo } : undos, lost, shown };
+            if (answer === previous.answer) return undo ? { ...previous, lost: { ...previous.lost, [undo.kind]: undo } } : previous;
+            if (answer.status !== 'done') return { ...previous, answer, fresh: null, shown };
+            const left = (from: Readonly<Record<string, Undo>>, now: Undo | undefined) => Object.fromEntries(Object.entries(from).filter(([kind, one]) => one !== undoes && kind !== now?.kind));
+            return { answer, undos: { ...left(previous.undos, undo), ...(undo ? { [undo.kind]: undo } : {}) }, lost: left(previous.lost, undo), fresh: undo ?? null, shown };
         };
     }, [action]);
     const [last, dispatch, out] = useActionState(run, NOTHING_YET);
@@ -89,7 +100,7 @@ export function useOrder(action: OrderAction, carried: Record<string, string>) {
         // One of this section's own is out or waiting: a press sends nothing, but for more of the same move.
         if (busy && !more) return;
         take(() => {
-            const press = typeof sending === 'function' ? sending() : sending;
+            const press = typeof sending === 'function' ? sending(form) : sending;
             if (press === null) return false;
             const { fields, ...rest } = press;
             for (const [name, value] of Object.entries({ ...latest.current.carried, op, ...fields })) form.set(name, value);
@@ -107,6 +118,14 @@ export function useOrder(action: OrderAction, carried: Record<string, string>) {
         go(new FormData(event.currentTarget), op, sending);
     };
     const putBack = (undo: Undo) => send(undo.op, () => ({ fields: undo.fields(), undoes: undo }));
+    /**
+     * What `kind` can put back, while `holds` says the page is still as that change left it. With `lost`, also what a
+     * press that got no answer did, where the page shows by itself that it was made.
+     */
+    const offer = (kind: string, holds: (undo: Undo) => boolean, lost = false): Offer[] => {
+        const undo = [lost ? last.lost[kind] : undefined, last.undos[kind]].find((one) => one !== undefined && holds(one));
+        return undo ? [{ undo, fresh: undo === last.fresh && state === answered }] : [];
+    };
     /** Refresh reads the page again in place, so what can be put back, and what was typed, is still there after it. */
     const refresh = () => {
         answerRef.current?.focus();
@@ -116,7 +135,7 @@ export function useOrder(action: OrderAction, carried: Record<string, string>) {
     // page has caught up with. `answered` is what the server said last, which focus follows.
     const past = old || (answered.status === 'stale' && last.shown !== shown);
     const state: OrderActionState = useMemo(() => (unsent ? { status: 'busy', action: 'move', message: UNSENT, serial: 0 } : past ? IDLE_ORDER : answered), [unsent, past, answered]);
-    return { state, answered, pending: busy, send, sendMore, submit, answerRef, away: () => answered.status === 'done' && away(answerRef.current?.closest('section')), undos: last.undos, lost: last.lost, putBack, refresh };
+    return { state, answered, pending: busy, send, sendMore, submit, answerRef, away: () => answered.status === 'done' && away(answerRef.current?.closest('section')), undos: last.undos, offer, putBack, refresh };
 }
 
 /** The answer's words when it's about `name`, shown by that field. */

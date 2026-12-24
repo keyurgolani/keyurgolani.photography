@@ -174,6 +174,27 @@ describe("A series' sequence", { timeout: 30_000 }, () => {
         expect(await run(orderForm(await out(), 'insert', { ...back, wasCover: '4,x' }))).toMatchObject({ status: 'invalid' });
     });
 
+    it('puts a move back with the chapter the photograph started, also when only the chapter is left to put back (m-285)', async () => {
+        const { root, p } = await world();
+        const harbor = await series(root, HARBOR);
+        const chapters = [{ id: 'ch_dawn', title: 'Dawn', startPhotoId: p[0] }];
+        await writeAuthoredRecord({ ...harbor, chapters }, { expectedVersion: harbor.version, root });
+        const back = { photoId: p[0], position: '1', back: 'yes', wasChapter: 'ch_dawn' };
+        await run(orderForm(await series(root, HARBOR), 'move', { photoId: p[0], position: '3' }));
+        expect(await run(orderForm(await series(root, HARBOR), 'move', back))).toMatchObject({ status: 'done', message: `Put fixture-0001.jpg back at position 1 of 3. It's the start of the chapter Dawn again. ${PUBLIC}` });
+        expect(await series(root, HARBOR)).toMatchObject({ photoIds: [p[0], p[1], p[2]], chapters });
+        // Up and down again by hand: the order is right, the chapter isn't.
+        await run(orderForm(await series(root, HARBOR), 'move', { photoId: p[0], position: '2' }));
+        await run(orderForm(await series(root, HARBOR), 'move', { photoId: p[0], position: '1' }));
+        expect((await series(root, HARBOR)).chapters[0].startPhotoId).toBe(p[1]);
+        expect(await run(orderForm(await series(root, HARBOR), 'move', back))).toMatchObject({ status: 'done' });
+        expect(await series(root, HARBOR)).toMatchObject({ photoIds: [p[0], p[1], p[2]], chapters });
+        // Nothing left to put back.
+        const bytes = authored(root);
+        expect(await run(orderForm(await series(root, HARBOR), 'move', back))).toMatchObject({ status: 'unchanged' });
+        expect(authored(root)).toEqual(bytes);
+    });
+
     it('moves a chapter to the next photograph when the one it starts at moves or goes, and refuses to empty a chapter', async () => {
         const { root, p } = await world();
         const harbor = await series(root, HARBOR);
@@ -233,6 +254,16 @@ describe('The cover and the opening photograph', { timeout: 30_000 }, () => {
         expect(authored(root)).toEqual(bytes);
     });
 
+    it('puts the cover before back with its focal point exactly as the record held it (m-285)', async () => {
+        const { root, p } = await world();
+        const harbor = await series(root, HARBOR);
+        await writeAuthoredRecord({ ...harbor, cover: { photoId: p[0], focalPoint: { x: 0.41237, y: 0.3 } } }, { expectedVersion: harbor.version, root });
+        await run(orderForm(await series(root, HARBOR), 'cover', { photoId: p[1], focal: 'none' }));
+        expect(await run(orderForm(await series(root, HARBOR), 'cover', { photoId: p[0], back: 'yes', wasCover: '0.41237,0.3' }))).toMatchObject({ status: 'done' });
+        expect((await series(root, HARBOR)).cover).toEqual({ photoId: p[0], focalPoint: { x: 0.41237, y: 0.3 } });
+        expect(await run(orderForm(await series(root, HARBOR), 'cover', { photoId: p[1], back: 'yes', wasCover: '4,x' }))).toMatchObject({ status: 'invalid' });
+    });
+
     it('sets the opening photograph, and clears it', async () => {
         const { root, p } = await world();
         let shown = await series(root, HARBOR);
@@ -260,6 +291,20 @@ describe('Chapters', { timeout: 30_000 }, () => {
         const after = await series(root, HARBOR);
         expect(after.chapters).toEqual([]);
         expect(after.photoIds).toEqual([p[0], p[1], p[2]]);
+    });
+
+    it('puts a removed chapter back as the same chapter, unless its ID is taken (m-285)', async () => {
+        const { root, p } = await world();
+        const harbor = await series(root, HARBOR);
+        const chapters = [{ id: 'ch_dawn', title: 'Dawn', startPhotoId: p[0] }, { id: 'ch_dusk', title: 'Dusk', startPhotoId: p[2] }];
+        await writeAuthoredRecord({ ...harbor, chapters }, { expectedVersion: harbor.version, root });
+        await run(orderForm(await series(root, HARBOR), 'chapter-remove', { chapterId: 'ch_dawn' }));
+        const back = { title: 'Dawn', startPhotoId: p[0], back: 'yes', wasChapter: 'ch_dawn' };
+        expect(await run(orderForm(await series(root, HARBOR), 'chapter-add', back))).toMatchObject({ status: 'done', message: `Put the chapter Dawn back, starting at fixture-0001.jpg. ${PUBLIC}` });
+        expect((await series(root, HARBOR)).chapters).toEqual(chapters);
+        await run(orderForm(await series(root, HARBOR), 'chapter-add', { ...back, startPhotoId: p[1] }));
+        const after = (await series(root, HARBOR)).chapters.map((chapter) => chapter.id);
+        expect(new Set(after).size).toBe(3);
     });
 
     it('refuses a start another chapter has, one out of order, and a chapter the series lacks, writing nothing', async () => {
@@ -393,6 +438,18 @@ describe('Work order and the featured series', { timeout: 30_000 }, () => {
         expect(authored(root)).toEqual(bytes);
         expect(await work(workForm(await site(root), 'work-order', { seriesId: HARBOR, move: 'on' }))).toMatchObject({ status: 'done', message: `Put Harbor on Work, last. ${PUBLIC}` });
         expect((await site(root)).seriesOrder).toEqual([COAST, HARBOR]);
+    });
+
+    it('puts a series back on Work at the place it had among those shown (m-285)', async () => {
+        const { root } = await world();
+        await work(workForm(await site(root), 'work-order', { seriesId: DRAFT, move: 'off' }));
+        expect(await work(workForm(await site(root), 'work-order', { seriesId: DRAFT, move: 'on', position: '2' }))).toMatchObject({ status: 'done', message: `Put Salt roads back on Work, at place 2 of 3. ${PUBLIC}` });
+        expect((await site(root)).seriesOrder).toEqual([HARBOR, DRAFT, COAST]);
+        await work(workForm(await site(root), 'work-order', { seriesId: COAST, move: 'off' }));
+        await work(workForm(await site(root), 'work-order', { seriesId: DRAFT, move: 'off' }));
+        // Last, once the list is shorter than the place it had.
+        expect(await work(workForm(await site(root), 'work-order', { seriesId: COAST, move: 'on', position: '3' }))).toMatchObject({ status: 'done', message: `Put Coast back on Work, at place 2 of 2. ${PUBLIC}` });
+        expect((await site(root)).seriesOrder).toEqual([HARBOR, COAST]);
     });
 
     it('moves a series straight to a place, as several presses add up to, past one it can\'t read (m-383)', async () => {

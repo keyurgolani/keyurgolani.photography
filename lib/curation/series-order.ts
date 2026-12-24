@@ -146,7 +146,7 @@ function chapterTitle(form: FormData): string {
     return invalid(`The chapter title is ${problem.length} characters long, over its limit of ${problem.limit}. ${NOTHING}`, 'chapterTitle');
 }
 
-/** Put it back, after Remove: what the photograph was to the series, each made again only while nothing else has taken its place. */
+/** Put it back, after a change: what it cleared or moved besides, each made again only while nothing else has taken its place. */
 interface PutBack {
     cover: { focalPoint: { x: number; y: number } | null } | null;
     opening: boolean;
@@ -168,11 +168,11 @@ function putBackFrom(form: FormData): PutBack | null {
 /** What a series form asks for, read and checked before any record is: positions are turned into anchors later, against the record. */
 type Request =
     | { kind: 'insert'; photoId: string; position: number; back: PutBack | null }
-    | { kind: 'move'; photoId: string; position: number }
+    | { kind: 'move'; photoId: string; position: number; back: PutBack | null }
     | { kind: 'remove'; photoId: string }
     | { kind: 'cover'; photoId: string; focalPoint: { x: number; y: number } | null }
     | { kind: 'opening'; photoId: string | null }
-    | { kind: 'chapter-add'; title: string; startPhotoId: string }
+    | { kind: 'chapter-add'; title: string; startPhotoId: string; back: PutBack | null }
     | { kind: 'chapter-move'; chapterId: string; startPhotoId: string }
     | { kind: 'chapter-remove'; chapterId: string };
 
@@ -183,11 +183,14 @@ function requested(kind: SeriesOrderKind, form: FormData): Request {
         case 'insert':
             return { kind, photoId: photoFrom(form, 'photoId', { message: `Choose a photograph to add. ${NOTHING}`, field: 'addPhoto' }), position: positionFrom(form), back: putBackFrom(form) };
         case 'move':
-            return { kind, photoId: photoFrom(form, 'photoId', null), position: positionFrom(form) };
+            return { kind, photoId: photoFrom(form, 'photoId', null), position: positionFrom(form), back: putBackFrom(form) };
         case 'remove':
             return { kind, photoId: photoFrom(form, 'photoId', null) };
         case 'cover': {
             const photoId = photoFrom(form, 'photoId', { message: `Choose the cover. ${NOTHING}`, field: 'cover' });
+            // The cover before, with its point as the record held it, finer than the page's percentages.
+            const back = putBackFrom(form)?.cover;
+            if (back) return { kind, photoId, focalPoint: back.focalPoint };
             const focal = field(form, 'focal');
             if (focal !== 'none' && focal !== 'set') return invalid('The form is missing a field. Refresh the page.');
             if (focal === 'none') return { kind, photoId, focalPoint: null };
@@ -201,7 +204,7 @@ function requested(kind: SeriesOrderKind, form: FormData): Request {
             return { kind, photoId: value === 'none' ? null : photoFrom(form, 'photoId', null) };
         }
         case 'chapter-add':
-            return { kind, title: chapterTitle(form), startPhotoId: photoFrom(form, 'startPhotoId', START) };
+            return { kind, title: chapterTitle(form), startPhotoId: photoFrom(form, 'startPhotoId', START), back: putBackFrom(form) };
         case 'chapter-move':
             return { kind, chapterId: chapterFrom(form), startPhotoId: photoFrom(form, 'startPhotoId', START) };
         case 'chapter-remove':
@@ -231,7 +234,7 @@ function toOp(request: Request, record: AuthoredSeries): SeriesOp {
         case 'opening':
             return { kind: 'setOpeningPhoto', seriesId, photoId: request.photoId };
         case 'chapter-add':
-            return { kind: 'addChapter', seriesId, title: request.title, startPhotoId: request.startPhotoId };
+            return { kind: 'addChapter', seriesId, title: request.title, startPhotoId: request.startPhotoId, ...(request.back?.chapterId ? { chapterId: request.back.chapterId } : {}) };
         case 'chapter-move':
             return { kind: 'moveChapterStart', seriesId, chapterId: request.chapterId, startPhotoId: request.startPhotoId };
         case 'chapter-remove':
@@ -265,6 +268,7 @@ async function doneText(request: Request, before: AuthoredSeries, name: Namer): 
             if (request.back) return `Put ${await name(request.photoId)} back at position ${request.position} of ${before.photoIds.length + 1}.`;
             return `Added ${await name(request.photoId)} at position ${request.position} of ${before.photoIds.length + 1}.`;
         case 'move':
+            if (request.back) return `Put ${await name(request.photoId)} back at position ${request.position} of ${before.photoIds.length}.`;
             return `Moved ${await name(request.photoId)} to position ${request.position} of ${before.photoIds.length}.`;
         case 'remove':
             return `Took ${await name(request.photoId)} out of the series.`;
@@ -275,6 +279,7 @@ async function doneText(request: Request, before: AuthoredSeries, name: Namer): 
         case 'opening':
             return request.photoId === null ? 'The series has no opening photograph now, so it opens on its first photograph.' : `${await name(request.photoId)} is the opening photograph now.`;
         case 'chapter-add':
+            if (request.back) return `Put the chapter ${request.title} back, starting at ${await name(request.startPhotoId)}.`;
             return `Added the chapter ${request.title}, starting at ${await name(request.startPhotoId)}.`;
         case 'chapter-move':
             return `The chapter ${chapterName(before, request.chapterId)} starts at ${await name(request.startPhotoId)} now.`;
@@ -405,12 +410,12 @@ function underLock<T>(root: string, base: string | null, options: OrderActionOpt
 }
 
 /**
- * After Put it back's insert, under the same hold: the photograph is the cover, the opening photograph or its chapter's
- * start again, where Remove cleared or moved that and nothing was chosen since. Says what it made again.
+ * After Put it back's insert or move, under the same hold: the photograph is the cover, the opening photograph or its
+ * chapter's start again, where Remove, or the move, cleared or moved that and nothing was chosen since. Says what it made again.
  */
 async function madeAgain(root: string, lock: LockContext, base: string | null, photoId: string, position: number, back: PutBack, before: AuthoredSeries, from: number): Promise<string> {
     const seriesId = before.id;
-    const chapter = before.chapters.find((entry) => entry.id === back.chapterId && entry.startPhotoId === before.photoIds[position - 1]);
+    const chapter = before.chapters.find((entry) => entry.id === back.chapterId && entry.startPhotoId === before.photoIds.filter((id) => id !== photoId)[position - 1]);
     const steps: { op: SeriesOp; what: string }[] = [
         ...(back.cover && before.cover === null ? [{ op: { kind: 'setCover' as const, seriesId, photoId, focalPoint: back.cover.focalPoint }, what: 'the cover' }] : []),
         ...(back.opening && before.openingPhotoId === undefined ? [{ op: { kind: 'setOpeningPhoto' as const, seriesId, photoId }, what: 'the opening photograph' }] : []),
@@ -449,8 +454,11 @@ async function runSeriesOp(kind: SeriesOrderKind, form: FormData, root: string, 
         if (op.kind === 'insert') await checkAddable(root, registry, op.photoId, name);
         const result = await applySequenceOp({ dataRoot: root }, op, { expectedVersion, actor: EDITOR, lock, review: reviewOf(base) });
         if (!result.ok) throw await seriesRefusal(result.error, request, op, before, name, root);
-        if (!result.changed) throw new UnchangedOrder(UNCHANGED[kind]);
-        const again = request.kind === 'insert' && request.back ? await madeAgain(root, lock, base, request.photoId, request.position, request.back, before, result.version) : '';
+        const back = request.kind === 'insert' || request.kind === 'move' ? request.back : null;
+        // Moved up and down again, a photograph is where it was, but the chapter it started isn't.
+        if (!result.changed && !back) throw new UnchangedOrder(UNCHANGED[kind]);
+        const again = back && (request.kind === 'insert' || request.kind === 'move') ? await madeAgain(root, lock, base, request.photoId, request.position, back, before, result.version) : '';
+        if (!result.changed && !again) throw new UnchangedOrder(UNCHANGED[kind]);
         const notes = await Promise.all(result.consequences.map((consequence) => consequenceText(consequence, before, name)));
         return [await doneText(request, before, name), ...(again ? [again] : []), ...notes, NOTHING_PUBLIC].join(' ');
     });
@@ -486,14 +494,16 @@ function moved(order: readonly string[], seriesId: string, move: 'up' | 'down', 
 type SiteChange = { seriesIds: string[]; done: string } | { unchanged: string };
 
 /** What a site form asks for, read before the lock. The change itself is worked out under it, from the records as the write finds them. */
-type WorkRequest = { seriesId: string; move: 'up' | 'down' | 'off' | 'on' } | { seriesId: string; move: 'to'; position: number };
+type WorkRequest = { seriesId: string; move: 'up' | 'down' | 'off' } | { seriesId: string; move: 'on'; position: number | null } | { seriesId: string; move: 'to'; position: number };
 
 function workRequest(form: FormData): WorkRequest {
     const seriesId = field(form, 'seriesId') ?? '';
     if (!SERIES_ID_RE.test(seriesId)) invalid('The form names no series. Refresh the page.');
     const move = field(form, 'move');
     if (move === 'to') return { seriesId, move, position: positionFrom(form, null) };
-    if (move !== 'up' && move !== 'down' && move !== 'off' && move !== 'on') return invalid('The form is missing a field. Refresh the page.');
+    // Put it back after Take off Work carries the place it had. Put on Work has none, and goes last.
+    if (move === 'on') return { seriesId, move, position: field(form, 'position') === null ? null : positionFrom(form, null) };
+    if (move !== 'up' && move !== 'down' && move !== 'off') return invalid('The form is missing a field. Refresh the page.');
     return { seriesId, move };
 }
 
@@ -515,7 +525,7 @@ function droppedNote(count: number, list: 'Work order' | 'The featured series'):
 
 /**
  * A Work order change: a series up or down past the next one shown, to a place among those shown, off Work, or on it,
- * last. Entries for series the
+ * last or back at the place it had. Entries for series the
  * draft no longer holds are left out, since `photos series order`'s rules refuse the whole list while any is there.
  */
 function workChange(request: WorkRequest, site: AuthoredSite | null, { readable, kept }: Known): SiteChange {
@@ -532,7 +542,13 @@ function workChange(request: WorkRequest, site: AuthoredSite | null, { readable,
     const listed = order.includes(seriesId);
     if (move === 'on') {
         if (listed) return only(`${title} is in Work order already, so nothing changed.`);
-        return { seriesIds: [...order, seriesId], done: `Put ${title} on Work, last.${note}` };
+        const at = request.move === 'on' ? request.position : null;
+        if (at === null) return { seriesIds: [...order, seriesId], done: `Put ${title} on Work, last.${note}` };
+        // Before the series that has its place now, or last, once the list is shorter than that.
+        const shown = order.filter((id) => readable.has(id));
+        const place = Math.min(at, shown.length + 1);
+        const next = place > shown.length ? order.length : order.indexOf(shown[place - 1]);
+        return { seriesIds: [...order.slice(0, next), seriesId, ...order.slice(next)], done: `Put ${title} back on Work, at place ${place} of ${shown.length + 1}.${note}` };
     }
     if (!listed) throw new StaleOrder(WORK_STALE);
     if (move === 'off') {

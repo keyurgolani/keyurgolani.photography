@@ -6,8 +6,8 @@ import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderSeries } from './actions';
 import Thumbnail from './Thumbnail';
-import { errorFor, offWhile, useOrder } from './useOrder';
-import { useMoves } from './useMoves';
+import { errorFor, offWhile, useOrder, type Press, type Sending, type Undo } from './useOrder';
+import { movedTo, useMoves } from './useMoves';
 import { useLatest } from './useTurn';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
@@ -15,6 +15,9 @@ import { IDLE_ORDER, NOTHING_PUBLIC, placeLabel, type SeriesOrderView } from '@/
 
 /** The control a row's last press was, so focus can go back to it on the photograph's new row. */
 type Pressed = { photoId: string; control: 'up' | 'down' | 'out' };
+
+/** An order, to tell whether it's still the one a change left. */
+const orderOf = (photos: readonly { id: string }[]) => photos.map((photo) => photo.id).join(' ');
 
 /**
  * A series' sequence (#150's 2b): its photographs in order, each with Move
@@ -26,10 +29,11 @@ type Pressed = { photoId: string; control: 'up' | 'down' | 'out' };
  * read out from the region; any other answer takes focus itself, or the
  * field it's about does. Remove's answer stands where the photograph was,
  * with Put it back, which stays until it's used or another one is taken
- * out: a press that's refused or lost doesn't take it away. Each change goes to the draft only.
+ * out: a press that's refused or lost doesn't take it away. A move is put
+ * back the same way, from its answer. Each change goes to the draft only.
  */
 export default function SequenceEditor({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, send, sendMore, submit, answerRef, away, undos, lost, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, send, sendMore, submit, answerRef, away, undos, offer, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
     // Add and Move to a position submit by hand, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const listRef = useRef<HTMLOListElement>(null);
@@ -49,7 +53,26 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const follows = photos.findIndex((photo) => photo.id === after);
     const addPosition = after === 'start' ? 1 : follows === -1 ? count + 1 : follows + 2;
     const afterAt = (position: number) => (position > count ? 'end' : position === 1 ? 'start' : photos[position - 2].id);
-    const { shown, moving, settle, move } = useMoves('move', { rows: photos, pending, send, sendMore, press: (photoId, _from, to) => ({ fields: { photoId, position: String(to + 1) } }) });
+    const undoneBy = useLatest(undos);
+    /** A move, and what puts it back: the photograph's place, and the chapter it started, which stays behind with the next one. */
+    const moveTo = (photoId: string, to: number): Press => {
+        const { photos: now, chapters } = latest.current;
+        const index = now.findIndex((photo) => photo.id === photoId);
+        const fields = { photoId, position: String(to + 1) };
+        // The server says what's wrong with one it can't do.
+        if (index === -1 || to >= now.length) return { fields };
+        const before = undoneBy.current.move;
+        // Moved on from where the last move left it: one longer move, back to where that one started.
+        if (before?.id === photoId && before.left === orderOf(now)) {
+            const same = { ...before, left: orderOf(movedTo(now, index, to)) };
+            // By hand back at its place, with nothing left behind, there's nothing to put back.
+            return before.index === to && !before.chapter ? { fields, undoes: before } : { fields, undo: same };
+        }
+        const chapter = chapters.find((entry) => entry.startPhotoId === photoId)?.id;
+        const back = () => ({ photoId, position: String(Math.min(index, latest.current.photos.length - 1) + 1), back: 'yes', ...(chapter ? { wasChapter: chapter } : {}) });
+        return { fields, undo: { kind: 'move', op: 'move', id: photoId, text: `${now[index].name} was at position ${index + 1} before.`, index, chapter, left: orderOf(movedTo(now, index, to)), fields: back } };
+    };
+    const { shown, moving, settle, move } = useMoves('move', { rows: photos, pending, send, sendMore, press: (photoId, _from, to) => moveTo(photoId, to) });
     const step = (photoId: string, control: 'up' | 'down') => {
         // A press that doesn't count mustn't take over where the answer puts focus either.
         if (move(photoId, control)) pressed.current = { photoId, control };
@@ -59,9 +82,9 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
         settle();
         pressed.current = null;
     };
-    const submitOther = (op: string) => (event: FormEvent<HTMLFormElement>) => {
+    const submitOther = (op: string, sending?: Sending) => (event: FormEvent<HTMLFormElement>) => {
         if (!pending) other();
-        submit(op)(event);
+        submit(op, sending)(event);
     };
     const remove = (photoId: string) => {
         if (pending) return;
@@ -85,7 +108,14 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
         });
     };
     /** The photograph Remove took out last, until it's put back or another is taken out: in the list, at the place it left, so the page stays where it is. */
-    const taken = [lost, undos.remove].find((undo) => undo?.kind === 'remove' && !photos.some((photo) => photo.id === undo.id)) ?? null;
+    const taken = offer('remove', (undo) => !photos.some((photo) => photo.id === undo.id), true)[0]?.undo ?? null;
+    /** The last move, while the photograph isn't back where it was, or its chapter isn't. */
+    const movedLast = offer('move', ({ id, index, chapter }) => photos.some((photo, at) => photo.id === id && (at !== index || order.chapters.some((entry) => entry.id === chapter && entry.startPhotoId !== id))));
+    const putMoveBack = (undo: Undo) => {
+        if (pending) return;
+        other();
+        putBack(undo);
+    };
     /** Remove's answer, while it's the last one, is said there. */
     const justTaken = taken !== null && taken === undos.remove && state.status === 'done' && state.action === 'remove';
     /** Focus on the control pressed last, on the photograph's row as it is now. */
@@ -206,7 +236,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                     {rows}
                 </ol>
             )}
-            <SeriesAnswer state={justTaken ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} pinned />
+            <SeriesAnswer state={justTaken ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} pinned offers={movedLast} onPutBack={putMoveBack} pending={pending} />
 
             <form className={series.subform} method="post" onSubmit={submitOther('insert')} aria-labelledby="add-photo-heading" {...submitGate(ready)}>
                 <h3 id="add-photo-heading">Add a photograph</h3>
@@ -273,7 +303,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
             </form>
 
             {count > 2 ? (
-                <form className={series.subform} method="post" onSubmit={submitOther('move')} aria-labelledby="move-photo-heading" {...submitGate(ready)}>
+                <form className={series.subform} method="post" onSubmit={submitOther('move', (form) => moveTo(String(form.get('photoId')), Number(form.get('position')) - 1))} aria-labelledby="move-photo-heading" {...submitGate(ready)}>
                     <h3 id="move-photo-heading">Move to a position</h3>
                     <label className={styles.label}>
                         Photograph

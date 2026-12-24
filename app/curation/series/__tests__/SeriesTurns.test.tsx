@@ -87,7 +87,7 @@ function applied(order: SeriesOrderView, fields: Fields): SeriesOrderView {
     const handed = order.chapters.map((chapter) => (chapter.startPhotoId === fields.photoId ? { ...chapter, startPhotoId: order.photos[order.photos.findIndex((entry) => entry.id === fields.photoId) + 1]?.id } : chapter));
     switch (fields.op) {
         case 'move':
-            return { ...order, version, photos: at(rest, photo!, Number(fields.position) - 1), chapters: handed };
+            return { ...order, version, photos: at(rest, photo!, Number(fields.position) - 1), chapters: fields.wasChapter ? handed.map((chapter) => (chapter.id === fields.wasChapter ? { ...chapter, startPhotoId: fields.photoId } : chapter)) : handed };
         case 'remove':
             return { ...order, version, photos: rest, chapters: handed, cover: order.cover?.photoId === fields.photoId ? null : order.cover };
         case 'insert':
@@ -96,6 +96,12 @@ function applied(order: SeriesOrderView, fields: Fields): SeriesOrderView {
             return { ...order, version, cover: { photoId: fields.photoId, focalPoint: null } };
         case 'chapter-remove':
             return { ...order, version, chapters: order.chapters.filter((chapter) => chapter.id !== fields.chapterId) };
+        case 'chapter-add':
+            return { ...order, version, chapters: [...order.chapters, { id: fields.wasChapter ?? 'ch_new', title: fields.title, startPhotoId: fields.startPhotoId }] };
+        case 'chapter-move':
+            return { ...order, version, chapters: order.chapters.map((chapter) => (chapter.id === fields.chapterId ? { ...chapter, startPhotoId: fields.startPhotoId } : chapter)) };
+        case 'opening':
+            return { ...order, version, openingPhotoId: fields.photoId === 'none' ? null : fields.photoId };
         default:
             return { ...order, version };
     }
@@ -509,14 +515,13 @@ it('holds what a press on a row did, or was refused for, at the screen edge whil
     await answerNext();
     const said = screen.getByText('Not that one.').closest('[role="status"]')!;
     expect(said).toHaveFocus();
-    expect(said.className).toMatch(/pinned/);
     // Straight after the list, in the section that holds both, so it goes no further than the list's end.
-    expect(said.previousElementSibling).toBe(screen.getByRole('list', { name: 'Photographs in order' }));
+    expect(said.closest('[class*="pinned"]')!.previousElementSibling).toBe(screen.getByRole('list', { name: 'Photographs in order' }));
     unmount();
     render(<WorkPage />);
     await press('Move down: 1. Harbor');
     await answerNext();
-    expect(screen.getByText('Did work-order.').closest('[role="status"]')!.className).toMatch(/pinned/);
+    expect(screen.getByText('Did work-order.').closest('[class*="pinned"]')).not.toBeNull();
 });
 
 describe('a choice whose photograph is taken out of the series (m-433)', () => {
@@ -598,4 +603,107 @@ it('keeps the place chosen for a new photograph after the same one, whatever mov
     await press('Remove: 1. Photo 3');
     await answerNext();
     expect(chosen()).toBe('5, the end');
+});
+
+describe('Put it back for a move, a cover, a chapter and Work order (m-285)', () => {
+    const ids = () => shownOrder.photos.map((photo) => Number(photo.id.slice(-3)));
+    const back = (what: string | RegExp) => screen.getByRole('button', { name: what });
+
+    it('puts a photograph back where it was with its chapter, after one move or a run of them', async () => {
+        render(<SeriesPage />);
+        await press('Move down: 1. Photo 1');
+        await answerNext();
+        await press('Move down: 2. Photo 1');
+        await answerNext();
+        expect(shownOrder.chapters[0].startPhotoId).toBe(P(2));
+        await press('Put it back: Photo 1 was at position 1 before');
+        expect(server.forms.at(-1)).toMatchObject({ op: 'move', photoId: P(1), position: '1', back: 'yes', wasChapter: 'ch_dawn' });
+        await answerNext();
+        expect(ids()).toEqual([1, 2, 3, 4, 5]);
+        expect(shownOrder.chapters[0].startPhotoId).toBe(P(1));
+        expect(screen.queryByRole('button', { name: /^Put it back/ })).toBeNull();
+    });
+
+    it("offers it still when the photograph is back by hand but its chapter isn't, and not when all is as it was", async () => {
+        render(<SeriesPage />);
+        await press('Move down: 1. Photo 1');
+        await answerNext();
+        await press('Move up: 2. Photo 1');
+        await answerNext();
+        expect(ids()).toEqual([1, 2, 3, 4, 5]);
+        await press('Put it back: Photo 1 was at position 1 before');
+        await answerNext();
+        expect(shownOrder.chapters[0].startPhotoId).toBe(P(1));
+        await press('Move down: 2. Photo 2');
+        await answerNext();
+        await press('Move up: 3. Photo 2');
+        await answerNext();
+        expect(screen.queryByRole('button', { name: /^Put it back/ })).toBeNull();
+    });
+
+    it('undoes Move to a position, and stays offered through other changes, saying what it would do', async () => {
+        render(<SeriesPage />);
+        const form = within(screen.getByRole('form', { name: 'Move to a position' }));
+        fireEvent.change(form.getByLabelText('Photograph'), { target: { value: P(5) } });
+        await press('Move');
+        await answerNext();
+        expect(ids()).toEqual([5, 1, 2, 3, 4]);
+        await press('Set opening photograph');
+        await answerNext();
+        expect(screen.getByText('Photo 5 was at position 5 before.')).toBeInTheDocument();
+        await press(/^Put it back: Photo 5/);
+        await answerNext();
+        expect(ids()).toEqual([1, 2, 3, 4, 5]);
+    });
+
+    it('puts the cover back with the focal point the record held, and the opening photograph', async () => {
+        render(<SeriesPage />);
+        fireEvent.change(screen.getByLabelText('Cover photograph'), { target: { value: P(3) } });
+        await press('Set cover');
+        await answerNext();
+        fireEvent.change(within(screen.getByRole('form', { name: 'Opening photograph' })).getByLabelText('Opening photograph'), { target: { value: 'none' } });
+        await press('Set opening photograph');
+        await answerNext();
+        await press(/^Put it back: Photo 1 was the cover before/);
+        expect(server.forms.at(-1)).toMatchObject({ op: 'cover', photoId: P(1), back: 'yes', wasCover: '0.4,0.255' });
+        await answerNext();
+        await press('Put it back: Photo 2 was the opening photograph before');
+        expect(server.forms.at(-1)).toMatchObject({ op: 'opening', photoId: P(2) });
+        await answerNext();
+        expect(shownOrder.openingPhotoId).toBe(P(2));
+    });
+
+    it("puts a removed chapter back with its title, its start and its own ID, also after another change, and a start that was moved", async () => {
+        render(<SeriesPage />);
+        await press('Remove chapter: Dusk (at 4)');
+        await answerNext();
+        await press('Move down: 1. Photo 1');
+        await answerNext();
+        await press(/^Put it back: The chapter Dusk/);
+        expect(server.forms.at(-1)).toMatchObject({ op: 'chapter-add', title: 'Dusk', startPhotoId: P(4), back: 'yes', wasChapter: 'ch_dusk' });
+        await answerNext();
+        fireEvent.change(screen.getByLabelText('Starts at: Dusk (at 4)'), { target: { value: P(5) } });
+        await press('Move start: Dusk (at 4)');
+        await answerNext();
+        await press('Put it back: The chapter Dusk started at Photo 4 before');
+        expect(server.forms.at(-1)).toMatchObject({ op: 'chapter-move', chapterId: 'ch_dusk', startPhotoId: P(4) });
+    });
+
+    it('puts a series back on Work at the place it had, and back from a move', async () => {
+        render(<WorkPage />);
+        await press('Take off Work: 2. Coast');
+        await answerNext();
+        await press('Save featured');
+        await answerNext();
+        await press('Put it back: Coast is off Work');
+        expect(server.forms.at(-1)).toMatchObject({ seriesId: 'ser_coast', move: 'on', position: '2' });
+        await answerNext();
+        expect(shownWork.order.map((entry) => entry.title)).toEqual(['Harbor', 'Coast', 'Salt roads', 'Ferries']);
+        await press('Move down: 1. Harbor');
+        await answerNext();
+        await press('Put it back: Harbor was at place 1 before');
+        expect(server.forms.at(-1)).toMatchObject({ seriesId: 'ser_harbor', move: 'to', position: '1' });
+        await answerNext();
+        expect(back(/^Move up: 1\. Harbor/)).toBeInTheDocument();
+    });
 });

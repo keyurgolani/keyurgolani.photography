@@ -18,7 +18,7 @@ interface Moves<Row> {
 }
 
 /** `list` with the one at `from` at `to`. */
-function movedTo<Row>(list: readonly Row[], from: number, to: number): Row[] {
+export function movedTo<Row>(list: readonly Row[], from: number, to: number): Row[] {
     const rest = list.filter((_, index) => index !== from);
     return [...rest.slice(0, to), list[from], ...rest.slice(to)];
 }

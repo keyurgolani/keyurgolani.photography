@@ -32,7 +32,8 @@ export type SeriesOp =
     /** Omit `focalPoint` to keep the current cover's, or pass null to clear it. */
     | { kind: 'setCover'; seriesId: string; photoId: string; focalPoint?: FocalPoint | null }
     | { kind: 'setOpeningPhoto'; seriesId: string; photoId: string | null }
-    | { kind: 'addChapter'; seriesId: string; title: string; startPhotoId: string }
+    /** `chapterId` is a removed chapter's, when it's put back, so it's the same chapter as before. */
+    | { kind: 'addChapter'; seriesId: string; title: string; startPhotoId: string; chapterId?: string }
     | { kind: 'moveChapterStart'; seriesId: string; chapterId: string; startPhotoId: string }
     | { kind: 'removeChapter'; seriesId: string; chapterId: string };
 
@@ -311,7 +312,8 @@ export function applySeriesOp(series: AuthoredSeries, op: SeriesOp, context: Seq
             const at = series.photoIds.indexOf(op.startPhotoId);
             const before = series.chapters.filter((entry) => series.photoIds.indexOf(entry.startPhotoId) < at);
             const after = series.chapters.filter((entry) => series.photoIds.indexOf(entry.startPhotoId) >= at);
-            return changedTo({ ...series, chapters: [...before, { id: context.newChapterId(), title: op.title, startPhotoId: op.startPhotoId }, ...after] });
+            const chapterId = op.chapterId !== undefined && !series.chapters.some((entry) => entry.id === op.chapterId) ? op.chapterId : context.newChapterId();
+            return changedTo({ ...series, chapters: [...before, { id: chapterId, title: op.title, startPhotoId: op.startPhotoId }, ...after] });
         }
         case 'moveChapterStart': {
             const moving = series.chapters.find((entry) => entry.id === op.chapterId);
