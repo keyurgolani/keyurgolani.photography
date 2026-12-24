@@ -61,6 +61,15 @@ describe("Home's slide framing", () => {
     };
     expect([mat('light'), mat('bright'), mat('dark'), mat('black')]).toEqual(['#f8f5ee', '#fff', undefined, undefined]);
   });
+
+  it("hangs Bright's photograph in its covers' white mat and black line, the smaller on a phone", () => {
+    const found: string[] = [];
+    postcss.parse(read('HomeChrome.module.css')).walkRules(":global(html[data-theme='bright']) .root", (rule) => {
+      const at = rule.parent?.type === 'atrule' ? (rule.parent as AtRule).params : '';
+      rule.walkDecls('--gah-stage-surround', (decl) => void found.push(`${at} ${decl.value}`.trim()));
+    });
+    expect(found).toEqual(['var(--gah-surround-md)', '(max-width: 39.99rem) var(--gah-surround-sm)']);
+  });
 });
 
 describe("Home's change of photograph", () => {

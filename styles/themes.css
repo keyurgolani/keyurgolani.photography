@@ -37,7 +37,6 @@ html[data-theme='black'] {
   --gah-ink: #f5f5f5;
   --gah-ink-soft: rgba(255, 255, 255, 0.76);
   --gah-ink-muted: rgba(255, 255, 255, 0.62);
-  --gah-label: #bdbdbd;
   /* No lines: the nav's hairline, the series' dividers and the error page's rule go dark. The strong rule stays for
      what needs an edge to work: a field, a control, a missing photograph's box, a link's underline. */
   --gah-rule: transparent;
@@ -74,8 +73,8 @@ html[data-theme='light'] {
   --gah-raised: #f5f1e8;
   --gah-ink: #29231d;
   --gah-ink-soft: #4d443a;
-  --gah-ink-muted: #645a4e;
-  --gah-label: #645a4e;
+  --gah-ink-muted: #594f44;
+  --gah-label: #594f44;
   --gah-rule: rgba(41, 35, 29, 0.14);
   --gah-rule-strong: #847767;
   --gah-accent: #2a4a72;
@@ -85,10 +84,10 @@ html[data-theme='light'] {
   --glass-edge: rgba(255, 255, 255, 0.9);
   --glass-sheen: linear-gradient(170deg, rgba(255, 255, 255, 0.45), transparent 55%);
   --gah-action: #2a4a72;
-  --gah-action-ink: #fbf8f2;
+  --gah-action-ink: #f8f5ee;
   --gah-radius: 2px;
   --focus-ring-light: #1d2f48;
-  --focus-ring-dark: #fbf8f2;
+  --focus-ring-dark: #f8f5ee;
 }
 
 html[data-theme='bright'] {
@@ -125,15 +124,15 @@ html[data-theme='bright'] {
   --gah-popover-shadow: none;
 }
 
-/* The photo surround, sm and md (spec §3): Work's covers and the series' cover take md (sm on a phone), the sequence's
-   thumbnails sm. Each is stacked shadows outside the photograph's box, so it never changes the crop or the box, and
-   --gah-room-* is its real thickness, which the grids, the copy and the focus rings reserve. A sequence slot is one
+/* The photo surround, sm and md (spec §3): Home's photograph, Work's covers, the series' cover and About's portrait take
+   md (sm on a phone), the sequence's thumbnails and Home's portrait sm. Each is stacked shadows outside the photograph's
+   box, so it never changes the crop or the box, and --gah-room-* is its real thickness, which the grids, the copy and the focus rings reserve. A sequence slot is one
    frame size with a window cut to each print: the slot carries the mat (--gah-mat-fill) and the outer layers
    (--gah-slot-surround-sm), and the print, sized to its own ratio, carries its own edge (--gah-print-edge) and is centred
    in the mat (--gah-print-margin: auto). Light's sequence captions take the serif (--gah-caption-font). Dark sets none of
    these, so every module falls back to its own: no surround and no mat, so the print stands in the slot's lower left
-   corner, on its own number and title, and the hover ring is the print's. The Viewer's lg size comes with the Viewer's PR. The mark's
-   outline resolves on html, so a subtree that sets its own --gah-rule-strong doesn't move it (none does). */
+   corner, on its own number and title, and the hover ring is the print's. The Viewer's lg is its own
+   (StoryViewer.module.css). The mark's outline resolves on html, so a subtree that sets its own --gah-rule-strong doesn't move it (none does). */
 /* Black's photographs: square to the screen, with nothing around them. No surround, no print edge, no mat; a letterbox
    is the ground, so a print of any shape sits on black. The hover and focus rings stay, since they're states, not
    frames. */
@@ -181,6 +180,18 @@ html[data-theme='bright'] {
     --glass-tint: 100%;
     --glass-tint-control: 100%;
     --glass-sheen: none;
+  }
+}
+
+/* More contrast: every softer ink is the ink, and every hairline the strong rule, Black's too, which otherwise draws
+   none. */
+@media (prefers-contrast: more) {
+  html[data-theme] {
+    --gah-ink-soft: var(--gah-ink);
+    --gah-ink-muted: var(--gah-ink);
+    --gah-label: var(--gah-ink);
+    --gah-caption-ink: var(--gah-ink);
+    --gah-rule: var(--gah-rule-strong);
   }
 }
 

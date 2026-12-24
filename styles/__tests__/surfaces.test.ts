@@ -14,7 +14,7 @@ const SURFACES = [
 ] as const;
 
 /** The surface-only colors, which the all-routes tokens may not carry. The shared rgba(255, 255, 255, 0.17) neutral is fine. */
-const SURFACE_HEXES = ['#f4ecd7', '#292a28', '#5b564c', '#111513', '#101413', '#151918', '#f6f4ee', '#d3d6d1', '#a9b3ae'];
+const SURFACE_HEXES = ['#f4ecd7', '#292a28', '#5b564c', '#101413', '#151918'];
 
 /** Every rule in `root`, with whether it sits inside an at-rule other than @media. */
 function rules(root: Container) {
@@ -41,6 +41,29 @@ function luminance([r, g, b]: number[]) {
   });
   return 0.2126 * R + 0.7152 * G + 0.0722 * B;
 }
+
+/** A surface token's value, through the site's own (Dark's, styles/tokens.css) where it is one. */
+const SITE = new Map<string, string>();
+read('tokens.css').walkDecls((decl) => {
+  if (!SITE.has(decl.prop)) SITE.set(decl.prop, decl.value);
+});
+function resolved(value: string): string {
+  const name = /^var\((--gah-[a-z-]+)\)$/.exec(value)?.[1];
+  return name ? resolved(SITE.get(name)!) : value;
+}
+/** A colour as [r, g, b, alpha]. */
+function channels(value: string): number[] {
+  if (value.startsWith('#')) return [...hexToRgb(value), 1];
+  const parts = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(value);
+  if (!parts) throw new Error(`neither #rrggbb nor rgba(): ${value}`);
+  return parts.slice(1).map(Number);
+}
+/** `top` painted over an opaque `under`. */
+const over = (top: number[], under: number[]) => under.map((channel, i) => (i < 3 ? top[i] * top[3] + channel * (1 - top[3]) : 1));
+const ratio = (a: number[], b: number[]) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+};
 
 const contrast = (a: string, b: string) => {
   const [x, y] = [luminance(hexToRgb(a)), luminance(hexToRgb(b))].sort((m, n) => n - m);
@@ -97,11 +120,12 @@ describe('the Chromatic Chapters text', () => {
     if (!values.has(decl.prop)) values.set(decl.prop, decl.value);
   });
 
-  // The Viewer sets text on the ground and both bands, and on --cc-chrome over them, which is darker still.
+  // The ground is the site's, and the bars are too. The bands no longer paint, but Publish still checks accents on them.
   it.each(['--cc-ink', '--cc-ink-soft', '--cc-label'].flatMap((ink) => ['--cc-ground', '--cc-band-edge', '--cc-band-mid'].map((ground) => [ink, ground])))(
     'keeps %s at 4.5:1 on %s',
     (ink, ground) => {
-      expect(contrast(values.get(ink)!, values.get(ground)!)).toBeGreaterThanOrEqual(4.5);
+      const under = channels(resolved(values.get(ground)!));
+      expect(ratio(over(channels(resolved(values.get(ink)!)), under), under)).toBeGreaterThanOrEqual(4.5);
     },
   );
 });
@@ -112,20 +136,7 @@ describe('the Chromatic Chapters controls', () => {
     if (!values.has(decl.prop)) values.set(decl.prop, decl.value);
   });
 
-  /** A token as [r, g, b, alpha]. */
-  function rgba(token: string): number[] {
-    const value = values.get(token)!;
-    if (value.startsWith('#')) return [...hexToRgb(value), 1];
-    const parts = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(value);
-    if (!parts) throw new Error(`${token} is neither #rrggbb nor rgba(): ${value}`);
-    return parts.slice(1).map(Number);
-  }
-  /** `top` painted over an opaque `under`. */
-  const over = (top: number[], under: number[]) => under.map((channel, i) => (i < 3 ? top[i] * top[3] + channel * (1 - top[3]) : 1));
-  const ratio = (a: number[], b: number[]) => {
-    const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
-    return (x + 0.05) / (y + 0.05);
-  };
+  const rgba = (token: string) => channels(resolved(values.get(token)!));
   const grounds = ['--cc-ground', '--cc-band-edge', '--cc-band-mid'];
 
   // #1's rule 8 on the Viewer's ground (#9): control boundaries and icons keep 3:1. The technical toggle sits on a

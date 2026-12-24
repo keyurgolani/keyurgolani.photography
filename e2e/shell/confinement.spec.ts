@@ -111,7 +111,7 @@ test.describe('the Viewer surface', () => {
                 };
             return { html: read(document.documentElement), body: read(document.body), viewer: read(document.querySelector('[data-surface="viewer"]')) };
         });
-        expect(tokens).toEqual({ html: { paper: '', ground: '' }, body: { paper: '', ground: '' }, viewer: { paper: '', ground: '#111513' } });
+        expect(tokens).toEqual({ html: { paper: '', ground: '' }, body: { paper: '', ground: '' }, viewer: { paper: '', ground: '#080a09' } });
     }
 
     test('on a Viewer URL only the Viewer root carries data-surface, and only it sees the Chromatic Chapters tokens', async ({ page }) => {

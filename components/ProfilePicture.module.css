@@ -24,11 +24,11 @@
   aspect-ratio: 3394 / 3620;
   border-radius: 50%;
   background: var(--gah-ground);
-  /* Light's: the badge in a paper mat with its lift shadows, warm. <html> always carries a theme, and Bright, Dark and
+  /* Light's: the badge in the small paper mat (--gah-room-sm, styles/themes.css) with its lift shadows, warm. <html> always carries a theme, and Bright, Dark and
      Black each set their own below, so this is Light's alone. */
   box-shadow:
-    0 0 0 5px #f8f5ee,
-    0 0 0 6px rgb(41 35 29 / 0.12),
+    0 0 0 6px #f8f5ee,
+    0 0 0 7px rgb(41 35 29 / 0.12),
     calc(4px * (0.3 + 2 * var(--lift-x))) calc(4px * (1 + 2 * var(--lift-y))) calc(6px * (1 + 1.5 * var(--lift))) -4px rgb(60 42 20 / 0.12),
     calc(10px * (0.3 + 2 * var(--lift-x))) calc(10px * (1 + 2 * var(--lift-y))) calc(15px * (1 + 1.5 * var(--lift))) -3px rgb(60 42 20 / 0.12),
     calc(25px * (0.3 + 2 * var(--lift-x))) calc(25px * (1 + 2 * var(--lift-y))) calc(25px * (1 + 1.5 * var(--lift))) 0 rgb(60 42 20 / 0.18);
@@ -54,10 +54,10 @@
   box-shadow: none;
 }
 
-/* Bright frames the badge like the prints, a white mat in a black line with no shadow. Dark and Black keep today's dark
+/* Bright frames the badge like its small prints, a white mat in a black line with no shadow. Dark and Black keep today's dark
    ring and rim light. */
 [data-theme='bright'] .face {
-  box-shadow: 0 0 0 6px #fff, 0 0 0 8px #111;
+  box-shadow: 0 0 0 5px #fff, 0 0 0 6px #111;
 }
 
 [data-theme='dark'] .face::after {

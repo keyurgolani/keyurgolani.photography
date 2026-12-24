@@ -1121,17 +1121,17 @@ test.describe('presentation', () => {
             }));
         for (const [index, control] of controls.entries()) {
             const border = index < 2 ? 'rgba(0, 0, 0, 0)' : 'rgba(255, 255, 255, 0.38)';
-            expect(await paintOf(control), `${control}`).toEqual({ border, icon: 'rgb(246, 244, 238)' });
+            expect(await paintOf(control), `${control}`).toEqual({ border, icon: 'rgb(244, 246, 245)' });
         }
         // A fine pointer still brings a border in on Close and Zoom.
         if (!testInfo.project.use.hasTouch) {
             for (const control of controls.slice(0, 2)) {
                 await control.hover();
-                expect((await paintOf(control)).border, `${control} on hover`).toBe('rgb(246, 244, 238)');
+                expect((await paintOf(control)).border, `${control} on hover`).toBe('rgb(244, 246, 245)');
             }
         }
         for (const name of ['Previous photograph', 'Next photograph']) {
-            expect(await button(page, name).evaluate((element) => getComputedStyle(element).backgroundColor), `${name}: the Viewer's ground as glass`).toMatch(/^color\(srgb 0\.06\d* 0\.08\d* 0\.07\d* \/ 0\.45\)$/);
+            expect(await button(page, name).evaluate((element) => getComputedStyle(element).backgroundColor), `${name}: the Viewer's ground as glass`).toMatch(/^color\(srgb 0\.031\d* 0\.039\d* 0\.035\d* \/ 0\.45\)$/);
         }
         await expectReflow(viewer(page).locator('a, button'));
     });

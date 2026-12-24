@@ -5,29 +5,14 @@
    and each theme sets its own below: Dark is today's Viewer. The accent, when the revision
    stores one, arrives as --cc-accent on the root and paints the two rules the
    mockup paints. Nothing sits on the photograph, so no text needs a scrim. */
-/* The body under the Viewer is its ground too, so a touch overscroll or the
-   strip past the root never shows the site's ground, and it doesn't fade in
-   from it. The body sits outside the surface, so this is --cc-ground's value. */
-:global(body):has(.viewer) {
-  background-color: var(--gah-viewer-ground, #111513);
-  transition: none;
-}
-
 /* The Viewer in each theme (spec §3 and §5, round 3's R2-P1-1). Dark sets nothing: it is today's Chromatic Chapters
-   (styles/surfaces/chromatic-chapters.css), its plain ground and translucent bars, and a bare print with today's hairline.
+   (styles/surfaces/chromatic-chapters.css), the site's ground, inks and rules, and a bare print with today's hairline.
    Black is the photograph alone on the screen's black: no bands, no hairline, and the header and reading area on the
    ground, divided by nothing; a series' stored accent still paints the two rules, Black's one colour, the content's.
    Light and Bright have no bands, a solid ground and bars, and a matted print: the lg surround, md on a phone (the md
    tokens are styles/themes.css's, the Work and series pages'). These tokens are the Viewer's alone, so they ride
    here and not on every route's first load. Each block outranks the surface's own [data-surface='viewer']. */
-/* Black's ground is #000000, so one rule gives all three their own. */
-:global(html[data-theme='black']):has(.viewer),
-:global(html[data-theme='light']):has(.viewer),
-:global(html[data-theme='bright']):has(.viewer) {
-  --gah-viewer-ground: var(--gah-ground);
-}
-
-/* What the three share: the theme's own ground, ink, label and strong rule, no bands, the caption in the soft ink, a
+/* What the three share: the theme's own ground, inks, label and rules, no bands, the caption in the caption ink, a
    print that letterboxes a stale record ratio instead of stretching (P3-6), and a transparent hairline, not none:
    forced colours drop a surround (box-shadow) and paint an outline in a system colour, so the print keeps an edge. */
 :global(html[data-theme='black']) .viewer,
@@ -36,8 +21,10 @@
   --cc-ground: var(--gah-ground);
   --cc-bands: none;
   --cc-ink: var(--gah-ink);
+  --cc-ink-soft: var(--gah-caption-ink);
   --cc-label: var(--gah-label);
   --cc-caption-ink: var(--cc-ink-soft);
+  --cc-rule: var(--gah-rule);
   --cc-rule-strong: var(--gah-rule-strong);
   --gah-viewer-image-outline: 1px solid transparent;
   --gah-viewer-fit: contain;
@@ -56,9 +43,7 @@
    photograph, and the bar rules are gone unless a series' accent paints them. The focus ring's dark band is
    Black's own token (styles/themes.css). */
 :global(html[data-theme='black']) .viewer {
-  --cc-ink-soft: #fffc;
   --cc-chrome: var(--gah-ground);
-  --cc-rule: transparent;
 }
 
 /* A missing photograph's box keeps an edge in Black, since its plain rule is transparent. */
@@ -68,18 +53,14 @@
 
 /* Paper: a toned sheet, the header and reading area on a lighter one, the print in Light's mat with a bevel. */
 :global(html[data-theme='light']) .viewer {
-  --cc-ink-soft: #3a3229;
-  --cc-chrome: #f2ede3;
-  --cc-rule: rgba(41, 35, 29, 0.16);
+  --cc-chrome: var(--gah-raised);
   --gah-surround-lg: var(--gah-print-edge), 0 0 0 15px var(--gah-mat-fill), 0 0 0 16px rgba(41, 35, 29, 0.08), 0 22px 40px -18px rgba(60, 42, 20, 0.45);
   --gah-room-lg: 16px;
 }
 
 /* A white wall: a 14 px white mat in a 3 px black frame. */
 :global(html[data-theme='bright']) .viewer {
-  --cc-ink-soft: #1a1a1a;
   --cc-chrome: #fff;
-  --cc-rule: rgba(0, 0, 0, 0.1);
   --gah-surround-lg: 0 0 0 14px var(--gah-mat-fill), 0 0 0 17px #111;
   --gah-room-lg: 17px;
 }
@@ -158,7 +139,7 @@
 }
 
 .viewer::backdrop {
-  background: var(--gah-viewer-ground, #111513);
+  background: var(--gah-ground);
 }
 
 .header {

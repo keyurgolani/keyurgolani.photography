@@ -28,12 +28,12 @@
 }
 
 :global(html[data-theme='light']) .root {
-  --gah-stage-inset: clamp(14px, 1.6vw, 24px);
-  --gah-stage-surround: 0 0 0 1px rgb(41 35 29 / 0.12), 0 0 0 7px #f8f5ee, 0 22px 50px -18px rgb(60 42 20 / 0.5);
+  /* Paper shows round the mat at every width. */
+  --gah-stage-inset: clamp(14px, 2.4vw, 24px);
+  --gah-stage-surround: var(--gah-surround-md);
   --gah-mat-fill: #f8f5ee;
   --gah-scrim-rgb: 235 229 217;
   --gah-scrim-ink: #29231d;
-  --gah-scrim-ink-soft: #3f372e;
   --gah-control-ink: #29231d;
   --gah-action-hover: #1d3757;
   --gah-panel-alpha: 0.78;
@@ -41,11 +41,12 @@
 
 :global(html[data-theme='bright']) .root {
   --gah-stage-inset: clamp(16px, 3vw, 44px);
-  --gah-stage-surround: 0 0 0 2px #111;
+  /* The white mat and black line of its covers and prints (styles/themes.css), hung in the margin that was there, so the
+     photograph keeps its size. */
+  --gah-stage-surround: var(--gah-surround-md);
   --gah-mat-fill: #fff;
   --gah-scrim-rgb: 255 255 255;
   --gah-scrim-ink: #0b0b0b;
-  --gah-scrim-ink-soft: #262626;
   --gah-control-ink: #0b0b0b;
   --gah-action-hover: #333;
   --gah-panel-alpha: 0.78;
@@ -54,14 +55,17 @@
 :global(html[data-theme='black']) .root {
   --gah-scrim-rgb: 0 0 0;
   --gah-scrim-ink: #f5f5f5;
-  --gah-scrim-ink-soft: rgba(255, 255, 255, 0.8);
   --gah-control-ink: #f5f5f5;
 }
 
-/* On a phone Light's lift sits closer, so the stage's shadow doesn't brown the paper strip below it. */
+/* A phone takes the small mat, as its covers do. */
 @media (max-width: 39.99rem) {
   :global(html[data-theme='light']) .root {
-    --gah-stage-surround: 0 0 0 1px rgb(41 35 29 / 0.12), 0 0 0 7px #f8f5ee, 0 14px 50px -18px rgb(60 42 20 / 0.5);
+    --gah-stage-surround: var(--gah-surround-sm);
+  }
+
+  :global(html[data-theme='bright']) .root {
+    --gah-stage-surround: var(--gah-surround-sm);
   }
 }
 

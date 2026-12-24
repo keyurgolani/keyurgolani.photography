@@ -75,14 +75,14 @@
   }
 }
 
-/* The portrait sits on the mockup's near-black ground inside a 9 px paper
-   frame. Its caption is a band below the photo, in flow, so enlarged text
-   grows the frame instead of covering the face. The frame, the ground under
+/* The portrait sits on the mockup's near-black ground inside the theme's
+   own mat (aboutThemes.ts). Its caption is a band below the photo, in
+   flow, so enlarged text grows the frame instead of covering the face. The frame, the ground under
    it, and the photo and caption boxes are shared with the name panel below,
    so both states are the same box in the same tone. */
 .portrait {
   /* A theme with no paper round the portrait sets 0, so the photo starts on the statement's own left edge. */
-  --about-frame: var(--lts-frame-width, 9px);
+  --about-frame: var(--lts-frame-width, 11px);
   /* Black sets its own, the screen's black, in About's inline sheet (aboutThemes.ts). */
   --about-frame-ground: var(--lts-frame-ground, #101311);
   display: flex;
@@ -122,7 +122,7 @@
   }
 }
 
-/* The system paints a border in its text colour, a 9px bar here. In the page's own, the mat is only room. */
+/* The system paints a border in its text colour, a thick bar here. In the page's own, the mat is only room. */
 @media (forced-colors: active) {
   .portrait {
     --lts-plate-inset: 0;
