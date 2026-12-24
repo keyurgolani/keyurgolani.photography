@@ -191,6 +191,12 @@ describe('viewerPhotoOf on a revision', () => {
         expect([only.position, only.total, only.previousPhotoId, only.nextPhotoId]).toEqual([1, 1, null, null]);
     });
 
+    it('names the next series on the last photograph alone, and none after the last series', () => {
+        expect(viewer(reader.getViewerPhoto('fixture-a', P[4])).nextSeries).toEqual({ slug: 'fixture-b', title: content.series.find((series) => series.slug === 'fixture-b')?.title });
+        for (const photoId of P.slice(0, 4)) expect(viewer(reader.getViewerPhoto('fixture-a', photoId)), photoId).not.toHaveProperty('nextSeries');
+        expect(viewer(reader.getViewerPhoto('fixture-b', P[5]))).not.toHaveProperty('nextSeries');
+    });
+
     it('follows the authored order, not ID order', () => {
         const reordered = structuredClone(content);
         reordered.series[0].photoIds = [P[3], P[0], P[4], P[2], P[1]];

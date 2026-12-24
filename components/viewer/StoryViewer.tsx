@@ -2,7 +2,9 @@
 
 import { SlidersHorizontal } from 'lucide-react';
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import IntentPrefetchLink from '@/components/IntentPrefetchLink';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
+import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 // Types only: the projection pulls the catalog schema and node:crypto in, which must stay out of the client bundle.
 import type { PublishedViewerPhoto } from '@/lib/catalog/projections/viewer';
 import ViewerChrome from './ViewerChrome';
@@ -11,6 +13,7 @@ import {
     DESCRIPTION_LABEL,
     FAILED_LABEL,
     HIDE_TECHNICAL,
+    NEXT_SERIES_LABEL,
     RETRY_LABEL,
     SHOW_TECHNICAL,
     TECHNICAL_SOURCE,
@@ -186,8 +189,9 @@ function Peek({ side, peek }: { side: 'previous' | 'next'; peek: ViewerPeek }) {
  * Viewer, with its own surface root.
  */
 export default function StoryViewer({ viewer, closeHref, previousHref, nextHref, pendingCopy }: StoryViewerProps) {
-    const { series, photo, position, total } = viewer;
+    const { series, photo, position, total, nextSeries } = viewer;
     const shell = useContext(ViewerContext);
+    const { seriesHref } = useSiteRoutes();
     const [ownZoom, setOwnZoom] = useState(false);
     // In the shell the panel stays open across moves within a visit (#7, decided). Outside one there's one photograph.
     const [ownTechnical, setOwnTechnical] = useState(false);
@@ -346,6 +350,14 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                             </dl>
                         </div>
                     </div>
+                )}
+                {/* The Viewer stops at the last photograph, so its words end with the way on. Last, so it moves nothing. */}
+                {nextSeries && (
+                    <p>
+                        <IntentPrefetchLink href={seriesHref(nextSeries.slug)} className={styles.control}>
+                            {NEXT_SERIES_LABEL} {nextSeries.title}
+                        </IntentPrefetchLink>
+                    </p>
                 )}
             </section>
         </>

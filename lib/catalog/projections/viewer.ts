@@ -10,7 +10,7 @@ import type { CatalogContent, CatalogReader } from '../reader';
 import { REVISION_ID_RE } from '../schema';
 import type { SeriesRecord } from '../types';
 import { imageOf, type Ladder } from './ladder';
-import { foldLetterCase, openableSeries, routeSlug, seriesParams, text, type ScreenCatalog } from './shared';
+import { foldLetterCase, nextOpenSeries, openableSeries, routeSlug, seriesParams, text, type ScreenCatalog } from './shared';
 
 /**
  * #7's Viewer read model: one photograph in one series, from one compiled
@@ -102,6 +102,8 @@ export interface PublishedViewerPhoto {
     previousPhotoId: string | null;
     /** Null at the last photograph. */
     nextPhotoId: string | null;
+    /** On the last photograph only: the series Work lists after this one, as the series page's end names it. Absent when there is none. */
+    nextSeries?: { slug: string; title: string };
 }
 
 export type ViewerRedirectReason = 'case' | 'alias' | 'moved';
@@ -284,6 +286,7 @@ export function viewerPhotoOf(source: ViewerSource, slug: unknown, photoId: unkn
     const position = sequencePosition({ photoIds: source.photosOf(series.id).map((member) => member.id) }, record.id);
     if (position === null) return NOT_FOUND;
     const image = viewerImageOf(record);
+    const nextSeries = position.nextPhotoId === null ? nextOpenSeries(source, series) : null;
     return {
         kind: 'ok',
         viewer: {
@@ -304,6 +307,7 @@ export function viewerPhotoOf(source: ViewerSource, slug: unknown, photoId: unkn
             total: position.total,
             previousPhotoId: position.previousPhotoId,
             nextPhotoId: position.nextPhotoId,
+            ...(nextSeries && { nextSeries: { slug: nextSeries.slug, title: nextSeries.title } }),
         },
     };
 }

@@ -203,7 +203,8 @@ describe('every screen projection serializes byte for byte as pinned', () => {
             continuation: 'c8f02ce9b90081531687a0ab60de26ac2c4f8da4850b8d7460675feea409b745',
             // v2.0.0: a letter-case variant, and a published photo under any other slug in shape, answer a 308 to its one home.
             // #178: each redirect says why, `case`, `alias` or `moved`, for the Viewer's intercepted route.
-            viewer: '4af51c5ea70b029aa5a5c6c7bde4d32f149256c39c5472b6c00a2aba548ba890',
+            // The last photograph names the next series.
+            viewer: 'e77086e69a81c96d343f456d2ac2ac6dedf9b12a46dd5db6c681585533ce1f02',
         });
     });
 
@@ -219,7 +220,7 @@ describe('every screen projection serializes byte for byte as pinned', () => {
             series: 'b27d1ae5a5f992580fffa3224c49616386bb35b413616d939cab8f6541e0455b',
             continuation: '56d7d4843808b495898b1191075510f651fce889eefee7a265d2829e8d7e19a3',
             // #178: as on the public routes.
-            viewer: '4af51c5ea70b029aa5a5c6c7bde4d32f149256c39c5472b6c00a2aba548ba890',
+            viewer: 'e77086e69a81c96d343f456d2ac2ac6dedf9b12a46dd5db6c681585533ce1f02',
         });
     });
 

@@ -225,6 +225,16 @@ describe('StoryViewer', () => {
         expect(screen.queryByRole('region', { name: 'Zoomed photograph' })).toBeNull();
     });
 
+    it('ends the last photograph\'s words with the next series, and says nothing of it elsewhere', () => {
+        const { container, unmount } = renderViewer({ viewer: model({}, { nextPhotoId: null, nextSeries: { slug: 'fixture-b', title: 'Fixture series B' } }), nextHref: null });
+        const link = screen.getByRole('link', { name: 'Next series: Fixture series B' });
+        expect(link).toHaveAttribute('href', '/work/fixture-b');
+        expect(container.querySelector('[data-viewer-reading]')?.lastElementChild).toContainElement(link);
+        unmount();
+        renderViewer();
+        expect(screen.queryByRole('link', { name: /^Next series/ })).toBeNull();
+    });
+
     it('drops what the photo lacks: no title heading text, caption, description, or technical toggle', () => {
         renderViewer({ viewer: model({ title: null, caption: null, description: null, alt: '', technical: {} }) });
         const reading = screen.getByRole('region', { name: 'Photograph 3 of 12' });

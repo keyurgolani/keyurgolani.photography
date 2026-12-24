@@ -7,7 +7,7 @@ import { checkSurface } from './support/surface';
 import { expect, test } from './support/test';
 import { fitSizes } from '../components/viewer/viewerSizes';
 import { expectSingleTapActivates } from './support/touch';
-import { FACTS_ONLY, HARBOR, P, SENTINELS, SITE_URL, href, id, useViewerCatalog } from './support/viewerCatalog';
+import { FACTS_ONLY, HARBOR, P, SENTINELS, SHAPES_TITLE, SITE_URL, href, id, useViewerCatalog } from './support/viewerCatalog';
 
 // The Viewer (#7) on a published catalog, on both #1 projects: a direct load,
 // the series and position, Previous and Next inside the series that stop at
@@ -208,12 +208,33 @@ test('Previous and Next stay inside the series and stop at the ends', async ({ p
     await next(page).press('Enter');
     await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
     await expect(header(page)).toContainText('03 / 03');
-    // The one-photo series has neither, and nothing but Close links anywhere.
+    // The one-photo series has neither, and nothing but Close and the next series links anywhere.
     await page.goto(`${origin()}${href(P[3], 'ridge')}`);
     await waitForHydration(page);
     await expect(previous(page)).toHaveAttribute('aria-disabled', 'true');
     await expect(next(page)).toHaveAttribute('aria-disabled', 'true');
-    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Close']);
+    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Close', `Next series: ${SHAPES_TITLE}`]);
+});
+
+test('the last photograph\'s words end with the next series, from its page and from the Viewer over the series, and Back returns', async ({ page }) => {
+    const onward = page.locator('[data-viewer-reading]').getByRole('link', { name: 'Next series: Fixture ridge' });
+    await openViewer(page, P[1]);
+    await expect(onward).toHaveCount(0);
+    for (const over of [false, true]) {
+        if (over) {
+            await page.goto(`${origin()}/work/harbor`);
+            await waitForHydration(page);
+            await page.locator(`[id="photo-${P[2]}"]`).click();
+            await expect(page.locator('dialog[open]')).toHaveCount(1);
+        } else await openViewer(page, P[2]);
+        await onward.click();
+        await expect(page).toHaveURL(`${origin()}/work/ridge`);
+        await expect(page.getByRole('heading', { level: 1, name: 'Fixture ridge' })).toBeVisible();
+        await expect(page.locator('[data-surface="viewer"]')).toHaveCount(0);
+        await page.goBack();
+        await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
+        await expect(header(page)).toContainText('03 / 03');
+    }
 });
 
 test('moves replace the history entry, so one Back leaves the Viewer for the page that opened it', async ({ page }) => {
