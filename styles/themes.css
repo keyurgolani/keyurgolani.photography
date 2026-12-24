@@ -1,7 +1,8 @@
 /* The five theme choices (System, Light, Bright, Dark, Black) and the theme control's button.
    The inline theme script (components/site/themeScript.ts) puts the choice on <html data-theme-choice> and what paints
    on <html data-theme>: light, bright, dark or black. System paints light on a light device and dark on a dark one,
-   never bright or black, and a page without JavaScript paints dark, the server's attribute.
+   never bright or black. A page without JavaScript keeps the server's attribute, dark, and on a light device takes
+   Light's rules below from public/no-script-light.css, which the build gathers from here (scripts/noScriptLight.mjs).
 
    The four differ in material, not lightness (docs: the themes spec):
      light   paper: a toned warm sheet, blue-black ink.
