@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: getMetadataBase(),
     title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
-    description: 'Photography portfolio of Keyur Golani',
+    description: 'Photography portfolio of Keyur Golani.',
     openGraph: siteOpenGraph,
     twitter: { card: 'summary_large_image' },
   };

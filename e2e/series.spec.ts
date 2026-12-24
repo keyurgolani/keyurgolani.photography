@@ -227,7 +227,8 @@ test('the series has its title, statement, canonical link, and share metadata on
     expect(meta(html, 'og:site_name')).toBe(SITE_NAME);
     expect(meta(html, 'og:type')).toBe('website');
     const image = meta(html, 'og:image') ?? '';
-    expect(image).toMatch(new RegExp(`^${SITE_URL.replaceAll('.', '\\.')}/media/${P[1]}/sha256-[0-9a-f]{64}/p_[0-9a-f]+/w1200\\.webp$`));
+    expect(image).toMatch(new RegExp(`^${SITE_URL.replaceAll('.', '\\.')}/media/${P[1]}/sha256-[0-9a-f]{64}/p_[0-9a-f]+/share1-(?:whole|\\d+-\\d+)\\.jpg$`));
+    expect([meta(html, 'og:image:width'), meta(html, 'og:image:height')]).toEqual(['1200', '630']);
     expect(meta(html, 'og:image:alt')).toBeTruthy();
     expect(meta(html, 'twitter:card')).toBe('summary_large_image');
     expect(meta(html, 'twitter:image')).toBe(image);
@@ -236,7 +237,7 @@ test('the series has its title, statement, canonical link, and share metadata on
     // The share image is a real file /media serves.
     const share = await request.get(`${origin()}${new URL(image).pathname}`);
     expect(share.status()).toBe(200);
-    expect(share.headers()['content-type']).toContain('image/webp');
+    expect(share.headers()['content-type']).toBe('image/jpeg');
 });
 
 test('the page opens with the title, the statement as text, the derived facts apart, and the cover', async ({ page }) => {

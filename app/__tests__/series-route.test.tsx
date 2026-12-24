@@ -381,11 +381,10 @@ describe('while the catalog is unavailable', () => {
 
 describe('generateMetadata on a published series', () => {
     const cover = () => photoOf(P[1]);
-    const shareUrl = () => mediaUrl({ photoId: P[1], assetRevision: cover().assetRevision, profileId: cover().profileId }, 'w1200', 'webp');
+    const shareUrl = () => mediaUrl({ photoId: P[1], assetRevision: cover().assetRevision, profileId: cover().profileId }, 'w1200', 'webp').replace('w1200.webp', 'share1-whole.jpg');
 
-    it('with SITE_URL set gives the title, short statement, canonical path, and the cover\'s 1200 px WebP over the site\'s Open Graph fields', async () => {
+    it('with SITE_URL set gives the title, short statement, canonical path, and the cover\'s share picture over the site\'s Open Graph fields', async () => {
         state.origin = new URL('https://photos.example.test');
-        const share = cover().variants.w1200.webp;
         expect(await generateMetadata(props('fixture-a'))).toEqual({
             title: 'Fixture series A',
             description: 'Fixture short statement A.',
@@ -395,7 +394,7 @@ describe('generateMetadata on a published series', () => {
                 siteName: 'Keyur Golani Photography',
                 type: 'website',
                 url: '/work/fixture-a',
-                images: [{ url: shareUrl(), width: share.width, height: share.height, alt: describedText(P[1]) }],
+                images: [{ url: shareUrl(), width: 1200, height: 630, alt: describedText(P[1]) }],
             },
         });
     });

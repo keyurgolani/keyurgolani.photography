@@ -422,7 +422,7 @@ describe.skipIf(process.env.RUN_PROD_TESTS !== '1')('the pages in production mod
             expect(meta(head, 'og:url'), where).toEqual([`${SITE_URL}${viewerPath}`]);
             const images = meta(head, 'og:image');
             expect(images, `${where}: og:image`).toHaveLength(1);
-            expect(images[0], where).toMatch(new RegExp(`^${SITE_URL.replace(/\./g, '\\.')}/media/${viewerPhotoId}/\\S+/w1200\\.webp$`));
+            expect(images[0], where).toMatch(new RegExp(`^${SITE_URL.replace(/\./g, '\\.')}/media/${viewerPhotoId}/\\S+/share1-\\S+\\.jpg$`));
             expect(meta(head, 'catalog-revision'), where).toEqual([r2]);
             expect(markers(page.html).revisions, `${where}: every rev_ in it`).toEqual([r2]);
             // Nothing of it streamed in after </head>.

@@ -338,11 +338,10 @@ describe('the Viewer route', () => {
 });
 
 describe('the Viewer\'s share metadata', () => {
-    it('titles and describes the photo from authored copy, with the canonical URL and the 1200 px WebP on SITE_URL', async () => {
+    it('titles and describes the photo from authored copy, with the canonical URL and the 1200 by 630 share picture on SITE_URL', async () => {
         process.env.SITE_URL = 'https://photos.example.test';
         const metadata = await generateMetadata(props('route-a', P[0]));
-        const record = catalog.content.photos.find((photo) => photo.id === P[0]);
-        const share = record?.variants.w1200.webp;
+        const file = catalog.content.photos.find((photo) => photo.id === P[0])?.variants.w1200.webp.url;
         expect(metadata).toEqual({
             title: 'Route title one, Route A',
             description: 'Route caption one.',
@@ -353,10 +352,10 @@ describe('the Viewer\'s share metadata', () => {
                 siteName: 'Keyur Golani Photography',
                 type: 'website',
                 url: `/work/route-a/photo/${P[0]}`,
-                images: [{ url: share?.url, width: share?.width, height: share?.height, alt: 'Route description one.' }],
+                images: [{ url: file?.replace('w1200.webp', 'share1-50-50.jpg'), width: 1200, height: 630, alt: 'Route description one.' }],
             },
         });
-        expect(share?.url).toMatch(/^\/media\/.+\/w1200\.webp$/);
+        expect(file).toMatch(/^\/media\/.+\/w1200\.webp$/);
     });
 
     it('falls back to the series and position, and leaves out an empty alt', async () => {

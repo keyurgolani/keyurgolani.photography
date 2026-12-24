@@ -1,12 +1,12 @@
 // A client bundle that reaches this fails the build. Client code takes only types from it (#3, #5).
 import 'server-only';
-import type { VariantFormat, VariantWidth } from '../../identity/variants';
 import { decodeSeriesCursor, encodeSeriesCursor } from '../cursor';
 import type { CatalogContent, CatalogReader, RouteBuilder } from '../reader';
 import { photoParamOf } from '../routes';
 import { SERIES_PAGE_SIZE, sequenceSections, type SequenceSection } from '../series-sections';
 import type { Crop, FocalPoint, SeriesRecord } from '../types';
 import { imageOf, type Ladder } from './ladder';
+import { shareImageOf } from './share';
 import { CENTER, focal, nextOpenSeries, openableSeries, routeSlug, seriesParams, text, type ScreenCatalog } from './shared';
 
 export { seriesParams } from './shared';
@@ -139,7 +139,7 @@ export interface SeriesMetadataInputs {
     title: string;
     /** The authored short statement, or null when blank. */
     description: string | null;
-    /** The cover's 1200 px WebP, or null when there's no usable cover. */
+    /** The cover as a link preview shows it (shareImageOf()), or null when there's no usable cover. */
     shareImage: { path: string; width: number; height: number; alt: string } | null;
 }
 
@@ -234,9 +234,6 @@ export interface SeriesSource {
 const NOT_FOUND = Object.freeze({ kind: 'not-found' as const });
 /** The shape the revision schema's dates take. Checked whole, though only the year leaves here. */
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-/** The share image variant: wide enough for link previews, and a format every current one reads. */
-const SHARE_WIDTH: VariantWidth = 'w1200';
-const SHARE_FORMAT: VariantFormat = 'webp';
 
 /** The described text, from the alt union alone. Decorative, pending, or blank gives null. */
 function descriptionOf(alt: Photo['alt'] | undefined): string | null {
@@ -428,8 +425,7 @@ export function seriesPageOf(source: SeriesSource, slug: unknown, routes: Routes
             description: descriptionOf(coverPhoto.alt),
         }
         : null;
-    // The shipped ladder drops each file's height, so the share image's comes from the record ladderOf() checked.
-    const share = cover && coverPhoto ? coverPhoto.variants[SHARE_WIDTH][SHARE_FORMAT] : undefined;
+    const share = cover && coverPhoto ? shareImageOf(coverPhoto, series.cover) : null;
     const href = routes.seriesHref(series.slug);
 
     return {
@@ -454,7 +450,7 @@ export function seriesPageOf(source: SeriesSource, slug: unknown, routes: Routes
                 canonicalPath: href,
                 title: series.title,
                 description: text(series.shortStatement),
-                shareImage: cover && share && coverPhoto
+                shareImage: cover && share
                     ? { path: share.url, width: share.width, height: share.height, alt: cover.description ?? `${series.title}, cover photograph` }
                     : null,
             },

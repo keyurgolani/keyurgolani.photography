@@ -169,8 +169,8 @@ describe('viewerPhotoOf on a revision', () => {
                         lqip: content.photos.find((photo) => photo.id === P[1])?.lqip,
                         variants: shippedLadder(content.photos.find((photo) => photo.id === P[1])?.variants ?? missing()),
                     },
-                    // The share file keeps its own height, from the record.
-                    shareImage: (({ url, width, height }) => ({ url, width, height }))(content.photos.find((photo) => photo.id === P[1])?.variants.w1200.webp ?? missing()),
+                    // Upright, with no focal point, so it's shown whole.
+                    shareImage: { url: (content.photos.find((photo) => photo.id === P[1])?.variants.w1200.webp ?? missing()).url.replace('w1200.webp', 'share1-whole.jpg'), width: 1200, height: 630 },
                     accent: null,
                     technical: { Make: 'Fixture Make', Model: 'Fixture Model', FocalLength: '35', FNumber: '2.8', ExposureTime: '1/250', ISO: '200' },
                 },

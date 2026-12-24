@@ -208,7 +208,7 @@ describe('seriesPageOf on a revision', () => {
                     canonicalPath: '/work/fixture-a',
                     title: 'Fixture series 01',
                     description: 'Fixture short statement for series 01.',
-                    shareImage: { path: cover.variants.w1200.webp.url, width: cover.variants.w1200.webp.width, height: cover.variants.w1200.webp.height, alt: described(P[1]) },
+                    shareImage: { path: expect.stringMatching(new RegExp(`^${cover.variants.w1200.webp.url.replace('w1200.webp', 'share1-')}(whole|\\d+-\\d+)\\.jpg$`)), width: 1200, height: 630, alt: described(P[1]) },
                 },
             },
         });
@@ -723,14 +723,14 @@ describe('the authored copy and metadata inputs', () => {
         decorative.series[0].shortStatement = '  ';
         const result = page(readerOf(decorative).getSeriesPage('fixture-a'));
         expect(result.metadata.shareImage?.alt).toBe('Fixture series 01, cover photograph');
-        expect(result.metadata.shareImage?.path).toBe(photoOf(content, P[3]).variants.w1200.webp.url);
+        expect(result.metadata.shareImage?.path).toContain(photoOf(content, P[3]).variants.w1200.webp.url.replace('w1200.webp', 'share1-'));
         expect(result.metadata.description).toBeNull();
     });
 
     it('gives paths only, never an origin, so the page makes them absolute or leaves them out', () => {
         const json = JSON.stringify(page(readerOf(content).getSeriesPage('fixture-a')).metadata);
         expect(json).not.toMatch(/https?:|localhost|\/\/[a-z]/);
-        expect(page(readerOf(content).getSeriesPage('fixture-a')).metadata.shareImage?.path).toMatch(/^\/media\/ph_[^/]+\/sha256-[0-9a-f]{64}\/p_[0-9a-f]{16}\/w1200\.webp$/);
+        expect(page(readerOf(content).getSeriesPage('fixture-a')).metadata.shareImage?.path).toMatch(/^\/media\/ph_[^/]+\/sha256-[0-9a-f]{64}\/p_[0-9a-f]{16}\/share1-(whole|\d+-\d+)\.jpg$/);
     });
 });
 

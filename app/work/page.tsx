@@ -1,17 +1,21 @@
-import type { Metadata } from 'next';
+import type { Metadata, ResolvingMetadata } from 'next';
 import { headers } from 'next/headers';
 import KeepPlace from '@/components/site/KeepPlace';
 import SiteNav from '@/components/site/SiteNav';
 import SeriesCatalog from '@/components/work/SeriesCatalog';
 import WorkFoot from '@/components/work/WorkFoot';
+import { leadShareOf } from '@/lib/catalog/projections/share';
 import { workRouteOf } from '@/lib/catalog/projections/work';
 import { CatalogUnavailableError, getActiveCatalog, publicRoutes } from '@/lib/catalog/public-reader';
-import { getSiteOrigin } from '@/lib/site/config';
+import { pageMetadata } from '@/lib/site/metadata';
 
 // Per request, never at build: the image builds with no data root, so a build-time read would freeze Work.
 export const dynamic = 'force-dynamic';
 
-const readWork = async () => workRouteOf(await getActiveCatalog(), publicRoutes);
+const readWork = async () => {
+    const catalog = await getActiveCatalog();
+    return { ...workRouteOf(catalog, publicRoutes), share: catalog.state === 'unavailable' ? null : leadShareOf(catalog.reader) };
+};
 
 /** Each request's answer, by its headers object, which Next keeps for the whole request. */
 const answers = new WeakMap<object, ReturnType<typeof readWork>>();
@@ -36,18 +40,20 @@ async function workFor(): ReturnType<typeof readWork> {
 }
 
 /**
- * Work's own title, description, and canonical path (#3), through the root
+ * Work's own title, description, address (#3), and first cover, through the root
  * layout's title template and metadataBase. While the catalog is unavailable
  * it gives `{}`, as the series pages do, so #21's error page keeps the site's
  * defaults with its 500. Without a valid SITE_URL the base is localhost, so
- * the canonical link is left out, as on the series and Viewer pages.
+ * the canonical link and og:url are left out, as on the series and Viewer
+ * pages.
  */
-export async function generateMetadata(): Promise<Metadata> {
-    if ((await workFor()).kind !== 'work') return {};
+export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
+    const { kind, share } = await workFor();
+    if (kind !== 'work') return {};
     return {
         title: 'Work',
         description: 'Photographic series by Keyur Golani.',
-        ...(getSiteOrigin() !== null && { alternates: { canonical: '/work' } }),
+        ...(await pageMetadata('/work', parent, share)),
     };
 }
 
