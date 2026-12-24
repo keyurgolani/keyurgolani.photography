@@ -125,6 +125,18 @@
   flex: 1 0 auto;
 }
 
+/* The words stop growing at 1360 px, so on a big monitor they were a laptop's in one corner. From 1920 px, where these
+   come to the same sizes, they grow with the window again. Home's words and controls alone: the menu above keeps the
+   size it has on every page. */
+@media (min-width: 120rem) {
+  .story,
+  .sequence {
+    --gah-type-display: clamp(4.75rem, 4vw, 6.5rem);
+    --gah-type-statement: clamp(1.1875rem, 1vw, 1.5rem);
+    --gah-type-ui: clamp(0.875rem, 0.73vw, 1rem);
+  }
+}
+
 /* On a low window the title's panel would paint over the menu. */
 @media (max-height: 30rem) {
   .story {

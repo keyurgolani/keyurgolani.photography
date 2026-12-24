@@ -19,6 +19,21 @@ describe("Home's controls", () => {
   });
 });
 
+describe("Home's words on a big monitor", () => {
+  const TOKENS = fs.readFileSync(fileURLToPath(new URL('../../../styles/tokens.css', import.meta.url)), 'utf8');
+
+  it.each(['--gah-type-display', '--gah-type-statement', '--gah-type-ui'])("%s grows from the size every page's stops at, so nothing jumps on the way", (token) => {
+    let big: string | undefined;
+    sheet.walkAtRules('media', (rule) => {
+      if (rule.params === '(min-width: 120rem)') rule.walkDecls(token, (decl) => void (big = decl.value));
+    });
+    const [, floor, vw] = /^clamp\(([\d.]+)rem, ([\d.]+)vw, [\d.]+rem\)$/.exec(big!)!;
+    const everywhere = new RegExp(`${token}: (?:clamp\\(.*, )?([\\d.]+)rem\\)?;`).exec(TOKENS)![1];
+    expect(floor).toBe(everywhere);
+    expect(Math.abs((Number(vw) / 100) * 1920 - Number(floor) * 16)).toBeLessThan(1);
+  });
+});
+
 // A backdrop-filter sees nothing past an ancestor under full opacity, so a layer that fades shows its glass unfrosted.
 describe("Home's chrome fades its pieces, not its layer", () => {
   it('switches the layer with no transition of its own, and off only once receding ends', () => {

@@ -47,7 +47,7 @@
 
 .playback {
   padding: 0 0.875rem 0 0.75rem;
-  font-size: 0.875rem;
+  font-size: var(--gah-type-ui);
   font-weight: 500;
   letter-spacing: 0.02em;
 }
@@ -80,7 +80,7 @@
 
 .position {
   padding: 0 0.25rem;
-  font-size: 0.875rem;
+  font-size: var(--gah-type-ui);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
