@@ -3,7 +3,10 @@
 import { useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Check, CircleAlert, CircleDashed, Clock, ExternalLink, RefreshCw, Undo2, type LucideIcon } from 'lucide-react';
 import curator from '../curator.module.css';
+import DraftNote from '../inbox/DraftNote';
+import { forgetDraft } from '../inbox/journey';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
+import { useKeptText } from '../inbox/useKeptText';
 import { useKeptAction } from '../keepPage';
 import { usePublishAnswer } from './HistoryContext';
 import { jumpTo } from './jump';
@@ -157,13 +160,14 @@ interface DialogProps {
     onClose: () => void;
 }
 
-/** The restore dialog: one mounted dialog across its phases, the typed reason kept in state. */
+/** The restore dialog: one mounted dialog across its phases, the typed reason kept in this tab, for its revision, until a restore saves it. */
 function RestoreDialog({ plan, zone, staticOpen, action, onClose }: DialogProps) {
     const ref = useRef<HTMLDialogElement>(null);
     const [state, dispatch, pending] = useActionState(useKeptAction(action), RESTORE_IDLE);
     // The form posts through the restore action, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
-    const [reason, setReason] = useState('');
+    const reasonKey = `reason:restore:${plan.revisionId}`;
+    const { text: reason, setText: setReason, kept } = useKeptText(reasonKey);
     // An empty reason caught here, before any post; the server's own check answers `reason-missing` too.
     const [missing, setMissing] = useState(0);
     // #117: the editorial rules checked so far, and the presses made before every one was.
@@ -193,6 +197,12 @@ function RestoreDialog({ plan, zone, staticOpen, action, onClose }: DialogProps)
             document.getElementById('restore-heading')?.focus();
         }
     }, []);
+
+    // Saved with an entry, the reason is no longer waiting for one. The field goes on showing it.
+    const reasonSaved = answer?.kind === 'restored' || result?.reason === 'saved';
+    useEffect(() => {
+        if (reasonSaved) forgetDraft(reasonKey);
+    }, [reasonSaved, reasonKey]);
 
     // A done restore loads the page that shows it.
     useEffect(() => {
@@ -411,6 +421,7 @@ function RestoreDialog({ plan, zone, staticOpen, action, onClose }: DialogProps)
                                 Say why in a few words. It&apos;s saved with the entry.
                             </p>
                         ) : null}
+                        {kept === null || settledReason || reasonSaved ? null : <DraftNote kept={kept} />}
                     </div>
                     {result ? <ResultBlock result={result} zone={zone} /> : null}
                 </div>
