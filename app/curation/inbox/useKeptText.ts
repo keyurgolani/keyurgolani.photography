@@ -34,6 +34,31 @@ export function useKeptText(key: string, onRestore?: (text: string) => void): { 
     return { text, setText, kept: text === '' ? null : stored };
 }
 
+/**
+ * What's chosen in a form and not sent yet, which this tab keeps as useKeptText() does its text, until it's what's
+ * stored. `chosen` is null until something is. For a form keyed by what's stored: `isStored` is asked
+ * of a kept choice as the form mounts, and `isGone` whether the photograph it names has left.
+ */
+export function useKeptChoice(key: string, isStored: (fields: Record<string, string>) => boolean, isGone: (fields: Record<string, string>) => boolean) {
+    const [chosen, setChosen] = useState<Record<string, string> | null>(null);
+    const [kept, setKept] = useState(true);
+    useEffect(() => {
+        const had = rememberedDraft(key, BASIS);
+        if (had === null) return;
+        if (isStored(had) || isGone(had)) forgetDraft(key);
+        else setChosen(had);
+        // Only as the form mounts: after that it's the curator's own choices that change this.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [key]);
+    const choose = (fields: Record<string, string>) => {
+        // As it's typed, even where it comes to the stored one: "25." on the way to 25.5 mustn't turn back into 25.
+        setChosen(fields);
+        if (isStored(fields)) forgetDraft(key);
+        else setKept(rememberDraft(key, BASIS, fields));
+    };
+    return { chosen, choose, kept };
+}
+
 /** The keys of an item's fields that aren't its description, by the action that sends each. */
 export const KEPT_FIELD = { dismiss: 'reason:dismiss', archive: 'reason:archive', release: 'reason:release', bind: 'path' } as const;
 export const keptFieldKey = (id: string, action: keyof typeof KEPT_FIELD) => `${KEPT_FIELD[action]}:${id}`;

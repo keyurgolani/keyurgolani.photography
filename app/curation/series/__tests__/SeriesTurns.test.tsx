@@ -775,3 +775,48 @@ describe('what is typed for the next chapter (m-436)', () => {
         expect([title().value, start().value]).toEqual(['Noon', P(2)]);
     });
 });
+
+describe('a cover chosen and not set yet (left-4)', () => {
+    const form = (name: string) => within(screen.getByRole('form', { name }));
+    const cover = () => form('Cover');
+
+    it('is kept in the tab, with its focal point, and said to be unsaved, until it is set', async () => {
+        const first = render(<SeriesPage />);
+        expect(cover().queryByText(/Not saved yet/)).toBeNull();
+        fireEvent.change(cover().getByLabelText('Cover photograph'), { target: { value: P(3) } });
+        fireEvent.change(cover().getByLabelText('Across, %'), { target: { value: '12.5' } });
+        fireEvent.change(form('Opening photograph').getByLabelText('Opening photograph'), { target: { value: P(4) } });
+        expect(cover().getByText('Not saved yet. Kept in this tab.')).toBeInTheDocument();
+        first.unmount();
+        render(<SeriesPage />);
+        expect(cover().getByLabelText('Cover photograph')).toHaveValue(P(3));
+        expect(cover().getByLabelText('Across, %')).toHaveValue(12.5);
+        expect(cover().getByRole('radio', { name: 'At the point below' })).toBeChecked();
+        expect(cover().getByText('Not saved yet. Kept in this tab.')).toBeInTheDocument();
+        expect(form('Opening photograph').getByLabelText('Opening photograph')).toHaveValue(P(4));
+        await press('Set opening photograph');
+        await answerNext();
+        expect(form('Opening photograph').queryByText(/Not saved yet/)).toBeNull();
+        expect(window.sessionStorage.getItem(`curation-draft:opening:${SERIES}`)).toBeNull();
+        expect(cover().getByLabelText('Cover photograph')).toHaveValue(P(3));
+    });
+
+    it("isn't unsaved once it's what is stored again, and typing on the way there isn't undone", () => {
+        render(<SeriesPage />);
+        const across = () => cover().getByLabelText('Across, %');
+        fireEvent.change(across(), { target: { value: '' } });
+        expect(across()).toHaveValue(null);
+        expect(cover().getByText(/Not saved yet/)).toBeInTheDocument();
+        fireEvent.change(across(), { target: { value: '40.0' } });
+        expect((across() as HTMLInputElement).value).toBe('40.0');
+        expect(cover().queryByText(/Not saved yet/)).toBeNull();
+        expect(window.sessionStorage.getItem(`curation-draft:cover:${SERIES}`)).toBeNull();
+    });
+
+    it('is let go when its photograph has left the series since', () => {
+        window.sessionStorage.setItem(`curation-draft:cover:${SERIES}`, JSON.stringify({ basis: 'typed', fields: { photoId: P(9), focal: 'none', x: '50', y: '50' } }));
+        render(<SeriesPage />);
+        expect(cover().getByLabelText('Cover photograph')).toHaveValue(P(1));
+        expect(window.sessionStorage.getItem(`curation-draft:cover:${SERIES}`)).toBeNull();
+    });
+});
