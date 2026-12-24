@@ -22,6 +22,31 @@ test('a press while offline waits on this page, then opens', async ({ page, cont
     await expect(notice(page)).toHaveCount(0);
 });
 
+/** The photograph on screen in the Viewer, once the connection is lost there. */
+const shown = (page: Page) => page.locator('dialog[open] figure[data-viewer-current] img');
+const loaded = (page: Page) => shown(page).evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0);
+const file = (page: Page) => shown(page).evaluate((image: HTMLImageElement) => image.currentSrc.split('/').pop()!.split('.')[0]);
+
+test('Zoom with no connection enlarges the photograph that is here, and its larger file comes with the connection', async ({ page, context, isMobile }) => {
+    test.skip(isMobile, 'A sharp phone has the largest file already.');
+    await page.goto(`${origin()}${LONG}`);
+    await waitForHydration(page);
+    await page.locator(`[id="photo-${photo(5)}"]`).click();
+    await expect.poll(() => loaded(page)).toBe(true);
+    const fitted = await file(page);
+    await context.setOffline(true);
+    const zoom = page.locator('dialog[open]').getByRole('button', { name: 'Zoom' });
+    await zoom.click();
+    await expect(zoom).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(800);
+    await expect(page.locator('[data-photo="unavailable"]')).toHaveCount(0);
+    expect([await loaded(page), await file(page)]).toEqual([true, fitted]);
+    await context.setOffline(false);
+    await expect.poll(() => file(page)).not.toBe(fitted);
+    expect(await loaded(page)).toBe(true);
+    await expect(zoom).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('a move between photographs cut off on its way keeps the one on screen, and goes on', async ({ page, context }) => {
     await page.goto(`${origin()}${LONG}`);
     await waitForHydration(page);

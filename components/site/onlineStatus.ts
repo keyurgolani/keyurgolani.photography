@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
 function subscribe(onChange: () => void) {
   window.addEventListener('online', onChange);
@@ -19,9 +19,16 @@ export function useOnline(): boolean {
  * once more and then left alone. Nothing listens while nothing has failed.
  */
 export function useWhenBackOnline(failed: boolean, again: () => void): void {
+  // The latest one, by a ref: the same event can render its component first (useOnline), and a listener swapped for a
+  // new one part way through the event is never called.
+  const latest = useRef(again);
+  useLayoutEffect(() => {
+    latest.current = again;
+  });
   useEffect(() => {
     if (!failed) return;
-    window.addEventListener('online', again, { once: true });
-    return () => window.removeEventListener('online', again);
-  }, [failed, again]);
+    const onOnline = () => latest.current();
+    window.addEventListener('online', onOnline, { once: true });
+    return () => window.removeEventListener('online', onOnline);
+  }, [failed]);
 }

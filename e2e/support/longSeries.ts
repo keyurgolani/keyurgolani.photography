@@ -19,7 +19,8 @@ export function serveLongSeries(): () => string {
         catalog = await createTestCatalog({
             seed: 53,
             withAssets: true,
-            photos: photoIds.map((id) => ({ id, width: 900, height: 600 })),
+            // The fifth has files wider than any screen shows it, for Zoom to ask for.
+            photos: photoIds.map((id, n) => (n === 4 ? { id, width: 2400, height: 1600 } : { id, width: 900, height: 600 })),
             series: [{ id: 'ser_e2e-long', slug: 'long', title: 'Fixture long', statement: 'A series long enough to scroll.', photoIds, cover: { photoId: photo(1) } }],
         });
         const outcome = await publish({ dataRoot: catalog.root, actor: 'e2e', confirmLaunch: true, logger: { log: () => undefined } });
