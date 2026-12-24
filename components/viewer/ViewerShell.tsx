@@ -142,7 +142,8 @@ export interface ViewerShellProps {
  * In both, Left and Right move (see stepForKey), and so does a horizontal
  * swipe on the photograph's stage (see useSwipe), which on a phone takes the
  * ground above and below the photograph too. A double-tap there toggles
- * Zoom, as the Zoom button does (see useDoubleTap). In the modal, pulling
+ * Zoom, as the Zoom button does (see useDoubleTap), and one tap clears
+ * everything but the photograph away, until the next. In the modal, pulling
  * the photograph down closes it (see usePullClose). Previous and
  * Next replace the history entry without scrolling, an end announces itself
  * and doesn't move, and each move is announced in a polite live region
@@ -193,6 +194,9 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const { catalogApiHref, photoHref } = useSiteRoutes();
     const [chrome, setChrome] = useState<ViewerChromeState | null>(null);
     const [zoomed, setZoomed] = useState(false);
+    /** Whether a tap cleared the bar, the arrows and the words away, leaving the photograph alone. Null until the first. */
+    const [bare, setBare] = useState<boolean | null>(null);
+    const showAround = useCallback(() => setBare((value) => (value === null ? null : false)), []);
     /** The technical details, open or not, for the whole visit: a move keeps them as they are (#7, decided). */
     const [technicalOpen, setTechnicalOpen] = useState(false);
     const { message, say, drop } = useLiveMessage();
@@ -301,6 +305,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const step = useCallback(
         (direction: ViewerStep, settling = false) => {
             if (chrome === null || unavailableRef.current) return;
+            showAround();
             const motion = reduced ? null : motionRef.current;
             // A move already on its way is the one the visitor sees settling, or, under reduced motion, the one whose
             // photograph is coming. A press or a key now is remembered, the latest one, and runs once that photograph
@@ -347,7 +352,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             setPending(next);
             router.replace(href, { scroll: false });
         },
-        [chrome, router, reduced, dropGesture, announce, clearAnnouncement, clearEnd],
+        [chrome, router, reduced, dropGesture, announce, clearAnnouncement, clearEnd, showAround],
     );
 
     /**
@@ -886,7 +891,34 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     useEffect(() => {
         doubleTapRef.current = hasImage ? toggleZoom : () => undefined;
     }, [hasImage, toggleZoom]);
-    useDoubleTap(rootRef, { toggleRef: doubleTapRef, photoId: chrome?.photoId ?? null });
+    const tapRef = useRef<() => void>(() => undefined);
+    useEffect(() => {
+        tapRef.current = hasImage ? () => setBare((value) => !value) : () => undefined;
+    }, [hasImage]);
+    useDoubleTap(rootRef, { toggleRef: doubleTapRef, tapRef, photoId: chrome?.photoId ?? null });
+    // What a tap cleared away comes back with the next tap, a move (step), a key, a mouse, or a scroll of the page. Never on
+    // a timer. It takes no touch meanwhile, so a tap where Close was only brings it back; a screen reader still presses it.
+    useEffect(() => {
+        const root = rootRef.current;
+        if (!bare || root === null) return;
+        const onStage = (event: Event) => event.target instanceof Element && event.target.closest(STAGE_SELECTOR) !== null;
+        const unlessOnStage = (event: Event) => {
+            if (!onStage(event)) showAround();
+        };
+        const onPointer = (event: PointerEvent) => {
+            if (event.pointerType === 'mouse') showAround();
+        };
+        document.addEventListener('keydown', showAround, true);
+        document.addEventListener('scroll', unlessOnStage, true);
+        root.addEventListener('click', unlessOnStage);
+        root.addEventListener('pointermove', onPointer);
+        return () => {
+            document.removeEventListener('keydown', showAround, true);
+            document.removeEventListener('scroll', unlessOnStage, true);
+            root.removeEventListener('click', unlessOnStage);
+            root.removeEventListener('pointermove', onPointer);
+        };
+    }, [bare, showAround]);
     // A mouse's double-click is the same Zoom, and it drags the zoomed photograph.
     useMousePan(rootRef, doubleTapRef);
 
@@ -988,6 +1020,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
                 data-surface="viewer"
                 data-viewer-mode="modal"
                 data-pinched={pinched ? '' : undefined}
+                data-bare={bare ?? undefined}
                 aria-labelledby={headingId}
                 className={styles.viewer}
                 style={surface}
@@ -1004,6 +1037,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             data-surface="viewer"
             data-viewer-mode="page"
             data-pinched={pinched ? '' : undefined}
+            data-bare={bare ?? undefined}
             className={styles.viewer}
             style={surface}
         >

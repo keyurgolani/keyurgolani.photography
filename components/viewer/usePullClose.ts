@@ -50,7 +50,7 @@ export function usePullClose(rootRef: RefObject<HTMLElement | null>, shellRef: R
                 const stage = root.querySelector<HTMLElement>(STAGE_SELECTOR);
                 const print = stage?.querySelector<HTMLElement>(CURRENT_SELECTOR);
                 if (!stage || !print) return;
-                held = { stage, print, around: [...root.querySelectorAll<HTMLElement>(AROUND)] };
+                held = { stage, print, around: root.dataset.bare === 'true' ? [] : [...root.querySelectorAll<HTMLElement>(AROUND)] };
                 // The stage clips what leaves it, and the photograph is leaving by its foot.
                 stage.style.overflowY = 'visible';
             }

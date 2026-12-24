@@ -205,6 +205,17 @@
   }
 }
 
+/* A tap on the photograph clears the rest away, and the next brings it back (ViewerShell). It keeps its room, so nothing
+   moves, and stays in the page for a screen reader. */
+.viewer[data-bare] :is(.header, .step, .reading) {
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+
+.viewer[data-bare='true'] :is(.header, .step, .reading) {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* A small basis, so at 360 the heading shares the row with Close and Zoom and its title takes the ellipsis. */
 .heading {
   display: flex;

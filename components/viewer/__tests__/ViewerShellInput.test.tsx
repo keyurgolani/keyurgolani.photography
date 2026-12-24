@@ -399,6 +399,61 @@ describe('pulling the photograph down', () => {
     });
 });
 
+describe('one tap on the photograph', () => {
+    const tap = (target: Element = stage()) => {
+        pointer(target, 'pointerdown');
+        pointer(target, 'pointerup');
+    };
+    const bare = () => root().getAttribute('data-bare') === 'true';
+
+    beforeEach(() => vi.useFakeTimers());
+
+    it('clears the rest away once no second tap can come, and the next tap brings it back', () => {
+        renderShell('modal', 2, { withImage: true });
+        tap();
+        advance(200);
+        expect(bare()).toBe(false);
+        advance(150);
+        expect(bare()).toBe(true);
+        expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+        tap();
+        advance(350);
+        expect(bare()).toBe(false);
+    });
+
+    it('is not a double-tap, a swipe, a mouse, or a tap on a photograph that isn\'t there', () => {
+        const view = renderShell('page', 2, { withImage: true });
+        tap();
+        tap();
+        advance(1000);
+        expect(zoom()).toHaveAttribute('aria-pressed', 'true');
+        expect(bare()).toBe(false);
+        pointer(stage(), 'pointerdown', { pointerType: 'mouse' });
+        pointer(stage(), 'pointerup', { pointerType: 'mouse' });
+        advance(1000);
+        expect(bare()).toBe(false);
+        view.unmount();
+        renderShell('page', 2);
+        tap();
+        advance(1000);
+        expect(bare()).toBe(false);
+    });
+
+    it.each([
+        ['a key', () => fireEvent.keyDown(document.body, { key: 'Tab' })],
+        ['a tap beside the photograph', () => fireEvent.click(root())],
+        ['a move', () => drag(-150)],
+        ['the page scrolling', () => fireEvent.scroll(document)],
+    ])('brings the rest back with %s', (_, act) => {
+        renderShell('page', 2, { withImage: true });
+        tap();
+        advance(350);
+        expect(bare()).toBe(true);
+        act();
+        expect(bare()).toBe(false);
+    });
+});
+
 describe('announcements settle (#178)', () => {
     it('gives a move\'s position, title and description 250 ms after the photograph arrives', () => {
         vi.useFakeTimers();

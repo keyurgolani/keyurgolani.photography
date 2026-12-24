@@ -937,6 +937,22 @@ test.describe('double-tap', () => {
         expect(after.next!.y).toBeGreaterThanOrEqual(before.next!.y - 0.5);
     });
 
+    test('one tap clears the bar, the arrows and the words away and moves nothing, and a tap where Close was only brings them back', async ({ page }) => {
+        await openPage(page, P[1]);
+        await settled(page);
+        const frame = stage(page).locator('figure');
+        const [box, close] = [await frame.boundingBox(), await centerOf(viewer(page).getByRole('link', { name: 'Close' }))];
+        const at = await centerOf(stage(page));
+        await flick(page, at, 0);
+        for (const part of [header(page), button(page, 'Next photograph'), viewer(page).locator('[data-viewer-reading]')]) await expect(part).toHaveCSS('opacity', '0');
+        expect(await frame.boundingBox()).toEqual(box);
+        // Still in the page, for a screen reader.
+        await expect(button(page, 'Next photograph')).toHaveCount(1);
+        await page.touchscreen.tap(close.x, close.y);
+        await expect(header(page)).toHaveCSS('opacity', '1');
+        await expectStill(page, P[1], 2);
+    });
+
     test('two taps too far apart in time are two taps, and nothing zooms', async ({ page }) => {
         await openPage(page, P[1]);
         await settled(page);
