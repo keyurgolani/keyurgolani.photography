@@ -389,6 +389,30 @@ describe('pulling the photograph down', () => {
         expect(router.back).not.toHaveBeenCalled();
     });
 
+    it('leaves a drag on a button, or on words that scroll inside the photograph\'s box, to them', () => {
+        renderShell('modal', 2, { withImage: true });
+        const words = current().appendChild(document.createElement('div'));
+        const line = words.appendChild(document.createElement('p'));
+        const button = current().appendChild(document.createElement('button'));
+        const dragOn = (target: Element) => {
+            const at = (y: number) => ({ touches: [{ identifier: 1, clientX: 200, clientY: y, target }], changedTouches: [{ identifier: 1, clientX: 200, clientY: y, target }] });
+            fireEvent.touchStart(target, at(300));
+            const free = fireEvent.touchMove(target, at(460));
+            fireEvent.touchEnd(target, { ...at(460), touches: [] });
+            return free;
+        };
+        words.style.overflowY = 'auto';
+        vi.spyOn(words, 'clientHeight', 'get').mockReturnValue(200);
+        const height = vi.spyOn(words, 'scrollHeight', 'get').mockReturnValue(320);
+        expect(dragOn(line)).toBe(true);
+        expect(dragOn(button)).toBe(true);
+        expect(router.back).not.toHaveBeenCalled();
+        // Words that fit have nothing to scroll, so there the pull is the photograph's.
+        height.mockReturnValue(200);
+        expect(dragOn(line)).toBe(false);
+        expect(router.back).toHaveBeenCalledOnce();
+    });
+
     it('closes under reduced motion too, with the photograph still under the finger', () => {
         setPrefersReducedMotion(true);
         renderShell('modal', 2, { withImage: true });

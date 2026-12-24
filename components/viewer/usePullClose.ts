@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, type RefObject } from 'react';
+import { ownTouch } from './ownTouch';
 import { CLAIM_SLOP, FLICK_SPEED, POINTER_STOPPED, RETURN_SLOW, SWIPE_DISTANCE, keepSamples, releaseVelocity, type Sample } from './swipe';
 import { CURRENT_SELECTOR } from './useDoubleTap';
 import { STAGE_SELECTOR } from './useSwipe';
@@ -35,7 +36,7 @@ interface Pull {
  * (openFrom's returnTo). Let go sooner, or flicked back up, it goes back. Close does the same with one tap.
  *
  * One finger, on the stage, with the modal at its top, where a drag down has nothing to scroll: anywhere else it's the
- * browser's scroll. A drag more across than down is the swipe's (useSwipe). It reads touch events, since cancelling
+ * browser's scroll, and on a control there it's the control's (ownTouch). A drag more across than down is the swipe's (useSwipe). It reads touch events, since cancelling
  * their moves is what keeps the browser from taking the drag for a scroll of its own. `active` in the modal only.
  */
 export function usePullClose(rootRef: RefObject<HTMLElement | null>, shellRef: RefObject<PullShell>, active: boolean): void {
@@ -82,7 +83,7 @@ export function usePullClose(rootRef: RefObject<HTMLElement | null>, shellRef: R
             if (event.touches.length !== 1) return back();
             const target = event.target instanceof Element ? event.target : null;
             const [touch] = event.touches;
-            if (!target?.closest(STAGE_SELECTOR) || root.scrollTop > 0 || !shellRef.current.ready()) return;
+            if (!target?.closest(STAGE_SELECTOR) || ownTouch(target) || root.scrollTop > 0 || !shellRef.current.ready()) return;
             pull = { id: touch.identifier, x: touch.clientX, y: touch.clientY, from: null, samples: [{ x: touch.clientY, t: event.timeStamp }] };
         };
         const onMove = (event: TouchEvent) => {
