@@ -9,6 +9,7 @@
   max-width: 88rem;
   margin: 0 auto;
   padding: 2rem var(--site-gutter) 3rem;
+  container-type: inline-size;
 }
 
 /* Heading */
@@ -930,6 +931,37 @@
 
   .reason {
     text-align: left;
+  }
+}
+
+/* Text at twice its size (contract rule 9): one column, and the bar in the flow where it would cover most of a phone. */
+@container (max-width: 40rem) {
+  .heading {
+    display: block;
+  }
+
+  .revisions {
+    align-items: flex-start;
+    margin-top: 0.75rem;
+  }
+
+  .layout {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .layout > * {
+    width: 100%;
+  }
+
+  .panel {
+    position: static;
+  }
+}
+
+@container (max-width: 16.5rem) {
+  .actions {
+    position: static;
   }
 }
 

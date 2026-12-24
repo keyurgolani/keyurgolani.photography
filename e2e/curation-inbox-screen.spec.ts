@@ -8,6 +8,7 @@ import { READY_TIMEOUT } from './support/catalogServer';
 import { signIn, startCuratorServer, type CuratorServer } from './support/curatorServer';
 import { createInboxFixture, fact, FAILED_SOURCE, FRESH, INBOX_SERIES, openInboxItems, type InboxFixture } from './support/curation-inbox';
 import { waitForHydration } from './support/hydration';
+import { expectReflow } from './support/reflow';
 import { checkSurface } from './support/surface';
 import { expect, test } from './support/test';
 
@@ -87,6 +88,13 @@ async function openFilters(page: Page) {
     await expect(filters).toBeVisible();
     return filters;
 }
+
+test("at 320 px with 200% text, the header's and an item's controls stay inside the screen, clear of each other", async ({ page }) => {
+    await openInbox(page);
+    await expectReflow(page.locator('header').first().locator('a:visible, button:visible'));
+    await openInbox(page, `?item=${newItem(FRESH.approve)}#item`);
+    await expectReflow(page.locator('#item').getByRole('form', { name: 'Review' }).getByRole('button'));
+});
 
 const list = (page: Page) => page.locator('#inbox-list');
 const rows = (page: Page) => list(page).locator('a[data-row]');
@@ -328,6 +336,13 @@ test('stops polling quietly once the session ends', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1, name: 'Curation inbox' })).toBeVisible();
 });
 
+test('under forced colours only the current tab has an edge', async ({ page }) => {
+    await openInbox(page);
+    await page.emulateMedia({ forcedColors: 'active' });
+    const edge = (name: string) => page.getByRole('navigation', { name: 'Curation' }).getByRole('link', { name }).evaluate((tab) => getComputedStyle(tab).borderTopWidth);
+    expect([await edge('Inbox'), await edge('Series'), await edge('Preview & publish')]).toEqual(['2px', '0px', '0px']);
+});
+
 test('answers the summary as no-store JSON with no path, and a bad query with a 400', async ({ page }) => {
     await openInbox(page);
     const ok = await page.request.get(`${origin()}/api/curation/inbox/summary`);
@@ -338,4 +353,11 @@ test('answers the summary as no-store JSON with no path, and a bad query with a 
     expect((await page.request.get(`${origin()}/api/curation/inbox/summary?item=../x`)).status()).toBe(400);
     expect((await page.request.post(`${origin()}/api/curation/inbox/summary`, { headers: { origin: origin() } })).status()).toBe(405);
     expect((await listEvents(data().root)).problems).toEqual([]);
+});
+
+test('the tab names the open item, and the list is the Inbox', async ({ page }) => {
+    await openInbox(page);
+    await expect(page).toHaveTitle(/^Curation inbox · /);
+    await openInbox(page, `?item=${newItem(FRESH.approve)}#item`);
+    await expect(page).toHaveTitle(/^[^·]+\.\w+ · Inbox · /);
 });

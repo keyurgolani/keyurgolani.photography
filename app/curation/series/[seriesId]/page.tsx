@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import CuratorHeader from '../../CuratorHeader';
 import styles from '../../curator.module.css';
@@ -24,10 +25,18 @@ import { photoCountLabel, seriesName, VISIBILITY_LABEL } from '@/lib/curation/se
  */
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Curation series', robots: { index: false, follow: false } };
+/** The page's one read of the series, shared with its title. */
+const load = cache(loadSeriesDetail);
 
 interface SeriesDetailPageProps {
     params: Promise<{ seriesId: string }>;
+}
+
+/** The series leads the title, so tabs and the Back list can be told apart. A read that fails is the page's to say. */
+export async function generateMetadata({ params }: SeriesDetailPageProps): Promise<Metadata> {
+    await requireCurator({ read: true });
+    const loaded = await load((await params).seriesId).catch(() => null);
+    return { title: loaded?.state === 'ready' ? `${seriesName(loaded.detail.title)} · Series` : 'Curation series', robots: { index: false, follow: false } };
 }
 
 export default async function SeriesDetailPage({ params }: SeriesDetailPageProps) {
@@ -35,7 +44,7 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
     const { seriesId } = await params;
     let loaded: Awaited<ReturnType<typeof loadSeriesDetail>> | 'failed';
     try {
-        loaded = await loadSeriesDetail(seriesId);
+        loaded = await load(seriesId);
     } catch (error) {
         // A read error can name a host path, so the page says only that it failed. The server log keeps the rest.
         console.error('[curation] A series could not be read:', error);
