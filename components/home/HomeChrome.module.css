@@ -244,6 +244,16 @@
   pointer-events: auto;
 }
 
+/* With reduced motion there's no opening to keep clear for, so the name, the menu and the title are up from the server's
+   HTML on, and stay until the photograph comes. */
+@media (prefers-reduced-motion: reduce) {
+  .root[data-home-loading='true'] :is(.chrome, .vignette) {
+    --chrome-shown: 1;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 /* The reveal tap's own release and click can't land on a control that just appeared under it. */
 .root[data-reveal-gesture] .chrome {
   pointer-events: none !important;

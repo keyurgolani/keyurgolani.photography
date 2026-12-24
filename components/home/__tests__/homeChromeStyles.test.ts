@@ -1,7 +1,7 @@
 // @vitest-environment node
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import postcss from 'postcss';
+import postcss, { type AtRule } from 'postcss';
 import { describe, expect, it } from 'vitest';
 
 const sheet = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../HomeChrome.module.css', import.meta.url)), 'utf8'));
@@ -29,5 +29,12 @@ describe("Home's chrome fades its pieces, not its layer", () => {
 
   it('fades every piece by the one number', () => {
     expect(last('.chrome :is(.nav > *, .story > * > *, .sequence > * > *)', 'opacity')).toBe('var(--chrome-shown)');
+  });
+
+  it('is up while Home loads with reduced motion, which has no opening, and in no other loading', () => {
+    const loading: string[] = [];
+    sheet.walkRules(/data-home-loading/, (rule) => void loading.push(`${(rule.parent as AtRule).params} ${rule.selector}`));
+    expect(loading).toEqual(["(prefers-reduced-motion: reduce) .root[data-home-loading='true'] :is(.chrome, .vignette)"]);
+    expect(last(".root[data-home-loading='true'] :is(.chrome, .vignette)", 'opacity')).toBe('1');
   });
 });
