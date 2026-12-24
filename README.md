@@ -1,23 +1,30 @@
-# Photography Portfolio
+# keyurgolani.photography
 
-A self-hosted photography portfolio built with Next.js 16: curated series, a story Viewer, five themes, and photographs served as AVIF and WebP from a catalog the owner publishes.
+The source of my photography site: a home slideshow, series pages and a full-screen viewer. Photos are prepared as AVIF and WebP, and the site shows only a catalog I have published, which I can roll back.
 
-**🌐 Live Demo:** [https://keyurgolani.photography/](https://keyurgolani.photography/)
-
-![Version](https://img.shields.io/github/v/tag/keyurgolani/keyurgolani.photography?label=version)
-![Next.js](https://img.shields.io/badge/Next.js-16-black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)
-![License](https://img.shields.io/badge/License-MIT-green)
-
-> A self-hostable photography portfolio of curated series, with a story Viewer, five themes, a published catalog, and an automatic Sharp-powered image pipeline (AVIF/WebP).
+**Status:** live at [keyurgolani.photography](https://keyurgolani.photography). It is built for my own site, so setting up your own takes some work.
 
 <p align="center">
   <img src="docs/screenshots/work-dark.png" alt="Work, the bodies of work" width="49%" />
   <img src="docs/screenshots/about.png" alt="About page with portrait and artist statement" width="49%" />
 </p>
 
-<p align="center"><em>Home, Work, the series pages, and the story Viewer.</em><br/>
-👉 <strong><a href="SHOWCASE.md">See the full visual showcase »</a></strong></p>
+[Screenshots](SHOWCASE.md) · [Data and backups](docs/data-root.md) · [Releasing](docs/releasing.md)
+
+## Run it locally
+
+You need Node.js 24 and npm.
+
+```bash
+git clone https://github.com/keyurgolani/keyurgolani.photography.git
+cd keyurgolani.photography
+npm ci
+npm run dev
+```
+
+Open http://localhost:3000. Pages show an error until you add photos and publish a catalog. [Curating the catalog](#curating-the-catalog) has the steps.
+
+I designed and built this project, directing AI agents to deliver my design. The code is MIT licensed. The photographs are not; all rights reserved.
 
 ## ✨ Features
 
@@ -44,7 +51,7 @@ A self-hosted photography portfolio built with Next.js 16: curated series, a sto
 - **EXIF Extraction** - Capture dates and camera facts from photo metadata
 - **Environment Variables** - The public origin, the photo library, the data root, and the site config folder
 
-## 🚀 Quick Start
+## 🚀 Setting up your own copy
 
 ### Prerequisites
 - Node.js 24 LTS (see `.nvmrc`)
