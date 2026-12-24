@@ -736,7 +736,7 @@ test.describe('at 375 by 812', () => {
 // it's still on its way when the visitor opens a series. Chromium reports a stopped request as ERR_ABORTED.
 test('a cover still loading when a visitor opens a series stops loading', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'The abort is read from Chromium\'s network events.');
-    const slow = coverPhotoOf(PUBLISHED[1].slug);
+    const slow = coverPhotoOf(PUBLISHED[2].slug);
     const held: Route[] = [];
     await page.route((url) => url.pathname.startsWith(`/media/${slow}/`), (route) => void held.push(route));
     const failed: { pathname: string; error: string }[] = [];
@@ -746,7 +746,7 @@ test('a cover still loading when a visitor opens a series stops loading', async 
     await waitForHydration(page);
     await expect(entries(page)).toHaveCount(PUBLISHED.length);
     await expect.poll(() => held.length, 'the second cover was asked for and is held').toBeGreaterThan(0);
-    expect(await coverLoaded(item(page, PUBLISHED[1].slug)), 'nothing painted yet').toBe(false);
+    expect(await coverLoaded(item(page, PUBLISHED[2].slug)), 'nothing painted yet').toBe(false);
     const asked = held.map((route) => new URL(route.request().url()).pathname);
 
     await entry(page, PUBLISHED[0].slug).click();
