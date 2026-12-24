@@ -391,6 +391,24 @@
   touch-action: manipulation;
 }
 
+/* Its focus ring is an overlay inside the stage's edges, above the photograph: outside them the header and the words cover
+   it, and a phone's screen ends. The stage itself scrolls, so the grid draws the ring in the stage's own cell. */
+.viewport[data-zoomed]:focus-visible {
+  outline: 0;
+  box-shadow: none !important;
+}
+
+.viewer:has(.viewport[data-zoomed]:focus-visible)::after {
+  content: '';
+  grid-area: viewport;
+  align-self: stretch;
+  z-index: 1;
+  outline: var(--focus-ring-width) solid var(--focus-ring-light);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  box-shadow: inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark);
+  pointer-events: none;
+}
+
 /* On a wide screen the zoomed stage keeps the fitted one's height, padding included, so Zoom never moves Previous, Next
    or the words under the photograph. A phone's keeps its own (below), and an upright tablet's its fixed stage. */
 @media (min-width: 48rem), (min-width: 30rem) and (max-height: 29.99rem) {

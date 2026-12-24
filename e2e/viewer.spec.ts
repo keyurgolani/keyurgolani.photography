@@ -490,6 +490,24 @@ test('Zoom opens on the middle of the photograph', async ({ page }) => {
     expect(Math.abs(off.down), 'centered down').toBeLessThanOrEqual(12);
 });
 
+test('the zoomed photograph\'s focus ring is whole, inside the stage and above the photograph', async ({ page }) => {
+    await openViewer(page, P[0]);
+    await zoom(page).focus();
+    await page.keyboard.press('Enter');
+    // Zoom, then the arrow that isn't at an end, then the photograph.
+    const region = page.getByRole('region', { name: 'Zoomed photograph' });
+    for (let tab = 0; tab < 4 && !(await region.evaluate((stage) => stage === document.activeElement)); tab++) await page.keyboard.press('Tab');
+    await expect(region).toBeFocused();
+    const ring = await region.evaluate((stage) => {
+        const root = stage.closest('[data-surface="viewer"]')!;
+        const style = getComputedStyle(root, '::after');
+        return { area: style.gridArea, outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset}`, band: style.boxShadow, own: getComputedStyle(stage).outlineStyle, size: [parseFloat(style.width), parseFloat(style.height)], stage: [stage.getBoundingClientRect().width, stage.getBoundingClientRect().height] };
+    });
+    expect(ring).toMatchObject({ area: 'viewport', outline: 'solid 3px -3px', own: 'none' });
+    expect(ring.band, 'the dark band, inside the light line').toMatch(/inset/);
+    for (const side of [0, 1]) expect(ring.size[side]).toBeCloseTo(ring.stage[side], 0);
+});
+
 test('on a wide screen, Zoom keeps the stage, Previous and Next, and the reading area where they are', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'The wide layout.');
     for (const size of [
