@@ -3,7 +3,9 @@
 import { startTransition, useActionState, useEffect, useRef, type FormEvent } from 'react';
 import { Plus } from 'lucide-react';
 import styles from '../curator.module.css';
+import DraftNote from '../inbox/DraftNote';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
+import { useKeptText } from '../inbox/useKeptText';
 import { keepPage } from '../keepPage';
 import { createSeries } from './actions';
 import SeriesAnswer from './SeriesAnswer';
@@ -27,7 +29,10 @@ export default function NewSeriesForm({ activeRevisionId }: { activeRevisionId: 
     const [state, dispatch, pending] = useActionState(create, IDLE_SERIES);
     // The form submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
-    const formRef = useRef<HTMLFormElement>(null);
+    const title = useKeptText('new-series:title');
+    const slug = useKeptText('new-series:slug');
+    const setTitle = title.setText;
+    const setSlug = slug.setText;
     const titleRef = useRef<HTMLInputElement>(null);
     const slugRef = useRef<HTMLInputElement>(null);
     const answerRef = useRef<HTMLDivElement>(null);
@@ -42,11 +47,14 @@ export default function NewSeriesForm({ activeRevisionId }: { activeRevisionId: 
     // Each answer is a new state, so this runs once for each.
     useEffect(() => {
         if (state.status === 'idle') return;
-        if (state.status === 'done') formRef.current?.reset();
+        if (state.status === 'done') {
+            setTitle('');
+            setSlug('');
+        }
         if (state.field === 'title') titleRef.current?.focus();
         else if (state.field === 'slug') slugRef.current?.focus();
         else answerRef.current?.focus();
-    }, [state]);
+    }, [state, setTitle, setSlug]);
     const error = (name: 'title' | 'slug') => (state.status === 'invalid' && state.field === name ? state.message : null);
     const titleError = error('title');
     const slugError = error('slug');
@@ -56,7 +64,7 @@ export default function NewSeriesForm({ activeRevisionId }: { activeRevisionId: 
                 New series
             </h2>
             <p className={styles.hint}>It starts as a draft with no photographs. {NOTHING_PUBLIC}</p>
-            <form ref={formRef} method="post" onSubmit={submit} aria-labelledby="new-series-heading" {...submitGate(ready)}>
+            <form method="post" onSubmit={submit} aria-labelledby="new-series-heading" {...submitGate(ready)}>
                 <input type="hidden" name="base" value={activeRevisionId ?? 'none'} />
                 <label className={styles.label}>
                     Title
@@ -64,6 +72,8 @@ export default function NewSeriesForm({ activeRevisionId }: { activeRevisionId: 
                         ref={titleRef}
                         className={styles.control}
                         name="title"
+                        value={title.text}
+                        onChange={(event) => setTitle(event.target.value)}
                         autoComplete="off"
                         aria-invalid={titleError ? true : undefined}
                         aria-describedby={titleError ? 'new-series-title-error' : undefined}
@@ -80,6 +90,8 @@ export default function NewSeriesForm({ activeRevisionId }: { activeRevisionId: 
                         ref={slugRef}
                         className={styles.control}
                         name="slug"
+                        value={slug.text}
+                        onChange={(event) => setSlug(event.target.value)}
                         // A web address is ASCII, so UTF-16 units are its characters; anything else is refused anyway.
                         maxLength={64}
                         autoComplete="off"
@@ -97,6 +109,7 @@ export default function NewSeriesForm({ activeRevisionId }: { activeRevisionId: 
                 <p className={styles.hint} id="new-series-slug-hint">
                     {SLUG_HINT}
                 </p>
+                {title.kept === null && slug.kept === null ? null : <DraftNote kept={title.kept !== false && slug.kept !== false} />}
                 <div className={styles.actions}>
                     <button type="submit" className={`${styles.button} ${styles.primary}`} {...offWhile(pending)}>
                         <Plus size={16} aria-hidden="true" />

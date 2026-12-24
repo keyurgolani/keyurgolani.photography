@@ -10,6 +10,7 @@ import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import DraftNote from './DraftNote';
 import OlderWords from './OlderWords';
 import { carryDraft, dropOlderWords, forgetDraft, itemBasis, itemUrl, keepOlderWords, keepUnderDecorative, lastSeries, moveOn, olderWords, rememberDraft, rememberedDraft, rememberSeries, setAside, underDecorative } from './journey';
+import { KEPT_FIELD, keptFieldKey, useKeptText } from './useKeptText';
 import Thumbnail from '../series/Thumbnail';
 import {
     ARCHIVE_TAKEDOWN,
@@ -266,7 +267,13 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
     const choices = linked.length + suggested.length;
     // A linked file goes by its item's ID, never its path, which the page shows escaped: the server reads the path again.
     const [choice, setChoice] = useState<string | null>(linked.length === 1 ? linked[0].id : linked.length === 0 ? 'typed' : null);
-    const [path, setPath] = useState('');
+    const more = useRef<HTMLDetailsElement>(null);
+    const { text: path, setText: setPath, kept } = useKeptText(keptFieldKey(detail.id, 'bind'), (typed) => {
+        if (more.current) more.current.open = true;
+        // The path back in the field is the file it sends, whether it was typed or a suggestion's.
+        const file = suggested.find((entry) => entry.libraryPath === typed);
+        setChoice(file ? `suggested:${file.id}` : 'typed');
+    });
     const pathRef = useRef<HTMLInputElement>(null);
     const firstFileRef = useRef<HTMLInputElement>(null);
     const refusedBind = state.status !== 'idle' && state.status !== 'done' && state.action === 'bind' ? state : null;
@@ -279,7 +286,7 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
         else if (filesError) firstFileRef.current?.focus();
     }, [answerSerial, pathError, filesError]);
     return (
-        <details className={styles.more}>
+        <details className={styles.more} ref={more}>
             <summary>Bind to the file that replaces it</summary>
             <form method="post" onSubmit={submit} aria-label="Bind" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
@@ -352,6 +359,7 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
                 <p className={styles.hint} id="bind-path-hint">
                     {LIBRARY_PATH_HINT}
                 </p>
+                {kept === null ? null : <DraftNote kept={kept} />}
                 <p className={styles.hint}>The watcher applies a bind on its next pass, so this item stays open until then. Nothing a visitor sees changes.</p>
                 <div className={styles.actions}>
                     <button type="submit" name="intent" value="bind" className={styles.button} {...submitOff(pending)}>
@@ -371,7 +379,10 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
  * explicit step that names the file, and only that step's button sends the form.
  */
 function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, submit }: ResolveProps) {
-    const [reason, setReason] = useState('');
+    const more = useRef<HTMLDetailsElement>(null);
+    const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'archive'), () => {
+        if (more.current) more.current.open = true;
+    });
     const [confirming, setConfirming] = useState(false);
     const [missingReason, setMissingReason] = useState(false);
     // Counts each time the page asks for a reason, so the live region says it every time, and the field takes focus
@@ -411,7 +422,7 @@ function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, su
     };
     const question = archiveQuestion(fileParts(detail.sourcePath).name);
     return (
-        <details className={styles.more}>
+        <details className={styles.more} ref={more}>
             <summary>Archive and take it down</summary>
             <form method="post" onSubmit={submit} aria-label="Archive" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
@@ -451,6 +462,7 @@ function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, su
                         {reasonError}
                     </p>
                 ) : null}
+                {kept === null ? null : <DraftNote kept={kept} />}
                 <div className={styles.actions}>
                     <button ref={archiveRef} type="button" className={styles.button} aria-expanded={confirming} aria-controls="archive-confirm" aria-describedby="archive-takedown" onClick={toggle}>
                         Archive
@@ -489,6 +501,7 @@ function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, su
  * Dismiss.
  */
 function ReleaseForm({ detail, activeRevisionId, state, pending, ready, slot, submit }: ResolveProps) {
+    const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'release'));
     return (
         <>
             <form method="post" onSubmit={submit} aria-label="Release" {...submitGate(ready)}>
@@ -498,8 +511,9 @@ function ReleaseForm({ detail, activeRevisionId, state, pending, ready, slot, su
                 </p>
                 <label className={styles.label}>
                     Reason for releasing
-                    <input className={styles.control} id="release-reason" name="reason" maxLength={500} autoComplete="off" />
+                    <input className={styles.control} id="release-reason" name="reason" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} autoComplete="off" />
                 </label>
+                {kept === null ? null : <DraftNote kept={kept} />}
                 <div className={styles.actions}>
                     <button type="submit" name="intent" value="release" className={styles.button} aria-describedby="release-hint" {...submitOff(pending)}>
                         Release
@@ -508,6 +522,33 @@ function ReleaseForm({ detail, activeRevisionId, state, pending, ready, slot, su
             </form>
             <AnswerRegion show={slot === 'release'} state={state} detail={detail} />
         </>
+    );
+}
+
+/** Dismiss, with the reason it needs. */
+function DismissForm({ detail, activeRevisionId, state, pending, ready, slot, submit }: ResolveProps) {
+    const more = useRef<HTMLDetailsElement>(null);
+    const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'dismiss'), () => {
+        if (more.current) more.current.open = true;
+    });
+    return (
+        <details className={styles.more} ref={more}>
+            <summary>Dismiss with a reason</summary>
+            <form method="post" onSubmit={submit} {...submitGate(ready)}>
+                <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
+                <label className={styles.label}>
+                    Reason
+                    <input className={styles.control} id="dismiss-reason" name="reason" value={reason} onChange={(event) => setReason(event.target.value)} required maxLength={500} autoComplete="off" />
+                </label>
+                {kept === null ? null : <DraftNote kept={kept} />}
+                <div className={styles.actions}>
+                    <button type="submit" name="intent" value="dismiss" className={styles.button} {...submitOff(pending)}>
+                        Dismiss
+                    </button>
+                </div>
+            </form>
+            <AnswerRegion show={slot === 'dismiss'} state={state} detail={detail} />
+        </details>
     );
 }
 
@@ -878,6 +919,8 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
             underDecorativeSent.current = null;
             forgetDraft(detail.id);
         }
+        // Its reason or path went with it.
+        if (answered.status === 'done' && answered.eventId === detail.id && Object.hasOwn(KEPT_FIELD, answered.action)) forgetDraft(keptFieldKey(detail.id, answered.action as keyof typeof KEPT_FIELD));
     }, [answered, detail.id]);
     // Any other action leaves it typed, so it moves on to the version that action made, one on, and only to that one: a
     // version someone else made since isn't what it was typed over.
@@ -1033,24 +1076,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
             {can.bind ? <BindForm key={`bind-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
             {can.archive ? <ArchiveForm key={`archive-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
 
-            {can.dismiss ? (
-                <details className={styles.more}>
-                    <summary>Dismiss with a reason</summary>
-                    <form method="post" onSubmit={submit} {...submitGate(ready)}>
-                        <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
-                        <label className={styles.label}>
-                            Reason
-                            <input className={styles.control} id="dismiss-reason" name="reason" required maxLength={500} autoComplete="off" />
-                        </label>
-                        <div className={styles.actions}>
-                            <button type="submit" name="intent" value="dismiss" className={styles.button} {...submitOff(pending)}>
-                                Dismiss
-                            </button>
-                        </div>
-                    </form>
-                    <AnswerRegion show={slot === 'dismiss'} state={state} detail={detail} />
-                </details>
-            ) : null}
+            {can.dismiss ? <DismissForm detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
         </>
     );
 }

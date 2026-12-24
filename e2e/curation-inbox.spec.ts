@@ -911,11 +911,15 @@ test('archives a missing photograph only with a reason and a second confirm, as 
     const before = await state();
     const base = (await readActivePointer(root))?.revisionId ?? null;
 
-    /** Opens Archive, gives it `reason`, and goes to its second step. */
-    const toSecondStep = async (reason: string) => {
+    /** Opens Archive, gives it `reason`, and goes to its second step. A reason typed before and not sent is still there, with Archive open. */
+    const toSecondStep = async (reason: string, { kept }: { kept: boolean }) => {
         await openInbox(page, eventId);
-        await page.getByText('Archive and take it down').click();
-        await page.getByRole('textbox', { name: 'Reason for archiving' }).fill(reason);
+        const field = page.getByRole('textbox', { name: 'Reason for archiving' });
+        if (kept) await expect(field).toHaveValue(reason);
+        else {
+            await page.getByText('Archive and take it down').click();
+            await field.fill(reason);
+        }
         await page.getByRole('button', { name: 'Archive', exact: true }).click();
         await expect(page.getByText(archiveQuestion(file))).toBeFocused();
     };
@@ -933,7 +937,7 @@ test('archives a missing photograph only with a reason and a second confirm, as 
     await expect(page.getByRole('button', { name: 'Yes, archive it' })).toHaveCount(0);
 
     // The page's own post, replayed without the session, then from another site with it: refused, and nothing written.
-    await toSecondStep('Gone for good: the file was lost.');
+    await toSecondStep('Gone for good: the file was lost.', { kept: false });
     await expectMinTargetSize(page.getByRole('form', { name: 'Archive' }).getByRole('button'));
     await expectNoA11yViolations(page, { include: 'form[aria-label="Archive"]' });
     const sent = await capturePost(page, () => page.getByRole('button', { name: 'Yes, archive it' }).click());
@@ -942,7 +946,7 @@ test('archives a missing photograph only with a reason and a second confirm, as 
     expect(await state()).toEqual(before);
 
     // Cancel sends nothing, and puts focus back on Archive.
-    await toSecondStep('Gone for good: the file was lost.');
+    await toSecondStep('Gone for good: the file was lost.', { kept: true });
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('button', { name: 'Archive', exact: true })).toBeFocused();
     expect(await state()).toEqual(before);

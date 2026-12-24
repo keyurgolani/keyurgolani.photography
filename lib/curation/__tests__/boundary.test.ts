@@ -85,6 +85,8 @@ describe('the public routes', () => {
             'app/curation/inbox/page.tsx',
             // #14: the wait for hydration that the Inbox's bulk and item forms share.
             'app/curation/inbox/useHydrated.ts',
+            // Round four: what this tab keeps of a reason, a path or a new series' title.
+            'app/curation/inbox/useKeptText.ts',
             // A press that got no answer: the page stays, and PressLost says so.
             'app/curation/keepPage.ts',
             'app/curation/login/page.tsx',
