@@ -594,6 +594,15 @@
   box-shadow: var(--viewer-surround);
 }
 
+/* Reduced motion gives every change of size a 0.01 ms transition (app/globals.css), so Zoom's new size wasn't there yet
+   when the shell scrolled to the photograph's middle, or to the place tapped. These two take theirs at once. */
+@media (prefers-reduced-motion: reduce) {
+  .viewport,
+  .frame {
+    transition-property: none;
+  }
+}
+
 .image {
   display: block;
   width: 100%;

@@ -474,7 +474,8 @@ test('a wide window that grows past 40rem tall never shows a much smaller photog
     }
 });
 
-test('Zoom opens on the middle of the photograph', async ({ page }) => {
+for (const reducedMotion of ['no-preference', 'reduce'] as const) test(`Zoom opens on the middle of the photograph, with motion: ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
     // Small enough a window that the fixture's 900 px photograph has more to show zoomed.
     if (page.viewportSize()!.width > 800) await page.setViewportSize({ width: 800, height: 600 });
     await openViewer(page, P[0]);
