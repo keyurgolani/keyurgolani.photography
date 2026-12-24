@@ -685,7 +685,7 @@
   overflow-wrap: anywhere;
   text-decoration: underline 1px transparent;
   text-underline-offset: 0.2em;
-  transition: text-decoration-color var(--motion-base) var(--ease-standard);
+  transition: text-decoration-color var(--motion-fast) var(--ease-standard);
 }
 
 .nextLink:is(:focus-visible, :has([data-pending])) .nextTitle {
@@ -709,7 +709,7 @@
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
-  transition: text-underline-offset var(--motion-base) var(--ease-standard);
+  transition: text-underline-offset var(--motion-fast) var(--ease-standard);
 }
 
 .allWork:is(:focus-visible, :has([data-pending])) {
