@@ -1,7 +1,7 @@
 import { coverTravelName } from '@/components/coverTravel';
 import { photoCountLabel } from '@/lib/catalog/labels';
 import type { WorkCatalog } from '@/lib/catalog/projections/work';
-import { coverSpan } from './coverSizes';
+import { coverSpans } from './coverSizes';
 import WorkCoverImage from './WorkCoverImage';
 import WorkEntryLink from './WorkEntryLink';
 import styles from './SeriesCatalog.module.css';
@@ -30,6 +30,7 @@ export interface SeriesCatalogProps {
  * the client, and the link its href, its title and its attributes.
  */
 export default function SeriesCatalog({ work }: SeriesCatalogProps) {
+    const spans = coverSpans(work.series);
     return (
         <main className={styles.page}>
             <header className={styles.header}>
@@ -49,7 +50,7 @@ export default function SeriesCatalog({ work }: SeriesCatalogProps) {
                         const countId = `work-entry-${index + 1}-count`;
                         const describedBy = series.shortStatement !== null ? `${statementId} ${countId}` : countId;
                         return (
-                            <li key={series.id} id={workEntryId(series.slug)} className={styles.item}>
+                            <li key={series.id} id={workEntryId(series.slug)} className={spans[index] === 'wide' ? `${styles.item} ${styles.wide}` : styles.item}>
                                 <div className={styles.entry} data-grow="">
                                     {/* The first two covers load at once, the first at high priority and the second at low,
                                         the rest as they near the viewport (#3). Keyed on the cover's file, so a refresh that brings a new cover
@@ -58,7 +59,7 @@ export default function SeriesCatalog({ work }: SeriesCatalogProps) {
                                         key={series.cover?.variants.w1200.webp.url ?? 'none'}
                                         cover={series.cover}
                                         loading={index === 0 ? 'lead' : index === 1 ? 'eager' : 'lazy'}
-                                        span={coverSpan(index)}
+                                        span={spans[index]}
                                         travelName={coverTravelName(series.slug)}
                                     />
                                     <div className={styles.copy} data-grow-copy="">

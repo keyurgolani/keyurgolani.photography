@@ -97,7 +97,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
             const chapter = chapters.find((entry) => entry.startPhotoId === photoId);
             const focal = cover?.photoId === photoId ? cover.focalPoint : null;
             const was = {
-                ...(cover?.photoId === photoId ? { wasCover: focal ? `${focal.x},${focal.y}` : 'none' } : {}),
+                ...(cover?.photoId === photoId ? { wasCover: focal ? `${focal.x},${focal.y}` : 'none', ...(cover.wide ? { wasWide: 'yes' } : {}) } : {}),
                 ...(openingPhotoId === photoId ? { wasOpening: 'yes' } : {}),
                 ...(chapter ? { wasChapter: chapter.id } : {}),
             };

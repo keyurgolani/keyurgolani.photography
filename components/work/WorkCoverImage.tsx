@@ -18,7 +18,7 @@ export interface WorkCoverImageProps {
      * at low priority, so the lead has a slow link to itself first (#172's LCP bar). The rest load lazily (#3).
      */
     loading?: 'lead' | 'eager' | 'lazy';
-    /** Its entry's share of the row above 768 px (coverSpan()). */
+    /** Its entry's share of the row above 768 px (coverSpans()). */
     span?: CoverSpan;
     /** The name it shares with the cover on its series page, so the photograph travels between the two (coverTravelName()). */
     travelName?: string;

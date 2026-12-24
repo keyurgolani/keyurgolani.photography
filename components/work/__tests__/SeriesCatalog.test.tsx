@@ -5,7 +5,7 @@ import { mediaUrl } from '@/lib/media/url';
 import type { WorkCatalog, WorkCover, WorkSeriesSummary } from '@/lib/catalog/projections/work';
 import SeriesCatalog, { WORK_TITLE } from '../SeriesCatalog';
 import WorkCoverImage from '../WorkCoverImage';
-import { coverSizes, coverSpan } from '../coverSizes';
+import { coverSizes, coverSpans } from '../coverSizes';
 import { preloadsIn, serverHtml } from '@/test/helpers/serverHtml';
 
 const REF = (n: number) => ({ photoId: `ph_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, assetRevision: `sha256-${String(n % 10).repeat(64)}`, profileId: 'p_0123456789abcdef' });
@@ -210,7 +210,7 @@ describe('SeriesCatalog', () => {
 
     // The stylesheet's 768 px grid: the 1st and 4th of every four entries span 7 of 12 columns, the 2nd and 3rd span 5.
     it('gives each cover the sizes of its own span and its own crop, wide for the 1st and 4th of every four, narrow for the 2nd and 3rd', () => {
-        expect([0, 1, 2, 3, 4, 5, 6, 7].map(coverSpan)).toEqual(['wide', 'narrow', 'narrow', 'wide', 'wide', 'narrow', 'narrow', 'wide']);
+        expect(coverSpans(Array.from({ length: 8 }, () => ({})))).toEqual(['wide', 'narrow', 'narrow', 'wide', 'wide', 'narrow', 'narrow', 'wide']);
         const entries = [
             series(1),
             series(2, { cover: cover(2, { width: 1600, height: 2400 }) }),
@@ -220,8 +220,23 @@ describe('SeriesCatalog', () => {
         ];
         render(<SeriesCatalog work={work(entries)} />);
         const sizes = [...document.querySelectorAll('picture')].map((picture) => picture.querySelector('source')?.getAttribute('sizes'));
-        expect(sizes).toEqual(entries.map((entry, index) => coverSizes(entry.cover!, coverSpan(index))));
+        expect(sizes).toEqual(entries.map((entry, index) => coverSizes(entry.cover!, index % 4 === 0 || index % 4 === 3 ? 'wide' : 'narrow')));
         expect(new Set(sizes).size, 'each shape, crop and span its own').toBe(4);
+    });
+
+    it('gives the wide place to the one of a pair the owner marked, and changes neither the order nor any other row', () => {
+        const row = (...marks: boolean[]) => coverSpans(marks.map((wide) => (wide ? { wide } : {})));
+        expect(row(false, true, false, false)).toEqual(['narrow', 'wide', 'narrow', 'wide']);
+        expect(row(false, false, true, false)).toEqual(['wide', 'narrow', 'wide', 'narrow']);
+        // It has it already, or both ask, or nobody is beside it.
+        expect(row(true, false)).toEqual(['wide', 'narrow']);
+        expect(row(true, true)).toEqual(['wide', 'narrow']);
+        expect(row(false, false, true)).toEqual(['wide', 'narrow', 'narrow']);
+        render(<SeriesCatalog work={work([series(1), series(2, { wide: true })])} />);
+        const items = within(screen.getByRole('list')).getAllByRole('listitem');
+        expect(items.map((item) => item.className.includes('wide'))).toEqual([false, true]);
+        expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Entry 1', 'Entry 2']);
+        expect([...document.querySelectorAll('source[type="image/avif"]')].map((source) => source.getAttribute('sizes'))).toEqual([coverSizes(cover(1), 'narrow'), coverSizes(cover(2), 'wide')]);
     });
 
     it('drops a failed cover\'s fallback when a refresh brings the series a new cover, and keeps it for the same one', () => {

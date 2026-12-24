@@ -57,6 +57,8 @@ export interface WorkSeriesSummary {
         /** Published photographs in the series. */
         photoCount: number;
     };
+    /** The owner gave its cover the wide place of its row on Work. Left out otherwise. */
+    wide?: true;
     /** Null when the cover can't be shown, so the entry renders text-led with its link intact. */
     cover: WorkCover | null;
 }
@@ -116,6 +118,7 @@ export function workCatalogOf(source: WorkSource, routes: Pick<RouteBuilder, 'se
             slug: record.slug,
             href: routes.seriesHref(record.slug),
             title: record.title,
+            ...(record.cover?.wide === true ? { wide: true as const } : {}),
             shortStatement: text(record.shortStatement),
             derived: { photoCount: record.derived.photoCount },
             cover: coverOf(record, members, series.length < PREVIEWED),

@@ -46,7 +46,15 @@ export function coverSizes(cover: { width: number; height: number; crop: Fit }, 
     return photoSizes(cover, cover.crop, [BOXES[span], ...phoneBox(isTallCover(cover) ? 4 / 5 : 4 / 3)]);
 }
 
-/** The entry's span above 768 px, as SeriesCatalog.module.css sets it: the 1st and 4th of every four are wide. */
-export function coverSpan(index: number): CoverSpan {
-    return index % 4 === 0 || index % 4 === 3 ? 'wide' : 'narrow';
+/**
+ * Each entry's span above 768 px. The wide place alternates by row, so the 1st and 4th of every four have it, unless the
+ * other of the pair asks for it and that one doesn't: then the two swap widths, never places.
+ */
+export function coverSpans(series: readonly { wide?: true }[]): CoverSpan[] {
+    return series.map(({ wide }, index) => {
+        const byTurn = index % 4 === 0 || index % 4 === 3;
+        const beside = series[index ^ 1];
+        const swapped = beside !== undefined && (byTurn ? !wide && beside.wide === true : wide === true && !beside.wide);
+        return byTurn !== swapped ? 'wide' : 'narrow';
+    });
 }

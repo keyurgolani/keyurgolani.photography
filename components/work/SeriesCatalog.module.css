@@ -355,8 +355,8 @@
     scroll-margin-top: 100vh;
   }
 
-  .item:nth-child(4n + 1),
-  .item:nth-child(4n) {
+  /* The 1st and 4th of every four, or the one of a pair the owner gave the wide place (coverSpans()). */
+  .wide {
     grid-column: span 7;
   }
 
@@ -367,21 +367,18 @@
     max-height: 82svh;
   }
 
-  .item:nth-child(4n + 1) .frame,
-  .item:nth-child(4n) .frame {
+  .wide .frame {
     aspect-ratio: 4 / 3;
   }
 
-  .item:nth-child(4n + 2),
-  .item:nth-child(4n + 3) {
+  .item:not(.wide) {
     container-type: inline-size;
   }
 
   /* The wide cover's height, from the narrow column's width. With c a grid column and g the gap, wide is 7c + 6g across
      and narrow 5c + 4g, so three quarters of the wide is 1.05 of the narrow plus 0.3g. A browser without cqi keeps the
      shape, which comes close. */
-  .item:nth-child(4n + 2) .frame,
-  .item:nth-child(4n + 3) .frame {
+  .item:not(.wide) .frame {
     aspect-ratio: 12 / 13;
     width: 100%;
     height: calc(105cqi + 0.3 * var(--work-gap));

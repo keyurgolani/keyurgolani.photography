@@ -29,8 +29,8 @@ export type SeriesOp =
     | { kind: 'setSequence'; seriesId: string; photoIds: string[] }
     | { kind: 'insert' | 'move'; seriesId: string; photoId: string; at: Placement }
     | { kind: 'remove'; seriesId: string; photoId: string }
-    /** Omit `focalPoint` to keep the current cover's, or pass null to clear it. */
-    | { kind: 'setCover'; seriesId: string; photoId: string; focalPoint?: FocalPoint | null }
+    /** Omit `focalPoint` or `wide` to keep the current cover's, or pass null or false to clear it. Another photograph starts with neither. */
+    | { kind: 'setCover'; seriesId: string; photoId: string; focalPoint?: FocalPoint | null; wide?: boolean }
     | { kind: 'setOpeningPhoto'; seriesId: string; photoId: string | null }
     /** `chapterId` is a removed chapter's, when it's put back, so it's the same chapter as before. */
     | { kind: 'addChapter'; seriesId: string; title: string; startPhotoId: string; chapterId?: string }
@@ -282,15 +282,15 @@ export function applySeriesOp(series: AuthoredSeries, op: SeriesOp, context: Seq
             if (!isMember(op.photoId)) return notMember(op.photoId);
             const current = series.cover;
             if (current?.photoId === op.photoId) {
-                if (op.focalPoint === undefined) return unchanged(series);
-                const focalPoint = op.focalPoint ?? undefined;
-                if (samePoint(current.focalPoint, focalPoint)) return unchanged(series);
-                return changedTo({ ...series, cover: { photoId: op.photoId, ...(focalPoint ? { focalPoint } : {}) } });
+                const focalPoint = op.focalPoint === undefined ? current.focalPoint : op.focalPoint ?? undefined;
+                const wide = op.wide ?? current.wide === true;
+                if (samePoint(current.focalPoint, focalPoint) && wide === (current.wide === true)) return unchanged(series);
+                return changedTo({ ...series, cover: { photoId: op.photoId, ...(focalPoint ? { focalPoint } : {}), ...(wide ? { wide } : {}) } });
             }
             const consequences: Consequence[] = current?.focalPoint
                 ? [{ kind: 'focal-point-dropped', seriesId: id, fromPhotoId: current.photoId, toPhotoId: op.photoId }]
                 : [];
-            return changedTo({ ...series, cover: { photoId: op.photoId, ...(op.focalPoint ? { focalPoint: op.focalPoint } : {}) } }, consequences);
+            return changedTo({ ...series, cover: { photoId: op.photoId, ...(op.focalPoint ? { focalPoint: op.focalPoint } : {}), ...(op.wide ? { wide: op.wide } : {}) } }, consequences);
         }
         case 'setOpeningPhoto': {
             if (op.photoId === null) {

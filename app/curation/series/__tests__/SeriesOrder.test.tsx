@@ -55,7 +55,7 @@ function order(overrides: Partial<SeriesOrderView> = {}): SeriesOrderView {
             { id: P(2), name: 'harbor-2.jpg', thumbnailUrl: null },
             { id: P(3), name: 'harbor-3.jpg', thumbnailUrl: null },
         ],
-        cover: { photoId: P(1), focalPoint: { x: 0.4, y: 0.255 } },
+        cover: { photoId: P(1), focalPoint: { x: 0.4, y: 0.255 }, wide: false },
         openingPhotoId: P(2),
         chapters: [{ id: 'ch_dawn', title: 'Dawn', startPhotoId: P(1) }, { id: 'ch_dusk', title: 'Dusk', startPhotoId: P(3) }],
         addable: [
@@ -276,6 +276,19 @@ describe("a series' sequence", () => {
 });
 
 describe('the cover and the opening photograph', () => {
+    it('asks for the wide place on Work, and opens on it once the cover has it', async () => {
+        const { unmount } = render(<CoverForm seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
+        const wide = () => screen.getByRole('checkbox', { name: 'Take the wide place on Work' });
+        expect(wide()).not.toBeChecked();
+        expect(wide()).toHaveAccessibleDescription(/one wide and one narrow/);
+        fireEvent.click(wide());
+        await press(screen.getByRole('button', { name: 'Set cover' }));
+        expect(sent.forms.at(-1)?.fields).toMatchObject({ photoId: P(1), wide: 'yes', op: 'cover' });
+        unmount();
+        render(<CoverForm seriesId={SERIES} order={order({ cover: { photoId: P(1), focalPoint: null, wide: true } })} activeRevisionId={LIVE} />);
+        expect(wide()).toBeChecked();
+    });
+
     it('opens on the cover and its focal point as percentages, and sets them with the version the page showed', async () => {
         render(<CoverForm seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
         const form = within(screen.getByRole('form', { name: 'Cover' }));
@@ -320,7 +333,7 @@ describe('the cover and the opening photograph', () => {
     });
 
     it('shows the chosen photograph whole, and a press on it sets the focal point there', async () => {
-        render(<CoverForm seriesId={SERIES} order={order({ cover: { photoId: P(1), focalPoint: null }, photos: order().photos.map((photo, index) => ({ ...photo, thumbnailUrl: `/thumb-${index + 1}.webp` })) })} activeRevisionId={LIVE} />);
+        render(<CoverForm seriesId={SERIES} order={order({ cover: { photoId: P(1), focalPoint: null, wide: false }, photos: order().photos.map((photo, index) => ({ ...photo, thumbnailUrl: `/thumb-${index + 1}.webp` })) })} activeRevisionId={LIVE} />);
         const form = screen.getByRole('form', { name: 'Cover' });
         fireEvent.change(within(form).getByLabelText('Cover photograph'), { target: { value: P(2) } });
         const picture = form.querySelector<HTMLImageElement>('[data-focal] img')!;

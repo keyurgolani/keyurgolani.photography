@@ -257,6 +257,13 @@ describe('serialization', () => {
         }
     });
 
+    it('says which cover the owner gave the wide place, and nothing for the rest', () => {
+        const marked = content();
+        marked.series[1].cover = { ...marked.series[1].cover, wide: true };
+        expect(workOf(marked).series.map((summary) => summary.wide)).toEqual([undefined, true, undefined]);
+        expect(workOf(marked).series.every((summary) => summary.cover === null || !('wide' in summary.cover))).toBe(true);
+    });
+
     it('keeps record fields out even when a hand-written record holds extra ones', () => {
         const extra = content() as unknown as { series: Record<string, unknown>[]; photos: Record<string, unknown>[] };
         extra.series[1].visibility = 'SENTINEL visibility';
