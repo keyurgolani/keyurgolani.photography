@@ -444,6 +444,9 @@ function rollbackLine(pending: boolean, active: RevisionFacts, previous: Revisio
     return { rollback: ready.state === 'unknown' ? null : `Revision ${active.number} stays live until you publish, and you can go back to it afterwards.` };
 }
 
+/** The series page's cover (components/series/returnPosition.ts's COVER_ID), which the live site's panel opens on: the photograph, not the words above it. */
+const LIVE_SCROLL_TO = 'series-cover';
+
 const PREVIEW_PANEL_TITLE = 'Visitor preview';
 
 /**
@@ -489,6 +492,7 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
                 marker: `Live, revision ${view.active.number}`,
                 frameTitle: `The live site, revision ${view.active.number}`,
                 frameSrc: view.panel.liveSrc,
+                scrollToId: LIVE_SCROLL_TO,
                 count: view.panel.count,
                 copyLine: 'What visitors see now.',
                 ...rollbackLine(false, view.active, view.previous),
@@ -519,7 +523,7 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
             marker: `Live, revision ${current.number}`,
             frameTitle: `The live site, revision ${current.number}`,
             frameSrc: view.panel.liveSrc,
-            ...(view.panel.scrollToId ? { scrollToId: view.panel.scrollToId } : {}),
+            scrollToId: view.panel.scrollToId ?? LIVE_SCROLL_TO,
             count: view.panel.count.replace(/, was \d+$/, ''),
             copyLine: 'What visitors see now.',
             ...rollbackLine(false, current, previous),

@@ -150,4 +150,26 @@ describe('PreviewFrame', () => {
         expect(screen.queryByRole('group', { name: 'Frame size' })).toBeNull();
         expect(screen.queryByRole('link', { name: 'Back to Publish' })).toBeNull();
     });
+
+    it('ends the panel under the last row that shows whole, and leaves a photograph taller than the frame as it is', () => {
+        /** The panel over a page whose entries stand at these tops and bottoms, 400 px tall. */
+        const clipOver = (...rows: [number, number][]) => {
+            const { unmount } = render(<PreviewFrame src="about:blank" embedded focusable={false} scrollToId="photo-0" />);
+            const frame = screen.getByTitle<HTMLIFrameElement>('Visitor preview of the draft catalog');
+            Object.defineProperty(frame, 'clientHeight', { value: 400 });
+            const page = frame.contentDocument as Document;
+            page.body.innerHTML = rows.map((_, index) => `<li><a id="photo-${index}"></a></li>`).join('');
+            page.querySelectorAll('li').forEach((item, index) => (item.getBoundingClientRect = () => ({ top: rows[index][0], bottom: rows[index][1] }) as DOMRect));
+            (frame.contentWindow as Window).scrollTo = () => undefined;
+            fireEvent.load(frame);
+            const { clipPath } = frame.style;
+            unmount();
+            return clipPath;
+        };
+        // The second is cut at the frame's edge, so the picture ends 8 px under the first.
+        expect(clipOver([16, 300], [330, 600])).toBe('inset(0 0 92px)');
+        // Two across, one with more words: the row goes whole or not at all.
+        expect(clipOver([16, 180], [16, 190], [220, 380], [220, 420])).toBe('inset(0 0 202px)');
+        expect(clipOver([16, 700])).toBe('');
+    });
 });

@@ -851,7 +851,7 @@ function PreviewPanel({ facts }: { facts: DisplayFacts }) {
                 ) : null}
             </header>
             {panel.frameSrc ? (
-                <PreviewFrame src={panel.frameSrc} height="22rem" focusable={false} marker={panel.marker} title={panel.frameTitle} embedded scrollToId={panel.scrollToId} />
+                <PreviewFrame src={panel.frameSrc} height="clamp(22rem, 32vw, 25rem)" focusable={false} marker={panel.marker} title={panel.frameTitle} embedded scrollToId={panel.scrollToId} />
             ) : (
                 <p className={styles.frameNote}>{panel.frameNote}</p>
             )}
