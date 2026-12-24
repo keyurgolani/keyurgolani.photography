@@ -10,10 +10,13 @@ export const WAITING_TEXT = 'You’re offline. The page you chose opens when the
 
 const NONE: readonly string[] = [];
 
-/** In the element, not a stylesheet: every page would carry the rule, and hardly a visit shows it. */
+/**
+ * In the element, not a stylesheet: every page would carry the rule, and hardly a visit shows it. Under the menu, where
+ * there's a photograph or a heading: at the foot it lay over Home's controls and the last links of the other pages.
+ */
 const NOTICE: CSSProperties = {
   position: 'fixed',
-  inset: 'auto 0 calc(1.25rem + env(safe-area-inset-bottom))',
+  inset: 'calc(var(--site-nav-height) + 0.5rem) 0 auto',
   zIndex: 10,
   width: 'fit-content',
   maxWidth: 'min(100vw - 2 * var(--site-gutter), 46ch)',
