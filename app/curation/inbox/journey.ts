@@ -219,6 +219,19 @@ export function setAside(id: string, basis: string, names: readonly string[]): v
 /** Whether this tab holds something typed or chosen on an item and not saved, on whichever version. */
 export const holdsDraft = (id: string): boolean => read(DRAFT_PREFIX + id) !== null || olderWords(id, 'description').length > 0;
 
+const decorativeKey = (id: string) => `${DRAFT_PREFIX}decorative:${id}`;
+
+/** The description a photograph saved as decorative had, which nothing stores, or null to let it go: unticking the box puts it back. */
+export function keepUnderDecorative(id: string, text: string | null): void {
+    if (text === null) forgetDraft(`decorative:${id}`);
+    else if (text.trim() !== '') write(decorativeKey(id), text);
+}
+
+export function underDecorative(id: string): string {
+    const value = read(decorativeKey(id));
+    return typeof value === 'string' && value.length <= DRAFT_MAX ? value : '';
+}
+
 /** What an item's form opened on: its version, and the description stored for it, which can change on its own. */
 export const itemBasis = (version: number, saved: unknown): string => JSON.stringify([version, saved ?? null]);
 

@@ -9,7 +9,7 @@ import { keepPage } from '../keepPage';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import DraftNote from './DraftNote';
 import OlderWords from './OlderWords';
-import { carryDraft, dropOlderWords, forgetDraft, itemBasis, itemUrl, keepOlderWords, lastSeries, moveOn, olderWords, rememberDraft, rememberedDraft, rememberSeries, setAside } from './journey';
+import { carryDraft, dropOlderWords, forgetDraft, itemBasis, itemUrl, keepOlderWords, keepUnderDecorative, lastSeries, moveOn, olderWords, rememberDraft, rememberedDraft, rememberSeries, setAside, underDecorative } from './journey';
 import Thumbnail from '../series/Thumbnail';
 import {
     ARCHIVE_TAKEDOWN,
@@ -611,6 +611,11 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         observer.observe(box);
         return () => observer.disconnect();
     }, [description]);
+    // Unticked, the box gives back the description it was saved without, unless there's another in the field.
+    const tickDecorative = (ticked: boolean) => {
+        setDecorative(ticked);
+        if (!ticked && description === '') setDescription(underDecorative(detail.id));
+    };
     const dropOlder = (text: string) => {
         dropOlderWords(detail.id, 'description', text);
         setOlder((words) => words.filter((entry) => entry !== text));
@@ -726,9 +731,10 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                 {descriptionHint(detail)}
             </p>
             <label className={styles.check}>
-                <input type="checkbox" checked={decorative} onChange={(event) => saving || setDecorative(event.target.checked)} onKeyDown={keepEnterOffChoices} />
+                <input type="checkbox" checked={decorative} onChange={(event) => saving || tickDecorative(event.target.checked)} onKeyDown={keepEnterOffChoices} />
                 Decorative: it needs no description
             </label>
+            {decorative && description.trim() !== '' ? <p className={styles.hint}>{kept ? 'It’s saved without the description above, which stays in this tab: untick this to have it back.' : 'It’s saved without the description above, which this browser can’t keep.'}</p> : null}
             {/* The box's state, sent every time, so unchecked means not decorative. */}
             <input type="hidden" name="decorative" value={decorative ? 'on' : 'off'} />
 
@@ -817,6 +823,8 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
     const sentVersion = useRef<number | null>(null);
     /** The version a press that saves none of the fields was sent for, and the answer the page showed then. */
     const carrying = useRef<{ version: number; state: InboxActionState } | null>(null);
+    /** What a save's answer keeps of the description under a ticked Decorative, or lets go. */
+    const underDecorativeSent = useRef<{ text: string | null } | null>(null);
     /** The series the last press sent, or null for none. */
     const sentSeries = useRef<string | null>(null);
     // Where the page was when a submit named this item in the URL, and what the page showed then. See the effect below.
@@ -834,6 +842,9 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         const intent = form.get('intent');
         sentVersion.current = intent === 'approve' || intent === 'defer' ? detail.version : null;
         carrying.current = SAVES_NO_FIELDS.includes(intent) ? { version: detail.version, state: answered } : null;
+        // The form leaves out a decorative photograph's description, so the page keeps it. Saving another lets it go.
+        const box = event.currentTarget.elements.namedItem('description');
+        underDecorativeSent.current = (intent === 'edit' || intent === 'approve') && box instanceof HTMLTextAreaElement ? { text: form.get('decorative') === 'on' ? box.value : null } : null;
         const into = form.get('series');
         sentSeries.current = typeof into === 'string' && into !== 'unassigned' ? into : null;
         setSentFor(detail.version);
@@ -862,7 +873,11 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
     // Saved or approved: what was typed is in the draft. Once for each answer, so words typed since it stay. In a layout
     // effect, as the one after it, so it's done before the fields, new for each version, look for what to put back.
     useLayoutEffect(() => {
-        if (answered.status === 'done' && answered.eventId === detail.id && (answered.action === 'edit' || answered.action === 'approve')) forgetDraft(detail.id);
+        if (answered.status === 'done' && answered.eventId === detail.id && (answered.action === 'edit' || answered.action === 'approve')) {
+            if (underDecorativeSent.current) keepUnderDecorative(detail.id, underDecorativeSent.current.text);
+            underDecorativeSent.current = null;
+            forgetDraft(detail.id);
+        }
     }, [answered, detail.id]);
     // Any other action leaves it typed, so it moves on to the version that action made, one on, and only to that one: a
     // version someone else made since isn't what it was typed over.
