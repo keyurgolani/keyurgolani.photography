@@ -750,7 +750,7 @@ function ResultSlot({ answer, view, facts, ctx, zone }: { answer: Answer | null;
                     </a>
                     {answer.kind === 'published' ? (
                         <a className={curator.linkButton} href="/curation/publish">
-                            Load the working catalog again
+                            See what is left to publish
                         </a>
                     ) : null}
                 </p>
