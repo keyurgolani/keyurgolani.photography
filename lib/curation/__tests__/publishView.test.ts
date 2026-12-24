@@ -100,6 +100,21 @@ describe('the join, over 16-1 reasons', () => {
         expect([ledger.authored[1].fix, ledger.authored[3].fix, blockers[1].link]).toEqual(Array(3).fill({ type: 'inbox', record: 'Pier lamps', eventId }));
     });
 
+    it("lists a series' photographs by their place in it, and those that leave by the place they had (gc-8)", () => {
+        const id = (n: number) => `ph_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+        const [order, was] = [[id(4), id(2), id(5), id(1)], [id(9), id(3), id(1), id(4)]];
+        const at = (photoIds: string[]) => ({ ...content, series: [{ ...content.series[0], photoIds }] });
+        const reviewed = { state: 'reviewed' as const, fields: [] };
+        const photo = (n: number, category: CatalogChange['category'], field = '') => change('edited', { id: `${category}${n}`, record: { kind: 'photo', id: id(n) }, field, category, review: reviewed });
+        const moves = (n: number) => change('edited', { id: `moves${n}`, record: { kind: 'series', id: SERIES }, field: `photoIds[${id(n)}]`, category: 'moved', review: reviewed });
+        // As diffCatalog() gives them: the site, then series by ID and field, then photographs by ID.
+        const site = change('edited', { id: 'site', record: { kind: 'site', id: 'site' }, field: 'seriesOrder', review: reviewed });
+        const words = change('edited', { id: 'words', record: { kind: 'series', id: SERIES }, field: 'title', review: reviewed });
+        const changes = [site, moves(1), moves(4), words, photo(1, 'authored', 'title'), photo(2, 'new'), photo(3, 'removed'), photo(5, 'new'), photo(9, 'removed')];
+        const { ledger } = buildLedger({ diff: { activeRevisionId: REV(2), empty: false, changes }, layer, active: at(was), candidate: at(order) as unknown as CandidateContent, registry: null, review, activations: [], issues: [], media: { draft: (url) => url, live: (url) => url } });
+        expect(ledger.authored.map((row) => row.id.slice(4))).toEqual(['site', 'moves4', 'moves1', 'words', 'new2', 'new5', 'authored1', 'removed9', 'removed3']);
+    });
+
     it('sends a photograph with no description to where one is written, on load and after Validate, and offers no review', () => {
         const record: Issue['record'] = { kind: 'photo', id: PHOTO };
         const unstamped: FieldReviewState = { record, field: 'alt', state: 'unreviewed', reason: 'no-stamp' };

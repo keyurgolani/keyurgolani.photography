@@ -208,11 +208,35 @@ interface Built {
     change: Map<string, CatalogChange>;
 }
 
+/**
+ * The diff's changes, with a series' photographs in the order it shows them, where the diff goes by their IDs, which
+ * no page shows (gc-8). One that leaves comes last, by the place it had. Everything else keeps the diff's order.
+ */
+function inSeriesOrder({ diff, candidate, active }: LedgerInput): CatalogChange[] {
+    const places = new Map<string, number>();
+    for (const content of [candidate, active]) for (const series of content.series) for (const id of series.photoIds) if (!places.has(id)) places.set(id, places.size);
+    const placeOf = ({ record, field }: CatalogChange) => places.get(record.kind === 'photo' ? record.id : field.slice('photoIds['.length, -1)) ?? places.size;
+    // The rows that are about one photograph's place, which only change places with each other.
+    const listOf = ({ record, field }: CatalogChange) => (record.kind === 'photo' ? 'photographs' : record.kind === 'series' && field.startsWith('photoIds[') ? record.id : null);
+    const lists = new Map<string, CatalogChange[]>();
+    for (const change of diff.changes) {
+        const list = listOf(change);
+        if (list === null) continue;
+        if (lists.has(list)) lists.get(list)!.push(change);
+        else lists.set(list, [change]);
+    }
+    for (const list of lists.values()) list.sort((a, b) => placeOf(a) - placeOf(b));
+    return diff.changes.map((change) => {
+        const list = listOf(change);
+        return list === null ? change : lists.get(list)!.shift()!;
+    });
+}
+
 /** The rows of one diff, the join's first half. */
 function rowsOf(input: LedgerInput, names: Names): Built {
     const built: Built = { rows: new Map(), group: new Map(), change: new Map() };
     const published = publishedIndexes();
-    for (const change of input.diff.changes) {
+    for (const change of inSeriesOrder(input)) {
         if (!change.visible && change.category !== 'missing') continue;
         const id = `chg-${change.id}`;
         const usePublished = publishedFixFor(change, input, names, published);
