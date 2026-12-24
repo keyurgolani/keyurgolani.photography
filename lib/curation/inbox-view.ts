@@ -329,6 +329,8 @@ export interface InboxDetail extends InboxItem {
      * description. Null for every other item.
      */
     restores: { name: string } | null;
+    /** The archived photograph a pressed Restore brings back once the watcher applies it, by file name, or null when none waits. */
+    restoreWaiting?: { name: string } | null;
     /** #17: a held missing item that `curation confirm-missing` would take, so the page offers Release. */
     release: boolean;
     /** For a replacement of a known photo and revision, what its draft holds and what Decide later does with it. Null otherwise. */
@@ -849,10 +851,12 @@ export function descriptionHint(detail: Pick<InboxDetail, 'edits' | 'placed'>): 
     return 'Nothing is suggested. What you type here is stored as reviewed, and publishing waits until the photograph has a description or is marked decorative.';
 }
 
-type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'replacement' | 'resolvedBy' | 'sourcePath'>>;
+type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'restoreWaiting' | 'replacement' | 'resolvedBy' | 'sourcePath'>>;
 
 /** The status beside the item's identity, from its status and where it sits now, so an approval nothing holds never reads approved. */
-export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references'>>): { text: string | null; tone: 'approved' | 'change' | null } {
+export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references' | 'restoreWaiting'>>): { text: string | null; tone: 'approved' | 'change' | null } {
+    // Restore records an approval, but nothing is in the draft until the watcher applies it.
+    if (item.restoreWaiting) return { text: 'Restore waiting', tone: 'change' };
     if (item.group === 'unplaced') return { text: 'Approved, no longer placed', tone: 'change' };
     // Only #17's archive approves a missing item.
     if (item.type === 'missing' && item.status === 'approved') return { text: 'Archived', tone: null };
@@ -873,6 +877,7 @@ function joined(names: string[]): string {
 
 /** What the system did with the item, from its status as well as its type. Never a claim about what a visitor sees changing. */
 export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => string): string {
+    if (item.restoreWaiting) return restoreAnswer(item.restoreWaiting.name);
     if (item.group === 'unplaced' && item.unplacedSeries) {
         return `It was approved into ${labelOf(item.unplacedSeries)}, but nothing holds its photo now, so it sits in the draft unassigned. Nothing publishes.`;
     }
@@ -975,7 +980,8 @@ export function hasPublishedStatement(detail: Pick<InboxDetail, 'photoId' | 'ref
  * The hint under an approved item's Reopen: what reopening it is for. A replacement has no series or description to
  * change, and reopening an archived missing item undoes nothing.
  */
-export function reopenHint(item: Pick<InboxDetail, 'type' | 'replacement'> & Partial<Pick<InboxDetail, 'references'>>): string {
+export function reopenHint(item: Pick<InboxDetail, 'type' | 'replacement'> & Partial<Pick<InboxDetail, 'references' | 'restoreWaiting'>>): string {
+    if (item.restoreWaiting) return "Reopening doesn't undo the restore. The watcher still applies it on its next pass.";
     if (item.type === 'missing') {
         // #17's archive: the registry keeps the photograph archived, and the series removals stay. When the page can't
         // read what lists it, it claims nothing about series, as the status line says it can't tell.

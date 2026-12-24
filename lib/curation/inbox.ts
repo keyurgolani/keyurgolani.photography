@@ -373,6 +373,17 @@ function restoresOf(event: CurationEvent, can: InboxDetail['can'], registry: Reg
 }
 
 /**
+ * The restore an approved item waits for: only a restore's approval records what it brings back, and the watcher closes
+ * the item once it applies it, or opens it again when it refuses it. So one that's still approved still waits.
+ */
+function restoreWaitingOf(event: CurationEvent, registry: Registry | null): InboxDetail['restoreWaiting'] {
+    const restores = event.status === 'approved' ? event.decisions.findLast((decision) => decision.action === 'approve')?.restores : undefined;
+    if (restores === undefined) return null;
+    const archived = registry !== null && Object.hasOwn(registry.photos, restores) ? registry.photos[restores] : undefined;
+    return { name: archived ? fileParts(printable(archived.source.path)).name : 'the archived photograph' };
+}
+
+/**
  * #17: a replacement's draft, and what Decide later does with it, from the plan leaveInDraft() acts on. `cache` holds
  * the references() scan photoHolderEntries() already made, whose active-revision entry says which bytes are live. Null
  * for any other item, and when the photo record or the inbox's pins can't be read: the page then claims nothing.
@@ -481,6 +492,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         linkedFiles: await linkedFilesOf(root, event, can, registry),
         suggestedFiles: await suggestedFilesOf(root, event, can, registry),
         restores: restoresOf(event, can, registry),
+        restoreWaiting: restoreWaitingOf(event, registry),
         // #17: `curation confirm-missing`, which releases a held item, takes one whose photograph is still missing.
         release: item.held && missingSettles(event, registry).bind,
         replacement,
