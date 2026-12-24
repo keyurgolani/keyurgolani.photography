@@ -682,6 +682,27 @@ p.fieldError {
   font-size: var(--gah-type-label);
 }
 
+/* An ambiguous match's photographs, side by side, each whole, as they're told apart by sight. */
+.matches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 1rem;
+  margin: 0.75rem 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.matches li {
+  overflow-wrap: anywhere;
+}
+
+.matches img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+}
+
 /* A photograph already in the sequence, by its thumbnail and name, between the places it can go. */
 .member {
   display: grid;

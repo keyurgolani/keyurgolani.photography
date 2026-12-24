@@ -11,7 +11,7 @@ export function doneActions() {
         sent.push({ action, form });
         return { status: 'done', action, eventId: String(form.get('eventId')), message: 'Done.', serial: sent.length };
     };
-    return Object.fromEntries(['approve', 'edit', 'defer', 'dismiss', 'retry', 'reopen', 'confirm', 'bind', 'archive', 'restore', 'release'].map((name) => [`${name}Item`, make(name)]));
+    return Object.fromEntries(['approve', 'edit', 'defer', 'dismiss', 'retry', 'reopen', 'confirm', 'bind', 'archive', 'restore', 'release', 'resolve'].map((name) => [`${name}Item`, make(name)]));
 }
 
 export const EVT = `evt_${'1'.padStart(24, '0')}`;

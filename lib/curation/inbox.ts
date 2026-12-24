@@ -3,9 +3,10 @@ import type { AuthoredPhoto } from '../catalog/types';
 import { heartbeatStale, watcherHeartbeatAge } from '../identity/heartbeat';
 import { currentProfileId } from '../identity/profile';
 import { readRegistry } from '../identity/registry';
+import { keyOf } from '../identity/scan';
 import type { ProfileEntry, Registry } from '../identity/types';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
-import { decisionState, pendingArchiveOf, pendingBindOf, pendingMergeOf } from './binds';
+import { decisionState, pendingAnswerAt, pendingArchiveOf, pendingBindOf, pendingMergeOf } from './binds';
 import { candidateOf } from './candidates';
 import { printable, scrub } from './commands';
 import { backAtItsPath, closeCauseOf, EVENT_ID_RE, FAILURE_TEXT, needsJudgment, waitingReason, type CurationEvent } from './events';
@@ -16,6 +17,8 @@ import {
     fileParts,
     humanDate,
     itemTitle,
+    MATCH_NOTE,
+    matchAnswer,
     MISSING_HINT,
     replacementHint,
     seriesName,
@@ -41,7 +44,8 @@ import { heldMissingIds, LIBRARY_EVENT_ID, libraryCauseText, libraryOpen } from 
 import { readDraftPlan } from './pins';
 import { placedItems } from './placement';
 import { listEvents } from './repository';
-import { bindSuggestions, linkedNewItems } from './resolutions';
+import { pageWording } from './inbox-form';
+import { bindSuggestions, linkedNewItems, matchRefusal } from './resolutions';
 
 /**
  * Reads the inbox for the curator's page (#14's 14-3): every event, grouped
@@ -484,6 +488,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
     };
     const linkedFiles = await linkedFilesOf(root, event, can, registry);
     const suggestedFiles = await suggestedFilesOf(root, event, can, registry);
+    const match = await matchOf(root, event, registry, series);
     const suggestedSeries = event.suggestions.series;
     const placement = event.suggestions.placement;
     return {
@@ -494,7 +499,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         fromPath: event.derivedFacts.fromPath ? printable(event.derivedFacts.fromPath) : null,
         identity: identityText(event, registry),
         derivatives: derivatives.text,
-        previewUrl: derivatives.ready && event.photoId && event.assetRevision ? curatorPreviewUrl(event.photoId, event.assetRevision, derivatives.ready) : null,
+        previewUrl: derivatives.ready && event.photoId && event.assetRevision ? curatorPreviewUrl(event.photoId, event.assetRevision, derivatives.ready) : matchPreview(event, registry, match),
         facts: factsOf(event),
         failure: event.derivedFacts.failure ? FAILURE_TEXT[event.derivedFacts.failure] : null,
         failureCode: event.derivedFacts.failure ?? null,
@@ -533,7 +538,57 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         replacement,
         resolvedBy: resolvedCauseOf(event, registry),
         bindWaiting,
+        match,
     };
+}
+
+/**
+ * m-257: the question an open ambiguous match asks, with the photographs #10 holds its file in doubt between, and for
+ * each why bindAmbiguous() would refuse it now. It reads only; the answer's own checks run again under the lock.
+ */
+async function matchOf(root: string, event: CurationEvent, registry: Registry | null, series: readonly SeriesOption[]): Promise<InboxDetail['match']> {
+    if (event.type !== 'ambiguous' || !(event.status === 'open' || event.status === 'deferred' || event.status === 'failed')) return null;
+    if (registry === null) return { candidates: [], open: false, note: MATCH_NOTE.unknown };
+    const at = event.derivedFacts.sourcePath;
+    const hold = registry.holds.find((entry) => keyOf(entry.path) === keyOf(at) && entry.assetRevision === event.assetRevision);
+    const ids = (hold?.candidates ?? event.derivedFacts.candidates ?? []).filter((id) => Object.hasOwn(registry.photos, id));
+    try {
+        const records = new Map(await Promise.all(ids.map(async (id) => [id, await readAuthoredRecord(root, 'photo', id).catch(() => null)] as const)));
+        const nameOf = (id: string) => photoName(records.get(id), registry, id);
+        const waiting = await pendingAnswerAt(root, at);
+        const last = event.decisions.findLast((decision) => (decision.action === 'bind' || decision.action === 'resolve') && decision.identityDecisionId !== undefined);
+        const refused = waiting === null && last?.identityDecisionId !== undefined && (await decisionState(root, last.identityDecisionId)).state === 'rejected';
+        const open = hold !== undefined && waiting === null;
+        return {
+            candidates: await Promise.all(
+                ids.map(async (id) => {
+                    const refusal = open ? await matchRefusal(root, registry, id, at) : null;
+                    return {
+                        photoId: id,
+                        name: nameOf(id),
+                        path: printable(registry.photos[id].source.path),
+                        series: series.filter((option) => option.members.some((member) => member.photoId === id)).map((option) => option.label),
+                        thumbnailUrl: photoThumbnail(registry, id, records.get(id)?.assetRevision),
+                        unavailable: refusal === null ? null : pageWording(refusal).replace(/ Nothing was written\.$/, ''),
+                    };
+                }),
+            ),
+            open,
+            note: waiting !== null ? matchAnswer(waiting.to === null ? null : nameOf(waiting.to)) : hold === undefined ? MATCH_NOTE.ended : refused ? MATCH_NOTE.refused : null,
+        };
+    } catch (error) {
+        console.error(`[curation] The match on ${event.id} can't be read:`, error);
+        return { candidates: [], open: false, note: MATCH_NOTE.unknown };
+    }
+}
+
+/** The held file's own picture: #10 makes none for it, but a photograph it may be can have a set of the same bytes. */
+function matchPreview(event: CurationEvent, registry: Registry | null, match: InboxDetail['match']): string | null {
+    for (const { photoId } of match?.candidates ?? []) {
+        const profile = readyProfile({ ...event, photoId }, registry);
+        if (profile !== null && event.assetRevision !== null) return curatorPreviewUrl(photoId, event.assetRevision, profile);
+    }
+    return null;
 }
 
 async function seriesOptions(root: string): Promise<{ series: SeriesOption[]; problem: string | null }> {

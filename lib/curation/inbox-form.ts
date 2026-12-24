@@ -5,14 +5,14 @@ import { isLibraryPath, PHOTO_ID_RE } from '../identity/ids';
 import { readRegistry } from '../identity/registry';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
 import { approveEvent, dismissEvent, editEvent, reopenEvent, retryEvent, type ActionInput, type ActionOutcome, type Choices } from './actions';
-import { pendingArchiveOf, pendingBindOf, pendingMergeOf } from './binds';
+import { pendingAnswerAt, pendingArchiveOf, pendingBindOf, pendingMergeOf } from './binds';
 import { printable, scrub } from './commands';
 import { couldntFinish } from './failure';
 import { EVENT_ID_RE, type CurationEvent, type CuratorDescription } from './events';
-import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DONE_ANSWER, MOVED_ANSWER, fileParts, parsePlacementValue, RELEASED_ANSWER, RELEASED_NO_REASON, restoreAnswer, type InboxActionKind, type InboxActionState } from './inbox-view';
+import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DONE_ANSWER, MOVED_ANSWER, fileParts, matchAnswer, parsePlacementValue, RELEASED_ANSWER, RELEASED_NO_REASON, restoreAnswer, type InboxActionKind, type InboxActionState } from './inbox-view';
 import { readDraftPlan } from './pins';
 import { readEvent } from './repository';
-import { archiveMissing, bindReplacement, confirmMissing, confirmReplacement, leaveInDraft, linkedNewItems } from './resolutions';
+import { archiveMissing, bindAmbiguous, bindReplacement, confirmMissing, confirmReplacement, leaveInDraft, linkedNewItems, resolveItem } from './resolutions';
 import { MAX_DESCRIPTION_LENGTH, MAX_REASON_LENGTH, ownerText, plainer } from './text';
 
 /**
@@ -216,12 +216,21 @@ const DONE: Record<InboxActionKind, string> = {
     // restore's own notes name IDs, so none follow.
     restore: restoreAnswer('the archived photograph'),
     release: RELEASED_ANSWER,
+    // resolveDone() names the photograph.
+    resolve: matchAnswer(null),
 };
+
+const ANSWER_WAITS = "An answer for this file already waits for the watcher's next pass. Refresh after it runs. Nothing was written.";
 
 const LINK_PATH = 'Type the library path of the file that replaces it.';
 
 /** 14-1's and #17's answers that speak to the CLI, with its flags and commands, in the page's words. */
 const PAGE_WORDING: [RegExp, string][] = [
+    // m-257's match, whose candidates also show these without their last sentence.
+    [/^The decision \S+, requested at /, ANSWER_WAITS],
+    [/ isn't one of the photographs .* may be: /, "The watcher doesn't think this file may be that photograph any more. Refresh the inbox. Nothing was written."],
+    [/ is present at .*the watcher gives a file only to /, "That photograph's own file is still in the library, so this file can't be it. Nothing was written."],
+    [/ is archived\. To bring it back, approve /, 'That photograph is archived, so this file can\'t be given to it. Nothing was written.'],
     [/^Nothing chooses a series/, 'Choose a series, or Leave unassigned, before approving. Nothing was written.'],
     [/^A position needs a series/, 'Choose a series before a position. Nothing was written.'],
     [/^A photograph left unassigned has no position/, 'A photograph left unassigned has no position. Nothing was written.'],
@@ -339,6 +348,8 @@ function staleWording(code: 'stale' | 'not-found', message: string): string {
     // #17's bind and archive, once the missing source came back: the watcher closes the item.
     if (/source is back at /.test(message)) return 'Its source is back in the library, so nothing was written, and the watcher closes this item on its next pass. Refresh after it runs.';
     if (/active revision/.test(message)) return 'A publish or rollback happened since the page loaded, so nothing was written. Refresh and review it again.';
+    // m-257: the watcher settled the file by itself.
+    if (/no longer holds .* in doubt/.test(message)) return "The watcher isn't in doubt about this file any more, so nothing was written, and it closes this item on its next pass. Refresh after it runs.";
     if (/title changed since/.test(message)) return "The photograph's title changed since the page loaded, as from its series' page, so nothing was written. Refresh and review it again.";
     if (/source changed/.test(message)) return "The photograph's source changed since the page loaded, so nothing was written. Refresh and review the newer item.";
     if (/photo record moved while leaving it in draft waited/.test(message)) return "This photograph's draft changed while Decide later waited, so nothing was written. Refresh and review it again.";
@@ -445,8 +456,16 @@ async function watchPartial(kind: InboxActionKind, root: string, eventId: string
         const before = await archiveFootprint(root, eventId);
         return async () => partialArchive(before, await archiveFootprint(root, eventId));
     }
-    if (kind !== 'approve' && kind !== 'bind' && kind !== 'restore') return quiet;
+    if (kind !== 'approve' && kind !== 'bind' && kind !== 'restore' && kind !== 'resolve') return quiet;
     try {
+        if (kind === 'resolve') {
+            const at = (await readEvent(root, eventId))?.derivedFacts.sourcePath;
+            if (at === undefined || (await pendingAnswerAt(root, at)) !== null) return quiet;
+            return async () =>
+                (await pendingAnswerAt(root, at).catch(() => null)) === null
+                    ? null
+                    : "Your answer is recorded, and waiting for the watcher, but the item couldn't be updated to say so. There's nothing to press again: refresh after the watcher runs.";
+        }
         const photoId = (await readEvent(root, eventId))?.photoId ?? null;
         if (photoId === null) return quiet;
         if (kind === 'approve') {
@@ -496,6 +515,27 @@ async function restoreDone(root: string, event: CurationEvent): Promise<string> 
 }
 
 let serial = 0;
+
+/** m-257: the match's answer: a photograph the page listed, by its ID, or `new`. */
+async function answerMatch(input: ActionInput, to: string): Promise<ActionOutcome> {
+    if (to !== 'new' && !PHOTO_ID_RE.test(to)) invalid("That isn't one of the photographs this file may be. Refresh the inbox. Nothing was written.");
+    // One the item never came to record, as when its own write failed, waits all the same.
+    const at = (await readEvent(input.root, input.eventId))?.derivedFacts.sourcePath;
+    if (at !== undefined && (await pendingAnswerAt(input.root, at)) !== null) return { ok: false, code: 'refused', message: ANSWER_WAITS };
+    return to === 'new' ? resolveItem({ ...input, as: 'new' }) : bindAmbiguous({ ...input, to });
+}
+
+/** What an answered match says, naming the photograph as the page does. */
+async function resolveDone(root: string, event: CurationEvent): Promise<string> {
+    const to = event.decisions.at(-1)?.to;
+    if (to === undefined) return DONE.resolve;
+    try {
+        const [record, registry] = await Promise.all([readAuthoredRecord(root, 'photo', to), readRegistry(root)]);
+        return matchAnswer(record?.title?.trim() || fileParts(printable(registry.photos[to].source.path)).name);
+    } catch {
+        return matchAnswer('the photograph you chose');
+    }
+}
 
 /** Run one inbox action from its form. Never throws for anything the form or the data holds; every answer is a state the page shows, with no host path in it. */
 export async function runInboxAction(
@@ -557,6 +597,10 @@ export async function runInboxAction(
             case 'restore':
                 outcome = await approveEvent({ ...input, choices: {}, keepPlaced: true, restoreOnly: true });
                 break;
+            // m-257: as the CLI's bind --to and resolve --as new, on an ambiguous match.
+            case 'resolve':
+                outcome = await answerMatch(input, field(form, 'answer') ?? '');
+                break;
             // #17: as the CLI's confirm-missing, which releases a held missing item.
             case 'release':
                 outcome = await confirmMissing({ ...input, reason: reasonFrom(form) });
@@ -575,6 +619,7 @@ export async function runInboxAction(
         if (kind === 'confirm') return answer('done', outcome.event.id, (outcome.event.decisions.at(-1)?.writes?.length ?? 0) > 0 ? DONE.confirm : DONE_ANSWER.confirmedAlready);
         if (kind === 'bind') return answer('done', outcome.event.id, bindDone(outcome.event, outcome.notes));
         if (kind === 'restore') return answer('done', outcome.event.id, await restoreDone(input.root, outcome.event));
+        if (kind === 'resolve') return answer('done', outcome.event.id, await resolveDone(input.root, outcome.event));
         if (kind === 'release') return answer('done', outcome.event.id, outcome.event.decisions.at(-1)?.reason ? DONE.release : RELEASED_NO_REASON);
         if (kind === 'archive') return answer('done', outcome.event.id, [DONE.archive, ...(await namedNotes(input.root, outcome.notes.slice(1, -1)))].join(' '));
         // An approval's later notes say what a move changed, and what still holds publishing back, such as a missing or unreviewed description.

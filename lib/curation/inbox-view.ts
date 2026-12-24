@@ -351,7 +351,43 @@ export interface InboxDetail extends InboxItem {
     resolvedBy: ResolvedCause | null;
     /** #17: a bind decision waiting for the watcher's next pass that involves this item's photograph, or null. */
     bindWaiting: BindWaiting | null;
+    /** For an open ambiguous match, the photographs its file may be, and whether it can be answered now. Null for every other item. */
+    match?: MatchQuestion | null;
 }
+
+/** m-257: a photograph an ambiguous match's file may be. */
+export interface MatchCandidate {
+    photoId: string;
+    /** Its title, or its file's name. */
+    name: string;
+    /** The library path the watcher last saw it at, escaped for the page. */
+    path: string;
+    /** The titles of the series that hold it. */
+    series: string[];
+    thumbnailUrl: string | null;
+    /** Why the file can't be this one, in words, or null when it can be chosen. */
+    unavailable: string | null;
+}
+
+export interface MatchQuestion {
+    candidates: MatchCandidate[];
+    /** Whether an answer can be given now. */
+    open: boolean;
+    /** What the page says first: the answer already waiting, the watcher's refusal of the last one, or why none can be given. */
+    note: string | null;
+}
+
+/** m-257: what an answer to an ambiguous match says, and what the item says until the watcher applies it. `name` is null for a new photograph. */
+export function matchAnswer(name: string | null): string {
+    const next = name === null ? 'its next pass makes it a photograph of its own, with an item here to place it' : `its next pass gives ${name} this file`;
+    return `Recorded: it’s ${name ?? 'a new photograph'}. Unless the file is still changing, the watcher takes it from here: ${next}, and this item closes. Nothing is published.`;
+}
+
+export const MATCH_NOTE = {
+    refused: 'The watcher refused the last answer, as when the file moves first, so nothing changed and it still needs one.',
+    ended: 'The watcher isn’t in doubt about this file any more. It closes this item on its next pass.',
+    unknown: 'The watcher’s records can’t be read, so this can’t be answered now. The server log names the problem.',
+} as const;
 
 /**
  * #17: what the watcher's close on a resolved item says happened. `same-file` and `other-bytes` are a missing
@@ -1069,8 +1105,8 @@ export function nextItemId(seen: readonly string[], currentId: string, open: rea
     return open.find((id) => waiting.has(id)) ?? null;
 }
 
-/** What a curator action answered, as the page shows it. #118 added confirm, bind and archive, and #17 restore and release. */
-export type InboxActionKind = 'approve' | 'edit' | 'defer' | 'dismiss' | 'retry' | 'reopen' | 'confirm' | 'bind' | 'archive' | 'restore' | 'release';
+/** What a curator action answered, as the page shows it. #118 added confirm, bind and archive, #17 restore and release, and m-257 resolve. */
+export type InboxActionKind = 'approve' | 'edit' | 'defer' | 'dismiss' | 'retry' | 'reopen' | 'confirm' | 'bind' | 'archive' | 'restore' | 'release' | 'resolve';
 
 export type InboxActionState =
     | { status: 'idle' }

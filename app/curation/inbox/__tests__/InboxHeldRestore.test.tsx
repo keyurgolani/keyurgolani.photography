@@ -27,6 +27,7 @@ vi.mock('../actions', () => {
         archiveItem: make('archive'),
         restoreItem: make('restore'),
         releaseItem: make('release'),
+        resolveItem: make('resolve'),
         bulkItems: async () => ({ status: 'idle' }),
     };
 });

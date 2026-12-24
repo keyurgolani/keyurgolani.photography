@@ -51,6 +51,7 @@ vi.mock('../actions', () => {
         archiveItem: make('archive'),
         restoreItem: make('restore'),
         releaseItem: make('release'),
+        resolveItem: make('resolve'),
         // #14's A8: the list's bulk form. InboxScreen.test.tsx checks what it sends.
         bulkItems: async () => ({ status: 'idle' }),
     };
@@ -490,17 +491,15 @@ describe('the detail', () => {
         expect(screen.getByRole('button', { name: 'Reopen' })).toBeInTheDocument();
     });
 
-    it('asks the identity question only while an ambiguous item is open, and says the next pass closes it (#14)', () => {
+    it('asks which photograph it is only while an ambiguous item is open, with no command to run (m-257)', () => {
         const none = { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: false, confirm: false, bind: false, archive: false };
-        const { unmount } = renderInbox(view({ selected: detail({ type: 'ambiguous', can: { ...none, dismiss: true }, primaryUnavailable: null }) }));
-        expect(screen.getByRole('heading', { name: 'Identity question' })).toBeInTheDocument();
-        const question = screen.getByRole('heading', { name: 'Identity question' }).closest('section') as HTMLElement;
-        // A5's commands for an ambiguous item (#14, A8).
-        expect(question).toHaveTextContent(/curation bind --to or curation resolve --as new records the decision, and the watcher's next pass applies it and closes this item\./);
-        expect(question).toHaveTextContent(/It stays open while the same bytes are still in doubt at another path\./);
+        const { unmount } = renderInbox(view({ selected: detail({ type: 'ambiguous', can: { ...none, dismiss: true }, primaryUnavailable: null, match: { candidates: [], open: true, note: null } }) }));
+        const question = screen.getByRole('heading', { name: 'Which photograph is this?' }).closest('section') as HTMLElement;
+        expect(within(question).getByRole('button', { name: 'It is a new photograph' })).toBeEnabled();
+        expect(question).not.toHaveTextContent(/curation (bind|resolve)/);
         unmount();
         renderInbox(view({ selected: detail({ type: 'ambiguous', status: 'resolved', group: 'settled', resolvedBy: { kind: 'identified' }, can: none, primaryUnavailable: null }) }));
-        expect(screen.queryByRole('heading', { name: 'Identity question' })).toBeNull();
+        expect(screen.queryByRole('heading', { name: 'Which photograph is this?' })).toBeNull();
         expect(screen.getByText("The watcher now knows whose file this is, so there's nothing left to decide here.")).toBeInTheDocument();
     });
 

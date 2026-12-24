@@ -28,6 +28,7 @@ vi.mock('../actions', () => {
         archiveItem: make('archive'),
         restoreItem: make('restore'),
         releaseItem: make('release'),
+        resolveItem: make('resolve'),
         bulkItems: async (_previous: InboxBulkState, form: FormData): Promise<InboxBulkState> => {
             sent.forms.push({ action: 'bulk', fields: Object.fromEntries([...form.entries()].map(([name, value]) => [name, String(value)])) });
             return BULK_IDLE;

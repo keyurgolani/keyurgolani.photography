@@ -8,7 +8,7 @@ import type { BulkKind, InboxActionKind, InboxActionState, InboxBulkState } from
 
 /**
  * The inbox's server actions, one per 14-1 action, #118's three for #17's
- * resolutions: Confirm, Bind and Archive, and #17's Restore and Release. Each calls
+ * resolutions: Confirm, Bind and Archive, #17's Restore and Release, and m-257's answer to a match. Each calls
  * requireCurator() first, before it reads its arguments, so a request the
  * boundary refuses (the flag, the bind, the `Host`, or the `Origin`) gets a
  * 404 and writes nothing, however it was posted. Then the form goes to
@@ -78,6 +78,12 @@ export async function restoreItem(_previous: InboxActionState, form: FormData): 
 export async function releaseItem(_previous: InboxActionState, form: FormData): Promise<InboxActionState> {
     await requireCurator();
     return settle('release', form);
+}
+
+/** m-257: the answer to an ambiguous match: one of the photographs its file may be, or a new one. The watcher applies it. */
+export async function resolveItem(_previous: InboxActionState, form: FormData): Promise<InboxActionState> {
+    await requireCurator();
+    return settle('resolve', form);
 }
 
 /**

@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { ArchiveRestore, Check, Plus, Save } from 'lucide-react';
 import styles from '../curator.module.css';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
-import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, releaseItem, reopenItem, restoreItem, retryItem } from './actions';
+import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, releaseItem, reopenItem, resolveItem, restoreItem, retryItem } from './actions';
 import { keepPage, pressUnanswered } from '../keepPage';
 import PressButton from '../PressButton';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
@@ -48,6 +48,7 @@ import {
     type InboxActionKind,
     type InboxActionState,
     type InboxDetail,
+    type MatchQuestion,
     type SeriesOption,
 } from '@/lib/curation/inbox-view';
 import { FIELD_LIMITS, lengthNote, oneLine } from '@/lib/catalog/plain-text';
@@ -65,6 +66,7 @@ const ACTIONS: Record<InboxActionKind, (previous: InboxActionState, form: FormDa
     archive: archiveItem,
     restore: restoreItem,
     release: releaseItem,
+    resolve: resolveItem,
 };
 
 /** Every form's submit button names its action as `intent`, and this sends the form to that action. */
@@ -190,8 +192,8 @@ function Notice({ state, detail }: { state: InboxActionState; detail: InboxDetai
     // #14 (A8): a failed submit is one error summary, with its message as the heading and a link to the item and field.
     const failed = failedSubmit(state);
     if (failed) return <ErrorSummary id={`answer-${failed.action}`} title={failed.message} entries={summaryEntries(failed, detail)} state={failed.status} />;
-    // #118: a bind that went through only waits for the watcher, so it takes the waiting tone, not the done one.
-    const tone = state.status === 'done' && state.action === 'bind' ? 'change' : TONE[state.status];
+    // #118: a bind, or a match's answer, that went through only waits for the watcher, so it takes the waiting tone, not the done one.
+    const tone = state.status === 'done' && (state.action === 'bind' || state.action === 'resolve') ? 'change' : TONE[state.status];
     return (
         <div className={styles.notice} data-tone={tone} data-state={state.status}>
             <p>{state.message}</p>
@@ -200,13 +202,14 @@ function Notice({ state, detail }: { state: InboxActionState; detail: InboxDetai
 }
 
 /**
- * Where an answer shows: by the field it's about, inside Dismiss, Bind or Archive for an answer that form can still
+ * Where an answer shows: by the field it's about, inside the match, Dismiss, Bind or Archive for an answer that form can still
  * take, or under the action buttons.
  */
-type AnswerSlot = 'description' | 'dismiss' | 'bind' | 'archive' | 'release' | 'actions';
+type AnswerSlot = 'description' | 'match' | 'dismiss' | 'bind' | 'archive' | 'release' | 'actions';
 
-function slotOf(state: InboxActionState, can: InboxDetail['can'], release: boolean): AnswerSlot | null {
+function slotOf(state: InboxActionState, can: InboxDetail['can'], release: boolean, match: boolean): AnswerSlot | null {
     if (state.status === 'idle') return null;
+    if (state.action === 'resolve' && match) return 'match';
     // #14 (A8): a refused title or description shows by the field, and its error summary under the buttons that sent it.
     if (state.field === 'description' || state.field === 'title') return 'actions';
     // A dismissal that went through leaves no Dismiss to show it in, so its answer shows under the buttons, by Reopen.
@@ -263,6 +266,7 @@ const WORKING: Record<InboxActionKind, string> = {
     archive: 'Archiving…',
     restore: 'Restoring…',
     release: 'Releasing…',
+    resolve: 'Recording…',
 };
 
 /** An action's submit button. `out` is the action whose press is out, if one is. */
@@ -281,6 +285,61 @@ interface ResolveProps {
     ready: boolean;
     slot: AnswerSlot | null;
     submit: (event: FormEvent<HTMLFormElement>) => void;
+}
+
+/**
+ * m-257: an ambiguous match, asked with the pictures: each photograph its file may be, with its series and where its
+ * own file was, and one press to say it's that one, or a new one. It's the CLI's bind --to and resolve --as new: it
+ * records the answer, which the watcher applies on its next pass, and publishes nothing. Until then the question
+ * stays with the answer in place of the buttons, so there's nothing to press twice.
+ */
+function MatchForm({ match, regionRef, detail, activeRevisionId, state, pending, out, ready, slot, submit }: ResolveProps & { match: MatchQuestion; regionRef: RefObject<HTMLDivElement | null> }) {
+    const [pressed, setPressed] = useState<string | null>(null);
+    const button = (answer: string) => ({ name: 'answer', value: answer, className: styles.button, off: pending, working: out === 'resolve' && pressed === answer ? WORKING.resolve : null, onClick: () => pending || setPressed(answer) });
+    // The answer below says the same while it's new.
+    const answered = slot === 'match' && state.status === 'done';
+    return (
+        <section className={styles.box} aria-labelledby="match-heading">
+            <h3 className={styles.boxTitle} id="match-heading">
+                Which photograph is this?
+            </h3>
+            {match.note !== null && !answered ? <p>{match.note}</p> : null}
+            <form method="post" onSubmit={submit} aria-labelledby="match-heading" {...submitGate(ready)}>
+                <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
+                <input type="hidden" name="intent" value="resolve" />
+                {match.candidates.length > 0 ? (
+                    <ul className={styles.matches}>
+                        {match.candidates.map(({ photoId, name, path, series, thumbnailUrl, unavailable }, index) => (
+                            <li key={photoId}>
+                                {thumbnailUrl === null ? <span aria-hidden="true">No picture yet</span> : <img src={thumbnailUrl} alt="" width={400} height={300} decoding="async" />}
+                                <p id={`match-${index}`}>
+                                    <strong>{name}</strong>
+                                    <br />
+                                    {series.length > 0 ? `In ${series.join(' and ')}` : 'In no series'}
+                                    <br />
+                                    Its file was {path}
+                                </p>
+                                {match.open && unavailable === null ? (
+                                    <PressButton {...button(photoId)} aria-describedby={`match-${index}`}>
+                                        It is this one
+                                    </PressButton>
+                                ) : unavailable !== null ? (
+                                    <p className={styles.hint}>{unavailable}</p>
+                                ) : null}
+                            </li>
+                        ))}
+                    </ul>
+                ) : null}
+                {match.open ? (
+                    <>
+                        <p className={styles.hint}>The watcher applies the answer on its next pass, and nothing is published. A new photograph then gets an item here, to place it.</p>
+                        <PressButton {...button('new')}>It is a new photograph</PressButton>
+                    </>
+                ) : null}
+            </form>
+            <AnswerRegion show={slot === 'match'} state={state} detail={detail} regionRef={regionRef} />
+        </section>
+    );
 }
 
 /**
@@ -1064,16 +1123,18 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
     // A replacement whose Decide later the page already knows would refuse shows it disabled, with the hint as its reason.
     const deferRefuses = can.defer && detail.type === 'replacement' && decideLaterRefuses(detail.replacement);
     const anyButton = unavailable || fields || (detail.type === 'new' && can.approve) || can.defer || can.confirm;
-    const slot = slotOf(state, can, detail.release);
+    const slot = slotOf(state, can, detail.release, Boolean(detail.match));
     // #118: an action that stays on the item and went through takes its control away once the page refreshes. Then the
     // answer under the buttons takes the focus, which would otherwise drop to the page's body, and comes into view with it.
     const answerRef = useRef<HTMLDivElement>(null);
+    const matchRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        if (state.status !== 'done' || MOVES_ON.includes(state.action) || slot !== 'actions') return;
-        if (document.activeElement === null || document.activeElement === document.body) answerRef.current?.focus();
+        if (state.status !== 'done' || MOVES_ON.includes(state.action) || (slot !== 'actions' && slot !== 'match')) return;
+        if (document.activeElement === null || document.activeElement === document.body) (slot === 'match' ? matchRef : answerRef).current?.focus();
     }, [state, slot, detail]);
     return (
         <>
+            {detail.match ? <MatchForm match={detail.match} regionRef={matchRef} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} out={out} ready={ready} slot={slot} submit={submit} /> : null}
             <form method="post" onSubmit={submit} aria-label="Review" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 {/* The form version the page showed, so a form left open across a refresh never reads as another item's. */}

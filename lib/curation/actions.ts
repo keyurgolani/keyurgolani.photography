@@ -82,7 +82,8 @@ export interface Choices {
     titleWas?: string;
 }
 
-class ActionFailure extends Error {
+/** Exported for the resolutions' matchRefusal(), which reads one without acting. */
+export class ActionFailure extends Error {
     readonly code: ActionErrorCode;
     readonly writes?: WrittenRecord[];
 

@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIBRARY_PATH_HINT, type InboxDetail } from '@/lib/curation/inbox-view';
 import ArrivalStrip, { ArrivalNote } from '../ArrivalStrip';
-import { CAN, freshPage, itemOf, press, sent } from './itemHarness';
+import { CAN, freshPage, itemOf, P, press, sent } from './itemHarness';
 
 vi.mock('../actions', async () => (await import('./itemHarness')).doneActions());
 const item = itemOf((await import('../ItemActions')).default);
@@ -176,5 +176,48 @@ describe('a title, given with the approval', () => {
         render(item());
         type('a'.repeat(203));
         expect(screen.getByText(/^203 of 200 characters, 3 too many\./)).toBeInTheDocument();
+    });
+});
+
+describe('an ambiguous match', () => {
+    const NONE = { ...CAN, approve: false, edit: false };
+    const candidates = [
+        { photoId: P(1), name: 'Pier lamps', path: 'harbor/a.jpg', series: ['Kutch', 'Monsoon'], thumbnailUrl: '/api/curation/media/a/w400.webp', unavailable: null },
+        { photoId: P(2), name: 'b.jpg', path: 'harbor/b.jpg', series: [], thumbnailUrl: null, unavailable: null },
+        { photoId: P(3), name: 'c.jpg', path: 'harbor/c.jpg', series: [], thumbnailUrl: null, unavailable: 'That photograph is archived.' },
+    ];
+    const asked = (overrides: Partial<InboxDetail> = {}) => item({ type: 'ambiguous', photoId: null, can: NONE, match: { candidates, open: true, note: null }, ...overrides });
+
+    it('shows each photograph it may be, with its series and file, and one press answers', async () => {
+        const { container } = render(asked());
+        const choices = screen.getAllByRole('button', { name: 'It is this one' });
+        expect(choices.map((choice) => choice.getAttribute('aria-describedby')).map((id) => document.getElementById(id!)?.textContent)).toEqual(['Pier lampsIn Kutch and MonsoonIts file was harbor/a.jpg', 'b.jpgIn no seriesIts file was harbor/b.jpg']);
+        expect(container.querySelectorAll('li img')).toHaveLength(1);
+        expect(screen.getByText('That photograph is archived.')).toBeInTheDocument();
+        await act(async () => void fireEvent.click(choices[1]));
+        expect(sent.map(({ action, form }) => [action, form.get('answer')])).toEqual([['resolve', P(2)]]);
+    });
+
+    it('takes a new photograph as the answer', async () => {
+        render(asked());
+        await press('It is a new photograph');
+        expect(sent.map(({ action, form }) => [action, form.get('answer')])).toEqual([['resolve', 'new']]);
+    });
+
+    it('then says it waits, offers nothing to press twice, and has the focus', async () => {
+        const { rerender } = render(asked());
+        screen.getByRole('button', { name: 'It is a new photograph' }).focus();
+        await press('It is a new photograph');
+        rerender(asked({ version: 4, match: { candidates, open: false, note: 'Recorded.' } }));
+        expect(screen.queryByRole('button', { name: /^It is/ })).toBeNull();
+        expect(screen.getByText('Done.').closest('[role="status"]')).toHaveFocus();
+        // Said once: the note takes over at the next load.
+        expect(screen.queryByText('Recorded.')).toBeNull();
+    });
+
+    it('says what waits on a later visit', () => {
+        render(asked({ match: { candidates, open: false, note: 'Recorded.' } }));
+        expect(screen.getByText('Recorded.')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^It is/ })).toBeNull();
     });
 });
