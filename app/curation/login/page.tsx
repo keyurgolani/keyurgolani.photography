@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { hasCuratorSession, isPlainLanRequest, requireCuratorLogin } from '@/lib/curation/auth';
 import { loginLockedUntil } from '@/lib/curation/auth/login';
+import { pageAfterLogin } from '@/lib/curation/auth/policy';
 import LoginForm from './LoginForm';
 import styles from './login.module.css';
 import ThemeMenu from '@/components/ThemeMenu';
@@ -19,7 +20,9 @@ import ThemeMenu from '@/components/ThemeMenu';
  *
  * The other notices come from the query: `failed=1` from the login handler,
  * `signed-out=1` from logout, and `ended=1` from a page read whose session
- * cookie no longer counts. None of them changes what the form posts.
+ * cookie no longer counts. None of them changes what the form posts. `to`
+ * does: it names the page asked for, which signing in goes on to when
+ * policy.ts lists it (pageAfterLogin()), and nothing else reads it.
  *
  * In LAN mode over plain http (docs/curator.md, From your home network), one
  * plain line under the intro says the page isn't encrypted on this network,
@@ -58,9 +61,11 @@ function NoticeText({ notice }: { notice: Exclude<Notice, { kind: 'locked' }> })
 
 export default async function CuratorLoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireCuratorLogin({ read: true });
-  if (await hasCuratorSession()) redirect('/curation');
+  const search = await searchParams;
+  const goesTo = pageAfterLogin(search.to);
+  if (await hasCuratorSession()) redirect(goesTo);
   const now = Date.now();
-  const notice = noticeFor(await searchParams, loginLockedUntil(now), now);
+  const notice = noticeFor(search, loginLockedUntil(now), now);
   const unencrypted = await isPlainLanRequest();
   const describedBy = [notice ? NOTICE_ID : null, unencrypted ? CAVEAT_ID : null].filter((id) => id !== null).join(' ');
   // A refusal goes under the field, as the Inbox's does, and so does the lock's line, which the form writes; a status
@@ -92,7 +97,7 @@ export default async function CuratorLoginPage({ searchParams }: { searchParams:
             </p>
           ) : null}
           {refusal ? null : noticeLine}
-          <LoginForm describedBy={describedBy === '' ? undefined : describedBy} failed={notice?.kind === 'failed'} refusal={refusal ? noticeLine : null} lockedFor={notice?.kind === 'locked' ? notice.left : null} />
+          <LoginForm to={goesTo === '/curation' ? null : String(search.to)} goesTo={goesTo} describedBy={describedBy === '' ? undefined : describedBy} failed={notice?.kind === 'failed'} refusal={refusal ? noticeLine : null} lockedFor={notice?.kind === 'locked' ? notice.left : null} />
         </div>
       </main>
     </div>

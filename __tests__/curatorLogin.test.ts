@@ -62,6 +62,16 @@ async function postLogin(body: string | null, headers: Record<string, string> = 
 const form = (passphrase: string) => new URLSearchParams({ passphrase }).toString();
 const cookieFrom = (response: Response) => response.headers.get('set-cookie')?.split(';')[0] ?? null;
 
+const ITEM = `evt_${'0a'.repeat(12)}`;
+/** Names a sign-in must never go on to: off the site, out of the curator, past its listed pages, or a listed one with more on it. */
+const HOSTILE = [
+    'https://attacker.example', '//attacker.example', '/\\attacker.example', 'javascript:alert(1)', 'inbox.attacker.example', '@attacker.example',
+    '/curation/inbox', '/', '/work', '..', '../work', 'login', 'preview', '/api/curation/logout', '__proto__', 'constructor',
+    'Inbox', ' inbox', 'inbox\n', 'inbox\r\nSet-Cookie: a=b', 'inbox?item=x', 'inbox#x', 'series/../../work',
+    'ser_', 'ser_a', 'ser_ABC', 'ser_a/../../../work', 'ser_a%2f..', 'ser_abc?x=1', 'ser_abc\n', '//ser_abc', `ser_${'a'.repeat(64)}`,
+    'evt_1', `${ITEM}&x=1`, `${ITEM}\n`, `x${ITEM}`, 'My typed words',
+];
+
 /** Everything about a response a client can see, for comparing two answers. */
 async function answer(response: Response) {
     return { status: response.status, headers: [...response.headers.entries()].sort(), body: await response.text() };
@@ -76,6 +86,27 @@ describe('POST /api/curation/login', () => {
         expect(setCookie.split('; ').slice(1).sort()).toEqual(['HttpOnly', 'Max-Age=43200', 'Path=/', 'SameSite=Strict', 'Secure']);
         expect(sessionFromCookies(cookieFrom(response), secrets.sessionKey)).not.toBeNull();
         expect(response.headers.get('cache-control')).toBe('no-store');
+    });
+
+    it.each([
+        ['inbox', '/curation/inbox'],
+        ['series', '/curation/series'],
+        ['publish', '/curation/publish'],
+        ['ser_winter-lights', '/curation/series/ser_winter-lights'],
+        [`ser_${'a_-'.repeat(21)}`, `/curation/series/ser_${'a_-'.repeat(21)}`],
+        [ITEM, `/curation/inbox?item=${ITEM}`],
+    ])('goes on to the page named %s, and keeps the name through a wrong passphrase', async (to, page) => {
+        const wrong = await postLogin(new URLSearchParams({ passphrase: 'not the passphrase', to }).toString());
+        expect(wrong.headers.get('location')).toBe(`/curation/login?failed=1&to=${to}`);
+        expect(wrong.headers.get('set-cookie')).toBeNull();
+        const right = await postLogin(new URLSearchParams({ passphrase: secrets.passphrase, to }).toString());
+        expect(right.headers.get('location')).toBe(page);
+        expect(right.headers.get('set-cookie')).not.toBeNull();
+    });
+
+    it.each(HOSTILE)('goes to /curation, and carries nothing, for the name %j', async (to) => {
+        expect((await postLogin(new URLSearchParams({ passphrase: 'not the passphrase', to }).toString())).headers.get('location')).toBe('/curation/login?failed=1');
+        expect((await postLogin(new URLSearchParams({ passphrase: secrets.passphrase, to }).toString())).headers.get('location')).toBe('/curation');
     });
 
     it('gives a new session ID at every login, and ends the one the request carried', async () => {
@@ -287,6 +318,21 @@ describe('the login page', () => {
         expect(notice(await render({ failed: '1', ended: '1', 'signed-out': '1' }))).toMatch(/^That didn't sign you in/);
         for (let i = 0; i < MAX_FAILURES; i++) await attemptLogin('not the passphrase', hash());
         expect(notice(await render({ failed: '1', ended: '1' }))).toMatch(/^Sign-in is paused/);
+    });
+
+    it('posts the name of a page it can go on to, and never one it cannot', async () => {
+        expect(await render({ to: 'publish', ended: '1' })).toContain('<input type="hidden" name="to" value="publish"/>');
+        for (const to of HOSTILE) expect(await render({ to }), to).not.toContain('name="to"');
+        // Sent twice, it's no name.
+        requestHeaders = new Headers({ host: HOST });
+        expect(renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({ to: ['publish', 'inbox'] }) }))).not.toContain('name="to"');
+    });
+
+    it('sends a signed-in curator on to the page named, or to /curation for any other name', async () => {
+        const cookie = `${SESSION_COOKIE}=${signSessionId(createSession(), secrets.sessionKey)}`;
+        const sentTo = async (to: string) => String(((await render({ to }, cookie).catch((error: unknown) => error)) as { digest?: string }).digest);
+        expect(await sentTo('ser_winter-lights')).toMatch(/^NEXT_REDIRECT;replace;\/curation\/series\/ser_winter-lights;/);
+        for (const to of HOSTILE) expect(await sentTo(to), to).toMatch(/^NEXT_REDIRECT;replace;\/curation;/);
     });
 
     it('sends a signed-in curator on to /curation', async () => {
