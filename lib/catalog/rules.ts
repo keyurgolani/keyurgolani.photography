@@ -200,6 +200,9 @@ function nameMatcher(names: Iterable<string>): (text: string) => boolean {
 // Descriptions.
 
 const normalized = (text: string) => lowered(text).trim().replace(/\s+/g, ' ');
+
+/** What two series' titles share when Work's links would read the same (series.duplicate-title). */
+export const titleKey = (title: string) => foldName(normalized(title));
 const PLACEHOLDER_RE = /^(?:gallery image \d+|slide \d+|photograph \d+|open photograph)[.!]?$/;
 const MAX_DESCRIPTION = 250;
 
@@ -652,7 +655,7 @@ const SLICE_A_RULES: RuleDefinition[] = [
         check: (ctx) => {
             const byTitle = new Map<string, SeriesLike[]>();
             for (const series of publishedSeries(ctx)) {
-                const key = foldName(normalized(series.title));
+                const key = titleKey(series.title);
                 if (key !== '') byTitle.set(key, [...(byTitle.get(key) ?? []), series]);
             }
             return [...byTitle.values()].filter((group) => group.length > 1).flatMap((group) => {

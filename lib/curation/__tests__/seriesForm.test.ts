@@ -103,6 +103,8 @@ describe('New series', { timeout: 30_000 }, () => {
         await run('create', createForm({ title: 'Night ferries' }));
         expect(await run('create', createForm({ title: 'Night ferries' }))).toMatchObject({ status: 'done', seriesId: 'ser_night-ferries-2' });
         expect((await series(root, 'ser_night-ferries-2')).slug).toBe('night-ferries-2');
+        // Said, however the title is cased or spaced, since only their addresses tell the two apart.
+        expect(await run('create', createForm({ title: 'night  Ferries' }))).toMatchObject({ message: expect.stringMatching(/^Made night +Ferries, a draft at \/work\/night-ferries-3\. There was already a series called Night ferries, at \/work\/night-ferries(-2)?\. Nothing is public until you publish\.$/) });
         // Another series' slug alias, and a route the site keeps for itself, are taken too.
         expect(await run('create', createForm({ title: 'Old roads' }))).toMatchObject({ status: 'done', seriesId: 'ser_old-roads-2' });
         expect((await series(root, 'ser_old-roads-2')).slug).toBe('old-roads-2');

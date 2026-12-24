@@ -89,7 +89,10 @@ export function photoCountLabel(count: number): string {
 export const NOTHING_PUBLIC = 'Nothing is public until you publish.';
 
 export const DONE_ANSWER = {
-    create: (title: string) => `Made ${seriesName(title)}, a draft. ${NOTHING_PUBLIC}`,
+    create: ({ title, slug }: { title: string; slug: string }, /** Another series of the same title, if there is one. */ twin: { title: string; slug: string } | null) =>
+        twin
+            ? `Made ${seriesName(title)}, a draft at /work/${slug}. There was already a series called ${seriesName(twin.title)}, at /work/${twin.slug}. ${NOTHING_PUBLIC}`
+            : `Made ${seriesName(title)}, a draft. ${NOTHING_PUBLIC}`,
     /** The press before this one made it, and its answer was lost. */
     repeat: (title: string) => `${seriesName(title)} was already made by your earlier press, so no second one was made.`,
     edit: `Saved to the draft. ${NOTHING_PUBLIC}`,
