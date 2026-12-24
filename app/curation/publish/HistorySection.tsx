@@ -196,7 +196,7 @@ function RestoreDialog({ plan, zone, staticOpen, action, onClose }: DialogProps)
 
     // A done restore loads the page that shows it.
     useEffect(() => {
-        if (answer?.kind === 'restored') window.location.assign(`${PUBLISH_PAGE}?restored=${answer.sequence}${answer.rebased ? '' : '&rebased=0'}#history-result-heading`);
+        if (answer?.kind === 'restored') window.location.assign(`${PUBLISH_PAGE}?restored=${answer.sequence}#history-result-heading`);
     }, [answer]);
 
     // Focus by phase: the first unchecked box, the empty reason, the pending button, or the answer's heading with its whole box in view.
@@ -467,7 +467,7 @@ export default function HistorySection({ view: loaded, action, openRestore }: Hi
             <p className={styles.lead}>{view.lead}</p>
             {publishing ? (
                 <p id="history-paused" className={styles.paused}>
-                    {sent === 'publish' ? 'You can restore again once this publish finishes.' : sent === 'validate' ? 'You can restore again once this check finishes.' : 'You can restore again once this review is saved.'}
+                    {sent === 'publish' ? 'You can restore again once this publish finishes.' : sent === 'validate' ? 'You can restore again once this check finishes.' : sent === 'finish' ? 'You can restore again once this finishes.' : 'You can restore again once this review is saved.'}
                 </p>
             ) : null}
             {view.done ? (

@@ -122,6 +122,19 @@ function checkedOrNull(snapshot: Snapshot): Issue[] | null {
     }
 }
 
+/**
+ * What stopped after its last visible step: a live revision whose activation
+ * is still pending, or whose working layer hasn't moved onto it, which is
+ * what the next publish's recover() would settle. A pointer moved by hand
+ * names no activation of its own, and stays the rollback line's to report.
+ */
+function unfinishedOf({ pointer, activations, layer }: Snapshot): ScreenView['unfinished'] {
+    const live = activations.find((entry) => entry.activationId === pointer.activationId && entry.revisionId === pointer.revisionId);
+    if (!live) return undefined;
+    const behind = [layer.site, ...layer.series, ...layer.photos].some((record) => record !== null && record.baseRevisionId !== pointer.revisionId);
+    return live.status === 'pending' || (live.status === 'committed' && behind) ? live.kind : undefined;
+}
+
 /** The view for a snapshot, as a page load shows it, with what readinessOf() said of its active revision. */
 export function viewOf(snapshot: Snapshot, rollbackReady: RollbackReadiness = { state: 'unknown' }): ScreenView {
     const { compiled, active, activations, diff } = snapshot;
@@ -136,7 +149,9 @@ export function viewOf(snapshot: Snapshot, rollbackReady: RollbackReadiness = { 
     // The series page, scrolled inside the frame to the changed photograph: the Viewer would bring its own Close and Zoom,
     // which an inert frame can't use, and a `#photo-` fragment scrolls the Publish page too (round 2 of the mockup).
     const at = (routes: typeof live) => (series ? routes.seriesHref(series.slug) : routes.workHref());
-    const kind: ScreenView['kind'] = draftId === active.revisionId ? 'nothing' : diff.empty ? 'no-visible-change' : 'ledger';
+    // Until the draft catches up, its difference from the live revision isn't what the owner changed, so none is shown.
+    const unfinished = unfinishedOf(snapshot);
+    const kind: ScreenView['kind'] = unfinished || draftId === active.revisionId ? 'nothing' : diff.empty ? 'no-visible-change' : 'ledger';
     // The Nothing states show the live site as it is: its own series, at the top.
     const liveSeries = kind === 'ledger' ? series : active.content.series[0];
     const lines = kind === 'ledger' ? panelLines(diff, compiled.content, active.content, target.seriesId, names) : liveLines(active, names);
@@ -159,6 +174,7 @@ export function viewOf(snapshot: Snapshot, rollbackReady: RollbackReadiness = { 
             liveSrc: kind === 'ledger' ? at(live) : liveSeries ? live.seriesHref(liveSeries.slug) : live.workHref(),
             ...(kind === 'ledger' && series && target.photoId ? { scrollToId: `photo-${target.photoId}` } : {}),
         },
+        ...(unfinished ? { unfinished } : {}),
         rollbackReady,
     };
 }
@@ -177,7 +193,7 @@ export function conflictRows(view: ScreenView): { rowId: string; record: string 
 }
 
 /** The page's query: 15-4's `?history=`, `?check=` and `?restored=`. */
-export type PageQuery = Pick<HistoryLoadOptions, 'shown' | 'check' | 'restored' | 'rebased'>;
+export type PageQuery = Pick<HistoryLoadOptions, 'shown' | 'check' | 'restored'>;
 
 /** The page's read. A read error is logged without its details on the page, which can name a host path. */
 export async function loadPublishPage(query: PageQuery = {}): Promise<PublishPage> {
@@ -188,7 +204,7 @@ export async function loadPublishPage(query: PageQuery = {}): Promise<PublishPag
         snapshot = await readSnapshot();
         if (snapshot === null) return { state: 'not-launched' };
         view = viewOf(snapshot, await readinessOf(snapshot.root, snapshot.active.revisionId, snapshot.registry));
-        history = await loadHistoryView(snapshot.root, { ...query, draftPending: view.kind === 'ledger', conflicts: conflictRows(view) });
+        history = await loadHistoryView(snapshot.root, { ...query, rebased: view.unfinished === undefined, draftPending: view.kind === 'ledger' || view.unfinished !== undefined, conflicts: conflictRows(view) });
     } catch (error) {
         console.error('[curation] The Publish screen could not be read:', error);
         return { state: 'unreadable' };

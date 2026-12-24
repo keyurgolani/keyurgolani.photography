@@ -392,6 +392,27 @@ describe('an interrupted restore, through the action (high review M5)', () => {
     });
 });
 
+describe('a restore that stopped halfway, on the page loaded again', () => {
+    it('shows no change the owner never made, and finishing it leaves only their own', async () => {
+        await onRoot(() => createHistoryFixture());
+        const { editBehindThePage } = await import('@/test/helpers/publishFixture');
+        await editBehindThePage(fixture, 'Not published yet.');
+        const { history } = await page();
+        const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.mocked(rollback).mockImplementationOnce((options) => actualRollback({ ...options, hooks: { afterStep: (at) => { if (at === 11) throw new Error('Test: the restore stops after step 11.'); } } }));
+        await restore(history, 2);
+        quiet.mockRestore();
+        const half = await page();
+        expect(half.view).toMatchObject({ unfinished: 'rollback', kind: 'nothing', active: { number: 2 } });
+        const finished = await publishAction(IDLE_STATE, form({ intent: 'finish', active: half.view.active.revisionId }));
+        expect(finished.answer?.kind).toBe('finished');
+        const { view } = await page();
+        expect(view.unfinished).toBeUndefined();
+        expect(view.kind).toBe('ledger');
+        expect(view.ledger.authored.map((row) => row.summary)).toEqual(['Low Tide Hours: the statement changes']);
+    });
+});
+
 describe('a forged target', () => {
     it('refuses a well-formed ID that never went live, the draft candidate, with nothing written', async () => {
         await onRoot(() => createPublishFixture());

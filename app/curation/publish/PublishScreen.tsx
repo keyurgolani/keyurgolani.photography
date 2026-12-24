@@ -780,6 +780,21 @@ function ActionBar({ view, facts, pending, sent, ctx, historyParams }: { view: S
     );
 }
 
+/** Finish what a publish or restore left after visitors got its revision. */
+function FinishAction({ view, ctx, pending }: { view: ScreenView; ctx: FixContext; pending: boolean }) {
+    const ready = useHydrated();
+    return (
+        <form action={ctx.dispatch} className={styles.inboxLink} {...submitGate(ready)}>
+            <input type="hidden" name="intent" value="finish" />
+            <input type="hidden" name="active" value={view.active.revisionId} />
+            <button type="submit" className={`${curator.button} ${curator.primary}`} aria-disabled={pending || undefined} data-pending={pending ? 'true' : undefined} onClick={(event) => ctx.guard(event, 'finish')}>
+                <Check size={16} aria-hidden="true" />
+                {pending ? 'Finishing…' : view.unfinished === 'rollback' ? 'Finish restoring' : 'Finish publishing'}
+            </button>
+        </form>
+    );
+}
+
 function PreviewPanel({ facts }: { facts: DisplayFacts }) {
     const { panel } = facts;
     return (
@@ -972,7 +987,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
         const answer = state.answer;
         if (!answer) return;
         if (answer.kind === 'fixed' || answer.kind === 'reverted') setOpen(null);
-        const id = answer.kind === 'fix-refused' ? 'fix-refusal' : answer.kind === 'fixed' ? `${answer.rowId}-summary` : answer.kind === 'reverted' ? 'reverted-notice' : 'result-heading';
+        const id = answer.kind === 'fix-refused' ? 'fix-refusal' : answer.kind === 'fixed' ? `${answer.rowId}-summary` : answer.kind === 'reverted' ? 'reverted-notice' : answer.kind === 'finished' || answer.kind === 'finish-refused' ? 'finish-notice' : 'result-heading';
         requestAnimationFrame(() => {
             const target = document.getElementById(id) ?? document.getElementById('ledger-heading');
             target?.focus({ preventScroll: true });
@@ -987,10 +1002,11 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
     }, [state]);
 
     const n = view.draftNumber;
-    const pressing = pending && sent === 'validate' ? `Checking revision ${n}.` : pending && sent === 'publish' ? `Publishing revision ${n}. Revision ${view.active.number} stays live until the switch.` : '';
+    const pressing = pending && sent === 'validate' ? `Checking revision ${n}.` : pending && sent === 'publish' ? `Publishing revision ${n}. Revision ${view.active.number} stays live until the switch.` : pending && sent === 'finish' ? `Finishing revision ${view.active.number}.` : '';
     // The one live region: a waiting press first, else what the watch found since the page loaded (A9).
     const live = pressing || (pointerMoved ? '' : watchLine);
     const reverted = state.answer?.kind === 'reverted' ? state.answer.text : null;
+    const finish = state.answer?.kind === 'finished' || state.answer?.kind === 'finish-refused' ? state.answer : null;
     const { ledger } = facts;
     const nothing = facts.mode === 'nothing';
     return (
@@ -1014,7 +1030,14 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                     <span>{facts.revision.current}</span>
                     <span>{facts.revision.hashes}</span>
                 </p>
-                {nothing ? (
+                {view.unfinished ? <FinishAction view={view} ctx={ctx} pending={pending} /> : null}
+                {finish ? (
+                    <p id="finish-notice" tabIndex={-1} className={`${curator.notice} ${styles.reverted}`} data-tone={finish.kind === 'finished' ? 'done' : 'alert'}>
+                        {finish.kind === 'finished' ? <Check size={16} aria-hidden="true" /> : <CircleAlert size={16} aria-hidden="true" />}
+                        {finish.text}
+                    </p>
+                ) : null}
+                {nothing && !view.unfinished ? (
                     <p className={styles.inboxLink}>
                         <a className={curator.linkButton} href="/curation/inbox">
                             Open the Inbox

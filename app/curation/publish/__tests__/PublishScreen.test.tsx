@@ -106,6 +106,19 @@ describe('PublishScreen', () => {
         expect(screen.getByRole('link', { name: 'Load the latest changes' })).toBeInTheDocument();
     });
 
+    it('offers to finish a restore that stopped halfway, and says why when it is refused', async () => {
+        const { default: PublishScreen } = await import('../PublishScreen');
+        const press = vi.fn(async (previous: PublishState, form: FormData): Promise<PublishState> => ({ ...previous, serial: 1, intent: 'finish', answer: { kind: 'finish-refused', text: `Refused ${String(form.get('intent'))}.` } }));
+        render(<PublishScreen view={{ ...view, kind: 'nothing', unfinished: 'rollback' }} previewHref="/curation/preview/x" openFix={null} action={press} />);
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Finish the restore');
+        expect(screen.getByText("Revision 2 is live, but the restore didn't finish.")).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Open the Inbox' })).toBeNull();
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish restoring' })));
+        const notice = await screen.findByText('Refused finish.');
+        expect(notice).toHaveAttribute('id', 'finish-notice');
+        expect(screen.getByRole('button', { name: 'Finish restoring' })).not.toHaveAttribute('aria-disabled');
+    });
+
     // A9 (#182).
     it('shows a text change with <del> and <ins>, each with a hidden word a screen reader says', async () => {
         const { default: PublishScreen } = await import('../PublishScreen');

@@ -192,6 +192,8 @@ export interface ScreenView {
     /** The warnings this load's own check of the draft found, current with the draft and the registry's source health. */
     warnings?: PublishWarning[];
     panel: PanelView;
+    /** The live revision's publish or restore stopped after visitors got it, so the draft and History haven't caught up. */
+    unfinished?: Publisher['kind'];
     /** Whether the active revision is rollback-ready (#117), which the line while a draft is pending says. */
     rollbackReady: RollbackReadiness;
 }
@@ -214,7 +216,9 @@ export type Answer =
     /** A9: Use the published value wrote the live value back; the row leaves the ledger, so this says what happened. */
     | { kind: 'reverted'; text: string }
     /** `retry`: what refused it passes, a busy catalog or a write that failed, so the same press may go through. */
-    | { kind: 'fix-refused'; rowId: string; text: string; retry?: true };
+    | { kind: 'fix-refused'; rowId: string; text: string; retry?: true }
+    /** Finishing what a publish or restore left: done, or why not. */
+    | { kind: 'finished' | 'finish-refused'; text: string };
 
 /** Who made the active revision live, read from its activation: a publish or a rollback, by an actor, at a time. */
 export interface Publisher {
@@ -223,7 +227,7 @@ export interface Publisher {
     at: string;
 }
 
-export type Intent = 'validate' | 'publish' | 'mark-description' | 'mark-reviewed' | 'use-published';
+export type Intent = 'validate' | 'publish' | 'mark-description' | 'mark-reviewed' | 'use-published' | 'finish';
 
 /**
  * A9's watch (lib/curation/publish-watch.ts): what the server says when the
@@ -447,10 +451,14 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
     const hashes = (live: RevisionFacts, draft: boolean) => (draft ? `Draft ${view.draftHash} · Live ${live.hash}` : `Live ${live.hash}`);
 
     if (view.kind !== 'ledger') {
+        const stopped = view.unfinished && (view.unfinished === 'rollback' ? 'restore' : 'publish');
         return {
             mode: 'nothing',
-            heading: 'Nothing to publish',
-            lead: view.kind === 'nothing'
+            heading: stopped ? `Finish the ${stopped}` : 'Nothing to publish',
+            ...(stopped ? { countLine: `Revision ${view.active.number} is live, but the ${stopped} didn't finish.`, countAlert: true } : {}),
+            lead: stopped
+                ? `Visitors already see revision ${view.active.number}. Your draft and History still have to catch up, and any changes you have waiting show here once they do.`
+                : view.kind === 'nothing'
                 ? `The working catalog matches revision ${view.active.number}, which is live. New photographs reach this screen once you approve them in the Inbox.`
                 : 'No visitor-visible changes. Edits to hidden or draft series stay saved and publish when the series becomes visible.',
             revision: { current: `Current public revision ${view.active.number}`, hashes: hashes(view.active, false) },

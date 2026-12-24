@@ -34,7 +34,7 @@ export default async function PublishPage({ searchParams }: PublishPageProps) {
     const one = (name: string) => (typeof params[name] === 'string' ? (params[name] as string) : null);
     const restore = numberFrom(one('restore'));
     const history = { shown: numberFrom(one('history')), check: numberFrom(one('check')) };
-    const page = await loadPublishPage({ ...history, restored: numberFrom(one('restored')), rebased: one('rebased') !== '0' });
+    const page = await loadPublishPage({ ...history, restored: numberFrom(one('restored')) });
     return (
         <div className={styles.page}>
             <CuratorHeader active="publish" />

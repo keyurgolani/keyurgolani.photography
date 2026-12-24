@@ -40,7 +40,7 @@ export interface HistoryLoadOptions {
     check?: number | null;
     /** `?restored=`: the sequence of the restore the page shows as done. */
     restored?: number | null;
-    /** `?rebased=0`: that restore's rebase waited for the next publish. Only its done notice reads it. */
+    /** False while the draft hasn't moved onto the live revision yet. Only the done notice reads it. */
     rebased?: boolean;
     /** A draft is pending, so the dialog says a change in it can clash. */
     draftPending: boolean;

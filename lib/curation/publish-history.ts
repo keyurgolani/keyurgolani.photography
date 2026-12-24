@@ -150,7 +150,7 @@ export interface RestoreResult {
     reason?: 'saved' | 'unused';
 }
 
-/** `rebased: false`: the working layer was busy, so the draft moves onto the restored revision at the next publish. */
+/** `rebased: false`: the working layer was busy, so the page it loads offers to finish the restore. */
 export type RestoreAnswer = { kind: 'restored'; sequence: number; rebased: boolean } | { kind: 'reason-missing' } | { kind: 'result'; result: RestoreResult };
 
 /** What the restore action returns. `serial` grows with every answer, so the dialog moves focus once per answer. */
@@ -751,8 +751,8 @@ export function doneView(row: EntryInput | undefined, replacedNumber: number | n
     if (!row || row.state !== 'committed' || !row.live || row.activation.kind !== 'rollback') return undefined;
     const n = row.activation.revisionNumber;
     const body = [`Visitors see it on their next page load.${replacedNumber === null ? '' : ` Revision ${replacedNumber} is kept in History.`}`];
-    // The page's `?rebased=0`, which only ever changes this line: the restore itself is read from History.
-    if (!rebased) body.push(`Your draft moves onto revision ${n} at the next publish.`);
+    // Read from the draft itself, so the line goes once it's finished (Finish restoring, at the top of the page).
+    if (!rebased) body.push(`Your draft moves onto revision ${n} once you finish the restore, at the top of this page.`);
     if (conflicts > 0) body.push(`${conflicts === 1 ? '1 change in your draft clashes' : `${conflicts} changes in your draft clash`} with revision ${n}.`);
     return {
         heading: `Revision ${n} is live again`,

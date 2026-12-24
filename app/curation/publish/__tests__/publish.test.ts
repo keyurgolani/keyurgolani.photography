@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashValue } from '@/lib/catalog/review';
-import { readRevisionFile, writeActivePointer } from '@/lib/catalog/repository';
+import { listActivations, readRevisionFile, writeActivePointer } from '@/lib/catalog/repository';
 import { rollback } from '@/lib/catalog/rollback';
 import { runVerifyCommand } from '@/lib/catalog/verify-cli';
 import { mediaFilePath } from '@/lib/media/path';
@@ -306,6 +306,51 @@ describe('Validate and Publish', () => {
         expect((await readActivePointer(fixture.root))?.revisionId).toBe(fixture.revisions[1]);
         // The retry goes through.
         expect((await act(screen, 'publish', failed)).answer).toMatchObject({ kind: 'published', live: { number: 3 } });
+    });
+});
+
+describe('a publish that stopped after visitors got it, on the page loaded again', () => {
+    const quietly = async <T,>(run: () => Promise<T>): Promise<T> => {
+        const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            return await run();
+        } finally {
+            errors.mockRestore();
+        }
+    };
+
+    it.each([11, 12])('says so after step %i, and Finish publishing settles it with no new entry', async (step) => {
+        await fixBoth(fixture);
+        const screen = await view();
+        expect(screen.unfinished).toBeUndefined();
+        const valid = await act(screen, 'validate');
+        crash.after = step;
+        expect((await quietly(() => act(screen, 'publish', valid))).answer).toMatchObject({ kind: 'failed', heading: "Revision 3 is live, but the publish didn't finish" });
+        const entries = (await listActivations(fixture.root)).length;
+
+        const again = await view();
+        expect(again).toMatchObject({ unfinished: 'publish', kind: 'nothing', active: { number: 3 } });
+        expect(displayFacts(again, null, null)).toMatchObject({ heading: 'Finish the publish', countLine: "Revision 3 is live, but the publish didn't finish.", countAlert: true });
+
+        const press = () => publishAction(IDLE_STATE, form({ intent: 'finish', active: again.active.revisionId }));
+        const release = await holdCatalogLock(fixture);
+        expect((await press()).answer).toEqual({ kind: 'finish-refused', text: 'Another publish or restore is running, so nothing was written. Try again once it finishes.' });
+        await release();
+        expect((await press()).answer).toEqual({ kind: 'finished', text: 'Revision 3 is finished. Your draft and History have caught up with it.' });
+        expect(revalidated).toContain('/curation/publish');
+        const done = await view();
+        expect(done).toMatchObject({ kind: 'nothing', active: { number: 3 } });
+        expect(done.unfinished).toBeUndefined();
+        const after = await listActivations(fixture.root);
+        expect(after).toHaveLength(entries);
+        expect(after.every((entry) => entry.status === 'committed')).toBe(true);
+    });
+
+    it("refuses to finish a revision that's no longer live, and writes nothing", async () => {
+        const answer = (await quietly(() => publishAction(IDLE_STATE, form({ intent: 'finish', active: fixture.revisions[0] })))).answer;
+        expect(answer?.kind).toBe('finish-refused');
+        expect((await readActivePointer(fixture.root))?.revisionId).toBe(fixture.revisions[1]);
+        expect((await publishAction(IDLE_STATE, form({ intent: 'finish', active: 'nonsense' }))).answer?.kind).toBe('finish-refused');
     });
 });
 

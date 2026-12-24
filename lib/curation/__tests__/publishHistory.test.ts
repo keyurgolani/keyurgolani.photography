@@ -465,7 +465,7 @@ describe('the done notice', () => {
         // Two clashes: the link goes to the first; a rebase that waited says when the draft moves.
         expect(doneView(restore, 6, { rowId: 'chg-1', record: 'Salt Roads' }, 2, false)).toEqual({
             heading: 'Revision 5 is live again',
-            body: ['Visitors see it on their next page load. Revision 6 is kept in History.', 'Your draft moves onto revision 5 at the next publish.', '2 changes in your draft clash with revision 5.'],
+            body: ['Visitors see it on their next page load. Revision 6 is kept in History.', 'Your draft moves onto revision 5 once you finish the restore, at the top of this page.', '2 changes in your draft clash with revision 5.'],
             jump: { label: 'Go to the first change: Salt Roads', target: 'chg-1-summary' },
         });
         expect(doneView({ ...restore, live: false }, 6, null, 0)).toBeUndefined();
