@@ -224,6 +224,11 @@
    with them, to the copy's top, in place of every wash above. The words are the ground's ink and Enter the theme's own
    button, whatever a photograph gave them before the phone was turned. */
 @media (max-width: 39.99rem) and (orientation: portrait) {
+  /* Bare round the photograph here, so Dark's is its own, not the black behind a full screen. */
+  .root {
+    --home-ground: var(--gah-ground);
+  }
+
   .vignette {
     --home-hold-at: calc(100% - var(--home-copy-top, 66%) + 0.75rem) !important;
     background: linear-gradient(0deg, var(--home-ground, #000) var(--home-hold-at), transparent calc(var(--home-hold-at) + 1rem)) !important;
