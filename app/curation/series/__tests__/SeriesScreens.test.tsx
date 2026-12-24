@@ -140,6 +140,47 @@ describe('New series', () => {
         expect(screen.getByLabelText('Title')).toHaveValue('');
     });
 
+    /** Presses the button, and answers what comes back when called. */
+    async function pressSlowly(name: string) {
+        let release = () => undefined as void;
+        sent.hold = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        await submit(screen.getByRole('button', { name }));
+        return () => act(async () => release());
+    }
+
+    it('leaves what is typed for the next one while the last is being made, and the typing (m-436)', async () => {
+        const { unmount } = render(<NewSeriesForm activeRevisionId={LIVE} />);
+        const title = screen.getByLabelText('Title');
+        const slug = screen.getByLabelText(/Web address/);
+        fireEvent.change(title, { target: { value: 'Night ferries' } });
+        fireEvent.change(slug, { target: { value: 'ferries' } });
+        const answered = await pressSlowly('Make series');
+        title.focus();
+        fireEvent.change(title, { target: { value: 'Salt ro' } });
+        await answered();
+        expect(title).toHaveValue('Salt ro');
+        expect(title).toHaveFocus();
+        expect(slug).toHaveValue('');
+        expect(screen.getByRole('status')).toHaveTextContent('Done.');
+        unmount();
+        render(<NewSeriesForm activeRevisionId={LIVE} />);
+        expect(screen.getByLabelText('Title')).toHaveValue('Salt ro');
+    });
+
+    it("changes no visibility while a save is out, as it changes no word (m-436)", async () => {
+        render(<SeriesEditForm activeRevisionId={LIVE} detail={detail()} />);
+        fireEvent.click(screen.getByRole('radio', { name: /Hidden/ }));
+        const answered = await pressSlowly('Save');
+        expect(screen.getByRole('radiogroup', { name: 'Visibility' })).toHaveAttribute('aria-readonly', 'true');
+        fireEvent.click(screen.getByRole('radio', { name: /Draft/ }));
+        expect(screen.getByRole('radio', { name: /Hidden/ })).toBeChecked();
+        await answered();
+        fireEvent.click(screen.getByRole('radio', { name: /Draft/ }));
+        expect(screen.getByRole('radio', { name: /Draft/ })).toBeChecked();
+    });
+
     it('shows a refusal by the field it is about, marks the field, and moves focus to it', async () => {
         sent.answer = answer('invalid', 'create', 'Another series has that web address already. Choose another. Nothing was written.', { field: 'slug', seriesId: null });
         render(<NewSeriesForm activeRevisionId={LIVE} />);

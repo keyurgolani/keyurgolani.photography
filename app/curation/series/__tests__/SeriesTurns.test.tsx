@@ -707,3 +707,39 @@ describe('Put it back for a move, a cover, a chapter and Work order (m-285)', ()
         expect(back(/^Move up: 1\. Harbor/)).toBeInTheDocument();
     });
 });
+
+describe('what is typed for the next chapter (m-436)', () => {
+    const title = () => screen.getByLabelText('Chapter title') as HTMLInputElement;
+    const start = () => document.querySelector<HTMLSelectElement>('[aria-labelledby="add-chapter-heading"] select')!;
+    const fill = (text: string, photo: string) => {
+        fireEvent.change(title(), { target: { value: text } });
+        fireEvent.change(start(), { target: { value: photo } });
+    };
+
+    it('stays while the last one is being added, with the typing in it', async () => {
+        render(<SeriesPage />);
+        fill('Noon', P(2));
+        await press('Add chapter');
+        title().focus();
+        fireEvent.change(title(), { target: { value: 'After' } });
+        await answerNext();
+        expect(shownOrder.chapters.map((chapter) => chapter.title)).toContain('Noon');
+        expect(title()).toHaveValue('After');
+        expect(title()).toHaveFocus();
+        expect(start()).toHaveValue('');
+    });
+
+    it('stays when a removed chapter is put back, even one an earlier press of Add got no answer for', async () => {
+        render(<SeriesPage />);
+        fill('Noon', P(2));
+        server.next = ['lost'];
+        await press('Add chapter');
+        await answerNext();
+        await press(/^Remove chapter: Dusk/);
+        await answerNext();
+        await press(/^Put it back/);
+        await answerNext();
+        expect(shownOrder.chapters.map((chapter) => chapter.title)).toEqual(['Dawn', 'Dusk']);
+        expect([title().value, start().value]).toEqual(['Noon', P(2)]);
+    });
+});

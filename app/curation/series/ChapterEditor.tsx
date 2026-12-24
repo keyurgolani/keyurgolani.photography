@@ -5,7 +5,7 @@ import { Plus, X } from 'lucide-react';
 import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderSeries } from './actions';
-import { errorFor, offWhile, useOrder, type Press } from './useOrder';
+import { errorFor, offWhile, useOrder, type Press, type Undo } from './useOrder';
 import { useLatest } from './useTurn';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
@@ -36,12 +36,22 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
     const addRef = useRef<HTMLFormElement>(null);
     const titleRef = useRef<HTMLInputElement>(null);
     const startRef = useRef<HTMLSelectElement>(null);
+    /** What Add chapter sent, until its answer. */
+    const sent = useRef<{ title: string; start: string } | null>(null);
     // Only the add form shows a refusal by its fields; one about a move's start goes in the answer, by the chapter it names.
     const adding = state.status !== 'idle' && state.action === 'chapter-add';
     const shown = state.status !== 'idle' && !adding && state.field !== undefined ? { ...state, field: undefined } : state;
     useEffect(() => {
         if (answered.status === 'idle') return;
-        if (answered.status === 'done' && answered.action === 'chapter-add') addRef.current?.reset();
+        const added = answered.status === 'done' && answered.action === 'chapter-add' ? sent.current : null;
+        sent.current = null;
+        if (added && titleRef.current && startRef.current) {
+            // Only what was sent goes, not what was typed for the next chapter meanwhile, whose typing goes on too.
+            const next = titleRef.current.value !== added.title || startRef.current.value !== added.start;
+            if (titleRef.current.value === added.title) titleRef.current.value = '';
+            if (startRef.current.value === added.start) startRef.current.value = '';
+            if (next && addRef.current?.contains(document.activeElement)) return;
+        }
         if (away()) return;
         const field = adding && answered.status === 'invalid' ? answered.field : undefined;
         ((field === 'chapterTitle' ? titleRef.current : field === 'chapterStart' ? startRef.current : null) ?? answerRef.current)?.focus();
@@ -65,6 +75,15 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
         if (!was) return { fields: { chapterId } };
         const { title, startPhotoId } = was;
         return { fields: { chapterId }, undo: { kind: 'remove', op: 'chapter-add', id: chapterId, left: startPhotoId, text: `The chapter ${title}, which started at ${nameOf(startPhotoId)}, is out of the series.`, fields: () => ({ title, startPhotoId, back: 'yes', wasChapter: chapterId }) } };
+    };
+    const add = (form: FormData): Press => {
+        sent.current = { title: String(form.get('title')), start: String(form.get('startPhotoId')) };
+        return { fields: {} };
+    };
+    // Putting a chapter back is an add too, but not of what's typed below.
+    const putChapterBack = (undo: Undo) => {
+        if (!pending) sent.current = null;
+        putBack(undo);
     };
     const isHere = (photoId: string | undefined) => photos.some((photo) => photo.id === photoId);
     const offers = [
@@ -115,9 +134,9 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
                     })}
                 </ol>
             )}
-            <SeriesAnswer state={shown} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} offers={offers} onPutBack={putBack} pending={pending} />
+            <SeriesAnswer state={shown} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} offers={offers} onPutBack={putChapterBack} pending={pending} />
             {photos.length === 0 ? null : (
-                <form ref={addRef} className={series.subform} method="post" onSubmit={submit('chapter-add')} aria-labelledby="add-chapter-heading" {...submitGate(ready)}>
+                <form ref={addRef} className={series.subform} method="post" onSubmit={submit('chapter-add', add)} aria-labelledby="add-chapter-heading" {...submitGate(ready)}>
                     <h3 id="add-chapter-heading">Add a chapter</h3>
                     <label className={styles.label}>
                         Chapter title

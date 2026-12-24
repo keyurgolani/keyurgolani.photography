@@ -181,6 +181,7 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
                 className={`${styles.sequence} ${series.visibility}`}
                 role="radiogroup"
                 aria-labelledby="series-visibility-legend"
+                aria-readonly={saving || undefined}
                 aria-invalid={visibilityError ? true : undefined}
                 aria-describedby={visibilityError ? 'series-visibility-error' : undefined}
             >
@@ -193,7 +194,8 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
                                 name="visibility"
                                 value={value}
                                 checked={visibility === value}
-                                onChange={() => setVisibility(value)}
+                                // As the text fields' readOnly, which a radio doesn't have.
+                                onChange={() => saving || setVisibility(value)}
                                 // The refusal first, so the radio that takes focus reads it out.
                                 aria-describedby={visibilityError ? `series-visibility-error series-visibility-${value}` : `series-visibility-${value}`}
                             />
