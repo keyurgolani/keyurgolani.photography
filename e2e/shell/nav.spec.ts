@@ -72,6 +72,18 @@ test('on / Home is the current page', async ({ page }) => {
     await expect(toggles(page)).toHaveCount(1);
 });
 
+for (const path of ['/', '/work', '/about']) {
+    test(`on ${path} a link lights to the full ink under the pointer`, async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name === 'mobile', 'Hover styles only apply to fine pointers.');
+        await open(page, path);
+        const link = primary(page).locator('ul a:not([aria-current])').first();
+        const ink = await primary(page).evaluate((nav) => getComputedStyle(nav).color);
+        await expect(link).not.toHaveCSS('color', ink);
+        await link.hover();
+        await expect(link).toHaveCSS('color', ink);
+    });
+}
+
 test('the labels are visible text at rest, and the wordmark shows KG', async ({ page }) => {
     await open(page, '/work');
     for (const name of ['Home', 'Work', 'About']) {

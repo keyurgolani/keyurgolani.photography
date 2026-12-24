@@ -121,7 +121,8 @@
   color: var(--gah-ink);
 }
 
-/* On Home the bar floats over the photograph, so it's glass (styles/glass.css), and its links take the soft ink. */
+/* On Home the bar floats over the photograph, so it's glass (styles/glass.css), and its links take the soft ink,
+   from a rule light enough for the pointed at, current and pressed links' full ink to win. */
 nav.nav[data-glass] {
   background: var(--glass-sheen), color-mix(in srgb, var(--gah-ground) var(--glass-tint), transparent);
   -webkit-backdrop-filter: var(--glass-filter);
@@ -137,7 +138,7 @@ nav.nav[data-glass] {
   }
 }
 
-.nav[data-glass] .item:not([aria-current], :has([data-pending])) {
+:where(.nav[data-glass]) .item {
   color: var(--gah-ink-soft);
 }
 
