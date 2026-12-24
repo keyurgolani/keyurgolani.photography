@@ -83,7 +83,7 @@ export default function ViewerChrome({ state, mode, headingId, zoomed, onZoom, a
         <>
             <header className={styles.header}>
                 {mode === 'modal' && actions !== null ? (
-                    <button type="button" className={styles.control} onClick={actions.close}>
+                    <button type="button" className={styles.control} onClick={actions.close} data-viewer-close="">
                         <X aria-hidden="true" size={18} />
                         {CLOSE_LABEL}
                     </button>
