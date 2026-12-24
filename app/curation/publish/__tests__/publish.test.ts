@@ -136,6 +136,26 @@ describe('the page read', () => {
         expect(screen.kind).toBe('nothing');
         const facts = displayFacts(screen, null, null);
         expect(facts).toMatchObject({ mode: 'nothing', heading: 'Nothing to publish', bar: null, panel: { title: 'Live site', marker: 'Live, revision 3', rollback: 'Revision 2 is kept. Restore it from History, below.' } });
+        expect(facts.keptBack).toBeUndefined();
+    });
+
+    it('names each draft series that holds photographs when there is nothing to publish, and links to its visibility', async () => {
+        await fixBoth(fixture);
+        const roads = await readAuthoredRecord(fixture.root, 'series', SALT_ROADS);
+        const site = await readAuthoredRecord(fixture.root, 'site', 'site');
+        if (!roads || !site) throw new Error('No Salt Roads');
+        const review = { root: fixture.root, review: { baseRevisionId: fixture.revisions[1], origin: 'curator' as const, actor: 'curator:web', reviewedAt: new Date().toISOString() } };
+        await writeAuthoredRecord({ ...site, featuredSeriesIds: [LOW_TIDE], seriesOrder: [LOW_TIDE] }, { ...review, expectedVersion: site.version });
+        await writeAuthoredRecord({ ...roads, visibility: 'draft' }, { ...review, expectedVersion: roads.version });
+        expect((await view()).keptBack).toBeUndefined();
+        await publishFromCli(fixture);
+        const screen = await view();
+        expect(screen.kind).toBe('nothing');
+        const facts = displayFacts(screen, null, null);
+        expect(facts.keptBack).toEqual([{ name: 'Salt Roads', visibility: 'draft', photoCount: roads.photoIds.length, href: `/curation/series/${SALT_ROADS}#series-visibility-legend` }]);
+        expect(facts.lead).toContain('once you approve them into a published series');
+        // Until a stopped publish is finished, what's waiting isn't known.
+        expect(displayFacts({ ...screen, unfinished: 'publish' }, null, null).keptBack).toBeUndefined();
     });
 });
 

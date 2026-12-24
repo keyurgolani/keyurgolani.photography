@@ -204,6 +204,18 @@ export type RollbackReadiness =
     | { state: 'failed'; reason: 'live-check' | 'last-verify' | 'record-damaged' | 'chain' };
 
 /** Everything a page load knows: Unvalidated, or one of the Nothing states. */
+/** A series that isn't published but holds photographs: why they aren't on the site, and its Visibility. */
+export interface KeptBack {
+    name: string;
+    visibility: 'draft' | 'hidden';
+    photoCount: number;
+    href: string;
+}
+
+/** "Kutch is a draft, so its 10 photographs aren't on the site." */
+export const keptBackLine = ({ name, visibility, photoCount }: KeptBack): string =>
+    `${name} is ${visibility === 'draft' ? 'a draft' : 'hidden'}, so its ${photoCount === 1 ? "photograph isn't" : `${photoCount} photographs aren't`} on the site.`;
+
 export interface ScreenView {
     draftId: string;
     draftNumber: number;
@@ -219,6 +231,8 @@ export interface ScreenView {
     /** The warnings this load's own check of the draft found, current with the draft and the registry's source health. */
     warnings?: PublishWarning[];
     panel: PanelView;
+    /** With nothing to publish: the draft and hidden series that hold photographs, which a publish leaves out. */
+    keptBack?: KeptBack[];
     /** The live revision's publish or restore stopped after visitors got it, so the draft and History haven't caught up. */
     unfinished?: Publisher['kind'];
     /** Whether the active revision is rollback-ready (#117), which the line while a draft is pending says. */
@@ -293,6 +307,8 @@ export interface DisplayFacts {
     mode: 'draft' | 'out-of-date' | 'live' | 'nothing';
     heading: string;
     lead?: string;
+    /** Under the lead: what a publish leaves out, and why. */
+    keptBack?: KeptBack[];
     countLine?: string;
     /** Failed with the pointer moved: the count line says so in the alert tone. */
     countAlert?: boolean;
@@ -490,8 +506,9 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
             lead: stopped
                 ? `Visitors already see revision ${view.active.number}. Your draft and History still have to catch up, and any changes you have waiting show here once they do.`
                 : view.kind === 'nothing'
-                ? `The working catalog matches revision ${view.active.number}, which is live. New photographs reach this screen once you approve them in the Inbox.`
+                ? `The working catalog matches revision ${view.active.number}, which is live. New photographs reach this screen once you approve them into a published series.`
                 : 'No visitor-visible changes. Edits to hidden or draft series stay saved and publish when the series becomes visible.',
+            ...(stopped || !view.keptBack?.length ? {} : { keptBack: view.keptBack }),
             revision: { current: `Current public revision ${view.active.number}`, hashes: hashes(view.active, false) },
             ledgerHeading: '',
             groups: liveGroups,

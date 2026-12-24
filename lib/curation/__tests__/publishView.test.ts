@@ -3,7 +3,7 @@ import type { CatalogChange, CatalogDiff } from '../../catalog/diff';
 import type { FieldReviewReason, FieldReviewState, InboxItem, ReviewContext } from '../../catalog/review';
 import type { CandidateContent, Issue, RevisionContent, WorkingLayer } from '../../catalog/types';
 import type { Registry } from '../../identity/types';
-import { actorPhrase, countLine, displayFacts, orderRuns, resultCopy, rollbackStakes, rollbackWarning, timeOf, type Ledger, type PublishWarning, type ScreenView } from '../publish-facts';
+import { actorPhrase, countLine, displayFacts, keptBackLine, orderRuns, resultCopy, rollbackStakes, rollbackWarning, timeOf, type Ledger, type PublishWarning, type ScreenView } from '../publish-facts';
 import { localize } from '../publish-history';
 import { buildLedger, Names, panelLines, revisionPhotoNames } from '../publish-view';
 
@@ -334,6 +334,12 @@ describe('facts by state', () => {
         expect(resultCopy({ kind: 'busy', lock: 'authored', since: null, retry: 'validate' }, view())).toEqual({ tone: 'change', heading: 'Another change to the working catalog is being saved', body: ['Nothing changed here. Validate again when it finishes.'] });
         expect(timeOf(at, 'America/Los_Angeles')).toBe('07:05');
         expect(resultCopy({ kind: 'busy', lock: 'catalog', since: at, retry: 'publish' }, view(), 'Asia/Kolkata')?.body).toEqual(['It started at 19:35. Nothing changed here. Publish again when it finishes.']);
+    });
+
+    it("says why a draft or hidden series' photographs aren't on the site", () => {
+        const kept = { name: 'Kutch', visibility: 'draft' as const, photoCount: 10, href: '/' };
+        expect(keptBackLine(kept)).toBe("Kutch is a draft, so its 10 photographs aren't on the site.");
+        expect(keptBackLine({ ...kept, visibility: 'hidden', photoCount: 1 })).toBe("Kutch is hidden, so its photograph isn't on the site.");
     });
 
     it('says No visitor-visible changes for a candidate visitors would see no difference in, with no bar', () => {

@@ -13,6 +13,7 @@ import { jumpTo, openAncestors } from './jump';
 import {
     displayFacts,
     IDLE_STATE,
+    keptBackLine,
     orderRuns,
     resultCopy,
     VALIDATE_AGAIN,
@@ -1117,6 +1118,14 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                 <div>
                     <h1>{facts.heading}</h1>
                     {facts.lead ? <p className={styles.lead}>{facts.lead}</p> : null}
+                    {facts.keptBack?.map((series) => (
+                        <p key={series.href} className={styles.lead}>
+                            {keptBackLine(series)}{' '}
+                            <a className={styles.inlineLink} href={series.href}>
+                                Change its visibility<span className={curator.visuallyHidden}>: {series.name}</span>
+                            </a>
+                        </p>
+                    ))}
                     {facts.countLine ? (
                         <p className={styles.countLine} data-tone={facts.countAlert ? 'alert' : undefined}>
                             {facts.countAlert ? <CircleAlert size={16} aria-hidden="true" /> : null}
