@@ -28,7 +28,7 @@ type Taken = { photoId: string; index: number; was: Record<string, string> };
  * with Put it back. Each change goes to the draft only.
  */
 export default function SequenceEditor({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
-    const { state, pending, send, submit, answerRef } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, send, submit, answerRef } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
     // Add and Move to a position submit by hand, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const listRef = useRef<HTMLOListElement>(null);
@@ -74,20 +74,20 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const out = state.status === 'done' && state.action === 'remove' ? taken : null;
     // Each answer is a new state, so this runs once for each.
     useEffect(() => {
-        if (state.status === 'idle') return;
+        if (answered.status === 'idle') return;
         const last = pressed.current;
         pressed.current = null;
-        if (state.status === 'done' && state.action === 'insert' && !last) addRef.current?.reset();
-        if (state.status === 'done' && last) {
+        if (answered.status === 'done' && answered.action === 'insert' && !last) addRef.current?.reset();
+        if (answered.status === 'done' && last) {
             const button = listRef.current?.querySelector<HTMLButtonElement>(`[data-photo="${CSS.escape(last.photoId)}"] [data-control="${last.control}"]`);
             if (button) return button.focus();
         }
-        const field = state.status === 'invalid' ? state.field : undefined;
-        const target = field === 'addPhoto' ? addPhotoRef.current : field === 'position' ? (state.action === 'insert' ? addPositionRef.current : moveRef.current) : null;
+        const field = answered.status === 'invalid' ? answered.field : undefined;
+        const target = field === 'addPhoto' ? addPhotoRef.current : field === 'position' ? (answered.action === 'insert' ? addPositionRef.current : moveRef.current) : null;
         (target ?? takenRef.current ?? answerRef.current)?.focus();
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state]);
+    }, [answered]);
     const addError = errorFor(state, 'addPhoto');
     // A position is refused by the form that sent it: Add's, or Move to a position's.
     const positionError = (kind: 'insert' | 'move') => (state.status !== 'idle' && state.action === kind ? errorFor(state, 'position') : null);

@@ -168,7 +168,7 @@ function OpeningField({ photos, openingPhotoId, options }: { photos: SequencePho
  * stored.
  */
 export default function CoverForm({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
-    const { state, pending, submit, answerRef } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, submit, answerRef } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
     // Both forms submit by hand, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const coverRef = useRef<HTMLSelectElement>(null);
@@ -177,12 +177,12 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
     const openingAnswerRef = useRef<HTMLDivElement>(null);
     const opened = state.status !== 'idle' && state.action === 'opening';
     useEffect(() => {
-        if (state.status === 'idle') return;
-        const field = state.status === 'invalid' ? state.field : undefined;
+        if (answered.status === 'idle') return;
+        const field = answered.status === 'invalid' ? answered.field : undefined;
         ((field === 'cover' ? coverRef.current : field === 'focal' ? focalRef.current : null) ?? (opened ? openingAnswerRef : answerRef).current)?.focus();
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state]);
+    }, [answered]);
     const { photos, cover } = order;
     const focal = cover?.focalPoint ?? null;
     const coverError = errorFor(state, 'cover');

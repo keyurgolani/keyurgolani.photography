@@ -4,6 +4,7 @@ import styles from '../curator.module.css';
 import NewSeriesForm from './NewSeriesForm';
 import SeriesList from './SeriesList';
 import series from './series.module.css';
+import { Turns } from './Turns';
 import { FeaturedForm, WorkOrderEditor } from './WorkOrder';
 import { requireCurator } from '@/lib/curation/auth';
 import { loadSeriesScreen } from '@/lib/curation/series-form';
@@ -52,8 +53,10 @@ export default async function SeriesPage() {
                         <p className={series.unreadable}>Work order and the featured series can&apos;t be read right now, so they can&apos;t be changed here. The server log names the problem.</p>
                     ) : (
                         <div className={series.layout}>
-                            <WorkOrderEditor work={screen.work} activeRevisionId={screen.activeRevisionId} />
-                            <FeaturedForm work={screen.work} activeRevisionId={screen.activeRevisionId} />
+                            <Turns>
+                                <WorkOrderEditor work={screen.work} activeRevisionId={screen.activeRevisionId} />
+                                <FeaturedForm work={screen.work} activeRevisionId={screen.activeRevisionId} />
+                            </Turns>
                         </div>
                     )}
                 </main>

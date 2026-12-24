@@ -1,0 +1,262 @@
+import { useLayoutEffect, useState } from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OrderActionState, SeriesDetail, SeriesOrderView, WorkOrderView } from '@/lib/curation/series-view';
+
+// The sections of one page together, against a stand-in for the server that keeps one record, checks the version each
+// form carries and refreshes the page as it answers, so what the owner's own presses do to each other shows here.
+// Each answer waits until the test lets it go.
+
+type Answer = Exclude<OrderActionState, { status: 'idle' }>;
+type Fields = Record<string, string>;
+
+const server = vi.hoisted(() => ({
+    forms: [] as Record<string, string>[],
+    waiting: [] as (() => void)[],
+    /** What happens to the next presses, first come first: refused with these words, or lost before or after it's written. */
+    next: [] as ({ refuse: string } | 'lost' | 'written, then lost')[],
+    handle: null as unknown as (fields: Record<string, string>) => unknown,
+}));
+
+vi.mock('../actions', () => {
+    const action = async (_previous: unknown, form: FormData) => {
+        const fields: Record<string, string> = Object.fromEntries([...form.entries()].map(([name, value]) => [name, String(value)]));
+        server.forms.push(fields);
+        await new Promise<void>((resolve) => server.waiting.push(resolve));
+        return server.handle(fields);
+    };
+    return { createSeries: action, saveSeries: action, orderSeries: action, orderWork: action };
+});
+vi.mock('@/lib/curation/inbox-watch', () => ({ fetchInboxSummary: async () => ({ kind: 'failed' }) }));
+
+const { default: SequenceEditor } = await import('../SequenceEditor');
+const { default: CoverForm } = await import('../CoverForm');
+const { default: ChapterEditor } = await import('../ChapterEditor');
+const { default: SeriesEditForm } = await import('../SeriesEditForm');
+const { FeaturedForm, WorkOrderEditor } = await import('../WorkOrder');
+const { Turns } = await import('../Turns');
+const { Line, makeLine, useTurn } = await import('../useTurn');
+
+const P = (n: number) => `ph_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const SERIES = 'ser_harbor';
+const STALE = 'This series changed since the page loaded, so nothing was written.';
+
+const START: SeriesOrderView = {
+    version: 7,
+    published: true,
+    photos: [1, 2, 3, 4, 5].map((n) => ({ id: P(n), name: `Photo ${n}`, thumbnailUrl: null })),
+    cover: { photoId: P(1), focalPoint: { x: 0.4, y: 0.255 } },
+    openingPhotoId: P(2),
+    chapters: [{ id: 'ch_dawn', title: 'Dawn', startPhotoId: P(1) }, { id: 'ch_dusk', title: 'Dusk', startPhotoId: P(4) }],
+    addable: [{ id: P(9), name: 'Night ferry', thumbnailUrl: null, heldBy: null }],
+};
+const WORK: WorkOrderView = (() => {
+    const all = ['Harbor', 'Coast', 'Salt roads', 'Ferries'].map((title) => ({ id: `ser_${title.toLowerCase().replace(' ', '-')}`, title, visibility: 'published' as const }));
+    return { version: 3, order: all, offWork: [], all, featured: ['ser_harbor'] };
+})();
+
+let serial = 0;
+let shownOrder: SeriesOrderView;
+let shownWork: WorkOrderView;
+
+beforeEach(() => {
+    server.forms = [];
+    server.waiting = [];
+    server.next = [];
+});
+
+// React holds every transition back while one is out, so none is left out for the next test.
+afterEach(async () => {
+    while (server.waiting.length > 0) await answerNext();
+});
+
+const at = <T,>(list: readonly T[], one: T, index: number) => [...list.slice(0, index), one, ...list.slice(index)];
+
+/** One series operation, as lib/curation/series-order.ts does it, near enough for the page. */
+function applied(order: SeriesOrderView, fields: Fields): SeriesOrderView {
+    const version = order.version + 1;
+    const photo = order.photos.find((entry) => entry.id === fields.photoId);
+    const rest = order.photos.filter((entry) => entry.id !== fields.photoId);
+    const handed = order.chapters.map((chapter) => (chapter.startPhotoId === fields.photoId ? { ...chapter, startPhotoId: order.photos[order.photos.findIndex((entry) => entry.id === fields.photoId) + 1]?.id } : chapter));
+    switch (fields.op) {
+        case 'move':
+            return { ...order, version, photos: at(rest, photo!, Number(fields.position) - 1), chapters: handed };
+        case 'remove':
+            return { ...order, version, photos: rest, chapters: handed, cover: order.cover?.photoId === fields.photoId ? null : order.cover };
+        case 'insert':
+            return { ...order, version, photos: at(rest, { id: fields.photoId, name: `Photo ${Number(fields.photoId.slice(-3))}`, thumbnailUrl: null }, Number(fields.position) - 1) };
+        case 'cover':
+            return { ...order, version, cover: { photoId: fields.photoId, focalPoint: null } };
+        case 'chapter-remove':
+            return { ...order, version, chapters: order.chapters.filter((chapter) => chapter.id !== fields.chapterId) };
+        default:
+            return { ...order, version };
+    }
+}
+
+function serve<T extends { version: number }>(apply: (now: T, fields: Fields) => T, read: () => T, show: (next: T) => void) {
+    server.handle = (fields: Fields): Answer => {
+        serial += 1;
+        const answer = (status: Answer['status'], message: string): Answer => ({ status, action: fields.op as Answer['action'], message, serial });
+        const next = server.next.shift();
+        if (next === 'lost') throw new TypeError('Failed to fetch');
+        if (next !== undefined && next !== 'written, then lost') return answer('refused', next.refuse);
+        if (fields.version !== String(read().version)) return answer('stale', STALE);
+        const after = apply(read(), fields);
+        if (next === 'written, then lost') throw new TypeError('Failed to fetch');
+        show(after);
+        return answer('done', `Did ${fields.op ?? 'save'}.`);
+    };
+}
+
+function SeriesPage() {
+    const [order, setOrder] = useState(START);
+    shownOrder = order;
+    serve(applied, () => shownOrder, setOrder);
+    const detail: SeriesDetail = { id: SERIES, version: order.version, title: 'Harbor', slug: 'harbor', statement: 'The harbor.', shortStatement: 'The harbor.', visibility: 'published', photoCount: order.photos.length, carriedOver: false, inWorkOrder: true };
+    const props = { seriesId: SERIES, order, activeRevisionId: null };
+    return (
+        <Turns>
+            <SeriesEditForm detail={detail} activeRevisionId={null} />
+            <SequenceEditor {...props} />
+            <CoverForm {...props} />
+            <ChapterEditor {...props} />
+        </Turns>
+    );
+}
+
+/** A Work order change, as series-order.ts's workChange() makes it. */
+function worked(work: WorkOrderView, fields: Fields): WorkOrderView {
+    const version = work.version + 1;
+    if (fields.op !== 'work-order') return { ...work, version };
+    const index = work.order.findIndex((entry) => entry.id === fields.seriesId);
+    const one = work.all.find((entry) => entry.id === fields.seriesId)!;
+    const rest = work.order.filter((entry) => entry.id !== fields.seriesId);
+    if (fields.move === 'off') return { ...work, version, order: rest, offWork: [one] };
+    const to = fields.position ? Number(fields.position) - 1 : fields.move === 'up' ? index - 1 : fields.move === 'down' ? index + 1 : rest.length;
+    return { ...work, version, order: at(rest, one, to), offWork: [] };
+}
+
+function WorkPage() {
+    const [work, setWork] = useState(WORK);
+    shownWork = work;
+    serve(worked, () => shownWork, setWork);
+    return (
+        <Turns>
+            <WorkOrderEditor work={work} activeRevisionId={null} />
+            <FeaturedForm work={work} activeRevisionId={null} />
+        </Turns>
+    );
+}
+
+async function press(name: string | RegExp) {
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name }));
+    });
+}
+/** Lets the oldest answer go, and whatever was waiting for it be sent. */
+async function answerNext() {
+    await act(async () => {
+        server.waiting.shift()?.();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+}
+const section = (name: string) => within(screen.getByRole('region', { name }));
+const sent = () => server.forms.map(({ op, version }) => `${op ?? 'save'}@${version}`);
+
+it('still sends a press made just as the answer before it comes in, before that render\'s effects have run (m-432)', async () => {
+    const line = makeLine();
+    const go = vi.fn(() => true);
+    const idle = { status: 'idle' };
+    function Section({ shown }: { shown: string }) {
+        const { take } = useTurn(shown, idle, false);
+        // Between the page that came in and its effects, where the browser can put a press.
+        useLayoutEffect(() => {
+            if (shown === '2') take(go);
+            // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [shown]);
+        return null;
+    }
+    const page = (shown: string) => (
+        <Line.Provider value={line}>
+            <Section shown={shown} />
+        </Line.Provider>
+    );
+    const { rerender } = render(page('1'));
+    act(() => line.set({ out: 'another section' }));
+    rerender(page('2'));
+    expect(go).not.toHaveBeenCalled();
+    act(() => line.set({ out: null, from: '1' }));
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(line.read().waiting).toEqual([]);
+});
+
+describe('two presses in a row, in two sections of a page (m-432)', () => {
+    it('sends the second once the first is answered, with the version after it, so neither is refused', async () => {
+        render(<SeriesPage />);
+        fireEvent.change(screen.getByLabelText('Cover photograph'), { target: { value: P(3) } });
+        await press('Move down: 1. Photo 1');
+        await press('Set cover');
+        expect(sent()).toEqual(['move@7']);
+        // It waits as its own section's do: unavailable, and another press adds nothing.
+        expect(screen.getByRole('button', { name: 'Set cover' })).toHaveAttribute('aria-disabled', 'true');
+        await press('Set cover');
+        await answerNext();
+        expect(sent()).toEqual(['move@7', 'cover@8']);
+        expect(server.forms[1]).toMatchObject({ photoId: P(3) });
+        await answerNext();
+        expect(sent()).toHaveLength(2);
+        expect(shownOrder.cover?.photoId).toBe(P(3));
+        expect(shownOrder.photos.map((photo) => photo.id)).toEqual([P(2), P(1), P(3), P(4), P(5)]);
+        expect(screen.queryByText(STALE)).toBeNull();
+        expect(screen.getByRole('button', { name: 'Set cover' })).not.toHaveAttribute('aria-disabled');
+    });
+
+    it('takes them in the order they were pressed, a save of the words among them', async () => {
+        render(<SeriesPage />);
+        await press('Set cover');
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Harbor at first light' } });
+        await press('Save');
+        await press('Remove chapter: Dusk (at 4)');
+        await answerNext();
+        await answerNext();
+        await answerNext();
+        expect(sent()).toEqual(['cover@7', 'save@8', 'chapter-remove@9']);
+        expect(server.forms[1].title).toBe('Harbor at first light');
+    });
+
+    it('sends the second as it was when the first was refused: nothing was written, so its version stands', async () => {
+        render(<SeriesPage />);
+        server.next = [{ refuse: 'Only one photograph there.' }];
+        await press('Remove: 1. Photo 1');
+        await press('Set opening photograph');
+        await answerNext();
+        expect(sent()).toEqual(['remove@7', 'opening@7']);
+        await answerNext();
+        expect(section('Sequence').getByText('Only one photograph there.')).toBeInTheDocument();
+    });
+
+    it('lets the second go when the first gets no answer, and says it was not sent', async () => {
+        render(<SeriesPage />);
+        server.next = ['written, then lost'];
+        await press('Move down: 1. Photo 1');
+        await press('Set cover');
+        await answerNext();
+        expect(sent()).toEqual(['move@7']);
+        expect(section('Cover and opening photograph').getByText(/so this one wasn't sent/)).toBeInTheDocument();
+        // Free again, and the note goes with the next press.
+        await press('Set cover');
+        expect(sent()).toEqual(['move@7', 'cover@7']);
+        expect(screen.queryByText(/so this one wasn't sent/)).toBeNull();
+    });
+
+    it('does the same for Work order and Featured', async () => {
+        render(<WorkPage />);
+        await press('Move down: 1. Harbor');
+        await press('Save featured');
+        await answerNext();
+        await answerNext();
+        expect(sent()).toEqual(['work-order@3', 'featured@4']);
+        expect(screen.queryByText(STALE)).toBeNull();
+    });
+});
