@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Dark, today's site, against the pre-themes site (dark-parity.spec.ts). Its own config, since it starts its own
+ * Dark against the base, the last site whose Dark was approved (dark-parity.spec.ts). Its own config, since it starts its own
  * servers from two builds, the head's (this checkout) and the base's (PARITY_BASE_DIR), and needs none of the harness's.
  * CI's "Themes" job runs it with PARITY_BUILD=1, so its global setup (build.ts) builds both first; playwright.config.ts
  * leaves e2e/themes out of the main suite.
