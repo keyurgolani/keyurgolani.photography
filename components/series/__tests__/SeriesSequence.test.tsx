@@ -93,6 +93,19 @@ describe('SeriesSequence', () => {
         expect(screen.queryByRole('status')).toBeNull();
     });
 
+    it('leads with a link past the photographs, to just before Show more, leaving the address alone', () => {
+        show();
+        const skip = screen.getByRole('link', { name: 'Skip the photographs' });
+        expect(skip.compareDocumentPosition(link(1) as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        const { href } = window.location;
+        fireEvent.click(skip);
+        const landed = document.activeElement as HTMLElement;
+        expect(landed.id).toBe(skip.getAttribute('href')?.slice(1));
+        expect(link(100)!.compareDocumentPosition(landed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(landed.compareDocumentPosition(more()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(window.location.href).toBe(href);
+    });
+
     it('gives a series of upright photographs alone upright frames, and any other the usual ones', () => {
         const file = { url: '/media/x.webp', width: 400 };
         const variants = Object.fromEntries(['w400', 'w800', 'w1200', 'w1920'].map((rung) => [rung, { avif: file, webp: file }]));
@@ -118,7 +131,8 @@ describe('SeriesSequence', () => {
         fireEvent.click(more());
         expect(more()).toHaveAttribute('aria-disabled', 'true');
         expect(document.activeElement).toBe(more());
-        expect(screen.getByText('Loading photographs 101 to 200')).toBeInTheDocument();
+        // In the status line itself, at once, so nothing goes in above the control.
+        expect(status()).toBe('Loading photographs 101 to 200');
         await flush();
         expect(liveCalls()).toEqual([PAGE_2]);
         expect(positions()).toEqual(range(1, 200).map((item) => item.position));
@@ -440,6 +454,7 @@ describe('SeriesSequence on a deep entry (?photo=, B5)', () => {
     /** The server's page for ?photo= of photograph 150: 101 to 200, with the pages on either side. */
     const deep = (overrides: Partial<SeriesSequenceProps> = {}) => show({ entries: range(101, 200), prevHref: PAGE_1, nextHref: PAGE_3, ...overrides });
     const earlier = () => screen.getByRole('button', { name: SHOW_EARLIER });
+    const earlierLine = () => document.querySelector('[data-continuation-earlier] p');
     beforeEach(() => {
         // Each entry's top in the view follows its place in the list, 50 px apart from 120, so 100 entries put in above push the old ones down by 5000.
         vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
@@ -488,7 +503,10 @@ describe('SeriesSequence on a deep entry (?photo=, B5)', () => {
         earlier().focus();
         fireEvent.click(earlier());
         expect(earlier()).toHaveAttribute('aria-disabled', 'true');
-        expect(screen.getByText('Loading photographs 1 to 100')).toBeInTheDocument();
+        // Beside the control, for the eye, and in the one status line, which says it.
+        expect(earlierLine()).toHaveTextContent('Loading photographs 1 to 100');
+        expect(earlierLine()).toHaveAttribute('aria-hidden', 'true');
+        expect(status()).toBe('Loading photographs 1 to 100');
         await flush();
         expect(liveCalls()).toEqual([PAGE_1]);
         expect(positions()).toEqual(range(1, 200).map((item) => item.position));
@@ -499,15 +517,14 @@ describe('SeriesSequence on a deep entry (?photo=, B5)', () => {
         expect(window.history.state[SERIES_PAGES_KEY]).toEqual({ revisionId: REVISION, slug: 'fixture-long', first: 1, loaded: 200 });
     });
 
-    it('holds the old first entry at its offset from the press to the page landing, across the loading line that goes in above it', async () => {
-        // A layout with what sits above the entries: Show earlier's block (75 px), its loading line while
-        // it loads (31 px, LoadingState's hidden label keeps its line box), and the window's own scroll.
+    it('holds the old first entry at its offset from the press to the page landing, with the loading words in the line that is already there', async () => {
+        // A layout with what sits above the entries: Show earlier's block (106 px, its line and its button), which goes
+        // once the start is reached, and the window's own scroll.
         let scrolled = 0;
         vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
             const index = [...document.querySelectorAll('[id^="photo-"]')].indexOf(this);
-            const block = document.querySelector('[data-continuation-earlier]') === null ? 0 : 75;
-            const loadingLine = document.querySelector('[data-continuation-earlier] [role="status"]') === null ? 0 : 31;
-            const top = index === -1 ? 0 : 120 + block + loadingLine + 50 * index - scrolled;
+            const block = document.querySelector('[data-continuation-earlier]') === null ? 0 : 106;
+            const top = index === -1 ? 0 : 120 + block + 50 * index - scrolled;
             return { top, bottom: top + 40, left: 0, right: 100, width: 100, height: 40, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
         });
         window.scrollBy = vi.fn(({ top }: ScrollToOptions) => {
@@ -515,21 +532,24 @@ describe('SeriesSequence on a deep entry (?photo=, B5)', () => {
         }) as unknown as typeof window.scrollBy;
         deep();
         const before = link(101)?.getBoundingClientRect().top;
+        const line = earlierLine();
+        expect(line).toHaveTextContent('Showing photographs 101 to 200 of 250.');
         earlier().focus();
         fireEvent.click(earlier());
-        expect(screen.getByText('Loading photographs 1 to 100')).toBeInTheDocument();
-        expect(link(101)?.getBoundingClientRect().top, 'while the page loads').toBe(before);
+        expect(earlierLine(), 'the same line').toBe(line);
+        expect(line).toHaveTextContent('Loading photographs 1 to 100');
+        expect(window.scrollBy, 'nothing to make up for while the page loads').not.toHaveBeenCalled();
         await flush();
         expect(positions()).toHaveLength(200);
         expect(link(101)?.getBoundingClientRect().top, 'once the page is in').toBe(before);
     });
 
-    it('holds the old first entry when the loading line goes and Try again comes in its place', async () => {
+    it('holds the old first entry when Try again takes a second row', async () => {
         let scrolled = 0;
         vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
             const index = [...document.querySelectorAll('[id^="photo-"]')].indexOf(this);
-            const loadingLine = document.querySelector('[data-continuation-earlier] [role="status"]') === null ? 0 : 31;
-            const top = index === -1 ? 0 : 195 + loadingLine + 50 * index - scrolled;
+            const secondRow = document.querySelector('[data-continuation-earlier="error"]') === null ? 0 : 23;
+            const top = index === -1 ? 0 : 195 + secondRow + 50 * index - scrolled;
             return { top, bottom: top + 40, left: 0, right: 100, width: 100, height: 40, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
         });
         window.scrollBy = vi.fn(({ top }: ScrollToOptions) => {
@@ -564,6 +584,9 @@ describe('SeriesSequence on a deep entry (?photo=, B5)', () => {
         await flush();
         expect(positions()).toHaveLength(100);
         expect(status()).toBe('Couldn’t load photographs 1 to 100.');
+        // The reason is beside the control too: the status is a whole page of photographs below it.
+        expect(earlierLine()).toHaveTextContent('Couldn’t load photographs 1 to 100.');
+        expect(earlierLine()).toHaveAttribute('aria-hidden', 'true');
         const retry = screen.getByRole('button', { name: 'Try again: photographs 1 to 100' });
         expect(document.activeElement).toBe(retry);
         // Show more still says Show more.

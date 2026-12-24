@@ -2,18 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { MouseEvent } from 'react';
 import ThemeMenu from '@/components/ThemeMenu';
 import LinkPending from './LinkPending';
 import { currentSection, navItems } from './nav';
 import { useSiteRoutes } from './siteRoutesContext';
+import { skip } from './skip';
 import styles from './SiteNav.module.css';
-
-/** In place: a jump's own history entry lacks Next's state, and would cost a press of Back. Without scripts it's the jump. */
-function skip(event: MouseEvent) {
-  event.preventDefault();
-  document.getElementById('content')?.focus();
-}
 
 /**
  * The site navigation: a skip link that shows only under keyboard focus, then

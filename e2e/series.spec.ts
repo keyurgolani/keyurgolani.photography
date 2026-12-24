@@ -457,16 +457,16 @@ test('the page passes the #1 checks, with SiteNav outside main, Work current, an
     await expect(page.locator('[data-surface]')).toHaveCount(0);
 });
 
-test('Tab reaches All work right after SiteNav, then the cover, the entries in order, the next series, then the end links, and Enter opens the focused photograph\'s Viewer URL', async ({ page }) => {
+test('Tab reaches All work right after SiteNav, then the cover, Skip the photographs, the entries in order, the next series, then the end links, and Enter opens the focused photograph\'s Viewer URL', async ({ page }) => {
     await openHarbor(page);
     // The skip link, the wordmark, Home, Work, About, and the theme toggle come first.
     for (let press = 0; press < 6; press++) await page.keyboard.press('Tab');
     const hrefs: (string | null)[] = [];
-    for (let press = 0; press <= HARBOR.length + 6; press++) {
+    for (let press = 0; press <= HARBOR.length + 7; press++) {
         await page.keyboard.press('Tab');
         hrefs.push(await page.evaluate(() => document.activeElement?.getAttribute('href') ?? null));
     }
-    expect(hrefs).toEqual(['/work#series-harbor', viewerPath(P[1]), ...HARBOR.map(viewerPath), '/work/single', '#series-title', '/work#series-harbor', '/', '/about']);
+    expect(hrefs).toEqual(['/work#series-harbor', viewerPath(P[1]), '#series-after', ...HARBOR.map(viewerPath), '/work/single', '#series-title', '/work#series-harbor', '/', '/about']);
     await entry(page, P[0]).focus();
     await page.keyboard.press('Enter');
     // e2e/series-return.spec.ts covers the Viewer this opens and the return from it.

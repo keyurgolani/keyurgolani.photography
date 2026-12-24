@@ -61,7 +61,7 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
                     <div className={`${styles.fact} ${styles.places}`}>
                         <dt>{facts.locations.values.length === 1 ? 'Location' : 'Locations'}</dt>
                         <dd data-source={facts.locations.source}>
-                            <ul>
+                            <ul role="list">
                                 {facts.locations.values.map((place) => (
                                     <li key={place}>{place}</li>
                                 ))}

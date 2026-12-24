@@ -342,6 +342,15 @@ describe('WorkCoverImage', () => {
         expect(fallback?.querySelector('[aria-hidden="true"]')).toHaveTextContent('Cover unavailable');
     });
 
+    it('asks for a failed cover again when the connection returns', () => {
+        const { container } = render(<WorkCoverImage cover={cover(4)} />);
+        fireEvent.error(container.querySelector('img') as HTMLImageElement);
+        expect(container.querySelector('[data-cover="unavailable"]')).not.toBeNull();
+        fireEvent(window, new Event('online'));
+        expect(container.querySelector('[data-cover="unavailable"]')).toBeNull();
+        expect(container.querySelector('img')).not.toBeNull();
+    });
+
     it('retries a failed AVIF cover with WebP before it shows the fallback (#6)', () => {
         const ref = REF(4);
         imageState({ complete: false, naturalWidth: 0, currentSrc: `http://localhost${mediaUrl(ref, 'w800', 'avif')}` });

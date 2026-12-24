@@ -473,6 +473,27 @@ describe('StoryViewer', () => {
         }
     });
 
+    it('asks again when the connection returns, moving focus only from Retry, which goes', () => {
+        const { container } = renderViewer();
+        const fail = () => fireEvent.error(screen.getByRole('img'));
+        const zoom = screen.getByRole('button', { name: 'Zoom' });
+        fail();
+        zoom.focus();
+        fireEvent(window, new Event('online'));
+        expect(container.querySelector('[data-photo="unavailable"]')).toBeNull();
+        expect(document.activeElement).toBe(zoom);
+        fail();
+        screen.getByRole('button', { name: RETRY_LABEL }).focus();
+        fireEvent(window, new Event('online'));
+        expect(document.activeElement).toBe(container.querySelector('figure[data-viewer-current]'));
+        // It failed again: Retry takes focus back, and a later return leaves focus where the visitor has moved it.
+        fail();
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: RETRY_LABEL }));
+        zoom.focus();
+        fireEvent(window, new Event('online'));
+        expect(document.activeElement).toBe(zoom);
+    });
+
     it('retries a failed AVIF file with WebP before it shows the failure (#6)', () => {
         const current = vi.spyOn(HTMLImageElement.prototype, 'currentSrc', 'get').mockReturnValue(`http://localhost${mediaUrl(REF, 'w1920', 'avif')}`);
         try {

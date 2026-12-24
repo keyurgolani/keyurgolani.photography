@@ -222,7 +222,7 @@
    opacity, which scroll-grow drives, and only their photographs do, so no words lose contrast. The arrow is drawn, not
    said. At rest nothing here changes the page. */
 .frame {
-  transition: filter var(--motion-base) var(--ease-standard);
+  transition: filter var(--motion-base) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 
 .cover {
@@ -295,8 +295,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .entry:active .frame[data-cover='cover'] .cover {
-    transform: scale(0.995);
+  .entry:active .frame {
+    transform: scale(0.98);
   }
 }
 

@@ -3,6 +3,7 @@
 import { useState, ViewTransition, type CSSProperties } from 'react';
 import { COVER_TRAVEL } from '@/components/coverTravel';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
+import { useWhenBackOnline } from '@/components/site/onlineStatus';
 import { useCoverStandIn } from '@/components/useCoverStandIn';
 // Types only: the projection modules pull node:crypto in through lib/media/url.ts, which must stay out of the client bundle.
 import type { WorkCover } from '@/lib/catalog/projections/work';
@@ -29,9 +30,11 @@ export interface WorkCoverImageProps {
  * cover, or the image fails, the box holds a plain text fallback instead of a
  * broken image. ResponsivePhoto reports the failure, once a failed AVIF
  * file's WebP retry fails too, and catches one that failed before hydration.
+ * When the connection returns, a new image asks again.
  */
 export default function WorkCoverImage({ cover, loading = 'lazy', span = 'wide', travelName }: WorkCoverImageProps) {
     const [failed, setFailed] = useState(false);
+    useWhenBackOnline(failed, () => setFailed(false));
     const image = useCoverStandIn(travelName);
 
     if (cover === null || failed) {

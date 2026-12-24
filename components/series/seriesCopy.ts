@@ -67,6 +67,7 @@ export const SEQUENCE_HEADING = 'Sequence';
  * through the one polite status line under the sequence, with the range it
  * added and whether it reached an end.
  */
+export const SKIP_PHOTOGRAPHS = 'Skip the photographs';
 export const SHOW_MORE = 'Show more photographs';
 export const SHOW_EARLIER = 'Show earlier photographs';
 export const SERIES_UPDATED = 'This series was updated.';
@@ -81,7 +82,7 @@ export const showingLabel = (from: number, to: number, total: number) => `Showin
 export const addedLabel = (from: number, to: number, total: number) => `Added ${span(from, to)} of ${count.format(total)}.`;
 export const START_OF_SERIES = 'Start of series.';
 export const END_OF_SERIES = 'End of series.';
-/** LoadingState's label while a page is on its way. */
+/** The line's words while a page is on its way. */
 export const loadingLabel = (from: number, to: number) => `Loading ${span(from, to)}`;
 export const failedLabel = (from: number, to: number) => `Couldn’t load ${span(from, to)}.`;
 export const tryAgainLabel = (from: number, to: number) => `Try again: ${span(from, to)}`;

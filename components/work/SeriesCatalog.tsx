@@ -41,7 +41,8 @@ export default function SeriesCatalog({ work }: SeriesCatalogProps) {
                     No series are published right now.
                 </p>
             ) : (
-                <ul className={styles.list} data-catalog-revision={work.catalogRevision}>
+                // Safari stops saying a list is one once its markers are hidden, unless it has the role.
+                <ul role="list" className={styles.list} data-catalog-revision={work.catalogRevision}>
                     {work.series.map((series, index) => {
                         // By place, unique on the page. Only the entry's own id names its series, by the slug its link shows.
                         const statementId = `work-entry-${index + 1}-statement`;

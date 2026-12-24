@@ -174,7 +174,7 @@
   border-radius: var(--gah-photo-radius, var(--gah-radius));
   background: var(--gah-surface);
   box-shadow: var(--series-cover-surround);
-  transition: box-shadow var(--motion-fast) var(--ease-standard);
+  transition: box-shadow var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 
 /* The cover's link to its Viewer takes the same width cap, from the page's
@@ -275,15 +275,17 @@
 
 /* It stays at the top of the screen while its chapter is on it, and the next chapter pushes it out. Its ground is solid
    and as wide as the prints' surrounds, so nothing shows beside or through it. Its padding comes out of its margins, so
-   the page is spaced as if it didn't stick, and html's scroll-padding-top keeps a focused entry clear of it. The margin
-   under it is more than the focus ring's reach, so it never covers the first row's ring either. */
+   the page is spaced as if it didn't stick, and html's scroll-padding-top keeps a focused entry clear of it. Its foot
+   fades, so photographs and words slip under it instead of being cut; at rest there's only the ground behind it. The
+   margin under it is the focus ring's reach, so it never covers the first row's ring either. */
 .chapterTitle {
   position: sticky;
   z-index: 1;
   top: 0;
-  margin: -0.75rem calc(-1 * var(--gah-room-sm, 0px)) 1rem;
-  padding: 0.75rem var(--gah-room-sm, 0px) 0.25rem;
+  margin: -0.75rem calc(-1 * var(--gah-room-sm, 0px)) 0.75rem;
+  padding: 0.75rem var(--gah-room-sm, 0px) 0.5rem;
   background: var(--gah-ground);
+  mask: linear-gradient(#000 calc(100% - 0.5rem), transparent);
   font-size: clamp(1.25rem, 1rem + 0.8vw, 1.75rem);
 }
 
@@ -360,7 +362,7 @@
   border-radius: var(--gah-photo-radius, var(--gah-radius));
   background: var(--gah-surface);
   box-shadow: var(--thumb-surround);
-  transition: box-shadow var(--motion-fast) var(--ease-standard);
+  transition: box-shadow var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 
 /* A series of upright photographs alone gets upright frames (allUpright(), SeriesSequence.tsx), so each fills its own
@@ -490,6 +492,13 @@
   }
 }
 
+/* A press, the same one Work's covers give, which is a phone's only answer. */
+@media (prefers-reduced-motion: no-preference) {
+  .page a:active [data-photo] {
+    transform: scale(0.98);
+  }
+}
+
 /* A missing thumbnail or cover wears no surround, so its mark is today's 1 px ring in every theme. */
 .entry:focus-visible .thumbFrame.fallback,
 .coverLink:focus-visible .coverFrame.fallback {
@@ -518,10 +527,6 @@
   align-items: center;
   gap: 0.75rem 1.5rem;
   margin-top: clamp(2rem, 5vw, 3rem);
-}
-
-.moreLoading {
-  flex-basis: 100%;
 }
 
 /* B5's Show earlier, after a deep entry (?photo=): above the first loaded entry, under the Sequence heading. */
@@ -566,6 +571,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .moreButton:not([aria-disabled='true']):hover {
+    border-color: var(--gah-ink);
     background: var(--gah-surface);
   }
 }
@@ -576,6 +582,17 @@
     outline: var(--gah-mark-outline, none);
     outline-offset: var(--series-cover-room);
   }
+}
+
+/* Skip the photographs, over the Sequence heading, and there only while it has the keyboard's focus. */
+.skip {
+  position: absolute;
+  z-index: 2;
+  background: var(--gah-raised);
+}
+
+.skip:not(:focus-visible) {
+  clip-path: inset(50%);
 }
 
 /* The sequence ends here, spaced as Work's end is: the next series in the owner's order, by its cover and its title, then the
