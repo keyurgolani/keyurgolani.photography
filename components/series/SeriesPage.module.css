@@ -448,17 +448,18 @@
   text-wrap: pretty;
 }
 
-/* Hover parity: focus marks the entry the same way a pointer does, on its frame and under its title. No scaling
+/* Hover parity: focus marks an entry, and the next series, the same way a pointer does, on its frame and under its title.
+   No scaling
    either way. In Dark and Black, a 1 px ring on the photograph's own edge; where a theme has a surround, the surround
    stays and a 1 px outline rings it from outside its room, never through its mat (R2-P3-2). */
-.entry:focus-visible .thumbFrame {
+:is(.entry, .nextLink):focus-visible .thumbFrame {
   box-shadow: var(--thumb-mark);
   outline: var(--gah-mark-outline, none);
   outline-offset: var(--gah-room-sm, 0px);
 }
 
 /* Dark and Black mark the print, since the slot doesn't show. */
-.entry:focus-visible [data-photo='contain'] .image {
+:is(.entry, .nextLink):focus-visible [data-photo='contain'] .image {
   box-shadow: var(--gah-print-edge, 0 0 0 1px var(--gah-rule-strong));
 }
 
@@ -473,7 +474,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .entry:hover .thumbFrame {
+  :is(.entry, .nextLink):hover .thumbFrame {
     box-shadow: var(--thumb-mark);
     outline: var(--gah-mark-outline, none);
     outline-offset: var(--gah-room-sm, 0px);
@@ -481,7 +482,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .entry:hover [data-photo='contain'] .image {
+  :is(.entry, .nextLink):hover [data-photo='contain'] .image {
     box-shadow: var(--gah-print-edge, 0 0 0 1px var(--gah-rule-strong));
   }
 }
@@ -500,14 +501,14 @@
 }
 
 /* A missing thumbnail or cover wears no surround, so its mark is today's 1 px ring in every theme. */
-.entry:focus-visible .thumbFrame.fallback,
+:is(.entry, .nextLink):focus-visible .thumbFrame.fallback,
 .coverLink:focus-visible .coverFrame.fallback {
   box-shadow: 0 0 0 1px var(--gah-rule-strong);
   outline: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .entry:hover .thumbFrame.fallback {
+  :is(.entry, .nextLink):hover .thumbFrame.fallback {
     box-shadow: 0 0 0 1px var(--gah-rule-strong);
     outline: none;
   }
