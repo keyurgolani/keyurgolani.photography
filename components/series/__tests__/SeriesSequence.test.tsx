@@ -571,6 +571,9 @@ describe('SeriesSequence on a deep entry (?photo=, B5)', () => {
         await flush();
         expect(positions()).toHaveLength(100);
         expect(status()).toBe('Couldn’t load photographs 1 to 100.');
+        // The reason is beside the control too: the status is a whole page of photographs below it.
+        expect(earlierLine()).toHaveTextContent('Couldn’t load photographs 1 to 100.');
+        expect(earlierLine()).toHaveAttribute('aria-hidden', 'true');
         const retry = screen.getByRole('button', { name: 'Try again: photographs 1 to 100' });
         expect(document.activeElement).toBe(retry);
         // Show more still says Show more.

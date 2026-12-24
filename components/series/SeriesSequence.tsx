@@ -167,8 +167,9 @@ function EntryList({ entries, total, slotRatio }: { entries: SeriesEntry[]; tota
  *   a 400 or 404 only a new revision explains), which stops loading and
  *   links to the current series. One request at a time, from either control.
  *   Show earlier, a page's length above that line, has one of its own for
- *   the eye, hidden from assistive technology, since the status says it. Each
- *   line is there from the start, so a press moves nothing.
+ *   the eye, hidden from assistive technology, since the status says it: what's
+ *   shown, loading, and why it failed. Each line is there from the
+ *   start, so a press moves nothing.
  * - Cancellation: every request aborts on unmount, which covers leaving the
  *   series and the key change when its revision, slug, or server page
  *   changes. A load in flight while #9's modal Viewer is open keeps going,
@@ -409,7 +410,7 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
             {hasEarlier && (
                 <div className={styles.earlier} data-continuation-earlier={earlierState}>
                     <p aria-hidden="true" className={styles.moreStatus}>
-                        {(loading === 'earlier' && loadingText) || showingLabel(firstOf(entries), lastOf(entries), total)}
+                        {loading === 'earlier' ? loadingText : failed === 'earlier' ? message : showingLabel(firstOf(entries), lastOf(entries), total)}
                     </p>
                     {scripted ? (
                         <button
