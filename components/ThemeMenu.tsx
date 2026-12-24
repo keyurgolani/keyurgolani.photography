@@ -74,6 +74,31 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
     }
   }, [ready, pending]);
 
+  // A finger's tap beside the open menu closes it and does nothing else: covers fill a phone, so it would land on one
+  // and leave the page. The browser closes the menu before the click, so the press remembers whether it was open. A
+  // mouse aims, so its click goes through.
+  useEffect(() => {
+    const over = new AbortController();
+    const options = { capture: true, signal: over.signal };
+    let dismissing = false;
+    const onDown = ({ pointerType, target }: PointerEvent) => {
+      const menu = popover.current;
+      const outside = !menu?.contains(target as Node) && !button.current?.contains(target as Node);
+      dismissing = pointerType === 'touch' && outside && !!menu?.matches(':popover-open');
+    };
+    const onClick = (event: MouseEvent) => {
+      if (!dismissing) return;
+      dismissing = false;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    window.addEventListener('pointerdown', onDown, options);
+    // The press became a scroll, so no click follows it.
+    window.addEventListener('pointercancel', () => (dismissing = false), options);
+    window.addEventListener('click', onClick, options);
+    return () => over.abort();
+  }, []);
+
   // The menu belongs to its button, so it goes when the page scrolls the button out of view, instead of floating over
   // the photographs. Watching the button, not the scroll, leaves the menu open for a scroll inside it, or for the pixel
   // or two a new theme shifts the page. Closing hands focus back to the button without scrolling to it.

@@ -69,6 +69,48 @@ describe('ThemeMenu', () => {
     expect(button()).toHaveAttribute('popovertarget');
   });
 
+  it("spends a finger's tap beside the open menu on closing it, and lets a mouse's click through", () => {
+    const followed = vi.fn((event: React.MouseEvent) => event.preventDefault());
+    render(
+      <>
+        <ThemeMenu />
+        <a href="/work" onClick={followed}>
+          Cover
+        </a>
+      </>,
+    );
+    const cover = screen.getByRole('link', { name: 'Cover' });
+    const menu = document.querySelector<HTMLElement>('[popover]')!;
+    let open = true;
+    // jsdom has no :popover-open.
+    vi.spyOn(menu, 'matches').mockImplementation((selector) => selector === ':popover-open' && open);
+    const press = (pointerType: string, target: HTMLElement = cover) => fireEvent(target, Object.assign(new Event('pointerdown', { bubbles: true }), { pointerType }));
+
+    press('touch');
+    // The browser's own light dismiss comes before the click.
+    open = false;
+    fireEvent.click(cover);
+    expect(followed).not.toHaveBeenCalled();
+    // The next tap, with the menu closed, follows the link.
+    press('touch');
+    fireEvent.click(cover);
+    expect(followed).toHaveBeenCalledTimes(1);
+
+    open = true;
+    press('mouse');
+    fireEvent.click(cover);
+    expect(followed).toHaveBeenCalledTimes(2);
+    // A press that turned into a scroll leaves the next click alone.
+    press('touch');
+    fireEvent(cover, new Event('pointercancel', { bubbles: true }));
+    fireEvent.click(cover);
+    expect(followed).toHaveBeenCalledTimes(3);
+    // A tap inside the menu is the menu's.
+    press('touch', menu);
+    fireEvent.click(radio(/^Light/));
+    expect(setChoice).toHaveBeenLastCalledWith('light', { animate: false });
+  });
+
   it('loads the styles when the pointer or focus reaches the button, and opens natively once they are in', async () => {
     render(<ThemeMenu />);
     fireEvent.focus(button());
@@ -141,8 +183,9 @@ describe('ThemeMenu', () => {
   });
 
   it('leaves no listener behind once a press is over (D6)', async () => {
-    const add = vi.spyOn(window, 'addEventListener');
     render(<ThemeMenu />);
+    // From here on, so the menu's own standing listeners aren't counted.
+    const add = vi.spyOn(window, 'addEventListener');
     const group = screen.getByRole('group', { name: 'Theme', hidden: true });
     fireEvent.pointerDown(group);
     const signals = add.mock.calls.filter(([type]) => type === 'pointerup' || type === 'pointercancel').map(([, , options]) => (options as AddEventListenerOptions).signal);
