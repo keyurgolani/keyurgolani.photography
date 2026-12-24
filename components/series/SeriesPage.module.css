@@ -529,10 +529,6 @@
   margin-top: clamp(2rem, 5vw, 3rem);
 }
 
-.moreLoading {
-  flex-basis: 100%;
-}
-
 /* B5's Show earlier, after a deep entry (?photo=): above the first loaded entry, under the Sequence heading. */
 .earlier {
   display: flex;
