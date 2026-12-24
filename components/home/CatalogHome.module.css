@@ -42,10 +42,19 @@
    from components/badgePlace.ts (V110_LANE), set only where Home has the
    badge. Below 85rem the title would need a third line, so the badge moves
    right of the story instead (badgePlace()), as it does for a title that still
-   reaches the lane. */
+   reaches the lane. One that fits a line at its own width keeps it
+   (useOneLineTitle.ts), and only the statement yields. */
 @media (min-width: 85rem) {
   .copy[data-badge-lane] {
-    max-width: calc(50vw - var(--badge-lane) - var(--panel-fade) - var(--home-print-inline, var(--site-gutter)));
+    --copy-lane: calc(50vw - var(--badge-lane) - var(--panel-fade) - var(--home-print-inline, var(--site-gutter)));
+  }
+
+  .copy[data-badge-lane]:not([data-one-line]) {
+    max-width: var(--copy-lane);
+  }
+
+  .copy[data-one-line] .statement {
+    max-width: min(39ch, var(--copy-lane, 39ch));
   }
 }
 

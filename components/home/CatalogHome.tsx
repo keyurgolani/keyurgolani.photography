@@ -26,6 +26,7 @@ import { useHomeChrome } from './useHomeChrome';
 import { useHomePlayback, type HomePlayback } from './useHomePlayback';
 import { useHomeRecords } from './useHomeRecords';
 import { useHomeSwipe } from './useHomeSwipe';
+import { useOneLineTitle } from './useOneLineTitle';
 import { usePlaybackHolds } from './usePlaybackHolds';
 import styles from './CatalogHome.module.css';
 
@@ -358,6 +359,8 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
   const previousRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const enterRef = useRef<HTMLAnchorElement>(null);
+  const copyRef = useRef<HTMLDivElement>(null);
+  useOneLineTitle(copyRef, series.title);
   const skipRef = useRef<HTMLButtonElement>(null);
   /** Retry or Skip had focus as they left: a move landed under them. */
   const focusLeft = useRef(false);
@@ -566,6 +569,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
         story={
           <div className={styles.story}>
             <div
+              ref={copyRef}
               className={styles.copy}
               data-badge-lane={portrait ? '' : undefined}
               style={portrait ? ({ '--badge-lane': `${V110_LANE}px` } as React.CSSProperties) : undefined}
