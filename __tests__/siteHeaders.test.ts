@@ -30,6 +30,18 @@ describe('the visitor site headers', () => {
         expect(entries[0].source).toBe('/:path*');
     });
 
+    it.each(['/favicon.ico', '/icon.svg?icon.131jnec4za7tw.svg', '/apple-icon.png'])('lets a browser keep %s for a day', async (pathname) => {
+        const response = await unstable_getResponseFromNextConfig({ url: `${ORIGIN}${pathname}`, nextConfig });
+        expect(response.headers.get('cache-control')).toBe('public, max-age=86400');
+    });
+
+    it('sets no caching on the pages, whose own is the proxy\'s', async () => {
+        for (const pathname of ['/', '/work', '/icons.svg', '/work/icon.svg']) {
+            const response = await unstable_getResponseFromNextConfig({ url: `${ORIGIN}${pathname}`, nextConfig });
+            expect(response.headers.has('cache-control'), pathname).toBe(false);
+        }
+    });
+
     it("doesn't name the framework in X-Powered-By", () => {
         expect(nextConfig.poweredByHeader).toBe(false);
     });
