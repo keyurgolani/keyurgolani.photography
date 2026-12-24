@@ -37,7 +37,7 @@ export default function ExternalLinks({ destinations }: { destinations: External
                 </span>
               ) : null}
               <span className={styles.label}>{label}</span>
-              <ArrowUpRight {...WORD_ICON} strokeWidth={1.75} className={styles.arrow} aria-hidden="true" focusable="false" />
+              <ArrowUpRight {...WORD_ICON} className={styles.arrow} aria-hidden="true" focusable="false" />
             </a>
           </li>
         ))}
