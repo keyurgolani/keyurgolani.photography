@@ -177,6 +177,25 @@
   }
 }
 
+/* A phone held sideways: the height limit makes the cover narrow, so its words stand beside it, as a series page's do.
+   From 768 px the entries pair up instead. */
+@media (min-width: 35rem) and (max-width: 767.98px) and (max-height: 30rem) {
+  .entry {
+    display: flex;
+    align-items: flex-start;
+    gap: calc(1.25rem + var(--work-room));
+  }
+
+  .frame {
+    flex: none;
+    max-width: 58%;
+  }
+
+  .copy {
+    padding-top: 0;
+  }
+}
+
 /* Authored: the title and the short statement. */
 .seriesTitle {
   margin: 0;
