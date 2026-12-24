@@ -21,7 +21,7 @@
   gap: 0.25rem;
 }
 
-/* The buttons draw no fill or border of their own. The focus token draws the ring. */
+/* The buttons draw no fill or border of their own. The focus token draws the ring, below. */
 .button {
   display: inline-flex;
   align-items: center;
@@ -36,6 +36,12 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+/* Inside the button, as the theme menu's: outside, it ran into the count beside it. globals.css's band is !important. */
+.row .button:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  box-shadow: inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark) !important;
 }
 
 .playback {

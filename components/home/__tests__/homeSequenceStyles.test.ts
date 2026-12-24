@@ -100,6 +100,21 @@ describe("Home's change of photograph", () => {
   });
 });
 
+describe("Home's controls", () => {
+  const controls = postcss.parse(read('HomeSequenceControls.module.css'));
+  const found: Record<string, Record<string, string>> = {};
+  controls.walkRules((rule: Rule) => {
+    const at = rule.parent?.type === 'atrule' ? `${(rule.parent as AtRule).params} ` : '';
+    rule.walkDecls((decl) => void ((found[`${at}${rule.selector}`] ??= {})[decl.prop] = decl.important ? `${decl.value} !important` : decl.value));
+  });
+
+  it('draw the ring inside the button, both its colours, clear of the count beside it', () => {
+    const ring = found['.row .button:focus-visible'];
+    expect(ring['outline-offset']).toBe('calc(-1 * var(--focus-ring-width))');
+    expect(ring['box-shadow']).toBe('inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark) !important');
+  });
+});
+
 describe("Home's slow zoom", () => {
   it('is still moving when the photograph changes, even after a rest on the controls gave it its whole time again', () => {
     const [, seconds, easing] = /^home-slow-zoom (\d+)s (\S+) forwards$/.exec(declarations('.zoom').animation)!;
