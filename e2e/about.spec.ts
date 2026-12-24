@@ -406,6 +406,17 @@ test.describe('the statement and portrait', () => {
 test.describe('the statement and portrait at set sizes', () => {
     test.skip(({ isMobile }) => isMobile, 'Each test sets its own size. The checks above run on both projects.');
 
+    // The site's own gutter, up to the 90rem the layout stops at.
+    for (const [width, height] of [[390, 844], [768, 1024], [1280, 800], [1440, 900]] as const) {
+        test(`start on the menu's own left edge at ${width} by ${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await openAbout(page);
+            const edge = await primary(page).evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+            const start = await portrait(page).locator(':scope > div').first().evaluate((el) => el.getBoundingClientRect().left);
+            expect(Math.abs(start - edge), `the photo at ${start}, the menu at ${edge}`).toBeLessThanOrEqual(SLACK);
+        });
+    }
+
     // #12's matrix. At every size the heading starts inside the first viewport, under the portrait.
     for (const [width, height] of [[320, 568], [390, 844], [768, 1024]] as const) {
         test(`stack portrait, statement, then links at ${width} by ${height}`, async ({ page }) => {
