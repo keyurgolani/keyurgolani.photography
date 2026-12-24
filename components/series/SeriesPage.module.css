@@ -584,6 +584,17 @@
   transition: var(--control-fade);
 }
 
+/* Pressed, it gives, as every button does. */
+@media (prefers-reduced-motion: no-preference) {
+  .moreButton {
+    transition: var(--control-fade), scale var(--motion-base) var(--ease-spring);
+  }
+
+  .moreButton:not([aria-disabled='true']):active {
+    scale: var(--press-scale);
+  }
+}
+
 .moreButton[aria-disabled='true'] {
   color: var(--gah-ink-muted);
   cursor: progress;
@@ -717,8 +728,8 @@
   text-underline-offset: 0.4em;
 }
 
-/* Pressed, and its page on the way: the menu's 2 px line. */
-.allWork:has([data-pending]) {
+/* Pressed, and while its page is on the way: the menu's 2 px line. */
+.allWork:is(:active, :has([data-pending])) {
   text-decoration-thickness: 2px;
 }
 

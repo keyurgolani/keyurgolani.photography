@@ -240,7 +240,7 @@ html[data-theme='bright'] {
   border-radius: 50%;
   background: linear-gradient(135deg, var(--gah-ground) 0 50%, var(--gah-ink) 50% 100%);
   box-shadow: 0 0 0 1px var(--gah-rule-strong);
-  transition: box-shadow var(--motion-fast) var(--ease-standard);
+  transition: box-shadow var(--motion-fast) var(--ease-standard), scale var(--motion-base) var(--ease-spring);
 }
 
 /* Pointed at, or with its menu open: a full-ink ring in a halo of the nav pill's tint, as the links beside it answer. */
@@ -251,6 +251,13 @@ html[data-theme='bright'] {
 @media (hover: hover) and (pointer: fine) {
   .theme-menu-button:hover .theme-menu-swatch {
     box-shadow: 0 0 0 1px var(--gah-ink), 0 0 0 7px color-mix(in srgb, var(--gah-ink) 9%, transparent);
+  }
+}
+
+/* Pressed, the circle gives, as every button does. */
+@media (prefers-reduced-motion: no-preference) {
+  .theme-menu-button:active .theme-menu-swatch {
+    scale: var(--press-scale);
   }
 }
 

@@ -479,8 +479,8 @@
   text-underline-offset: 0.4em;
 }
 
-/* Pressed, and its page on the way: the menu's 2 px line. */
-.footLink:has([data-pending]) {
+/* Pressed, and while its page is on the way: the menu's 2 px line. */
+.footLink:is(:active, :has([data-pending])) {
   text-decoration-thickness: 2px;
 }
 

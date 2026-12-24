@@ -275,6 +275,17 @@
   transition: var(--control-fade);
 }
 
+/* Pressed, it gives, as every button does. */
+@media (prefers-reduced-motion: no-preference) {
+  .control {
+    transition: var(--control-fade), scale var(--motion-base) var(--ease-spring);
+  }
+
+  .control:not([aria-disabled='true']):active {
+    scale: var(--press-scale);
+  }
+}
+
 /* Two quick taps on a button are two presses, never the browser's own zoom, as on the photograph. */
 .control,
 .step {

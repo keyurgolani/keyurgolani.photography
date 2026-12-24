@@ -346,6 +346,11 @@
   transition: text-underline-offset var(--motion-fast) var(--ease-standard);
 }
 
+/* Pressed: the menu's 2 px line, as Work's foot has. */
+.footLink:active {
+  text-decoration-thickness: 2px;
+}
+
 .footLink:focus-visible {
   text-underline-offset: 0.4em;
 }
