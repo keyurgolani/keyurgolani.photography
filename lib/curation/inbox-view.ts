@@ -911,11 +911,25 @@ export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<
     if (item.group === 'unplaced') return { text: 'Approved, no longer placed', tone: 'change' };
     // Only #17's archive approves a missing item.
     if (item.type === 'missing' && item.status === 'approved') return { text: 'Archived', tone: null };
-    // "Draft only" is a new photograph's word. An open missing item's photograph is wherever it was, and the watcher kept all of it.
-    if (item.type === 'missing' && item.status === 'open') {
-        if (item.references === undefined || item.references === null) return { text: null, tone: null };
-        if (item.references.some((ref) => ref.kind === 'revision')) return { text: 'Still live', tone: null };
-        return { text: item.references.length > 0 ? 'Draft only' : 'Not shown anywhere', tone: null };
+    if (item.status === 'open') {
+        const live = item.references?.some((ref) => ref.kind === 'revision') ?? false;
+        switch (item.type) {
+            // What visitors see is nothing one of these can be asked: no photograph is named yet, or it's the library.
+            case 'ambiguous':
+            case 'library-unavailable':
+                return { text: null, tone: null };
+            case 'processing-failure':
+                return { text: STATUS_LABELS.failed, tone: null };
+            // The photograph is wherever it was before its file went, came back or changed.
+            case 'missing':
+            case 'reappeared':
+            case 'replacement':
+                if (item.references === undefined || item.references === null) return { text: null, tone: null };
+                return { text: live ? 'Still live' : item.references.length > 0 ? STATUS_LABELS.open : 'Not shown anywhere', tone: null };
+            default:
+                if (item.references === null) return { text: null, tone: null };
+                if (live) return { text: 'Already live', tone: null };
+        }
     }
     if (item.status === 'approved') return { text: item.type === 'replacement' ? CONFIRMED_LABEL : STATUS_LABELS.approved, tone: 'approved' };
     return { text: STATUS_LABELS[item.status], tone: null };

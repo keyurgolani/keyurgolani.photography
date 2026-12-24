@@ -236,6 +236,21 @@ describe('the status and the system response', () => {
         expect(statusLabel(item({ type: 'missing', status: 'deferred', references: [{ kind: 'revision', id: REV }] }))).toEqual({ text: 'Left for later', tone: null });
     });
 
+    it('says the same of a photograph whose file came back or changed, and nothing where no one photograph is meant', () => {
+        const live = [{ kind: 'revision' as const, id: REV }];
+        for (const type of ['reappeared', 'replacement'] as const) {
+            expect(statusLabel(item({ type, references: live }))).toEqual({ text: 'Still live', tone: null });
+            expect(statusLabel(item({ type, references: [{ kind: 'series', id: 'ser_draft' }] }))).toEqual({ text: 'Draft only', tone: null });
+            expect(statusLabel(item({ type, references: [] }))).toEqual({ text: 'Not shown anywhere', tone: null });
+            expect(statusLabel(item({ type, references: null }))).toEqual({ text: null, tone: null });
+        }
+        for (const type of ['ambiguous', 'library-unavailable'] as const) expect(statusLabel(item({ type, references: [] }))).toEqual({ text: null, tone: null });
+        expect(statusLabel(item({ type: 'processing-failure', references: live }))).toEqual({ text: 'Not processed', tone: null });
+        // A new photograph's item can stay open after its photograph went live another way.
+        expect(statusLabel(item({ references: live }))).toEqual({ text: 'Already live', tone: null });
+        expect(statusLabel(item({ references: null }))).toEqual({ text: null, tone: null });
+    });
+
     it('says what a pending bind does before any click, ending as the approve refusal does', () => {
         expect(bindWaitingText({ kind: 'merge', into: 'harbor/landscape.jpg' })).toBe(`A bind waiting for the watcher's next pass makes this file the new version of the photograph that was at harbor/landscape.jpg. ${BIND_WAITING_NEXT}`);
         expect(bindWaitingText({ kind: 'merge', into: 'harbor/landscape.jpg' }, 'harbor/landscape.jpg')).toBe(`A bind waiting for the watcher's next pass makes this file the new version of the photograph that was at this path. ${BIND_WAITING_NEXT}`);
@@ -297,7 +312,6 @@ describe('a replacement, by what its draft holds (#17)', () => {
 
     it('calls a confirmed replacement confirmed, never an approved suggestion', () => {
         expect(statusLabel(confirmed(draft()))).toEqual({ text: 'New version confirmed', tone: 'approved' });
-        expect(statusLabel(item({ type: 'replacement' }))).toEqual({ text: 'Draft only', tone: null });
     });
 
     it('says the confirmed version is in the draft, not live, while the live revision serves the earlier one', () => {
