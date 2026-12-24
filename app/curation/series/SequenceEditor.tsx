@@ -1,21 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Plus, Undo2, X } from 'lucide-react';
 import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderSeries } from './actions';
 import Thumbnail from './Thumbnail';
 import { errorFor, offWhile, useOrder } from './useOrder';
+import { useLatest } from './useTurn';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
 import { IDLE_ORDER, NOTHING_PUBLIC, placeLabel, type SeriesOrderView } from '@/lib/curation/series-view';
 
 /** The control a row's last press was, so focus can go back to it on the photograph's new row. */
 type Pressed = { photoId: string; control: 'up' | 'down' | 'out' };
-
-/** The photograph Remove took out last: where it was, and the fields that make it again what it was to the series. */
-type Taken = { photoId: string; index: number; was: Record<string, string> };
 
 /**
  * A series' sequence (#150's 2b): its photographs in order, each with Move
@@ -25,10 +23,11 @@ type Taken = { photoId: string; index: number; was: Record<string, string> };
  * photograph's new row, so pressing it again moves it on, and the answer is
  * read out from the region; any other answer takes focus itself, or the
  * field it's about does. Remove's answer stands where the photograph was,
- * with Put it back. Each change goes to the draft only.
+ * with Put it back, which stays until it's used or another one is taken
+ * out: a press that's refused or lost doesn't take it away. Each change goes to the draft only.
  */
 export default function SequenceEditor({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, send, submit, answerRef } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, send, submit, answerRef, undos, lost, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
     // Add and Move to a position submit by hand, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const listRef = useRef<HTMLOListElement>(null);
@@ -37,8 +36,8 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const addPositionRef = useRef<HTMLSelectElement>(null);
     const moveRef = useRef<HTMLSelectElement>(null);
     const pressed = useRef<Pressed | null>(null);
-    const [taken, setTaken] = useState<Taken | null>(null);
     const takenRef = useRef<HTMLDivElement>(null);
+    const latest = useLatest(order);
     const { photos } = order;
     const count = photos.length;
     const chapterAt = new Map(order.chapters.map((chapter) => [chapter.startPhotoId, chapter.title]));
@@ -47,31 +46,33 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
         // A press while an action is out sends nothing, so it mustn't take over where the answer puts focus either.
         if (pending || (control === 'up' ? index === 0 : index === count - 1)) return;
         pressed.current = { photoId, control };
-        send('move', { photoId, position: String(control === 'up' ? index : index + 2) });
+        send('move', { fields: { photoId, position: String(control === 'up' ? index : index + 2) } });
     };
-    const remove = (photoId: string, index: number) => {
+    const remove = (photoId: string) => {
         if (pending) return;
         pressed.current = null;
-        const chapter = order.chapters.find((entry) => entry.startPhotoId === photoId);
-        const focal = order.cover?.photoId === photoId ? order.cover.focalPoint : null;
-        setTaken({
-            photoId,
-            index,
-            was: {
-                ...(order.cover?.photoId === photoId ? { wasCover: focal ? `${focal.x},${focal.y}` : 'none' } : {}),
-                ...(order.openingPhotoId === photoId ? { wasOpening: 'yes' } : {}),
+        // Worked out as it goes: a press that waited for a new cover goes with that cover.
+        send('remove', () => {
+            const { photos: now, cover, openingPhotoId, chapters } = latest.current;
+            const index = now.findIndex((photo) => photo.id === photoId);
+            if (index === -1) return null;
+            const chapter = chapters.find((entry) => entry.startPhotoId === photoId);
+            const focal = cover?.photoId === photoId ? cover.focalPoint : null;
+            const was = {
+                ...(cover?.photoId === photoId ? { wasCover: focal ? `${focal.x},${focal.y}` : 'none' } : {}),
+                ...(openingPhotoId === photoId ? { wasOpening: 'yes' } : {}),
                 ...(chapter ? { wasChapter: chapter.id } : {}),
-            },
+            };
+            return {
+                fields: { photoId },
+                undo: { kind: 'remove', op: 'insert', id: photoId, text: `${now[index].name} is out of the series.`, index, fields: () => ({ photoId, position: String(Math.min(index, latest.current.photos.length) + 1), back: 'yes', ...was }) },
+            };
         });
-        send('remove', { photoId });
     };
-    const putBack = ({ photoId, index, was }: Taken) => {
-        if (pending) return;
-        pressed.current = { photoId, control: 'out' };
-        send('insert', { photoId, position: String(Math.min(index, count) + 1), back: 'yes', ...was });
-    };
-    /** Remove's answer, while it's the last one: in the list, at the place it left, so the page stays where it is. */
-    const out = state.status === 'done' && state.action === 'remove' ? taken : null;
+    /** The photograph Remove took out last, until it's put back or another is taken out: in the list, at the place it left, so the page stays where it is. */
+    const taken = [lost, undos.remove].find((undo) => undo?.kind === 'remove' && !photos.some((photo) => photo.id === undo.id)) ?? null;
+    /** Remove's answer, while it's the last one, is said there. */
+    const justTaken = taken !== null && taken === undos.remove && state.status === 'done' && state.action === 'remove';
     // Each answer is a new state, so this runs once for each.
     useEffect(() => {
         if (answered.status === 'idle') return;
@@ -84,7 +85,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
         }
         const field = answered.status === 'invalid' ? answered.field : undefined;
         const target = field === 'addPhoto' ? addPhotoRef.current : field === 'position' ? (answered.action === 'insert' ? addPositionRef.current : moveRef.current) : null;
-        (target ?? takenRef.current ?? answerRef.current)?.focus();
+        (target ?? (answered.status === 'done' && answered.action === 'remove' ? takenRef.current : null) ?? answerRef.current)?.focus();
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [answered]);
@@ -126,7 +127,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                         <ArrowDown size={16} aria-hidden="true" />
                         <span className={series.actionWord}>Move down</span>
                     </button>
-                    <button type="button" className={`${styles.button} ${series.takeOut}`} data-control="out" aria-label={`Remove: ${place}`} onClick={() => remove(photo.id, index)} {...offWhile(pending)}>
+                    <button type="button" className={`${styles.button} ${series.takeOut}`} data-control="out" aria-label={`Remove: ${place}`} onClick={() => remove(photo.id)} {...offWhile(pending)}>
                         <X size={16} aria-hidden="true" />
                         <span className={series.actionWord}>Remove</span>
                     </button>
@@ -134,14 +135,23 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
             </li>
         );
     });
-    if (out) {
+    if (taken) {
         rows.splice(
-            Math.min(out.index, count),
+            Math.min(taken.index ?? count, count),
             0,
             <li key="taken" className={series.taken}>
                 <div role="status" ref={takenRef} tabIndex={-1} className={styles.notice} data-tone="done" data-state="done">
-                    <p>{state.status === 'done' ? state.message : null}</p>
-                    <button type="button" className={styles.button} onClick={() => putBack(out)} {...offWhile(pending)}>
+                    <p>{justTaken ? state.message : taken.text}</p>
+                    <button
+                        type="button"
+                        className={styles.button}
+                        onClick={() => {
+                            if (pending) return;
+                            pressed.current = { photoId: taken.id, control: 'out' };
+                            putBack(taken);
+                        }}
+                        {...offWhile(pending)}
+                    >
                         <Undo2 size={16} aria-hidden="true" />
                         Put it back
                     </button>
@@ -161,7 +171,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                     {rows}
                 </ol>
             )}
-            <SeriesAnswer state={out ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} />
+            <SeriesAnswer state={justTaken ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} />
 
             <form ref={addRef} className={series.subform} method="post" onSubmit={submit('insert')} aria-labelledby="add-photo-heading" {...submitGate(ready)}>
                 <h3 id="add-photo-heading">Add a photograph</h3>

@@ -21,7 +21,7 @@ type Pressed = { seriesId: string; control: 'up' | 'down' };
  * order`'s path, so Work order never ends up empty.
  */
 export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, send, submit, answerRef } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, send, submit, answerRef, refresh } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
     // Put on Work submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const listRef = useRef<HTMLOListElement>(null);
@@ -31,7 +31,7 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
         // A press while an action is out sends nothing, so it mustn't take over where the answer puts focus either.
         if (pending || (control === 'up' ? index === 0 : index === count - 1)) return;
         pressed.current = { seriesId, control };
-        send('work-order', { seriesId, move: control });
+        send('work-order', { fields: { seriesId, move: control } });
     };
     useEffect(() => {
         if (answered.status === 'idle') return;
@@ -78,7 +78,7 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
                                         <ArrowDown size={16} aria-hidden="true" />
                                         <span className={series.actionWord}>Move down</span>
                                     </button>
-                                    <button type="button" className={`${styles.button} ${series.takeOut}`} aria-label={`Take off Work: ${place}`} onClick={() => send('work-order', { seriesId: entry.id, move: 'off' })} {...offWhile(pending)}>
+                                    <button type="button" className={`${styles.button} ${series.takeOut}`} aria-label={`Take off Work: ${place}`} onClick={() => send('work-order', { fields: { seriesId: entry.id, move: 'off' } })} {...offWhile(pending)}>
                                         <X size={16} aria-hidden="true" />
                                         <span className={series.actionWord}>Take off Work</span>
                                     </button>
@@ -89,7 +89,7 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
                 </ol>
             )}
             {work.offWork.length > 0 ? (
-                <form className={series.subform} method="post" onSubmit={submit('work-order', { move: 'on' })} aria-labelledby="put-on-work-heading" {...submitGate(ready)}>
+                <form className={series.subform} method="post" onSubmit={submit('work-order', { fields: { move: 'on' } })} aria-labelledby="put-on-work-heading" {...submitGate(ready)}>
                     <h3 id="put-on-work-heading">Put on Work</h3>
                     <label className={styles.label}>
                         Series
@@ -109,7 +109,7 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
                     </div>
                 </form>
             ) : null}
-            <SeriesAnswer state={state} regionRef={answerRef} refreshHref="/curation/series" />
+            <SeriesAnswer state={state} regionRef={answerRef} refreshHref="/curation/series" onRefresh={refresh} />
         </section>
     );
 }
@@ -122,7 +122,7 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
  * order. Through `photos series featured`' path.
  */
 export function FeaturedForm({ work, activeRevisionId }: { work: WorkOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, submit, answerRef } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, submit, answerRef, refresh } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
     // The form submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
     useEffect(() => {
@@ -160,7 +160,7 @@ export function FeaturedForm({ work, activeRevisionId }: { work: WorkOrderView; 
                     </div>
                 </form>
             )}
-            <SeriesAnswer state={state} regionRef={answerRef} refreshHref="/curation/series" />
+            <SeriesAnswer state={state} regionRef={answerRef} refreshHref="/curation/series" onRefresh={refresh} />
         </section>
     );
 }

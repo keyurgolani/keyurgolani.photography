@@ -11,6 +11,10 @@ import type { OrderActionState, SeriesDetail, SeriesOrderView, WorkOrderView } f
 // `answer` is what the next action answers; `hold`, when set, keeps every action pending until the test lets it go.
 const sent = vi.hoisted(() => ({ forms: [] as { action: string; fields: Record<string, string | string[]> }[], answer: null as OrderActionState | null, hold: null as Promise<void> | null }));
 
+// Refresh reads the page again in place, through the router, which isn't mounted here.
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/navigation', async (original) => ({ ...(await original<typeof import('next/navigation')>()), useRouter: () => router }));
+
 vi.mock('../actions', () => {
     const make = (action: string) => async (_previous: OrderActionState, form: FormData): Promise<OrderActionState> => {
         const fields: Record<string, string | string[]> = {};

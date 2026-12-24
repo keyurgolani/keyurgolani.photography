@@ -168,7 +168,7 @@ function OpeningField({ photos, openingPhotoId, options }: { photos: SequencePho
  * stored.
  */
 export default function CoverForm({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, submit, answerRef } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, submit, answerRef, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
     // Both forms submit by hand, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const coverRef = useRef<HTMLSelectElement>(null);
@@ -217,7 +217,7 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                             </button>
                         </div>
                     </form>
-                    <SeriesAnswer state={opened ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} />
+                    <SeriesAnswer state={opened ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} />
                     <form key={`opening:${order.openingPhotoId ?? ''}`} className={series.subform} method="post" onSubmit={submit('opening')} aria-labelledby="opening-form-heading" {...submitGate(ready)}>
                         <h3 id="opening-form-heading">Opening photograph</h3>
                         <OpeningField photos={photos} openingPhotoId={order.openingPhotoId} options={options} />
@@ -230,7 +230,7 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                             </button>
                         </div>
                     </form>
-                    <SeriesAnswer state={opened ? state : IDLE_ORDER} regionRef={openingAnswerRef} refreshHref={`/curation/series/${seriesId}`} />
+                    <SeriesAnswer state={opened ? state : IDLE_ORDER} regionRef={openingAnswerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} />
                 </>
             )}
         </section>

@@ -24,7 +24,7 @@ const TONE: Record<Exclude<SeriesActionState | OrderActionState, { status: 'idle
  * the way on (Open, Refresh) is next. An answer about a field shows by that
  * field instead, and the field takes focus.
  */
-export default function SeriesAnswer({ state, regionRef, refreshHref }: { state: SeriesActionState | OrderActionState; regionRef: RefObject<HTMLDivElement | null>; refreshHref: string }) {
+export default function SeriesAnswer({ state, regionRef, refreshHref, onRefresh }: { state: SeriesActionState | OrderActionState; regionRef: RefObject<HTMLDivElement | null>; refreshHref: string; onRefresh?: () => void }) {
     const show = state.status !== 'idle' && state.field === undefined;
     const href = state.status !== 'idle' && 'href' in state ? state.href : undefined;
     return (
@@ -37,9 +37,17 @@ export default function SeriesAnswer({ state, regionRef, refreshHref }: { state:
                             Open {state.title}
                         </Link>
                     ) : null}
-                    {/* A plain link, so the page is read again in full, as the Inbox's Refresh and review again is. */}
+                    {/* A plain link, so the page is read again in full, as the Inbox's Refresh and review again is. An order's section reads it again in place instead. */}
                     {state.status === 'stale' ? (
-                        <a className={styles.linkButton} href={refreshHref}>
+                        <a
+                            className={styles.linkButton}
+                            href={refreshHref}
+                            onClick={(event) => {
+                                if (!onRefresh || event.metaKey || event.ctrlKey || event.shiftKey) return;
+                                event.preventDefault();
+                                onRefresh();
+                            }}
+                        >
                             Refresh
                         </a>
                     ) : null}

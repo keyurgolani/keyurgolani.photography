@@ -18,6 +18,10 @@ const server = vi.hoisted(() => ({
     handle: null as unknown as (fields: Record<string, string>) => unknown,
 }));
 
+// Refresh reads the page again in place, through the router, which isn't mounted here.
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/navigation', async (original) => ({ ...(await original<typeof import('next/navigation')>()), useRouter: () => router }));
+
 vi.mock('../actions', () => {
     const action = async (_previous: unknown, form: FormData) => {
         const fields: Record<string, string> = Object.fromEntries([...form.entries()].map(([name, value]) => [name, String(value)]));
@@ -58,11 +62,14 @@ const WORK: WorkOrderView = (() => {
 let serial = 0;
 let shownOrder: SeriesOrderView;
 let shownWork: WorkOrderView;
+/** The page as a refresh brings it. */
+let refreshed: (order: SeriesOrderView) => void;
 
 beforeEach(() => {
     server.forms = [];
     server.waiting = [];
     server.next = [];
+    router.refresh.mockClear();
 });
 
 // React holds every transition back while one is out, so none is left out for the next test.
@@ -112,6 +119,7 @@ function serve<T extends { version: number }>(apply: (now: T, fields: Fields) =>
 function SeriesPage() {
     const [order, setOrder] = useState(START);
     shownOrder = order;
+    refreshed = setOrder;
     serve(applied, () => shownOrder, setOrder);
     const detail: SeriesDetail = { id: SERIES, version: order.version, title: 'Harbor', slug: 'harbor', statement: 'The harbor.', shortStatement: 'The harbor.', visibility: 'published', photoCount: order.photos.length, carriedOver: false, inWorkOrder: true };
     const props = { seriesId: SERIES, order, activeRevisionId: null };
@@ -286,5 +294,110 @@ describe('answers in two sections (m-384)', () => {
         await answerNext();
         expect(screen.queryByText('Did work-order.')).toBeNull();
         expect(section('Featured on Home').getByText('Did featured.')).toBeInTheDocument();
+    });
+});
+
+describe('Put it back after a press that failed (m-417)', () => {
+    const back = () => screen.queryByRole('button', { name: 'Put it back' });
+    const taken = () => back()?.closest('li');
+    const ids = () => shownOrder.photos.map((photo) => Number(photo.id.slice(-3)));
+
+    it('stays for the photograph before when the next Remove gets no answer, and puts that one back as what it was', async () => {
+        render(<SeriesPage />);
+        await press('Remove: 1. Photo 1');
+        await answerNext();
+        server.next = ['lost'];
+        await press('Remove: 2. Photo 3');
+        await answerNext();
+        expect(taken()).toHaveTextContent('Did remove.');
+        await press('Put it back');
+        expect(server.forms.at(-1)).toMatchObject({ op: 'insert', photoId: P(1), position: '1', back: 'yes', wasCover: '0.4,0.255', wasChapter: 'ch_dawn' });
+        await answerNext();
+        expect(ids()).toEqual([1, 2, 3, 4, 5]);
+        expect(back()).toBeNull();
+    });
+
+    it('stays when the next Remove is refused, with the refusal said and focused', async () => {
+        render(<SeriesPage />);
+        await press('Remove: 1. Photo 1');
+        await answerNext();
+        server.next = [{ refuse: 'It is the only photograph in the chapter Dusk.' }];
+        await press('Remove: 3. Photo 4');
+        await answerNext();
+        expect(taken()).toHaveTextContent('Photo 1 is out of the series.');
+        expect(screen.getByText('It is the only photograph in the chapter Dusk.').closest('[role="status"]')).toHaveFocus();
+        await press('Put it back');
+        await answerNext();
+        expect(ids()).toEqual([1, 2, 3, 4, 5]);
+    });
+
+    it('stays when it is refused itself, and through any other change, and works when pressed again', async () => {
+        render(<SeriesPage />);
+        await press('Remove: 2. Photo 2');
+        await answerNext();
+        server.next = [{ refuse: 'Another change is being written right now.' }];
+        await press('Put it back');
+        await answerNext();
+        expect(screen.getByText('Another change is being written right now.')).toBeInTheDocument();
+        expect(taken()).toHaveTextContent('Photo 2 is out of the series.');
+        await press('Move down: 1. Photo 1');
+        await answerNext();
+        await press('Set cover');
+        await answerNext();
+        expect(back()).toBeInTheDocument();
+        await press('Put it back');
+        await answerNext();
+        expect(ids()).toEqual([3, 2, 1, 4, 5]);
+        expect(back()).toBeNull();
+        expect(screen.getByRole('button', { name: 'Remove: 2. Photo 2' })).toHaveFocus();
+    });
+
+    it("stays when the series changed in another tab, and once Refresh has read it again in place, puts it back with the new version", async () => {
+        render(<SeriesPage />);
+        await press('Remove: 2. Photo 2');
+        await answerNext();
+        const other = { ...shownOrder, version: 20 };
+        shownOrder = other;
+        await press('Put it back');
+        await answerNext();
+        expect(back()).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('link', { name: 'Refresh' }));
+        expect(router.refresh).toHaveBeenCalledOnce();
+        await act(async () => refreshed(other));
+        // The page has caught up, so it no longer says it's behind.
+        expect(screen.queryByText(STALE)).toBeNull();
+        await press('Put it back');
+        await answerNext();
+        expect(sent().at(-1)).toBe('insert@20');
+        expect(ids()).toEqual([1, 2, 3, 4, 5]);
+    });
+
+    it('is offered for one whose Remove was written but not answered, once the page shows it went', async () => {
+        render(<SeriesPage />);
+        await press('Remove: 2. Photo 2');
+        await answerNext();
+        server.next = ['written, then lost'];
+        await press('Remove: 1. Photo 1');
+        const wrote = applied(shownOrder, { op: 'remove', photoId: P(1) });
+        await answerNext();
+        expect(taken()).toHaveTextContent('Did remove.');
+        await act(async () => refreshed(wrote));
+        expect(taken()).toHaveTextContent('Photo 1 is out of the series.');
+        await press('Put it back');
+        expect(server.forms.at(-1)).toMatchObject({ photoId: P(1), position: '1', wasCover: '0.4,0.255' });
+        await answerNext();
+        // And then the one before it.
+        expect(taken()).toHaveTextContent('Photo 2 is out of the series.');
+    });
+
+    it('works out what a photograph was as the press goes, so a cover set just before it comes back too', async () => {
+        render(<SeriesPage />);
+        fireEvent.change(screen.getByLabelText('Cover photograph'), { target: { value: P(3) } });
+        await press('Set cover');
+        await press('Remove: 3. Photo 3');
+        await answerNext();
+        await answerNext();
+        await press('Put it back');
+        expect(server.forms.at(-1)).toMatchObject({ photoId: P(3), wasCover: 'none' });
     });
 });
