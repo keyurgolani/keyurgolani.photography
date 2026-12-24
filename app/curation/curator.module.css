@@ -833,6 +833,11 @@ p.fieldError {
     background: var(--curator-page, var(--gah-surface));
   }
 
+  /* The bar has a rule already, so what folds right under it draws no second, shorter one. */
+  form:has(> .reviewActions:last-child) + .answer:empty + .more {
+    border-top: 0;
+  }
+
   /* A focused field scrolls clear of the bar, even where its buttons take two rows. A phone's page keeps more than its height already (app/globals.css). */
   .detail > .fields:has(.reviewActions) {
     scroll-padding-bottom: 8.5rem;
