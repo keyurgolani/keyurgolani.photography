@@ -461,6 +461,22 @@ describe('warnings, which never block a publish', () => {
         expect(ledgerFor([], [blocking]).warnings).toEqual([]);
     });
 
+    it('puts a file in doubt plainly, and links the Inbox item that settles it, never the series (gc-4)', () => {
+        const other = 'ph_00000000-0000-4000-8000-000000000002';
+        const both = { ...layer, photos: [...layer.photos, { ...layer.photos[0], id: other, title: 'Salt lines' }] } as unknown as WorkingLayer;
+        const doubt = (id: string, at: number) => issue('order.unpublishable-member', 'error', { kind: 'series', id: SERIES }, `photoIds[${at}]`, `${id} is ambiguous: its source could be more than one file.`);
+        const item = (id: string, status: string, candidates: string[]) => [id, { id, type: 'ambiguous', photoId: null, status, lastObservedAt: '2026-10-25T08:30:00.000Z', sourcePath: 'trips/DSC_4008.jpg', candidates }] as const;
+        const [asked, settled] = ['evt_0123456789abcdef01234567', 'evt_fedcba9876543210fedcba98'];
+        const blockersWith = (inbox: ReviewContext['inbox'], issues: Issue[]) => buildLedger({ diff: { activeRevisionId: REV(2), empty: false, changes: [] }, layer: both, active: content, candidate: content as CandidateContent, registry: null, review: { ...review, inbox }, activations: [], issues, media: { draft: (url) => url, live: (url) => url } }).blockers;
+        const inbox = new Map([item(settled, 'dismissed', [PHOTO, other]), item(asked, 'open', [PHOTO, other])]);
+        const way = { label: 'Say which photograph it is', name: 'DSC_4008.jpg', href: `/curation/inbox?item=${asked}#item` };
+        expect(blockersWith(inbox, [doubt(PHOTO, 0), doubt(other, 1)])).toEqual([expect.objectContaining({ message: 'The Inbox holds a file that could be Pier lamps or Salt lines. Say which photograph it is there.', ways: [way] })]);
+        expect(blockersWith(inbox, [doubt(PHOTO, 0)])[0]).toMatchObject({ message: 'The Inbox holds a file that may or may not be Pier lamps. Say which photograph it is there.', ways: [way] });
+        // Still a blocker with no item to open, and an archived one is still taken out of its series.
+        expect(blockersWith(new Map(), [doubt(PHOTO, 0)])[0]).toMatchObject({ message: 'The library holds a file that may or may not be Pier lamps, and the Inbox has no item for it yet.' });
+        expect(blockersWith(inbox, [{ ...doubt(PHOTO, 0), message: `${PHOTO} is archived.` }])[0].ways).toEqual([{ label: 'Choose its photographs', name: 'View test', href: `/curation/series/${SERIES}#sequence-heading` }]);
+    });
+
     it("names a missing file's photograph and links its Inbox item, never the series its rule read", () => {
         const item = (id: string, type: string) => [id, { id, type, photoId: PHOTO, status: 'open', lastObservedAt: '2026-10-25T08:30:00.000Z' }] as const;
         const rule = issue('order.source-missing', 'warning', { kind: 'series', id: SERIES }, 'photoIds[0]', `The source file of ${PHOTO} is missing. Its published derivatives still serve it, but they can't be rebuilt.`);

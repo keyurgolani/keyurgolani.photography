@@ -724,18 +724,44 @@ const NEEDS_RE = /^A published series needs (a .+)\.$/;
 /** A rule's words with each record's own name in place of its ID. */
 const named = (text: string, names: Names) => text.replace(/\b(ser|ph)_[A-Za-z0-9][A-Za-z0-9_-]*/g, (id, kind) => (kind === 'ser' ? names.series(id) : names.photo(id)));
 
+/** The photograph a rule says a file in doubt could be, or null for any other error. */
+const inDoubt = (issue: Issue) => (issue.code === 'order.unpublishable-member' ? /^(ph_\S+) is ambiguous/.exec(issue.message)?.[1] ?? null : null);
+
+/** The Inbox item asking which photograph a file is, for one it could be: one that still asks first, then the newest. */
+function doubtItem(photoId: string, review: ReviewContext) {
+    const asks = (item: { status: string }) => Number(item.status === 'open' || item.status === 'deferred' || item.status === 'failed');
+    return [...review.inbox.values()].filter((item) => item.type === 'ambiguous' && item.candidates?.includes(photoId)).sort((a, b) => asks(b) - asks(a) || (a.lastObservedAt < b.lastObservedAt ? 1 : -1))[0];
+}
+
+/** Files in doubt, each once, with the photographs it could be: only its Inbox item settles it, and the rule names neither (gc-4). */
+function doubtTexts(issues: readonly Issue[], input: LedgerInput, names: Names): string[] {
+    const files = new Map<string | null, string[]>();
+    for (const issue of issues) {
+        const photoId = inDoubt(issue);
+        if (photoId === null) continue;
+        const key = doubtItem(photoId, input.review)?.id ?? null;
+        files.set(key, [...new Set([...(files.get(key) ?? []), names.photo(photoId)])]);
+    }
+    return [...files].flatMap(([id, photos]) => {
+        if (id === null) return photos.map((name) => `The library holds a file that may or may not be ${name}, and the Inbox has no item for it yet.`);
+        const could = photos.length === 1 ? `may or may not be ${photos[0]}` : `could be ${photos.slice(0, -1).join(', ')} or ${photos[photos.length - 1]}`;
+        return [`The Inbox holds a file that ${could}. Say which photograph it is there.`];
+    });
+}
+
 /** Several errors in one message: each in its rule's words, with what a series still needs in one sentence. */
-function issueText(issues: readonly Issue[], names: Names): string {
+function issueText(issues: readonly Issue[], input: LedgerInput, names: Names): string {
     const needs = issues.flatMap((issue) => NEEDS_RE.exec(issue.message)?.[1] ?? []);
     const texts = issues.map((issue) => {
         const need = NEEDS_RE.exec(issue.message)?.[1];
+        if (inDoubt(issue) !== null) return '';
         if (need) return need === needs[0] ? `A published series needs ${list(needs)}.` : '';
         // The rule's own words are for whoever edits the file: "Add it to seriesOrder."
         const offWork = orderedSeries(issue);
         if (offWork) return `${names.series(offWork)} is set to Published but isn't on Work. Put it on Work, or make it a draft.`;
         return named(`${issue.message}${issue.hint ? ` ${issue.hint}` : ''}`, names);
     });
-    return [...new Set(texts)].filter(Boolean).join(' ');
+    return [...new Set([...texts, ...doubtTexts(issues, input, names)])].filter(Boolean).join(' ');
 }
 
 /** "alt.text" is the description and "photoIds[3]" the order, as the ledger names them. */
@@ -774,7 +800,10 @@ function waysOf(errors: readonly Issue[], input: LedgerInput, names: Names): Way
         const { code, record } = issue;
         const field = baseField(issue.field);
         const offWork = orderedSeries(issue);
-        if (offWork) add({ label: 'Put it on Work', name: names.series(offWork), href: `${SERIES_SCREEN}#put-on-work-heading` });
+        const doubt = inDoubt(issue);
+        const item = doubt === null ? undefined : doubtItem(doubt, input.review);
+        if (item) add({ label: 'Say which photograph it is', name: item.sourcePath?.split('/').pop() ?? names.photo(doubt!), href: `/curation/inbox?item=${item.id}#item` });
+        else if (offWork) add({ label: 'Put it on Work', name: names.series(offWork), href: `${SERIES_SCREEN}#put-on-work-heading` });
         else if (record.kind === 'site' && field === 'seriesOrder') add({ label: 'Open the Work order', href: `${SERIES_SCREEN}#work-order-heading` });
         else if (record.kind === 'site' && field === 'featuredSeriesIds') add({ label: 'Choose what Home features', href: `${SERIES_SCREEN}#featured-heading` });
         else if (code === 'refs.membership') for (const [id] of issue.message.matchAll(/\bser_[a-z0-9_-]+/g)) toSeries(id, 'Open the series');
@@ -900,7 +929,7 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
         const own = { record: change.record, field: change.field };
         const fields = conflict || (reasons.length === 0 && seen.errors.length === 0 && !lacks) ? [blockerField(change, own, names)] : reasons.map(({ entry }) => blockerField(change, entry, names));
         seen.blocker.field = list([...new Set([...(lacks ? [PHOTO_FIELD.alt] : []), ...fields, ...seen.errors.map((error) => fieldName({ record: error.record, field: baseField(error.field) }))])]);
-        seen.blocker.message = [conflict ? 'This field changed both here and in the live revision, in different ways.' : '', lacks ? NO_DESCRIPTION : '', ...reasons.map(({ text }) => text), issueText(seen.errors, names)].filter(Boolean).join(' ') || 'Review the change, then validate again.';
+        seen.blocker.message = [conflict ? 'This field changed both here and in the live revision, in different ways.' : '', lacks ? NO_DESCRIPTION : '', ...reasons.map(({ text }) => text), issueText(seen.errors, input, names)].filter(Boolean).join(' ') || 'Review the change, then validate again.';
         // The way to each error's fix. A fix already on the row is where its description is settled.
         const ways = waysOf(seen.errors, input, names).filter((way) => row.fix?.type !== 'description' || way.label !== 'Describe it');
         if (ways.length > 0) {
@@ -910,7 +939,7 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
             if (!row.fix) seen.blocker.link = { type: 'none' };
         }
         // The row says it too: before Validate it's the only place that does.
-        if (seen.errors.length > 0) row.detail = [issueText(seen.errors, names), seen.detail].filter(Boolean).join(' ');
+        if (seen.errors.length > 0) row.detail = [issueText(seen.errors, input, names), seen.detail].filter(Boolean).join(' ');
     };
 
     const block = (issue: Issue) => {
@@ -925,7 +954,7 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
         const key = record.kind === 'site' ? `issue:${issue.code}:${issue.field}:${issue.message}` : `issue:${keyOf(record, '')}`;
         const errors = [...(rowless.get(key)?.errors ?? []), issue];
         const ways = waysOf(errors, input, names);
-        const blocker: Blocker = { key, rowId: null, record: names.record(record), field: list([...new Set(errors.map((error) => (error.field ? fieldName({ record: error.record, field: baseField(error.field) }) : error.code)))]), message: issueText(errors, names), link: { type: 'none' }, ...(ways.length > 0 ? { ways } : {}) };
+        const blocker: Blocker = { key, rowId: null, record: names.record(record), field: list([...new Set(errors.map((error) => (error.field ? fieldName({ record: error.record, field: baseField(error.field) }) : error.code)))]), message: issueText(errors, input, names), link: { type: 'none' }, ...(ways.length > 0 ? { ways } : {}) };
         const seen = rowless.get(key);
         if (seen) Object.assign(seen.blocker, blocker);
         else blockers.push(blocker);
