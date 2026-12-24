@@ -269,6 +269,45 @@ describe('CatalogHome', () => {
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
     });
 
+    describe('Space', () => {
+      const space = (target: Element = document.body, init: KeyboardEventInit = {}) => {
+        const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true, ...init });
+        act(() => {
+          target.dispatchEvent(event);
+        });
+        return event;
+      };
+
+      it('pauses and plays, and shows the button that says so', async () => {
+        await renderHome();
+        space();
+        load(3);
+        expect(queryButton('Pause slideshow')).not.toBeNull();
+        expect(space().defaultPrevented).toBe(true);
+        expect(queryButton('Play slideshow')).not.toBeNull();
+        expect(main()).toHaveAttribute('data-interface-state', 'interactive');
+        space();
+        expect(queryButton('Pause slideshow')).not.toBeNull();
+      });
+
+      it('stays with a control that has focus, a held key and a modifier', async () => {
+        await renderHome();
+        load(3);
+        expect(space(button('Next photograph')).defaultPrevented).toBe(false);
+        expect(space(screen.getByRole('link', { name: 'Enter the series' })).defaultPrevented).toBe(false);
+        space(document.body, { repeat: true });
+        space(document.body, { shiftKey: true });
+        expect(queryButton('Pause slideshow')).not.toBeNull();
+      });
+
+      it('does nothing with reduced motion, as the button does not', async () => {
+        setPrefersReducedMotion(true);
+        await renderHome();
+        load(3);
+        expect(space().defaultPrevented).toBe(false);
+      });
+    });
+
     it('leaves the arrow keys to the theme menu while it is open, wherever focus is', async () => {
       await renderHome();
       load(3);

@@ -5,12 +5,13 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { V110_LANE } from '@/components/badgePlace';
 import HeroReveal from '@/components/HeroReveal';
 import { useDocumentVisible } from '@/components/motion/useDocumentVisible';
+import { usePrefersReducedMotion } from '@/components/motion/usePrefersReducedMotion';
 import { padPosition } from '@/components/positionLabel';
 import LinkPending from '@/components/site/LinkPending';
 import SiteNav from '@/components/site/SiteNav';
 import { useWhenBackOnline } from '@/components/site/onlineStatus';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
-import { stepForKey } from '@/components/viewer/viewerKeys';
+import { keyTaken, stepForKey } from '@/components/viewer/viewerKeys';
 import type { HomeLoopSeries, HomeSeries, PublishedHome } from '@/lib/catalog/projections/home';
 import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
 import { HOME_RETURN_ATTRIBUTE, hasCompletedHomeHeroIntro, lastHomePlace, markHomeHeroIntroCompleted, rememberHomePlace, restoreHomeVisit, type HomePlace } from '@/utils/homeHeroCache';
@@ -469,6 +470,22 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
     setSuspended(false);
     if (!playback.wantsPlay) playback.togglePlayback();
   }, [suspended, playback]);
+
+  // Space is Pause and Play too, unless a control has focus, whose own key it is. The controls show for any key, so the
+  // button says what it did. Where the button does nothing, neither does Space.
+  const reducedMotion = usePrefersReducedMotion();
+  const spacePlays = isSettled && !isMenuOpen && !unavailable && !reducedMotion && photoIds.length > 1;
+  useEffect(() => {
+    if (!spacePlays) return;
+    const onSpace = (event: KeyboardEvent) => {
+      if (event.key !== ' ' || keyTaken(event) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.target instanceof Element && event.target.closest('a, button, input, select, textarea, [contenteditable]')) return;
+      event.preventDefault();
+      togglePlayback();
+    };
+    document.addEventListener('keydown', onSpace);
+    return () => document.removeEventListener('keydown', onSpace);
+  }, [spacePlays, togglePlayback]);
 
   // Retry and Skip stay from the failure until a move lands, so a focused one never leaves while its own move loads.
   const showActions = !unavailable && (suspended || noticeId !== null);
