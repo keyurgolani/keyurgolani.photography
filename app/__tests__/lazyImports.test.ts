@@ -35,6 +35,18 @@ describe('the lazy loads off every route', () => {
         expect(staticImports(source('components/site/StaticSiteNav.tsx')).sort()).toEqual(['./SiteNav.module.css', './nav', './siteRoutesContext']);
     });
 
+    // Next sends app/not-found.tsx with every page. A client part of it that the root layout doesn't hold brings a second
+    // copy of the menu and the links with it: 7.7 KB compressed, on every page.
+    it('the root layout holds the client parts of the not-found page', () => {
+        const layout = staticImports(source('app/layout.tsx'));
+        expect(layout).toEqual(expect.arrayContaining(['../components/site/SiteNav', '../components/site/StatusHeading']));
+        // LinkPending and next/link come with SiteNav; StatusHeading comes from StatusPage.
+        expect(staticImports(source('components/site/SiteNav.tsx'))).toEqual(expect.arrayContaining(['./LinkPending', 'next/link']));
+        const held = ['next/link', '@/components/site/LinkPending', '@/components/site/SiteNav'];
+        const isClient = (module: string) => module === 'next/link' || (/^@\/.*\/[A-Z]\w*$/.test(module) && /^'use client'/.test(source(`${module.slice(2)}.tsx`)));
+        expect(staticImports(source('app/not-found.tsx')).filter(isClient).sort()).toEqual([...held].sort());
+    });
+
     it('reads imports as written', () => {
         expect(staticImports("import a from 'x';\nimport { b } from \"y\";\nimport 'z.css';\nexport { c } from 'w';")).toEqual(['x', 'y', 'z.css', 'w']);
         expect(dynamicImports("lazy(() => import('x'))")).toEqual(['x']);

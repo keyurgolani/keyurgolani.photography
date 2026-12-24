@@ -22,6 +22,11 @@ import { getMetadataBase } from '../lib/site/config';
 import { HOME_RETURN_SCRIPT } from '../utils/homeHeroCache';
 import LostConnection from '../components/site/LostConnection';
 import { SITE_NAME, siteOpenGraph } from '../lib/site/metadata';
+// Never rendered here. Next sends the not-found page with every page, and a script the layout already holds isn't sent
+// again, so its two client parts live in the layout's scripts: one copy of the menu and the links for the whole site,
+// where each page carried its own beside the not-found page's (app/__tests__/lazyImports.test.ts).
+import '../components/site/SiteNav';
+import '../components/site/StatusHeading';
 
 // Every page renders per request, so the share URLs follow the SITE_URL each server starts with.
 export async function generateMetadata(): Promise<Metadata> {
