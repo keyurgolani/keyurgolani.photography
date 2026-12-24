@@ -272,3 +272,31 @@
     max-width: 18rem;
   }
 }
+
+/* On a phone held sideways the note, its actions and the controls stand in one row, as low as the controls alone: stacked,
+   they ran off the foot of the screen, Retry with them. From 46rem a long note folds instead of the row. Below it the
+   controls take a row of their own when they must, and where that's still too tall the statement gives up its place until
+   a photograph lands, and the portrait doesn't take it. Enlarged text scrolls, and keeps the stack. */
+@media (max-height: 30rem) {
+  :global(main:not([data-text-enlarged])) .sequence:has(.failure[data-failed]) {
+    flex-flow: wrap;
+    align-items: center;
+    justify-content: flex-end;
+  }
+}
+
+@media (min-width: 46rem) and (max-height: 30rem) {
+  :global(main:not([data-text-enlarged])) .sequence:has(.failure[data-failed]) {
+    flex-wrap: nowrap;
+  }
+
+  :global(main:not([data-text-enlarged])) .sequence > :not(.failure) {
+    flex: none;
+  }
+}
+
+@media (max-width: 45.99rem) and (max-height: 24rem) {
+  :global(main:not([data-text-enlarged])):has(.failure[data-failed]) :is(.statement, :global([data-home-badge])) {
+    display: none;
+  }
+}

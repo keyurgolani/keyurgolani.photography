@@ -234,6 +234,19 @@ test('with every photograph failing, Home says so with Retry, and a focused Retr
     await expect(enter(page)).toBeFocused();
 });
 
+for (const [width, height] of [[568, 320], [667, 375], [844, 390]]) {
+    test(`on a phone held sideways at ${width} by ${height}, a failed photograph leaves Retry, Skip and the controls whole on the screen`, async ({ page }, testInfo) => {
+        runsOn(testInfo, 'mobile');
+        await page.setViewportSize({ width, height });
+        await page.route(`**/media/${after(1)}/**`, (route) => route.abort());
+        await openHome(page);
+        await tabTo(page, next(page));
+        await page.keyboard.press('Enter');
+        await expect(status(page)).toHaveText(/^Couldn’t load/);
+        for (const target of [status(page), retry(page), skip(page), previous(page), next(page), pause(page), enter(page)]) await expect(target).toBeInViewport({ ratio: 1 });
+    });
+}
+
 test('when the connection returns, a slideshow that failures had stopped plays on by itself', async ({ page, context }, testInfo) => {
     runsOn(testInfo, 'desktop', 'mobile');
     test.setTimeout(90_000);

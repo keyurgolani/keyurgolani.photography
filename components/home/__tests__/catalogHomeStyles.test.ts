@@ -103,6 +103,25 @@ describe('the failure notice on a large screen', () => {
   });
 });
 
+describe('the failure notice on a phone held sideways', () => {
+  const FAILED = ':global(main:not([data-text-enlarged])) .sequence:has(.failure[data-failed])';
+
+  it('stands in a row with its actions and the controls, never in a stack taller than the screen', () => {
+    expect(declarations(atRule(sheet, 'media', '(max-height: 30rem)')!, FAILED)['flex-flow']).toBe('wrap');
+  });
+
+  it('folds a long note, not the row, where the row fits', () => {
+    const wide = atRule(sheet, 'media', '(min-width: 46rem) and (max-height: 30rem)')!;
+    expect(declarations(wide, FAILED)['flex-wrap']).toBe('nowrap');
+    expect(declarations(wide, ':global(main:not([data-text-enlarged])) .sequence > :not(.failure)').flex).toBe('none');
+  });
+
+  it("takes the statement's place on the smallest, only while it shows", () => {
+    const small = atRule(sheet, 'media', '(max-width: 45.99rem) and (max-height: 24rem)')!;
+    expect(small.nodes!.map((rule) => (rule as Rule).selector)).toEqual([':global(main:not([data-text-enlarged])):has(.failure[data-failed]) :is(.statement, :global([data-home-badge]))']);
+  });
+});
+
 // Dark's phone wash, from HomeChrome.module.css. From 380 px it's today's fixed wash at default text on a taller stage,
 // pixel for pixel (Dark parity). Under 380 px that wash left the title at 4.319:1 over a white photograph at 360 px, so there it
 // follows the copy at every text size, as it does at enlarged text everywhere on a phone.
