@@ -167,6 +167,12 @@ describe('the page read', () => {
         const facts = displayFacts(screen, null, null);
         expect(facts.keptBack).toEqual([{ name: 'Salt Roads', visibility: 'draft', photoCount: roads.photoIds.length, href: `/curation/series/${SALT_ROADS}#series-visibility-legend` }]);
         expect(facts.lead).toContain('once you approve them into a published series');
+        // Published again, it still waits for its place on Work, which puts it on the site (gc-2).
+        const drafted = (await readAuthoredRecord(fixture.root, 'series', SALT_ROADS))!;
+        const live = { ...review.review, baseRevisionId: drafted.baseRevisionId };
+        await writeAuthoredRecord({ ...drafted, visibility: 'published' }, { root: fixture.root, review: live, expectedVersion: drafted.version });
+        const offWork = await view();
+        expect(offWork).toMatchObject({ kind: 'nothing', keptBack: [{ name: 'Salt Roads', visibility: 'published', photoCount: roads.photoIds.length, href: '/curation/series#put-on-work-heading' }] });
         // Until a stopped publish is finished, what's waiting isn't known.
         expect(displayFacts({ ...screen, unfinished: 'publish' }, null, null).keptBack).toBeUndefined();
     });

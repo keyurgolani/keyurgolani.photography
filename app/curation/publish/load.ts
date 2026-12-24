@@ -180,11 +180,14 @@ export function viewOf(snapshot: Snapshot, rollbackReady: RollbackReadiness = { 
     };
 }
 
-/** The draft and hidden series that hold photographs. Approving into one leaves nothing to publish, and the page says why. */
+/** The series that hold photographs and aren't on the site: a draft, a hidden one, or a published one with no place on Work. Approving into one leaves nothing to publish, and the page says why. */
 function keptBackOf(layer: WorkingLayer, names: Names): KeptBack[] {
-    return layer.series.flatMap(({ id, visibility, photoIds }) =>
-        visibility === 'published' || photoIds.length === 0 ? [] : [{ name: names.series(id), visibility, photoCount: photoIds.length, href: `/curation/series/${encodeURIComponent(id)}#series-visibility-legend` }],
-    );
+    const onWork = new Set(layer.site?.seriesOrder);
+    return layer.series.flatMap(({ id, visibility, photoIds }) => {
+        if (photoIds.length === 0 || (visibility === 'published' && onWork.has(id))) return [];
+        const href = visibility === 'published' ? '/curation/series#put-on-work-heading' : `/curation/series/${encodeURIComponent(id)}#series-visibility-legend`;
+        return [{ name: names.series(id), visibility, photoCount: photoIds.length, href }];
+    });
 }
 
 function liveLines(active: RevisionFile, names: Names): { count: string; copyLine: string } {

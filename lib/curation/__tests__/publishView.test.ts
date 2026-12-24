@@ -339,6 +339,7 @@ describe('facts by state', () => {
     it("says why a draft or hidden series' photographs aren't on the site", () => {
         const kept = { name: 'Kutch', visibility: 'draft' as const, photoCount: 10, href: '/' };
         expect(keptBackLine(kept)).toBe("Kutch is a draft, so its 10 photographs aren't on the site.");
+        expect(keptBackLine({ ...kept, visibility: 'published', photoCount: 14 })).toBe("Kutch is set to Published but isn't on Work, so its 14 photographs aren't on the site.");
         expect(keptBackLine({ ...kept, visibility: 'hidden', photoCount: 1 })).toBe("Kutch is hidden, so its photograph isn't on the site.");
     });
 
