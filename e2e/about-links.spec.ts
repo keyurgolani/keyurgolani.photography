@@ -608,6 +608,19 @@ test.describe('on the desktop project', () => {
         });
     }
 
+    test('the marks share one middle line in a row of tiles', async ({ page }) => {
+        await openAbout(page);
+        const rows = await external(page)
+            .locator('svg[data-icon]')
+            .evaluateAll((elements) =>
+                elements.map((el) => {
+                    const mark = el.getBoundingClientRect();
+                    return { row: el.closest('a')!.getBoundingClientRect().top, middle: mark.top + mark.height / 2 };
+                }),
+            );
+        for (const { row, middle } of rows) expect(middle - row, 'the same distance down its tile as the first').toBeCloseTo(rows[0].middle - rows[0].row, 0);
+    });
+
     /** Moves the pointer corner to corner across the target, the way a tilt or parallax effect would start. */
     async function sweep(page: Page, target: Locator) {
         const box = await target.boundingBox();

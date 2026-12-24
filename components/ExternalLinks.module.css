@@ -211,7 +211,8 @@
     align-self: start;
     justify-self: start;
     width: auto;
-    height: auto;
+    /* As tall as the round marks, so 500px's low wordmark sits on their middle line. */
+    height: 28px;
   }
 
   .icon {
