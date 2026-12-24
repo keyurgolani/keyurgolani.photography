@@ -129,7 +129,7 @@ function SeriesPage() {
     shownOrder = order;
     refreshed = setOrder;
     serve(applied, () => shownOrder, setOrder);
-    const detail: SeriesDetail = { id: SERIES, version: order.version, title: 'Harbor', slug: 'harbor', statement: 'The harbor.', shortStatement: 'The harbor.', visibility: 'published', photoCount: order.photos.length, carriedOver: false, inWorkOrder: true };
+    const detail: SeriesDetail = { id: SERIES, version: order.version, title: 'Harbor', slug: 'harbor', statement: 'The harbor.', shortStatement: 'The harbor.', visibility: 'published', photoCount: order.photos.length, carriedOver: false, inWorkOrder: true, hasCover: true };
     const props = { seriesId: SERIES, order, activeRevisionId: null };
     return (
         <Turns>

@@ -142,7 +142,7 @@ test.describe('with JavaScript, before the page hydrates', () => {
         expect(covered).toEqual(
             expect.arrayContaining([
                 'the Series screen: press Make series',
-                'the Series screen: Enter in title, form 1',
+                'the Series screen: Enter in title, form 3',
                 'the Series screen: press Put on Work, last',
                 'the Series screen: press Save featured',
                 'the Series screen: requestSubmit, form 1',

@@ -11,7 +11,7 @@ import { photoCountLabel, seriesName, VISIBILITY_LABEL, type SeriesRow } from '@
  */
 export default function SeriesList({ rows, unreadable }: { rows: SeriesRow[]; unreadable: number }) {
     return (
-        <div className={series.list}>
+        <div>
             {rows.length === 0 ? (
                 <p className={series.empty}>No series yet. Make the first one with New series.</p>
             ) : (

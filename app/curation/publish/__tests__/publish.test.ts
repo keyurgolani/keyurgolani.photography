@@ -111,7 +111,7 @@ describe('the page read', () => {
         const moved = rowAbout(screen, 'Pier lamps moves from position 7 to 2 in Salt Roads');
         expect(moved).toMatchObject({ kind: 'Moved', review: 'stale', blocks: true, detail: 'Reviewed against revision 1. Revision 2 published it differently.', fix: { type: 'restamp', label: 'Still right, mark reviewed', record: 'Pier lamps position in Salt Roads' } });
         expect(moved.compare).toMatchObject({ type: 'list', moved: 'Pier lamps', from: 7, to: 2 });
-        expect(rowAbout(screen, 'Home features Salt Roads first')).toMatchObject({ review: 'reviewed', blocks: false });
+        expect(rowAbout(screen, 'Home features Salt Roads and Low Tide Hours')).toMatchObject({ review: 'reviewed', blocks: false });
         expect(rowAbout(screen, 'Low Tide Hours: the short statement changes')).toMatchObject({ review: 'reviewed', compare: { type: 'text', before: expect.stringMatching(/^Five/), after: expect.stringMatching(/^Six/) } });
         // No row names a raw ID or a hash.
         for (const row of rowsOf(screen)) expect(row.summary).not.toMatch(/ph_|rev_|sha256-/);

@@ -23,6 +23,8 @@ import {
     formStart,
     headTail,
     identityLine,
+    placedText,
+    whoText,
     nextItemId,
     PRIMARY_ACTION,
     referencedByText,
@@ -336,6 +338,16 @@ describe('what refers to a photograph', () => {
         expect(referencedByText([{ kind: 'series', id: 'ser_draft' }], SERIES)).toBe('Series Draft series (draft), not published');
         expect(referencedByText([], SERIES)).toBe('Nothing');
         expect(referencedByText(null, SERIES)).toMatch(/^Can't tell/);
+    });
+
+    it('says what holds a placed one by title, and that it needs nothing', () => {
+        expect(placedText([{ kind: 'revision', id: REV }, { kind: 'series', id: 'ser_harbor' }], SERIES)).toBe('It is in Harbor, so it needs nothing.');
+        expect(placedText([{ kind: 'revision', id: REV }], SERIES)).toBe('It is on the site already, so it needs nothing.');
+        expect(placedText(null, SERIES)).toBe('It is placed already, so it needs nothing.');
+    });
+
+    it('says who decided in words, and keeps a name the owner gave', () => {
+        expect(['curator:web', 'curator:cli', 'watcher', 'Keyur', null].map(whoText)).toEqual(['from this screen', 'with the photos command', 'by the watcher', 'by Keyur', 'by unknown']);
     });
 
     it('gives a series membership by title and position', () => {

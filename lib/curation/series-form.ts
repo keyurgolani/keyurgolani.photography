@@ -1,4 +1,5 @@
 import { checkText, editable, newSeries } from '../catalog/edit-fields';
+import { titleKey } from '../catalog/rules';
 import { MAX_SLUG_LENGTH, RESERVED_SLUGS, REVISION_ID_RE, SERIES_ID_RE, SLUG_RE } from '../catalog/schema';
 import type { AuthoredSeries, AuthoredSeriesInput } from '../catalog/types';
 import { readActivePointer, readAuthoredRecord, readAuthoredSeries, RecordUnusableError } from '../catalog/working-layer';
@@ -141,14 +142,14 @@ function cleaned<V extends Partial<Record<TextField, string>>>(values: V): V {
  * Every slug and old slug the working layer's series answer to, and their IDs. A series that can't be read could
  * answer to any slug, so New series is refused until it's fixed, rather than risk a slug a publish would refuse.
  */
-async function taken(root: string): Promise<{ slugs: Set<string>; ids: Set<string> }> {
+async function taken(root: string): Promise<{ series: AuthoredSeries[]; slugs: Set<string>; ids: Set<string> }> {
     const { series, problems } = await readAuthoredSeries(root);
     const unreadable = problems.filter((problem) => problem.kind === 'series');
     if (unreadable.length > 0) {
         console.warn(`[curation] New series was refused while ${unreadable.map((problem) => `${problem.id} (${problem.reason})`).join(', ')} can't be read.`);
         throw new RefusedSeries(`A series can't be read, so a new one's web address can't be checked against it. ${NOTHING} The server log names it.`);
     }
-    return { slugs: new Set(series.flatMap((entry) => [entry.slug, ...entry.slugAliases])), ids: new Set(series.map((entry) => entry.id)) };
+    return { series, slugs: new Set(series.flatMap((entry) => [entry.slug, ...entry.slugAliases])), ids: new Set(series.map((entry) => entry.id)) };
 }
 
 const reserved = (slug: string) => (RESERVED_SLUGS as readonly string[]).includes(slug);
@@ -202,12 +203,15 @@ function createFields(form: FormData): { title: string; typed: string; key: stri
     return { title, typed: (field(form, 'slug') ?? '').trim(), key };
 }
 
-/** New series: newSeries()'s draft, with the cleaned title, under a slug and ID free among every series. Run under the authored lock. */
-async function created(root: string, { title, typed }: { title: string; typed: string }): Promise<AuthoredSeriesInput> {
+/**
+ * New series: newSeries()'s draft, with the cleaned title, under a slug and ID free among every series, and any series
+ * with that title already, for the answer to name. Run under the authored lock.
+ */
+async function created(root: string, { title, typed }: { title: string; typed: string }): Promise<{ record: AuthoredSeriesInput; twin: AuthoredSeries | null }> {
     const used = await taken(root);
     const slug = slugFrom(typed, title, used.slugs);
     const record = { ...newSeries(idFor(slug, used.ids)), title, slug };
-    return record as unknown as AuthoredSeriesInput;
+    return { record: record as unknown as AuthoredSeriesInput, twin: used.series.find((entry) => titleKey(entry.title) === titleKey(title)) ?? null };
 }
 
 /** Thrown for a save of what's stored already. No one's mistake, so it isn't a refusal. */
@@ -265,20 +269,20 @@ export async function runSeriesAction(kind: SeriesActionKind, form: unknown, opt
         await options.afterCheck?.();
         // Stamped as the Publish screen's fixes are: the web curator, against the live revision the page showed.
         const review = { baseRevisionId: base, origin: 'curator' as const, actor: options.actor ?? WEB_ACTOR, reviewedAt: new Date().toISOString() };
-        const { made, record: saved } = await withLock(AUTHORED_LOCK, { root, leaseMs: AUTHORED_LEASE_MS, waitMs: options.waitMs ?? AUTHORED_WAIT_MS }, async (lock) => {
+        const { made, twin, record: saved } = await withLock(AUTHORED_LOCK, { root, leaseMs: AUTHORED_LEASE_MS, waitMs: options.waitMs ?? AUTHORED_WAIT_MS }, async (lock) => {
             lock.signal.throwIfAborted();
             // Before anything else a repeat would be refused for: its web address is taken, by the series it made.
             const key = fresh?.key ?? null;
             const before = fresh && key !== null ? await madeBefore(root, { ...fresh, key }) : null;
-            if (before) return { made: false, record: before };
+            if (before) return { made: false, twin: null, record: before };
             if ((await liveRevision(root)) !== base) throw new StaleSeries(MOVED);
-            const record = edit?.record ?? (await created(root, fresh!));
+            const { record, twin } = edit ? { record: edit.record, twin: null } : await created(root, fresh!);
             seriesId = record.id;
             if (fresh && key !== null) await noteMade(root, { key, title: fresh.title, typed: fresh.typed, seriesId: record.id, reviewedAt: review.reviewedAt }, lock);
-            return { made: true, record: await writeAuthoredRecord(record, { expectedVersion: edit?.current.version ?? 0, root, lock, review }) };
+            return { made: true, twin, record: await writeAuthoredRecord(record, { expectedVersion: edit?.current.version ?? 0, root, lock, review }) };
         });
         if (kind === 'edit') return answer('done', saved.id, DONE_ANSWER.edit);
-        return answer('done', saved.id, made ? DONE_ANSWER.create(saved.title) : DONE_ANSWER.repeat(saved.title), { href: `/curation/series/${saved.id}`, title: seriesName(saved.title) });
+        return answer('done', saved.id, made ? DONE_ANSWER.create(saved, twin) : DONE_ANSWER.repeat(saved.title), { href: `/curation/series/${saved.id}`, title: seriesName(saved.title) });
     } catch (error) {
         if (error instanceof SeriesFormError) return answer('invalid', seriesId, error.message, error.field ? { field: error.field } : {});
         if (error instanceof UnchangedSeries) return answer('unchanged', seriesId, error.message);
@@ -389,6 +393,7 @@ export async function loadSeriesDetail(seriesId: string): Promise<{ state: 'read
             photoCount: record.photoIds.length,
             carriedOver: record.carryOver !== undefined,
             inWorkOrder: order.has(record.id),
+            hasCover: record.cover !== null && record.photoIds.includes(record.cover.photoId),
         },
     };
 }

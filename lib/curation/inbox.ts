@@ -42,6 +42,7 @@ import { readDraftPlan } from './pins';
 import { placedItems } from './placement';
 import { listEvents } from './repository';
 import { bindSuggestions, linkedNewItems } from './resolutions';
+import { seriesName as seriesTitle } from './series-view';
 
 /**
  * Reads the inbox for the curator's page (#14's 14-3): every event, grouped
@@ -234,18 +235,16 @@ function factsOf(event: CurationEvent): InboxDetail['facts'] {
     return rows;
 }
 
-/** A decision in History, with its series by title and the ID kept beside it. */
-function decisionDetail(decision: CurationEvent['decisions'][number], series: readonly SeriesOption[]): string {
+/** A line that names series by ID, as a suggestion's evidence does, with their titles instead. */
+const titled = (text: string, series: readonly SeriesOption[]) => text.replace(/\bser_[a-z0-9][a-z0-9_-]*/g, (id) => seriesName(series, id));
+
+/** What a decision did, by title and file name. The records it wrote, and any identity decision, are `curation show`'s, by ID. */
+function decisionDetail(decision: CurationEvent['decisions'][number], series: readonly SeriesOption[], registry: Registry | null): string {
     const parts: string[] = [];
     if (decision.seriesId === null) parts.push('left unassigned');
-    else if (decision.seriesId !== undefined) {
-        const name = seriesName(series, decision.seriesId);
-        parts.push(name === decision.seriesId ? name : `${name} (${decision.seriesId})`);
-    }
-    if (decision.placement) parts.push(typeof decision.placement === 'string' ? `at the ${decision.placement}` : `after ${decision.placement.after}`);
+    else if (decision.seriesId !== undefined) parts.push(seriesName(series, decision.seriesId));
+    if (decision.placement) parts.push(typeof decision.placement === 'string' ? `at the ${decision.placement}` : `after ${photoName(null, registry, decision.placement.after)}`);
     if (decision.reason) parts.push(`"${printable(decision.reason)}"`);
-    if (decision.writes?.length) parts.push(`wrote ${decision.writes.map((entry) => `${entry.record} v${entry.version}`).join(', ')}`);
-    if (decision.identityDecisionId) parts.push(`identity decision ${decision.identityDecisionId}`);
     return parts.join(', ');
 }
 
@@ -486,7 +485,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         candidates: event.derivedFacts.candidates ?? [],
         references,
         suggestions: {
-            series: suggestedSeries ? { value: suggestedSeries.value, confidence: suggestedSeries.confidence, producedBy: suggestedSeries.producedBy, producedAt: suggestedSeries.producedAt, evidence: suggestedSeries.evidence.map((line) => scrubbed(printable(line))) } : null,
+            series: suggestedSeries ? { value: suggestedSeries.value, confidence: suggestedSeries.confidence, producedBy: suggestedSeries.producedBy, producedAt: suggestedSeries.producedAt, evidence: suggestedSeries.evidence.map((line) => titled(scrubbed(printable(line)), series)) } : null,
             placement: placement ? { value: placement.value, confidence: placement.confidence, producedBy: placement.producedBy, producedAt: placement.producedAt, evidence: placement.evidence.map((line) => scrubbed(printable(line))) } : null,
         },
         edits: event.edits
@@ -500,7 +499,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
             : null,
         placed: await placedOf(root, event, series),
         lastApprovedSeries: event.decisions.filter((decision) => decision.action === 'approve').at(-1)?.seriesId ?? null,
-        decisions: event.decisions.map((decision) => ({ action: decision.action, at: decision.at, by: printable(decision.by), detail: decisionDetail(decision, series) })),
+        decisions: event.decisions.map((decision) => ({ action: decision.action, at: decision.at, by: printable(decision.by), detail: decisionDetail(decision, series, registry) })),
         reviewedAt: event.reviewedAt,
         reviewedBy: event.reviewedBy === null ? null : printable(event.reviewedBy),
         can,
@@ -523,7 +522,7 @@ async function seriesOptions(root: string): Promise<{ series: SeriesOption[]; pr
     const { series, problems } = await readAuthoredSeries(root);
     const options = series.map((entry) => ({
         id: entry.id,
-        label: entry.title.trim() || entry.id,
+        label: seriesTitle(entry.title),
         visibility: entry.visibility,
         members: entry.photoIds.map((photoId) => ({ photoId, shortId: shortIdOf(photoId) })),
     }));

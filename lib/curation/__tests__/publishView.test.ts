@@ -142,7 +142,7 @@ describe('the join, over 16-1 reasons', () => {
             const record: Issue['record'] = { kind: 'series', id: SERIES };
             const page = `/curation/series/${SERIES}`;
             const waysFor = (...errors: Issue[]) => ledgerFor([], errors).blockers.map(({ message, ways }) => [message, ways ?? []]);
-            expect(waysFor(offWork(SERIES))).toEqual([['The published series View test has no place in the Work order.', [{ label: 'Put it on Work', name: 'View test', href: '/curation/series#put-on-work-heading' }]]]);
+            expect(waysFor(offWork(SERIES))).toEqual([["View test is set to Published but isn't on Work. Put it on Work, or make it a draft.", [{ label: 'Put it on Work', name: 'View test', href: '/curation/series#put-on-work-heading' }]]]);
             expect(waysFor(error('refs.featured', site, 'featuredSeriesIds[1]', `${SERIES} is not a published series.`))).toEqual([['View test is not a published series.', [{ label: 'Choose what Home features', href: '/curation/series#featured-heading' }]]]);
             // Both words are on one page, so one link, to the first that's missing.
             const needs = (field: string, word: string) => error('description.series-copy', record, field, `A published series needs a ${word}.`);
@@ -185,7 +185,7 @@ describe('the join, over 16-1 reasons', () => {
             const at = (n: number) => error('order.unknown-photo', { kind: 'series', id: 'ser_elsewhere' }, 'photoIds', `Unknown photo ${n}.`);
             const lacks = [at(1), at(2), at(1), offWork('ser_elsewhere')];
             expect(ledgerFor([], lacks).blockers.map(({ record, field, message }) => [record, field, message])).toEqual([
-                ['ser_elsewhere', 'order and Work order', 'Unknown photo 1. Unknown photo 2. The published series ser_elsewhere has no place in the Work order.'],
+                ['ser_elsewhere', 'order and Work order', "Unknown photo 1. Unknown photo 2. ser_elsewhere is set to Published but isn't on Work. Put it on Work, or make it a draft."],
             ]);
             // The site's own errors aren't about one thing, so each keeps its entry.
             expect(ledgerFor([], [error('refs.featured', site, 'featuredSeriesIds[0]', 'One.'), error('refs.featured', site, 'featuredSeriesIds[1]', 'Two.')]).blockers).toHaveLength(2);
@@ -498,6 +498,18 @@ describe("a photograph's name in History", () => {
         expect(revisionPhotoNames([photo(undefined, long)], registry)(PHOTO)).toBe('DSC_8126.jpg');
         expect(revisionPhotoNames([photo(undefined, long)], null)(PHOTO)).toBe('White salt to the horizon, a single set…');
         expect(revisionPhotoNames([null], null)(PHOTO)).toBe('Photograph 00000000');
+    });
+});
+
+describe("the ledger's names", () => {
+    it('knows an untitled photograph by its file, with its folders only when two share a name, and an untitled series as one', () => {
+        const other = PHOTO.replace(/.$/, 'f');
+        const registryOf = (path: string) => ({ photos: { [PHOTO]: { source: { path: 'desert/DSC_8126.jpg' } }, [other]: { source: { path } } } }) as unknown as Registry;
+        const none = { ...content, photos: [], series: [{ ...content.series[0], title: ' ' }] };
+        const names = (path: string) => new Names({ active: none as RevisionContent, candidate: none as unknown as CandidateContent, layer: { ...layer, photos: [], series: [] }, registry: registryOf(path) });
+        expect(names('coast/DSC_8127.jpg').photo(PHOTO)).toBe('DSC_8126.jpg');
+        expect(names('coast/DSC_8126.jpg').photo(PHOTO)).toBe('desert/DSC_8126.jpg');
+        expect(names('x.jpg').series(SERIES)).toBe('Untitled series');
     });
 });
 

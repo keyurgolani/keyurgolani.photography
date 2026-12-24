@@ -14,7 +14,7 @@ export const VISIBILITY_LABEL: Record<SeriesVisibility, string> = { published: '
 
 /** What each visibility does at the next publish, beside its choice. */
 export const VISIBILITY_HINT: Record<SeriesVisibility, string> = {
-    published: 'On the site from the next publish, once it has photographs, a cover and a place in Work order.',
+    published: 'On the site from the next publish, once it has all it needs.',
     draft: 'Not on the site yet. Use it while the series is being written.',
     hidden: 'Kept off the site, and off Work, at the next publish.',
 };
@@ -47,6 +47,26 @@ export interface SeriesDetail {
     photoCount: number;
     carriedOver: boolean;
     inWorkOrder: boolean;
+    /** One of its own photographs is its cover. */
+    hasCover: boolean;
+}
+
+/**
+ * What a published series still lacks, each with where it's given: what a publish would refuse it for
+ * (description.series-copy, order.empty-series, order.cover and refs.series-order in lib/catalog). Gallery, carried over
+ * at the launch, goes without both statements until one is written.
+ */
+export function publishNeeds(series: Pick<SeriesDetail, 'title' | 'statement' | 'shortStatement' | 'photoCount' | 'hasCover' | 'inWorkOrder' | 'carriedOver'>): { label: string; href: string }[] {
+    const blank = (text: string) => text.trim() === '';
+    const wordless = series.carriedOver && blank(series.statement) && blank(series.shortStatement);
+    return [
+        ...(blank(series.title) ? [{ label: 'A title', href: '#series-title' }] : []),
+        ...(blank(series.statement) && !wordless ? [{ label: 'A statement', href: '#series-statement' }] : []),
+        ...(blank(series.shortStatement) && !wordless ? [{ label: 'A short statement', href: '#series-short-statement' }] : []),
+        ...(series.photoCount === 0 ? [{ label: 'Photographs', href: '#sequence-heading' }] : []),
+        ...(series.hasCover ? [] : [{ label: 'A cover', href: '#cover-heading' }]),
+        ...(series.inWorkOrder ? [] : [{ label: 'A place on Work', href: '/curation/series#put-on-work-heading' }]),
+    ];
 }
 
 export type SeriesActionKind = 'create' | 'edit';
@@ -89,7 +109,10 @@ export function photoCountLabel(count: number): string {
 export const NOTHING_PUBLIC = 'Nothing is public until you publish.';
 
 export const DONE_ANSWER = {
-    create: (title: string) => `Made ${seriesName(title)}, a draft. ${NOTHING_PUBLIC}`,
+    create: ({ title, slug }: { title: string; slug: string }, /** Another series of the same title, if there is one. */ twin: { title: string; slug: string } | null) =>
+        twin
+            ? `Made ${seriesName(title)}, a draft at /work/${slug}. There was already a series called ${seriesName(twin.title)}, at /work/${twin.slug}. ${NOTHING_PUBLIC}`
+            : `Made ${seriesName(title)}, a draft. ${NOTHING_PUBLIC}`,
     /** The press before this one made it, and its answer was lost. */
     repeat: (title: string) => `${seriesName(title)} was already made by your earlier press, so no second one was made.`,
     edit: `Saved to the draft. ${NOTHING_PUBLIC}`,
@@ -169,7 +192,7 @@ export interface WorkOrderView {
     offWork: WorkSeries[];
     /** Every series the screen can show, in Work order and then by title, for the featured choice. */
     all: WorkSeries[];
-    /** The featured series' IDs, in their order: Home opens on the first one a publish holds. */
+    /** The featured series' IDs, in the order Home plays them, from whichever it starts on. */
     featured: string[];
 }
 

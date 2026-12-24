@@ -1002,6 +1002,19 @@ export function reopenHint(item: Pick<InboxDetail, 'type' | 'replacement'> & Par
 
 export const visibilityNote = (option: SeriesOption | undefined) => (option && option.visibility !== 'published' ? ` (${option.visibility})` : '');
 
+/** Why an item settled by placement needs nothing, by title: the series its photograph is in, or else the live site. */
+export function placedText(references: readonly HolderRef[] | null, series: readonly SeriesOption[]): string {
+    const names = (references ?? []).filter((ref) => ref.kind === 'series').map((ref) => seriesName(series, ref.id));
+    return `It is ${names.length > 0 ? `in ${joined(names)}` : references?.length ? 'on the site already' : 'placed already'}, so it needs nothing.`;
+}
+
+/** Who did something to an item, after what was done or when, in the owner's words where the recorded name is one of ours. */
+export function whoText(by: string | null): string {
+    if (by === 'curator:web') return 'from this screen';
+    if (by === 'curator:cli') return 'with the photos command';
+    return by === 'watcher' ? 'by the watcher' : `by ${by ?? 'unknown'}`;
+}
+
 /** What holds a photograph, by title: the live revision apart from the working layer's series, and a draft series marked as one. */
 export function referencedByText(references: readonly HolderRef[] | null, series: readonly SeriesOption[]): string {
     if (references === null) return "Can't tell: a revision or working-layer file can't be read.";

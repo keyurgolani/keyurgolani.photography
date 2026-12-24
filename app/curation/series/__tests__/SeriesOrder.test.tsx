@@ -661,18 +661,24 @@ describe("the Series screen's Work order and featured series", () => {
         const boxes = within(group).getAllByRole('checkbox');
         expect(boxes.map((box) => (box.closest('label') as HTMLElement).textContent)).toEqual(['Harbor', 'Coast', 'Salt roads, draft']);
         expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([true, false, true]);
-        expect(group).toHaveAccessibleDescription(/Only a published series can be featured/);
+        expect(group).toHaveAccessibleDescription(/^Home starts on one of these at random each visit, .*Only a published series can be featured/);
         fireEvent.click(boxes[1]);
         fireEvent.click(boxes[2]);
         await press(screen.getByRole('button', { name: 'Save featured' }));
         expect(sent.forms).toEqual([{ action: 'work', fields: { featured: ['ser_harbor', 'ser_coast'], ...SITE, op: 'featured' } }]);
         expect(screen.getByRole('status')).toHaveFocus();
     });
+
+    it("says beside a published series off Work that it can't publish yet", () => {
+        const [harbor, coast, roads] = WORK.all;
+        render(<FeaturedForm work={{ ...WORK, order: [harbor], offWork: [coast, roads], featured: ['ser_harbor', 'ser_coast'] }} activeRevisionId={LIVE} />);
+        expect(screen.getAllByRole('checkbox').map((box) => (box.closest('label') as HTMLElement).textContent)).toEqual(['Harbor', "Coast, not on Work, so it can't publish yet"]);
+    });
 });
 
 describe("a series' text form beside its order", () => {
     it('keeps what was typed when an order change brings the next version, and saves with that version', async () => {
-        const detail: SeriesDetail = { id: SERIES, version: 7, title: 'Harbor', slug: 'harbor', statement: 'The harbor.', shortStatement: 'The harbor.', visibility: 'published', photoCount: 3, carriedOver: false, inWorkOrder: true };
+        const detail: SeriesDetail = { id: SERIES, version: 7, title: 'Harbor', slug: 'harbor', statement: 'The harbor.', shortStatement: 'The harbor.', visibility: 'published', photoCount: 3, carriedOver: false, inWorkOrder: true, hasCover: true };
         const { rerender } = render(<SeriesEditForm detail={detail} activeRevisionId={LIVE} />);
         fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Harbor at first light' } });
         rerender(<SeriesEditForm detail={{ ...detail, version: 8 }} activeRevisionId={LIVE} />);

@@ -517,3 +517,13 @@ test('shows visitors none of it until a publish, and the published series\' chan
         expect(await (await request.get('/work')).text()).not.toContain(NEW.renamed);
     });
 });
+
+test("a series that isn't there keeps the curator's header and leads back to the list", async ({ page }) => {
+    const response = await page.goto(`${curatorOrigin()}/curation/series/ser_gone`);
+    expect(response?.status()).toBe(404);
+    await waitForHydration(page);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText("That series isn't here");
+    await expect(page.getByRole('navigation', { name: 'Curation' })).toBeVisible();
+    await page.getByRole('link', { name: 'All series' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Series' })).toBeVisible();
+});

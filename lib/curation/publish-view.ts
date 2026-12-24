@@ -8,6 +8,7 @@ import type { Registry } from '../identity/types';
 import { type Blocker, type BlockerLink, type Compare, type Fix, type KindLabel, type Ledger, type LedgerRow, type Picture, type PublishWarning, type ReviewLabel, type ReviewTarget, type UsePublishedFix, type Way } from './publish-facts';
 import { textDiff } from './text-diff';
 import { fileParts, shortIdOf } from './inbox-view';
+import { seriesName } from './series-view';
 import { dayToken } from './publish-history';
 
 /**
@@ -109,17 +110,21 @@ export class Names {
 
     series(id: string): string {
         const { candidate, active, layer } = this.input;
-        const title = candidate.series.find((entry) => entry.id === id)?.title || active.series.find((entry) => entry.id === id)?.title || layer.series.find((entry) => entry.id === id)?.title;
-        return title || id;
+        const held = [candidate, active, layer].flatMap(({ series }) => series.find((entry) => entry.id === id) ?? []);
+        // Its ID only when nothing holds it, so there's no title to know it by.
+        return held.length > 0 ? seriesName(held.find((entry) => entry.title.trim())?.title ?? '') : id;
     }
 
-    /** A photograph by its title, or its file name and short ID, as the Inbox shows it. */
+    /** A photograph by its title, or its file's name, with its folders when another file is named the same. */
     photo(id: string): string {
         const { candidate, active, layer, registry } = this.input;
         const title = candidate.photos.find((entry) => entry.id === id)?.title ?? active.photos.find((entry) => entry.id === id)?.title ?? layer.photos.find((entry) => entry.id === id)?.title;
         if (title) return title;
         const source = registry?.photos[id]?.source?.path;
-        return source ? `${fileParts(source).name} (${shortIdOf(id)})` : shortIdOf(id);
+        if (!source) return shortIdOf(id);
+        const { name } = fileParts(source);
+        const shared = Object.entries(registry?.photos ?? {}).some(([other, photo]) => other !== id && photo.source?.path && fileParts(photo.source.path).name === name);
+        return shared ? source : name;
     }
 
     record(record: IssueRecord): string {
@@ -294,9 +299,9 @@ export function summaryOf(change: CatalogChange, input: Pick<LedgerInput, 'activ
     const after = change.after as Record<string, Json> | Json[] | null;
     if (record.kind === 'site') {
         if (field === 'featuredSeriesIds') {
-            const was = Array.isArray(before) ? before : [];
+            // Every one, since Home starts on any of them.
             const now = Array.isArray(after) ? after : [];
-            return now.length > 0 && now[0] !== was[0] ? `Home features ${names.series(String(now[0]))} first` : 'Home features other series';
+            return now.length > 0 ? `Home features ${list(now.map((id) => names.series(String(id))))}` : 'Home features no series';
         }
         return 'The Work order changes';
     }
@@ -680,8 +685,10 @@ function issueText(issues: readonly Issue[], names: Names): string {
     const texts = issues.map((issue) => {
         const need = NEEDS_RE.exec(issue.message)?.[1];
         if (need) return need === needs[0] ? `A published series needs ${list(needs)}.` : '';
-        // "Add it to seriesOrder." is for whoever edits the file; here the link beside it says what to do.
-        return named(`${issue.message}${issue.hint && issue.code !== 'refs.series-order' ? ` ${issue.hint}` : ''}`, names);
+        // The rule's own words are for whoever edits the file: "Add it to seriesOrder."
+        const offWork = orderedSeries(issue);
+        if (offWork) return `${names.series(offWork)} is set to Published but isn't on Work. Put it on Work, or make it a draft.`;
+        return named(`${issue.message}${issue.hint ? ` ${issue.hint}` : ''}`, names);
     });
     return [...new Set(texts)].filter(Boolean).join(' ');
 }

@@ -11,8 +11,8 @@ import { loadSeriesScreen } from '@/lib/curation/series-form';
 import { NOTHING_PUBLIC } from '@/lib/curation/series-view';
 
 /**
- * `/curation/series` (#150): every series in the working layer, and New
- * series (2a), then the Work order and the featured series (2b). It reads
+ * `/curation/series` (#150): every series in the working layer, the Work
+ * order and the featured series (2b), then New series (2a). It reads
  * per request, behind requireCurator(), and writes nothing; its forms post
  * to ./actions.ts, and each series' page is ./[seriesId]/page.tsx.
  */
@@ -47,17 +47,20 @@ export default async function SeriesPage() {
                     <p className={series.lead}>Every series in the draft, in Work order and then by title. What you change here changes the draft. {NOTHING_PUBLIC}</p>
                     <Turns>
                         <div className={series.layout}>
-                            <SeriesList rows={screen.rows} unreadable={screen.unreadable} />
-                            <NewSeriesForm activeRevisionId={screen.activeRevisionId} />
-                        </div>
-                        {screen.work === null ? (
-                            <p className={series.unreadable}>Work order and the featured series can&apos;t be read right now, so they can&apos;t be changed here. The server log names the problem.</p>
-                        ) : (
-                            <div className={series.layout}>
-                                <WorkOrderEditor work={screen.work} activeRevisionId={screen.activeRevisionId} />
-                                <FeaturedForm work={screen.work} activeRevisionId={screen.activeRevisionId} />
+                            <div>
+                                <SeriesList rows={screen.rows} unreadable={screen.unreadable} />
+                                {screen.work === null ? (
+                                    <p className={series.unreadable}>Work order and the featured series can&apos;t be read right now, so they can&apos;t be changed here. The server log names the problem.</p>
+                                ) : (
+                                    <WorkOrderEditor work={screen.work} activeRevisionId={screen.activeRevisionId} />
+                                )}
                             </div>
-                        )}
+                            {/* New series last: it's the one that isn't used day to day. */}
+                            <div>
+                                {screen.work === null ? null : <FeaturedForm work={screen.work} activeRevisionId={screen.activeRevisionId} />}
+                                <NewSeriesForm activeRevisionId={screen.activeRevisionId} />
+                            </div>
+                        </div>
                     </Turns>
                 </main>
             )}

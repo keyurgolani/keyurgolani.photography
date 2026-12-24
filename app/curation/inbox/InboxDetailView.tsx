@@ -14,6 +14,7 @@ import {
     hasPublishedStatement,
     identityLine,
     itemName,
+    placedText,
     referencedByText,
     seriesMembershipText,
     seriesName,
@@ -21,6 +22,7 @@ import {
     systemResponse,
     SYSTEM_RESPONSE,
     bindWaitingText,
+    whoText,
     type InboxDetail,
     type InboxView,
 } from '@/lib/curation/inbox-view';
@@ -89,7 +91,7 @@ function SourceFacts({ view, detail }: { view: ReadyView; detail: InboxDetail })
                       label: 'Reviewed',
                       value: (
                           <>
-                              <LocalTime at={detail.reviewedAt} /> by {detail.reviewedBy ?? 'unknown'}
+                              <LocalTime at={detail.reviewedAt} /> {whoText(detail.reviewedBy)}
                           </>
                       ),
                   },
@@ -286,8 +288,8 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                         ...(detail.bindWaiting?.kind === 'bind' ? [{ label: 'Bind waiting', value: bindWaitingText(detail.bindWaiting) }] : []),
                         // A processing failure says it in its strip above.
                         ...(retry && !failure ? [{ label: 'Retry waiting', value: retry }] : []),
-                        // As `curation show` says it, from the same placement lookup.
-                        ...(detail.placedBy ? [{ label: 'Already placed', value: `${sentence(detail.placedBy)}, so it needs no judgment while it stays there.` }] : []),
+                        // From the same placement lookup as `curation show`, which names what holds it by ID.
+                        ...(detail.placedBy ? [{ label: 'Already placed', value: placedText(detail.references, view.series) }] : []),
                         ...(detail.unplacedSeries ? [{ label: 'No longer placed', value: `To put it back, reopen it and approve it into ${labelOf(detail.unplacedSeries)}.` }] : []),
                     ]}
                 />
@@ -321,7 +323,7 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                         <ol className={styles.history}>
                             {detail.decisions.map((decision, index) => (
                                 <li key={index}>
-                                    <LocalTime at={decision.at} /> {decision.action} by {decision.by}
+                                    <LocalTime at={decision.at} /> {decision.action} {whoText(decision.by)}
                                     {decision.detail ? `: ${decision.detail}` : ''}
                                 </li>
                             ))}
