@@ -304,3 +304,48 @@
     max-width: none;
   }
 }
+
+/* The page's end on a phone (AboutFoot.tsx), in the look of Work's. From 40rem up the nav is still in reach. */
+.foot {
+  display: none;
+}
+
+@media (max-width: 39.99rem) {
+  /* The foot is the page's bottom now, close under the links. */
+  .root {
+    min-height: 0;
+  }
+
+  .foot {
+    display: block;
+    padding: 0 var(--site-gutter) 1.25rem;
+  }
+}
+
+.footLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75rem;
+  margin: 0;
+  padding: 1.25rem 0 0;
+  border-top: 1px solid var(--gah-rule);
+  list-style: none;
+}
+
+.footLink {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--gah-ink);
+  font-family: var(--gah-font-sans);
+  font-size: var(--gah-type-ui);
+  letter-spacing: var(--gah-label-tracking);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.footLink:focus-visible {
+  text-underline-offset: 0.4em;
+}

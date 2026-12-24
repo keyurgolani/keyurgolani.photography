@@ -313,6 +313,9 @@ test.describe('on the desktop project', () => {
 
                 await openAbout(page);
                 await scrollToEnd(page);
+                // A phone's foot comes after the links.
+                const footLinks = await page.getByRole('contentinfo').getByRole('link').count();
+                for (let press = 0; press < footLinks; press++) await page.keyboard.press('Shift+Tab');
                 const back: number[] = [];
                 for (let press = 0; press < ENABLED.length; press++) {
                     await page.keyboard.press('Shift+Tab');
