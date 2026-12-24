@@ -37,12 +37,12 @@
   gap: 1.5rem;
   max-width: 90rem;
   margin-inline: auto;
-  padding: 1.5rem 1.25rem 2rem;
+  padding: var(--page-top) 1.25rem 2rem;
 }
 
 @media (min-width: 40rem) {
   .layout {
-    padding: 2.5rem 6% 3rem;
+    padding: var(--page-top) 6% 3rem;
   }
 }
 
@@ -52,7 +52,7 @@
     grid-template-columns: 41% minmax(0, 1fr);
     gap: 0;
     /* 6% of the 90rem the layout stops at. Left to grow with the window, the padding shrank the portrait on wider screens. */
-    padding: 6rem min(6%, 5.4rem) 4rem;
+    padding: var(--page-top) min(6%, 5.4rem) 4rem;
   }
 }
 

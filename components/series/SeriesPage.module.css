@@ -11,7 +11,8 @@
 
 .header {
   max-width: 44rem;
-  padding: clamp(3rem, 9vw, 7.5rem) 0 clamp(2rem, 4vw, 3.5rem);
+  /* The All work link's box is taller than its words, so they start where the other pages' first words do. */
+  padding: calc(var(--page-top) - 0.75rem) 0 clamp(2rem, 4vw, 3.5rem);
 }
 
 /* On a wide screen the statement sits beside the title and the facts, so the cover starts on the first screen. The facts
@@ -24,7 +25,6 @@
     grid-template-rows: auto auto 1fr;
     column-gap: clamp(2rem, 5vw, 5rem);
     max-width: none;
-    padding-top: clamp(2.5rem, 4vw, 4rem);
   }
 
   .header > * {
@@ -40,7 +40,7 @@
 
 /* The All work link above the title (#5), the same link as the one at the end. */
 .back {
-  margin: 0 0 clamp(1rem, 2.5vw, 1.75rem);
+  margin: 0 0 clamp(0.75rem, 2.5vw, 1.75rem);
 }
 
 /* The serif and its weight come from the global heading rule. */
