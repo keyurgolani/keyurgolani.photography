@@ -75,3 +75,33 @@ test('Close on a photograph opened by its link takes its place in the history', 
     await page.goBack();
     await expect(page).toHaveURL(`${origin()}/about`);
 });
+
+test('closing a photograph, over its series or on its own page, is never logged as the page shifting', async ({ page }) => {
+    await page.addInitScript(() => {
+        const seen: number[] = [];
+        Object.assign(window, { shifts: seen });
+        new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) seen.push((entry as PerformanceEntry & { value: number }).value);
+        }).observe({ type: 'layout-shift', buffered: true });
+    });
+    const shifts = () => page.evaluate(() => (window as unknown as { shifts: number[] }).shifts);
+    const settle = async () => {
+        await expect(entry(page, 5)).toBeFocused();
+        // The copy that flies back has landed.
+        await expect(page.locator('body > [aria-hidden="true"] img')).toHaveCount(0);
+        await page.waitForTimeout(300);
+    };
+    await open(page, 5);
+    await page.waitForTimeout(600);
+    await page.evaluate(() => void ((window as unknown as { shifts: number[] }).shifts.length = 0));
+    await page.getByRole('button', { name: 'Close' }).click();
+    await settle();
+    expect(await shifts()).toEqual([]);
+    await page.goto(`${origin()}${LONG}/photo/${photo(5)}`);
+    await waitForHydration(page);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => void ((window as unknown as { shifts: number[] }).shifts.length = 0));
+    await page.getByRole('link', { name: 'Close' }).click();
+    await settle();
+    expect(await shifts()).toEqual([]);
+});

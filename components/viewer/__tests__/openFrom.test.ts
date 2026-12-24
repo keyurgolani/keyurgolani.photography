@@ -165,6 +165,23 @@ describe('the modal closes back into its place', () => {
         expect(layer.isConnected).toBe(false);
     });
 
+    it('is put in the page afresh when it changes place, so the browser logs no shift', () => {
+        const places: string[] = [];
+        const append = vi.spyOn(document.body, 'append').mockImplementation(function (this: HTMLElement, ...nodes) {
+            for (const node of nodes) {
+                if (node instanceof HTMLElement && node.ariaHidden !== null) places.push(node.style.position);
+                this.appendChild(node as Node);
+            }
+        });
+        const anchor = link(new DOMRect(20, 300, 300, 200));
+        const dialog = modal(imageAt(new DOMRect(200, 100, 600, 400)));
+        places.length = 0;
+        returnTo(dialog, anchor);
+        append.mockRestore();
+        expect(places.filter(Boolean)).toEqual(['fixed', 'absolute']);
+        expect(document.body.querySelectorAll('body > [aria-hidden="true"]')).toHaveLength(1);
+    });
+
     it('starts cut where the stage cuts it, as when it is zoomed, and opens up on the way', () => {
         const dialog = modal(imageAt(new DOMRect(0, 0, 1200, 800)));
         Object.defineProperty(dialog, 'clientWidth', { value: 1200 });

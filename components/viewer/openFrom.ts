@@ -278,10 +278,12 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
             return;
         }
         const { image, box } = place;
-        // On the page from here, not the screen, so a scroll takes both. The ground still covers the screen.
+        // On the page from here, not the screen, so a scroll takes both. The ground still covers the screen. Put in
+        // afresh below, since what changes its place while it stays in the page is logged as the page shifting.
         layer.style.cssText += `;position:absolute;inset:${window.scrollY}px auto auto ${window.scrollX}px;width:${window.innerWidth}px;height:${window.innerHeight}px`;
         ground.style.position = 'fixed';
         layOut(copy, box);
+        document.body.append(layer);
         // Its own place is empty until the photograph is back in it. The two change over in one go: both at once, not quite
         // at full strength, would show stronger than either.
         const empty = image.animate([{ opacity: 0 }, { opacity: 0 }], FLIGHT.duration + 2 * HOLD_MS);
