@@ -39,11 +39,6 @@ const config: Config = {
         '3xl': '1920px',
         '4xl': '2560px',
       },
-      colors: {
-        background: "var(--background-color)",
-        primary: "var(--primary-color)",
-        secondary: "var(--secondary-color)",
-      },
       fontFamily: {
         sans: ["var(--font-sans)", "sans-serif"],
         serif: ["var(--font-serif)", "serif"],

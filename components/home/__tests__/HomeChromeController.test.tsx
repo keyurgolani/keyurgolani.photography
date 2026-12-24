@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { mediaListenerCounts, setPrefersReducedMotion } from '@/test/matchMedia';
 import { setDocumentVisibility } from '@/test/visibility';
 import HomeChromeController, { HomeChrome, HomeVignette } from '../HomeChromeController';
-import { HOME_CHROME_FADE_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from '../homeChromeConfig';
+import { HOME_CHROME_FADE_MS, HOME_CHROME_FIRST_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from '../homeChromeConfig';
 import { useHomeChrome, type HomeChromeApi } from '../useHomeChrome';
 
 const IDLE = HOME_CHROME_IDLE_MS;
@@ -739,7 +739,7 @@ describe('HomeChromeController', () => {
       expect(state()).toBe('immersive');
     });
 
-    it('a photograph shown ends loading at once and stays immersive, and the intro settling on its own report shows the chrome for one idle', () => {
+    it('a photograph shown ends loading at once and stays immersive, and a moment after the intro settles on its own report the chrome shows for one idle', () => {
       renderHome({ loading: true });
       act(() => api.reportPhoto('shown'));
       expect(main()).toHaveAttribute('data-home-loading', 'false');
@@ -750,6 +750,10 @@ describe('HomeChromeController', () => {
       expect(main()).toHaveAttribute('data-home-intro', 'revealing');
       act(() => api.reportIntro('settled'));
       expect(main()).toHaveAttribute('data-home-intro', 'settled');
+      // The photograph alone first.
+      advance(HOME_CHROME_FIRST_MS - 1);
+      expect(state()).toBe('immersive');
+      advance(1);
       expect(state()).toBe('interactive');
       expect(holds()).toBe('');
       advance(IDLE - 1);
@@ -761,7 +765,23 @@ describe('HomeChromeController', () => {
       expect(state()).toBe('immersive');
     });
 
-    it('with no intro to play, as under reduced motion, the chrome waits for the photograph', () => {
+    it('says once the first showing is over, for the portrait on a phone, and not while the opening plays', () => {
+      renderHome({ loading: true });
+      act(() => api.reportPhoto('shown'));
+      act(() => api.reportIntro('settled'));
+      advance(HOME_CHROME_FIRST_MS);
+      advance(IDLE);
+      expect(state()).toBe('receding');
+      expect(main()).not.toHaveAttribute('data-home-met');
+      advance(FADE);
+      expect(main()).toHaveAttribute('data-home-met');
+      pointer(main(), 'pointerdown');
+      expect(state()).toBe('interactive');
+      expect(main()).toHaveAttribute('data-home-met');
+    });
+
+    it('with no intro to play, as under reduced motion, the chrome waits for the photograph, and for nothing after it', () => {
+      setPrefersReducedMotion(true);
       renderHome({ loading: true });
       act(() => api.reportIntro('settled'));
       expect(state()).toBe('immersive');
@@ -777,6 +797,7 @@ describe('HomeChromeController', () => {
       advance(IDLE * 2);
       expect(state()).toBe('immersive');
       act(() => setDocumentVisibility('visible'));
+      advance(HOME_CHROME_FIRST_MS);
       expect(state()).toBe('interactive');
     });
 
@@ -818,6 +839,32 @@ describe('HomeChromeController', () => {
       // Once the intro settles, a move wakes it.
       act(() => api.reportIntro('settled'));
       move();
+      expect(state()).toBe('interactive');
+    });
+
+    const PRESSES: [string, () => void][] = [
+      ['a tap', () => void pointer(main(), 'pointerdown')],
+      ['a click', () => void pointer(main(), 'pointerdown', { pointerType: 'mouse', pointerId: 1 })],
+      ['a key', () => void key('keydown', 'ArrowRight')],
+      ['a wheel', () => act(() => void main().dispatchEvent(new WheelEvent('wheel', { bubbles: true })))],
+    ];
+    it.each(PRESSES)('%s during the opening ends it, with no controls over it, once the photograph is in', (_name, press) => {
+      renderHome({ loading: true });
+      act(() => api.reportPhoto('shown'));
+      expect(api.openingPressed).toBe(false);
+      press();
+      expect(api.openingPressed).toBe(true);
+      expect(state()).toBe('immersive');
+      act(() => api.reportIntro('settled'));
+      expect(state()).toBe('immersive');
+      press();
+      expect(state()).toBe('interactive');
+    });
+
+    it.each(PRESSES)('%s while the photograph is still on its way shows the controls, as anywhere on Home', (_name, press) => {
+      renderHome({ loading: true });
+      press();
+      expect(api.openingPressed).toBe(false);
       expect(state()).toBe('interactive');
     });
 

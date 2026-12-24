@@ -17,6 +17,7 @@ import { ThemeProvider } from '../components/ThemeContext';
 import { SUBMIT_GATE_SCRIPT } from '../components/site/submitGateScript';
 import { THEME_INIT_SCRIPT } from '../components/site/themeScript';
 import { getMetadataBase } from '../lib/site/config';
+import { HOME_RETURN_SCRIPT } from '../utils/homeHeroCache';
 import { SITE_NAME, siteOpenGraph } from '../lib/site/metadata';
 
 // Every page renders per request, so the share URLs follow the SITE_URL each server starts with.
@@ -57,6 +58,8 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         {/* Drops a press on a form that opts in until that form has mounted (submitGateScript.ts); inert everywhere else. */}
         <script dangerouslySetInnerHTML={{ __html: SUBMIT_GATE_SCRIPT }} />
+        {/* Home, opened again in a tab that has seen its opening, never paints the opening's cover (homeHeroCache.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: HOME_RETURN_SCRIPT }} />
         <noscript>
           <style>{NO_SCRIPT_THEME_STYLE}</style>
         </noscript>

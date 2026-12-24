@@ -127,7 +127,11 @@ const settle = (page: Page) =>
     );
 
 test('each load starts on the exact featured series the scripted pick names, on its own opening photograph', async ({ page }) => {
-    for (const expected of [THREE, ONE, TWO, TWO]) await load(page, expected);
+    for (const expected of [THREE, ONE, TWO, TWO]) {
+        await load(page, expected);
+        // The tab remembers where it left Home (utils/homeHeroCache.ts): the next load is another visitor's.
+        await page.evaluate(() => sessionStorage.clear());
+    }
 });
 
 test('Next past a series\' last photograph shows the next series\' opening photograph, and the title, link and announcement change', async ({ page }) => {

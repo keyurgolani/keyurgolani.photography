@@ -46,24 +46,8 @@ html {
     --font-primary: var(--font-serif), serif;
     --font-secondary: var(--font-sans), sans-serif;
 
-    /* Light theme (Premium Clean) */
-    --background-color: #FAFAFA; /* Off-white for less harshness */
-    --primary-color: #121212; /* Off-black for text */
-    --primary-color-rgb: 18, 18, 18;
-
     --transition-duration: 0.4s; /* Slightly slower for luxury feel */
     --transition-ease: cubic-bezier(0.22, 1, 0.36, 1); /* Custom ease-out */
-
-    --secondary-color: #2D2D2D;
-}
-
-/* Today's dark legacy variables, which Dark (today's site) and Black both keep. */
-[data-theme="dark"],
-[data-theme="black"] {
-    /* Dark theme (Premium Dark) */
-    --background-color: #050505; /* Deep off-black */
-    --primary-color: #F0F0F0; /* Off-white for text */
-    --primary-color-rgb: 240, 240, 240;
 }
 
 /* The shell owns its ground and its ink, from the painting theme's tokens

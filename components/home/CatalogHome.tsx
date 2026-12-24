@@ -13,7 +13,7 @@ import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import { stepForKey } from '@/components/viewer/viewerKeys';
 import type { HomeLoopSeries, HomeSeries, PublishedHome } from '@/lib/catalog/projections/home';
 import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
-import { hasCompletedHomeHeroIntro, lastHomePlace, markHomeHeroIntroCompleted, rememberHomePlace, type HomePlace } from '@/utils/homeHeroCache';
+import { HOME_RETURN_ATTRIBUTE, hasCompletedHomeHeroIntro, lastHomePlace, markHomeHeroIntroCompleted, rememberHomePlace, restoreHomeVisit, type HomePlace } from '@/utils/homeHeroCache';
 import CatalogSequence from './CatalogSequence';
 import HomeChromeController, { HomeChrome, HomeVignette } from './HomeChromeController';
 import { homeLoopOf } from './homeLoop';
@@ -39,7 +39,23 @@ import styles from './CatalogHome.module.css';
  * by #18's no-photo hold. Every prop ships to visitors, so it takes only the projection and
  * About's portrait view, whose URLs and alt About already shows.
  */
-export default function CatalogHome({ home, portrait = null }: { home: PublishedHome; portrait?: AboutPortraitView | null }) {
+export default function CatalogHome(props: CatalogHomeProps) {
+  // The server can't know this tab was here before, so its HTML is a first visit's, which hydrates as it is. Before that
+  // paints, a tab that was starts over as coming back does, on the photograph and the Pause it left.
+  const [restored, setRestored] = useState(false);
+  useLayoutEffect(() => {
+    if (restoreHomeVisit()) setRestored(true);
+    document.documentElement.removeAttribute(HOME_RETURN_ATTRIBUTE);
+  }, []);
+  return <HomeVisit key={String(restored)} {...props} />;
+}
+
+interface CatalogHomeProps {
+  home: PublishedHome;
+  portrait?: AboutPortraitView | null;
+}
+
+function HomeVisit({ home, portrait = null }: CatalogHomeProps) {
   const series = home.featuredSeries;
   const key = `${home.catalogRevision} ${series?.id}`;
   // Coming back to Home in the same tab carries on from the photograph left on screen, whichever series this render
@@ -146,10 +162,13 @@ interface FeaturedHomeProps {
  * that started the move (Next, for Skip), else to "Enter the series".
  */
 function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = null }: FeaturedHomeProps) {
-  const { reportPhoto, reportIntro, reportHomeState, loading, hold, release } = useHomeChrome();
+  const { reportPhoto, reportIntro, reportHomeState, loading, openingPressed, hold, release } = useHomeChrome();
   const routes = useSiteRoutes();
   const visible = useDocumentVisible();
   const [isSettled, setIsSettled] = useState(hasCompletedHomeHeroIntro);
+  // Opened from another page here, whose menu already said whose site it is, so the opening is only the way in. The page
+  // the browser itself opens mounts before ThemeProvider marks it hydrated.
+  const [fromInside] = useState(() => typeof document !== 'undefined' && document.documentElement.hasAttribute('data-hydrated'));
   /** Something has committed: the opening walk is over. */
   const [shown, setShown] = useState(false);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
@@ -480,7 +499,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
   return (
     <div ref={insideRef} className="contents" data-playback={playback.playbackState}>
       {/* The intro is Home's loading state on a first visit with motion, and leaves About's portrait as the badge. */}
-      <HeroReveal isLoading={loading} onSettled={handleSettled} onPhaseChange={reportIntro} portrait={portrait} copyKey={series.id} />
+      <HeroReveal isLoading={loading} onSettled={handleSettled} onPhaseChange={reportIntro} portrait={portrait} copyKey={series.id} brief={fromInside} pressed={openingPressed} />
 
       {/* This layer takes the pointer instead of the photograph, so a drag or a long press never picks up the image. */}
       <div className="absolute inset-0 z-0 [&>*]:pointer-events-none">

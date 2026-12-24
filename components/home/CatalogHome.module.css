@@ -28,8 +28,8 @@
    panel, fade included, stops 16 px short of v1.1.0's badge, so the badge
    lands in v1.1.0's exact place beside a two-line title. --badge-lane comes
    from components/badgePlace.ts (V110_LANE), set only where Home has the
-   badge. Below 85rem the title would need a third line, so the badge lifts
-   above the story instead (badgePlace()), as it does for a title that still
+   badge. Below 85rem the title would need a third line, so the badge moves
+   right of the story instead (badgePlace()), as it does for a title that still
    reaches the lane. */
 @media (min-width: 85rem) {
   .copy[data-badge-lane] {

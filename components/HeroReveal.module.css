@@ -10,7 +10,7 @@
 .grainBackground {
   position: absolute;
   inset: 0;
-  background-color: var(--background-color);
+  background-color: var(--gah-ground);
 }
 
 /* Grain texture layer on top of solid background */
@@ -78,17 +78,17 @@
 /* Beside the story is badgePlace()'s place where nothing above the story clears, as on a phone held sideways: today's
    place, a quarter of the width right of the center, taken wherever it keeps 16 px from the series title, its
    statement and both links, whatever the nav, the panel's fade or the edges. Where it meets them the badge goes above
-   the story, and where neither fits ('none') it sits beside the story anyway: the intro lands it there. With the text
-   enlarged (HeroReveal's data-text-enlarged on Home's root) the chrome scrolls, so the copy can move under it in either
-   place, and above the scrim the title's ink would lie on the portrait, so it goes back under the scrim, and the scrim
-   carries the copy over it. */
-main[data-text-enlarged] .badge:is([data-badge-place='side'], [data-badge-place='none']) {
+   the story, and where neither fits ('none') the intro lands it beside the story and it goes. With the text
+   enlarged (HeroReveal's data-text-enlarged on Home's root) the chrome scrolls, so the copy can move under it, and
+   above the scrim the title's ink would lie on the portrait, so it goes back under the scrim, and the scrim carries the
+   copy over it. */
+main[data-text-enlarged] .badge[data-badge-place='side'] {
   z-index: 42;
 }
 
-/* At default text a badge with no clear place stays out of sight, so it never lies on the copy in any theme. Nothing
-   is lost: it's About's portrait, and the nav's About link reaches the same. */
-main:not([data-text-enlarged]) .badge[data-badge-place='none'] {
+/* A badge with no clear place stays out of sight, so it never lies on the copy in any theme, nor half off the screen
+   behind enlarged text. Nothing is lost: it's About's portrait, and the nav's About link reaches the same. */
+.badge[data-badge-place='none'] {
   visibility: hidden;
 }
 
@@ -102,6 +102,14 @@ main:has([data-home-chrome] :is(:focus-visible, [data-pending])) .badge[data-lan
    is the opening's, for the end of those 3 s. */
 :is([data-interface-state='interactive'], [data-interface-state='receding']) .badge[data-landed]:not([data-lingering]) {
   transition: opacity var(--motion-base) var(--ease-standard);
+}
+
+/* On an upright phone it stands over the middle of the photograph, so it's there for the opening and the controls' first
+   showing alone, not each time they wake: the menu has About. */
+@media (max-width: 47.99rem) and (orientation: portrait) {
+  main[data-home-met] .badge {
+    visibility: hidden;
+  }
 }
 
 /* The intro never shows under reduced motion. HeroReveal renders none of it

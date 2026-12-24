@@ -254,6 +254,22 @@
   }
 }
 
+/* Opened again in a tab that has been here (HOME_RETURN_SCRIPT, before first paint), Home shows the menu on its ground for
+   the moment before it runs, not the opening's cover, nor a photograph and a title that aren't the ones it was left on. */
+:global(html[data-home-return]) .root {
+  visibility: hidden;
+}
+
+:global(html[data-home-return]) .chrome {
+  --chrome-shown: 1;
+  opacity: 1;
+}
+
+:global(html[data-home-return]) .nav {
+  visibility: visible;
+  pointer-events: auto;
+}
+
 /* The reveal tap's own release and click can't land on a control that just appeared under it. */
 .root[data-reveal-gesture] .chrome {
   pointer-events: none !important;
