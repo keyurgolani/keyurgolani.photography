@@ -459,6 +459,14 @@ function FixAction({ row, fix, ctx }: { row: LedgerRow; fix: Fix; ctx: FixContex
             </div>
         );
     }
+    if (fix.type === 'describe') {
+        return (
+            <a className={curator.linkButton} href={itemUrl(fix.eventId)}>
+                Describe it
+                <span className={curator.visuallyHidden}>: {fix.record}</span>
+            </a>
+        );
+    }
     if (fix.type === 'inbox') {
         return (
             <span className={styles.inboxFix}>
@@ -616,6 +624,13 @@ function BlockerLink({ blocker, ctx }: { blocker: Blocker; ctx: FixContext }) {
         return (
             <a className={curator.linkButton} href={`#${rowId}-summary`} onClick={(event) => jumpTo(event, `${rowId}-summary`)}>
                 Review it: {link.name}
+            </a>
+        );
+    }
+    if (link.type === 'describe') {
+        return (
+            <a className={curator.linkButton} href={itemUrl(link.eventId)}>
+                Describe it: {link.record}
             </a>
         );
     }

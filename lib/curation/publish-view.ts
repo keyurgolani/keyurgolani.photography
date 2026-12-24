@@ -221,7 +221,7 @@ function rowsOf(input: LedgerInput, names: Names): Built {
         built.rows.set(id, {
             id,
             kind: kindOf(change),
-            review: reviewOf(change),
+            review: reviewOf(change, input),
             summary: summaryOf(change, input, names),
             blocks: false,
             ...detailOf(change, input, names),
@@ -277,9 +277,10 @@ function kindOf(change: CatalogChange): KindLabel {
     }
 }
 
-function reviewOf(change: CatalogChange): ReviewLabel {
+function reviewOf(change: CatalogChange, input: LedgerInput): ReviewLabel {
     if (change.category === 'derived' || change.category === 'missing' || change.review.state === 'not-required') return 'automatic';
-    const entries = change.review.fields;
+    // A description that isn't there waits on being written, not on a review.
+    const entries = change.review.fields.filter((entry) => !(isAlt(entry) && undescribed(change, input)));
     if (entries.some((entry) => entry.state === 'stale')) return 'stale';
     if (entries.some((entry) => entry.state === 'unreviewed' && entry.reason === 'generated')) return 'generated';
     if (entries.some((entry) => entry.state === 'unreviewed')) return 'not-reviewed';
@@ -447,8 +448,10 @@ function reasonDetail(entry: FieldReviewState, activations: readonly Activation[
         case 'cover-replaced':
             return 'The cover photograph has new bytes.';
         case 'edited':
-        case 'no-stamp':
             return 'Changed outside the tools, so nothing reviewed it.';
+        // A hand edit, or a value a restore put back, on this screen included.
+        case 'no-stamp':
+            return 'Nothing on record says it was reviewed.';
         case 'item-reopened':
         case 'newer-item':
         case 'item-unreadable':
@@ -474,11 +477,36 @@ function inboxWaiting(change: CatalogChange, input: LedgerInput): FieldReviewSta
     return null;
 }
 
+const isAlt = (entry: Pick<FieldReviewState, 'record' | 'field'>) => entry.record.kind === 'photo' && entry.field === 'alt';
+
+/** Whether the row adds a photograph, or clears its description, and the draft would publish it with none: what the description.required rule stops on. */
+function undescribed(change: CatalogChange, input: Pick<LedgerInput, 'candidate'>): boolean {
+    if (change.record.kind !== 'photo' || (change.category !== 'new' && change.field !== 'alt')) return false;
+    return input.candidate.photos.some((photo) => photo.id === change.record.id && photo.alt.kind === 'pending');
+}
+
+const NO_DESCRIPTION = 'It has no description yet.';
+
+/** Where a description is written: the photograph's `new` item, the one kind that holds one. A settled item has to be reopened first, and the detail says so. */
+function describeItem(photoId: string, review: ReviewContext): InboxItem | null {
+    const id = inboxItemFor(review, photoId);
+    const item = id === null ? undefined : review.inbox.get(id);
+    return item?.type === 'new' ? item : null;
+}
+
+function undescribedDetail(change: CatalogChange, input: LedgerInput): string {
+    const item = describeItem(change.record.id, input.review);
+    if (!item) return NO_DESCRIPTION;
+    return `${NO_DESCRIPTION} ${item.status === 'open' || item.status === 'deferred' ? 'Write one in its Inbox item, or mark it decorative.' : 'Reopen its Inbox item to write one, or to mark it decorative.'}`;
+}
+
 function detailOf(change: CatalogChange, input: LedgerInput, names: Names): { detail?: string } {
     void names;
     if (change.category === 'missing') return { detail: 'Not a change. Visitors keep the published image. Its Inbox item says what to do.' };
     if (change.category === 'derived') return {};
-    const open = inboxWaiting(change, input) ?? change.review.fields.find((entry) => entry.state !== 'reviewed');
+    const waiting = inboxWaiting(change, input);
+    if (!waiting && undescribed(change, input)) return { detail: undescribedDetail(change, input) };
+    const open = waiting ?? change.review.fields.find((entry) => entry.state !== 'reviewed');
     if (open) return { detail: reasonDetail(open, input.activations, activeNumber(input), (entry) => stampBase(input.layer, entry)) };
     const latest = [...change.review.fields].filter((entry) => entry.at !== undefined && entry.at !== '1970-01-01T00:00:00.000Z').sort((a, b) => ((a.at ?? '') < (b.at ?? '') ? 1 : -1))[0];
     if (!latest?.at) return {};
@@ -514,11 +542,16 @@ function inboxItemFor(review: ReviewContext, photoId: string): string | null {
 
 /** A blocking row's fix, by the first field it waits on (spec, Fixes on a row). */
 function fixOf(change: CatalogChange, input: LedgerInput, names: Names): Fix | undefined {
+    const waiting = inboxWaiting(change, input);
+    if (waiting?.eventId) return { type: 'inbox', record: names.record(change.record), eventId: waiting.eventId };
+    if (undescribed(change, input)) {
+        const item = describeItem(change.record.id, input.review);
+        if (item) return { type: 'describe', record: names.record(change.record), eventId: item.id };
+        return { type: 'hint', text: 'Describe it, or mark it decorative, with photos edit.', command: `photos edit ${change.record.id}` };
+    }
     const open = change.review.fields.filter((entry) => entry.state !== 'reviewed');
     const first = open[0];
     if (!first) return undefined;
-    const waiting = inboxWaiting(change, input);
-    if (waiting?.eventId) return { type: 'inbox', record: names.record(change.record), eventId: waiting.eventId };
     if (isGeneratedAlt(first)) {
         const record = recordIn(input.layer, first.record);
         const alt = record?.kind === 'photo' ? record.alt : null;
@@ -610,7 +643,7 @@ function rowPart(change: CatalogChange, input: Pick<LedgerInput, 'active' | 'can
 function linkOf(fix: Fix | undefined, record: string): BlockerLink {
     if (!fix || fix.type === 'hint') return { type: 'row', record };
     if (fix.type === 'description') return { type: 'description', name: fix.record };
-    if (fix.type === 'inbox') return { type: 'inbox', record: fix.record, eventId: fix.eventId };
+    if (fix.type === 'inbox' || fix.type === 'describe') return { type: fix.type, record: fix.record, eventId: fix.eventId };
     return { type: 'restamp', name: fix.record };
 }
 
@@ -693,7 +726,7 @@ function warningTarget(record: IssueRecord, input: LedgerInput, names: Names, bu
         const shown = built.rows.get(rowId)?.fix;
         if (shown?.type === 'description') return { record: name, link: { type: 'description', rowId, name: shown.record } };
         const fix = shown ?? fixOf(change, input, names);
-        if (fix?.type === 'inbox') inbox ??= { type: 'inbox', eventId: fix.eventId, name: fix.record };
+        if (fix?.type === 'inbox' || fix?.type === 'describe') inbox ??= { type: 'inbox', eventId: fix.eventId, name: fix.record };
         else if (fix?.type === 'description' && fix.inboxItem) inbox ??= { type: 'inbox', eventId: fix.inboxItem, name: fix.record };
     }
     return { record: name, link: inbox };
@@ -743,13 +776,14 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
             blockers.push(seen.blocker);
         }
         // What the row waits on: a conflict, or each review that waits for its own reason, the fix's first.
-        const waits = conflict ? [] : change.review.fields.filter((entry) => entry.state !== 'reviewed').map((entry) => ({ entry, text: reviewMessage(entry, input) }));
+        const lacks = !conflict && undescribed(change, input);
+        const waits = conflict ? [] : change.review.fields.filter((entry) => entry.state !== 'reviewed' && !(lacks && isAlt(entry))).map((entry) => ({ entry, text: reviewMessage(entry, input) }));
         const reasons = waits.filter(({ text }, index) => waits.findIndex((other) => other.text === text) === index);
-        if (issue && !REVIEW_CODES.has(issue.code) && !(issue.code === 'description.required' && waits.some(({ entry }) => isGeneratedAlt(entry)))) seen.errors.push(issue);
+        if (issue && !REVIEW_CODES.has(issue.code) && !(issue.code === 'description.required' && (lacks || waits.some(({ entry }) => isGeneratedAlt(entry))))) seen.errors.push(issue);
         const own = { record: change.record, field: change.field };
-        const fields = conflict || (reasons.length === 0 && seen.errors.length === 0) ? [blockerField(change, own, names)] : reasons.map(({ entry }) => blockerField(change, entry, names));
-        seen.blocker.field = list([...new Set([...fields, ...seen.errors.map((error) => fieldName({ record: error.record, field: baseField(error.field) }))])]);
-        seen.blocker.message = [conflict ? 'This field changed both here and in the live revision, in different ways.' : '', ...reasons.map(({ text }) => text), issueText(seen.errors)].filter(Boolean).join(' ') || 'Review the change, then validate again.';
+        const fields = conflict || (reasons.length === 0 && seen.errors.length === 0 && !lacks) ? [blockerField(change, own, names)] : reasons.map(({ entry }) => blockerField(change, entry, names));
+        seen.blocker.field = list([...new Set([...(lacks ? [PHOTO_FIELD.alt] : []), ...fields, ...seen.errors.map((error) => fieldName({ record: error.record, field: baseField(error.field) }))])]);
+        seen.blocker.message = [conflict ? 'This field changed both here and in the live revision, in different ways.' : '', lacks ? NO_DESCRIPTION : '', ...reasons.map(({ text }) => text), issueText(seen.errors)].filter(Boolean).join(' ') || 'Review the change, then validate again.';
         // The row says it too: before Validate it's the only place that does.
         if (seen.errors.length > 0) row.detail = [issueText(seen.errors), seen.detail].filter(Boolean).join(' ');
     };

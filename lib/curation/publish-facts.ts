@@ -65,6 +65,8 @@ export type Fix =
       }
     | { type: 'restamp'; record: string; label: string; target: ReviewTarget; field: string }
     | { type: 'inbox'; record: string; eventId: string }
+    /** A photograph with no description: its Inbox item, where one is written. No review can stand in for it. */
+    | { type: 'describe'; record: string; eventId: string }
     /** `command`: the photos command with the record's full ID, which a rebase conflict's fix carries (15-4). */
     | { type: 'hint'; text: string; command?: string };
 
@@ -117,7 +119,7 @@ export interface Ledger {
     health: LedgerRow[];
 }
 
-export type BlockerLink = { type: 'description'; name: string } | { type: 'restamp'; name: string } | { type: 'inbox'; record: string; eventId: string } | { type: 'row'; record: string } | { type: 'none' };
+export type BlockerLink = { type: 'description'; name: string } | { type: 'restamp'; name: string } | { type: 'inbox' | 'describe'; record: string; eventId: string } | { type: 'row'; record: string } | { type: 'none' };
 
 export interface Blocker {
     key: string;
