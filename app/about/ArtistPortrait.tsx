@@ -14,10 +14,16 @@ export interface ArtistPortraitProps {
 }
 
 /**
- * The photo's width in its frame. Wide, 41% of the layout inside its padding, which stops growing at 90rem. On a phone
- * held sideways, a column of up to 14rem. Stacked, the full width inside the page padding.
+ * The photo's width at each of about.module.css's layouts.
  */
-export const PORTRAIT_SIZES = '(min-width: 64rem) min(36.5vw, 502px), (min-width: 30rem) and (max-height: 30rem) min(206px, 35vw - 18px), 100vw';
+export const PORTRAIT_SIZES = [
+  // Wide: 41% of the layout inside its padding, which stops growing at 90rem.
+  '(min-width: 64rem) min(36.5vw, 502px)',
+  // Beside the words in a smaller window: a column of the layout.
+  '(min-width: 30rem) and (max-height: 30rem) min(206px, 35vw - 18px)',
+  // Stacked: the full width inside the page padding.
+  '100vw',
+].join(', ');
 
 /**
  * The portrait in its paper frame, with the name and alias in a caption band

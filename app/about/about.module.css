@@ -50,9 +50,10 @@
   .layout {
     display: grid;
     grid-template-columns: 41% minmax(0, 1fr);
+    padding-block: var(--page-top) 4rem;
     gap: 0;
     /* 6% of the 90rem the layout stops at. Left to grow with the window, the padding shrank the portrait on wider screens. */
-    padding: var(--page-top) min(6%, 5.4rem) 4rem;
+    padding-inline: min(6%, 5.4rem);
   }
 }
 

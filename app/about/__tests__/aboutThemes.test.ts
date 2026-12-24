@@ -72,11 +72,14 @@ const FRAME_GROUND = rgba('#101311');
 const PANEL = '#ecdfbf';
 
 describe('About in each theme', () => {
-  it("paints Dark with the shell's own dark: its ground, no paper, no ribs, and the caption on the mat", () => {
+  it("paints Dark with the shell's own dark: its ground, its caption and its panel", () => {
     const t = themeTokens('dark');
     expect(t['--lts-paper']).toBe(shellToken('--gah-ground'));
-    expect([t['--lts-ribs'], t['--lts-shadow']]).toEqual(['none', 'none']);
-    expect([t['--lts-frame-ground'], t['--lts-caption-bg'], t['--lts-plate']]).toEqual(Array(3).fill(t['--lts-frame']));
+    expect(t['--lts-ribs']).toBe('none');
+    expect(t['--lts-link-rule']).toBe(shellToken('--gah-rule-strong'));
+    expect([t['--lts-frame-ground'], t['--lts-caption-bg']]).toEqual(Array(2).fill(t['--lts-frame']));
+    expect(t['--lts-shadow']).toBe('none');
+    expect(t['--lts-plate']).toBe(shellToken('--gah-surface'));
   });
 
   it("keeps Dark's name and alias at 4.5:1 on the panel that stands in for a missing portrait", () => {
