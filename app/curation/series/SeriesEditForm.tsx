@@ -293,9 +293,11 @@ export default function SeriesEditForm({ detail, activeRevisionId }: { detail: S
     // The order's sections change the same record, so a save takes its turn with them.
     const version = String(detail.version);
     const base = activeRevisionId ?? 'none';
-    const { busy: pending, unsent, take, away } = useTurn(`${version} ${base}`, answered, out);
+    const { busy: pending, unsent, old, take, away } = useTurn(`${version} ${base}`, answered, out);
     const latest = useLatest({ version, base });
-    const state: SeriesActionState = useMemo(() => (unsent ? { status: 'busy', action: 'edit', seriesId: null, message: UNSENT, serial: 0 } : answered), [unsent, answered]);
+    // An answer that a change in another section has since made old isn't shown, but a refusal about a field still holds.
+    const past = old && !(answered.status !== 'idle' && answered.field);
+    const state: SeriesActionState = useMemo(() => (unsent ? { status: 'busy', action: 'edit', seriesId: null, message: UNSENT, serial: 0 } : past ? IDLE_SERIES : answered), [unsent, past, answered]);
     // The form submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const refs: Refs = { title: useRef(null), statement: useRef(null), shortStatement: useRef(null), visibility: useRef(null) };

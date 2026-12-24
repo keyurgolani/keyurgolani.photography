@@ -37,6 +37,7 @@ const { default: SequenceEditor } = await import('../SequenceEditor');
 const { default: CoverForm } = await import('../CoverForm');
 const { default: ChapterEditor } = await import('../ChapterEditor');
 const { default: SeriesEditForm } = await import('../SeriesEditForm');
+const { default: NewSeriesForm } = await import('../NewSeriesForm');
 const { FeaturedForm, WorkOrderEditor } = await import('../WorkOrder');
 const { Turns } = await import('../Turns');
 const { Line, makeLine, useTurn } = await import('../useTurn');
@@ -158,6 +159,7 @@ function WorkPage() {
     serve(worked, () => shownWork, setWork);
     return (
         <Turns>
+            <NewSeriesForm activeRevisionId={null} />
             <WorkOrderEditor work={work} activeRevisionId={null} />
             <FeaturedForm work={work} activeRevisionId={null} />
         </Turns>
@@ -291,6 +293,35 @@ describe('two presses in a row, in two sections of a page (m-432)', () => {
 });
 
 describe('answers in two sections (m-384)', () => {
+    it('shows a message only where the button was pressed, New series among them (m-419)', async () => {
+        render(<WorkPage />);
+        const failed = { refuse: "The curator couldn't finish that." };
+        server.next = [failed, failed, failed];
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Night ferries' } });
+        const shows = (name: string) => section(name).queryAllByText(failed.refuse).length;
+        await press('Make series');
+        await answerNext();
+        expect([shows('New series'), shows('Work order')]).toEqual([1, 0]);
+        await press('Move down: 1. Harbor');
+        await answerNext();
+        expect([shows('New series'), shows('Work order')]).toEqual([0, 1]);
+        // It waits for nobody, and the title is still there to press again.
+        await press('Make series');
+        await answerNext();
+        expect([shows('New series'), shows('Work order')]).toEqual([1, 0]);
+        expect(screen.getByLabelText('Title')).toHaveValue('Night ferries');
+    });
+
+    it("clears Save's answer too once another section's change is sent (m-419)", async () => {
+        render(<SeriesPage />);
+        server.next = [{ refuse: 'Not those words.' }];
+        await press('Save');
+        await answerNext();
+        expect(screen.getByText('Not those words.')).toBeInTheDocument();
+        await press('Move down: 1. Photo 1');
+        expect(screen.queryByText('Not those words.')).toBeNull();
+    });
+
     it("clears the other sections' answers when a change is sent, so two never contradict each other", async () => {
         render(<SeriesPage />);
         await press('Set cover');

@@ -6,6 +6,7 @@ import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
 import { approveEvent, dismissEvent, editEvent, reopenEvent, retryEvent, type ActionInput, type ActionOutcome, type Choices } from './actions';
 import { pendingArchiveOf, pendingBindOf, pendingMergeOf } from './binds';
 import { printable, scrub } from './commands';
+import { couldntFinish } from './failure';
 import { EVENT_ID_RE, type CurationEvent, type CuratorDescription } from './events';
 import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DONE_ANSWER, MOVED_ANSWER, fileParts, parsePlacementValue, RELEASED_ANSWER, restoreAnswer, type InboxActionKind, type InboxActionState } from './inbox-view';
 import { readDraftPlan } from './pins';
@@ -544,11 +545,11 @@ export async function runInboxAction(
         }
     } catch (error) {
         if (error instanceof InboxFormError) return answer('invalid', input.eventId, error.message, error.field);
-        // Storage errors can name a host path, so only the kind of failure shows here. The server log keeps the rest.
+        // The server log keeps what the answer leaves out (failure.ts).
         console.error(`[curation] The inbox ${kind} on ${input.eventId} failed:`, error);
         const partial = await partWritten();
         if (partial !== null) return answer('failed', input.eventId, partial);
-        return answer('failed', input.eventId, `The inbox couldn't finish that (${error instanceof Error ? error.name : 'an error'}). Refresh and check the item before trying again.`);
+        return answer('failed', input.eventId, couldntFinish('inbox', 'item', error));
     }
     if (outcome.ok) {
         // #118: a confirm says whether it wrote the draft; a bind that it waits for the watcher; an archive what it left.

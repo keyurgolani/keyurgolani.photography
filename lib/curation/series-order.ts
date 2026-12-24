@@ -11,6 +11,7 @@ import type { Registry } from '../identity/types';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
 import { LockLostError, LockTimeoutError, withLock, type LockContext } from '../storage/lock';
 import { scrub } from './commands';
+import { couldntFinish } from './failure';
 import { photoName, photoThumbnail } from './inbox';
 import { WEB_ACTOR } from './inbox-form';
 import {
@@ -670,9 +671,9 @@ export async function runOrderAction(scope: 'series' | 'work', form: unknown, op
             console.warn(`[curation] The series screen's ${kind} was refused by the writer: ${scrub(`${error.message} ${issues}`, roots())}`);
             return answer('refused', REFUSED);
         }
-        // Storage errors can name a host path, so only the kind of failure shows here. The server log keeps the rest.
+        // The server log keeps what the answer leaves out (failure.ts).
         console.error(`[curation] The series screen's ${kind} failed:`, error);
-        return answer('failed', `The curator couldn't finish that (${error instanceof Error ? error.name : 'an error'}). Refresh and check the series before trying again.`);
+        return answer('failed', couldntFinish('curator', 'series', error));
     }
 }
 

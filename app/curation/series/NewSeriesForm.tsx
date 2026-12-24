@@ -10,6 +10,7 @@ import { useKeptText } from '../inbox/useKeptText';
 import { keepPage } from '../keepPage';
 import { createSeries } from './actions';
 import SeriesAnswer from './SeriesAnswer';
+import { useAnswerAmong } from './useTurn';
 import series from './series.module.css';
 import { IDLE_SERIES, NOTHING_PUBLIC, SLUG_HINT } from '@/lib/curation/series-view';
 
@@ -34,6 +35,7 @@ const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byt
  */
 export default function NewSeriesForm({ activeRevisionId }: { activeRevisionId: string | null }) {
     const [state, dispatch, pending] = useActionState(create, IDLE_SERIES);
+    const { old, press } = useAnswerAmong(state);
     // The form submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const title = useKeptText('new-series:title');
@@ -57,6 +59,7 @@ export default function NewSeriesForm({ activeRevisionId }: { activeRevisionId: 
         // Kept before it's sent: the page can be gone by the time the answer is.
         rememberDraft(KEY, 'pressed', { key: key.current });
         form.set('key', key.current);
+        press();
         startTransition(() => dispatch(form));
     };
     // Each answer is a new state, so this runs once for each.
@@ -137,7 +140,7 @@ export default function NewSeriesForm({ activeRevisionId }: { activeRevisionId: 
                     </button>
                 </div>
             </form>
-            <SeriesAnswer state={state} regionRef={answerRef} refreshHref="/curation/series" />
+            <SeriesAnswer state={old ? IDLE_SERIES : state} regionRef={answerRef} refreshHref="/curation/series" />
         </section>
     );
 }

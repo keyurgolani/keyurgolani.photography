@@ -47,6 +47,24 @@ export const Line = createContext<ReturnType<typeof makeLine> | null>(null);
 /** What a section says when its waiting press was let go. */
 export const UNSENT = "The change before this one got no answer, so this one wasn't sent. Press the button again once the page is up to date.";
 
+/**
+ * For a form on the page that changes another record, so it waits for nobody: whether a press elsewhere has made its
+ * `answer` old, and `press`, which makes the others' old. Two sections then never show one message, one of them for a
+ * button nobody pressed.
+ */
+export function useAnswerAmong(answer: { status: string }) {
+    const shared = useContext(Line);
+    const [own] = useState(makeLine);
+    const line = shared ?? own;
+    const now = useSyncExternalStore(line.subscribe, line.read, line.read);
+    const me = useId();
+    useEffect(() => {
+        line.said.set(me, answer);
+    }, [line, me, answer]);
+    useEffect(() => () => void line.said.delete(me), [line, me]);
+    return { old: now.old[me] === answer, press: () => line.set({ old: Object.fromEntries([...line.said].filter(([one]) => one !== me)) }) };
+}
+
 /** `value` as the last render had it, for a press that goes later than it was made. */
 export function useLatest<T>(value: T) {
     const latest = useRef(value);
