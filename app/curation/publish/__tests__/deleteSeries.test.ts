@@ -19,6 +19,7 @@ vi.mock('@/lib/curation/auth', async (importOriginal) => ({ ...(await importOrig
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 const quiet = { log: () => undefined };
 const { loadPublishPage } = await import('../load');
+const { loadHistoryView } = await import('../history-load');
 const { publishAction } = await import('../actions');
 
 let fixture: PublishFixture;
@@ -162,7 +163,12 @@ describe('a deleted series that was public', { timeout: 60_000 }, () => {
         const page = await loadPublishPage();
         if (page.state !== 'ready') throw new Error(page.state);
         expect(page.view.kind).toBe('nothing');
+        // Forward again it's Hidden, not deleted, and the dialog says so before it's asked.
+        const { plans } = await loadHistoryView(fixture.root, { draftPending: false });
+        const forward = Object.values(plans).find((plan) => plan.revisionId === without)!;
+        expect(forward.draftNote).toContain('Low Tide Hours stays in it as Hidden, with its photographs, even if you had deleted it.');
         await rollback({ dataRoot: fixture.root, revisionId: without, expectedActiveRevisionId: had, actor: 'keyur', reason: 'test', logger: quiet });
-        expect(await seriesOf(LOW_TIDE)).toMatchObject({ visibility: 'hidden' });
+        expect(await seriesOf(LOW_TIDE)).toMatchObject({ visibility: 'hidden', photoIds: was.photoIds });
+        expect(await loadSeriesDetail(LOW_TIDE)).toMatchObject({ state: 'ready' });
     });
 });

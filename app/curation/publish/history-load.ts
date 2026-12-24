@@ -4,6 +4,7 @@ import { changesBetween, readHistory, type History, type RevisionChanges } from 
 import { readRevisionFile } from '@/lib/catalog/repository';
 import { planRollback, type RollbackPlan } from '@/lib/catalog/rollback';
 import type { RevisionContent } from '@/lib/catalog/types';
+import { readAuthoredRecord } from '@/lib/catalog/working-layer';
 import { readRegistry } from '@/lib/identity/registry';
 import type { Registry } from '@/lib/identity/types';
 import { revisionPhotoNames } from '@/lib/curation/publish-view';
@@ -128,7 +129,7 @@ export async function loadHistoryView(root: string, options: HistoryLoadOptions)
         const names = await namesFor(plan, contentOf, registry);
         if (plan.outcome === 'READY' && plan.target && plan.active) {
             planned.set(revisionId, { outcome: 'READY' });
-            plans[plan.target.revisionNumber ?? 0] = await planView(plan, names, contentOf, options.draftPending);
+            plans[plan.target.revisionNumber ?? 0] = await planView(plan, names, contentOf, options.draftPending, await hiddenBy(root, plan));
         } else if (plan.outcome === 'VALIDATION_FAILED') {
             planned.set(revisionId, { outcome: 'VALIDATION_FAILED', reasons: blockingReasons(plan.blocking, names.photo) });
         } else if (plan.outcome === 'VERIFY_FAILED') {
@@ -173,7 +174,14 @@ async function namesFor(plan: RollbackPlan, contentOf: (revisionId: string) => P
     };
 }
 
-async function planView(plan: RollbackPlan, names: Names, contentOf: (revisionId: string) => Promise<RevisionContent | null>, draftPending: boolean): Promise<PlanView> {
+/** The series a restore of the plan's target hides in the draft: published there and live, and not in the target. One deleted in the draft stays deleted. */
+async function hiddenBy(root: string, plan: RollbackPlan): Promise<string[]> {
+    const removed = plan.impact?.series.removed ?? [];
+    const records = await Promise.all(removed.map((id) => readAuthoredRecord(root, 'series', id).catch(() => null)));
+    return removed.filter((_, index) => records[index]?.visibility === 'published');
+}
+
+async function planView(plan: RollbackPlan, names: Names, contentOf: (revisionId: string) => Promise<RevisionContent | null>, draftPending: boolean, hidden: readonly string[]): Promise<PlanView> {
     const target = plan.target as NonNullable<RollbackPlan['target']>;
     const active = plan.active as NonNullable<RollbackPlan['active']>;
     const [targetContent, activeContent] = await Promise.all([contentOf(target.revisionId), contentOf(active.revisionId)]);
@@ -199,6 +207,6 @@ async function planView(plan: RollbackPlan, names: Names, contentOf: (revisionId
         impact: impact.lines,
         ...(impact.note ? { impactNote: impact.note } : {}),
         ...(editorial ? { editorial } : {}),
-        draftNote: draftNoteFor(target.revisionNumber ?? 0, active.revisionNumber ?? 0, { pending: draftPending, activeProblem: plan.activeProblem !== undefined }),
+        draftNote: draftNoteFor(target.revisionNumber ?? 0, active.revisionNumber ?? 0, { pending: draftPending, activeProblem: plan.activeProblem !== undefined, hidden: hidden.map(names.series) }),
     };
 }
