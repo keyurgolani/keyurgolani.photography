@@ -8,7 +8,7 @@ import { ABOUT_THEMES_CSS } from '../aboutThemes';
 // About in each theme (spec §5, R2-P1-2, P3-3; Black from the OLED spec's round 2), from the stylesheet AboutPage hoists: every text pair at
 // 4.5:1 and the link rule at 3:1 on the paper, and the caption on what sits under it. Dark takes the shell's own tokens.
 
-/** Dark's tokens are the shell's, in styles/tokens.css: the value behind a `var(--gah-*)`. */
+/** The paper, the inks and the strong rule are the site's: a `var(--gah-*)` is the theme's own in styles/themes.css, or Dark's in styles/tokens.css. */
 const SHELL_CSS = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../../../styles/tokens.css', import.meta.url)), 'utf8'));
 function shellToken(name: string) {
   let value: string | undefined;
@@ -17,15 +17,15 @@ function shellToken(name: string) {
   });
   return value;
 }
-const shellValue = (value: string) => {
+const siteValue = (theme: string, value: string) => {
   const name = /^var\((--gah-[a-z-]+)\)$/.exec(value)?.[1];
-  return name ? shellToken(name)! : value;
+  return name ? siteToken(theme, name)! : value;
 };
 
 function themeTokens(theme: string) {
   const found: Record<string, string> = {};
   postcss.parse(ABOUT_THEMES_CSS).walkRules((rule: Rule) => {
-    if (rule.parent?.type === 'root' && rule.selectors.some((selector) => selector.includes(`[data-theme=${theme}]`))) rule.walkDecls((decl: Declaration) => void (found[decl.prop] = theme === 'dark' && decl.prop.startsWith('--lts-') ? shellValue(decl.value) : decl.value));
+    if (rule.parent?.type === 'root' && rule.selectors.some((selector) => selector.includes(`[data-theme=${theme}]`) || selector.startsWith('[data-theme] '))) rule.walkDecls((decl: Declaration) => void (found[decl.prop] = decl.prop.startsWith('--lts-') ? siteValue(theme, decl.value) : decl.value));
   });
   return found;
 }
@@ -103,7 +103,7 @@ describe('About in each theme', () => {
 
   it('puts Black on the screen\'s black: no paper, no mat, no shadow, and the caption on the black', () => {
     const t = themeTokens('black');
-    expect([t['--lts-paper'], t['--lts-frame'], t['--lts-frame-ground']]).toEqual(['#000', '#000', '#000']);
+    expect([t['--lts-paper'], t['--lts-frame'], t['--lts-frame-ground']]).toEqual(['#000000', '#000', '#000']);
     expect(siteGround('black')).toBe('#000000');
     expect([t['--lts-shadow'], t['--lts-caption-bg']]).toEqual(['none', 'transparent']);
   });

@@ -76,7 +76,7 @@
 .statement {
   max-width: 39ch;
   margin: 0.75rem 0 0;
-  color: var(--gah-scrim-ink-soft, var(--gah-ink-soft));
+  color: var(--gah-scrim-ink-soft, var(--gah-caption-ink, var(--gah-ink-soft)));
   font-family: var(--gah-font-serif);
   font-size: var(--gah-type-statement);
   line-height: 1.25;

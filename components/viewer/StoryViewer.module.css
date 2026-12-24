@@ -27,7 +27,7 @@
   --gah-viewer-ground: var(--gah-ground);
 }
 
-/* What the three share: the theme's own ground, ink, label and strong rule, no bands, the caption in the soft ink, a
+/* What the three share: the theme's own ground, inks, label and rules, no bands, the caption in the caption ink, a
    print that letterboxes a stale record ratio instead of stretching (P3-6), and a transparent hairline, not none:
    forced colours drop a surround (box-shadow) and paint an outline in a system colour, so the print keeps an edge. */
 :global(html[data-theme='black']) .viewer,
@@ -36,8 +36,10 @@
   --cc-ground: var(--gah-ground);
   --cc-bands: none;
   --cc-ink: var(--gah-ink);
+  --cc-ink-soft: var(--gah-caption-ink);
   --cc-label: var(--gah-label);
   --cc-caption-ink: var(--cc-ink-soft);
+  --cc-rule: var(--gah-rule);
   --cc-rule-strong: var(--gah-rule-strong);
   --gah-viewer-image-outline: 1px solid transparent;
   --gah-viewer-fit: contain;
@@ -56,9 +58,7 @@
    photograph, and the bar rules are gone unless a series' accent paints them. The focus ring's dark band is
    Black's own token (styles/themes.css). */
 :global(html[data-theme='black']) .viewer {
-  --cc-ink-soft: #fffc;
   --cc-chrome: var(--gah-ground);
-  --cc-rule: transparent;
 }
 
 /* A missing photograph's box keeps an edge in Black, since its plain rule is transparent. */
@@ -68,18 +68,14 @@
 
 /* Paper: a toned sheet, the header and reading area on a lighter one, the print in Light's mat with a bevel. */
 :global(html[data-theme='light']) .viewer {
-  --cc-ink-soft: #3a3229;
   --cc-chrome: var(--gah-raised);
-  --cc-rule: rgba(41, 35, 29, 0.16);
   --gah-surround-lg: var(--gah-print-edge), 0 0 0 15px var(--gah-mat-fill), 0 0 0 16px rgba(41, 35, 29, 0.08), 0 22px 40px -18px rgba(60, 42, 20, 0.45);
   --gah-room-lg: 16px;
 }
 
 /* A white wall: a 14 px white mat in a 3 px black frame. */
 :global(html[data-theme='bright']) .viewer {
-  --cc-ink-soft: #1a1a1a;
   --cc-chrome: #fff;
-  --cc-rule: rgba(0, 0, 0, 0.1);
   --gah-surround-lg: 0 0 0 14px var(--gah-mat-fill), 0 0 0 17px #111;
   --gah-room-lg: 17px;
 }

@@ -34,7 +34,6 @@
   --gah-mat-fill: #f8f5ee;
   --gah-scrim-rgb: 235 229 217;
   --gah-scrim-ink: #29231d;
-  --gah-scrim-ink-soft: #3f372e;
   --gah-control-ink: #29231d;
   --gah-action-hover: #1d3757;
   --gah-panel-alpha: 0.78;
@@ -48,7 +47,6 @@
   --gah-mat-fill: #fff;
   --gah-scrim-rgb: 255 255 255;
   --gah-scrim-ink: #0b0b0b;
-  --gah-scrim-ink-soft: #262626;
   --gah-control-ink: #0b0b0b;
   --gah-action-hover: #333;
   --gah-panel-alpha: 0.78;
@@ -57,7 +55,6 @@
 :global(html[data-theme='black']) .root {
   --gah-scrim-rgb: 0 0 0;
   --gah-scrim-ink: #f5f5f5;
-  --gah-scrim-ink-soft: rgba(255, 255, 255, 0.8);
   --gah-control-ink: #f5f5f5;
 }
 
