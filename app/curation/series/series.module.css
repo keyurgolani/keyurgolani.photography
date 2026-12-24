@@ -28,7 +28,7 @@
   text-wrap: pretty;
 }
 
-/* The list, then New series beside it where there's room. The DOM has the list first, which is the phone's order too. */
+/* The list and Work order, then Featured and New series beside them where there's room. The DOM's order is the phone's. */
 .layout {
   display: grid;
   gap: 1.5rem;
@@ -42,8 +42,12 @@
   }
 }
 
-.list {
+.layout > div {
   min-width: 0;
+}
+
+.layout > div > * + * {
+  margin-top: 1.5rem;
 }
 
 .rows {
@@ -122,7 +126,7 @@
   font-size: var(--gah-type-label);
 }
 
-/* New series' box sits level with the list's first rule. */
+/* The right column's first box sits level with the list's first rule. */
 .newSeries {
   margin-top: 0;
 }
