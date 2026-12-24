@@ -582,7 +582,7 @@ function ArchiveForm({ detail, activeRevisionId, series, state, pending, out, re
                 </div>
                 <div id="archive-confirm" role={confirming ? 'group' : undefined} aria-labelledby={confirming ? 'archive-question' : undefined}>
                     {confirming ? (
-                        <>
+                        <div className={styles.notice} data-tone="alert">
                             {/* tabIndex -1: the second step takes focus when it opens, so the question is read first. */}
                             <p id="archive-question" tabIndex={-1} ref={questionRef}>
                                 {question}
@@ -597,7 +597,7 @@ function ArchiveForm({ detail, activeRevisionId, series, state, pending, out, re
                                     Yes, archive it
                                 </ActionButton>
                             </div>
-                        </>
+                        </div>
                     ) : null}
                 </div>
             </form>
