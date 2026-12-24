@@ -130,7 +130,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                             prefetch={false}
                             aria-label={coverEntryName({ title: cover.title, alt: altOf(cover.description), position: cover.position, total })}
                             className={styles.coverLink}
-                            style={{ '--ratio': `${cover.image.width} / ${cover.image.height}` } as CSSProperties}
+                            style={{ '--ratio': `${cover.image.width} / ${cover.image.height}`, '--file-width': `${cover.image.variants.w1920.webp.width}px` } as CSSProperties}
                             // The focus ring clears the cover's surround (--ring-room, SeriesPage.module.css).
                             data-ring-room=""
                         >

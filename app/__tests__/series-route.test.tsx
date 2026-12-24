@@ -631,6 +631,8 @@ describe('the page', () => {
         // The link takes the photograph's own ratio, so the width cap and the ring fit it.
         const { width, height } = photoOf(P[1]);
         expect(cover.getAttribute('style')).toContain(`--ratio:${width} / ${height}`);
+        // The widest file there is, so a small photograph is never drawn past it.
+        expect(cover.getAttribute('style')).toMatch(/--file-width:\d+px/);
     });
 
     it('leads the cover\'s name with its photograph\'s title, as its entry\'s does (#5)', async () => {
