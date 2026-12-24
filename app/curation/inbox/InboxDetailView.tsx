@@ -249,8 +249,9 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
         </>
     ) : null;
     return (
-        // `id="item"` is where every row's link lands; a phone shows only this then.
-        <section className={styles.detail} id="item" aria-labelledby="item-heading">
+        // `id="item"` is where every row's link lands; a phone shows only this then. Keyed, so the next item opened inside the
+        // page starts at its own top, with nothing of the last one's: not its photograph, its scroll or what was unfolded.
+        <section key={detail.id} className={styles.detail} id="item" aria-labelledby="item-heading">
             <LandOnItem targetId="item" focusId="item-heading" />
             <BackToInbox itemId={detail.id} query={listQuery} />
             {/* #14: on a phone a deep link lands here, past the watcher warning, so the item points back to it. */}

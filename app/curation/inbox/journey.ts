@@ -53,6 +53,8 @@ export const navigation = {
     replace(url: string): void {
         window.location.replace(url);
     },
+    /** The same without loading a page, while the Inbox's page is there to do it (InPage.tsx): the item on screen stays until the next one is ready. */
+    within: null as ((url: string) => void) | null,
 };
 
 function read(key: string): unknown {
@@ -158,7 +160,9 @@ export function moveOn(arrival: Omit<Arrival, 'at'>): void {
         const row = rememberedRow();
         rememberRow(arrival.to, row?.scrollY ?? 0);
     }
-    navigation.replace(arrival.to === null ? `/curation/inbox${listQuery() ? `?${listQuery().slice(0, -1)}` : ''}` : itemUrl(arrival.to));
+    // The empty inbox is the list again, which starts as a page of its own does.
+    if (arrival.to === null) navigation.replace(`/curation/inbox${listQuery() ? `?${listQuery().slice(0, -1)}` : ''}`);
+    else (navigation.within ?? navigation.replace)(itemUrl(arrival.to));
 }
 
 /** The arrival meant for this page (`to`, the item it shows, or null for none), once: reading it clears it. */

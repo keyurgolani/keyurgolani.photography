@@ -4,6 +4,7 @@ import styles from '../curator.module.css';
 import InboxDetailView from './InboxDetailView';
 import InboxList from './InboxList';
 import InboxWatch from './InboxWatch';
+import InPage from './InPage';
 import { requireCurator } from '@/lib/curation/auth';
 import { loadInbox, loadItemName } from '@/lib/curation/inbox';
 import { parseInboxQuery } from '@/lib/curation/inbox-list';
@@ -68,6 +69,7 @@ export default async function InboxPage({ searchParams }: InboxPageProps) {
                 <>
                     {/* #14: new photographs don't arrive while the watcher is down, so the Inbox says so above both sides. A8's poll
                         keeps that strip current, and says what changed since the page loaded. Keyed by the read, so a refresh starts it anew. */}
+                    <InPage />
                     <InboxWatch
                         key={view.readAt}
                         watcher={view.watcher}
