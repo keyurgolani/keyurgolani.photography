@@ -24,6 +24,8 @@ interface HeroRevealProps {
    * the copy's top are measured again on the new copy.
    */
   copyKey?: string;
+  /** Leaves out the ripples' minimum: the exit starts as soon as loading ends. */
+  brief?: boolean;
 }
 
 /** At least two ripple cycles play before the reveal. */
@@ -69,7 +71,7 @@ const landingTransform = (p: number) =>
  * badge in place, and reduced motion fades it in there once loading ends.
  * With no usable portrait the intro plays without one and there's no badge.
  */
-export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portrait = null, copyKey }: HeroRevealProps) {
+export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portrait = null, copyKey, brief = false }: HeroRevealProps) {
   const reducedMotion = usePrefersReducedMotion();
   // Settled is terminal: once there, no preference change replays the intro.
   const [phase, setPhase] = useState<HeroRevealPhase>(() => (isLoading && !reducedMotion ? 'loading' : 'settled'));
@@ -239,16 +241,16 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
     revealEndRef.current = setTimeout(settle, EXIT_MS);
   }, [clearIntroTimers, revealProgress, landing, settle]);
 
-  // Loading ending starts the exit once at least two ripple cycles have played.
+  // Loading ending starts the exit once at least two ripple cycles have played, or at once when it's brief.
   useEffect(() => {
     if (isLoading || reducedMotion || revealInitiatedRef.current || settledRef.current) return;
-    const waitForRipples = Math.max(0, MIN_RIPPLE_MS - (Date.now() - mountTimeRef.current));
+    const waitForRipples = brief ? 0 : Math.max(0, MIN_RIPPLE_MS - (Date.now() - mountTimeRef.current));
     rippleWaitRef.current = setTimeout(beginExit, waitForRipples);
     return () => {
       if (rippleWaitRef.current) clearTimeout(rippleWaitRef.current);
       rippleWaitRef.current = null;
     };
-  }, [isLoading, reducedMotion, beginExit]);
+  }, [isLoading, reducedMotion, brief, beginExit]);
 
   // Loaded or not, the exit starts by the deadline, so nothing of the intro paints after 6 s.
   useEffect(() => {

@@ -83,7 +83,7 @@ const PORTRAIT: AboutPortraitView = {
 const AT_CENTER = 'translate(-50%, -50%) translate(calc(0 * var(--badge-dx)), calc(0 * var(--badge-dy))) scale(calc(1 - 0 * (1 - var(--badge-scale))))';
 const IN_PLACE = 'translate(-50%, -50%) translate(calc(1 * var(--badge-dx)), calc(1 * var(--badge-dy))) scale(calc(1 - 1 * (1 - var(--badge-scale))))';
 
-function renderReveal(isLoading: boolean, { portrait = null }: { portrait?: AboutPortraitView | null } = {}) {
+function renderReveal(isLoading: boolean, { portrait = null, brief }: { portrait?: AboutPortraitView | null; brief?: boolean } = {}) {
   const onSettled = vi.fn();
   const phases: HeroRevealPhase[] = [];
   const onPhaseChange = (phase: HeroRevealPhase) => {
@@ -91,7 +91,7 @@ function renderReveal(isLoading: boolean, { portrait = null }: { portrait?: Abou
   };
   const tree = (loading: boolean) => (
     <StrictMode>
-      <HeroReveal isLoading={loading} onSettled={onSettled} onPhaseChange={onPhaseChange} portrait={portrait} />
+      <HeroReveal isLoading={loading} onSettled={onSettled} onPhaseChange={onPhaseChange} portrait={portrait} brief={brief} />
     </StrictMode>
   );
   const view = render(tree(isLoading));
@@ -272,6 +272,16 @@ describe('HeroReveal', () => {
     setLoading(false);
     advance(LEAD_MS);
     expect(phases).toEqual(['loading', 'revealing']);
+  });
+
+  it('brief, it opens as soon as loading ends, with no minimum, and still glides', () => {
+    const { phases, setLoading } = renderReveal(true, { portrait: PORTRAIT, brief: true });
+    advance(100);
+    setLoading(false);
+    advance(LEAD_MS);
+    expect(phases).toEqual(['loading', 'revealing']);
+    advance(LAND_DELAY_MS);
+    expect(landingCall()).toBeDefined();
   });
 
   it('a load that outlasts the deadline still starts the exit by 4500 ms, so the intro ends by 6000 ms', () => {

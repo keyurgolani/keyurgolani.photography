@@ -20,8 +20,10 @@ vi.mock('@/components/HeroReveal', async () => {
       isLoading,
       onSettled,
       onPhaseChange,
+      brief,
     }: {
       isLoading: boolean;
+      brief?: boolean;
       onSettled: () => void;
       onPhaseChange?: (phase: 'loading' | 'revealing' | 'settled') => void;
     }) {
@@ -36,7 +38,7 @@ vi.mock('@/components/HeroReveal', async () => {
       useEffect(() => {
         if (settled) onSettled();
       }, [settled, onSettled]);
-      return settled ? null : <div data-testid="hero-reveal" data-loading={String(isLoading)} />;
+      return settled ? null : <div data-testid="hero-reveal" data-loading={String(isLoading)} data-brief={String(!!brief)} />;
     },
   };
 });
@@ -471,6 +473,20 @@ describe('CatalogHome', () => {
       // The next one was mounted, and loads: the move lands.
       load(0);
       expect(position()).toBe('04 / 04');
+    });
+
+    it('plays the brief opening when another page here led to it, and the full one when the browser opened it', async () => {
+      const first = await renderHome();
+      expect(screen.getByTestId('hero-reveal')).toHaveAttribute('data-brief', 'false');
+      first.unmount();
+      // As ThemeProvider leaves the page once it has run, before a link to Home.
+      document.documentElement.dataset.hydrated = 'true';
+      try {
+        await renderHome();
+        expect(screen.getByTestId('hero-reveal')).toHaveAttribute('data-brief', 'true');
+      } finally {
+        delete document.documentElement.dataset.hydrated;
+      }
     });
 
     it('a return visit skips loading and the intro, and the sequence still waits for the photograph', async () => {

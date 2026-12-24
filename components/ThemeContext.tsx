@@ -132,7 +132,7 @@ export const ThemeProvider = ({children}: { children: ReactNode }) => {
     // where the layout's theme script never runs. This does its job there, before first paint, and nothing elsewhere.
     useStoredChoice();
     // A parent's effect runs after its children's, so this lands once the page has committed.
-    // Browser tests wait on html[data-hydrated].
+    // Browser tests wait on html[data-hydrated], and Home tells a link's arrival from the browser's by it.
     useEffect(() => {
         document.documentElement.dataset.hydrated = 'true';
         syncThemeColor();

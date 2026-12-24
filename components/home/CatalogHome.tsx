@@ -148,6 +148,9 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
   const routes = useSiteRoutes();
   const visible = useDocumentVisible();
   const [isSettled, setIsSettled] = useState(hasCompletedHomeHeroIntro);
+  // Opened from another page here, whose menu already said whose site it is, so the opening is only the way in. The page
+  // the browser itself opens mounts before ThemeProvider marks it hydrated.
+  const [fromInside] = useState(() => typeof document !== 'undefined' && document.documentElement.hasAttribute('data-hydrated'));
   /** Something has committed: the opening walk is over. */
   const [shown, setShown] = useState(false);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
@@ -462,7 +465,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
   return (
     <div ref={insideRef} className="contents" data-playback={playback.playbackState}>
       {/* The intro is Home's loading state on a first visit with motion, and leaves About's portrait as the badge. */}
-      <HeroReveal isLoading={loading} onSettled={handleSettled} onPhaseChange={reportIntro} portrait={portrait} copyKey={series.id} />
+      <HeroReveal isLoading={loading} onSettled={handleSettled} onPhaseChange={reportIntro} portrait={portrait} copyKey={series.id} brief={fromInside} />
 
       {/* This layer takes the pointer instead of the photograph, so a drag or a long press never picks up the image. */}
       <div className="absolute inset-0 z-0 [&>*]:pointer-events-none">
