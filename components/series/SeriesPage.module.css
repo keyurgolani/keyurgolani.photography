@@ -566,6 +566,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .moreButton:not([aria-disabled='true']):hover {
+    border-color: var(--gah-ink);
     background: var(--gah-surface);
   }
 }
