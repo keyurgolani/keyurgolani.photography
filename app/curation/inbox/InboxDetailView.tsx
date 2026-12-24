@@ -7,6 +7,7 @@ import EventBadge from './EventBadge';
 import ItemActions from './ItemActions';
 import LandOnItem from './LandOnItem';
 import LocalTime from './LocalTime';
+import MoreSummary from './MoreSummary';
 import { ANY_QUERY, inboxQueryString, listPage, type InboxQuery } from '@/lib/curation/inbox-list';
 import {
     failureNotice,
@@ -117,7 +118,7 @@ function SourceFacts({ view, detail }: { view: ReadyView; detail: InboxDetail })
             <Facts rows={library ? rows : rows.filter((row) => FIRST_FACTS.includes(row.label))} />
             {library ? null : (
                 <details className={styles.more}>
-                    <summary>More about this file</summary>
+                    <MoreSummary>More about this file</MoreSummary>
                     <Facts rows={rows.filter((row) => !FIRST_FACTS.includes(row.label))} />
                 </details>
             )}
@@ -317,7 +318,7 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                 <SourceFacts view={view} detail={detail} />
                 {detail.decisions.length > 0 ? (
                     <details className={styles.more}>
-                        <summary>History ({detail.decisions.length})</summary>
+                        <MoreSummary>History ({detail.decisions.length})</MoreSummary>
                         <ol className={styles.history}>
                             {detail.decisions.map((decision, index) => (
                                 <li key={index}>

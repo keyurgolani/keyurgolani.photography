@@ -859,8 +859,13 @@ p.fieldError {
   display: flex;
   min-height: 44px;
   align-items: center;
+  gap: 0.4rem;
   color: var(--gah-ink-soft);
   cursor: pointer;
+}
+
+.more:not([open]) > summary > svg {
+  transform: rotate(-90deg);
 }
 
 .notice {
@@ -1127,6 +1132,12 @@ main.state {
   .button:hover:not(:disabled):not([aria-disabled='true']),
   .linkButton:hover:not([aria-disabled='true']) {
     background: var(--curator-active);
+  }
+
+  .more summary:hover {
+    color: var(--gah-ink);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   /* Where the fill is the ink already (Bright, Black) or the ink would jump hue (Light), the theme sets --curator-primary-hover. */

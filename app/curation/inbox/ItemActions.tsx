@@ -12,6 +12,7 @@ import { useMissing } from '../useMissing';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import { useArrivalSlot } from './arrivalSlot';
 import DraftNote from './DraftNote';
+import MoreSummary from './MoreSummary';
 import OlderWords from './OlderWords';
 import { carryDraft, dropOlderWords, forgetDraft, itemBasis, itemUrl, keepOlderWords, keepUnderDecorative, lastSeries, moveOn, olderWords, rememberDraft, rememberedDraft, rememberSeries, setAside, underDecorative } from './journey';
 import { KEPT_FIELD, keptFieldKey, useKeptText } from './useKeptText';
@@ -383,7 +384,7 @@ function BindForm({ detail, activeRevisionId, state, pending, out, ready, slot, 
     }, [answerSerial, refusedPath, filesError]);
     return (
         <details className={styles.more} ref={more}>
-            <summary>Bind to the file that replaces it</summary>
+            <MoreSummary>Bind to the file that replaces it</MoreSummary>
             <form method="post" onSubmit={submit} aria-label="Bind" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 {choices > 0 ? (
@@ -533,7 +534,7 @@ function ArchiveForm({ detail, activeRevisionId, series, state, pending, out, re
     const question = archiveQuestion(fileParts(detail.sourcePath).name, unseen);
     return (
         <details className={styles.more} ref={more}>
-            <summary>{unseen ? 'Archive it' : 'Archive and take it down'}</summary>
+            <MoreSummary>{unseen ? 'Archive it' : 'Archive and take it down'}</MoreSummary>
             <form method="post" onSubmit={submit} aria-label="Archive" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 <p className={styles.hint} id="archive-takedown">
@@ -645,7 +646,7 @@ function DismissForm({ detail, activeRevisionId, state, pending, out, ready, slo
     const { missing, onInvalid, typed } = useMissing();
     return (
         <details className={styles.more} ref={more}>
-            <summary>Dismiss with a reason</summary>
+            <MoreSummary>Dismiss with a reason</MoreSummary>
             <form method="post" onSubmit={submit} {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 <label className={styles.label}>
