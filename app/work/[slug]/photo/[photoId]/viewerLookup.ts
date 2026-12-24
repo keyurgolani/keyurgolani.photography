@@ -70,7 +70,6 @@ async function metadataFor({ params }: ViewerRouteProps, intercepted: boolean): 
     const { series, photo, position, total } = result.viewer;
     const hasOrigin = getSiteOrigin() !== null;
     const canonical = publicRoutes.photoHref(series.slug, photo.id);
-    // The 1200 px WebP, a published `/media` variant whose path carries the asset revision.
     const share = photo.shareImage;
     const description = photo.caption ?? photo.description;
     return {

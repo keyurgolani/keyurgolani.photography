@@ -199,12 +199,14 @@ describe('every screen projection serializes byte for byte as pinned', () => {
             // adds ?photo= pages for the second page, the first, another series' photograph and an unknown one.
             // Each entry carries its photograph's `caption`, the owner's note, here and in the continuation.
             // The page names the next series, `next`, with its slug and its cover's public image; without those two the pin is what it was.
-            series: '312745499eafd29b0be0ee12fbe4b102f72bf4190e98e5588ac5137f07139884',
+            // The share image is the cover's 1200 by 630 picture, no longer its 1200 px WebP.
+            series: 'd7d10dc36746051600f299107400ff89f81d4def369a7f5af2ac2ff7394b959d',
             // v2.0.0: each continuation page carries prevHref for Show earlier, and the walk follows it back from each ?photo= page.
             continuation: 'a3be1f664237093278957ccc9b463140302fdc9da8fcae996f56c465458885fd',
             // v2.0.0: a letter-case variant, and a published photo under any other slug in shape, answer a 308 to its one home.
             // #178: each redirect says why, `case`, `alias` or `moved`, for the Viewer's intercepted route.
-            viewer: '4af51c5ea70b029aa5a5c6c7bde4d32f149256c39c5472b6c00a2aba548ba890',
+            // The share image is the photograph's 1200 by 630 picture, as on the series page.
+            viewer: '920e71f310117fdd5c099bc28292b377689d74fb9199c2729d63136f134764b3',
         });
     });
 
@@ -217,10 +219,10 @@ describe('every screen projection serializes byte for byte as pinned', () => {
             work: 'c41aff700e0986dba4d483d4bf8a51310a0c8556b147acb3cacb77cee2d7ee9f',
             // 16-2: a series page's continuation path comes from the route builder, so a preview's points at its own mirror.
             // v2.0.0: as on the public routes.
-            series: '2b1b48814e8e905dd8b687ab40f8e244d434ba5d8256ef453cf2641742971702',
+            series: 'bf25b3c41afd339a098b1c843f037d282bc3c805ec8dd983483bdfd8d420e5e1',
             continuation: 'f703e4d9a93da81c077cb1ef639c8ce1f49e7e243a029bdd64444493dffa0f26',
             // #178: as on the public routes.
-            viewer: '4af51c5ea70b029aa5a5c6c7bde4d32f149256c39c5472b6c00a2aba548ba890',
+            viewer: '920e71f310117fdd5c099bc28292b377689d74fb9199c2729d63136f134764b3',
         });
     });
 

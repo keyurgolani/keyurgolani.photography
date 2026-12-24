@@ -4,12 +4,12 @@ import 'server-only';
 import { photoImageAlt } from '../../a11y/photoName';
 import { PHOTO_ID_RE } from '../../identity/ids';
 import { TECHNICAL_KEYS, type TechnicalKey } from '../../identity/metadata';
-import type { VariantFormat, VariantWidth } from '../../identity/variants';
 import { sequencePosition } from '../order';
 import type { CatalogContent, CatalogReader } from '../reader';
 import { REVISION_ID_RE } from '../schema';
 import type { SeriesRecord } from '../types';
 import { imageOf, type Ladder } from './ladder';
+import { shareImageOf, type ShareImage } from './share';
 import { foldLetterCase, openableSeries, routeSlug, seriesParams, text, type ScreenCatalog } from './shared';
 
 /**
@@ -85,11 +85,10 @@ export interface PublishedViewerPhoto {
          */
         image: ViewerImage | null;
         /**
-         * The share image, the 1200 px WebP, with the file's own height from the
-         * record, since the shipped ladder carries only `url` and `width`. Null
+         * The photograph as a link preview shows it (shareImageOf()). Null
          * exactly when `image` is.
          */
-        shareImage: { url: string; width: number; height: number } | null;
+        shareImage: ShareImage | null;
         /** The photo's stored `#rrggbb` accent, or null. */
         accent: string | null;
         /** Derived camera facts: only #10's allowlisted keys, in allowlist order. */
@@ -215,16 +214,6 @@ function viewerImageOf(photo: Photo): ViewerImage | null {
     return { width, height, assetRevision: photo.assetRevision, ...rest };
 }
 
-/** The share image: the 1200 px WebP, a published `/media` variant whose path carries the asset revision. */
-const SHARE_WIDTH: VariantWidth = 'w1200';
-const SHARE_FORMAT: VariantFormat = 'webp';
-
-/** The share file, field by field, for a photo whose set viewerImageOf() accepted, so every field is already checked. */
-function shareOf(photo: Photo): NonNullable<PublishedViewerPhoto['photo']['shareImage']> {
-    const file = photo.variants[SHARE_WIDTH][SHARE_FORMAT];
-    return { url: file.url, width: file.width, height: file.height };
-}
-
 /**
  * Resolve `/work/<slug>/photo/<photoId>` in one source, in this order:
  * malformed params (letter case aside) and an unknown photo are not-found.
@@ -296,7 +285,7 @@ export function viewerPhotoOf(source: ViewerSource, slug: unknown, photoId: unkn
                 caption: text(record.caption),
                 // Compile never writes a bad set; a hand-written revision can. The Viewer never points outside the revision's derivatives.
                 image,
-                shareImage: image === null ? null : shareOf(record),
+                shareImage: image === null ? null : shareImageOf(record),
                 accent: accent(record.accent),
                 technical: technical(record.technical),
             },
