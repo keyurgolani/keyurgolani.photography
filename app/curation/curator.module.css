@@ -239,7 +239,8 @@
   gap: 0.3rem;
 }
 
-.item[aria-current='true'] {
+/* The whole row, its tick box too: one row, one shape. */
+.items > :has(> .item[aria-current='true']) {
   background: var(--curator-active);
 }
 
@@ -256,8 +257,11 @@
    the list column's rule down to the bottom corner, and only the left, at the screen's edge, sits inside the row.
    Painted over rules, a translucent strong rule would stack into a different tone per edge (Delta 1's D1-1), so every
    theme sets --curator-selected-row-rule opaque: in Dark and Black, the strong rule's value over the row's fill. */
-.item[aria-current='true'] {
+.items > :has(> .item[aria-current='true']) > * {
   border-bottom-color: var(--curator-selected-row-rule, var(--curator-selected-rule, var(--gah-rule-strong)));
+}
+
+.items > :has(> .item[aria-current='true']) {
   box-shadow:
     0 -1px 0 0 var(--curator-selected-row-rule, var(--curator-selected-rule, var(--gah-rule-strong))),
     1px -1px 0 0 var(--curator-selected-row-rule, var(--curator-selected-rule, var(--gah-rule-strong))),
@@ -1227,10 +1231,13 @@ main.state {
   }
 
   /* The list view opens no item, so the row the server selected for a wide screen isn't marked here (ReturnToRow drops its aria-current too). */
-  .body[data-view='list'] .item[aria-current='true'] {
-    border-bottom-color: var(--curator-rule);
+  .body[data-view='list'] .items > :has(> .item[aria-current='true']) {
     background: transparent;
     box-shadow: none;
+  }
+
+  .body[data-view='list'] .items > :has(> .item[aria-current='true']) > * {
+    border-bottom-color: var(--curator-rule);
   }
 
   .photo {

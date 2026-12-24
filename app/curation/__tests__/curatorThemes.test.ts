@@ -114,7 +114,8 @@ describe('the curator in Dark', () => {
 
 // The design review's P2-1: the selected row's outline lies on the rules around it, so no edge reads as two lines.
 describe("the selected row's outline", () => {
-    const rule = [...curator.matchAll(/\n\.item\[aria-current='true'\] \{([^}]*)\}/g)].map((m) => m[1]).find((body) => body.includes('box-shadow')) ?? '';
+    // On the row, not its link, so the tick box is inside it (m-254): the row's own rules, and those of what's in it.
+    const rule = [...curator.matchAll(/\n\.items > :has\(> \.item\[aria-current='true'\]\)(?: > \*)? \{([^}]*)\}/g)].map((m) => m[1]).join('');
     const outline = 'var(--curator-selected-row-rule, var(--curator-selected-rule, var(--gah-rule-strong)))';
 
     it("takes the row's own separator as its bottom edge", () => {
@@ -144,7 +145,7 @@ describe("the selected row's outline", () => {
     });
 
     it("gives the phone's list view its plain separator back", () => {
-        expect(curator).toMatch(/\.body\[data-view='list'\] \.item\[aria-current='true'\] \{\s*border-bottom-color: var\(--curator-rule\);/);
+        expect(curator).toMatch(/\.body\[data-view='list'\] \.items > :has\(> \.item\[aria-current='true'\]\) > \* \{\s*border-bottom-color: var\(--curator-rule\);/);
     });
 });
 
