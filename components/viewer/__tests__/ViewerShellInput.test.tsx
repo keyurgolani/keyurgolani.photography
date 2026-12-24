@@ -390,6 +390,34 @@ describe('bug 4 and the swipe\'s rules: touch and pen only, the edges, the reset
         expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(1), { scroll: false });
     });
 
+    it('moves on a swipe across the words or the ground between the arrows, and asks for no neighbour before it is one', async () => {
+        renderShell('page', 2);
+        const swipeFrom = (target: Element, dx: number) => {
+            pointer(target, 'pointerdown');
+            pointer(target, 'pointermove', { x: 200 + dx / 2 });
+            pointer(target, 'pointerup', { x: 200 + dx });
+        };
+        const words = document.querySelector('[data-viewer-reading] p, [data-viewer-reading] h2') as Element;
+        pointer(words, 'pointerdown');
+        pointer(words, 'pointermove', { y: 200 });
+        pointer(words, 'pointerup', { y: 150 });
+        await flush();
+        expect(fetchMock).not.toHaveBeenCalled();
+        swipeFrom(step('Next photograph'), -150);
+        expect(router.replace).not.toHaveBeenCalled();
+        swipeFrom(words, -150);
+        await flush();
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(3), { scroll: false });
+        expect(fetchMock).toHaveBeenCalled();
+    });
+
+    it('and on one between the arrows', () => {
+        renderShell('modal', 2);
+        pointer(root(), 'pointerdown');
+        pointer(root(), 'pointerup', { x: 350 });
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(1), { scroll: false });
+    });
+
     it('ignores a swipe that starts within 24 px of either edge of the window, where the browser\'s back gesture lives', () => {
         renderShell('page', 2);
         const width = window.innerWidth;

@@ -249,6 +249,15 @@ test.describe('swipe', () => {
         await expectStill(page, P[1], 2);
     });
 
+    test('a swipe across the words, or between the arrows on a phone, moves too', async ({ page }) => {
+        await openPage(page, P[0]);
+        await swipe(page, -150, { on: viewer(page).locator('[data-viewer-reading] h2') });
+        await expectStill(page, P[1], 2);
+        const [previous, next] = [await centerOf(button(page, 'Previous photograph')), await centerOf(button(page, 'Next photograph'))];
+        await touchDrag(page, { from: { x: (previous.x + next.x) / 2 + 60, y: next.y }, dx: -120 });
+        await expectStill(page, P[2], 3);
+    });
+
     test('a cancelled touch never moves, and the next swipe does, so nothing is left stuck', async ({ page }) => {
         await openPage(page, P[1]);
         await swipe(page, -150, { end: 'cancel' });

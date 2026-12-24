@@ -122,6 +122,8 @@
   --viewer-step-space: clamp(0.5rem, 2vw, 1.5rem);
   column-gap: var(--viewer-step-space);
   min-height: 100dvh;
+  /* A swipe starts on the words and between the arrows too: the browser keeps vertical scroll and pinch zoom. */
+  touch-action: pan-y pinch-zoom;
   background: var(--cc-bands), var(--cc-ground);
   color: var(--cc-ink);
   color-scheme: var(--gah-color-scheme, dark);
@@ -436,6 +438,7 @@
 }
 
 /* While the page is pinch-zoomed (useSwipe sets data-pinched on the root), a sideways drag pans the page, and swipe is off. */
+.viewer[data-pinched],
 .viewer[data-pinched] .viewport {
   touch-action: auto;
 }
