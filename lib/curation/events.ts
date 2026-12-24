@@ -507,6 +507,9 @@ export function watcherCloseOf(event: Pick<CurationEvent, 'status' | 'decisions'
 
 export type CloseCause = 'same-file' | 'other-bytes' | 'merged' | 'archived' | 'built' | 'gone' | 'moved' | 'identified' | 'unheld' | 'superseded' | 'available' | 'readable' | Resolution;
 
+/** The photograph a close for `identified` names, or null for any other reason. */
+export const identifiedAs = (reason: string): string | null => /^These bytes are (.+)'s now, so nothing is in doubt\.$/.exec(reason)?.[1] ?? null;
+
 /** Which of CLOSE_REASONS a watcher's close reason is, or null for any other text. */
 export function closeCauseOf(reason: string): CloseCause | null {
     if (reason === CLOSE_REASONS.reverted) return 'reverted';
@@ -520,7 +523,7 @@ export function closeCauseOf(reason: string): CloseCause | null {
     if (reason === CLOSE_REASONS.moved) return 'moved';
     if (reason === CLOSE_REASONS.unheld) return 'unheld';
     if (reason === CLOSE_REASONS.superseded) return 'superseded';
-    if (/^These bytes are .+'s now, so nothing is in doubt\.$/.test(reason)) return 'identified';
+    if (identifiedAs(reason) !== null) return 'identified';
     const back = /^The source is back .+ with (the same|other) bytes, /.exec(reason);
     if (back) return back[1] === 'the same' ? 'same-file' : 'other-bytes';
     if (reason.startsWith('A bind gave these bytes to ')) return 'merged';

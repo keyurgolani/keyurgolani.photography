@@ -885,8 +885,10 @@ describe('an ambiguous item (#14)', { timeout: 60_000 }, () => {
         // The page counts both settled, says what closed them, and drops the identity question.
         const { detail, response } = await pageItem(bound.id);
         expect(detail).toMatchObject({ group: 'settled', resolvedBy: { kind: 'identified' } });
-        expect(response).toBe(resolvedResponse({ kind: 'identified' }, 'ambiguous'));
-        expect(response).toBe("The watcher now knows whose file this is, so there's nothing left to decide here.");
+        // Which photograph it is (fc-16), and without one to name, only that it's known.
+        expect(response).toMatch(/^This is Fixture title for .+, in Fixture harbor\.$/);
+        expect((await pageItem(split.id)).response).toBe('This is a photograph of its own now, and its own item is where you place it.');
+        expect(resolvedResponse({ kind: 'identified' }, 'ambiguous')).toBe("The watcher now knows whose file this is, so there's nothing left to decide here.");
         expect(closeCauseOf(CLOSE_REASONS.identified(w.p))).toBe('identified');
         // Applying it again changes nothing.
         const before = (await listEvents(w.root)).events;

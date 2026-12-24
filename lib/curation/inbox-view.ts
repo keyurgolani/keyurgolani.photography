@@ -277,6 +277,12 @@ export interface SeriesMember {
     thumbnailUrl?: string | null;
 }
 
+/** Another photograph an item is about, as the page names one: by title or file, with the series that hold it. */
+export interface NamedPhoto {
+    name: string;
+    series: string[];
+}
+
 export interface InboxDetail extends InboxItem {
     assetRevision: string | null;
     lastObservedAt: string;
@@ -361,6 +367,8 @@ export interface InboxDetail extends InboxItem {
      * none is. Trying the old one again would make nothing. Null while the file is still the one that failed.
      */
     newer?: { itemId: string | null } | null;
+    /** The photograph a match turned out to be, once the watcher settled it: `own` when it became a photograph of its own. */
+    identified?: (NamedPhoto & { own: boolean }) | null;
     /** #17: a held missing item that `curation confirm-missing` would take, so the page offers Release. */
     release: boolean;
     /** For a replacement of a known photo and revision, what its draft holds and what Decide later does with it. Null otherwise. */
@@ -953,7 +961,7 @@ export function descriptionHint(detail: Pick<InboxDetail, 'edits' | 'placed'>): 
     return 'Publishing waits until the photograph has a description or is marked decorative.';
 }
 
-type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'restoreWaiting' | 'replacement' | 'resolvedBy' | 'sourcePath'>>;
+type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'restoreWaiting' | 'replacement' | 'resolvedBy' | 'sourcePath' | 'identified'>>;
 
 /** The status beside the item's identity, from its status and where it sits now, so an approval nothing holds never reads approved. */
 export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references' | 'restoreWaiting' | 'restores' | 'placed'>>): { text: string | null; tone: 'approved' | 'change' | null } {
@@ -994,6 +1002,9 @@ export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<
 function joined(names: string[]): string {
     return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
+
+/** "Two camels, in Winter Lights", or the name and that no series holds it. */
+export const namedIn = ({ name, series }: NamedPhoto): string => `${name}, in ${series.length === 0 ? 'no series' : joined(series)}`;
 
 /** What the system did with the item, from its status as well as its type. Never a claim about what a visitor sees changing. */
 export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => string): string {
@@ -1042,6 +1053,9 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
             : 'Dismissed, so it needs no decision. The draft keeps the new version, and the next publish uses it. Nothing is published until you publish.';
     }
     if (item.status === 'dismissed') return 'Dismissed, so it needs no decision. Nothing a visitor sees changed.';
+    if (item.status === 'resolved' && item.resolvedBy?.kind === 'identified' && item.identified) {
+        return item.identified.own ? 'This is a photograph of its own now, and its own item is where you place it.' : `This is ${namedIn(item.identified)}.`;
+    }
     if (item.status === 'resolved') return resolvedResponse(item.resolvedBy ?? null, item.type, item.sourcePath ?? null);
     if (item.type === 'missing' && unseenByVisitors(item.references)) return "Its file is missing from the library. Visitors don't see this photograph.";
     return SYSTEM_RESPONSE[item.type];

@@ -260,7 +260,7 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                                 </a>
                             </>
                         ) : (
-                            <p className={styles.noPreview}>{detail.match ? 'No preview: the watcher makes one once it knows whose file this is.' : detail.photoId === null ? 'No photograph: nothing was made from this file.' : 'No preview yet: its web copies aren\'t ready.'}</p>
+                            <p className={styles.noPreview}>{detail.match ? 'No preview: the watcher makes one once it knows whose file this is.' : detail.photoId === null && !detail.identified ? 'No photograph: nothing was made from this file.' : 'No preview yet: its web copies aren\'t ready.'}</p>
                         )}
                     </div>
                 </div>

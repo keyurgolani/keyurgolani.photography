@@ -11,7 +11,7 @@ import { candidateOf } from './candidates';
 import { inInboxOrder } from './capture-order';
 import { printable, scrub } from './commands';
 import { cannotBeRead, damagedTwins, movedOn } from './damaged';
-import { backAtItsPath, closeCauseOf, EVENT_ID_RE, FAILURE_TEXT, needsJudgment, waitingReason, type CurationEvent } from './events';
+import { backAtItsPath, closeCauseOf, EVENT_ID_RE, FAILURE_TEXT, identifiedAs, needsJudgment, waitingReason, type CurationEvent } from './events';
 import { photoHolderEntries, type ReferenceCache } from './holders';
 import {
     bindWaitingText,
@@ -31,6 +31,7 @@ import {
     SUPERSEDED_TITLE,
     unseenByVisitors,
     type HolderRef,
+    type NamedPhoto,
     type InboxDetail,
     type InboxItem,
     type InboxLibrary,
@@ -482,6 +483,20 @@ function newerOf(event: CurationEvent, registry: Registry | null, events: readon
     return { itemId: (undecided ?? about[0])?.id ?? null };
 }
 
+/** Another photograph as the page names it, or null when the registry doesn't hold it. */
+async function namedPhoto(root: string, registry: Registry | null, photoId: string, series: readonly SeriesOption[]): Promise<NamedPhoto | null> {
+    if (registry === null || !Object.hasOwn(registry.photos, photoId)) return null;
+    const record = await readAuthoredRecord(root, 'photo', photoId).catch(() => null);
+    return { name: printable(photoName(record, registry, photoId)), series: series.filter((option) => option.members.some((member) => member.photoId === photoId)).map((option) => option.label) };
+}
+
+/** The photograph the watcher settled a match on, from its close. One the file was never in doubt with is its own. */
+function matchedPhoto(event: CurationEvent): string | null {
+    if (event.type !== 'ambiguous' || event.status !== 'resolved') return null;
+    const close = event.decisions.findLast((decision) => decision.action === 'close');
+    return close?.by === 'watcher' && close.reason !== undefined ? identifiedAs(close.reason) : null;
+}
+
 async function detailOf(root: string, event: CurationEvent, item: InboxItem, registry: Registry | null, scrubbed: (text: string) => string, series: readonly SeriesOption[], events: readonly CurationEvent[], placed: ReadonlyMap<string, string>): Promise<InboxDetail> {
     const derivatives = derivativeText(event, registry);
     let references: HolderRef[] | null = null;
@@ -515,6 +530,9 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
     const linkedFiles = await linkedFilesOf(root, event, can, registry);
     const suggestedFiles = await suggestedFilesOf(root, event, can, registry);
     const match = await matchOf(root, event, registry, series);
+    const matched = matchedPhoto(event);
+    const matchedName = matched === null ? null : await namedPhoto(root, registry, matched, series);
+    const identified = matchedName && { ...matchedName, own: !(event.derivedFacts.candidates ?? []).includes(matched as string) };
     const suggestedSeries = event.suggestions.series;
     const placement = event.suggestions.placement;
     const held = await placedOf(root, event, series);
@@ -528,7 +546,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         fromPath: event.derivedFacts.fromPath ? printable(event.derivedFacts.fromPath) : null,
         identity: identityText(event, registry),
         derivatives: derivatives.text,
-        previewUrl: derivatives.ready && event.photoId && event.assetRevision ? curatorPreviewUrl(event.photoId, event.assetRevision, derivatives.ready) : matchPreview(event, registry, match),
+        previewUrl: derivatives.ready && event.photoId && event.assetRevision ? curatorPreviewUrl(event.photoId, event.assetRevision, derivatives.ready) : previewOf(event, registry, matched === null ? (match?.candidates ?? []).map((one) => one.photoId) : [matched]),
         facts: factsOf(event),
         failure: event.derivedFacts.failure ? FAILURE_TEXT[event.derivedFacts.failure] : null,
         failureCode: event.derivedFacts.failure ?? null,
@@ -562,6 +580,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         arrivalPaths: can.bind ? arrivalPathsOf(events, placed, registry, [...linkedFiles, ...suggestedFiles]) : [],
         restores: restoresOf(event, can, registry),
         retryWaiting,
+        identified,
         newer: newerOf(event, registry, events),
         restoreWaiting: restoreWaitingOf(event, registry),
         // #17: `curation confirm-missing`, which releases a held item, takes one whose photograph is still missing.
@@ -613,9 +632,9 @@ async function matchOf(root: string, event: CurationEvent, registry: Registry | 
     }
 }
 
-/** The held file's own picture: #10 makes none for it, but a photograph it may be can have a set of the same bytes. */
-function matchPreview(event: CurationEvent, registry: Registry | null, match: InboxDetail['match']): string | null {
-    for (const { photoId } of match?.candidates ?? []) {
+/** The held file's own picture: #10 makes none for it, but a photograph it may be, or was settled on, can have a set of the same bytes. */
+function previewOf(event: CurationEvent, registry: Registry | null, photoIds: readonly string[]): string | null {
+    for (const photoId of photoIds) {
         const profile = readyProfile({ ...event, photoId }, registry);
         if (profile !== null && event.assetRevision !== null) return curatorPreviewUrl(photoId, event.assetRevision, profile);
     }

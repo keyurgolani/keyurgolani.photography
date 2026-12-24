@@ -41,3 +41,13 @@ describe('a retry the watcher has not made yet (m-415)', () => {
         expect(within(strip).getByRole('link', { name: 'Open the newer version' })).toHaveAttribute('href', '/curation/inbox?item=evt_newer#item');
     });
 });
+
+describe('a match the watcher settled (fc-16)', () => {
+    it('never says nothing was made from the file once a photograph has it', () => {
+        const settled = { id: EVT, type: 'ambiguous', status: 'resolved', group: 'settled', photoId: null, resolvedBy: { kind: 'identified' }, retryWaiting: null, previewUrl: null, can: { ...CAN, approve: false, edit: false } } as Partial<InboxDetail>;
+        show({ ...settled, identified: { name: 'Pier lamps', series: ['Harbor'], own: false } });
+        expect(screen.getByText('This is Pier lamps, in Harbor.')).toBeInTheDocument();
+        expect(screen.queryByText(/nothing was made from this file/)).toBeNull();
+        expect(screen.getByText(/^No preview yet/)).toBeInTheDocument();
+    });
+});
