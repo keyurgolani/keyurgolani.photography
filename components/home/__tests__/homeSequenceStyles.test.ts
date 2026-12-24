@@ -137,6 +137,19 @@ describe("Home's controls", () => {
   });
 });
 
+describe("Home's count", () => {
+  it('keeps 12 px each side of its numbers, where its ring and its patch are drawn, and the same width before it is a link', () => {
+    const controls = postcss.parse(read('HomeSequenceControls.module.css'));
+    const of = (selector: string, prop: string) => {
+      let value: string | undefined;
+      controls.walkRules(selector, (rule: Rule) => rule.walkDecls(prop, (decl) => void (value = decl.value)));
+      return value;
+    };
+    expect(of('.position .button', 'padding')).toBe('0 0.75rem');
+    expect(of('.position', 'min-width')).toBe('calc((var(--digits) * 2 + 1.7) * 1ch + 1.5rem)');
+  });
+});
+
 describe("Home's slow zoom", () => {
   it('is still moving when the photograph changes, even after a rest on the controls gave it its whole time again', () => {
     const [, seconds, easing] = /^home-slow-zoom (\d+)s (\S+) forwards$/.exec(declarations('.zoom').animation)!;
