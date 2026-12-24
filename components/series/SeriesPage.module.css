@@ -624,6 +624,13 @@
   list-style: none;
 }
 
+/* On the right after the last series too, which has no next one to push them there. Under this they wrap, on the left. */
+@media (min-width: 52rem) {
+  .endLinks {
+    margin-left: auto;
+  }
+}
+
 .nextLink {
   --ring-room: var(--gah-room-sm, 0px);
   display: inline-block;
