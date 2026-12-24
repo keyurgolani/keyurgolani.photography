@@ -612,6 +612,12 @@ describe("The screens' reads", { timeout: 30_000 }, () => {
         const draft = await loadSeriesDetail(DRAFT);
         if (draft.state !== 'ready') throw new Error(draft.state);
         expect(draft.order.addable.map((photo) => photo.id)).toEqual(expect.arrayContaining([p[0], p[5], ferry, loose]));
+        // Taken in, they're in two series, which only a draft can be, so its page counts them for each published one (gc-9).
+        expect(draft.detail.shared).toBeUndefined();
+        const salt = await series(root, DRAFT);
+        await writeAuthoredRecord({ ...salt, photoIds: [...salt.photoIds, p[1], p[0]] }, { expectedVersion: salt.version, root });
+        const taken = await loadSeriesDetail(DRAFT);
+        expect(taken.state === 'ready' && taken.detail.shared).toEqual([{ title: 'Harbor', count: 2, first: p[1] }]);
     });
 
     it("gives each photograph the curator-only route's thumbnail of the set it pins, once one is ready", async () => {

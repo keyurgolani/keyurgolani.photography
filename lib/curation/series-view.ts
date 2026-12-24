@@ -51,6 +51,8 @@ export interface SeriesDetail {
     hasCover: boolean;
     /** Its photographs with no description, which a publish stops on, and the first of them. Absent with none. */
     undescribed?: { count: number; first: string };
+    /** Its photographs that another published series holds too, by that series, and the first of them. Absent with none. */
+    shared?: { title: string; count: number; first: string }[];
 }
 
 /** The id of a photograph's row on its series' page. */
@@ -58,10 +60,10 @@ export const rowId = (photoId: string) => `row-${photoId}`;
 
 /**
  * What a published series still lacks, each with where it's given: what a publish would refuse it for
- * (description.series-copy, order.empty-series, order.cover, description.required and refs.series-order in lib/catalog). Gallery, carried over
+ * (description.series-copy, order.empty-series, order.cover, description.required, refs.membership and refs.series-order in lib/catalog). Gallery, carried over
  * at the launch, goes without both statements until one is written.
  */
-export function publishNeeds(series: Pick<SeriesDetail, 'title' | 'statement' | 'shortStatement' | 'photoCount' | 'hasCover' | 'inWorkOrder' | 'carriedOver' | 'undescribed'>): { label: string; href: string }[] {
+export function publishNeeds(series: Pick<SeriesDetail, 'title' | 'statement' | 'shortStatement' | 'photoCount' | 'hasCover' | 'inWorkOrder' | 'carriedOver' | 'undescribed' | 'shared'>): { label: string; href: string }[] {
     const blank = (text: string) => text.trim() === '';
     const wordless = series.carriedOver && blank(series.statement) && blank(series.shortStatement);
     return [
@@ -70,6 +72,7 @@ export function publishNeeds(series: Pick<SeriesDetail, 'title' | 'statement' | 
         ...(blank(series.shortStatement) && !wordless ? [{ label: 'A short statement', href: '#series-short-statement' }] : []),
         ...(series.photoCount === 0 ? [{ label: 'Photographs', href: '#sequence-heading' }] : []),
         ...(series.undescribed ? [{ label: `A description for ${series.undescribed.count} ${series.undescribed.count === 1 ? 'photograph' : 'photographs'}`, href: `#${rowId(series.undescribed.first)}` }] : []),
+        ...(series.shared ?? []).map(({ title, count, first }) => ({ label: `${count} ${count === 1 ? 'photograph' : 'photographs'} taken out of here or ${title}, since both hold ${count === 1 ? 'it' : 'them'}`, href: `#${rowId(first)}` })),
         ...(series.hasCover ? [] : [{ label: 'A cover', href: '#cover-heading' }]),
         ...(series.inWorkOrder ? [] : [{ label: 'A place on Work', href: '/curation/series#put-on-work-heading' }]),
     ];
