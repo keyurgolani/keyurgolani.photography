@@ -151,6 +151,9 @@ nav.nav[data-glass] {
   .items {
     position: relative;
     isolation: isolate;
+    /* Under reduced motion globals.css gives everything a 0.01 ms transition, and with one here WebKit paints the drop's
+       own background and corners on the whole list too. */
+    transition: none;
   }
 
   .items:has([aria-current])::before {
