@@ -95,7 +95,8 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  padding-bottom: env(safe-area-inset-bottom);
+  /* The controls' own corner clears most of it. */
+  padding-bottom: max(0px, env(safe-area-inset-bottom) - var(--home-print-corner));
   /* A control focused at an edge scrolls in with room for its ring, as StoryViewer's does: on a short screen the
      series story pushes #2's controls below the fold, and Tab to Previous otherwise stops with its ring cut off. */
   scroll-padding-block: 1rem;
@@ -114,7 +115,7 @@
   display: flex;
   flex: none;
   justify-content: flex-end;
-  padding: 0 var(--home-print-corner) var(--home-print-corner);
+  padding: 0 max(var(--home-print-corner), env(safe-area-inset-right)) var(--home-print-corner);
 }
 
 /* A phone held sideways inside its browser's bars, about 330 to 340 px tall, has no room for the controls under the

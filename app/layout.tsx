@@ -33,7 +33,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // The browser's own bar follows System's pair: Light's paper on a light device, Dark's (today's) ground on a dark one.
 // An explicit choice paints both with its own ground (ThemeProvider).
+// The page takes the whole of an iPhone's screen held sideways, notch side included; --site-gutter (styles/tokens.css) keeps
+// the words and controls clear of it.
 export const viewport: Viewport = {
+  viewportFit: 'cover',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#ebe5d9' },
     { media: '(prefers-color-scheme: dark)', color: '#080a09' },
