@@ -746,7 +746,7 @@ test.describe('assistive technology', () => {
             - button /^Theme:/
           - group "Slideshow":
             - button "Previous photograph"
-            - text: ${at(0)}
+            - link "${at(0)}, open this photograph"
             - button "Next photograph"
             - button "Pause slideshow"
         `);

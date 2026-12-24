@@ -588,6 +588,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
               loading={late}
               steps={photoIds.length}
               uncounted={unavailable}
+              photoHref={shown && shownId !== undefined ? routes.photoHref(onScreen.entry.slug, shownId) : undefined}
               wantsPlay={playback.wantsPlay && !suspended}
               unplayable={unavailable}
               onPlaybackLeftWithFocus={focusNext}

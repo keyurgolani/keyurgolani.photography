@@ -2,6 +2,8 @@
 
 import React, { useId, useLayoutEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import IntentPrefetchLink from '../IntentPrefetchLink';
+import LinkPending from '../site/LinkPending';
 import { usePrefersReducedMotion } from '../motion/usePrefersReducedMotion';
 import { positionLabel } from '../positionLabel';
 import styles from './HomeSequenceControls.module.css';
@@ -16,6 +18,8 @@ interface HomeSequenceControlsProps {
   steps?: number;
   /** No photograph is on screen, so there's no position to show. */
   uncounted?: boolean;
+  /** The photograph on screen, large on a page of its own: the position links to it. */
+  photoHref?: string;
   /** From useHomePlayback. It alone picks the button's name, so holds and hidden tabs never change it. */
   wantsPlay: boolean;
   /** Nothing is playing or could, so there's no Pause or Play. */
@@ -45,6 +49,7 @@ const HomeSequenceControls: React.FC<HomeSequenceControlsProps> = ({
   loading = false,
   steps = count,
   uncounted = false,
+  photoHref,
   wantsPlay,
   unplayable = false,
   onPlaybackLeftWithFocus,
@@ -77,7 +82,16 @@ const HomeSequenceControls: React.FC<HomeSequenceControlsProps> = ({
         </button>
         {/* Padded to the digits of the total, as the Viewer's is (#4, #7): 07 / 12, 007 / 115. */}
         <span className={styles.position} hidden={uncounted} aria-hidden={loading || undefined}>
-          {loading ? 'Loading' : positionLabel(index + 1, count)}
+          {loading ? (
+            'Loading'
+          ) : photoHref === undefined ? (
+            positionLabel(index + 1, count)
+          ) : (
+            <IntentPrefetchLink href={photoHref} className={styles.button} aria-label={`${positionLabel(index + 1, count)}, open this photograph`}>
+              {positionLabel(index + 1, count)}
+              <LinkPending />
+            </IntentPrefetchLink>
+          )}
         </span>
         <button ref={nextRef} type="button" className={styles.button} aria-label="Next photograph" aria-busy={busy === 'next' || undefined} onClick={onNext}>
           <ChevronRight size={24} aria-hidden="true" />

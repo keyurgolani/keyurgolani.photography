@@ -370,6 +370,20 @@ describe('CatalogHome', () => {
       });
     });
 
+    it('opens the photograph on screen from its position, in the series it belongs to, once there is one', async () => {
+      await renderHome(looped());
+      const link = () => within(screen.getByRole('group', { name: 'Slideshow' })).queryByRole('link');
+      expect(link()).toBeNull();
+      load(3);
+      expect(link()).toHaveAttribute('href', `/work/fixture-a/photo/${id(3)}`);
+      expect(link()).toHaveAccessibleName('03 / 04, open this photograph');
+      click('Previous photograph');
+      // Still the one on screen, until the next lands.
+      expect(link()).toHaveAttribute('href', `/work/fixture-a/photo/${id(3)}`);
+      load(7);
+      expect(link()).toHaveAttribute('href', `/work/fixture-b/photo/${id(7)}`);
+    });
+
     it('renders the same opening and order every time for one revision', async () => {
       const first = await renderHome();
       const html = first.container.innerHTML;
