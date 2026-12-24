@@ -119,7 +119,8 @@
     'previous viewport next'
     'reading reading reading';
   align-items: center;
-  column-gap: clamp(0.5rem, 2vw, 1.5rem);
+  --viewer-step-space: clamp(0.5rem, 2vw, 1.5rem);
+  column-gap: var(--viewer-step-space);
   min-height: 100dvh;
   background: var(--cc-bands), var(--cc-ground);
   color: var(--cc-ink);
@@ -375,6 +376,11 @@
   /* The fixed stage on a wide screen: the box and its padding, never the photograph's own height. A phone's is below. */
   height: calc(var(--viewer-stage-height) + 2 * var(--viewer-stage-pad));
   padding-block: var(--viewer-stage-pad);
+  /* It runs on under the arrows to the screen's edges, so a photograph on the move leaves the screen instead of being
+     cut at the arrows. The photograph keeps its place and size between them. A phone's stage has the whole width. */
+  --viewer-bleed: calc(var(--site-gutter) + 44px + var(--viewer-step-space));
+  margin-inline: calc(-1 * var(--viewer-bleed));
+  padding-inline: var(--viewer-bleed);
   /* The neighbors wait beside the photograph (9a), outside the stage, so the page never scrolls sideways to them.
      Dark clips both ways, as today; a theme lets its print's shadow fade out below the stage (--gah-viewer-clip-y). */
   overflow-x: clip;
@@ -400,8 +406,8 @@
   }
 }
 
-/* The strip the swipe moves (StageMotion): the photograph centered in the stage, and the neighbors one stage and the
-   16 px gap away each side (swipe.ts's PEEK_GAP), each fitted and centered in a slot of its own the stage's size. */
+/* The strip the swipe moves (StageMotion): the photograph centered in the stage, and the neighbors past the screen's edge
+   by the 16 px gap each side (swipe.ts's PEEK_GAP), each fitted and centered in a slot of its own the stage's size. */
 .track {
   position: relative;
   display: grid;
@@ -420,7 +426,7 @@
   display: grid;
   place-items: center;
   /* --slot is how many places over it waits: -1 before the photograph, 1 after it (StoryViewer's Peek). */
-  translate: calc(var(--slot) * (100% + 16px));
+  translate: calc(var(--slot) * (100% + 16px + var(--viewer-bleed)));
   pointer-events: none;
 }
 
@@ -436,6 +442,7 @@
 
 /* Zoomed, the photograph keeps the largest variant's width and the box scrolls, so a drag pans it both ways and never moves the Viewer. Pinch zoom is never turned off. */
 .viewport[data-zoomed] {
+  --viewer-bleed: 0px;
   height: auto;
   max-height: var(--viewer-stage-height);
   overflow: auto;
@@ -695,6 +702,8 @@
 }
 
 .step {
+  /* Over a photograph passing under it. */
+  z-index: 1;
   display: grid;
   width: 44px;
   height: 44px;
@@ -948,6 +957,7 @@
   }
 
   .viewport {
+    --viewer-bleed: 0px;
     height: var(--viewer-phone-stage);
     padding-block: var(--viewer-stage-pad) 0;
     /* The photograph fits the stage (cqh), rather than the stage fitting the photograph. */

@@ -82,9 +82,11 @@ export class StageMotion {
         return this.track()?.clientWidth ?? 0;
     }
 
-    /** How far the track moves to bring a neighbor in: one slot and the gap. */
+    /** How far the track moves to bring a neighbor in: one slot, the stage's room under an arrow, and the gap. */
     pitch(): number {
-        return this.width() + PEEK_GAP;
+        const stage = this.track()?.parentElement;
+        const bleed = stage ? parseFloat(getComputedStyle(stage).paddingLeft) || 0 : 0;
+        return this.width() + bleed + PEEK_GAP;
     }
 
     /** Where the track rests with the neighbor for `step` in the stage. */
