@@ -236,8 +236,6 @@ test('lists what the watcher opened, and shows the selected photograph from the 
     const response = await page.request.get(`${curatorOrigin()}${await preview.getAttribute('src')}`);
     expect(response.status()).toBe(200);
     expect(response.headers()['cache-control']).toContain('no-store');
-    // A new photograph has no published statement to keep; the missing published one below does.
-    await expect(page.getByText('Published statement remains unchanged.')).toHaveCount(0);
     await expect(page.getByRole('combobox', { name: 'Suggested series' })).toBeVisible();
     // Three lines at least, for a sentence.
     const description = page.getByRole('textbox', { name: 'Draft description' });
@@ -706,8 +704,8 @@ test('Decide later moves on to the next item too, and the last decision, from th
     const missing = events.find((event) => event.type === 'missing')!;
     const failed = events.find((event) => event.type === 'processing-failure')!;
     await openInbox(page, missing.id, { landed: true });
-    // The active revision holds it, so its published statement is kept, and the page says so.
-    await expect(page.getByText('Published statement remains unchanged.')).toBeVisible();
+    // The active revision holds it, and the page says so.
+    await expect(page.getByText('Still live')).toBeVisible();
     await pressWhileHeld(page, page.getByRole('button', { name: 'Decide later', exact: true }));
     await expect(page).toHaveURL(`${curatorOrigin()}/curation/inbox?item=${failed.id}#item`);
     await waitForHydration(page);

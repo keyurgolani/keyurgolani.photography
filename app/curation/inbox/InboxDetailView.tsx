@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import styles from '../curator.module.css';
 import ArrivalStrip from './ArrivalStrip';
 import { WatcherPointer } from './WatcherNotice';
@@ -11,7 +11,6 @@ import { ANY_QUERY, inboxQueryString, listPage, type InboxQuery } from '@/lib/cu
 import {
     failureNotice,
     fileParts,
-    hasPublishedStatement,
     identityLine,
     itemName,
     placedText,
@@ -296,18 +295,6 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                     activeRevisionId={view.activeRevisionId}
                     series={view.series}
                     seriesProblem={view.seriesProblem}
-                    // Only where the photograph has a published statement to keep: the active revision holds it.
-                    note={
-                        hasPublishedStatement(detail) ? (
-                            <div className={styles.lock}>
-                                <Check size={17} aria-hidden="true" />
-                                <p>
-                                    <strong>Published statement remains unchanged.</strong>
-                                    Automatic analysis can draft a revision, but it cannot edit the public series or its order.
-                                </p>
-                            </div>
-                        ) : null
-                    }
                 />
                 <SourceFacts view={view} detail={detail} />
                 {detail.decisions.length > 0 ? (

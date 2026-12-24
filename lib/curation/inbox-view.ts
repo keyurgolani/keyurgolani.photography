@@ -1048,16 +1048,6 @@ export function failureNotice(
 }
 
 /**
- * Whether the item's photograph has a published statement to keep: the
- * active revision holds it, or the holders can't be read, so it may. Only
- * then does the page say the statement remains unchanged; a new photograph
- * nothing holds, or a file with no photo ID, has none.
- */
-export function hasPublishedStatement(detail: Pick<InboxDetail, 'photoId' | 'references'>): boolean {
-    return detail.photoId !== null && (detail.references?.some((ref) => ref.kind === 'revision') ?? true);
-}
-
-/**
  * The hint under an approved item's Reopen: what reopening it is for. A replacement has no series or description to
  * change, and reopening an archived missing item undoes nothing.
  */

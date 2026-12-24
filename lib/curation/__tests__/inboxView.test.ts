@@ -12,7 +12,6 @@ import {
     CONFIRM_UNAVAILABLE,
     bindWaitingText,
     failureNotice,
-    hasPublishedStatement,
     humanDate,
     humanTime,
     descriptionHint,
@@ -591,16 +590,6 @@ describe('a processing failure', () => {
         // A failed build closed once its set built on a later try: no failure code, and nothing to warn about.
         expect(failed(null, { status: 'resolved', group: 'settled', can: settled })).toBeNull();
         expect(failed('unsupported-format', { group: 'judgment' })).not.toBeNull();
-    });
-});
-
-describe('the published statement note', () => {
-    it('belongs to a photograph the active revision holds, or may, when the holders can\'t be read', () => {
-        expect(hasPublishedStatement({ photoId: P(1), references: [{ kind: 'revision', id: REV }, { kind: 'series', id: 'ser_harbor' }] })).toBe(true);
-        expect(hasPublishedStatement({ photoId: P(1), references: [{ kind: 'series', id: 'ser_harbor' }] })).toBe(false);
-        expect(hasPublishedStatement({ photoId: P(1), references: [] })).toBe(false);
-        expect(hasPublishedStatement({ photoId: P(1), references: null })).toBe(true);
-        expect(hasPublishedStatement({ photoId: null, references: [] })).toBe(false);
     });
 });
 

@@ -35,7 +35,7 @@ const detail = (overrides: Partial<InboxDetail> = {}) =>
 
 const item = (overrides: Partial<InboxDetail> = {}) => {
     const shown = detail(overrides);
-    return <ItemActions key={shown.id} detail={shown} order={[EVT]} open={[]} activeRevisionId={null} series={SERIES} seriesProblem={null} note={null} />;
+    return <ItemActions key={shown.id} detail={shown} order={[EVT]} open={[]} activeRevisionId={null} series={SERIES} seriesProblem={null} />;
 };
 const description = () => screen.getByLabelText('Draft description');
 const type = (text: string) => fireEvent.change(description(), { target: { value: text } });

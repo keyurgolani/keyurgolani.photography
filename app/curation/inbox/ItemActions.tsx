@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { startTransition, useActionState, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type FormEvent, type MouseEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ArchiveRestore, Check, Plus, Save } from 'lucide-react';
 import styles from '../curator.module.css';
@@ -88,8 +88,6 @@ interface ItemActionsProps {
     activeRevisionId: string | null;
     series: SeriesOption[];
     seriesProblem: string | null;
-    /** The "Published statement remains unchanged" note, between the suggestion and the actions, where the photograph has one. */
-    note: ReactNode;
 }
 
 /** The fields every item form sends: the item, and the versions the page showed, which the action checks under the lock. */
@@ -1033,7 +1031,7 @@ const SAVES_NO_FIELDS: readonly unknown[] = ['defer', 'dismiss', 'reopen', 'retr
 const MOVES_ON: readonly InboxActionKind[] = ['edit', 'approve', 'defer'];
 
 /** 14-1's actions on the selected item, each a form the page's server actions take. */
-export default function ItemActions({ detail, order, open, activeRevisionId, series, seriesProblem, note }: ItemActionsProps) {
+export default function ItemActions({ detail, order, open, activeRevisionId, series, seriesProblem }: ItemActionsProps) {
     const [answered, dispatch, pending] = useActionState(dispatchByIntent, IDLE);
     const [pressed, setPressed] = useState<InboxActionKind | null>(null);
     const out = pending ? pressed : null;
@@ -1168,7 +1166,6 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 {/* The form version the page showed, so a form left open across a refresh never reads as another item's. */}
                 {fields ? <SuggestionFields key={detail.version} detail={detail} series={series} seriesProblem={seriesProblem} answer={state} saving={pending} /> : null}
-                {note}
                 {anyButton ? (
                     <div className={`${styles.actions} ${styles.reviewActions}`}>
                         {/* An action the inbox can't take yet stays visible with its reason, before the live ones and quieter than them. */}

@@ -306,8 +306,6 @@ describe('the detail', () => {
             expect(cell).not.toHaveAttribute('title');
         }
         expect(screen.getByText('Draft only')).toBeInTheDocument();
-        // A new photograph has no published statement to keep.
-        expect(screen.queryByText('Published statement remains unchanged.')).toBeNull();
         // The top keeps to human facts: no ID or hash there. Source facts sit apart from the suggestion.
         expect(form).not.toHaveTextContent(REV);
         expect(form).not.toHaveTextContent(P(9));
@@ -367,14 +365,6 @@ describe('the detail', () => {
         expect(screen.getAllByText(/watcher doesn't read|not a format the watcher reads/)).toHaveLength(1);
         // "No photo ID", as a value, in the detail.
         expect(screen.getByText('Photo ID').nextElementSibling).toHaveTextContent(/^No photo ID$/);
-        // No photograph, so no published statement to keep.
-        expect(screen.queryByText('Published statement remains unchanged.')).toBeNull();
-    });
-
-    it('says the published statement remains unchanged only where the active revision holds the photograph', () => {
-        renderInbox(view({ selected: detail({ type: 'missing', references: [{ kind: 'revision', id: ACTIVE }], can: { approve: false, edit: true, defer: true, dismiss: false, retry: false, reopen: false, confirm: false, bind: false, archive: false }, primaryUnavailable: MISSING_HINT.open }) }));
-        expect(screen.getByText('Published statement remains unchanged.')).toBeInTheDocument();
-        expect(screen.queryByText(/not a format the watcher reads/)).toBeNull();
     });
 
     it('names series by title and keeps the live revision apart, for a replacement and in Source facts', () => {
