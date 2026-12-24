@@ -57,7 +57,7 @@
 
 /* Authored: the statement, plain-text paragraphs in the serif. */
 .statement {
-  max-width: 62ch;
+  max-width: var(--gah-measure);
   margin-top: clamp(1.25rem, 2.5vw, 2rem);
   color: var(--gah-ink-soft);
   font-family: var(--gah-font-serif);

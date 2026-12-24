@@ -877,6 +877,7 @@
 /* A description stands in for a caption that isn't there, so it takes the caption's voice: a visitor can't know there are two. */
 .caption,
 .descriptionText {
+  max-width: var(--gah-measure);
   margin: 0;
   font-family: var(--gah-font-serif);
   font-size: var(--gah-type-statement);

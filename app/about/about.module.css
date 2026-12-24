@@ -268,7 +268,7 @@
 }
 
 .paragraph {
-  max-width: 61ch;
+  max-width: var(--gah-measure);
   margin: 0 0 0.75rem;
   color: var(--lts-ink-soft);
   font-family: var(--font-serif), serif;

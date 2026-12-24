@@ -37,6 +37,8 @@
   /* The filled button under the pointer, one answer on every page. Too near white to step up, so Dark steps down. */
   --gah-action-hover: #c6cbc8;
   --gah-radius: 3px;
+  /* A comfortable line of the serif, about 70 characters. In the text's own em, since ch is its 0, wider than its letters. */
+  --gah-measure: 32em;
 
   /* The widths the layout changes at, which @media can't read from a token. In rem, so they follow the visitor's own text
      size: 40rem, where phone styles end; 48rem, where Work pairs its covers and the Viewer's arrows move beside the
