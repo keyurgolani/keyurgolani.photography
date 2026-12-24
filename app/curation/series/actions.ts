@@ -8,8 +8,8 @@ import { runOrderAction } from '@/lib/curation/series-order';
 import type { OrderActionState, SeriesActionKind, SeriesActionState, WordsActionState } from '@/lib/curation/series-view';
 
 /**
- * The Series screen's server actions (#150): New series, and Save on a
- * series' page (2a), and the ordering forms (2b): a series' sequence, cover,
+ * The Series screen's server actions (#150): New series, and Save and
+ * Delete on a series' page (2a), and the ordering forms (2b): a series' sequence, cover,
  * opening photograph and chapters, and the Work order and featured series,
  * and a placed photograph's words, from its row (round four).
  * Each calls requireCurator() first, before it reads its form, so a request
@@ -40,6 +40,12 @@ export async function createSeries(_previous: SeriesActionState, form: FormData)
 export async function saveSeries(_previous: SeriesActionState, form: FormData): Promise<SeriesActionState> {
     await requireCurator();
     return settle('edit', form);
+}
+
+/** Delete, for a series with no photographs. Its page, read again, says it was deleted. */
+export async function deleteSeries(_previous: SeriesActionState, form: FormData): Promise<SeriesActionState> {
+    await requireCurator();
+    return settle('delete', form);
 }
 
 /** A series' page, and the list, which shows its photographs' count, read again once an order change lands. */

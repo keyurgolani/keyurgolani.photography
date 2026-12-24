@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Registry } from '../identity/types';
 import { canonicalJson, sameCanonical } from '../storage/canonical';
+import { isDeletedSeries } from './deleted-series';
 import { AUTHORED_PHOTO_FIELDS, fieldClass } from './fields';
 import { fieldReview, hashValue, publishedIndexes, type FieldRef, type FieldReviewState, type ReviewContext } from './review';
 import type { AuthoredPhoto, AuthoredSeries, CandidateContent, CandidatePhotoRecord, IssueRecord, PublicPhotoRecord, RevisionFile, SeriesRecord, WorkingLayer } from './types';
@@ -280,7 +281,7 @@ export function diffCatalog(input: DiffInput): CatalogDiff {
                 record, field: hidden ? 'visibility' : '', category: hidden ? 'visibility' : 'removed',
                 before: hidden ? 'published' : { slug: was.slug, title: was.title }, after: hidden ? (working as AuthoredSeries).visibility : null,
                 surfaces: withHome(id, ['work', 'series']), provenance: 'authored', refs: seriesRemoval(id, working),
-                summary: hidden ? `${was.title || id} is ${(working as AuthoredSeries).visibility}, so it leaves the site.` : `${was.title || id} leaves the site.`,
+                summary: hidden && isDeletedSeries(working as AuthoredSeries) ? `${was.title || id} was deleted, so it leaves the site.` : hidden ? `${was.title || id} is ${(working as AuthoredSeries).visibility}, so it leaves the site.` : `${was.title || id} leaves the site.`,
             });
             continue;
         }

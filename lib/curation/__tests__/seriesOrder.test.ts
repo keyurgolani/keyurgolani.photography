@@ -374,7 +374,7 @@ describe('A form the draft has moved past', { timeout: 30_000 }, () => {
             expect(await run(data)).toMatchObject({ status: 'stale', message: 'This series changed since the page loaded, so nothing was written. Refresh to see what it holds now, and edit it again.' });
         }
         expect(authored(root)).toEqual(bytes);
-        expect(await run(orderForm({ ...shown, id: 'ser_nowhere' }, 'remove', { photoId: p[0] }))).toMatchObject({ status: 'stale', message: "This series isn't in the working layer any more, so nothing was written. Refresh the list." });
+        expect(await run(orderForm({ ...shown, id: 'ser_nowhere' }, 'remove', { photoId: p[0] }))).toMatchObject({ status: 'stale', message: "This series was deleted, so nothing was written. Refresh the list." });
     });
 
     it("answers refresh from #8's own check when the series moves after the early one, so a position never lands on the wrong anchor", async () => {

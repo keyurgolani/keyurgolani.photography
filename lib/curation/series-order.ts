@@ -1,5 +1,6 @@
 import { checkChapterTitle, isFocalPoint, placementAt } from '../catalog/edit-fields';
 import { codePointName } from '../catalog/plain-text';
+import { isDeletedSeries } from '../catalog/deleted-series';
 import { REVISION_ID_RE, SERIES_ID_RE } from '../catalog/schema';
 import { applySequenceOp, type Actor, type Consequence, type OrderError, type SequenceOp, type SeriesOp } from '../catalog/sequence';
 import type { AuthoredSeries, AuthoredSite } from '../catalog/types';
@@ -105,7 +106,7 @@ function baseFrom(form: FormData): string | null {
 const SERIES_KINDS: readonly SeriesOrderKind[] = ['insert', 'move', 'remove', 'cover', 'opening', 'chapter-add', 'chapter-move', 'chapter-remove'];
 const WORK_KINDS: readonly WorkOrderKind[] = ['work-order', 'featured'];
 
-const GONE = "This series isn't in the working layer any more, so nothing was written. Refresh the list.";
+const GONE = "This series was deleted, so nothing was written. Refresh the list.";
 const MOVED = 'A publish or rollback happened since the page loaded, so nothing was written. Refresh the page and try again.';
 const WORK_STALE = 'Work order or the featured series changed since the page loaded, so nothing was written. Refresh to see them as they are now, and try again.';
 /** What a refusal says when its own words would name an ID, a field key, or a file. */
@@ -449,7 +450,7 @@ async function runSeriesOp(kind: SeriesOrderKind, form: FormData, root: string, 
     // The early check: a form that's plainly behind answers refresh without the lock, and its positions are anchored
     // against this read. applySequenceOp() checks the version again under the lock, so the anchors stand or it's stale.
     const before = await readAuthoredRecord(root, 'series', seriesId);
-    if (before === null) throw new StaleOrder(GONE);
+    if (before === null || isDeletedSeries(before)) throw new StaleOrder(GONE);
     if (before.version !== expectedVersion) throw new StaleOrder(STALE_ANSWER);
     const op = toOp(request, before);
     await options.afterCheck?.();
@@ -476,7 +477,7 @@ async function runSeriesOp(kind: SeriesOrderKind, form: FormData, root: string, 
  */
 async function knownSeries(root: string): Promise<{ readable: Map<string, AuthoredSeries>; kept: (id: string) => boolean }> {
     const { series, problems } = await readAuthoredSeries(root);
-    const readable = new Map(series.map((entry) => [entry.id, entry]));
+    const readable = new Map(series.filter((entry) => !isDeletedSeries(entry)).map((entry) => [entry.id, entry]));
     // As sequenceContext() counts them: a misnamed folder entry is a problem but names no series.
     const unreadable = new Set(problems.filter((problem) => problem.kind === 'series' && SERIES_ID_RE.test(problem.id)).map((problem) => problem.id));
     return { readable, kept: (id) => readable.has(id) || unreadable.has(id) };

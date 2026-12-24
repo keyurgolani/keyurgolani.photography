@@ -114,6 +114,8 @@ describe('the public routes', () => {
             'app/curation/publish/page.tsx',
             'app/curation/series/ChapterEditor.tsx',
             'app/curation/series/CoverForm.tsx',
+            'app/curation/series/DeleteSeries.tsx',
+            'app/curation/series/DeletedSeries.tsx',
             'app/curation/series/NewSeriesForm.tsx',
             // Round four: the photographs under each list that names them.
             'app/curation/series/PhotoStrip.tsx',
@@ -130,6 +132,7 @@ describe('the public routes', () => {
             'app/curation/series/WorkOrder.tsx',
             'app/curation/series/[seriesId]/page.tsx',
             'app/curation/series/actions.ts',
+            'app/curation/series/deletePressed.ts',
             'app/curation/series/page.tsx',
             'app/curation/series/useMoves.ts',
             'app/curation/series/useOrder.ts',
