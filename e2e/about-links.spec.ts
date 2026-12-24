@@ -150,7 +150,7 @@ async function expectFocusedLinkClear(page: Page, index: number) {
     await expectNotObscured(link, chrome(page));
 }
 
-/** Waits for the first light and any lit transition to finish. */
+/** Waits for any lit transition to finish. */
 const settled = (page: Page) => page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== 'running'));
 
 /**
@@ -485,20 +485,17 @@ test.describe('on the desktop project', () => {
         }
     });
 
-    test('without reduced motion the first light passes once in order, only the arrow moves when lit, and no link moves or fades its ring', async ({ page }) => {
+    test('without reduced motion no light plays by itself, only the arrow moves when lit, and no link moves or fades its ring', async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await openAbout(page);
-        const passes = await links(page).evaluateAll((elements) =>
+        const lights = await links(page).evaluateAll((elements) =>
             elements.map((el) => {
                 const mark = el.querySelector('svg[data-icon]')?.parentElement;
                 const style = mark ? getComputedStyle(mark, '::before') : null;
-                return style ? { name: style.animationName, delay: parseFloat(style.animationDelay), count: style.animationIterationCount } : null;
+                return { animation: style?.animationName, light: style?.opacity };
             }),
         );
-        for (const pass of passes) expect(pass).toMatchObject({ name: expect.stringMatching(/first-light/), count: '1' });
-        const delays = passes.map((pass) => pass?.delay ?? 0);
-        expect(delays, 'the light passes along the list in DOM order').toEqual([...delays].sort((a, b) => a - b));
-        expect(new Set(delays).size, 'one link at a time').toBe(delays.length);
+        expect(lights, 'the light waits for the visitor').toEqual(ENABLED.map(() => ({ animation: 'none', light: '0' })));
 
         await settled(page);
         /** The link's own movement and transitions, and its arrow's translate. */
@@ -523,63 +520,6 @@ test.describe('on the desktop project', () => {
             await link.focus();
             await settled(page);
             expect(await moves(link), `${name} on focus`).toEqual({ link: [], fades: [], arrow: '2px -2px' });
-            await link.blur();
-        }
-    });
-
-    test('a link focused while the first light passes shows its full lit light, from the delay to the end of the pass', async ({ page }) => {
-        await page.emulateMedia({ reducedMotion: 'no-preference' });
-        await openAbout(page);
-        await settled(page);
-        for (const [index, link] of (await links(page).all()).entries()) {
-            const name = ENABLED[index].label;
-            await focusFromKeyboard(page, link, name);
-            await settled(page);
-            const lit = (await litState(link)).light;
-            expect(lit, `${name} is lit on focus`).toBeGreaterThan(0.5);
-            await link.blur();
-            await settled(page);
-
-            // Replays the link's first light from the start, as on load, and holds it in its delay.
-            const pass = await link.evaluateHandle((el) => {
-                const mark = el.querySelector('svg[data-icon]')?.parentElement;
-                if (!mark) return null;
-                const off = document.createElement('style');
-                off.textContent = 'nav[aria-label^="External profiles"] span::before { animation-name: none !important; }';
-                // Each read of the name applies the change, so the pass ends and starts over.
-                document.head.append(off);
-                const stopped = getComputedStyle(mark, '::before').animationName;
-                off.remove();
-                if (stopped !== 'none' || getComputedStyle(mark, '::before').animationName === 'none') return null;
-                const found = document
-                    .getAnimations()
-                    .find((animation) => animation instanceof CSSAnimation && /first-light/.test(animation.animationName) && animation.effect instanceof KeyframeEffect && animation.effect.target === mark);
-                if (!found) return null;
-                found.pause();
-                found.currentTime = 0;
-                return found;
-            });
-            expect(await pass.evaluate((found) => found !== null), `${name}'s first light replays`).toBe(true);
-
-            // Focus arrives mid-pass, and the light is read in the delay, at the pass's start, its peak, and near its end.
-            await focusFromKeyboard(page, link, name);
-            const during = await pass.evaluate((found) => {
-                const effect = found?.effect;
-                if (!found || !(effect instanceof KeyframeEffect) || !effect.target) return [];
-                const timing = effect.getComputedTiming();
-                const delay = Number(timing.delay ?? 0);
-                const duration = Number(timing.duration ?? 0);
-                const target = effect.target;
-                const opacities = [delay / 2, delay, delay + 0.4 * duration, delay + 0.9 * duration].map((time) => {
-                    found.currentTime = time;
-                    return Number(getComputedStyle(target, '::before').opacity);
-                });
-                found.cancel();
-                return opacities;
-            });
-            expect(during, `${name}'s light is read four times during the pass`).toHaveLength(4);
-            for (const opacity of during) expect(opacity, `${name} keeps its lit light through the first light`).toBeCloseTo(lit, 2);
-            await pass.dispose();
             await link.blur();
         }
     });

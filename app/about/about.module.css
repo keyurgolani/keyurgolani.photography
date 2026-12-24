@@ -16,11 +16,12 @@
 }
 
 /* The About tokens, which #11's ExternalLinks.module.css reads for its ink,
-   ground, rule, and focus ring. The rule is about 4.2:1 on paper. */
+   ground, rule, and focus ring. A link's box is drawn in the theme's strong
+   rule, 3:1 or more on its paper, but in Black, which draws none at rest. */
 .root {
   --about-ground: var(--lts-paper);
   --about-ink: var(--lts-ink);
-  --about-rule: var(--lts-link-rule, #7d6e57);
+  --about-rule: var(--lts-link-rule, var(--lts-rule-strong));
   min-height: calc(100svh - var(--site-nav-height, 0px));
   padding-block-end: env(safe-area-inset-bottom, 0px);
   background: var(--lts-paper);

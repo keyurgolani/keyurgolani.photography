@@ -73,19 +73,18 @@ describe('About in each theme', () => {
   it("paints Dark with the shell's own dark: its ground, its caption and its panel", () => {
     const t = themeTokens('dark');
     expect(t['--lts-paper']).toBe(shellToken('--gah-ground'));
-    expect(t['--lts-link-rule']).toBe(shellToken('--gah-rule-strong'));
+    expect(t['--lts-rule-strong']).toBe(shellToken('--gah-rule-strong'));
     expect([t['--lts-frame-width'], t['--lts-frame-ground'], t['--lts-caption-bg']]).toEqual(['0px', t['--lts-paper'], 'transparent']);
     expect(t['--lts-shadow']).toBe('none');
   });
 
-  it.each(['dark', 'light', 'bright', 'black'])('%s reads: ink and ink soft at 4.5:1 and the link rule at 3:1 on its paper, the caption at 4.5:1 on its band', (theme) => {
+  it.each(['dark', 'light', 'bright', 'black'])('%s reads: ink and ink soft at 4.5:1 and the strong rule, which draws the links\' boxes, at 3:1 on its paper, the caption at 4.5:1 on its band', (theme) => {
     const t = themeTokens(theme);
     const paper = rgba(t['--lts-paper']);
     expect(contrast(over(t['--lts-ink'], paper), paper), 'ink').toBeGreaterThanOrEqual(4.5);
     expect(contrast(over(t['--lts-ink-soft'], paper), paper), 'ink soft').toBeGreaterThanOrEqual(4.5);
-    // Black draws no rule round a link at rest; the brand's line lights it on hover and focus.
-    if (theme !== 'black') expect(contrast(over(t['--lts-link-rule'], paper), paper), 'link rule').toBeGreaterThanOrEqual(3);
-    // The strong rule still reads where it's drawn.
+    // Black alone draws no rule round a link at rest; the brand's line lights it on hover and focus.
+    expect(t['--lts-link-rule'], "a link's box takes the strong rule").toBe(theme === 'black' ? 'transparent' : undefined);
     expect(contrast(over(t['--lts-rule-strong'], paper), paper), 'strong rule').toBeGreaterThanOrEqual(3);
     // Black puts the frame's ground on its own black (--lts-frame-ground, which about.module.css reads).
     const band = over(t['--lts-caption-bg'], t['--lts-frame-ground'] ? rgba(t['--lts-frame-ground']) : FRAME_GROUND);
@@ -109,9 +108,9 @@ describe('About in each theme', () => {
     expect([t['--lts-shadow'], t['--lts-caption-bg']]).toEqual(['none', 'transparent']);
   });
 
-  it('draws no box or resting glow round a link in Black', () => {
-    const t = themeTokens('black');
-    expect([t['--lts-link-rule'], t['--about-glow-rest']]).toEqual(['transparent', '0']);
+  it("draws a link's box in the strong rule, unless the theme sets a rule of its own", () => {
+    const about = fs.readFileSync(fileURLToPath(new URL('../about.module.css', import.meta.url)), 'utf8');
+    expect(about).toContain('--about-rule: var(--lts-link-rule, var(--lts-rule-strong));');
   });
 
   it('starts the name at the photo\'s edge in every theme, and the links at the statement\'s only where no box holds them', () => {

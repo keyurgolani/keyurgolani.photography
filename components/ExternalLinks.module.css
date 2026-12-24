@@ -20,13 +20,6 @@
   list-style: none;
 }
 
-/* Each link's place in the first light, which passes along the list once. */
-.list > li:nth-child(2) { --order: 1; }
-.list > li:nth-child(3) { --order: 2; }
-.list > li:nth-child(4) { --order: 3; }
-.list > li:nth-child(5) { --order: 4; }
-.list > li:nth-child(6) { --order: 5; }
-
 /* The brand's light behind the mark, and the underline's lit color. */
 .link[data-brand='instagram'] {
   --brand-glow: radial-gradient(circle at 30% 78%, #fb923c 0%, transparent 46%), radial-gradient(closest-side, #e1306c 0%, #9333ea 62%, transparent 100%);
@@ -88,12 +81,10 @@
   }
 }
 
-/* A fixed slot keeps the labels in one column. The brand's light rests as a
-   faint glow behind the mark and rises when the link is lit, as the mark
-   brightens to the full ink. */
+/* A fixed slot keeps the labels in one column. The brand's light rises behind
+   the mark when the link is lit, as the mark brightens to the full ink. At
+   rest there is none, so the portrait holds the page's only color. */
 .mark {
-  /* About's Black rests at 0 (aboutThemes.ts), so a link there is no box at all until it lights. */
-  --glow-rest: var(--about-glow-rest, 0.22);
   /* In a row the label starts 8px after the mark, so the pool stays centered
      on the mark and off the label, which keeps a lit label at 4.5:1. */
   --glow-inset: -12px;
@@ -110,8 +101,6 @@
 }
 
 .mark::before {
-  /* The light's opacity now: the rest glow, or 0.8 when lit. */
-  --glow: calc(var(--glow-rest) + var(--lit) * (0.8 - var(--glow-rest)));
   content: '';
   position: absolute;
   inset: var(--glow-inset);
@@ -119,25 +108,9 @@
   border-radius: 50%;
   background: var(--brand-glow, none);
   filter: blur(var(--glow-blur));
-  opacity: var(--glow);
+  opacity: calc(var(--lit) * 0.8);
   pointer-events: none;
   transition: opacity var(--motion-base) var(--ease-standard, ease-out);
-  animation: first-light 800ms var(--ease-standard, ease-out) backwards;
-  animation-delay: calc(200ms + var(--order, 0) * 110ms);
-}
-
-/* The first light rises from the glow and settles back. Its keyframes read
-   --glow too, so a link lit during the pass, or during its delay, shows its
-   full lit light, which is already brighter than the pass's peak. */
-@keyframes first-light {
-  0%,
-  100% {
-    opacity: var(--glow);
-  }
-
-  40% {
-    opacity: max(var(--glow), 0.62);
-  }
 }
 
 .icon {
@@ -244,13 +217,9 @@
   }
 }
 
-/* Under reduced motion nothing moves: no first light, and the arrow stays
-   put. The light still shows when a link is lit, at once. */
+/* Under reduced motion nothing moves, so the arrow stays put. The light still
+   shows when a link is lit, at once. */
 @media (prefers-reduced-motion: reduce) {
-  .mark::before {
-    animation: none;
-  }
-
   .arrow {
     translate: none;
   }

@@ -25,8 +25,6 @@ const SET_PIECES: Record<string, number> = {
     'components/home/HomeSequence.module.css': 2,
     // A loading page stays blank for its first second.
     'components/site/LoadingState.module.css': 1,
-    // About's first light.
-    'components/ExternalLinks.module.css': 2,
 };
 
 /** Every declaration in `file` that times motion with a number instead of a token. */
