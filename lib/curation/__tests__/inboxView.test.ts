@@ -360,7 +360,9 @@ describe('what refers to a photograph', () => {
     });
 
     it('says how to change a placed one that was reopened, rather than that it needs nothing', () => {
-        expect(placedText([{ kind: 'series', id: 'ser_harbor' }], SERIES, true)).toBe('It is in Harbor. Change what you want below and approve it again, or leave it as it is.');
+        expect(placedText([{ kind: 'series', id: 'ser_harbor' }], SERIES, 'decide')).toBe("It is in Harbor. Change what you want below and approve it again, or choose Decide later to keep it as it is. Until you do, any change to it that isn't live yet holds up publishing.");
+        // Reopened with no approval behind it: publishing waits on nothing here.
+        expect(placedText([{ kind: 'series', id: 'ser_harbor' }], SERIES, 'free')).toBe('It is in Harbor. Change what you want below and approve it, or leave it as it is.');
     });
 
     it('says who decided in words, and keeps a name the owner gave', () => {

@@ -136,7 +136,7 @@ describe('a stale approval after a #17 replacement', { timeout: 120_000 }, () =>
         expect(issues[0].hint).toBe(`Run curation show ${item.id}, then confirm it again or leave it in draft.`);
     });
 
-    it('names the reopened item\'s curation show when the inbox counts it as already placed', async () => {
+    it('names the reopened item\'s curation show, and the inbox asks for a decision on it though a series holds it', async () => {
         const w = await world();
         const fresh = 'harbor/fresh.jpg';
         fs.writeFileSync(w.lib.file(fresh), images.fresh);
@@ -153,15 +153,16 @@ describe('a stale approval after a #17 replacement', { timeout: 120_000 }, () =>
         const reopened = await reopenEvent({ root: w.root, eventId: newId, expectedVersion: (await w.event(newId)).version, expectedBase: w.revisionId, actor: ACTOR });
         expect(reopened).toMatchObject({ ok: true, event: { status: 'open' } });
 
-        // The series still holds the photo, so the inbox counts the item as already placed, and the gate points at it.
-        expect((await placedItems(w.root, [await w.event(newId)])).placed.has(newId)).toBe(true);
+        // The series still holds the photo, but publishing waits for this item, so the inbox never calls it settled.
+        const holders = await placedItems(w.root, [await w.event(newId)]);
+        expect([holders.placed.has(newId), holders.reopened.has(newId)]).toEqual([false, true]);
         const blocked = await publish({ dataRoot: w.root, actor: OWNER, logger: log });
         expect(blocked.outcome).toBe('VALIDATION_FAILED');
         const issues = review(blocked.issues);
         expect(issues.map((issue) => `${issue.record.kind}:${issue.field}`)).toEqual(expect.arrayContaining([`photo:alt`, `series:photoIds`]));
         for (const issue of issues) {
             expect(issue.message).toContain(`It settled the inbox item ${newId}, which is open again.`);
-            expect(issue.hint).toBe(`Run curation show ${newId}, then approve it again or leave it in draft. curation list counts a reopened photograph a series still holds as already placed, but this review waits for that decision.`);
+            expect(issue.hint).toBe(`Run curation show ${newId}, then approve it again or leave it in draft.`);
         }
 
         // Approved again, where it is, the publish goes through.

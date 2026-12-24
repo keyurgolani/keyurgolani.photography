@@ -231,7 +231,7 @@ export interface InboxItem {
     /** A curator-only URL for the row's thumbnail, the ready set's w400 WebP, or null when no set is ready. */
     thumbnailUrl: string | null;
     waiting: string | null;
-    /** What holds its photo, for an item settled by placement, or null. */
+    /** What holds its photo, for an item settled by placement, or one whose approval was reopened, or null. */
     placedBy: string | null;
     /** The series its last approval named, for an approval whose photo nothing holds now, or null. */
     unplacedSeries: string | null;
@@ -1086,11 +1086,21 @@ export function reopenHint(item: Pick<InboxDetail, 'type' | 'replacement'> & Par
 
 export const visibilityNote = (option: SeriesOption | undefined) => (option && option.visibility !== 'published' ? ` (${option.visibility})` : '');
 
-/** Where an item settled by placement is, by title, and that it needs nothing, or, `reopened` to change it, how to. */
-export function placedText(references: readonly HolderRef[] | null, series: readonly SeriesOption[], reopened = false): string {
+/**
+ * What reopening a placed photograph's item asks for: a decision (`decide`) where it undid an approval, whose changes
+ * publishing then waits on, or nothing (`free`). Null for one that isn't reopened, or can't be approved.
+ */
+export function placedReopened(detail: Pick<InboxDetail, 'can' | 'decisions' | 'group'>): 'decide' | 'free' | null {
+    if (!detail.can.approve || !detail.decisions.some((decision) => decision.action === 'reopen')) return null;
+    return detail.group === 'judgment' ? 'decide' : 'free';
+}
+
+/** Where an item settled by placement is, by title, and that it needs nothing, or, `reopened` to change it, what to do. */
+export function placedText(references: readonly HolderRef[] | null, series: readonly SeriesOption[], reopened: 'decide' | 'free' | null = null): string {
     const names = (references ?? []).filter((ref) => ref.kind === 'series').map((ref) => seriesName(series, ref.id));
     const where = `It is ${names.length > 0 ? `in ${joined(names)}` : references?.length ? 'on the site already' : 'placed already'}`;
-    return reopened ? `${where}. Change what you want below and approve it again, or leave it as it is.` : `${where}, so it needs nothing.`;
+    if (reopened === 'decide') return `${where}. Change what you want below and approve it again, or choose Decide later to keep it as it is. Until you do, any change to it that isn't live yet holds up publishing.`;
+    return reopened === 'free' ? `${where}. Change what you want below and approve it, or leave it as it is.` : `${where}, so it needs nothing.`;
 }
 
 /** Who did something to an item, after what was done or when, in the owner's words where the recorded name is one of ours. */

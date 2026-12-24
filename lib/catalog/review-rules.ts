@@ -44,16 +44,14 @@ const HINTS: Record<string, string> = {
 
 /** What settles a reopened item again, by its type. Only a new photograph is approved. */
 const SETTLE_AGAIN: Record<string, string> = {
-    new: 'approve it again or leave it in draft. curation list counts a reopened photograph a series still holds as already placed, but this review waits for that decision.',
+    new: 'approve it again or leave it in draft.',
     replacement: 'confirm it again or leave it in draft.',
     missing: 'archive it again or leave it in draft.',
 };
 
 /**
  * The fix for a reason. A reopened item names its `curation show` and what
- * settles it, since `curation list` counts a reopened new photograph as
- * already placed while a series holds it (settledByPlacement()), so the list
- * alone wouldn't point the curator at it.
+ * settles it.
  */
 function hintFor(reason: string | undefined, eventId: string | undefined, review: ReviewContext | undefined): string {
     const settle = reason === 'item-reopened' && eventId !== undefined ? SETTLE_AGAIN[review?.inbox.get(eventId)?.type ?? ''] : undefined;

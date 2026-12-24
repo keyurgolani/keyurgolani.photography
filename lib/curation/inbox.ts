@@ -101,7 +101,7 @@ const GROUP_ORDER: Record<ItemGroup, number> = { judgment: 0, unplaced: 1, waiti
 /** Items the open library item holds come after all there is to decide or look at again, and before what's done. */
 const orderOf = (item: InboxItem): number => (item.held ? 4 : GROUP_ORDER[item.group]);
 
-function itemOf(event: CurationEvent, registry: Registry | null, waiting: string | null, placed: string | null, unplaced: string | null, held: boolean): InboxItem {
+function itemOf(event: CurationEvent, registry: Registry | null, waiting: string | null, placed: string | null, reopened: string | null, unplaced: string | null, held: boolean): InboxItem {
     const ready = readyProfile(event, registry);
     return {
         id: event.id,
@@ -117,7 +117,7 @@ function itemOf(event: CurationEvent, registry: Registry | null, waiting: string
         sourcePath: printable(event.derivedFacts.sourcePath),
         thumbnailUrl: ready && event.photoId && event.assetRevision ? curatorThumbnailUrl(event.photoId, event.assetRevision, ready) : null,
         waiting,
-        placedBy: placed,
+        placedBy: placed ?? reopened,
         unplacedSeries: unplaced,
         observedAt: event.observedAt,
         // A saved series, not a saved "Leave unassigned", which Leave unassigned keeps.
@@ -657,7 +657,7 @@ async function readItems(root: string) {
     // The same lookup `curation list` and `show` use, so the page and the CLI count alike.
     const placements = await placedItems(root, events);
     const items = events
-        .map((event) => itemOf(event, registry, waitingReason(event, registry, profileId) && 'its new web copies are still being made', placements.placed.get(event.id) ?? null, placements.unplaced.get(event.id) ?? null, held.has(event.id)))
+        .map((event) => itemOf(event, registry, waitingReason(event, registry, profileId) && 'its new web copies are still being made', placements.placed.get(event.id) ?? null, placements.reopened.get(event.id) ?? null, placements.unplaced.get(event.id) ?? null, held.has(event.id)))
         .sort((a, b) => orderOf(a) - orderOf(b));
     const counts = {
         // A held item waits for the library, so it's left out of the judgment count, here and in the summary.
@@ -704,7 +704,7 @@ export async function loadInbox(selectedId: string | null, options: LoadInboxOpt
     const fallback = candidates.find((item) => !item.held) ?? (query.status !== null || query.type !== null ? candidates[0] : undefined) ?? null;
     const chosen = selectedId === null ? fallback : wanted === null ? null : (items.find((item) => item.id === wanted) ?? null);
     const event = chosen ? events.find((entry) => entry.id === chosen.id) ?? null : null;
-    const selected = event && chosen ? await detailOf(root, event, chosen, registry, scrubbed, series, events, placements.placed) : null;
+    const selected = event && chosen ? await detailOf(root, event, chosen, registry, scrubbed, series, events, new Map([...placements.placed, ...placements.reopened])) : null;
 
     return {
         state: 'ready',

@@ -420,6 +420,17 @@ export function unplacedApproval(event: Pick<CurationEvent, 'type' | 'status' | 
 }
 
 /**
+ * Whether an approved new photograph's item is open again: what its approval
+ * wrote stays in the draft, and publishing any of it that isn't live waits
+ * until the item is approved again or left for later (inboxReview() in
+ * lib/catalog/review.ts). So it needs a decision wherever its photo is, and
+ * placedItems() doesn't count it as settled by placement.
+ */
+export function approvalReopened(event: Pick<CurationEvent, 'type' | 'status' | 'decisions'>): boolean {
+    return event.type === 'new' && event.status === 'open' && event.decisions.some((decision) => decision.action === 'approve');
+}
+
+/**
  * Whether an event still needs the curator's judgment. An item that is
  * waiting (waitingReason()) doesn't, yet, and neither does one settled by
  * placement (settledByPlacement(), through placedItems() in

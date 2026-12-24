@@ -119,10 +119,10 @@ export const BULK_DEFER_TYPES: ReadonlySet<CurationEventType> = new Set(['new', 
  * that no series holds now (an approval never takes a photograph out of one) and that has no series saved on it,
  * which it would drop (S2). The server checks each again, version and all.
  */
-export function bulkChoices(item: Pick<InboxItem, 'type' | 'status' | 'group' | 'seriesChosen'>): { defer: boolean; unassigned: boolean } {
+export function bulkChoices(item: Pick<InboxItem, 'type' | 'status' | 'group' | 'seriesChosen'> & Partial<Pick<InboxItem, 'placedBy'>>): { defer: boolean; unassigned: boolean } {
     return {
         defer: BULK_DEFER_TYPES.has(item.type) && (item.status === 'open' || item.status === 'failed'),
-        unassigned: item.type === 'new' && (item.status === 'open' || item.status === 'deferred') && item.group !== 'placed' && item.group !== 'unplaced' && !item.seriesChosen,
+        unassigned: item.type === 'new' && (item.status === 'open' || item.status === 'deferred') && item.group !== 'placed' && !item.placedBy && item.group !== 'unplaced' && !item.seriesChosen,
     };
 }
 

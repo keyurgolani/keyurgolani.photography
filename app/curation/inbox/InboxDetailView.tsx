@@ -15,6 +15,7 @@ import {
     identityLine,
     itemName,
     largerUrl,
+    placedReopened,
     placedText,
     referencedByText,
     seriesMembershipText,
@@ -301,7 +302,7 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                         // A processing failure says it in its strip above.
                         ...(retry && !failure ? [{ label: 'Retry waiting', value: retry }] : []),
                         // From the same placement lookup as `curation show`, which names what holds it by ID.
-                        ...(detail.placedBy ? [{ label: 'Already placed', value: placedText(detail.references, view.series, detail.can.approve && detail.decisions.some((decision) => decision.action === 'reopen')) }] : []),
+                        ...(detail.placedBy ? [{ label: 'Already placed', value: placedText(detail.references, view.series, placedReopened(detail)) }] : []),
                         ...(detail.unplacedSeries ? [{ label: 'No longer placed', value: `To put it back, reopen it and approve it into ${labelOf(detail.unplacedSeries)}.` }] : []),
                     ]}
                 />

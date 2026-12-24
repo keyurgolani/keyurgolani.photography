@@ -613,7 +613,7 @@ async function show(root: string, command: Extract<CurationCommand, { command: '
     if (event === null) return { exitCode: 1, output: `Error (not-found): There is no event ${command.eventId}.\n` };
     const active = (await readActivePointer(root))?.revisionId ?? null;
     const registry = await readRegistry(root).catch(() => null);
-    const { placed, unplaced, unknown } = await placedItems(root, [event]);
+    const { placed, reopened, unplaced, unknown } = await placedItems(root, [event]);
     if (command.json) {
         const placementUnknown = unknown === null ? null : { file: unknown.file, reason: unknown.reason };
         return { exitCode: 0, output: `${JSON.stringify({ event, activeRevisionId: active, placed: placed.get(event.id) ?? null, unplaced: unplaced.get(event.id) ?? null, placementUnknown }, null, 2)}\n` };
@@ -623,6 +623,7 @@ async function show(root: string, command: Extract<CurationCommand, { command: '
         ...identityLines(event, registry),
         ...((reason) => (reason === null ? [] : [`Waiting: ${reason}. Act on it once the set is ready.`]))(waitingReason(event, registry, currentProfileId())),
         ...((reason) => (reason === undefined ? [] : [`Already placed: ${reason}, so it needs no judgment while it stays there.`]))(placed.get(event.id)),
+        ...((reason) => (reason === undefined ? [] : [`Reopened after its approval: ${reason}. Approve it again, or defer it to keep it as it is. Until then, any change to it that isn't live yet holds up publishing.`]))(reopened.get(event.id)),
         ...((series) => (series === undefined ? [] : unplacedLines(event, series, active)))(unplaced.get(event.id)),
         ...(unknown === null ? [] : [unknownPlacementLine(unknown)]),
         `Asset revision: ${event.assetRevision ?? 'none'}`,
