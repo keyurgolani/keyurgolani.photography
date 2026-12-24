@@ -471,8 +471,7 @@ describe('the page', () => {
         ]);
     });
 
-    it('shows at most three locations, in sequence order, each on a line of its own, and says how many more there are', async () => {
-        const linesOf = (item?: Element) => [...(item?.querySelectorAll('dd li') ?? [])].map((line) => line.textContent);
+    it('shows every location, in sequence order, each once', async () => {
         const many = structuredClone(content);
         const places = ['Fixture place one', 'Fixture place two', 'Fixture place three', 'Fixture place four', 'Fixture place five'];
         for (const [index, photoId] of ORDER_A.slice(0, 5).entries()) {
@@ -482,19 +481,7 @@ describe('the page', () => {
         }
         state.catalog = served(many);
         const row = [...(await documentOf()).querySelectorAll('section[aria-labelledby="series-facts"] dl > div')].find((item) => item.querySelector('dt')?.textContent === 'Locations');
-        expect(linesOf(row)).toEqual(['Fixture place one', 'Fixture place two', 'Fixture place three', 'and 2 more']);
-        // Three exactly shows all three, with no count.
-        const three = structuredClone(many);
-        for (const photo of three.photos) if (photo.location === 'Fixture place four' || photo.location === 'Fixture place five') photo.location = 'Fixture place one';
-        state.catalog = served(three);
-        const threeRow = [...(await documentOf()).querySelectorAll('section[aria-labelledby="series-facts"] dl > div')].find((item) => item.querySelector('dt')?.textContent === 'Locations');
-        expect(linesOf(threeRow)).toEqual(['Fixture place one', 'Fixture place two', 'Fixture place three']);
-        // Four says "1 more".
-        const four = structuredClone(many);
-        for (const photo of four.photos) if (photo.location === 'Fixture place five') photo.location = 'Fixture place one';
-        state.catalog = served(four);
-        const fourRow = [...(await documentOf()).querySelectorAll('section[aria-labelledby="series-facts"] dl > div')].find((item) => item.querySelector('dt')?.textContent === 'Locations');
-        expect(linesOf(fourRow)).toEqual(['Fixture place one', 'Fixture place two', 'Fixture place three', 'and 1 more']);
+        expect([...(row?.querySelectorAll('dd li') ?? [])].map((place) => place.textContent)).toEqual(places);
     });
 
     it('shows one year when every date falls in it, and no Captured row when nothing is dated', async () => {

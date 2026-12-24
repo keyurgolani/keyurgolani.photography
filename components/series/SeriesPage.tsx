@@ -9,7 +9,7 @@ import SeriesPhoto from './SeriesPhoto';
 import SeriesReturn from './SeriesReturn';
 import SeriesSequence from './SeriesSequence';
 import { coverSizes } from './seriesCopy';
-import { altOf, capturedSource, coverEntryName, locationLines, placesSource, yearsLabel } from './seriesLabels';
+import { altOf, capturedSource, coverEntryName, placesSource, yearsLabel } from './seriesLabels';
 import { COVER_ID } from './returnPosition';
 import styles from './SeriesPage.module.css';
 
@@ -58,12 +58,12 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
                     </div>
                 )}
                 {facts.locations !== null && (
-                    <div className={styles.fact}>
+                    <div className={`${styles.fact} ${styles.places}`}>
                         <dt>{facts.locations.values.length === 1 ? 'Location' : 'Locations'}</dt>
                         <dd data-source={facts.locations.source}>
                             <ul>
-                                {locationLines(facts.locations.values).map((line) => (
-                                    <li key={line}>{line}</li>
+                                {facts.locations.values.map((place) => (
+                                    <li key={place}>{place}</li>
                                 ))}
                             </ul>
                             <span className={styles.source}>{placesSource(facts.locations.placedCount, total)}</span>

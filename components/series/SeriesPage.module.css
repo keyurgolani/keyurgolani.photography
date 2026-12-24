@@ -112,6 +112,20 @@
   overflow-wrap: anywhere;
 }
 
+/* Every place, one after another, since a place is often "Kerry Park, Seattle, Washington" and a line for each made a long
+   list. It takes the rest of the facts' row, or a row of its own on a phone. */
+.places {
+  flex: 1 1 14rem;
+}
+
+.places li {
+  display: inline;
+}
+
+.places li + li::before {
+  content: ' \B7  ';
+}
+
 .source {
   display: block;
   margin-top: 0.125rem;

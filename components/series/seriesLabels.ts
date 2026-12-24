@@ -14,15 +14,6 @@ export function altOf(description: string | null): PhotoAlt {
     return description === null ? { kind: 'decorative' } : { kind: 'described', text: description };
 }
 
-/** How many locations the facts show by name (#5). Any past it are counted, never listed. */
-export const MAX_LOCATIONS = 3;
-
-/** The first MAX_LOCATIONS, then how many more. Each takes a line of its own, since a place is often "Kerry Park, Seattle, Washington". */
-export function locationLines(values: readonly string[]): string[] {
-    const more = values.length - MAX_LOCATIONS;
-    return more > 0 ? [...values.slice(0, MAX_LOCATIONS), `and ${more} more`] : [...values];
-}
-
 /** "2019 to 2023", or one year. */
 export function yearsLabel(captured: NonNullable<SeriesFacts['captured']>): string {
     return captured.fromYear === captured.toYear ? String(captured.fromYear) : `${captured.fromYear} to ${captured.toYear}`;
