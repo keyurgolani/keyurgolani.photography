@@ -112,6 +112,8 @@ export default function ViewerChrome({ state, mode, headingId, zoomed, onZoom, a
                     data-viewer-zoom=""
                     aria-pressed={zoomed && hasImage}
                     aria-disabled={hasImage ? undefined : 'true'}
+                    // The server's form, which nothing answers until the page wakes.
+                    data-asleep={hasImage && onZoom === undefined ? '' : undefined}
                     onClick={hasImage ? onZoom : undefined}
                 >
                     <ZoomIn aria-hidden="true" size={18} />

@@ -309,6 +309,13 @@ describe('ViewerShell, on a page', () => {
         expect(html).toMatch(/<button(?=[^>]*aria-label="Previous photograph")(?=[^>]*aria-disabled="true")/);
         expect(html).toContain('data-viewer-announcer');
     });
+
+    it('marks Zoom asleep in the server HTML alone, where it has something to enlarge and nothing answers it yet', () => {
+        expect(renderToString(<ViewerShell mode="page">{photo(1, true)}</ViewerShell>)).toMatch(/<button(?=[^>]*data-viewer-zoom)(?=[^>]*data-asleep)/);
+        expect(renderToString(<ViewerShell mode="page">{photo(1)}</ViewerShell>)).not.toContain('data-asleep');
+        render(<ViewerShell mode="page">{photo(1, true)}</ViewerShell>);
+        expect(document.querySelector('[data-asleep]')).toBeNull();
+    });
 });
 
 describe('ViewerShell, as the modal', () => {
