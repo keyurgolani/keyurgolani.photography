@@ -19,7 +19,7 @@ export type StoryBox = Box & { panel?: true };
 /**
  * Where the badge lands when it isn't v1.1.0's place: px from the viewport's center, and its scale. 'none' is where
  * neither above the story nor beside it fits: it lands beside the story, as the intro always took it there, and stays
- * out of sight at default text (HeroReveal.module.css). That loses nothing: it's About's portrait, and the nav reaches
+ * out of sight (HeroReveal.module.css). That loses nothing: it's About's portrait, and the nav reaches
  * About.
  */
 export interface BadgePlace {

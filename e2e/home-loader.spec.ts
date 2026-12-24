@@ -478,7 +478,7 @@ test.describe("the badge's place on the catalog Home", () => {
 
     // A phone so short that no place keeps the badge 16 px from the nav and the copy: 320 x 500 with the fixture's
     // two-line title. In Black, which raises the badge over the scrim, as Light and Bright do.
-    test('where no place clears the copy, the badge is out of sight and out of the accessibility tree at default text, and shows under the scrim with the text enlarged', async ({ page }, testInfo) => {
+    test('where no place clears the copy, the badge is out of sight and out of the accessibility tree, with the text enlarged too', async ({ page }, testInfo) => {
         runsOn(testInfo, 'mobile');
         await page.setViewportSize({ width: 320, height: 500 });
         await page.addInitScript(() => localStorage.setItem('theme', 'black'));
@@ -495,13 +495,11 @@ test.describe("the badge's place on the catalog Home", () => {
         await expect(badge(page)).toBeHidden();
         await expect(portrait).toHaveCount(0);
         expect(await page.locator('body').ariaSnapshot(), 'the accessibility tree').not.toContain(alt!);
-        // Enlarged text: the chrome scrolls, so the copy can move under the badge anywhere, and the scrim carries it.
         await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
         await expect(main(page)).toHaveAttribute('data-text-enlarged', '');
         await expect(badge(page)).toHaveAttribute('data-badge-place', 'none');
-        await expect(badge(page)).toHaveCSS('visibility', 'visible');
-        await expect(badge(page)).toHaveCSS('z-index', '42');
-        await expect(portrait).toHaveCount(1);
+        await expect(badge(page)).toHaveCSS('visibility', 'hidden');
+        await expect(portrait).toHaveCount(0);
     });
 });
 

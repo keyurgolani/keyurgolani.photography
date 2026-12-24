@@ -738,12 +738,12 @@ describe("the badge with no clear place (HeroReveal.module.css)", () => {
     return found;
   };
 
-  it('stays out of sight at default text, so it never lies on the copy', () => {
-    expect(rules("main:not([data-text-enlarged]) .badge[data-badge-place='none']")).toEqual({ visibility: 'hidden' });
+  it('stays out of sight at every text size, so it never lies on the copy or off the screen', () => {
+    expect(rules(".badge[data-badge-place='none']")).toEqual({ visibility: 'hidden' });
   });
 
-  it('with the text enlarged, sits beside the story under the scrim, as beside the story does', () => {
-    expect(rules("main[data-text-enlarged] .badge:is([data-badge-place='side'], [data-badge-place='none'])")).toEqual({ 'z-index': '42' });
+  it('beside the story, sits under the scrim with the text enlarged', () => {
+    expect(rules("main[data-text-enlarged] .badge[data-badge-place='side']")).toEqual({ 'z-index': '42' });
   });
 });
 
