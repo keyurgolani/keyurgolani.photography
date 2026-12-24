@@ -252,6 +252,13 @@
   font-size: var(--gah-type-ui);
 }
 
+/* In one step under reduced motion, whose 0.01 ms transition (app/globals.css) brought the note's padding and then its
+   text's size a frame late each, moving the title three times. The region's own padding (below) came late too. */
+.sequence,
+.failure {
+  transition: none;
+}
+
 .failure p {
   margin: 0;
 }

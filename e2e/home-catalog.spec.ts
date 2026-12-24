@@ -605,6 +605,17 @@ async function darkStage(page: Page, testInfo: TestInfo, { viewport, follows, re
                 }),
             )
             .toBeLessThan(0.1);
+        // And has stopped: the two agree for a frame part way there as well, and a title still moving is then measured
+        // over the statement's letters.
+        await page.evaluate(async () => {
+            const title = document.querySelector('[data-chrome-region="story"] h1')!;
+            for (let still = 0, last = NaN; still < 10; ) {
+                const { top } = title.getBoundingClientRect();
+                still = top === last ? still + 1 : 0;
+                last = top;
+                await new Promise((resolve) => requestAnimationFrame(resolve));
+            }
+        });
     }
     const title = page.getByRole('heading', { level: 1 });
     const statement = page.locator('[data-chrome-region="story"] p');
