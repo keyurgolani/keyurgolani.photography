@@ -9,7 +9,7 @@ import { expect, test } from './support/test';
 // (#13's slice E).
 
 const toggle = (page: Page) => page.getByRole('button', { name: /^Theme:/ });
-const source = (page: Page) => page.getByRole('navigation', { name: 'External profiles' }).getByRole('link', { name: 'Site source', exact: true });
+const source = (page: Page) => page.getByRole('navigation', { name: 'External profiles' }).getByRole('link', { name: 'Site source (opens in a new tab)', exact: true });
 
 for (const theme of ['dark', 'light'] as const) {
     test.describe(`${theme} theme`, () => {

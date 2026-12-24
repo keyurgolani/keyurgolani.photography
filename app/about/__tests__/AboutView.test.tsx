@@ -49,7 +49,7 @@ const readingOrder = () =>
 describe('AboutView', () => {
   it('reads portrait, heading, paragraphs, biography, then the links, in DOM order', () => {
     renderAbout({ shortBiography: 'A short biography.' });
-    expect(readingOrder()).toEqual(['portrait', 'h1', 'p First paragraph.', 'p Second paragraph.', 'p A short biography.', 'link One', 'link Two']);
+    expect(readingOrder()).toEqual(['portrait', 'h1', 'p First paragraph.', 'p Second paragraph.', 'p A short biography.', 'link One (opens in a new tab)', 'link Two (opens in a new tab)']);
     const main = screen.getByRole('main');
     expect(main).toHaveAttribute('data-surface', 'about');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('A statement heading.');
@@ -172,7 +172,7 @@ describe('AboutView', () => {
 
   it('renders no biography paragraph without one', () => {
     renderAbout();
-    expect(readingOrder()).toEqual(['portrait', 'h1', 'p First paragraph.', 'p Second paragraph.', 'link One', 'link Two']);
+    expect(readingOrder()).toEqual(['portrait', 'h1', 'p First paragraph.', 'p Second paragraph.', 'link One (opens in a new tab)', 'link Two (opens in a new tab)']);
   });
 
   it('renders no empty nav with no enabled destinations', () => {

@@ -32,7 +32,9 @@ const SLACK = 0.5;
 const external = (page: Page) => page.getByRole('navigation', { name: /^External profiles( and contact)?$/ });
 const links = (page: Page) => external(page).getByRole('link');
 /** The span with the link's text. The mark's span holds only its svg. */
-const labelOf = (link: Locator) => link.locator('span').filter({ hasText: /\S/ });
+const labelOf = (link: Locator) => link.locator('span').filter({ hasText: /\S/ }).first();
+/** A link's name: its label, then where it opens, which only a screen reader hears. */
+const nameOf = ({ label, kind }: { label: string; kind: string }) => (kind === 'contact' ? label : `${label} (opens in a new tab)`);
 const toggle = (page: Page) => page.getByRole('button', { name: /^Theme:/ });
 const primaryLinks = (page: Page) => page.getByRole('navigation', { name: 'Primary' }).getByRole('link');
 /** The site nav bar: every navigation landmark but the external links' own, which since #21 is SiteNav. */
@@ -219,15 +221,18 @@ test.describe('the #1 checks', () => {
         await checkSurface(page, { entries: links(page), controls: [toggle(page), primaryLinks(page)], chrome: chrome(page) });
     });
 
-    for (const { label, href } of ENABLED) {
-        test(`Enter on ${label} opens ${href} in the same tab`, async ({ page, context }) => {
+    for (const { label, href, kind } of ENABLED.filter((destination) => destination.kind !== 'contact')) {
+        test(`Enter on ${label} opens ${href} in a new tab, and About stays`, async ({ page, context }) => {
             // The external host gets a stub, so the test never leaves the machine.
-            await page.route(`${new URL(href).origin}/**`, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Stub</title>' }));
+            await context.route(`${new URL(href).origin}/**`, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Stub</title>' }));
             await openAbout(page);
-            await external(page).getByRole('link', { name: label, exact: true }).focus();
+            await external(page).getByRole('link', { name: nameOf({ label, kind }), exact: true }).focus();
+            const opened = context.waitForEvent('page');
             await page.keyboard.press('Enter');
-            await expect(page).toHaveURL(href);
-            expect(context.pages()).toHaveLength(1);
+            const tab = await opened;
+            await expect(tab).toHaveURL(href);
+            expect(await tab.evaluate(() => window.opener), 'the new tab has no hold on this one').toBeNull();
+            await expect(page).toHaveURL('/about');
         });
     }
 
@@ -263,10 +268,10 @@ test.describe('on the desktop project', () => {
 
             test('each link shows once, in order, at 44 px or more with 8 px between, clear of the portrait, the heading, and each other', async ({ page }) => {
                 await openAbout(page);
-                await expect(links(page)).toHaveText(ENABLED.map((destination) => destination.label));
+                await expect(links(page)).toHaveText(ENABLED.map(nameOf));
                 for (const [index, link] of (await links(page).all()).entries()) {
                     await expect(link).toBeVisible();
-                    await expect(link).toHaveAccessibleName(ENABLED[index].label);
+                    await expect(link).toHaveAccessibleName(nameOf(ENABLED[index]));
                 }
                 await expectMinTargetSize(links(page), 44);
 
@@ -684,7 +689,7 @@ test.describe('on the desktop project', () => {
 
         test('/about holds every enabled link', async ({ page }) => {
             await page.goto('/about');
-            await expect(links(page)).toHaveText(ENABLED.map((destination) => destination.label));
+            await expect(links(page)).toHaveText(ENABLED.map(nameOf));
             for (const [index, { href }] of ENABLED.entries()) await expect(links(page).nth(index)).toHaveAttribute('href', href);
         });
     });

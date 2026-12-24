@@ -20,7 +20,7 @@ const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' }
 const navLinks = (page: Page) => primary(page).getByRole('link');
 const themeControl = (page: Page) => page.getByRole('button', { name: /^Theme:/ });
 const links = (page: Page) => page.getByRole('navigation', { name: /^External profiles( and contact)?$/ }).getByRole('link');
-const source = (page: Page) => links(page).filter({ hasText: /^Site source$/ });
+const source = (page: Page) => links(page).filter({ hasText: /^Site source \(opens in a new tab\)$/ });
 
 /** Stops with an aria-label report it, links without one their href, and the theme control its rendered name. */
 const focusedStop = (page: Page) =>
@@ -643,7 +643,7 @@ test.describe('with JavaScript disabled', () => {
         await expect(paragraphs(page)).toHaveText(profile.statementParagraphs);
         await expect(portrait(page).getByRole('img', { name: STAND_IN_PORTRAIT.alt, exact: true })).toBeVisible();
         await expect(portrait(page).locator('figcaption')).toHaveText(caption);
-        await expect(links(page)).toHaveText(ENABLED.map((destination) => destination.label));
+        await expect(links(page)).toHaveText(ENABLED.map((destination) => `${destination.label} (opens in a new tab)`));
         await expect(page).toHaveTitle('About · Keyur Golani Photography');
         await expect(page.locator('head meta[name="description"]')).toHaveAttribute('content', profile.statementHeading);
         expect(await readabilityProblems(page)).toEqual([]);
