@@ -196,6 +196,8 @@ describe('loadInbox', () => {
         const { f, ids } = await inbox((fx) => [fx.fact('new', fx.fresh[0])]);
         const event = (await readEvent(f.root, ids[0]))!;
         done(await runInboxAction('approve', itemForm(event, null, { series: DRAFT, decorative: 'off' })));
+        // Its History names the series, and none of the records' IDs.
+        expect(ready(await loadInbox(ids[0])).selected?.decisions.at(-1)?.detail).not.toMatch(/ser_|ph_/);
         // A rollback or a `sequence remove` takes it out of the series; the item still reads approved.
         const draft = (await readAuthoredRecord(f.root, 'series', DRAFT))!;
         await writeAuthoredRecord({ ...draft, photoIds: draft.photoIds.filter((id) => id !== f.fresh[0]) }, { expectedVersion: draft.version, root: f.root });
