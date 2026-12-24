@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import styles from '../curator.module.css';
+import PressButton from '../PressButton';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderWork } from './actions';
 import { offWhile, useOrder, type Press } from './useOrder';
@@ -26,7 +27,7 @@ const orderOf = (rows: readonly { id: string }[]) => rows.map((row) => row.id).j
  * order`'s path, so Work order never ends up empty.
  */
 export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, send, sendMore, submit, answerRef, away, undos, offer, putBack, refresh } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, working, send, sendMore, submit, answerRef, away, undos, offer, putBack, refresh } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
     // Put on Work submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const listRef = useRef<HTMLOListElement>(null);
@@ -150,10 +151,10 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
                         </select>
                     </label>
                     <div className={styles.actions}>
-                        <button type="submit" className={styles.button} {...offWhile(pending)}>
+                        <PressButton className={styles.button} off={pending} working={working('work-order', 'Putting…')}>
                             <Plus size={16} aria-hidden="true" />
                             Put on Work, last
-                        </button>
+                        </PressButton>
                     </div>
                 </form>
             ) : null}
@@ -169,7 +170,7 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
  * the page's order. Through `photos series featured`' path.
  */
 export function FeaturedForm({ work, activeRevisionId }: { work: WorkOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, submit, answerRef, away, refresh } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, working, submit, answerRef, away, refresh } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
     // The form submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
     useEffect(() => {
@@ -206,9 +207,9 @@ export function FeaturedForm({ work, activeRevisionId }: { work: WorkOrderView; 
                         Home starts on one of these at random each visit, then plays through them all. Only a published series can be featured.
                     </p>
                     <div className={styles.actions}>
-                        <button type="submit" className={styles.button} {...offWhile(pending)}>
+                        <PressButton className={styles.button} off={pending} working={working('featured', 'Saving…')}>
                             Save featured
-                        </button>
+                        </PressButton>
                     </div>
                 </form>
             )}

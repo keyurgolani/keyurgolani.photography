@@ -1,13 +1,16 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { startTransition, useActionState, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { ArchiveRestore, Check, Plus, Save } from 'lucide-react';
 import styles from '../curator.module.css';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
-import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, releaseItem, reopenItem, restoreItem, retryItem } from './actions';
+import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, releaseItem, reopenItem, resolveItem, restoreItem, retryItem } from './actions';
 import { keepPage, pressUnanswered } from '../keepPage';
+import PressButton from '../PressButton';
 import { useMissing } from '../useMissing';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
+import { useArrivalSlot } from './arrivalSlot';
 import DraftNote from './DraftNote';
 import OlderWords from './OlderWords';
 import { carryDraft, dropOlderWords, forgetDraft, itemBasis, itemUrl, keepOlderWords, keepUnderDecorative, lastSeries, moveOn, olderWords, rememberDraft, rememberedDraft, rememberSeries, setAside, underDecorative } from './journey';
@@ -21,6 +24,7 @@ import {
     DEFER_LABEL,
     fileParts,
     defaultDescription,
+    defaultTitle,
     defaultPlacement,
     descriptionHint,
     formStart,
@@ -30,6 +34,7 @@ import {
     moveText,
     LIBRARY_PATH_HINT,
     nextItemId,
+    nowInText,
     parsePlacementValue,
     placementLabel,
     placementValue,
@@ -44,8 +49,10 @@ import {
     type InboxActionKind,
     type InboxActionState,
     type InboxDetail,
+    type MatchQuestion,
     type SeriesOption,
 } from '@/lib/curation/inbox-view';
+import { FIELD_LIMITS, lengthNote, oneLine } from '@/lib/catalog/plain-text';
 import { ITEM_CHANGED_EVENT } from '@/lib/curation/inbox-watch';
 
 const ACTIONS: Record<InboxActionKind, (previous: InboxActionState, form: FormData) => Promise<InboxActionState>> = {
@@ -60,6 +67,7 @@ const ACTIONS: Record<InboxActionKind, (previous: InboxActionState, form: FormDa
     archive: archiveItem,
     restore: restoreItem,
     release: releaseItem,
+    resolve: resolveItem,
 };
 
 /** Every form's submit button names its action as `intent`, and this sends the form to that action. */
@@ -118,10 +126,11 @@ type Answered = Exclude<InboxActionState, { status: 'idle' }>;
 
 /** #14 (A8): each field an answer can be about, by the ID of the control to focus and the words that name it. */
 const FIELDS: Record<NonNullable<Answered['field']>, { target: (action: InboxActionKind) => string; label: (action: InboxActionKind) => string }> = {
+    title: { target: () => 'item-title', label: () => 'Title' },
     description: { target: () => 'item-description', label: () => 'Draft description' },
     reason: {
         target: (action) => (action === 'archive' ? 'archive-reason' : action === 'release' ? 'release-reason' : 'dismiss-reason'),
-        label: (action) => (action === 'archive' ? 'Reason for archiving' : action === 'release' ? 'Reason for releasing' : 'Reason'),
+        label: (action) => (action === 'archive' ? 'Reason for archiving' : action === 'release' ? 'Reason for releasing (optional)' : 'Reason'),
     },
     path: { target: () => 'bind-path', label: () => 'Library path' },
     bindTo: { target: () => 'bind-to-first', label: () => 'File to bind' },
@@ -184,8 +193,8 @@ function Notice({ state, detail }: { state: InboxActionState; detail: InboxDetai
     // #14 (A8): a failed submit is one error summary, with its message as the heading and a link to the item and field.
     const failed = failedSubmit(state);
     if (failed) return <ErrorSummary id={`answer-${failed.action}`} title={failed.message} entries={summaryEntries(failed, detail)} state={failed.status} />;
-    // #118: a bind that went through only waits for the watcher, so it takes the waiting tone, not the done one.
-    const tone = state.status === 'done' && state.action === 'bind' ? 'change' : TONE[state.status];
+    // #118: a bind, or a match's answer, that went through only waits for the watcher, so it takes the waiting tone, not the done one.
+    const tone = state.status === 'done' && (state.action === 'bind' || state.action === 'resolve') ? 'change' : TONE[state.status];
     return (
         <div className={styles.notice} data-tone={tone} data-state={state.status}>
             <p>{state.message}</p>
@@ -194,15 +203,16 @@ function Notice({ state, detail }: { state: InboxActionState; detail: InboxDetai
 }
 
 /**
- * Where an answer shows: by the field it's about, inside Dismiss, Bind or Archive for an answer that form can still
+ * Where an answer shows: by the field it's about, inside the match, Dismiss, Bind or Archive for an answer that form can still
  * take, or under the action buttons.
  */
-type AnswerSlot = 'description' | 'dismiss' | 'bind' | 'archive' | 'release' | 'actions';
+type AnswerSlot = 'description' | 'match' | 'dismiss' | 'bind' | 'archive' | 'release' | 'actions';
 
-function slotOf(state: InboxActionState, can: InboxDetail['can'], release: boolean): AnswerSlot | null {
+function slotOf(state: InboxActionState, can: InboxDetail['can'], release: boolean, match: boolean): AnswerSlot | null {
     if (state.status === 'idle') return null;
-    // #14 (A8): a refused description shows by the field, and its error summary under the buttons that sent it.
-    if (state.field === 'description') return 'actions';
+    if (state.action === 'resolve' && match) return 'match';
+    // #14 (A8): a refused title or description shows by the field, and its error summary under the buttons that sent it.
+    if (state.field === 'description' || state.field === 'title') return 'actions';
     // A dismissal that went through leaves no Dismiss to show it in, so its answer shows under the buttons, by Reopen.
     // So does a bind or an archive once the refresh after it takes its form away (#118).
     if (state.action === 'dismiss' && can.dismiss) return 'dismiss';
@@ -244,16 +254,93 @@ function AnswerRegion({ show, state, detail, regionRef, announce }: { show: bool
     );
 }
 
-/** What every submit button says while an action is out: unavailable, but focusable still (#1's focus contract). */
+/** What each action's button says while its own press is out. */
+const WORKING: Record<InboxActionKind, string> = {
+    approve: 'Approving…',
+    edit: 'Saving…',
+    defer: 'Leaving…',
+    dismiss: 'Dismissing…',
+    retry: 'Asking…',
+    reopen: 'Reopening…',
+    confirm: 'Confirming…',
+    bind: 'Binding…',
+    archive: 'Archiving…',
+    restore: 'Restoring…',
+    release: 'Releasing…',
+    resolve: 'Recording…',
+};
+
+/** An action's submit button. `out` is the action whose press is out, if one is. */
+function ActionButton({ action, out, ...rest }: Omit<ComponentProps<typeof PressButton>, 'working'> & { action: InboxActionKind; out: InboxActionKind | null }) {
+    return <PressButton name="intent" value={action} working={out === action ? WORKING[action] : null} {...rest} />;
+}
+
 interface ResolveProps {
     detail: InboxDetail;
     activeRevisionId: string | null;
     state: InboxActionState;
     pending: boolean;
+    /** The action whose press is out, whose button says so. */
+    out: InboxActionKind | null;
     /** The form has mounted, so it's ready at the submit gate (useHydrated). */
     ready: boolean;
     slot: AnswerSlot | null;
     submit: (event: FormEvent<HTMLFormElement>) => void;
+}
+
+/**
+ * m-257: an ambiguous match, asked with the pictures: each photograph its file may be, with its series and where its
+ * own file was, and one press to say it's that one, or a new one. It's the CLI's bind --to and resolve --as new: it
+ * records the answer, which the watcher applies on its next pass, and publishes nothing. Until then the question
+ * stays with the answer in place of the buttons, so there's nothing to press twice.
+ */
+function MatchForm({ match, regionRef, detail, activeRevisionId, state, pending, out, ready, slot, submit }: ResolveProps & { match: MatchQuestion; regionRef: RefObject<HTMLDivElement | null> }) {
+    const [pressed, setPressed] = useState<string | null>(null);
+    const button = (answer: string) => ({ name: 'answer', value: answer, className: styles.button, off: pending, working: out === 'resolve' && pressed === answer ? WORKING.resolve : null, onClick: () => pending || setPressed(answer) });
+    // The answer below says the same while it's new.
+    const answered = slot === 'match' && state.status === 'done';
+    return (
+        <section className={styles.box} aria-labelledby="match-heading">
+            <h3 className={styles.boxTitle} id="match-heading">
+                Which photograph is this?
+            </h3>
+            {match.note !== null && !answered ? <p>{match.note}</p> : null}
+            <form method="post" onSubmit={submit} aria-labelledby="match-heading" {...submitGate(ready)}>
+                <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
+                <input type="hidden" name="intent" value="resolve" />
+                {match.candidates.length > 0 ? (
+                    <ul className={styles.matches}>
+                        {match.candidates.map(({ photoId, name, path, series, thumbnailUrl, unavailable }, index) => (
+                            <li key={photoId}>
+                                {thumbnailUrl === null ? <span aria-hidden="true">No picture yet</span> : <img src={thumbnailUrl} alt="" width={400} height={300} decoding="async" />}
+                                <p id={`match-${index}`}>
+                                    <strong>{name}</strong>
+                                    <br />
+                                    {series.length > 0 ? `In ${series.join(' and ')}` : 'In no series'}
+                                    <br />
+                                    Its file was {path}
+                                </p>
+                                {match.open && unavailable === null ? (
+                                    <PressButton {...button(photoId)} aria-describedby={`match-${index}`}>
+                                        It is this one
+                                    </PressButton>
+                                ) : unavailable !== null ? (
+                                    <p className={styles.hint}>{unavailable}</p>
+                                ) : null}
+                            </li>
+                        ))}
+                    </ul>
+                ) : null}
+                {match.open ? (
+                    <>
+                        <p className={styles.hint}>The watcher applies the answer on its next pass, and nothing is published. A new photograph then gets an item here, to place it.</p>
+                        <PressButton {...button('new')}>It is a new photograph</PressButton>
+                    </>
+                ) : null}
+            </form>
+            <AnswerRegion show={slot === 'match'} state={state} detail={detail} regionRef={regionRef} />
+        </section>
+    );
 }
 
 /**
@@ -262,12 +349,13 @@ interface ResolveProps {
  * path can be typed, which the server checks is inside the library. The watcher applies the bind on its next pass,
  * so the item stays open until then, and the answer says it waits.
  */
-function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submit }: ResolveProps) {
+function BindForm({ detail, activeRevisionId, state, pending, out, ready, slot, submit }: ResolveProps) {
     const linked = detail.linkedFiles;
     // #17: the files the watcher suggests, after the linked ones. Never chosen for the curator: one is only a hint,
     // since another shoot's IMG_0001.JPG has the same name. Choosing one puts its path in Library path, which is what
     // the form sends, as `curation bind --path` takes it.
     const suggested = detail.suggestedFiles;
+    const arrivals = detail.arrivalPaths;
     const choices = linked.length + suggested.length;
     // A linked file goes by its item's ID, never its path, which the page shows escaped: the server reads the path again.
     const [choice, setChoice] = useState<string | null>(linked.length === 1 ? linked[0].id : linked.length === 0 ? 'typed' : null);
@@ -348,6 +436,7 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
                         required={choices === 0}
                         autoComplete="off"
                         spellCheck={false}
+                        list={arrivals.length > 0 ? 'bind-arrivals' : undefined}
                         onChange={(event) => {
                             setPath(event.target.value);
                             noPath.typed();
@@ -364,15 +453,24 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
                         {pathError}
                     </p>
                 ) : null}
+                {/* The new files nothing has placed, to pick by name instead of typing a long path. Any other path can still be typed. */}
+                {arrivals.length > 0 ? (
+                    <datalist id="bind-arrivals">
+                        {arrivals.map((file) => (
+                            <option key={file} value={file} />
+                        ))}
+                    </datalist>
+                ) : null}
                 <p className={styles.hint} id="bind-path-hint">
                     {LIBRARY_PATH_HINT}
+                    {arrivals.length > 0 ? ' New files waiting in the inbox are offered here.' : ''}
                 </p>
                 {kept === null ? null : <DraftNote kept={kept} />}
                 <p className={styles.hint}>The watcher applies a bind on its next pass, so this item stays open until then. Nothing a visitor sees changes.</p>
                 <div className={styles.actions}>
-                    <button type="submit" name="intent" value="bind" className={styles.button} {...submitOff(pending)}>
+                    <ActionButton action="bind" out={out} off={pending} className={styles.button}>
                         Bind
-                    </button>
+                    </ActionButton>
                 </div>
             </form>
             {/* A refused path or file shows by its field, with its summary here (#14, A8); every other answer to Bind shows here too, while Bind is still offered. */}
@@ -386,7 +484,7 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
  * and archives it, which the next publish makes public. That is a takedown, so it needs a reason and a second,
  * explicit step that names the file, and only that step's button sends the form.
  */
-function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, submit }: ResolveProps) {
+function ArchiveForm({ detail, activeRevisionId, series, state, pending, out, ready, slot, submit }: ResolveProps & Pick<ItemActionsProps, 'series'>) {
     const more = useRef<HTMLDetailsElement>(null);
     const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'archive'), () => {
         if (more.current) more.current.open = true;
@@ -428,6 +526,7 @@ function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, su
         setConfirming(false);
         archiveRef.current?.focus();
     };
+    const now = nowInText(detail.references, series);
     const question = archiveQuestion(fileParts(detail.sourcePath).name);
     return (
         <details className={styles.more} ref={more}>
@@ -437,6 +536,7 @@ function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, su
                 <p className={styles.hint} id="archive-takedown">
                     {ARCHIVE_TAKEDOWN}
                 </p>
+                {now ? <p className={styles.hint}>{now}</p> : null}
                 <label className={styles.label}>
                     Reason for archiving
                     <input
@@ -489,9 +589,9 @@ function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, su
                                 <button type="button" className={styles.button} onClick={cancel}>
                                     Cancel
                                 </button>
-                                <button type="submit" name="intent" value="archive" className={styles.button} {...submitOff(pending)}>
+                                <ActionButton action="archive" out={out} off={pending} className={styles.button}>
                                     Yes, archive it
-                                </button>
+                                </ActionButton>
                             </div>
                         </>
                     ) : null}
@@ -508,7 +608,7 @@ function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, su
  * then counts as missing, and Bind or Archive settles it. Releasing every held item at once stays the library item's
  * Dismiss.
  */
-function ReleaseForm({ detail, activeRevisionId, state, pending, ready, slot, submit }: ResolveProps) {
+function ReleaseForm({ detail, activeRevisionId, state, pending, out, ready, slot, submit }: ResolveProps) {
     const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'release'));
     return (
         <>
@@ -518,14 +618,14 @@ function ReleaseForm({ detail, activeRevisionId, state, pending, ready, slot, su
                     {RELEASE_HINT}
                 </p>
                 <label className={styles.label}>
-                    Reason for releasing
+                    Reason for releasing (optional)
                     <input className={styles.control} id="release-reason" name="reason" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} autoComplete="off" />
                 </label>
                 {kept === null ? null : <DraftNote kept={kept} />}
                 <div className={styles.actions}>
-                    <button type="submit" name="intent" value="release" className={styles.button} aria-describedby="release-hint" {...submitOff(pending)}>
+                    <ActionButton action="release" out={out} off={pending} className={styles.button} aria-describedby="release-hint">
                         Release
-                    </button>
+                    </ActionButton>
                 </div>
             </form>
             <AnswerRegion show={slot === 'release'} state={state} detail={detail} />
@@ -534,7 +634,7 @@ function ReleaseForm({ detail, activeRevisionId, state, pending, ready, slot, su
 }
 
 /** Dismiss, with the reason it needs. */
-function DismissForm({ detail, activeRevisionId, state, pending, ready, slot, submit }: ResolveProps) {
+function DismissForm({ detail, activeRevisionId, state, pending, out, ready, slot, submit }: ResolveProps) {
     const more = useRef<HTMLDetailsElement>(null);
     const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'dismiss'), () => {
         if (more.current) more.current.open = true;
@@ -571,9 +671,9 @@ function DismissForm({ detail, activeRevisionId, state, pending, ready, slot, su
                 ) : null}
                 {kept === null ? null : <DraftNote kept={kept} />}
                 <div className={styles.actions}>
-                    <button type="submit" name="intent" value="dismiss" className={styles.button} {...submitOff(pending)}>
+                    <ActionButton action="dismiss" out={out} off={pending} className={styles.button}>
                         Dismiss
-                    </button>
+                    </ActionButton>
                 </div>
             </form>
             <AnswerRegion show={slot === 'dismiss'} state={state} detail={detail} />
@@ -594,6 +694,8 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
     const [last, setLast] = useState<string | null>(null);
     useEffect(() => setLast(lastSeries()), []);
     const again = seriesTouched ? null : (series.find((option) => option.id === last && option.id !== seriesValue) ?? null);
+    const [took, setTook] = useState<string | null>(null);
+    const arrivalSlot = useArrivalSlot();
     const seriesRef = useRef<HTMLSelectElement>(null);
     // A photograph a series already holds moves: approving it into another takes it out of the one it's in.
     const from = movesFrom(detail, start, chosen?.id ?? null);
@@ -607,27 +709,32 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
     const [decorative, setDecorative] = useState(saved?.kind === 'decorative');
     // What the form holds that nothing has saved yet, kept in this tab (journey.ts), since every row is a page of its own.
     const savedText = saved?.kind === 'described' ? saved.text : '';
-    const unsaved = seriesTouched || placement !== null || description !== savedText || decorative !== (saved?.kind === 'decorative');
-    const basis = itemBasis(detail.version, saved);
+    const savedTitle = defaultTitle(detail);
+    const [title, setTitle] = useState(savedTitle);
+    const unsaved = seriesTouched || placement !== null || title !== savedTitle || description !== savedText || decorative !== (saved?.kind === 'decorative');
+    const basis = itemBasis(detail.version, saved, savedTitle);
     const [kept, setKept] = useState(true);
     // Words typed over an older version of the item, which the form offers and never puts in by itself.
-    const [older, setOlder] = useState<string[]>([]);
+    const [older, setOlder] = useState<Record<'title' | 'description', string[]>>({ title: [], description: [] });
     const restored = useRef(false);
     useEffect(() => {
         if (restored.current) {
-            if (unsaved) setKept(rememberDraft(detail.id, basis, { description, decorative: decorative ? 'on' : 'off', ...(seriesTouched ? { series: seriesValue } : {}), ...(placement === null ? {} : { placement }) }));
+            if (unsaved) setKept(rememberDraft(detail.id, basis, { title, description, decorative: decorative ? 'on' : 'off', ...(seriesTouched ? { series: seriesValue } : {}), ...(placement === null ? {} : { placement }) }));
             else forgetDraft(detail.id);
             return;
         }
         // The first run, once the page is hydrated: the server can't know the draft, so the form opens on what's stored.
         restored.current = true;
         // Words already saved, as when only the answer to the save was lost, need no offer.
-        setAside(detail.id, basis, ['description']);
-        const typedBefore = olderWords(detail.id, 'description');
-        if (typedBefore.includes(savedText)) dropOlderWords(detail.id, 'description', savedText);
-        setOlder(typedBefore.filter((text) => text !== savedText));
+        setAside(detail.id, basis, ['title', 'description']);
+        const typedBefore = (name: 'title' | 'description', stored: string) => {
+            dropOlderWords(detail.id, name, stored);
+            return olderWords(detail.id, name);
+        };
+        setOlder({ title: typedBefore('title', savedTitle), description: typedBefore('description', savedText) });
         const draft = rememberedDraft(detail.id, basis);
         if (draft === null) return;
+        setTitle(draft.title ?? savedTitle);
         setDescription(draft.description ?? savedText);
         setDecorative(draft.decorative === 'on');
         // A series or a position the page no longer offers is left out, and a position never moves to another series.
@@ -640,7 +747,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         if (draft.placement !== undefined && into && (draft.placement === 'start' || draft.placement === 'end' || into.members.some((member) => `after:${member.photoId}` === draft.placement))) setPlacement(draft.placement);
         // Only what the form holds writes the draft.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [description, decorative, seriesValue, seriesTouched, placement]);
+    }, [title, description, decorative, seriesValue, seriesTouched, placement]);
 
     const suggested = detail.suggestions.series;
     const suggestedPlacement = detail.suggestions.placement;
@@ -653,13 +760,16 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             : seriesCaption(detail, suggested ? { series: suggested.value, from: 'suggestion' } : { series: undefined, from: 'none' }, labelOf);
     const move = moveText(detail, from, chosen?.id ?? null, labelOf);
     const evidence = suggestionEvidence(suggested);
-    // A refused description shows by the field, and the field takes focus, so the curator is where the fix goes.
+    // A refused title or description shows by the field, and the field takes focus, so the curator is where the fix goes.
+    const titleError = answer.status === 'invalid' && answer.field === 'title' ? answer.message : null;
     const descriptionError = answer.status === 'invalid' && answer.field === 'description' ? answer.message : null;
+    const titleRef = useRef<HTMLInputElement>(null);
     const descriptionRef = useRef<HTMLTextAreaElement>(null);
     const answerSerial = answer.status === 'idle' ? 0 : answer.serial;
     useEffect(() => {
-        if (descriptionError) descriptionRef.current?.focus();
-    }, [answerSerial, descriptionError]);
+        if (titleError) titleRef.current?.focus();
+        else if (descriptionError) descriptionRef.current?.focus();
+    }, [answerSerial, titleError, descriptionError]);
     // The box grows with what's typed: CSS does it where field-sizing works, and this elsewhere, again whenever the
     // box's width changes or the fonts arrive, since either rewraps the text.
     useEffect(() => {
@@ -686,23 +796,29 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         setDecorative(ticked);
         if (!ticked && description === '') setDescription(underDecorative(detail.id));
     };
-    const dropOlder = (text: string) => {
-        dropOlderWords(detail.id, 'description', text);
-        setOlder((words) => words.filter((entry) => entry !== text));
+    const dropOlder = (name: 'title' | 'description', text: string) => {
+        dropOlderWords(detail.id, name, text);
+        setOlder((words) => ({ ...words, [name]: words[name].filter((entry) => entry !== text) }));
         // The buttons go with the press, so focus goes to the field they're about.
-        descriptionRef.current?.focus({ preventScroll: true });
+        (name === 'title' ? titleRef : descriptionRef).current?.focus({ preventScroll: true });
     };
-    const applyOlder = (text: string) => {
+    const applyOlder = (name: 'title' | 'description', text: string) => {
         if (saving) return;
         // What's typed there now and not saved takes the place of what goes in, so neither is lost.
-        const typed = description.trim();
-        const swapped = typed !== '' && typed !== text && description !== savedText;
-        if (swapped) keepOlderWords(detail.id, 'description', typed);
-        setDescription(text);
-        setDecorative(false);
-        dropOlder(text);
-        if (swapped) setOlder((words) => [...words.filter((entry) => entry !== typed), typed]);
+        const [now, stored] = name === 'title' ? [title, savedTitle] : [description, savedText];
+        const typed = now.trim();
+        const swapped = typed !== '' && typed !== text && now !== stored;
+        if (swapped) keepOlderWords(detail.id, name, typed);
+        if (name === 'title') setTitle(text);
+        else {
+            setDescription(text);
+            setDecorative(false);
+        }
+        dropOlder(name, text);
+        if (swapped) setOlder((words) => ({ ...words, [name]: [...words[name].filter((entry) => entry !== typed), typed] }));
     };
+    /** Each names its field only where the form offers both. */
+    const offered = (name: 'title' | 'description') => <OlderWords words={older[name]} record="item" field={name === 'title' || older.title.length > 0 ? name : undefined} onUse={(text) => applyOlder(name, text)} onDiscard={(text) => saving || dropOlder(name, text)} off={submitOff(saving)} />;
     // A position chosen for one series means nothing in another, so a new series starts from its own default.
     const pickSeries = (value: string) => {
         if (saving) return;
@@ -711,6 +827,24 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         setPlacement(null);
         setEditor(false);
     };
+    // In the strip that says where the last one went, while it shows: that's in view when the item opens, and this list isn't.
+    const againButton = again ? (
+        <button
+            type="button"
+            className={`${styles.button} ${styles.again}`}
+            onClick={(event) => {
+                pickSeries(again.id);
+                setTook(again.id);
+                // The button goes with the press, so focus goes to the list that now shows the series.
+                // A pointer's page stays where it is; a key's follows the focus, which can be a screen away from the strip.
+                seriesRef.current?.focus({ preventScroll: event.detail > 0 });
+            }}
+            {...submitOff(saving)}
+        >
+            <Plus size={16} aria-hidden="true" />
+            {movesFrom(detail, start, again.id) ? `Move it to ${again.label}` : `Put it in ${again.label} too`}
+        </button>
+    ) : null;
     const members = chosen?.members.filter((member) => member.photoId !== detail.photoId) ?? [];
     const options = ['start', 'end', ...members.map((member) => `after:${member.photoId}`)];
 
@@ -741,21 +875,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             <p className={styles.hint}>{caption}</p>
             {move ? <p className={styles.hint}>{move}</p> : null}
             {from ? <input type="hidden" name="moveFrom" value={from} /> : null}
-            {again ? (
-                <button
-                    type="button"
-                    className={`${styles.button} ${styles.again}`}
-                    onClick={() => {
-                        pickSeries(again.id);
-                        // The button goes with the press, so focus goes to the list that now shows the series.
-                        seriesRef.current?.focus({ preventScroll: true });
-                    }}
-                    {...submitOff(saving)}
-                >
-                    <Plus size={16} aria-hidden="true" />
-                    {movesFrom(detail, start, again.id) ? `Move it to ${again.label}` : `Put it in ${again.label} too`}
-                </button>
-            ) : null}
+            {arrivalSlot ? createPortal(againButton ?? (took !== null && took === seriesValue ? <p>It goes in {chosen?.label} when you approve it.</p> : null), arrivalSlot) : againButton}
             {evidence.length > 0 ? (
                 <ul className={styles.evidence}>
                     {evidence.map((line, index) => (
@@ -766,11 +886,37 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             {unknownSuggestion ? <p className={styles.hint}>The suggested series {unknownSuggestion} isn&apos;t in the working layer any more.</p> : null}
             {seriesProblem ? <p className={styles.hint}>{seriesProblem}</p> : null}
 
-            <OlderWords words={older} record="item" onUse={applyOlder} onDiscard={(text) => saving || dropOlder(text)} off={submitOff(saving)} />
+            {offered('title')}
+            <label className={styles.label}>
+                Title (optional)
+                <input
+                    ref={titleRef}
+                    id="item-title"
+                    className={styles.control}
+                    name="title"
+                    value={title}
+                    autoComplete="off"
+                    readOnly={saving}
+                    onChange={(event) => setTitle(oneLine(event.target.value))}
+                    aria-invalid={titleError ? true : undefined}
+                    aria-describedby={titleError ? 'title-error title-hint' : 'title-hint'}
+                />
+            </label>
+            {/* What the page opened on, so a title left as it was is never written over one changed since. */}
+            <input type="hidden" name="titleWas" value={savedTitle} />
+            {titleError ? (
+                <p className={styles.fieldError} id="title-error" data-state="invalid">
+                    {titleError}
+                </p>
+            ) : null}
+            <p className={styles.hint} id="title-hint">
+                {lengthNote(title, FIELD_LIMITS.title)} Shown with the photograph on the site.
+            </p>
+            {offered('description')}
             <label className={styles.label}>
                 Draft description
                 {/* Three lines at least, so it reads as a sentence to write, and it grows. A description can't hold a line
-                    break, as the server stores it, so Enter adds none and a pasted run of them, with the spaces around it, becomes one space. */}
+                    break or a tab, as the server stores it, so Enter adds none and a pasted run of them, with the spaces around it, becomes one space. */}
                 <textarea
                     ref={descriptionRef}
                     id="item-description"
@@ -785,7 +931,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                     }}
                     // What's changed while an answer is out would be in neither the draft nor the page that follows it.
                     readOnly={saving}
-                    onChange={(event) => setDescription(event.target.value.replace(/[^\S\r\n]*(?:\r\n|[\r\n])+\s*/g, ' '))}
+                    onChange={(event) => setDescription(oneLine(event.target.value))}
                     aria-invalid={descriptionError ? true : undefined}
                     aria-describedby={descriptionError ? 'description-error description-hint' : 'description-hint'}
                 />
@@ -798,7 +944,8 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                 </p>
             ) : null}
             <p className={styles.hint} id="description-hint">
-                {descriptionHint(detail)}
+                {/* First, so it's right under the field: how long it is, once it nears the most it can be. */}
+                {lengthNote(description, FIELD_LIMITS.alt)} {descriptionHint(detail)}
             </p>
             <label className={styles.check}>
                 <input type="checkbox" checked={decorative} onChange={(event) => saving || tickDecorative(event.target.checked)} onKeyDown={keepEnterOffChoices} />
@@ -879,9 +1026,14 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
 /** The actions that save none of the item's fields, so what's typed there stays the curator's. */
 const SAVES_NO_FIELDS: readonly unknown[] = ['defer', 'dismiss', 'reopen', 'retry'];
 
+/** The actions that keep their button, or open the next item, so their answer has no focus to catch. */
+const MOVES_ON: readonly InboxActionKind[] = ['edit', 'approve', 'defer'];
+
 /** 14-1's actions on the selected item, each a form the page's server actions take. */
 export default function ItemActions({ detail, order, open, activeRevisionId, series, seriesProblem, note }: ItemActionsProps) {
     const [answered, dispatch, pending] = useActionState(dispatchByIntent, IDLE);
+    const [pressed, setPressed] = useState<InboxActionKind | null>(null);
+    const out = pending ? pressed : null;
     const ready = useHydrated();
     // A8 review S4: the version the last press was sent for. A stale answer stands only while the page still shows
     // that version: once a refresh shows a newer one, it's about a page that's gone.
@@ -918,6 +1070,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         const into = form.get('series');
         sentSeries.current = typeof into === 'string' && into !== 'unassigned' ? into : null;
         setSentFor(detail.version);
+        setPressed(intent as InboxActionKind | null);
         // On the plain inbox URL a wide screen shows the first item that needs judgment, and the refresh after an action
         // would show the next one in its place, with no answer. Naming this item in the URL before the action is sent
         // keeps it on the page, so its answer shows and moving on runs. The data must not be Next's own history state, or
@@ -996,16 +1149,18 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
     // A replacement whose Decide later the page already knows would refuse shows it disabled, with the hint as its reason.
     const deferRefuses = can.defer && detail.type === 'replacement' && decideLaterRefuses(detail.replacement);
     const anyButton = unavailable || fields || (detail.type === 'new' && can.approve) || can.defer || can.confirm;
-    const slot = slotOf(state, can, detail.release);
-    // #118: a confirm, bind, archive or retry that went through takes its control away once the page refreshes. Then the
-    // answer under the buttons takes the focus, which would otherwise drop to the page's body.
+    const slot = slotOf(state, can, detail.release, Boolean(detail.match));
+    // #118: an action that stays on the item and went through takes its control away once the page refreshes. Then the
+    // answer under the buttons takes the focus, which would otherwise drop to the page's body, and comes into view with it.
     const answerRef = useRef<HTMLDivElement>(null);
+    const matchRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        if (state.status !== 'done' || (state.action !== 'confirm' && state.action !== 'bind' && state.action !== 'archive' && state.action !== 'restore' && state.action !== 'release' && state.action !== 'retry') || slot !== 'actions') return;
-        if (document.activeElement === null || document.activeElement === document.body) answerRef.current?.focus();
+        if (state.status !== 'done' || MOVES_ON.includes(state.action) || (slot !== 'actions' && slot !== 'match')) return;
+        if (document.activeElement === null || document.activeElement === document.body) (slot === 'match' ? matchRef : answerRef).current?.focus();
     }, [state, slot, detail]);
     return (
         <>
+            {detail.match ? <MatchForm match={detail.match} regionRef={matchRef} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} out={out} ready={ready} slot={slot} submit={submit} /> : null}
             <form method="post" onSubmit={submit} aria-label="Review" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 {/* The form version the page showed, so a form left open across a refresh never reads as another item's. */}
@@ -1025,9 +1180,9 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                             </span>
                         ) : null}
                         {fields ? (
-                            <button type="submit" name="intent" value="edit" className={styles.button} {...submitOff(pending)}>
+                            <ActionButton action="edit" out={out} off={pending} className={styles.button}>
                                 Save edits
-                            </button>
+                            </ActionButton>
                         ) : null}
                         {can.defer && deferRefuses ? (
                             <button type="button" className={`${styles.button} ${styles.unavailable}`} disabled aria-describedby="primary-unavailable">
@@ -1036,29 +1191,29 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                         ) : can.defer ? (
                             // On a replacement the hint says what Decide later does to the draft, and on a missing source what it keeps
                             // (#118), so it describes the button.
-                            <button type="submit" name="intent" value="defer" className={styles.button} {...submitOff(pending)} aria-describedby={(detail.type === 'replacement' || detail.type === 'missing') && detail.primaryUnavailable ? 'primary-unavailable' : undefined}>
+                            <ActionButton action="defer" out={out} off={pending} className={styles.button} aria-describedby={(detail.type === 'replacement' || detail.type === 'missing') && detail.primaryUnavailable ? 'primary-unavailable' : undefined}>
                                 {DEFER_LABEL}
-                            </button>
+                            </ActionButton>
                         ) : null}
                         {primary && detail.type === 'new' && can.approve && !restoring ? (
-                            <button type="submit" name="intent" value="approve" className={`${styles.button} ${styles.primary}`} {...submitOff(pending)}>
+                            <ActionButton action="approve" out={out} off={pending} className={`${styles.button} ${styles.primary}`}>
                                 <Save size={16} aria-hidden="true" />
                                 {primary}
-                            </button>
+                            </ActionButton>
                         ) : null}
                         {/* #17: in Approve's place. It writes the restore for the watcher's next pass, and no photo record. */}
                         {restoring ? (
-                            <button type="submit" name="intent" value="restore" className={`${styles.button} ${styles.primary}`} aria-describedby="restore-hint" {...submitOff(pending)}>
+                            <ActionButton action="restore" out={out} off={pending} className={`${styles.button} ${styles.primary}`} aria-describedby="restore-hint">
                                 <ArchiveRestore size={16} aria-hidden="true" />
                                 Restore
-                            </button>
+                            </ActionButton>
                         ) : null}
                         {/* #118: Confirm takes the primary place, as Approve does. It writes the draft only; a publish makes it public. */}
                         {primary && detail.type === 'replacement' && can.confirm ? (
-                            <button type="submit" name="intent" value="confirm" className={`${styles.button} ${styles.primary}`} {...submitOff(pending)}>
+                            <ActionButton action="confirm" out={out} off={pending} className={`${styles.button} ${styles.primary}`}>
                                 <Check size={16} aria-hidden="true" />
                                 {primary}
-                            </button>
+                            </ActionButton>
                         ) : null}
                     </div>
                 ) : null}
@@ -1078,18 +1233,18 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
             {can.retry ? (
                 <form method="post" onSubmit={submit} className={styles.actions} {...submitGate(ready)}>
                     <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
-                    <button type="submit" name="intent" value="retry" className={styles.button} {...submitOff(pending)}>
+                    <ActionButton action="retry" out={out} off={pending} className={styles.button}>
                         Retry processing
-                    </button>
+                    </ActionButton>
                 </form>
             ) : null}
 
             {can.reopen ? (
                 <form method="post" onSubmit={submit} className={styles.actions} {...submitGate(ready)}>
                     <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
-                    <button type="submit" name="intent" value="reopen" className={styles.button} {...submitOff(pending)}>
+                    <ActionButton action="reopen" out={out} off={pending} className={styles.button}>
                         Reopen
-                    </button>
+                    </ActionButton>
                 </form>
             ) : null}
 
@@ -1099,13 +1254,13 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
             {polledFor === detail.version && state.status !== 'stale' ? <StaleAlert message={pressUnanswered(detail.id, detail.version) ? POLLED_OWN : POLLED_STALE} detail={detail} /> : null}
 
             {/* #17: on a held missing item, before Bind and Archive, which settle it once it's released. */}
-            {detail.release ? <ReleaseForm key={`release-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
+            {detail.release ? <ReleaseForm key={`release-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} out={out} ready={ready} slot={slot} submit={submit} /> : null}
 
             {/* Keyed by the version the page showed, as the suggestion is, so a form left open across a refresh never reads as another state's. */}
-            {can.bind ? <BindForm key={`bind-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
-            {can.archive ? <ArchiveForm key={`archive-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
+            {can.bind ? <BindForm key={`bind-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} out={out} ready={ready} slot={slot} submit={submit} /> : null}
+            {can.archive ? <ArchiveForm key={`archive-${detail.version}`} detail={detail} series={series} activeRevisionId={activeRevisionId} state={state} pending={pending} out={out} ready={ready} slot={slot} submit={submit} /> : null}
 
-            {can.dismiss ? <DismissForm detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
+            {can.dismiss ? <DismissForm detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} out={out} ready={ready} slot={slot} submit={submit} /> : null}
         </>
     );
 }

@@ -195,10 +195,10 @@ test('releases one held item with Release and an optional reason, as confirm-mis
     const release = form.getByRole('button', { name: 'Release' });
     await expect(release).toHaveAccessibleDescription(RELEASE_HINT);
     await checkSurface(page, {
-        controls: [form.getByRole('textbox', { name: 'Reason for releasing' }), release, ...(isMobile ? [page.getByRole('link', { name: 'Back to inbox' })] : [])],
+        controls: [form.getByRole('textbox', { name: 'Reason for releasing (optional)' }), release, ...(isMobile ? [page.getByRole('link', { name: 'Back to inbox' })] : [])],
     });
     const before = (await readEvent(data().root, first))!;
-    await form.getByRole('textbox', { name: 'Reason for releasing' }).fill('Deleted on purpose.');
+    await form.getByRole('textbox', { name: 'Reason for releasing (optional)' }).fill('Deleted on purpose.');
     await release.focus();
     await page.keyboard.press('Enter');
     await expect(answer(page, 'done')).toHaveText(RELEASED_ANSWER);
@@ -221,13 +221,13 @@ test("sends nothing for Enter on a suggested file's radio in Bind, and keeps it 
     const form = page.getByRole('form', { name: 'Bind' });
     const suggestion = form.getByRole('radio', { name: `${suggestedPath}: same file name, different pixels` });
     await suggestion.check();
-    await expect(form.getByRole('textbox', { name: 'Library path' })).toHaveValue(suggestedPath);
+    await expect(form.getByRole('combobox', { name: 'Library path' })).toHaveValue(suggestedPath);
     const sends = await watchSends(page);
     await suggestion.focus();
     await sends.nothingSent("Enter on a suggested file's radio", () => page.keyboard.press('Enter'));
     await expect(suggestion).toBeChecked();
     await expect(suggestion).toBeFocused();
-    await expect(form.getByRole('textbox', { name: 'Library path' })).toHaveValue(suggestedPath);
+    await expect(form.getByRole('combobox', { name: 'Library path' })).toHaveValue(suggestedPath);
     expect(pendingDecisions().filter((decision) => decision.type === 'bind' && decision.photoId === DRAFT_ID)).toEqual([]);
     await sends.stop();
 });
@@ -241,11 +241,11 @@ test('lists the suggested files in Bind after the linked ones, none chosen, and 
     const suggestion = form.getByRole('radio', { name: `${suggestedPath}: same file name, different pixels` });
     await expect(suggestion).not.toBeChecked();
     await expect(form.getByRole('radio', { name: 'Another file in the library' })).toBeChecked();
-    await expect(form.getByRole('textbox', { name: 'Library path' })).toHaveValue('');
+    await expect(form.getByRole('combobox', { name: 'Library path' })).toHaveValue('');
     await expectMinTargetSize(form.locator('label:has(input[type="radio"]), button'));
     await expectNoA11yViolations(page, { include: 'form[aria-label="Bind"]' });
     await suggestion.check();
-    await expect(form.getByRole('textbox', { name: 'Library path' })).toHaveValue(suggestedPath);
+    await expect(form.getByRole('combobox', { name: 'Library path' })).toHaveValue(suggestedPath);
     await form.getByRole('button', { name: 'Bind', exact: true }).click();
     await expect(answer(page, 'done')).toHaveText(bindAnswer(suggestedPath, false));
     expect(pendingDecisions()).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'bind', path: suggestedPath, photoId: DRAFT_ID, merge: SUGGESTED })]));
@@ -281,7 +281,7 @@ test("still sends Release for Enter in its reason, a text field, as the browser 
     await openInbox(page, `?item=${first}#item`);
     const form = page.getByRole('form', { name: 'Release' });
     const before = (await readEvent(data().root, first))!;
-    const reason = form.getByRole('textbox', { name: 'Reason for releasing' });
+    const reason = form.getByRole('textbox', { name: 'Reason for releasing (optional)' });
     await reason.fill('Gone for good.');
     await reason.press('Enter');
     await expect(answer(page, 'done')).toHaveText(RELEASED_ANSWER);

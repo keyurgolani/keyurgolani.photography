@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import styles from '../curator.module.css';
+import PressButton from '../PressButton';
 import DraftNote from '../inbox/DraftNote';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { useKeptChoice } from '../inbox/useKeptText';
 import { orderSeries } from './actions';
 import PhotoStrip from './PhotoStrip';
-import { errorFor, offWhile, useOrder, type Press } from './useOrder';
+import { errorFor, useOrder, type Press } from './useOrder';
 import { useLatest } from './useTurn';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
@@ -172,7 +173,7 @@ function OpeningField({ seriesId, photos, openingPhotoId, options }: { seriesId:
  * stored.
  */
 export default function CoverForm({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, submit, answerRef, away, offer, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, working, submit, answerRef, away, offer, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
     // Both forms submit by hand, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const coverRef = useRef<HTMLSelectElement>(null);
@@ -239,9 +240,9 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                             On a computer Work shows two covers side by side, one wide and one narrow. Choose this for a cover that needs its whole width. The order stays, and if both ask, nothing changes.
                         </p>
                         <div className={styles.actions}>
-                            <button type="submit" className={styles.button} {...offWhile(pending)}>
+                            <PressButton className={styles.button} off={pending} working={working('cover', 'Setting…')}>
                                 Set cover
-                            </button>
+                            </PressButton>
                         </div>
                     </form>
                     <SeriesAnswer state={opened ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} offers={lastCover} onPutBack={putBack} pending={pending} />
@@ -252,9 +253,9 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                             The photograph Home opens on while this series is featured.
                         </p>
                         <div className={styles.actions}>
-                            <button type="submit" className={styles.button} {...offWhile(pending)}>
+                            <PressButton className={styles.button} off={pending} working={working('opening', 'Setting…')}>
                                 Set opening photograph
-                            </button>
+                            </PressButton>
                         </div>
                     </form>
                     <SeriesAnswer state={opened ? state : IDLE_ORDER} regionRef={openingAnswerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} offers={lastOpening} onPutBack={putBack} pending={pending} />

@@ -14,6 +14,7 @@ import { photoThumbnail } from './inbox';
 import { WEB_ACTOR } from './inbox-form';
 import { madeBefore, noteMade, SERIES_KEY_RE } from './series-made';
 import { seriesOrderView, workOrderView } from './series-order';
+import { plainer } from './text';
 import {
     BUSY_ANSWER,
     DONE_ANSWER,
@@ -133,7 +134,7 @@ function cleaned<V extends Partial<Record<TextField, string>>>(values: V): V {
             throw new RefusedSeries(REFUSED);
         }
         first ??= name;
-        worded.push(`${FIELD_LABEL[name]}${problem.slice(name.length)}`);
+        worded.push(`${FIELD_LABEL[name]}${plainer(problem.slice(name.length), values[name] ?? '')}`);
     }
     return invalid(`${worded.join(' ')} ${NOTHING}`, first);
 }

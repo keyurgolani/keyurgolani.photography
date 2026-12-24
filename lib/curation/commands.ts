@@ -427,6 +427,7 @@ function editLines(event: CurationEvent): string[] {
     const parts = [
         ...(edits.seriesId === undefined ? [] : [`series ${edits.seriesId ?? 'Leave unassigned'}`]),
         ...(edits.placement === undefined ? [] : [`position ${placementOf(edits.placement)}`]),
+        ...(edits.title === undefined ? [] : [edits.title === null ? 'title cleared' : `title "${printable(edits.title)}"`]),
         ...(edits.description === undefined ? [] : [edits.description === null ? 'description cleared' : edits.description.kind === 'decorative' ? 'decorative' : `description "${printable(edits.description.text)}"`]),
     ];
     return [`Your edits: ${parts.join(', ') || 'none'} (${printable(edits.editedBy)}, ${edits.editedAt})`];

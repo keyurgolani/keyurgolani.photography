@@ -27,8 +27,12 @@ import { v1Reads } from './events-v1';
  * A6 (v2.0.0) adds the `library-unavailable` type, the `io-error` failure
  * and the build failure codes. Each is a value v1.7.0's schema doesn't know,
  * so an item that holds one is stamped 2 by itself, under the same version.
+ *
+ * Version 3 (m-256) adds a title to an item's saved edits. Only an item with
+ * one saved and not yet approved is stamped 3, so v2.0 and v2.1, whose
+ * schema is strict, read it as a newer build's rather than as damaged.
  */
-export const CURATION_SCHEMA_VERSION = 2;
+export const CURATION_SCHEMA_VERSION = 3;
 
 /**
  * A6 (#17): `library-unavailable` is the one item the watcher opens when
@@ -134,6 +138,8 @@ export const editsSchema = z.strictObject({
     seriesId: seriesId.nullable().optional(),
     placement: placementSchema.optional(),
     description: descriptionSchema.nullable().optional(),
+    /** Null takes the photo record's title off. */
+    title: z.string().min(1).nullable().optional(),
     editedAt: timestamp,
     editedBy: z.string().min(1),
 });
@@ -267,7 +273,7 @@ export const candidateSchema = z.strictObject({
 export type Candidate = z.infer<typeof candidateSchema>;
 
 export const curationEventSchema = z.strictObject({
-    schemaVersion: z.union([z.literal(1), z.literal(2)]),
+    schemaVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     /** Compare-and-swap counter: the version file it was read from. */
     version: z.number().int().positive(),
     id: z.string().regex(EVENT_ID_RE),
@@ -309,12 +315,13 @@ export function parseEvent(value: unknown): ParsedEvent {
 /**
  * The oldest schema version that reads `event` as it is: 1 only when a
  * frozen copy of v1.7.0's schema (lib/curation/events-v1.ts), enum values
- * included, parses it as version 1, else 2. The repository stamps each
+ * included, parses it as version 1, 3 when it holds a saved title, else 2. The repository stamps each
  * version file with it, so v1.7.x, after an image rollback, reads what it
  * can, and reads the rest as a newer build's. A new type, status, action,
  * field, or enum value is stamped 2 by itself.
  */
-export function schemaVersionFor(event: CurationEvent): 1 | 2 {
+export function schemaVersionFor(event: CurationEvent): 1 | 2 | 3 {
+    if (event.edits?.title !== undefined) return 3;
     return v1Reads({ ...event, schemaVersion: 1 }) ? 1 : 2;
 }
 

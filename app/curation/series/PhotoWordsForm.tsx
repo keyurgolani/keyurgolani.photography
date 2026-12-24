@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
 import { Save } from 'lucide-react';
 import styles from '../curator.module.css';
+import PressButton from '../PressButton';
 import DraftNote from '../inbox/DraftNote';
 import { dropOlderWords, keepOlderWords, underDecorative } from '../inbox/journey';
 import OlderWords from '../inbox/OlderWords';
 import { submitGate } from '../inbox/useHydrated';
 import series from './series.module.css';
-import { offWhile } from './useOrder';
 import { keepWords, keyOf, opening, sameWords, type Typed } from './wordsDraft';
-import { asStored } from '@/lib/catalog/plain-text';
+import { asStored, FIELD_LIMITS, lengthNote, oneLine } from '@/lib/catalog/plain-text';
 import type { PhotoWords, WordsActionState, WordsField } from '@/lib/curation/series-view';
 
 interface PhotoWordsFormProps {
@@ -109,7 +109,7 @@ export default function PhotoWordsForm({ photoId, name, words, state, saving, pe
             {offered('title')}
             <label className={styles.label}>
                 Title
-                <input ref={title} className={styles.control} aria-label={`Title: ${name}`} {...field('title')} onChange={(event) => change({ title: event.target.value })} />
+                <input ref={title} className={styles.control} aria-label={`Title: ${name}`} {...field('title')} onChange={(event) => change({ title: oneLine(event.target.value) })} />
             </label>
             {refusal('title')}
             {offered('description')}
@@ -126,12 +126,12 @@ export default function PhotoWordsForm({ photoId, name, words, state, saving, pe
                     onKeyDown={(event: KeyboardEvent) => {
                         if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
                     }}
-                    onChange={(event) => change({ description: event.target.value.replace(/[^\S\r\n]*(?:\r\n|[\r\n])+\s*/g, ' ') })}
+                    onChange={(event) => change({ description: oneLine(event.target.value) })}
                 />
             </label>
             {refusal('description')}
             <p className={styles.hint} id="words-description-hint">
-                {words.suggested ? 'Suggested, and not marked ready yet: Publish asks you to, unless you write another here.' : 'What the photograph shows, for someone who can’t see it.'}
+                {lengthNote(typed.description, FIELD_LIMITS.alt)} {words.suggested ? 'Suggested, and not marked ready yet: Publish asks you to, unless you write another here.' : 'What the photograph shows, for someone who can’t see it.'}
             </p>
             <label className={styles.check}>
                 <input type="checkbox" checked={typed.decorative} aria-label={`Decorative: it needs no description, ${name}`} onChange={(event) => change({ decorative: event.target.checked, ...(!event.target.checked && typed.description === '' ? { description: underDecorative(key) } : {}) })} />
@@ -148,10 +148,10 @@ export default function PhotoWordsForm({ photoId, name, words, state, saving, pe
             </p>
             {unsaved ? <DraftNote kept={kept} /> : null}
             <div className={styles.actions}>
-                <button type="submit" className={`${styles.button} ${styles.primary}`} aria-label={`Save words: ${name}`} {...offWhile(saving || pending)}>
+                <PressButton className={`${styles.button} ${styles.primary}`} aria-label={`${saving ? 'Saving…' : 'Save words'}: ${name}`} off={saving || pending} working={saving ? 'Saving…' : null}>
                     <Save size={16} aria-hidden="true" />
                     Save words
-                </button>
+                </PressButton>
                 <button type="button" className={styles.button} aria-label={`Close: ${name}`} onClick={onClose}>
                     Close
                 </button>

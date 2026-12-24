@@ -51,6 +51,7 @@ vi.mock('../actions', () => {
         archiveItem: make('archive'),
         restoreItem: make('restore'),
         releaseItem: make('release'),
+        resolveItem: make('resolve'),
         // #14's A8: the list's bulk form. InboxScreen.test.tsx checks what it sends.
         bulkItems: async () => ({ status: 'idle' }),
     };
@@ -127,6 +128,7 @@ function detail(overrides: Partial<InboxDetail> = {}): InboxDetail {
         resolvedBy: null,
         bindWaiting: null,
         suggestedFiles: [],
+        arrivalPaths: [],
         restores: null,
         release: false,
         ...overrides,
@@ -489,17 +491,15 @@ describe('the detail', () => {
         expect(screen.getByRole('button', { name: 'Reopen' })).toBeInTheDocument();
     });
 
-    it('asks the identity question only while an ambiguous item is open, and says the next pass closes it (#14)', () => {
+    it('asks which photograph it is only while an ambiguous item is open, with no command to run (m-257)', () => {
         const none = { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: false, confirm: false, bind: false, archive: false };
-        const { unmount } = renderInbox(view({ selected: detail({ type: 'ambiguous', can: { ...none, dismiss: true }, primaryUnavailable: null }) }));
-        expect(screen.getByRole('heading', { name: 'Identity question' })).toBeInTheDocument();
-        const question = screen.getByRole('heading', { name: 'Identity question' }).closest('section') as HTMLElement;
-        // A5's commands for an ambiguous item (#14, A8).
-        expect(question).toHaveTextContent(/curation bind --to or curation resolve --as new records the decision, and the watcher's next pass applies it and closes this item\./);
-        expect(question).toHaveTextContent(/It stays open while the same bytes are still in doubt at another path\./);
+        const { unmount } = renderInbox(view({ selected: detail({ type: 'ambiguous', can: { ...none, dismiss: true }, primaryUnavailable: null, match: { candidates: [], open: true, note: null } }) }));
+        const question = screen.getByRole('heading', { name: 'Which photograph is this?' }).closest('section') as HTMLElement;
+        expect(within(question).getByRole('button', { name: 'It is a new photograph' })).toBeEnabled();
+        expect(question).not.toHaveTextContent(/curation (bind|resolve)/);
         unmount();
         renderInbox(view({ selected: detail({ type: 'ambiguous', status: 'resolved', group: 'settled', resolvedBy: { kind: 'identified' }, can: none, primaryUnavailable: null }) }));
-        expect(screen.queryByRole('heading', { name: 'Identity question' })).toBeNull();
+        expect(screen.queryByRole('heading', { name: 'Which photograph is this?' })).toBeNull();
         expect(screen.getByText("The watcher now knows whose file this is, so there's nothing left to decide here.")).toBeInTheDocument();
     });
 
@@ -507,7 +507,7 @@ describe('the detail', () => {
         renderInbox(view({ selected: detail({ type: 'missing', status: 'approved', group: 'settled', references: [], can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false }, primaryUnavailable: null }) }));
         expect(screen.getAllByText('Archived').length).toBeGreaterThan(0);
         expect(screen.getByText('Archived, and nothing shows it any more.')).toBeInTheDocument();
-        expect(screen.queryByText('Reopen it to change its series or description.')).toBeNull();
+        expect(screen.queryByText('Reopen it to change its series, title or description.')).toBeNull();
         expect(screen.queryByRole('heading', { name: 'Published output protected' })).toBeNull();
         // Its Reopen says what it doesn't do (#17).
         expect(screen.getByText("Reopening doesn't undo the archive. The photograph stays archived and out of every series.")).toBeInTheDocument();
@@ -569,7 +569,7 @@ describe('the forms', () => {
     it('send the item, its version, the active revision, and the shown series, and leave an untouched position out', async () => {
         renderInbox();
         await press(screen.getByRole('button', { name: 'Approve into draft' }));
-        expect(sent.forms).toEqual([{ action: 'approve', fields: { eventId: EVT(1), version: '3', base: ACTIVE, series: 'ser_harbor', description: '', decorative: 'off', intent: 'approve' } }]);
+        expect(sent.forms).toEqual([{ action: 'approve', fields: { eventId: EVT(1), version: '3', base: ACTIVE, series: 'ser_harbor', title: '', titleWas: '', description: '', decorative: 'off', intent: 'approve' } }]);
         expect(await screen.findByText('Done.')).toBeInTheDocument();
     });
 
@@ -578,7 +578,7 @@ describe('the forms', () => {
         fireEvent.change(screen.getByRole('combobox', { name: 'Suggested series' }), { target: { value: 'ser_draft' } });
         fireEvent.change(screen.getByRole('textbox', { name: 'Draft description' }), { target: { value: 'Typed by me.' } });
         await press(screen.getByRole('button', { name: 'Save edits' }));
-        expect(sent.forms[0]).toEqual({ action: 'edit', fields: { eventId: EVT(1), version: '3', base: ACTIVE, series: 'ser_draft', seriesTouched: '1', description: 'Typed by me.', decorative: 'off', intent: 'edit' } });
+        expect(sent.forms[0]).toEqual({ action: 'edit', fields: { eventId: EVT(1), version: '3', base: ACTIVE, series: 'ser_draft', seriesTouched: '1', title: '', titleWas: '', description: 'Typed by me.', decorative: 'off', intent: 'edit' } });
     });
 
     it('name the photographs around each position, and show them, instead of their IDs', () => {
@@ -767,10 +767,12 @@ describe('the forms', () => {
             approve.focus();
             await press(approve);
             // aria-disabled, not disabled: a focused button that turns disabled drops focus to the page's body.
-            for (const name of ['Save edits', 'Decide later', 'Approve into draft', 'Dismiss']) {
+            // The one pressed says what it's doing; the others keep their names, dimmed.
+            for (const name of ['Save edits', 'Decide later', 'Approving…', 'Dismiss']) {
                 const button = screen.getByRole('button', { name });
                 expect(button).toBeEnabled();
                 expect(button).toHaveAttribute('aria-disabled', 'true');
+                expect(button.hasAttribute('data-off')).toBe(button !== approve);
             }
             expect(approve).toHaveFocus();
             await press(screen.getByRole('button', { name: 'Decide later' }));
@@ -782,6 +784,7 @@ describe('the forms', () => {
         }
         expect(await screen.findByText('Done.')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Save edits' })).not.toHaveAttribute('aria-disabled');
+        expect(screen.getByRole('button', { name: 'Approve into draft' })).toHaveFocus();
     });
 
     it('dismiss with a reason, and offer reopen and retry only where they can work', async () => {
@@ -1001,7 +1004,7 @@ describe('confirm, bind and archive (#118)', () => {
             const yes = screen.getByRole('button', { name: 'Yes, archive it' });
             yes.focus();
             await press(yes);
-            for (const name of ['Yes, archive it', 'Bind']) expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
+            for (const name of ['Archiving…', 'Bind']) expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
             expect(yes).toHaveFocus();
         } finally {
             await act(async () => release());

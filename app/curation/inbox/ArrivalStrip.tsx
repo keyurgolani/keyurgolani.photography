@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import styles from '../curator.module.css';
+import { setArrivalSlot } from './arrivalSlot';
 import { itemUrl, takeArrival, type Arrival } from './journey';
 
 /**
@@ -34,20 +35,26 @@ export default function ArrivalStrip({ itemId }: { itemId: string }) {
     }, [arrival]);
     return (
         <div role="status" aria-live="polite" className={styles.arrivalStrip}>
-            {arrival ? <ArrivalNote arrival={arrival} /> : null}
+            {arrival ? <ArrivalNote arrival={arrival} next /> : null}
         </div>
     );
 }
 
-/** The answer and the way back to the item it decided, in the done tone. The list's empty state shows the same. */
-export function ArrivalNote({ arrival }: { arrival: Arrival }) {
+/**
+ * The answer and the way back to the item it decided, in the done tone. The list's empty state shows the same. With
+ * `next`, there's a photograph under it, whose form puts its "Put it in … too" beside the way back.
+ */
+export function ArrivalNote({ arrival, next = false }: { arrival: Arrival; next?: boolean }) {
     return (
         <div className={`${styles.notice} ${styles.arrival}`} data-tone="done" data-state="done">
             <Check size={17} aria-hidden="true" />
             <p>{arrival.message}</p>
-            <a className={styles.linkButton} href={itemUrl(arrival.from)}>
-                Open {arrival.fromName} again
-            </a>
+            <div className={styles.arrivalWays}>
+                {next ? <span ref={setArrivalSlot} style={{ display: 'contents' }} /> : null}
+                <a className={styles.linkButton} href={itemUrl(arrival.from)}>
+                    Open {arrival.fromName} again
+                </a>
+            </div>
         </div>
     );
 }

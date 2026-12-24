@@ -159,6 +159,14 @@ describe("Bind's suggested files on the Inbox (#17)", { timeout: 60_000 }, () =>
         expect(pending(w.root)).toEqual([expect.objectContaining({ type: 'bind', path: 'edits/landscape.jpg', photoId: w.p, merge: item.photoId })]);
     });
 
+    it('offers the path of every other new file nothing has placed, but none it lists already, and on no other item', async () => {
+        const { w, item } = await suggested('edits/landscape.jpg');
+        fs.writeFileSync(w.lib.file('harbor/other.jpg'), images.third);
+        await w.pass();
+        expect((await shown(w.missingId)).arrivalPaths).toEqual(['harbor/other.jpg']);
+        expect((await shown(item.id)).arrivalPaths).toEqual([]);
+    });
+
     it('sends the path itself for a name the page shows escaped, so a backslash in it binds that file', async () => {
         const at = 'ed\\its/landscape.jpg';
         const { w, missing, item } = await suggested(at);

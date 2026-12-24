@@ -313,7 +313,7 @@ describe('a replacement, by what its draft holds (#17)', () => {
         expect(reopenHint({ type: 'replacement', replacement: draft({ decideLater: 'put-back' }) })).toBe('Reopen it to leave the new version out of the draft. Decide later then puts the earlier version back.');
         expect(reopenHint({ type: 'replacement', replacement: draft() })).toBe('Reopening it changes nothing in the draft, which keeps the new version.');
         expect(reopenHint({ type: 'replacement', replacement: draft({ draft: 'other', decideLater: 'refuses' }) })).toBe('Reopening it changes nothing in the draft.');
-        expect(reopenHint({ type: 'new', replacement: null })).toBe('Reopen it to change its series or description.');
+        expect(reopenHint({ type: 'new', replacement: null })).toBe('Reopen it to change its series, title or description.');
         for (const replacement of [draft(), draft({ decideLater: 'put-back' }), null]) expect(reopenHint({ type: 'replacement', replacement })).not.toMatch(/series|description/);
     });
 

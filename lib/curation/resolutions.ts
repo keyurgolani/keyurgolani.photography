@@ -13,7 +13,7 @@ import { assetDir } from '../media/path';
 import type { AssetRef } from '../media/url';
 import { LockTimeoutError, withLock, type LockContext } from '../storage/lock';
 import { verifyDirectory } from '../storage/publish';
-import { act, consequenceText, decided, fail, readAuthored, requireStatus, type ActionInput, type ActionOutcome, type Change, type Step, type WrittenRecord } from './actions';
+import { act, ActionFailure, consequenceText, decided, fail, readAuthored, requireStatus, type ActionInput, type ActionOutcome, type Change, type Step, type WrittenRecord } from './actions';
 import { candidateOf } from './candidates';
 import type { CandidateFailure, CurationEvent } from './events';
 import { decisionState, pendingArchiveOf, pendingBindOf, pendingMergeOf } from './binds';
@@ -763,6 +763,21 @@ export function resolveItem(input: ActionInput & { as: 'new' | 'replacement-of';
             ],
         };
     });
+}
+
+/**
+ * m-257: why bindAmbiguous() would refuse to give the file at `at` to `photoId` now, in its own words, or null when it
+ * wouldn't, by the same checks. It writes nothing.
+ */
+export async function matchRefusal(root: string, registry: Registry, photoId: string, at: string): Promise<string | null> {
+    try {
+        await refuseWhileWaiting(root, photoId);
+        await bindPlan(root, registry, answerTarget(registry, photoId, at), at, { answersHold: true });
+        return null;
+    } catch (error) {
+        if (error instanceof ActionFailure) return error.message;
+        throw error;
+    }
 }
 
 /**

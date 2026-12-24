@@ -15,6 +15,7 @@ import { couldntFinish } from './failure';
 import { photoName, photoThumbnail } from './inbox';
 import { photoWords } from './photo-words';
 import { WEB_ACTOR } from './inbox-form';
+import { plainer } from './text';
 import {
     BUSY_ANSWER,
     NOTHING_PUBLIC,
@@ -143,7 +144,7 @@ function chapterTitle(form: FormData): string {
     if (checked.ok) return checked.text;
     const { problem } = checked;
     if (problem.kind === 'empty') return invalid(`A chapter needs a title. ${NOTHING}`, 'chapterTitle');
-    if (problem.kind === 'character') return invalid(`The chapter title has ${codePointName(problem.codePoint)}, ${problem.why}, at character ${problem.index}. ${NOTHING}`, 'chapterTitle');
+    if (problem.kind === 'character') return invalid(`The chapter title${plainer(` has ${codePointName(problem.codePoint)}, ${problem.why}, at character ${problem.index}.`, field(form, 'title') ?? '')} ${NOTHING}`, 'chapterTitle');
     if (problem.kind === 'line-break') return invalid(`The chapter title has a line break, which it can't hold. ${NOTHING}`, 'chapterTitle');
     return invalid(`The chapter title is ${problem.length} characters long, over its limit of ${problem.limit}. ${NOTHING}`, 'chapterTitle');
 }

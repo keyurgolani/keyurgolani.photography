@@ -4,6 +4,7 @@ import { startTransition, useActionState, useEffect, useMemo, useRef, useState, 
 import Link from 'next/link';
 import { Save } from 'lucide-react';
 import styles from '../curator.module.css';
+import PressButton from '../PressButton';
 import DraftNote from '../inbox/DraftNote';
 import { dropOlderWords, forgetDraft, keepOlderWords, olderWords, rememberDraft, rememberedDraft, setAside } from '../inbox/journey';
 import OlderWords from '../inbox/OlderWords';
@@ -13,7 +14,7 @@ import { saveSeries } from './actions';
 import SeriesAnswer from './SeriesAnswer';
 import { UNSENT, useLatest, useTurn } from './useTurn';
 import series from './series.module.css';
-import { asStored } from '@/lib/catalog/plain-text';
+import { asStored, oneLine } from '@/lib/catalog/plain-text';
 import { IDLE_SERIES, NOTHING_PUBLIC, publishNeeds, VISIBILITIES, VISIBILITY_HINT, VISIBILITY_LABEL, type SeriesActionState, type SeriesDetail, type SeriesField, type SeriesVisibility } from '@/lib/curation/series-view';
 
 const save = keepPage(saveSeries);
@@ -22,9 +23,6 @@ const TEXTS = ['title', 'statement', 'shortStatement'] as const;
 type TextName = (typeof TEXTS)[number];
 /** The fields' names in a sentence. */
 const TEXT_LABEL: Record<TextName, string> = { title: 'title', statement: 'statement', shortStatement: 'short statement' };
-
-/** What the submit button says while an action is out: unavailable, but focusable still (#1's focus contract). */
-const offWhile = (pending: boolean) => ({ 'aria-disabled': pending || undefined, 'data-off': pending ? 'true' : undefined });
 
 type Refs = Record<TextName, RefObject<HTMLInputElement | HTMLTextAreaElement | null>> & { visibility: RefObject<HTMLFieldSetElement | null> };
 
@@ -223,7 +221,7 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
                 onKeyDown={(event) => {
                     if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
                 }}
-                onChange={(event) => setShortStatement(event.target.value.replace(/[^\S\r\n]*(?:\r\n|[\r\n])+\s*/g, ' '))}
+                onChange={(event) => setShortStatement(oneLine(event.target.value))}
                 aria-invalid={shortError ? true : undefined}
                 aria-describedby={shortError ? 'series-short-error series-short-hint' : 'series-short-hint'}
             />
@@ -359,10 +357,10 @@ export default function SeriesEditForm({ detail, activeRevisionId }: { detail: S
                 <Fields key={`${textOf(detail)}${detail.visibility}`} detail={detail} activeRevisionId={activeRevisionId} state={state} refs={refs} saving={pending} />
                 <p className={styles.hint}>Saving changes the draft only. {NOTHING_PUBLIC}</p>
                 <div className={styles.actions}>
-                    <button type="submit" className={`${styles.button} ${styles.primary}`} {...offWhile(pending)}>
+                    <PressButton className={`${styles.button} ${styles.primary}`} off={pending} working={pending ? 'Saving…' : null}>
                         <Save size={16} aria-hidden="true" />
                         Save
-                    </button>
+                    </PressButton>
                 </div>
             </form>
             <SeriesAnswer state={state} regionRef={answerRef} refreshHref={`/curation/series/${detail.id}`} />

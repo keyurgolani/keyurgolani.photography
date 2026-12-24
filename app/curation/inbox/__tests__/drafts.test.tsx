@@ -8,7 +8,7 @@ import type { SeriesDetail } from '@/lib/curation/series-view';
 
 vi.mock('../actions', () => {
     const make = (action: string) => async (_previous: InboxActionState, form: FormData) => ({ status: 'done', action, eventId: String(form.get('eventId')), message: 'Done.', serial: 1 });
-    return Object.fromEntries(['approve', 'edit', 'defer', 'dismiss', 'retry', 'reopen', 'confirm', 'bind', 'archive', 'restore', 'release'].map((name) => [`${name}Item`, make(name)]));
+    return Object.fromEntries(['approve', 'edit', 'defer', 'dismiss', 'retry', 'reopen', 'confirm', 'bind', 'archive', 'restore', 'release', 'resolve'].map((name) => [`${name}Item`, make(name)]));
 });
 vi.mock('../../series/actions', () => ({ saveSeries: async () => ({ status: 'done', action: 'edit', seriesId: 'ser_harbor', message: 'Saved.', serial: 1 }) }));
 
@@ -27,7 +27,7 @@ const SERIES = [
 const detail = (overrides: Partial<InboxDetail> = {}) =>
     ({
         id: EVT, version: 3, type: 'new', status: 'open', group: 'judgment', title: 'Uncurated photograph', photoId: P(9), shortId: 'ph_9', sourcePath: 'trips/harbor-1.jpg',
-        suggestions: { series: null, placement: null }, edits: null, placed: null, lastApprovedSeries: null, decisions: [], linkedFiles: [], suggestedFiles: [], restores: null, release: false,
+        suggestions: { series: null, placement: null }, edits: null, placed: null, lastApprovedSeries: null, decisions: [], linkedFiles: [], suggestedFiles: [], arrivalPaths: [], restores: null, release: false,
         replacement: null, primaryUnavailable: null, confirmUnavailable: null,
         can: { approve: true, edit: true, defer: true, dismiss: true, retry: false, reopen: false, confirm: false, bind: false, archive: false },
         ...overrides,

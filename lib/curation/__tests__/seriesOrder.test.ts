@@ -356,7 +356,7 @@ describe('Chapters', { timeout: 30_000 }, () => {
         expect(await refuse('   ')).toMatchObject({ status: 'invalid', field: 'chapterTitle', message: 'A chapter needs a title. Nothing was written.' });
         expect(await refuse('Dawn\nDusk')).toMatchObject({ status: 'invalid', field: 'chapterTitle', message: "The chapter title has a line break, which it can't hold. Nothing was written." });
         expect(await refuse('x'.repeat(FIELD_LIMITS.title + 1))).toMatchObject({ status: 'invalid', field: 'chapterTitle', message: `The chapter title is ${FIELD_LIMITS.title + 1} characters long, over its limit of ${FIELD_LIMITS.title}. Nothing was written.` });
-        expect(await refuse('Zero\u200bwidth')).toMatchObject({ status: 'invalid', field: 'chapterTitle', message: expect.stringMatching(/^The chapter title has U\+200B, .* at character 5\. Nothing was written\.$/) });
+        expect(await refuse('Zero\u200bwidth')).toMatchObject({ status: 'invalid', field: 'chapterTitle', message: "The chapter title has a character that can't be kept, right after “Zero”. Delete it, or type that part again. Nothing was written." });
         // The CLI refuses the same three.
         for (const title of ['Dawn\nDusk', 'x'.repeat(FIELD_LIMITS.title + 1), 'Zero\u200bwidth']) expect(() => sequenceArgs(['chapter', 'add', HARBOR, title, '--start', p[2]])).toThrow();
         expect(authored(root)).toEqual(bytes);

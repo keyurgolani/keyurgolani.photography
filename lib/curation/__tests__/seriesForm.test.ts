@@ -142,7 +142,7 @@ describe('New series', { timeout: 30_000 }, () => {
         const before = authored(root);
         expect(await run('create', createForm({ title: '   ' }))).toMatchObject({ status: 'invalid', field: 'title', message: 'A new series needs a title. Nothing was written.' });
         expect(await run('create', createForm({ title: 'x'.repeat(FIELD_LIMITS.title + 1) }))).toMatchObject({ status: 'invalid', field: 'title', message: `The title is ${FIELD_LIMITS.title + 1} characters long, over its limit of ${FIELD_LIMITS.title}. Nothing was written.` });
-        expect(await run('create', createForm({ title: 'Night\u0007ferries' }))).toMatchObject({ status: 'invalid', field: 'title', message: expect.stringMatching(/^The title has U\+0007, .* at character 6\. Nothing was written\.$/) });
+        expect(await run('create', createForm({ title: 'Night\u0007ferries' }))).toMatchObject({ status: 'invalid', field: 'title', message: "The title has a character that can't be kept, right after “Night”. Delete it, or type that part again. Nothing was written." });
         expect(await run('create', createForm({ title: 'Night\nferries' }))).toMatchObject({ status: 'invalid', field: 'title', message: "The title has a line break, which it can't hold. Nothing was written." });
         expect(authored(root)).toEqual(before);
     });
@@ -397,7 +397,7 @@ describe("A series' page", { timeout: 30_000 }, () => {
         expect(await run('edit', editForm(record, { statement: over(FIELD_LIMITS.statement) }))).toMatchObject({ status: 'invalid', field: 'statement', message: `The statement is ${FIELD_LIMITS.statement + 1} characters long, over its limit of ${FIELD_LIMITS.statement}. Nothing was written.` });
         expect(await run('edit', editForm(record, { shortStatement: over(FIELD_LIMITS.shortStatement) }))).toMatchObject({ status: 'invalid', field: 'shortStatement', message: `The short statement is ${FIELD_LIMITS.shortStatement + 1} characters long, over its limit of ${FIELD_LIMITS.shortStatement}. Nothing was written.` });
         expect(await run('edit', editForm(record, { shortStatement: 'One line.\nTwo lines.' }))).toMatchObject({ status: 'invalid', field: 'shortStatement', message: "The short statement has a line break, which it can't hold. Nothing was written." });
-        expect(await run('edit', editForm(record, { statement: 'Zero\u200bwidth' }))).toMatchObject({ status: 'invalid', field: 'statement', message: expect.stringMatching(/^The statement has U\+200B, .* at character 5\. Nothing was written\.$/) });
+        expect(await run('edit', editForm(record, { statement: 'Zero\u200bwidth' }))).toMatchObject({ status: 'invalid', field: 'statement', message: "The statement has a character that can't be kept, right after “Zero”. Delete it, or type that part again. Nothing was written." });
         expect(await run('edit', editForm(record, { visibility: 'public' }))).toMatchObject({ status: 'invalid', field: 'visibility', message: 'Choose Published, Draft or Hidden. Nothing was written.' });
         expect(authored(root)).toEqual(before);
     });

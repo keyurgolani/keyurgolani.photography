@@ -57,6 +57,8 @@ describe('the public routes', () => {
             'app/api/curation/logout/route.ts',
             'app/api/curation/media/[photoId]/[assetRevision]/[profileId]/[variant]/route.ts',
             'app/curation/CuratorHeader.tsx',
+            // Round four: a submit button that says what its press is doing.
+            'app/curation/PressButton.tsx',
             'app/curation/PressLost.tsx',
             'app/curation/SignOut.tsx',
             'app/curation/inbox/ArrivalStrip.tsx',
@@ -82,6 +84,8 @@ describe('the public routes', () => {
             // #14 (v2.0.0 A2): the watcher warning and its item pointer, which only the Inbox page and its item view load.
             'app/curation/inbox/WatcherNotice.tsx',
             'app/curation/inbox/actions.ts',
+            // Round four: where the arrival strip takes the form's "Put it in … too".
+            'app/curation/inbox/arrivalSlot.ts',
             'app/curation/inbox/journey.ts',
             'app/curation/inbox/loading.tsx',
             'app/curation/inbox/page.tsx',

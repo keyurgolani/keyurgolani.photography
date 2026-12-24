@@ -188,8 +188,9 @@ test('makes a series, then renames it and writes its statement, each saved to th
     const held = await holdNextPost(page, '/curation/series');
     await page.keyboard.press('Enter');
     await held.sent;
-    await expect(make).toHaveAttribute('aria-disabled', 'true');
-    await expect(make).toBeFocused();
+    const making = page.getByRole('button', { name: 'Making…' });
+    await expect(making).toHaveAttribute('aria-disabled', 'true');
+    await expect(making).toBeFocused();
     await held.release();
     await expect(answer(page, 'done')).toHaveText(new RegExp(`^Made ${NEW.title}, a draft\\. Nothing is public until you publish\\.`));
     await expect(page.locator('[role="status"]:has([data-state="done"])')).toBeFocused();

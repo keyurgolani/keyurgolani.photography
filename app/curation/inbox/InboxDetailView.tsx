@@ -141,21 +141,6 @@ function TypeBox({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
             </section>
         );
     }
-    // Settled once #10 holds the file in doubt no more (#14): there's no question left to ask.
-    if (detail.type === 'ambiguous' && detail.group !== 'settled') {
-        return (
-            <section className={styles.box} aria-labelledby="type-box">
-                <h3 className={styles.boxTitle} id="type-box">
-                    Identity question
-                </h3>
-                <p>
-                    Bind it to one of the candidates or make it a new photograph: <code>curation bind --to</code> or <code>curation resolve --as new</code> records
-                    the decision, and the watcher&apos;s next pass applies it and closes this item. It stays open while the same bytes are still in doubt at another
-                    path.
-                </p>
-            </section>
-        );
-    }
     // A6's library item (#14, A8): what it holds back, and the two ways it ends.
     if (detail.type === 'library-unavailable' && detail.group !== 'settled') {
         return (
@@ -250,7 +235,7 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                         // A private, uncached preview of one derivative, so next/image's optimizer and its cache stay out of it.
                         <img src={detail.previewUrl} alt={`Candidate photograph ${file.name}`} width={800} decoding="async" />
                     ) : (
-                        <p className={styles.noPreview}>{detail.photoId === null ? 'No photograph: nothing was made from this file.' : 'No preview yet: no derivative set is ready.'}</p>
+                        <p className={styles.noPreview}>{detail.match ? 'No preview: the watcher makes one once it knows whose file this is.' : detail.photoId === null ? 'No photograph: nothing was made from this file.' : 'No preview yet: no derivative set is ready.'}</p>
                     )}
                 </div>
             </div>

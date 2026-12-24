@@ -124,8 +124,10 @@ async function pressWhileHeld(page: Page, button: Locator) {
     const held = await holdNextPost(page, '/curation/inbox');
     await page.keyboard.press('Enter');
     await held.sent;
-    await expect(button).toHaveAttribute('aria-disabled', 'true');
-    await expect(button).toBeFocused();
+    // By its focus, not its name, which says what it's doing meanwhile ("Approving…").
+    const pressed = page.locator('button:focus');
+    await expect(pressed).toHaveAttribute('aria-disabled', 'true');
+    await expect(pressed).toHaveText(/ing…$/);
     await held.release();
 }
 
@@ -868,7 +870,7 @@ test('binds a missing photograph to the file found at its last path, and the ite
     const form = page.getByRole('form', { name: 'Bind' });
     const linked = form.getByRole('radio', { name: `${at}, the new file at its last path` });
     await expect(linked).toBeChecked();
-    const field = form.getByRole('textbox', { name: 'Library path' });
+    const field = form.getByRole('combobox', { name: 'Library path' });
     const bind = form.getByRole('button', { name: 'Bind', exact: true });
     await expectMinTargetSize(form.locator('label:has(input[type="radio"]), button'));
     await expectNoA11yViolations(page, { include: 'form[aria-label="Bind"]' });

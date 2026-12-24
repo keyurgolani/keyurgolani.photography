@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowDownUp, ArrowUp, LayoutGrid, Plus, Undo2, X } from 'lucide-react';
 import styles from '../curator.module.css';
+import PressButton from '../PressButton';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderSeries } from './actions';
 import PhotoStrip from './PhotoStrip';
@@ -43,7 +44,7 @@ const orderOf = (photos: readonly { id: string }[]) => photos.map((photo) => pho
 export default function SequenceEditor({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
     const base = activeRevisionId ?? 'none';
     const words = usePhotoWords(order.photos, base);
-    const { state, answered, pending: out, send, sendMore, submit, answerRef, away, undos, offer, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base });
+    const { state, answered, pending: out, working, send, sendMore, submit, answerRef, away, undos, offer, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base });
     // One change at a time here, so the one place for answers never has two to give.
     const pending = out || words.saving;
     // Add submits by hand, so it waits at the submit gate until it has mounted.
@@ -420,10 +421,10 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                             </p>
                         ) : null}
                         <div className={styles.actions}>
-                            <button type="submit" className={styles.button} {...offWhile(pending)}>
+                            <PressButton className={styles.button} off={pending} working={working('insert', 'Adding…')}>
                                 <Plus size={16} aria-hidden="true" />
                                 Add
-                            </button>
+                            </PressButton>
                         </div>
                     </>
                 )}

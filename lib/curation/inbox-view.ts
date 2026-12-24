@@ -286,16 +286,18 @@ export interface InboxDetail extends InboxItem {
         seriesId?: string | null;
         placement?: Placement;
         description?: { kind: 'described'; text: string } | { kind: 'decorative' } | null;
+        /** Null takes the title off. */
+        title?: string | null;
         editedAt: string;
         editedBy: string;
     } | null;
     /**
      * What the working layer already holds for this photograph, once an
-     * approval placed it: its reviewed description or the decorative flag
-     * (an unreviewed description shows as none), and the series that hold it.
+     * approval placed it: its title, its reviewed description or the decorative
+     * flag (an unreviewed description shows as none), and the series that hold it.
      * Null before any approval. A reopened form starts from it.
      */
-    placed: { alt: { kind: 'described'; text: string } | { kind: 'decorative' } | null; seriesIds: string[] } | null;
+    placed: { alt: { kind: 'described'; text: string } | { kind: 'decorative' } | null; title?: string; seriesIds: string[] } | null;
     /** The series the last approval on this item named, or null when none did or it left the photo unassigned. */
     lastApprovedSeries: string | null;
     decisions: { action: string; at: string; by: string; detail: string }[];
@@ -324,6 +326,11 @@ export interface InboxDetail extends InboxItem {
      */
     suggestedFiles: { id: string; path: string; libraryPath: string; by: 'basename' | 'capture-time' }[];
     /**
+     * For an open missing source, the library paths of the other new files nothing has placed yet, which Library path
+     * offers as it's typed in. The paths themselves, as the form sends them. Empty for every other item.
+     */
+    arrivalPaths: string[];
+    /**
      * #17: for a new photograph whose bytes are an archived photograph's, which an approval restores (approveEvent()),
      * that photograph's file name. The page offers Restore in Approve's place then, with no series, position or
      * description. Null for every other item.
@@ -344,7 +351,43 @@ export interface InboxDetail extends InboxItem {
     resolvedBy: ResolvedCause | null;
     /** #17: a bind decision waiting for the watcher's next pass that involves this item's photograph, or null. */
     bindWaiting: BindWaiting | null;
+    /** For an open ambiguous match, the photographs its file may be, and whether it can be answered now. Null for every other item. */
+    match?: MatchQuestion | null;
 }
+
+/** m-257: a photograph an ambiguous match's file may be. */
+export interface MatchCandidate {
+    photoId: string;
+    /** Its title, or its file's name. */
+    name: string;
+    /** The library path the watcher last saw it at, escaped for the page. */
+    path: string;
+    /** The titles of the series that hold it. */
+    series: string[];
+    thumbnailUrl: string | null;
+    /** Why the file can't be this one, in words, or null when it can be chosen. */
+    unavailable: string | null;
+}
+
+export interface MatchQuestion {
+    candidates: MatchCandidate[];
+    /** Whether an answer can be given now. */
+    open: boolean;
+    /** What the page says first: the answer already waiting, the watcher's refusal of the last one, or why none can be given. */
+    note: string | null;
+}
+
+/** m-257: what an answer to an ambiguous match says, and what the item says until the watcher applies it. `name` is null for a new photograph. */
+export function matchAnswer(name: string | null): string {
+    const next = name === null ? 'its next pass makes it a photograph of its own, with an item here to place it' : `its next pass gives ${name} this file`;
+    return `Recorded: it’s ${name ?? 'a new photograph'}. Unless the file is still changing, the watcher takes it from here: ${next}, and this item closes. Nothing is published.`;
+}
+
+export const MATCH_NOTE = {
+    refused: 'The watcher refused the last answer, as when the file moves first, so nothing changed and it still needs one.',
+    ended: 'The watcher isn’t in doubt about this file any more. It closes this item on its next pass.',
+    unknown: 'The watcher’s records can’t be read, so this can’t be answered now. The server log names the problem.',
+} as const;
 
 /**
  * #17: what the watcher's close on a resolved item says happened. `same-file` and `other-bytes` are a missing
@@ -387,6 +430,9 @@ export const RELEASE_HINT = "This item is on hold because the library can't be r
 
 /** #17: what Release answers once confirm-missing went through. */
 export const RELEASED_ANSWER = 'Released.';
+
+/** The same with the reason left empty, which it may be: it says so, and what settles the item now. */
+export const RELEASED_NO_REASON = 'Released, with no reason given. It counts as missing now, and Bind or Archive settles it.';
 
 /**
  * #17: a pending bind for the item's photograph. `merge`: it makes this new photograph's file the new version of the
@@ -704,6 +750,9 @@ export function defaultDescription(detail: Pick<InboxDetail, 'edits' | 'placed'>
     return detail.placed?.alt ?? null;
 }
 
+/** The title the form starts on, as the description does. */
+export const defaultTitle = (detail: Pick<InboxDetail, 'edits' | 'placed'>): string => (detail.edits?.title !== undefined ? detail.edits.title : detail.placed?.title) ?? '';
+
 /**
  * The position an approval would use for `seriesId` with no new choice, the
  * way lib/curation/actions.ts resolves it: a saved position for that series,
@@ -993,7 +1042,7 @@ export function reopenHint(item: Pick<InboxDetail, 'type' | 'replacement'> & Par
         const listed = item.references?.some((ref) => ref.kind === 'series') ?? false;
         return listed ? "Reopening doesn't undo the archive. The photograph stays archived." : "Reopening doesn't undo the archive. The photograph stays archived and out of every series.";
     }
-    if (item.type !== 'replacement') return 'Reopen it to change its series or description.';
+    if (item.type !== 'replacement') return 'Reopen it to change its series, title or description.';
     if (item.replacement?.decideLater === 'put-back') return 'Reopen it to leave the new version out of the draft. Decide later then puts the earlier version back.';
     // Reopening doesn't make the earlier set ready, so no put back is promised.
     if (item.replacement?.decideLater === 'blocked') return "Reopening it changes nothing in the draft, which keeps the new version. The earlier version isn't ready to show on the site, so Decide later can't put it back.";
@@ -1025,6 +1074,15 @@ export function referencedByText(references: readonly HolderRef[] | null, series
     const live = revision ? 'The live revision' : null;
     if (names.length === 0) return live as string;
     return live ? `${live}; series ${joined(names)}` : `Series ${joined(names)}, not published`;
+}
+
+/** Where the photograph is now, for Archive, which takes it out of all of it. Null when it can't be told, so nothing is claimed. */
+export function nowInText(references: readonly HolderRef[] | null, series: readonly SeriesOption[]): string | null {
+    if (references === null) return null;
+    const live = references.some((ref) => ref.kind === 'revision');
+    const names = references.filter((ref) => ref.kind === 'series').map((ref) => `${seriesName(series, ref.id)}${visibilityNote(series.find((option) => option.id === ref.id))}`);
+    if (names.length > 0) return `Now in ${joined(names)}, ${live ? 'and live on the site' : 'not live yet'}.`;
+    return live ? 'Now in no series in the draft, but still live on the site.' : 'Now in no series, and not live.';
 }
 
 /** A replacement's series, by title and position, as the mockup words it ("At the Waterline, position 05"). */
@@ -1060,8 +1118,8 @@ export function nextItemId(seen: readonly string[], currentId: string, open: rea
     return open.find((id) => waiting.has(id)) ?? null;
 }
 
-/** What a curator action answered, as the page shows it. #118 added confirm, bind and archive, and #17 restore and release. */
-export type InboxActionKind = 'approve' | 'edit' | 'defer' | 'dismiss' | 'retry' | 'reopen' | 'confirm' | 'bind' | 'archive' | 'restore' | 'release';
+/** What a curator action answered, as the page shows it. #118 added confirm, bind and archive, #17 restore and release, and m-257 resolve. */
+export type InboxActionKind = 'approve' | 'edit' | 'defer' | 'dismiss' | 'retry' | 'reopen' | 'confirm' | 'bind' | 'archive' | 'restore' | 'release' | 'resolve';
 
 export type InboxActionState =
     | { status: 'idle' }
@@ -1072,7 +1130,7 @@ export type InboxActionState =
           eventId: string | null;
           message: string;
           /** The form field the answer is about, when it's about one, so the page shows it there. */
-          field?: 'description' | 'reason' | 'path' | 'bindTo';
+          field?: 'title' | 'description' | 'reason' | 'path' | 'bindTo';
           /** Counts up, so the page can tell one answer from the next. */
           serial: number;
       };
