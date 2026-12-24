@@ -583,6 +583,30 @@ describe('Delete', { timeout: 30_000 }, () => {
         await writeAuthoredRecord({ ...gone, visibility: 'draft' } as never, { expectedVersion: gone.version, root, review: { baseRevisionId: null, origin: 'curator', actor: 'curator:cli', reviewedAt: new Date().toISOString() } });
         expect(await loadSeriesDetail(DRAFT)).toMatchObject({ state: 'ready' });
     });
+
+    it('is never deleted again without the question once a photograph is put in it and taken out, by any writer', async () => {
+        const { root } = await world();
+        const [photo] = (await series(root, HARBOR)).photoIds;
+        const empty = await emptied(root, DRAFT);
+        await run('delete', deleteForm(empty, { onWork: (await lists(root)).work.includes(DRAFT) ? 'yes' : 'no' }));
+        // As `photos sequence insert` does: nothing about its visibility is said.
+        const gone = await series(root, DRAFT);
+        const filled = await writeAuthoredRecord({ ...gone, photoIds: [photo] } as never, { expectedVersion: gone.version, root });
+        expect((filled as unknown as AuthoredSeries).review?.fields.visibility).toMatchObject({ actor: 'curator:web' });
+        const again = await emptied(root, DRAFT);
+        expect(again).toMatchObject({ visibility: 'hidden', photoIds: [] });
+        expect(isDeletedSeries(again)).toBe(false);
+        expect(await loadSeriesDetail(DRAFT)).toMatchObject({ state: 'ready' });
+    });
+
+    it('stays deleted when a write changes only its words', async () => {
+        const { root } = await world();
+        const empty = await emptied(root, DRAFT);
+        await run('delete', deleteForm(empty, { onWork: (await lists(root)).work.includes(DRAFT) ? 'yes' : 'no' }));
+        const gone = await series(root, DRAFT);
+        await writeAuthoredRecord({ ...gone, title: 'Salt' } as never, { expectedVersion: gone.version, root });
+        expect(isDeletedSeries(await series(root, DRAFT))).toBe(true);
+    });
 });
 
 describe('The screens\' reads', { timeout: 30_000 }, () => {
