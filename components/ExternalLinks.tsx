@@ -4,7 +4,8 @@ import ExternalLinkIcon from './ExternalLinkIcon';
 import { WORD_ICON } from './iconSizes';
 import styles from './ExternalLinks.module.css';
 
-const NEW_TAB = { target: '_blank', rel: 'noopener' };
+/** `me` says the page is the site owner's own, for a service that checks a profile against the site it names. */
+const NEW_TAB = { target: '_blank', rel: 'me noopener' };
 /** After the label, for a screen reader. */
 const NEW_TAB_NOTE = '(opens in a new tab)';
 

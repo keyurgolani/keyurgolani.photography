@@ -75,6 +75,7 @@ describe('ExternalLinks', () => {
       expect(link).toHaveAttribute('href', href);
       expect(link.getAttribute('target')).toBe(page ? '_blank' : null);
       expect(link.relList.contains('noopener')).toBe(page);
+      expect(link.relList.contains('me')).toBe(page);
       expect(link).not.toHaveAttribute('title');
       expect(link).not.toHaveAttribute('aria-label');
     }
