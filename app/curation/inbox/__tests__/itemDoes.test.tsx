@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InboxDetail } from '@/lib/curation/inbox-view';
-import { CAN, freshPage, itemOf, press } from './itemHarness';
+import { LIBRARY_PATH_HINT, type InboxDetail } from '@/lib/curation/inbox-view';
+import { CAN, freshPage, itemOf, press, sent } from './itemHarness';
 
 vi.mock('../actions', async () => (await import('./itemHarness')).doneActions());
 const item = itemOf((await import('../ItemActions')).default);
@@ -60,5 +60,25 @@ describe('Archive says where the photograph is now', () => {
     it("claims nothing when what holds it can't be read", () => {
         render(missing(null));
         expect(screen.queryByText(/^Now in/)).toBeNull();
+    });
+});
+
+describe("Bind's library path", () => {
+    const missing = (arrivalPaths: string[]) => item({ type: 'missing', can: { ...CAN, approve: false, edit: false, bind: true }, arrivalPaths });
+    const path = () => screen.getByLabelText('Library path') as HTMLInputElement;
+
+    it('offers the new files nothing has placed, and sends the one picked', async () => {
+        render(missing(['2026/12 Kutch/DSC_1.jpg', '2026/12 Kutch/DSC_2.jpg']));
+        expect([...path().list!.options].map((option) => option.value)).toEqual(['2026/12 Kutch/DSC_1.jpg', '2026/12 Kutch/DSC_2.jpg']);
+        expect(path()).toHaveAccessibleDescription(/New files waiting in the inbox are offered here\.$/);
+        fireEvent.change(path(), { target: { value: '2026/12 Kutch/DSC_2.jpg' } });
+        await press('Bind');
+        expect(sent[0].form.get('path')).toBe('2026/12 Kutch/DSC_2.jpg');
+    });
+
+    it('still takes any other path, and offers nothing when nothing waits', () => {
+        render(missing([]));
+        expect(path().list).toBeNull();
+        expect(path()).toHaveAccessibleDescription(LIBRARY_PATH_HINT);
     });
 });

@@ -107,7 +107,7 @@ test("a missing source to bind: Enter on a file's radio sends nothing, the arrow
 
     // Enter in a text field still sends its form, as the browser does by itself.
     await sends.stop();
-    const path = bind.getByRole('textbox', { name: 'Library path' });
+    const path = bind.getByRole('combobox', { name: 'Library path' });
     await path.fill(linked);
     const sent = page.waitForResponse((response) => response.request().method() === 'POST', { timeout: 15_000 });
     await path.press('Enter');

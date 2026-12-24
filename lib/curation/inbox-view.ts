@@ -324,6 +324,11 @@ export interface InboxDetail extends InboxItem {
      */
     suggestedFiles: { id: string; path: string; libraryPath: string; by: 'basename' | 'capture-time' }[];
     /**
+     * For an open missing source, the library paths of the other new files nothing has placed yet, which Library path
+     * offers as it's typed in. The paths themselves, as the form sends them. Empty for every other item.
+     */
+    arrivalPaths: string[];
+    /**
      * #17: for a new photograph whose bytes are an archived photograph's, which an approval restores (approveEvent()),
      * that photograph's file name. The page offers Restore in Approve's place then, with no series, position or
      * description. Null for every other item.

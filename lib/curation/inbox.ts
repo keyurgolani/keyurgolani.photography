@@ -361,6 +361,18 @@ async function suggestedFilesOf(root: string, event: CurationEvent, can: InboxDe
     return (await bindSuggestions(root, event.photoId, registry)).map(({ item, by }) => ({ id: item.id, path: printable(item.derivedFacts.sourcePath), libraryPath: item.derivedFacts.sourcePath, by }));
 }
 
+/** The new files waiting in the inbox that nothing has placed, for Bind to offer by path, but the ones it lists already. */
+function arrivalPathsOf(events: readonly CurationEvent[], placed: ReadonlyMap<string, string>, registry: Registry | null, listed: readonly { id: string }[]): string[] {
+    const paths = events
+        .filter((event) => {
+            if (event.type !== 'new' || event.photoId === null || !(event.status === 'open' || event.status === 'deferred') || placed.has(event.id) || listed.some((file) => file.id === event.id)) return false;
+            const photo = registry !== null && Object.hasOwn(registry.photos, event.photoId) ? registry.photos[event.photoId] : undefined;
+            return photo !== undefined && photo.mergedInto === undefined && photo.sourceHealth === 'present' && photo.source.path === event.derivedFacts.sourcePath;
+        })
+        .map((event) => event.derivedFacts.sourcePath);
+    return [...new Set(paths)].sort();
+}
+
 /**
  * #17: the archived photograph an approval of this new photograph restores, as approveEvent() decides it: the
  * registry says its bytes are a copy of a photograph that is archived and not merged. Its file name, as the page names
@@ -439,7 +451,7 @@ async function retryWaitingOf(root: string, event: CurationEvent): Promise<strin
     return found?.state === 'pending' ? last.at : null;
 }
 
-async function detailOf(root: string, event: CurationEvent, item: InboxItem, registry: Registry | null, scrubbed: (text: string) => string, series: readonly SeriesOption[]): Promise<InboxDetail> {
+async function detailOf(root: string, event: CurationEvent, item: InboxItem, registry: Registry | null, scrubbed: (text: string) => string, series: readonly SeriesOption[], events: readonly CurationEvent[], placed: ReadonlyMap<string, string>): Promise<InboxDetail> {
     const derivatives = derivativeText(event, registry);
     let references: HolderRef[] | null = null;
     const cache: ReferenceCache = {};
@@ -469,6 +481,8 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         // #118: archiveMissing() and bindReplacement() refuse while a bind or an archive of the photograph waits.
         ...(bindWaiting?.kind === 'bind' || archiveWaiting ? { bind: false, archive: false } : {}),
     };
+    const linkedFiles = await linkedFilesOf(root, event, can, registry);
+    const suggestedFiles = await suggestedFilesOf(root, event, can, registry);
     const suggestedSeries = event.suggestions.series;
     const placement = event.suggestions.placement;
     return {
@@ -506,8 +520,9 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         can,
         primaryUnavailable: primaryUnavailable(event, can, replacement, bindWaiting, archiveWaiting, registry),
         confirmUnavailable,
-        linkedFiles: await linkedFilesOf(root, event, can, registry),
-        suggestedFiles: await suggestedFilesOf(root, event, can, registry),
+        linkedFiles,
+        suggestedFiles,
+        arrivalPaths: can.bind ? arrivalPathsOf(events, placed, registry, [...linkedFiles, ...suggestedFiles]) : [],
         restores: restoresOf(event, can, registry),
         retryWaiting,
         restoreWaiting: restoreWaitingOf(event, registry),
@@ -619,7 +634,7 @@ export async function loadInbox(selectedId: string | null, options: LoadInboxOpt
     const fallback = candidates.find((item) => !item.held) ?? (query.status !== null || query.type !== null ? candidates[0] : undefined) ?? null;
     const chosen = selectedId === null ? fallback : wanted === null ? null : (items.find((item) => item.id === wanted) ?? null);
     const event = chosen ? events.find((entry) => entry.id === chosen.id) ?? null : null;
-    const selected = event && chosen ? await detailOf(root, event, chosen, registry, scrubbed, series) : null;
+    const selected = event && chosen ? await detailOf(root, event, chosen, registry, scrubbed, series, events, placements.placed) : null;
 
     return {
         state: 'ready',

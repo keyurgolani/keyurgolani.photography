@@ -868,7 +868,7 @@ test('binds a missing photograph to the file found at its last path, and the ite
     const form = page.getByRole('form', { name: 'Bind' });
     const linked = form.getByRole('radio', { name: `${at}, the new file at its last path` });
     await expect(linked).toBeChecked();
-    const field = form.getByRole('textbox', { name: 'Library path' });
+    const field = form.getByRole('combobox', { name: 'Library path' });
     const bind = form.getByRole('button', { name: 'Bind', exact: true });
     await expectMinTargetSize(form.locator('label:has(input[type="radio"]), button'));
     await expectNoA11yViolations(page, { include: 'form[aria-label="Bind"]' });

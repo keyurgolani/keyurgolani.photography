@@ -92,6 +92,7 @@ function detail(overrides: Partial<InboxDetail> = {}): InboxDetail {
         resolvedBy: null,
         bindWaiting: null,
         suggestedFiles: [],
+        arrivalPaths: [],
         restores: null,
         release: false,
         ...overrides,

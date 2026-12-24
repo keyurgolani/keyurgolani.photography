@@ -268,6 +268,7 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
     // since another shoot's IMG_0001.JPG has the same name. Choosing one puts its path in Library path, which is what
     // the form sends, as `curation bind --path` takes it.
     const suggested = detail.suggestedFiles;
+    const arrivals = detail.arrivalPaths;
     const choices = linked.length + suggested.length;
     // A linked file goes by its item's ID, never its path, which the page shows escaped: the server reads the path again.
     const [choice, setChoice] = useState<string | null>(linked.length === 1 ? linked[0].id : linked.length === 0 ? 'typed' : null);
@@ -346,6 +347,7 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
                         required={choices === 0}
                         autoComplete="off"
                         spellCheck={false}
+                        list={arrivals.length > 0 ? 'bind-arrivals' : undefined}
                         onChange={(event) => {
                             setPath(event.target.value);
                             // Typing a path chooses it, so the file sent is the one in the field.
@@ -360,8 +362,17 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
                         {pathError}
                     </p>
                 ) : null}
+                {/* The new files nothing has placed, to pick by name instead of typing a long path. Any other path can still be typed. */}
+                {arrivals.length > 0 ? (
+                    <datalist id="bind-arrivals">
+                        {arrivals.map((file) => (
+                            <option key={file} value={file} />
+                        ))}
+                    </datalist>
+                ) : null}
                 <p className={styles.hint} id="bind-path-hint">
                     {LIBRARY_PATH_HINT}
+                    {arrivals.length > 0 ? ' New files waiting in the inbox are offered here.' : ''}
                 </p>
                 {kept === null ? null : <DraftNote kept={kept} />}
                 <p className={styles.hint}>The watcher applies a bind on its next pass, so this item stays open until then. Nothing a visitor sees changes.</p>

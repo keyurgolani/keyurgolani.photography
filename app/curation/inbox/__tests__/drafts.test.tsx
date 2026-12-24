@@ -27,7 +27,7 @@ const SERIES = [
 const detail = (overrides: Partial<InboxDetail> = {}) =>
     ({
         id: EVT, version: 3, type: 'new', status: 'open', group: 'judgment', title: 'Uncurated photograph', photoId: P(9), shortId: 'ph_9', sourcePath: 'trips/harbor-1.jpg',
-        suggestions: { series: null, placement: null }, edits: null, placed: null, lastApprovedSeries: null, decisions: [], linkedFiles: [], suggestedFiles: [], restores: null, release: false,
+        suggestions: { series: null, placement: null }, edits: null, placed: null, lastApprovedSeries: null, decisions: [], linkedFiles: [], suggestedFiles: [], arrivalPaths: [], restores: null, release: false,
         replacement: null, primaryUnavailable: null, confirmUnavailable: null,
         can: { approve: true, edit: true, defer: true, dismiss: true, retry: false, reopen: false, confirm: false, bind: false, archive: false },
         ...overrides,
