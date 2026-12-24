@@ -604,14 +604,14 @@ async function homeOf(root: string, seriesId: string): Promise<{ onHome: boolean
 }
 
 /** One series for its page. Not found for an ID that can't name a series or one with no record. Throws when the record can't be read. */
-export async function loadSeriesDetail(seriesId: string): Promise<{ state: 'ready'; detail: SeriesDetail; order: SeriesOrderView; activeRevisionId: string | null } | { state: 'not-found' } | { state: 'deleted'; title: string; live: boolean; version: number; activeRevisionId: string | null; canPutBack: boolean } | { state: 'not-ready'; message: string }> {
+export async function loadSeriesDetail(seriesId: string): Promise<{ state: 'ready'; detail: SeriesDetail; order: SeriesOrderView; activeRevisionId: string | null } | { state: 'not-found' } | { state: 'deleted'; title: string; live: boolean; wasPublic: boolean; version: number; activeRevisionId: string | null; canPutBack: boolean } | { state: 'not-ready'; message: string }> {
     if (!SERIES_ID_RE.test(seriesId)) return { state: 'not-found' };
     const status = dataRootStatus();
     if (status.state !== 'ready' || status.root === null) return { state: 'not-ready', message: `The data root is ${status.state}, so the series can't be shown. Nothing was written.` };
     const activeRevisionId = await liveRevision(status.root);
     const record = await readAuthoredRecord(status.root, 'series', seriesId);
     if (record === null) return { state: 'not-found' };
-    if (isDeletedSeries(record)) return { state: 'deleted', title: seriesName(record.title), live: await publishedIn(status.root, activeRevisionId, seriesId), version: record.version, activeRevisionId, canPutBack: (await deletedFrom(status.root, record)) !== null };
+    if (isDeletedSeries(record)) return { state: 'deleted', title: seriesName(record.title), live: await publishedIn(status.root, activeRevisionId, seriesId), wasPublic: await everPublished(status.root, seriesId), version: record.version, activeRevisionId, canPutBack: (await deletedFrom(status.root, record)) !== null };
     const order = await workOrder(status.root);
     const { shared, ...shown } = await seriesOrderView(status.root, record);
     return {

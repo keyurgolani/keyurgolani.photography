@@ -83,7 +83,7 @@ const SCREENS: { name: string; element: () => ReactElement; forms: string[] }[] 
     { name: 'the sequence', element: () => <SequenceEditor seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Add a photograph'] },
     { name: 'the cover', element: () => <CoverForm seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Cover', 'Opening photograph'] },
     { name: 'Delete', element: () => <DeleteSeries detail={{ ...DETAIL, photoCount: 0, goes: { live: true, wasPublic: true, onHome: false, onlyOnHome: false } }} activeRevisionId={LIVE} />, forms: ['Delete this series'] },
-    { name: 'Put it back', element: () => <DeletedSeries seriesId={SERIES} title="Harbor" live version={5} activeRevisionId={LIVE} canPutBack />, forms: ['Put this series back'] },
+    { name: 'Put it back', element: () => <DeletedSeries seriesId={SERIES} title="Harbor" live wasPublic version={5} activeRevisionId={LIVE} canPutBack />, forms: ['Put this series back'] },
     { name: 'the chapters', element: () => <ChapterEditor seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Move the start of Dawn (at 1)', 'Move the start of Dusk (at 3)', 'Add a chapter'] },
 ];
 

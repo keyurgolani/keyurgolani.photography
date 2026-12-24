@@ -576,6 +576,8 @@ test('deletes a series only once it holds no photographs, and Publish then takes
     const again = await record(COAST.id);
     await writeAuthoredRecord({ ...again, photoIds: [] } as never, { expectedVersion: again.version, root: data().root });
 
+    const work = (await siteRecord()).seriesOrder;
+    expect(work).toContain(COAST.id);
     // A second tab holds words nobody saved.
     const other = await context.newPage();
     await open(other, `/curation/series/${COAST.id}`);
@@ -593,6 +595,29 @@ test('deletes a series only once it holds no photographs, and Publish then takes
     await answer(other, 'stale').getByRole('link', { name: 'Refresh' }).click();
     await expect(other.getByRole('group', { name: 'The short statement typed here and not saved' })).toContainText('Typed in the other tab.');
     await other.close();
+
+    // Put back, it's in its place again, and the page that follows says so where the button was read.
+    const putBack = page.getByRole('button', { name: 'Put it back' });
+    await open(page, `/curation/series/${COAST.id}`);
+    await checkSurface(page, { controls: [putBack] });
+    await putBack.click();
+    await expect(page.getByText(`${COAST.title} is back in the draft, on Work. Nothing is public until you publish.`)).toBeFocused();
+    expect((await siteRecord()).seriesOrder).toEqual(work);
+    expect((await record(COAST.id)).visibility).toBe('published');
+    const deleteIt = async () => {
+        await open(page, `/curation/series/${COAST.id}`);
+        await open1.click();
+        await question.getByRole('button', { name: 'Yes, delete it' }).click();
+        await expect(gone).toBeFocused();
+    };
+    await deleteIt();
+    // And from its row on Publish.
+    await open(page, '/curation/publish');
+    await page.getByRole('button', { name: new RegExp(`^Put it back\\s*: ${COAST.title}$`) }).click();
+    await expect(page.locator('#reverted-notice')).toContainText(`${COAST.title} is back in the draft, on Work.`);
+    await expect(page.locator('#reverted-notice')).toBeFocused();
+    expect((await siteRecord()).seriesOrder).toEqual(work);
+    await deleteIt();
 
     await page.getByRole('link', { name: 'All series' }).click();
     const list = page.getByRole('list', { name: 'Series', exact: true });
@@ -612,6 +637,10 @@ test('deletes a series only once it holds no photographs, and Publish then takes
         expect((await request.get(`/work/${COAST.slug}`)).status()).toBe(404);
         expect(await (await request.get('/work')).text()).not.toContain(COAST.title);
     });
+    await open(page, `/curation/series/${COAST.id}`);
+    await expect(page.getByRole('main')).toContainText("It's gone from the draft and the site.");
+    await expect(putBack).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Open History' })).toBeVisible();
 });
 
 test("a series that isn't there keeps the curator's header and leads back to the list", async ({ page }) => {

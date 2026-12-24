@@ -90,7 +90,7 @@ describe('a deleted series that was public', { timeout: 60_000 }, () => {
         expect(content.series.map((entry) => entry.id)).not.toContain(LOW_TIDE);
         expect(isDeletedSeries(await seriesOf(LOW_TIDE))).toBe(true);
         // Published, it's History's to bring back.
-        expect(await loadSeriesDetail(LOW_TIDE)).toMatchObject({ state: 'deleted', live: false, canPutBack: false });
+        expect(await loadSeriesDetail(LOW_TIDE)).toMatchObject({ state: 'deleted', live: false, wasPublic: true, canPutBack: false });
         const late = new FormData();
         for (const [name, value] of Object.entries({ seriesId: LOW_TIDE, version: (await seriesOf(LOW_TIDE)).version, base: await live() })) late.set(name, String(value));
         expect(await runSeriesAction('undelete', late)).toMatchObject({ status: 'stale', message: expect.stringMatching(/^The delete was published/) });
@@ -101,7 +101,7 @@ describe('a deleted series that was public', { timeout: 60_000 }, () => {
         const home = (await readRevisionFile(fixture.root, await live()))!.content.site.featuredSeriesIds;
         // Writes since have let the versions from before the delete go: the live revision still says where it was.
         const site = await siteOf();
-        for (const _ of [1, 2]) await writeAuthoredRecord({ ...(await siteOf()) } as never, { expectedVersion: (await siteOf()).version, root: fixture.root });
+        for (const version of [site.version, site.version + 1]) await writeAuthoredRecord({ ...(await siteOf()) } as never, { expectedVersion: version, root: fixture.root });
         expect((await siteOf()).version).toBe(site.version + 2);
         const page = await loadPublishPage();
         if (page.state !== 'ready') throw new Error(page.state);

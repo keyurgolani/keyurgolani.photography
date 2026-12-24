@@ -24,7 +24,7 @@ const { holdsDrafts, rememberDraft } = await import('../../inbox/journey');
 const LIVE = `rev_${'b'.repeat(64)}`;
 const detail = (overrides: Partial<SeriesDetail> = {}): SeriesDetail => ({ id: 'ser_harbor', version: 4, title: 'Harbor', slug: 'harbor', statement: '', shortStatement: '', visibility: 'published', photoCount: 0, carriedOver: false, inWorkOrder: true, hasCover: false, goes: { live: true, wasPublic: true, onHome: true, onlyOnHome: true }, ...overrides });
 const show = (overrides?: Partial<SeriesDetail>) => render(<DeleteSeries detail={detail(overrides)} activeRevisionId={LIVE} />);
-const GONE = { seriesId: 'ser_harbor', title: 'Harbor', live: false, version: 5, activeRevisionId: LIVE, canPutBack: true };
+const GONE = { seriesId: 'ser_harbor', title: 'Harbor', live: false, wasPublic: false, version: 5, activeRevisionId: LIVE, canPutBack: true };
 const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole('button', { name })));
 
 beforeEach(() => {
@@ -92,7 +92,7 @@ describe("a deleted series' page", () => {
         page.unmount();
         render(<DeletedSeries {...GONE} />);
         expect(heading()).toHaveFocus();
-        expect(screen.getByRole('main')).toHaveTextContent("It's gone from the draft. Nothing is public until you publish.");
+        expect(screen.getByRole('main')).toHaveTextContent("It's gone from the draft, and was never on the site, so visitors see no change. No photograph was deleted.");
     });
 
     it('shows words typed in this tab and never saved, until each is let go', async () => {
@@ -118,6 +118,15 @@ describe("a deleted series' page", () => {
         // Only there: another tab, or the next visit, says nothing.
         const { container } = render(<BackNotice detail={detail()} />);
         expect(container).toBeEmptyDOMElement();
+    });
+
+    it('says it is gone from the site once that was published, with the way to History only where a revision had it', () => {
+        const { rerender } = render(<DeletedSeries {...GONE} wasPublic canPutBack={false} />);
+        expect(screen.getByRole('main')).toHaveTextContent("It's gone from the draft and the site. No photograph was deleted.To bring it back, restore a revision that had it, in History.");
+        expect(screen.getByRole('link', { name: 'Open History' })).toHaveAttribute('href', '/curation/publish#history');
+        rerender(<DeletedSeries {...GONE} canPutBack={false} />);
+        expect(screen.queryByRole('link', { name: 'Open History' })).toBeNull();
+        expect(screen.getByRole('main')).not.toHaveTextContent('until you publish');
     });
 
     it("offers no way back once there's none, and says why a press was refused", async () => {

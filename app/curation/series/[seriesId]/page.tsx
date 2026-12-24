@@ -73,7 +73,7 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
         return (
             <div className={styles.page}>
                 <CuratorHeader active="series" />
-                <DeletedSeries seriesId={seriesId} title={loaded.title} live={loaded.live} version={loaded.version} activeRevisionId={loaded.activeRevisionId} canPutBack={loaded.canPutBack} />
+                <DeletedSeries seriesId={seriesId} title={loaded.title} live={loaded.live} wasPublic={loaded.wasPublic} version={loaded.version} activeRevisionId={loaded.activeRevisionId} canPutBack={loaded.canPutBack} />
             </div>
         );
     }
