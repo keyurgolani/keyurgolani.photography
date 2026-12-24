@@ -756,6 +756,13 @@
   gap: 0.75rem;
 }
 
+/* All six facts on one row, where there's room for them: a reading line's width suits sentences, not a table. */
+@media (min-width: 75rem) {
+  .reading > .technical {
+    max-width: 72rem;
+  }
+}
+
 .panel {
   width: 100%;
   padding-top: 0.75rem;
