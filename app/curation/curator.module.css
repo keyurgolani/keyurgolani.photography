@@ -408,7 +408,8 @@
 .detail {
   display: grid;
   min-width: 0;
-  grid-template-columns: minmax(0, 41%) minmax(0, 59%);
+  /* The form takes what its fields need and the photograph the rest. 59% at most, for a narrow window or large text. */
+  grid-template-columns: minmax(0, 1fr) min(59%, clamp(27rem, 45%, 34rem));
   /* The arrival strip, then the photograph and the form, which take the rest, so the photograph's ground reaches the list's end. */
   grid-template-rows: auto 1fr;
 }
@@ -423,8 +424,7 @@
    the form beside it. Only on the wide layout, where it has its own column
    and covers nothing. The photograph takes the column's width inside one
    small mat, the phone's inset, keeping its own proportions, and sits in the
-   middle of the frame. At 41/59 a landscape photograph can't be wider than
-   the column. */
+   middle of the frame. */
 .photoFrame {
   position: sticky;
   top: 0;
