@@ -247,8 +247,8 @@ for (const theme of THEMES) {
         const frame = await cover.evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
         expect(ring.outline.offset + ring.outline.width, "Work's ring is inset").toBe(0);
         // The surround's room, or what the ring paints (3 px wide and 3 px offset) where that's more, so it clears the
-        // copy (B3's review, 1): Dark's 6 px, Light's 7 and Bright's 6.
-        const reach = Math.max(ROOM[theme].sm, 6);
+        // copy (B3's review, 1): Dark's 6 px, Light's 7 and Bright's 6. And half a rem of air more (--work-reach).
+        const reach = Math.max(ROOM[theme].sm, 6) + 8;
         expect(ring.box.left, 'the target takes in the surround on the left').toBeCloseTo(frame.left - reach, 1);
         expect(ring.box.right, 'and on the right').toBeCloseTo(frame.right + reach, 1);
         expect(ring.box.top, 'and above').toBeCloseTo(frame.top - reach, 1);
