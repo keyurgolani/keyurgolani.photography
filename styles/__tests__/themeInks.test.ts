@@ -8,6 +8,15 @@ const read = (file: string) => fs.readFileSync(file, 'utf8');
 // Each theme has two softer inks, --gah-ink-soft for words and --gah-caption-ink for the words by a photograph, and one
 // hairline, --gah-rule, all in styles/themes.css. A surface that mixes its own ends up a shade nobody can see the use of.
 describe('the inks and hairlines', () => {
+    it("keep a small label as quiet as the facts it names, in every theme", () => {
+        expect(read('styles/tokens.css')).toContain('--gah-label: var(--gah-ink-muted);');
+        const themes = read('styles/themes.css');
+        const muted = [...themes.matchAll(/--gah-ink-muted: ([#r][^;]+);(?:\n\s*--gah-label: ([^;]+);)?/g)].map((match) => [match[1], match[2] ?? match[1]]);
+        expect(muted).toHaveLength(3);
+        for (const [ink, label] of muted) expect(label).toBe(ink);
+        expect(themes.match(/--gah-label: #/g), 'Light and Bright alone name theirs').toHaveLength(2);
+    });
+
     it("are the site's on Home, whose sentence takes the caption ink", () => {
         const chrome = read('components/home/HomeChrome.module.css');
         const own = [...chrome.matchAll(/([^\n}]*)\{[^}]*--gah-scrim-ink-soft:/g)].map((match) => match[1].trim());

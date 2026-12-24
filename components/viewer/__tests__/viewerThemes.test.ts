@@ -10,11 +10,15 @@ import { describe, expect, it } from 'vitest';
 const CSS = fs.readFileSync(fileURLToPath(new URL('../StoryViewer.module.css', import.meta.url)), 'utf8');
 const SURFACE = fs.readFileSync(fileURLToPath(new URL('../../../styles/surfaces/chromatic-chapters.css', import.meta.url)), 'utf8');
 const THEMES_CSS = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../../../styles/themes.css', import.meta.url)), 'utf8'));
+const TOKENS_CSS = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../../../styles/tokens.css', import.meta.url)), 'utf8'));
 const root = postcss.parse(CSS);
 
-/** The theme's own tokens in styles/themes.css, which the Viewer's blocks alias. */
+/** The theme's tokens, which the Viewer's blocks alias: styles/tokens.css's, and its own over them in styles/themes.css. */
 function siteTokens(theme: string) {
   const found: Record<string, string> = {};
+  TOKENS_CSS.walkRules(':root', (rule: Rule) => {
+    if (rule.parent?.type === 'root') rule.walkDecls((decl: Declaration) => void (found[decl.prop] = decl.value));
+  });
   THEMES_CSS.walkRules((rule: Rule) => {
     if (rule.parent?.type === 'root' && rule.selector === `html[data-theme='${theme}']`) rule.walkDecls((decl: Declaration) => void (found[decl.prop] = decl.value));
   });
@@ -110,7 +114,7 @@ describe('the Viewer in Black (OLED)', () => {
     expect(viewer['--gah-viewer-fit']).toBe('contain');
     // Its own ground, ink, label and strong rule are the site's Black, aliased.
     for (const [name, gah] of [['--cc-ground', '--gah-ground'], ['--cc-ink', '--gah-ink'], ['--cc-label', '--gah-label'], ['--cc-rule-strong', '--gah-rule-strong']]) {
-      expect(viewer[name], name).toBe(site[gah]);
+      expect(viewer[name], name).toBe(resolve(site[gah], site));
     }
   });
 

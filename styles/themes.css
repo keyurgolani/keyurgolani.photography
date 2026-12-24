@@ -37,7 +37,6 @@ html[data-theme='black'] {
   --gah-ink: #f5f5f5;
   --gah-ink-soft: rgba(255, 255, 255, 0.76);
   --gah-ink-muted: rgba(255, 255, 255, 0.62);
-  --gah-label: #bdbdbd;
   /* No lines: the nav's hairline, the series' dividers and the error page's rule go dark. The strong rule stays for
      what needs an edge to work: a field, a control, a missing photograph's box, a link's underline. */
   --gah-rule: transparent;
