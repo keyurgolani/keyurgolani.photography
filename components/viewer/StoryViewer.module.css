@@ -797,7 +797,7 @@
   justify-self: center;
   display: grid;
   justify-items: start;
-  gap: 0.75rem;
+  gap: 1.25rem;
   max-width: min(100% - 2 * var(--site-gutter), 40rem);
   padding: var(--viewer-reading-pad) 0;
 }
@@ -812,7 +812,26 @@
 .unavailableText {
   margin: 0;
   color: var(--cc-ink-soft);
+  font-size: var(--gah-type-statement);
   line-height: 1.5;
+}
+
+/* The one way on, filled as the missing page's is (StatusPage.module.css). */
+.unavailable > .control {
+  margin-top: 0.75rem;
+  padding-inline: 1.125rem;
+  border-color: var(--gah-action-rule, var(--gah-action));
+  background: var(--gah-action);
+  color: var(--gah-action-ink);
+  font-weight: 500;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .unavailable > .control:hover {
+    border-color: var(--gah-action-hover);
+    background: var(--gah-action-hover);
+    color: var(--gah-action-hover-ink, var(--gah-action-ink));
+  }
 }
 
 /* The reading area: authored copy first, in the serif, then the derived facts behind their toggle. It never covers the photograph. */
