@@ -234,12 +234,13 @@ export default tseslint.config(
   },
   {
     // The rest of the watcher process. #17's curation actions, policy, and
-    // resolutions, #150's Series forms and ordering, and #14's auth, run only
+    // resolutions, #150's Series forms, ordering and photographs' words, and #14's auth, run only
     // in the CLI or curator process.
     files: ['scripts/imageWatcher.ts', 'utils/**', 'lib/ingest/**', 'lib/curation/**'],
     ignores: [
       '**/__tests__/**',
       'lib/curation/actions.ts',
+      'lib/curation/photo-words.ts',
       'lib/curation/policy.ts',
       'lib/curation/resolutions.ts',
       'lib/curation/series-form.ts',

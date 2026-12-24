@@ -6,9 +6,9 @@ import type { RefObject } from 'react';
 import styles from '../curator.module.css';
 import series from './series.module.css';
 import { offWhile, type Offer, type Undo } from './useOrder';
-import type { OrderActionState, SeriesActionState } from '@/lib/curation/series-view';
+import type { OrderActionState, SeriesActionState, WordsActionState } from '@/lib/curation/series-view';
 
-const TONE: Record<Exclude<SeriesActionState | OrderActionState, { status: 'idle' }>['status'], 'done' | 'change' | 'alert' | undefined> = {
+const TONE: Record<Exclude<SeriesActionState | OrderActionState | WordsActionState, { status: 'idle' }>['status'], 'done' | 'change' | 'alert' | undefined> = {
     done: 'done',
     // Nothing went wrong, so no tone: the plain box.
     unchanged: undefined,
@@ -20,7 +20,7 @@ const TONE: Record<Exclude<SeriesActionState | OrderActionState, { status: 'idle
 };
 
 interface SeriesAnswerProps {
-    state: SeriesActionState | OrderActionState;
+    state: SeriesActionState | OrderActionState | WordsActionState;
     regionRef: RefObject<HTMLDivElement | null>;
     refreshHref: string;
     onRefresh?: () => void;

@@ -6,17 +6,20 @@ import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderSeries } from './actions';
 import PhotoStrip from './PhotoStrip';
+import PhotoWordsForm from './PhotoWordsForm';
 import PlaceForm from './PlaceForm';
 import Thumbnail from './Thumbnail';
 import { errorFor, offWhile, useOrder, type Press, type Sending, type Undo } from './useOrder';
 import { movedTo, useMoves } from './useMoves';
+import { usePhotoWords } from './usePhotoWords';
 import { useLatest } from './useTurn';
+import { basisOf, holdsWords } from './wordsDraft';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
-import { IDLE_ORDER, NOTHING_PUBLIC, placeLabel, type SeriesOrderView } from '@/lib/curation/series-view';
+import { IDLE_ORDER, IDLE_WORDS, NOTHING_PUBLIC, placeLabel, type SeriesOrderView } from '@/lib/curation/series-view';
 
 /** The control a row's last press was, so focus can go back to it on the photograph's new row. */
-type Pressed = { photoId: string; control: 'up' | 'down' | 'out' | 'place' };
+type Pressed = { photoId: string; control: 'up' | 'down' | 'out' | 'place' | 'name' };
 
 /** An order, to tell whether it's still the one a change left. */
 const orderOf = (photos: readonly { id: string }[]) => photos.map((photo) => photo.id).join(' ');
@@ -24,7 +27,8 @@ const orderOf = (photos: readonly { id: string }[]) => photos.map((photo) => pho
 /**
  * A series' sequence (#150's 2b): its photographs in order, each with Move
  * up, Move down and Remove, and a number that opens Move to position in the
- * row, for a long series, then Add a photograph.
+ * row, for a long series, and a name that opens its words there, then Add a
+ * photograph.
  * Every control is a button or a form field, so the keyboard does all of
  * it; nothing is drag-only. A move keeps focus on the button pressed, on the
  * photograph's new row, so pressing it again moves it on, also before the
@@ -36,7 +40,11 @@ const orderOf = (photos: readonly { id: string }[]) => photos.map((photo) => pho
  * back the same way, from its answer. Each change goes to the draft only.
  */
 export default function SequenceEditor({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, send, sendMore, submit, answerRef, away, undos, offer, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
+    const base = activeRevisionId ?? 'none';
+    const words = usePhotoWords(order.photos, base);
+    const { state, answered, pending: out, send, sendMore, submit, answerRef, away, undos, offer, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base });
+    // One change at a time here, so the one place for answers never has two to give.
+    const pending = out || words.saving;
     // Add submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const listRef = useRef<HTMLOListElement>(null);
@@ -62,6 +70,11 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const addSent = useRef('');
     /** The photograph whose number is pressed, with Move to position open in its row. */
     const [placing, setPlacing] = useState<string | null>(null);
+    /** The photograph whose name is pressed, with its words open in its row. */
+    const [editing, setEditing] = useState<string | null>(null);
+    /** Those with words typed and not saved, once the page is hydrated: only the tab knows them. */
+    const [unsaved, setUnsaved] = useState<readonly string[]>([]);
+    const readUnsaved = () => setUnsaved(latest.current.photos.filter((photo) => holdsWords(photo.id)).map((photo) => photo.id));
     const undoneBy = useLatest(undos);
     /** A move, and what puts it back: the photograph's place, and the chapter it started, which stays behind with the next one. */
     const moveTo = (photoId: string, to: number): Press => {
@@ -102,6 +115,11 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const moveToPlace = (photoId: string, to: number) => {
         if (shown.findIndex((photo) => photo.id === photoId) === to || move(photoId, to)) closePlace(photoId);
     };
+    const closeWords = (photoId: string) => {
+        pressed.current = { photoId, control: 'name' };
+        focusPressed();
+        setEditing(null);
+    };
     /** Any other change of the sequence: the last move is over, and so is its hold on focus. */
     const other = () => {
         settle();
@@ -140,10 +158,11 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const taken = offer('remove', (undo) => !photos.some((photo) => photo.id === undo.id), true)[0]?.undo ?? null;
     /** The last move, while the photograph isn't back where it was, or its chapter isn't. */
     const movedLast = offer('move', ({ id, index, chapter }) => photos.some((photo, at) => photo.id === id && (at !== index || order.chapters.some((entry) => entry.id === chapter && entry.startPhotoId !== id))));
-    const putMoveBack = (undo: Undo) => {
+    const putBackLast = (undo: Undo) => {
         if (pending) return;
         other();
-        putBack(undo);
+        if (undo.kind === 'words') words.putBack();
+        else putBack(undo);
     };
     /** Remove's answer, while it's the last one, is said there. */
     const justTaken = taken !== null && taken === undos.remove && state.status === 'done' && state.action === 'remove';
@@ -170,6 +189,21 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [answered]);
+    // What was typed is looked for as the page opens, and again after each answer or refresh.
+    useEffect(readUnsaved, [words.answered, order]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => {
+        const { answered: said } = words;
+        if (said.status === 'idle' || said.photoId === null) return;
+        const at = document.activeElement;
+        const here = !at || at === document.body || at.closest('[data-row-form]') || answerRef.current?.contains(at);
+        if (said.status !== 'done') {
+            // Its form puts focus on a field it's about.
+            if (!said.field || editing !== said.photoId) answerRef.current?.focus();
+        } else if (here) closeWords(said.photoId);
+        else if (said.action === 'save') setEditing((open) => (open === said.photoId ? null : open));
+        // The refs are stable; only a new answer moves focus.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [words.answered]);
     // The row moves at once, so its button is kept in view, and given focus back if moving it in the page took that.
     const movingTo = moving === null ? -1 : shown.findIndex((row) => row.id === moving);
     useEffect(() => {
@@ -184,28 +218,51 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     // Add's position is refused by its field, and a move's in the answer, since its form has closed.
     const moved = state.status !== 'idle' && state.action === 'move';
     const addPositionError = moved ? null : errorFor(state, 'position');
-    const said = moved && state.field !== undefined ? { ...state, field: undefined } : state;
+    const orderSaid = moved && state.field !== undefined ? { ...state, field: undefined } : state;
+    // The words' answer, by its field only while that is open.
+    const wordsSaid = words.state.status !== 'idle' && words.state.field && editing !== words.state.photoId ? { ...words.state, field: undefined } : words.state;
+    const said = wordsSaid.status === 'idle' ? orderSaid : wordsSaid;
     const inSeries = order.addable.filter((photo) => photo.heldBy === null);
     const elsewhere = order.addable.filter((photo) => photo.heldBy !== null);
 
     const rows: ReactNode[] = shown.map((photo, index) => {
         const chapter = chapterAt.get(photo.id);
         const place = placeLabel(index, photo.name);
-        const notes = [order.cover?.photoId === photo.id ? 'Cover' : null, order.openingPhotoId === photo.id ? 'Opening photograph' : null, chapter !== undefined ? `Starts the chapter ${chapter}` : null].filter((note) => note !== null);
+        const notes = [order.cover?.photoId === photo.id ? 'Cover' : null, order.openingPhotoId === photo.id ? 'Opening photograph' : null, chapter !== undefined ? `Starts the chapter ${chapter}` : null, unsaved.includes(photo.id) ? 'Words not saved yet' : null].filter((note) => note !== null);
         return (
             <li key={photo.id} className={series.member} data-photo={photo.id}>
                 <Thumbnail url={photo.thumbnailUrl} />
                 <div className={series.memberText}>
                     <div className={series.memberLine}>
                         {count > 1 ? (
-                            <button type="button" className={`${styles.button} ${series.place}`} data-control="place" aria-label={`${place}: move to a position`} aria-expanded={placing === photo.id} onClick={() => setPlacing(placing === photo.id ? null : photo.id)}>
+                            <button type="button" className={`${styles.button} ${series.place}`} data-control="place" aria-label={`${place}: move to a position`} aria-expanded={placing === photo.id} onClick={() => {
+                                    setPlacing(placing === photo.id ? null : photo.id);
+                                    setEditing(null);
+                                }}
+                            >
                                 {index + 1}.
                                 <ArrowDownUp size={14} aria-hidden="true" />
                             </button>
                         ) : (
                             <span>1.</span>
                         )}{' '}
-                        <span className={series.memberName}>{photo.name}</span>
+                        {photo.words ? (
+                            <button
+                                type="button"
+                                className={`${series.memberName} ${series.nameButton}`}
+                                data-control="name"
+                                aria-label={`${photo.name}, ${index + 1}: change its words`}
+                                aria-expanded={editing === photo.id}
+                                onClick={() => {
+                                    setEditing(editing === photo.id ? null : photo.id);
+                                    setPlacing(null);
+                                }}
+                            >
+                                {photo.name}
+                            </button>
+                        ) : (
+                            <span className={series.memberName}>{photo.name}</span>
+                        )}
                     </div>
                     {notes.length > 0 ? (
                         <span className={series.memberNotes}>
@@ -234,6 +291,23 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                     </button>
                 </div>
                 {placing === photo.id ? <PlaceForm name={place} index={index} count={count} onMove={(to) => moveToPlace(photo.id, to)} onClose={() => closePlace(photo.id)} off={offWhile(pending && moving !== photo.id)} /> : null}
+                {editing === photo.id && photo.words ? (
+                    <PhotoWordsForm
+                        key={basisOf(photo.words)}
+                        photoId={photo.id}
+                        name={place}
+                        words={photo.words}
+                        state={wordsSaid.status !== 'idle' && wordsSaid.photoId === photo.id ? wordsSaid : IDLE_WORDS}
+                        saving={words.saving}
+                        pending={out}
+                        onSave={(typed) => {
+                            other();
+                            words.save({ id: photo.id, words: photo.words! }, typed);
+                        }}
+                        onClose={() => closeWords(photo.id)}
+                        onTyped={readUnsaved}
+                    />
+                ) : null}
             </li>
         );
     });
@@ -266,7 +340,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     return (
         <section className={series.section} aria-labelledby="sequence-heading">
             <h2 id="sequence-heading">Sequence</h2>
-            <p className={styles.hint}>The order visitors see the photographs in. {count > 1 ? 'Press a photograph’s number to send it straight to another place. ' : ''}Each change goes to the draft only. {NOTHING_PUBLIC}</p>
+            <p className={styles.hint}>The order visitors see the photographs in. {count > 1 ? 'Press a photograph’s number to send it straight to another place. ' : ''}{count > 0 ? 'Press its name to change its title, description or caption. ' : ''}Each change goes to the draft only. {NOTHING_PUBLIC}</p>
             {rows.length === 0 ? (
                 <p className={series.empty}>No photographs yet. Add one below.</p>
             ) : (
@@ -274,7 +348,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                     {rows}
                 </ol>
             )}
-            <SeriesAnswer state={justTaken ? IDLE_ORDER : said} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} pinned offers={movedLast} onPutBack={putMoveBack} pending={pending} />
+            <SeriesAnswer state={justTaken ? IDLE_ORDER : said} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} pinned offers={[...movedLast, ...words.offers]} onPutBack={putBackLast} pending={pending} />
 
             <form className={series.subform} method="post" onSubmit={submitOther('insert', addPress)} aria-labelledby="add-photo-heading" {...submitGate(ready)}>
                 <h3 id="add-photo-heading">Add a photograph</h3>

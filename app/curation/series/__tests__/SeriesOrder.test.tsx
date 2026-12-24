@@ -26,7 +26,7 @@ vi.mock('../actions', () => {
         if (sent.hold) await sent.hold;
         return sent.answer ?? { status: 'done', action: (fields.op ?? 'move') as never, message: 'Done.', serial: sent.forms.length };
     };
-    return { createSeries: make('create'), saveSeries: make('edit'), orderSeries: make('series'), orderWork: make('work') };
+    return { createSeries: make('create'), saveSeries: make('edit'), orderSeries: make('series'), savePhotoWords: make('words'), orderWork: make('work') };
 });
 
 const { default: SequenceEditor } = await import('../SequenceEditor');

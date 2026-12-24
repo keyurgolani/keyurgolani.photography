@@ -29,7 +29,7 @@ vi.mock('../actions', () => {
         await new Promise<void>((resolve) => server.waiting.push(resolve));
         return server.handle(fields);
     };
-    return { createSeries: action, saveSeries: action, orderSeries: action, orderWork: action };
+    return { createSeries: action, saveSeries: action, orderSeries: action, savePhotoWords: action, orderWork: action };
 });
 vi.mock('@/lib/curation/inbox-watch', () => ({ fetchInboxSummary: async () => ({ kind: 'failed' }) }));
 

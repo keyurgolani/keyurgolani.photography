@@ -4,7 +4,7 @@ import path from 'node:path';
 import { request as httpRequest, type APIRequestContext, type Page } from '@playwright/test';
 import { publish } from '../lib/catalog/publish';
 import { createTestCatalog } from '../lib/catalog/testing';
-import type { AuthoredSeries, AuthoredSite } from '../lib/catalog/types';
+import type { AuthoredPhoto, AuthoredSeries, AuthoredSite } from '../lib/catalog/types';
 import { readActivePointer, readAuthoredRecord } from '../lib/catalog/working-layer';
 import { writeAuthoredRecord } from '../lib/catalog/working-layer-writer';
 import { startCatalogServer, READY_TIMEOUT, type CatalogServer } from './support/catalogServer';
@@ -416,6 +416,41 @@ test('sends a photograph to a position from its number by keyboard, and puts it 
     await page.getByRole('button', { name: 'Put it back: fixture-0003.jpg was at position 4 before' }).click();
     await expect(answerIn(page, 'Sequence', 'done')).toHaveText(/^Put fixture-0003\.jpg back at position 4 of 4\./);
     expect((await record(HARBOR.id)).photoIds).toEqual(start.photoIds);
+});
+
+test('changes a placed photograph\'s words in its row, keeps them through a reload, and puts them back', async ({ page }) => {
+    const [first] = data().photos;
+    const photo = async () => (await readAuthoredRecord(data().root, 'photo', first)) as AuthoredPhoto;
+    const start = await photo();
+    await open(page, `/curation/series/${HARBOR.id}`);
+    const row = page.locator(`[data-photo="${first}"]`);
+    const name = row.locator('[data-control="name"]');
+    await name.focus();
+    await page.keyboard.press('Enter');
+    await expect(name).toHaveAttribute('aria-expanded', 'true');
+    const title = row.getByRole('textbox', { name: /^Title: / });
+    await title.fill('A fixture title');
+    // The page is left before it's saved, and what was typed is there again.
+    await page.reload();
+    await waitForHydration(page);
+    await expect(row).toContainText('Words not saved yet');
+    await name.click();
+    await expect(title).toHaveValue('A fixture title');
+    await row.getByRole('textbox', { name: /^Caption: / }).fill('A fixture caption. Not real copy.');
+    await page.keyboard.press('Tab');
+    await checkSurface(page, { controls: [row.getByRole('button'), row.getByRole('textbox')] });
+    await row.getByRole('button', { name: /^Save words/ }).click();
+    await expect(answerIn(page, 'Sequence', 'done')).toHaveText(/^Saved the words to the draft\. Nothing is public until you publish\./);
+    await expect(name).toBeFocused();
+    await expect(name).toHaveText('A fixture title');
+    await expect(row).not.toContainText('Words not saved yet');
+    expect(await photo()).toMatchObject({ version: start.version + 1, title: 'A fixture title', caption: 'A fixture caption. Not real copy.', alt: start.alt });
+    await page.getByRole('button', { name: 'Put it back: A fixture title had other words before' }).click();
+    await expect(answerIn(page, 'Sequence', 'done')).toHaveText(/^Put the words back as they were\./);
+    const { version, ...after } = await photo();
+    const { version: was, ...before } = start;
+    expect(version).toBe(was + 2);
+    expect(after).toEqual(before);
 });
 
 test('reorders Work from the Series screen by keyboard, and the draft Preview shows the new order', async ({ page }) => {

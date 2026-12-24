@@ -13,6 +13,7 @@ import { LockLostError, LockTimeoutError, withLock, type LockContext } from '../
 import { scrub } from './commands';
 import { couldntFinish } from './failure';
 import { photoName, photoThumbnail } from './inbox';
+import { photoWords } from './photo-words';
 import { WEB_ACTOR } from './inbox-form';
 import {
     BUSY_ANSWER,
@@ -691,7 +692,7 @@ export async function seriesOrderView(root: string, record: AuthoredSeries): Pro
     const holders = new Map<string, AuthoredSeries[]>();
     for (const entry of layer.series) for (const photoId of entry.photoIds) holders.set(photoId, [...(holders.get(photoId) ?? []), entry]);
     const shown = (photoId: string): SequencePhoto => ({ id: photoId, name: photoName(photos.get(photoId), registry, photoId), thumbnailUrl: photoThumbnail(registry, photoId, photos.get(photoId)?.assetRevision) });
-    const members = record.photoIds.map(shown);
+    const members = record.photoIds.map((photoId) => ({ ...shown(photoId), words: photoWords(photos.get(photoId)) }));
     const published = record.visibility === 'published';
     const addable: AddablePhoto[] = layer.photos
         .filter((photo) => !record.photoIds.includes(photo.id))

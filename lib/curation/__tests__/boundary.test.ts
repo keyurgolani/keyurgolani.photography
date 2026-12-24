@@ -104,6 +104,8 @@ describe('the public routes', () => {
             'app/curation/series/NewSeriesForm.tsx',
             // Round four: the photographs under each list that names them.
             'app/curation/series/PhotoStrip.tsx',
+            // Round four: a placed photograph's words, in its own row.
+            'app/curation/series/PhotoWordsForm.tsx',
             // Round four: Move to position, in a photograph's own row.
             'app/curation/series/PlaceForm.tsx',
             'app/curation/series/SequenceEditor.tsx',
@@ -118,7 +120,9 @@ describe('the public routes', () => {
             'app/curation/series/page.tsx',
             'app/curation/series/useMoves.ts',
             'app/curation/series/useOrder.ts',
+            'app/curation/series/usePhotoWords.ts',
             'app/curation/series/useTurn.ts',
+            'app/curation/series/wordsDraft.ts',
         ]);
     });
 });

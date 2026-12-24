@@ -24,7 +24,7 @@ vi.mock('../actions', () => {
         sent.forms.push(`${action}:${String(form.get('op') ?? '')}`);
         return previous;
     };
-    return { createSeries: make('create'), saveSeries: make('edit'), orderSeries: make('series'), orderWork: make('work') };
+    return { createSeries: make('create'), saveSeries: make('edit'), orderSeries: make('series'), savePhotoWords: make('words'), orderWork: make('work') };
 });
 
 const { default: NewSeriesForm } = await import('../NewSeriesForm');
