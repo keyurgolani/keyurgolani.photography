@@ -1,4 +1,5 @@
 import { coverTravelName } from '@/components/coverTravel';
+import LinkPending from '@/components/site/LinkPending';
 import { photoCountLabel } from '@/lib/catalog/labels';
 import type { WorkCatalog } from '@/lib/catalog/projections/work';
 import { coverSpans } from './coverSizes';
@@ -68,6 +69,7 @@ export default function SeriesCatalog({ work }: SeriesCatalogProps) {
                                         <h2 className={styles.seriesTitle}>
                                             <WorkEntryLink href={series.href} className={styles.link} aria-describedby={describedBy}>
                                                 {series.title}
+                                                <LinkPending />
                                             </WorkEntryLink>
                                         </h2>
                                         {series.shortStatement !== null && (

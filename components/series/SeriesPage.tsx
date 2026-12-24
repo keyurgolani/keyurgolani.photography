@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { coverTravelName } from '@/components/coverTravel';
+import LinkPending from '@/components/site/LinkPending';
 import type { PublishedSeriesPage, SeriesFacts } from '@/lib/catalog/projections/series';
 import { workEntryId } from '@/components/work/titleId';
 import NextSeries from './NextSeries';
@@ -107,6 +108,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                     <p className={styles.back} data-no-print="">
                         <Link href={workHref} className={styles.allWork} aria-label={ALL_WORK_TOP_NAME}>
                             {ALL_WORK}
+                            <LinkPending />
                         </Link>
                     </p>
                     <h1 id="series-title" className={styles.title}>

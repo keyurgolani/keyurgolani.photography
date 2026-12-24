@@ -229,7 +229,7 @@
 
 /* Hover parity: keyboard focus marks the title the same way a pointer does. On the h2, as today, so the line runs
    under the link's text whichever box holds it. */
-.entry:has(.link:focus-visible) .seriesTitle {
+.entry:has(.link:focus-visible, [data-pending]) .seriesTitle {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.15em;
@@ -321,8 +321,20 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .entry:active .frame {
+  .entry:is(:active, :has([data-pending])) .frame {
     transform: scale(0.98);
+  }
+}
+
+/* Its page is on the way: the entry stays pressed and underlined, and a wait the eye would notice dims the cover too. The
+   picture, since its frame's opacity follows the scroll (scroll-grow.css). */
+.entry:has([data-pending]) .frame > picture {
+  animation: waiting var(--motion-base) 400ms forwards;
+}
+
+@keyframes waiting {
+  to {
+    opacity: 0.5;
   }
 }
 
@@ -453,8 +465,13 @@
   transition: text-underline-offset var(--motion-base) var(--ease-standard);
 }
 
-.footLink:focus-visible {
+.footLink:is(:focus-visible, :has([data-pending])) {
   text-underline-offset: 0.4em;
+}
+
+/* Pressed, and its page on the way: the menu's 2 px line. */
+.footLink:has([data-pending]) {
+  text-decoration-thickness: 2px;
 }
 
 @media (hover: hover) and (pointer: fine) {

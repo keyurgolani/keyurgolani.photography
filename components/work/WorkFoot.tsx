@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import LinkPending from '@/components/site/LinkPending';
 import { navItems } from '@/components/site/nav';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import BackToTop from './BackToTop';
@@ -25,6 +26,7 @@ export default function WorkFoot() {
             <li key={item.section}>
               <Link href={item.href} className={styles.footLink}>
                 {item.label}
+                <LinkPending />
               </Link>
             </li>
           ))}

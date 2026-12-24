@@ -19,6 +19,9 @@ const SET_PIECES: Record<string, number> = {
     'app/globals.css': 3,
     // Zoom waits a second for a slow page before it dims.
     'components/viewer/StoryViewer.module.css': 1,
+    // A pressed photograph dims once its page is 400 ms late, under reduced motion too.
+    'components/work/SeriesCatalog.module.css': 1,
+    'components/series/SeriesPage.module.css': 1,
     // The opening: the portrait and its ring.
     'components/HeroReveal.module.css': 1,
     'components/ProfilePicture.module.css': 2,
