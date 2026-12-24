@@ -82,7 +82,8 @@ const BAR: Record<Theme, string> = {light: '#ebe5d9', bright: '#ffffff', dark: '
 /**
  * The browser's bar (P3-10). The layout sends System's pair, a light and a dark `theme-color` meta, each with its
  * media query. An explicit choice paints both with its own ground, so Bright and Black get theirs whatever the device;
- * System puts the pair back. The inline script can't do it: it runs before Next writes the metas.
+ * System puts the pair back. The inline script can't do it: it runs before Next writes the metas. Next writes the pair afresh
+ * on every navigation, so the provider runs this again whenever the head gains or loses an element.
  */
 const syncThemeColor = () => {
     const explicit = readChoice() !== 'system';
@@ -137,7 +138,10 @@ export const ThemeProvider = ({children}: { children: ReactNode }) => {
         syncThemeColor();
         const unguard = guardThemeSwaps();
         const unsubscribe = subscribe(syncThemeColor);
+        const head = new MutationObserver(syncThemeColor);
+        head.observe(document.head, {childList: true});
         return () => {
+            head.disconnect();
             unsubscribe();
             unguard();
         };
