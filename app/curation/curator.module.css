@@ -649,6 +649,11 @@ textarea.control {
   resize: vertical;
 }
 
+/* The phone's small copy of the photograph, by its description. */
+.nearby {
+  display: none;
+}
+
 /* Three lines at least, growing with what's typed (ItemActions sizes it where field-sizing doesn't). */
 textarea.description {
   min-height: calc(3lh + 1rem + 2px);
@@ -1410,6 +1415,14 @@ main.state {
     min-height: 0;
   }
 
+  .nearby {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: 6rem;
+    margin-top: 1rem;
+  }
+
   .photoFrame {
     position: relative;
     min-height: 0;
@@ -1514,6 +1527,10 @@ main.state {
     height: 100svh;
     padding: 5.75rem 1.125rem 0.75rem max(1.125rem, env(safe-area-inset-left));
     align-content: center;
+  }
+
+  .nearby {
+    display: none;
   }
 
   .photoFrame > .badge {

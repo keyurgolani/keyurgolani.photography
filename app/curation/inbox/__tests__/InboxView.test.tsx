@@ -1542,6 +1542,8 @@ describe('the two scrolling panels', () => {
         expect(form).toHaveAttribute('tabindex', '0');
         expect(within(form).getByRole('heading', { level: 2 })).toBeInTheDocument();
         expect(within(form).queryByRole('img', { name: /^Candidate photograph / })).toBeNull();
+        // The phone's small copy by the description says nothing of its own.
+        expect(within(form).getByLabelText('Draft description').closest('label')!.previousElementSibling).toHaveAttribute('alt', '');
     });
 
     it('names each region once, so neither repeats the other', () => {

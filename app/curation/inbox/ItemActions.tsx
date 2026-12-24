@@ -920,6 +920,9 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                 {lengthNote(title, FIELD_LIMITS.title)} Shown with the photograph on the site.
             </p>
             {outdatedNote(detail, 'title') ? <p className={styles.hint}>{outdatedNote(detail, 'title')}</p> : null}
+            {/* On a phone the photograph above has scrolled away by here, so a small copy stands by the words about it. It's
+                always in its place, since one that came and went with the focus would move what's about to be pressed. */}
+            {detail.previewUrl ? <img className={styles.nearby} src={detail.previewUrl} alt="" loading="lazy" decoding="async" /> : null}
             {offered('description')}
             <label className={styles.label}>
                 Draft description
