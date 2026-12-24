@@ -7,8 +7,9 @@ import { measure } from './support/measure';
 import { expect, test } from './support/test';
 
 // The photo surround on Work and a series (spec §3, themes PR 3), in Dark, Light and Bright (Black with its layer):
-// - the sequence's window cut: one 4:3 slot per entry, the slot the mat, and the print inside it sized to its own
-//   ratio with its own edge, for a landscape, a portrait and a square in one row (Dark keeps today's letterbox);
+// - the sequence's window cut: one 3:2 slot per entry, the slot the mat, and the print inside it sized to its own ratio
+//   with its own edge, for a landscape, a portrait and a square in one row (Dark has no mat, so its print stands in the
+//   slot's lower left corner);
 // - the hover and focus mark, which keeps the surround and rings it from outside its room (R2-P3-2);
 // - the focus ring, which clears each surround and stays inside the 16 px gutter at 390; on Work it's inset on the
 //   entry's stretched target, which takes in the cover's surround (#171, B3).
@@ -104,20 +105,16 @@ for (const theme of THEMES) {
                 // (to a tenth: a small variant rounds its height to whole pixels, 1200:675 at 400 wide is 400:224).
                 expect(slot.w / slot.h, `entry ${n}'s slot`).toBeCloseTo(3 / 2, 2);
                 expect(ratio, `entry ${n}'s image is ${shape.width}:${shape.height}`).toBeCloseTo(shape.width / shape.height, 1);
-                if (theme === 'dark') {
-                    // Today's letterbox: the image fills the slot and draws its own ratio inside it.
-                    expect(print, `entry ${n}'s image fills its slot in Dark`).toEqual(slot);
-                    expect(edge).toBe('none');
-                    continue;
-                }
-                expect(fill, `entry ${n}'s slot is the mat`).toBe(CUT[theme].mat);
-                expect(edge, `entry ${n}'s print carries the theme's edge`).toBe(CUT[theme].edge);
-                // The print is the image's shape, as large as the slot allows, and centred.
+                // Dark has no mat: nothing shows beside the print, and it has no edge.
+                expect(fill, `entry ${n}'s slot is the mat`).toBe(theme === 'dark' ? 'rgba(0, 0, 0, 0)' : CUT[theme].mat);
+                expect(edge, `entry ${n}'s print carries the theme's edge`).toBe(theme === 'dark' ? 'none' : CUT[theme].edge);
+                // The print is the image's shape, as large as the slot allows, and centred in its mat, or in Dark in the
+                // slot's lower left corner, on its title.
                 expect(print.w / print.h, `entry ${n}'s print`).toBeCloseTo(ratio, 1);
                 expect(Math.min(slot.w - print.w, slot.h - print.h), `entry ${n}'s print meets two sides of its slot`).toBeLessThan(0.5);
                 expect(Math.min(slot.w - print.w, slot.h - print.h), `entry ${n}'s print stays inside its slot`).toBeGreaterThan(-0.5);
-                expect(Math.abs(slot.x + slot.w / 2 - (print.x + print.w / 2))).toBeLessThan(0.5);
-                expect(Math.abs(slot.y + slot.h / 2 - (print.y + print.h / 2))).toBeLessThan(0.5);
+                expect(Math.abs(theme === 'dark' ? slot.x - print.x : slot.x + slot.w / 2 - (print.x + print.w / 2))).toBeLessThan(0.5);
+                expect(Math.abs(theme === 'dark' ? slot.y + slot.h - (print.y + print.h) : slot.y + slot.h / 2 - (print.y + print.h / 2))).toBeLessThan(0.5);
             }
             // Neighbours in a row keep today's gap plus both their surrounds between their slots.
             const [first, second] = seen;
@@ -132,7 +129,8 @@ for (const theme of THEMES) {
     test(`in ${theme}, hover and focus keep the thumbnail's surround and ring it from outside its room`, async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await open(page, '/work/mixed', theme);
-        const slot = entry(page, 1).locator('[data-photo]');
+        // Dark's mark is on the print, since its slot doesn't show; the others' on the slot.
+        const slot = entry(page, 1).locator(theme === 'dark' ? '[data-photo] img' : '[data-photo]');
         const rest = await slot.evaluate((el) => getComputedStyle(el).boxShadow);
         for (const act of ['hover', 'focus'] as const) {
             if (act === 'hover') await entry(page, 1).hover();
@@ -148,7 +146,7 @@ for (const theme of THEMES) {
                 return { shadow: style.boxShadow, outline: `${style.outlineStyle} ${style.outlineWidth}`, offset: style.outlineOffset };
             });
             if (theme === 'dark') {
-                // Today's 1 px ring on the frame's edge, and no outline.
+                // A 1 px ring on the print's edge, and no outline.
                 expect(marked.shadow, `${act} in Dark`).toMatch(/0px 0px 0px 1px$/);
                 expect(marked.outline.split(' ')[0]).toBe('none');
             } else {

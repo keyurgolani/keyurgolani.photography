@@ -339,25 +339,24 @@
 }
 
 /* One frame size, a window cut to each print (spec §3). The slot is the mat: its fill and the outer layers (Bright's
-   frame, Light's hairline and shadow, Dark's shadow). The print is centred and, where the theme sets
-   --gah-slot-print to 1, sized to its own ratio (--photo-ratio, from SeriesPhoto) in the slot's, and carries the
-   inner layer on its own edge (Light's bevel, Dark's keyline), so a portrait, a landscape and a square in one row each
-   have an edge of their own. The slot lets that edge show past a full-width print. Dark sets none of it, so it's
-   today's letterbox on the surface. */
+   frame, Light's hairline and shadow). The print is sized to its own ratio (--photo-ratio, from SeriesPhoto) in the
+   slot's, and carries the inner layer on its own edge (Light's bevel), so a portrait, a landscape and a square in one
+   row each have an edge of their own. The slot lets that edge show past a full-width print. Light and Bright centre it
+   in their mat. Dark and Black have no mat, so nothing shows beside it, and it stands in the slot's lower left corner, on
+   its own number and title. Until it's in, its own box holds its place, on the surface in Dark. */
 .thumbFrame[data-photo='contain'] {
   --thumb-surround: var(--gah-slot-surround-sm, none);
-  --thumb-mark: var(--gah-slot-surround-sm, var(--gah-slot-mark, 0 0 0 1px var(--gah-rule-strong)));
-  overflow: var(--gah-slot-overflow, hidden);
-  background: var(--gah-mat-fill, var(--gah-surface));
+  --thumb-mark: var(--gah-slot-surround-sm, none);
+  overflow: visible;
+  background: var(--gah-mat-fill, none);
 }
 
 .thumbFrame[data-photo='contain'] .image {
-  /* 0 or 1: the print's width and height in the slot, each as a share of it, are 100% at 0 and the print's own at 1. */
-  --print: var(--gah-slot-print, 0);
-  width: calc(100% - var(--print) * (100% - min(100%, 100% * (var(--photo-ratio, 4 / 3)) / (var(--slot-ratio)))));
-  height: calc(100% - var(--print) * (100% - min(100%, 100% * (var(--slot-ratio)) / (var(--photo-ratio, 4 / 3)))));
-  margin: var(--gah-print-margin, auto);
-  border-radius: var(--gah-photo-radius, 0px);
+  width: min(100%, 100% * (var(--photo-ratio, 4 / 3)) / (var(--slot-ratio)));
+  height: min(100%, 100% * (var(--slot-ratio)) / (var(--photo-ratio, 4 / 3)));
+  margin: var(--gah-print-margin, auto auto 0 0);
+  border-radius: var(--gah-photo-radius, var(--gah-radius));
+  background: var(--gah-mat-fill, var(--gah-surface));
   box-shadow: var(--gah-print-edge, none);
   object-fit: contain;
   transition: box-shadow var(--motion-fast) var(--ease-standard);
@@ -411,18 +410,18 @@
   text-wrap: pretty;
 }
 
-/* Hover parity: focus marks the entry the same way a pointer does, on its frame and under its title. No scaling either way. In Dark, today's 1 px ring
-   on the frame's edge; where a theme has a surround, the surround stays and a 1 px outline rings it from outside its
-   room, never through its mat (R2-P3-2). */
+/* Hover parity: focus marks the entry the same way a pointer does, on its frame and under its title. No scaling
+   either way. In Dark and Black, a 1 px ring on the photograph's own edge; where a theme has a surround, the surround
+   stays and a 1 px outline rings it from outside its room, never through its mat (R2-P3-2). */
 .entry:focus-visible .thumbFrame {
   box-shadow: var(--thumb-mark);
   outline: var(--gah-mark-outline, none);
   outline-offset: var(--gah-room-sm, 0px);
 }
 
-/* Black marks the print, since its slot doesn't show. */
+/* Dark and Black mark the print, since the slot doesn't show. */
 .entry:focus-visible [data-photo='contain'] .image {
-  box-shadow: var(--gah-print-mark, var(--gah-print-edge, none));
+  box-shadow: var(--gah-print-edge, 0 0 0 1px var(--gah-rule-strong));
 }
 
 .entry:focus-visible + .caption .entryTitle {
@@ -445,7 +444,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .entry:hover [data-photo='contain'] .image {
-    box-shadow: var(--gah-print-mark, var(--gah-print-edge, none));
+    box-shadow: var(--gah-print-edge, 0 0 0 1px var(--gah-rule-strong));
   }
 }
 

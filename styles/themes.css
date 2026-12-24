@@ -136,25 +136,18 @@ html[data-theme='bright'] {
    thumbnails sm. Each is stacked shadows outside the photograph's box, so it never changes the crop or the box, and
    --gah-room-* is its real thickness, which the grids, the copy and the focus rings reserve. A sequence slot is one
    frame size with a window cut to each print: the slot carries the mat (--gah-mat-fill) and the outer layers
-   (--gah-slot-surround-sm), and the print, sized to its own ratio when --gah-slot-print is 1, carries its own edge
-   (--gah-print-edge). A theme sets --gah-slot-print and --gah-slot-overflow together: a print sized to its ratio but
-   clipped by its slot would lose its edge where it meets the slot's sides. Light's sequence captions take the serif
-   (--gah-caption-font). Dark sets none of these, so every module falls back to today's: no surround, the letterbox on
-   the surface, today's radius, caption and hover ring. The Viewer's lg size comes with the Viewer's PR. The mark's
+   (--gah-slot-surround-sm), and the print, sized to its own ratio, carries its own edge (--gah-print-edge) and is centred
+   in the mat (--gah-print-margin: auto). Light's sequence captions take the serif (--gah-caption-font). Dark sets none of
+   these, so every module falls back to its own: no surround and no mat, so the print stands in the slot's lower left
+   corner, on its own number and title, and the hover ring is the print's. The Viewer's lg size comes with the Viewer's PR. The mark's
    outline resolves on html, so a subtree that sets its own --gah-rule-strong doesn't move it (none does). */
 /* Black's photographs: square to the screen, with nothing around them. No surround, no print edge, no mat; a letterbox
-   is the ground, so a print of any shape sits on black. With no mat to centre it in, a sequence print stands in the
-   slot's lower left corner, on its own number and title. The hover and focus rings stay, since they're states, not frames, on
-   the print itself, since its slot doesn't show. */
+   is the ground, so a print of any shape sits on black. The hover and focus rings stay, since they're states, not
+   frames. */
 html[data-theme='black'] {
   --gah-photo-radius: 0px;
   --gah-caption-ink: rgba(255, 255, 255, 0.78);
   --gah-mat-fill: #000000;
-  --gah-slot-print: 1;
-  --gah-slot-overflow: visible;
-  --gah-slot-mark: none;
-  --gah-print-margin: auto auto 0 0;
-  --gah-print-mark: 0 0 0 1px var(--gah-rule-strong);
 }
 
 html[data-theme='light'] {
@@ -168,8 +161,7 @@ html[data-theme='light'] {
   --gah-room-sm: 7px;
   --gah-room-md: 12px;
   --gah-mat-fill: #f8f5ee;
-  --gah-slot-print: 1;
-  --gah-slot-overflow: visible;
+  --gah-print-margin: auto;
   --gah-mark-outline: 1px solid var(--gah-rule-strong);
 }
 
@@ -182,8 +174,8 @@ html[data-theme='bright'] {
   --gah-room-md: 12px;
   --gah-mat-fill: #ffffff;
   --gah-slot-surround-sm: var(--gah-surround-sm);
-  --gah-slot-print: 1;
-  --gah-slot-overflow: visible;
+  --gah-print-edge: none;
+  --gah-print-margin: auto;
   /* The ink, not the strong rule, beside the black frame: a hover doubles it to md's 2 px black line. */
   --gah-mark-outline: 1px solid var(--gah-ink);
 }
