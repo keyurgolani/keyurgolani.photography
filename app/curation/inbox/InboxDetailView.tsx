@@ -293,7 +293,8 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                 <Facts
                     rows={[
                         // Nothing for a new photograph that waits for its decision: that's every arrival, and its status says it's a draft.
-                        ...(response === SYSTEM_RESPONSE.new ? [] : [{ label: 'What happened', value: response }]),
+                        // Nor for a failure whose strip above says it.
+                        ...(response === SYSTEM_RESPONSE.new || failure ? [] : [{ label: 'What happened', value: response }]),
                         ...(detail.waiting ? [{ label: 'Waiting', value: `${sentence(detail.waiting)}. Act on it once they're ready.` }] : []),
                         // #17: a new photograph's pending merge says so under its unavailable approve instead.
                         ...(detail.bindWaiting?.kind === 'bind' ? [{ label: 'Bind waiting', value: bindWaitingText(detail.bindWaiting) }] : []),

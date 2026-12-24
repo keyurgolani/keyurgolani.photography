@@ -369,6 +369,7 @@ describe('the detail', () => {
         const facts = screen.getByRole('region', { name: 'Source facts' });
         expect(within(facts).queryByText('Failure')).toBeNull();
         expect(screen.getAllByText(/watcher doesn't read|not a format the watcher reads/)).toHaveLength(1);
+        expect(screen.queryByText('What happened')).toBeNull();
         // "No photo ID", as a value, in the detail.
         expect(screen.getByText('Photo ID').nextElementSibling).toHaveTextContent(/^No photo ID$/);
     });
