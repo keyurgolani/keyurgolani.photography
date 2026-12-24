@@ -336,6 +336,13 @@ test('stops polling quietly once the session ends', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1, name: 'Curation inbox' })).toBeVisible();
 });
 
+test('under forced colours only the current tab has an edge', async ({ page }) => {
+    await openInbox(page);
+    await page.emulateMedia({ forcedColors: 'active' });
+    const edge = (name: string) => page.getByRole('navigation', { name: 'Curation' }).getByRole('link', { name }).evaluate((tab) => getComputedStyle(tab).borderTopWidth);
+    expect([await edge('Inbox'), await edge('Series'), await edge('Preview & publish')]).toEqual(['2px', '0px', '0px']);
+});
+
 test('answers the summary as no-store JSON with no path, and a bad query with a 400', async ({ page }) => {
     await openInbox(page);
     const ok = await page.request.get(`${origin()}/api/curation/inbox/summary`);

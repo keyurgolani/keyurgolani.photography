@@ -305,6 +305,14 @@
     inset 1px 0 0 0 var(--curator-selected-row-rule, var(--curator-selected-rule, var(--gah-rule-strong)));
 }
 
+/* Forced colours drop fills and shadows, so the current tab and row take a border the system draws. */
+@media (forced-colors: active) {
+  .screen[aria-current='page'],
+  .items > :has(> .item[aria-current='true']) {
+    border: 2px solid Highlight;
+  }
+}
+
 /* The list column ends at the row's edges, so the focus token sits inside the row instead of outside it. */
 .items .item:focus-visible {
   outline-offset: calc(-1 * var(--focus-ring-width));
