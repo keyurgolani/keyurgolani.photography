@@ -15,6 +15,11 @@
     transition: none;
 }
 
+/* A text link's ring takes a button's corners, each theme's own. No specificity, so a link with corners keeps them. */
+:where(a:focus-visible) {
+    border-radius: var(--gah-radius);
+}
+
 /* A photograph's surround takes room outside its box, so a focused entry that wears one sets --ring-room (the
    surround's thickness) and the ring clears it by 2 px, never closer than today's 3 px, and never past the gutter on a
    phone. Written once here for the surround PRs' entries. */
