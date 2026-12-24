@@ -178,7 +178,7 @@ interface FeaturedHomeProps {
  * that started the move (Next, for Skip), else to "Enter the series".
  */
 function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened, left = null, entering, onEnter }: FeaturedHomeProps & EnteringProps) {
-  const { reportPhoto, reportIntro, reportHomeState, loading, openingPressed, hold, release } = useHomeChrome();
+  const { reportPhoto, reportIntro, reportHomeState, reportAct, loading, openingPressed, hold, release } = useHomeChrome();
   const routes = useSiteRoutes();
   const visible = useDocumentVisible();
   const [isSettled, setIsSettled] = useState(() => opened || hasCompletedHomeHeroIntro());
@@ -428,13 +428,15 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
   const prev = useCallback(() => {
     origin.current = 'prev';
     setWay('prev');
+    reportAct();
     playback.prev();
-  }, [playback]);
+  }, [playback, reportAct]);
   const next = useCallback(() => {
     origin.current = 'next';
     setWay('next');
+    reportAct();
     playback.next();
-  }, [playback]);
+  }, [playback, reportAct]);
   // Left and Right move as the arrows on screen do, by the Viewer's own rule, once the opening is over. The controller
   // shows the controls for any key, so the position says what moved. While the theme menu is open they're its keys.
   const { isMenuOpen } = useHomeChrome();
@@ -479,6 +481,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
 
   // Suspended, the playback button offers Play, which takes the slideshow up again a full interval later.
   const togglePlayback = useCallback(() => {
+    reportAct();
     if (!suspended) {
       playback.togglePlayback();
       return;
@@ -486,7 +489,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
     autoFailures.current = 0;
     setSuspended(false);
     if (!playback.wantsPlay) playback.togglePlayback();
-  }, [suspended, playback]);
+  }, [suspended, playback, reportAct]);
 
   // Space is Pause and Play too, unless a control has focus, whose own key it is. The controls show for any key, so the
   // button says what it did. Where the button does nothing, neither does Space.
