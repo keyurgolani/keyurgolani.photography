@@ -523,7 +523,8 @@ test('shows visitors none of it until a publish, and the published series\' chan
 
 test("a series that isn't there keeps the curator's header and leads back to the list", async ({ page }) => {
     const response = await page.goto(`${curatorOrigin()}/curation/series/ser_gone`);
-    expect(response?.status()).toBe(404);
+    // The page's own answer to a signed-in curator. Without a session it is the site's 404 (requireCurator).
+    expect(response?.status()).toBe(200);
     await waitForHydration(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText("That series isn't here");
     await expect(page.getByRole('navigation', { name: 'Curation' })).toBeVisible();

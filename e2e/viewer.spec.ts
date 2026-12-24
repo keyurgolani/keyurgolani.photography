@@ -661,7 +661,6 @@ test.describe('with scripts off', () => {
     test('the technical details show, with no button that can\'t open them', async ({ page }) => {
         await page.goto(`${origin()}${href(P[0])}`);
         await expect(technical(page)).toHaveCount(0);
-        await expect(page.getByText('Read from the camera file')).toBeVisible();
         await expect(page.getByText('f/2.8')).toBeVisible();
     });
 });

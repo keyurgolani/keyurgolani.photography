@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import CuratorHeader from '../../CuratorHeader';
@@ -36,6 +35,7 @@ interface SeriesDetailPageProps {
 export async function generateMetadata({ params }: SeriesDetailPageProps): Promise<Metadata> {
     await requireCurator({ read: true });
     const loaded = await load((await params).seriesId).catch(() => null);
+    if (loaded?.state === 'not-found') return { title: 'Page not found', robots: { index: false, follow: false } };
     return { title: loaded?.state === 'ready' ? `${seriesName(loaded.detail.title)} · Series` : 'Curation series', robots: { index: false, follow: false } };
 }
 
@@ -50,7 +50,21 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
         console.error('[curation] A series could not be read:', error);
         loaded = 'failed';
     }
-    if (loaded !== 'failed' && loaded.state === 'not-found') notFound();
+    if (loaded !== 'failed' && loaded.state === 'not-found') {
+        // Said here, behind the page's own guard, and not in a not-found.tsx, which requireCurator()'s refusals would end in too.
+        return (
+            <div className={styles.page}>
+                <CuratorHeader active="series" />
+                <main className={styles.state}>
+                    <h1>That series isn&apos;t here</h1>
+                    <p>The draft holds no series at this address. It may have been removed, or the link may be out of date.</p>
+                    <Link className={styles.linkButton} href="/curation/series">
+                        All series
+                    </Link>
+                </main>
+            </div>
+        );
+    }
     return (
         <div className={styles.page}>
             <CuratorHeader active="series" />
