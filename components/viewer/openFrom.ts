@@ -166,7 +166,9 @@ function hiddenEdges(dialog: HTMLElement, from: Box): Edges | null {
     if (stage === null || stage.style.overflowY === 'visible') return null;
     const view = stage.getBoundingClientRect();
     const top = Math.max(view.top, dialog.querySelector('header')?.getBoundingClientRect().bottom ?? 0);
-    const edges = [top - from.top, from.left + from.width - view.right, from.top + from.height - view.bottom, view.left - from.left].map((edge) => Math.max(edge, 0));
+    // An edge that is the screen's own (less a scrollbar) cuts nothing: the photograph comes in whole past it, not as a strip that widens.
+    const [left, right, bottom] = [view.left < 1 ? -Infinity : view.left, view.right > dialog.clientWidth - 1 ? Infinity : view.right, view.bottom > window.innerHeight - 1 ? Infinity : view.bottom];
+    const edges = [top - from.top, from.left + from.width - right, from.top + from.height - bottom, left - from.left].map((edge) => Math.max(edge, 0));
     return edges.some((edge) => edge >= 1) ? (edges as Edges) : null;
 }
 
@@ -191,13 +193,36 @@ export function returnTo(dialog: HTMLDialogElement, link: Element | null): void 
     if (dialog.open) leave(dialog, (go) => requestAnimationFrame(() => go(link)));
 }
 
-/** The bar, the arrows and the words as they are on screen, to fade once the Viewer they stood in has gone. */
+/** A copy of a photograph on the page, from the file it shows. */
+function copyOf(image: HTMLImageElement): HTMLImageElement {
+    const copy = new Image();
+    copy.alt = '';
+    copy.decoding = 'sync';
+    copy.src = image.currentSrc;
+    return copy;
+}
+
+const layOut = (copy: HTMLElement, at: Box) => {
+    copy.style.cssText = `position:absolute;max-width:none;transform-origin:0 0;left:${at.left}px;top:${at.top}px;width:${at.width}px;height:${at.height}px`;
+};
+
+/** The bar, the arrows, the words, and a photograph on its way out, as they are on screen, to fade once the Viewer they stood in has gone. */
 function aroundOf(viewer: HTMLElement): HTMLElement {
     // Their styles hang on the Viewer's own class and marks.
     const around = document.createElement('div');
     for (const { name, value } of viewer.attributes) if (name === 'class' || name.startsWith('data-')) around.setAttribute(name, value);
     around.style.cssText = `${viewer.style.cssText};position:absolute;inset:0;display:block;min-height:0;background:none`;
     around.inert = true;
+    // Closed part way through a move, the photograph sliding out fades with them, so the screen isn't bare. Under the bar, as it was.
+    for (const beside of viewer.querySelectorAll<HTMLImageElement>('[data-viewer-peek] img')) {
+        const box = printBox(beside);
+        if (!beside.complete || beside.naturalWidth === 0 || hidden(box) || box.left >= window.innerWidth || box.left + box.width <= 0) continue;
+        const copy = copyOf(beside);
+        layOut(copy, box);
+        copy.style.boxShadow = surroundOf(beside.closest('[data-viewer-peek] > *'));
+        copy.style.opacity = `${strengthOf(beside)}`;
+        around.append(copy);
+    }
     for (const part of viewer.querySelectorAll<HTMLElement>(AROUND)) {
         const { left, top, width, height } = part.getBoundingClientRect();
         if (top >= window.innerHeight || top + height <= 0) continue;
@@ -234,16 +259,10 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
         });
         return layer;
     }
-    const copy = new Image();
-    copy.alt = '';
-    copy.decoding = 'sync';
-    copy.src = shown.currentSrc;
-    const stand = (at: Box) => {
-        copy.style.cssText = `position:absolute;max-width:none;transform-origin:0 0;left:${at.left}px;top:${at.top}px;width:${at.width}px;height:${at.height}px`;
-    };
+    const copy = copyOf(shown);
     const mat = surroundOf(shown.closest(PRINT));
     const strength = strengthOf(shown);
-    stand(from);
+    layOut(copy, from);
     const cut = hiddenEdges(viewer, from);
     if (cut !== null) copy.style.clipPath = inset(cut);
     copy.style.boxShadow = mat;
@@ -262,7 +281,7 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
         // On the page from here, not the screen, so a scroll takes both. The ground still covers the screen.
         layer.style.cssText += `;position:absolute;inset:${window.scrollY}px auto auto ${window.scrollX}px;width:${window.innerWidth}px;height:${window.innerHeight}px`;
         ground.style.position = 'fixed';
-        stand(box);
+        layOut(copy, box);
         // Its own place is empty until the photograph is back in it. The two change over in one go: both at once, not quite
         // at full strength, would show stronger than either.
         const empty = image.animate([{ opacity: 0 }, { opacity: 0 }], FLIGHT.duration + 2 * HOLD_MS);

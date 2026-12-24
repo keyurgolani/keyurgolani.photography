@@ -167,6 +167,7 @@ describe('the modal closes back into its place', () => {
 
     it('starts cut where the stage cuts it, as when it is zoomed, and opens up on the way', () => {
         const dialog = modal(imageAt(new DOMRect(0, 0, 1200, 800)));
+        Object.defineProperty(dialog, 'clientWidth', { value: 1200 });
         dialog.querySelector('[data-viewer-stage]')!.getBoundingClientRect = () => new DOMRect(100, 50, 1000, 600);
         const cuts: string[] = [];
         const steps = [0, 0.5, 1];
@@ -184,6 +185,23 @@ describe('the modal closes back into its place', () => {
         const copy = document.body.querySelector<HTMLElement>('body > [aria-hidden="true"] img')!;
         expect(cuts).toEqual(['inset(12.5px 25px 37.5px 25px)', 'inset(6.25px 12.5px 18.75px 12.5px)']);
         expect(copy.style.clipPath).toBe('');
+    });
+
+    it('comes in whole from past the edge of the screen, part way through a move, while the one sliding out fades', () => {
+        vi.stubGlobal('innerWidth', 1200);
+        const dialog = modal(imageAt(new DOMRect(1100, 100, 600, 400)));
+        Object.defineProperty(dialog, 'clientWidth', { value: 1200 });
+        const stage = dialog.querySelector('[data-viewer-stage]')!;
+        stage.getBoundingClientRect = () => new DOMRect(0, 50, 1200, 600);
+        stage.insertAdjacentHTML('beforeend', '<div data-viewer-peek="previous"></div><div data-viewer-peek="next"></div>');
+        const [before, after] = stage.querySelectorAll('[data-viewer-peek]');
+        before.append(imageAt(new DOMRect(-100, 100, 600, 400)));
+        after.append(imageAt(new DOMRect(2300, 100, 600, 400)));
+        returnTo(dialog, link(new DOMRect(20, 300, 300, 200)));
+        const images = [...document.body.querySelectorAll<HTMLElement>('body > [aria-hidden="true"] img')];
+        expect(images).toHaveLength(2);
+        expect(images[0].style.left).toBe('-100px');
+        expect(images[1].style.clipPath).toBe('');
     });
 
     it('goes with the page once it has its place, so a scroll takes both', () => {
