@@ -517,14 +517,23 @@ test('on a wide screen, Zoom keeps the stage, Previous and Next, and the reading
         await page.setViewportSize(size);
         await openViewer(page, P[0]);
         const places = async () => ({
-            stage: await page.locator('[data-viewer-stage]').boundingBox(),
+            // The room the photograph has: unzoomed, the stage runs on under the arrows to the screen's edges, as padding.
+            stage: await page.locator('[data-viewer-stage]').evaluate((element) => {
+                const [box, style] = [element.getBoundingClientRect(), getComputedStyle(element)];
+                const [left, right] = [parseFloat(style.paddingLeft), parseFloat(style.paddingRight)];
+                return { x: box.x + left, y: box.y, width: box.width - left - right, height: box.height };
+            }),
             next: await next(page).boundingBox(),
             reading: await page.locator('[data-viewer-reading]').boundingBox(),
         });
         const before = await places();
         await zoom(page).click();
         await expect(page.locator('[data-zoomed]')).toHaveCount(1);
-        expect(await places(), `${size.width} by ${size.height}`).toEqual(before);
+        const { stage: room, ...after } = await places();
+        const { stage: roomBefore, ...rest } = before;
+        expect(after, `${size.width} by ${size.height}`).toEqual(rest);
+        // Computed padding comes rounded to a hundredth of a pixel.
+        for (const side of ['x', 'y', 'width', 'height'] as const) expect(room[side], `the stage's ${side} at ${size.width} by ${size.height}`).toBeCloseTo(roomBefore[side], 1);
     }
 });
 
@@ -644,6 +653,13 @@ test.describe('with scripts off', () => {
         await expect(page.getByRole('link', { name: 'Close', exact: true })).toBeVisible();
         await expect(page.getByRole('link', { name: 'Next photograph' })).toBeVisible();
         await expect(page.locator('[data-viewer-zoom]')).toBeHidden();
+    });
+
+    test('the technical details show, with no button that can\'t open them', async ({ page }) => {
+        await page.goto(`${origin()}${href(P[0])}`);
+        await expect(technical(page)).toHaveCount(0);
+        await expect(page.getByText('Read from the camera file')).toBeVisible();
+        await expect(page.getByText('f/2.8')).toBeVisible();
     });
 });
 

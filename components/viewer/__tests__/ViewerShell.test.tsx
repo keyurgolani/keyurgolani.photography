@@ -1568,16 +1568,23 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
             expect(peeks()).toEqual([]);
         });
 
-        it('drops the one before when a remembered press slides the next one in mid-slide', () => {
+        it('keeps the one before, one place further out, when a remembered press slides the next one in mid-slide', () => {
             const { move } = renderWithImages('page', 1);
             fireEvent.keyDown(document.body, { key: 'ArrowRight' });
             fireEvent.keyDown(document.body, { key: 'ArrowRight' });
             move(2);
             expect(peeks()).toEqual(['previous']);
-            // Photograph 3 lands while 2 is still sliding in: 2 is now the one leaving, and 1 has no slot on the stage.
+            // Photograph 3 lands while 2 is still sliding in: 2 is now the one leaving, and 1, still on screen, goes on beyond it.
             move(3);
-            expect(peeks()).toEqual(['previous']);
+            expect(peeks()).toEqual(['previous', 'far']);
             expect(peekOf('previous')?.querySelector('img')?.getAttribute('src')).toContain(id(2));
+            const far = document.querySelector<HTMLElement>('[data-viewer-peek="far"]');
+            expect(far?.querySelector('img')?.getAttribute('src')).toContain(id(1));
+            expect(far?.style.getPropertyValue('--slot')).toBe('-2');
+            // Back the other way, 2 comes in where it was, and 1 has no place beyond the one leaving.
+            fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
+            move(2);
+            expect(peeks()).toEqual(['next']);
             act(() => slides.at(-1)!.animation.onfinish?.());
             expect(peeks()).toEqual([]);
         });

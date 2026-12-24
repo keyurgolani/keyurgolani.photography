@@ -249,6 +249,15 @@ test.describe('swipe', () => {
         await expectStill(page, P[1], 2);
     });
 
+    test('a swipe across the words, or between the arrows on a phone, moves too', async ({ page }) => {
+        await openPage(page, P[0]);
+        await swipe(page, -150, { on: viewer(page).locator('[data-viewer-reading] h2') });
+        await expectStill(page, P[1], 2);
+        const [previous, next] = [await centerOf(button(page, 'Previous photograph')), await centerOf(button(page, 'Next photograph'))];
+        await touchDrag(page, { from: { x: (previous.x + next.x) / 2 + 60, y: next.y }, dx: -120 });
+        await expectStill(page, P[2], 3);
+    });
+
     test('a cancelled touch never moves, and the next swipe does, so nothing is left stuck', async ({ page }) => {
         await openPage(page, P[1]);
         await swipe(page, -150, { end: 'cancel' });
@@ -565,6 +574,30 @@ test.describe('the photograph follows the finger (9a)', () => {
         await expect(reading.getByRole('heading', { name: 'Fixture harbor at dusk' })).toHaveCount(0);
         await expect.poll(() => reading.evaluate((element) => Math.min(...[...element.children].map((child) => Number(getComputedStyle(child).opacity))))).toBe(1);
         await expect(viewer(page).locator('[data-viewer-leaving]')).toBeEmpty();
+    });
+
+    test('in the modal, a pull down past the rule takes the photograph along and closes, and a shorter one goes back', async ({ page }, testInfo) => {
+        test.skip(!realTouches(page), 'WebKit gets synthetic pointer events here, and the pull reads touch events.');
+        await openFromSeries(page, P[1], testInfo);
+        const photograph = stage(page).locator('[data-viewer-current]');
+        await expect.poll(() => photograph.evaluate((element) => element.getAnimations({ subtree: true }).length), 'the photograph has opened').toBe(0);
+        const from = await centerOf(stage(page));
+        const rest = (await photograph.boundingBox())!.y;
+        const short = await holdFinger(page, from);
+        await short.moveTo({ x: from.x, y: from.y + 20 });
+        await short.moveTo({ x: from.x, y: from.y + 90 });
+        await expect.poll(async () => (await photograph.boundingBox())!.y).toBeCloseTo(rest + 70, 0);
+        // Held still, so it isn't a flick.
+        await page.waitForTimeout(120);
+        await short.lift();
+        await expect.poll(async () => (await photograph.boundingBox())!.y).toBeCloseTo(rest, 0);
+        await expect(dialog(page)).toBeVisible();
+        const long = await holdFinger(page, from);
+        await long.moveTo({ x: from.x, y: from.y + 20 });
+        await long.moveTo({ x: from.x, y: from.y + 170 });
+        await long.lift();
+        await expect(page).toHaveURL(`${origin()}/work/harbor`);
+        await expect(entry(page, P[1])).toBeFocused();
     });
 
     test('under reduced motion the photograph stays still under the finger and the move is a cut at the lift', async ({ page }) => {
@@ -904,6 +937,22 @@ test.describe('double-tap', () => {
         expect(after.next!.y).toBeGreaterThanOrEqual(before.next!.y - 0.5);
     });
 
+    test('one tap clears the bar, the arrows and the words away and moves nothing, and a tap where Close was only brings them back', async ({ page }) => {
+        await openPage(page, P[1]);
+        await settled(page);
+        const frame = stage(page).locator('figure');
+        const [box, close] = [await frame.boundingBox(), await centerOf(viewer(page).getByRole('link', { name: 'Close' }))];
+        const at = await centerOf(stage(page));
+        await flick(page, at, 0);
+        for (const part of [header(page), button(page, 'Next photograph'), viewer(page).locator('[data-viewer-reading]')]) await expect(part).toHaveCSS('opacity', '0');
+        expect(await frame.boundingBox()).toEqual(box);
+        // Still in the page, for a screen reader.
+        await expect(button(page, 'Next photograph')).toHaveCount(1);
+        await page.touchscreen.tap(close.x, close.y);
+        await expect(header(page)).toHaveCSS('opacity', '1');
+        await expectStill(page, P[1], 2);
+    });
+
     test('two taps too far apart in time are two taps, and nothing zooms', async ({ page }) => {
         await openPage(page, P[1]);
         await settled(page);
@@ -1068,14 +1117,17 @@ test.describe('presentation', () => {
         await page.evaluate(() => {
             const record = { animations: [] as string[], transforms: [] as string[], running: true };
             (window as unknown as { kgMotion: typeof record }).kgMotion = record;
-            const MOVES = /^(transform|translate|scale|rotate|left|right|top|bottom|inset|margin|offset)/i;
+            const MOVES = /^(transform|translate|scale|rotate|left|right|top|bottom|inset|margin|offset|cssOffset)/i;
             const sample = () => {
                 if (!record.running) return;
                 for (const animation of document.getAnimations()) {
                     const effect = animation.effect as KeyframeEffect | null;
                     const duration = Number(effect?.getTiming().duration ?? 0);
                     const properties =
-                        animation instanceof CSSTransition ? [animation.transitionProperty] : (effect?.getKeyframes() ?? []).flatMap((frame) => Object.keys(frame));
+                        // A keyframe's own offset is its time, not the CSS property, which is cssOffset here.
+                        animation instanceof CSSTransition
+                            ? [animation.transitionProperty]
+                            : (effect?.getKeyframes() ?? []).flatMap((frame) => Object.keys(frame).filter((key) => key !== 'offset'));
                     const moves = properties.some((property) => MOVES.test(property));
                     if (duration > 0.01 || moves) {
                         const target = effect?.target instanceof Element ? `${effect.target.tagName}.${effect.target.className}` : 'none';

@@ -100,8 +100,11 @@
     'previous viewport next'
     'reading reading reading';
   align-items: center;
-  column-gap: clamp(0.5rem, 2vw, 1.5rem);
+  --viewer-step-space: clamp(0.5rem, 2vw, 1.5rem);
+  column-gap: var(--viewer-step-space);
   min-height: 100dvh;
+  /* A swipe starts on the words and between the arrows too: the browser keeps vertical scroll and pinch zoom. */
+  touch-action: pan-y pinch-zoom;
   background: var(--cc-bands), var(--cc-ground);
   color: var(--cc-ink);
   color-scheme: var(--gah-color-scheme, dark);
@@ -183,6 +186,17 @@
   }
 }
 
+/* A tap on the photograph clears the rest away, and the next brings it back (ViewerShell). It keeps its room, so nothing
+   moves, and stays in the page for a screen reader. */
+.viewer[data-bare] :is(.header, .step, .reading) {
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+
+.viewer[data-bare='true'] :is(.header, .step, .reading) {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* A small basis, so at 360 the heading shares the row with Close and Zoom and its title takes the ellipsis. */
 .heading {
   display: flex;
@@ -256,6 +270,12 @@
   text-align: start;
   text-decoration: none;
   cursor: pointer;
+}
+
+/* Two quick taps on a button are two presses, never the browser's own zoom, as on the photograph. */
+.control,
+.step {
+  touch-action: manipulation;
 }
 
 .control > svg {
@@ -350,6 +370,11 @@
   /* The fixed stage on a wide screen: the box and its padding, never the photograph's own height. A phone's is below. */
   height: calc(var(--viewer-stage-height) + 2 * var(--viewer-stage-pad));
   padding-block: var(--viewer-stage-pad);
+  /* It runs on under the arrows to the screen's edges, so a photograph on the move leaves the screen instead of being
+     cut at the arrows. The photograph keeps its place and size between them. A phone's stage has the whole width. */
+  --viewer-bleed: calc(var(--site-gutter) + 44px + var(--viewer-step-space));
+  margin-inline: calc(-1 * var(--viewer-bleed));
+  padding-inline: var(--viewer-bleed);
   /* The neighbors wait beside the photograph (9a), outside the stage, so the page never scrolls sideways to them.
      Dark clips both ways, as today; a theme lets its print's shadow fade out below the stage (--gah-viewer-clip-y). */
   overflow-x: clip;
@@ -358,8 +383,25 @@
   touch-action: pan-y pinch-zoom;
 }
 
-/* The strip the swipe moves (StageMotion): the photograph centered in the stage, and the neighbors one stage and the
-   16 px gap away each side (swipe.ts's PEEK_GAP), each fitted and centered in a slot of its own the stage's size. */
+/* The next photograph's page is slow: the one still here dims, so the press is seen to have been heard. An ordinary move
+   lands well before that. An animation and not a transition, whose wait reduced motion takes away. */
+.viewport[aria-busy='true'] [data-viewer-current] {
+  animation: waiting var(--motion-base) 400ms forwards;
+}
+
+/* It leaves as dim as it waited. */
+.viewer[data-waited] .peek {
+  opacity: 0.5;
+}
+
+@keyframes waiting {
+  to {
+    opacity: 0.5;
+  }
+}
+
+/* The strip the swipe moves (StageMotion): the photograph centered in the stage, and the neighbors past the screen's edge
+   by the 16 px gap each side (swipe.ts's PEEK_GAP), each fitted and centered in a slot of its own the stage's size. */
 .track {
   position: relative;
   display: grid;
@@ -377,17 +419,9 @@
   inset: 0;
   display: grid;
   place-items: center;
+  /* --slot is how many places over it waits: -1 before the photograph, 1 after it (StoryViewer's Peek). */
+  translate: calc(var(--slot) * (100% + 16px + var(--viewer-bleed)));
   pointer-events: none;
-}
-
-.peek[data-viewer-peek='previous'] {
-  right: calc(100% + 16px);
-  left: calc(-100% - 16px);
-}
-
-.peek[data-viewer-peek='next'] {
-  left: calc(100% + 16px);
-  right: calc(-100% - 16px);
 }
 
 /* Zoomed, the photograph is the stage's scroll content, as before 9a, and no neighbor shows. */
@@ -396,12 +430,14 @@
 }
 
 /* While the page is pinch-zoomed (useSwipe sets data-pinched on the root), a sideways drag pans the page, and swipe is off. */
+.viewer[data-pinched],
 .viewer[data-pinched] .viewport {
   touch-action: auto;
 }
 
 /* Zoomed, the photograph keeps the largest variant's width and the box scrolls, so a drag pans it both ways and never moves the Viewer. Pinch zoom is never turned off. */
 .viewport[data-zoomed] {
+  --viewer-bleed: 0px;
   height: auto;
   max-height: var(--viewer-stage-height);
   overflow: auto;
@@ -661,6 +697,8 @@
 }
 
 .step {
+  /* Over a photograph passing under it. */
+  z-index: 1;
   display: grid;
   width: 44px;
   height: 44px;
@@ -853,6 +891,17 @@
   display: none;
 }
 
+/* The button needs the script. Without it the facts just show. */
+@media (scripting: none) {
+  .panel[hidden] {
+    display: block;
+  }
+
+  .technical > .control {
+    display: none;
+  }
+}
+
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
@@ -903,6 +952,7 @@
   }
 
   .viewport {
+    --viewer-bleed: 0px;
     height: var(--viewer-phone-stage);
     padding-block: var(--viewer-stage-pad) 0;
     /* The photograph fits the stage (cqh), rather than the stage fitting the photograph. */

@@ -15,10 +15,12 @@ import ViewerChrome, { type ViewerChromeActions } from './ViewerChrome';
 import { focusAfterPress } from './pressFocus';
 import { quietRouteAnnouncer } from './routeAnnouncer';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type ViewerPeek, type ViewerShellContext } from './viewerContext';
+import { isPinched } from './swipe';
 import { PAN_STEP, isViewerPath, panForKey, stepForKey, type ViewerStep } from './viewerKeys';
 import { useDoubleTap } from './useDoubleTap';
 import { useMousePan } from './useMousePan';
 import { openFrom, returnTo, returnToPage } from './openFrom';
+import { usePullClose, type PullShell } from './usePullClose';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
 import type { LinkOf } from './viewerShellLoader';
 import { whenIdle } from './whenIdle';
@@ -32,6 +34,13 @@ function sameChrome(a: ViewerChromeState | null, b: ViewerChromeState): boolean 
 }
 
 const NO_PEEKS: ReadonlyMap<string, ViewerPeek> = new Map();
+
+/** The photograph a move left, by peekKey, the way the move went, and the one left before it that is still sliding out beyond it, or null. */
+interface Leaving {
+    key: string;
+    step: ViewerStep;
+    before: string | null;
+}
 
 type PrefetchOptions = NonNullable<Parameters<ReturnType<typeof useRouter>['prefetch']>[1]>;
 /**
@@ -70,8 +79,12 @@ async function revisedOf(response: Response): Promise<Revised> {
  * none, so the bound is this check's (coordinator bug review, 11-04). One conditional GET per visible Viewer, mostly a 304.
  */
 export const REVISION_CHECK_MS = 30_000;
+/** A photograph that waited this long for the next one's page has dimmed (`waiting` in StoryViewer.module.css). */
+const WAITED_MS = 550;
 /** A move's announcement waits this long after its photograph arrives, so rapid presses give one message (#178). */
 export const ANNOUNCE_SETTLE_MS = 250;
+/** How long the end's words stay by the controls after a press there. */
+export const END_NOTICE_MS = 2500;
 /** About how long the browser glides the zoomed photograph after an arrow press: a press inside it goes on from where that one was heading. */
 const PAN_SETTLE_MS = 400;
 
@@ -129,7 +142,9 @@ export interface ViewerShellProps {
  * In both, Left and Right move (see stepForKey), and so does a horizontal
  * swipe on the photograph's stage (see useSwipe), which on a phone takes the
  * ground above and below the photograph too. A double-tap there toggles
- * Zoom, as the Zoom button does (see useDoubleTap). Previous and
+ * Zoom, as the Zoom button does (see useDoubleTap), and one tap clears
+ * everything but the photograph away, until the next. In the modal, pulling
+ * the photograph down closes it (see usePullClose). Previous and
  * Next replace the history entry without scrolling, an end announces itself
  * and doesn't move, and each move is announced in a polite live region
  * that's empty at mount (#178): 250 ms after its photograph arrives, so rapid
@@ -179,11 +194,23 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const { catalogApiHref, photoHref } = useSiteRoutes();
     const [chrome, setChrome] = useState<ViewerChromeState | null>(null);
     const [zoomed, setZoomed] = useState(false);
+    /** Whether a tap cleared the bar, the arrows and the words away, leaving the photograph alone. Null until the first. */
+    const [bare, setBare] = useState<boolean | null>(null);
+    const showAround = useCallback(() => setBare((value) => (value === null ? null : false)), []);
     /** The technical details, open or not, for the whole visit: a move keeps them as they are (#7, decided). */
     const [technicalOpen, setTechnicalOpen] = useState(false);
     const { message, say, drop } = useLiveMessage();
     /** The direction a move was asked for offline, which the notice by the controls names, or null (#178). */
     const [offline, setOffline] = useState<ViewerStep | null>(null);
+    /** The end a press just met, which the notice by the controls names for a moment, or null. */
+    const [end, setEnd] = useState<ViewerStep | null>(null);
+    const endTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const clearEnd = useCallback(() => {
+        if (endTimer.current !== null) clearTimeout(endTimer.current);
+        endTimer.current = null;
+        setEnd(null);
+    }, []);
+    useEffect(() => clearEnd, [clearEnd]);
     /** Whether ViewerUnavailable is the child: the photograph isn't there, so neither are its controls (#178). */
     const [unavailable, setUnavailable] = useState(false);
     const unavailableRef = useRef(false);
@@ -204,6 +231,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     /** The move decided and on its way, from the photograph it leaves, so the counter and accents show it at once. */
     const [pending, setPending] = useState<{ from: string; direction: ViewerStep } | null>(null);
     const pendingRef = useRef<typeof pending>(null);
+    /** When the move on its way was asked for. */
+    const askedAt = useRef(0);
     /** The latest press of a control or a key while a move was on its way, which runs once its photograph arrives. */
     const queued = useRef<ViewerStep | null>(null);
     /** The peeks the shell has, by peekKey (revision and photo ID): every photograph it has shown, and the neighbors it asked the endpoint for. */
@@ -219,7 +248,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
      * been on the photograph it's the only peek beside the stage, and it goes once the slide lands, so a photograph
      * passed stops loading (#6 gap 30): a visitor who never drags has no use for it there.
      */
-    const [leaving, setLeaving] = useState<string | null>(null);
+    const [leaving, setLeaving] = useState<Leaving | null>(null);
     /** Counts the arrivals' slides, so a slide stopped by the next one doesn't clear that one's `leaving`. */
     const slides = useRef(0);
     const requested = useRef(new Set<string>());
@@ -276,6 +305,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const step = useCallback(
         (direction: ViewerStep, settling = false) => {
             if (chrome === null || unavailableRef.current) return;
+            showAround();
             const motion = reduced ? null : motionRef.current;
             // A move already on its way is the one the visitor sees settling, or, under reduced motion, the one whose
             // photograph is coming. A press or a key now is remembered, the latest one, and runs once that photograph
@@ -289,8 +319,13 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
                 // The end alone, at once (#178). A move's message still settling is dropped: the end says where the
                 // visitor is, and the photograph they're on is never said again after it.
                 announce(boundaryText(direction, chrome.seriesTitle));
+                setOffline(null);
+                setEnd(direction);
+                if (endTimer.current !== null) clearTimeout(endTimer.current);
+                endTimer.current = setTimeout(clearEnd, END_NOTICE_MS);
                 return;
             }
+            clearEnd();
             // Offline, the next page can't come (#178): say so by the controls and in the region, and stay.
             if (offlineNow()) {
                 setOffline(direction);
@@ -313,10 +348,11 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             }
             const next = { from: chrome.photoId, direction };
             pendingRef.current = next;
+            askedAt.current = performance.now();
             setPending(next);
             router.replace(href, { scroll: false });
         },
-        [chrome, router, reduced, dropGesture, announce, clearAnnouncement],
+        [chrome, router, reduced, dropGesture, announce, clearAnnouncement, clearEnd, showAround],
     );
 
     /**
@@ -381,18 +417,29 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         if (motion !== null && !reduced) {
             // The photograph left slides out beside this one, and is beside the stage until the slide lands.
             const slide = ++slides.current;
-            setLeaving(left);
-            motion.arrive(moved?.direction ?? null, () => {
-                if (slides.current === slide) setLeaving(null);
+            // Pressed on before the last one had left the screen: that one goes on beyond it, so the stage is never bare.
+            const step = moved?.direction ?? null;
+            setLeaving((last) => (left === null || step === null ? null : { key: left, step, before: last?.step === step ? last.key : null }));
+            root?.toggleAttribute('data-waited', performance.now() - askedAt.current > WAITED_MS);
+            motion.arrive(step, () => {
+                if (slides.current !== slide) return;
+                setLeaving(null);
+                root?.removeAttribute('data-waited');
             });
             motion.wordsIn();
+        }
+        // Read past the photograph's top, the next would come in part hidden under the bar: the page goes back up to it.
+        // Not with the technical details open, where the visitor is comparing them from one photograph to the next.
+        const [top, bar] = [STAGE_SELECTOR, 'header'].map((selector) => root?.querySelector(selector)?.getBoundingClientRect());
+        if (root && top && bar && !technicalOpen && top.top < bar.bottom - 1) {
+            (root instanceof HTMLDialogElement ? root : window).scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' });
         }
         const active = document.activeElement;
         const lost = moved?.held != null && !moved.held.isConnected;
         if (root && lost && (active === null || active === document.body)) {
             root.querySelector<HTMLElement>(`[data-viewer-step="${moved.direction}"]`)?.focus();
         }
-    }, [chrome, reduced, announce]);
+    }, [chrome, reduced, announce, technicalOpen]);
 
     // A photograph whose file fails says so here too, as its box does for the eye. After the move's words, never in their place.
     const failed = chrome?.failed ?? false;
@@ -461,7 +508,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         const motion = new StageMotion(root);
         motionRef.current = motion;
         return () => {
-            motion.reset();
+            motion.dispose();
             if (motionRef.current === motion) motionRef.current = null;
         };
     }, []);
@@ -844,9 +891,47 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     useEffect(() => {
         doubleTapRef.current = hasImage ? toggleZoom : () => undefined;
     }, [hasImage, toggleZoom]);
-    useDoubleTap(rootRef, { toggleRef: doubleTapRef, photoId: chrome?.photoId ?? null });
+    const tapRef = useRef<() => void>(() => undefined);
+    useEffect(() => {
+        tapRef.current = hasImage ? () => setBare((value) => !value) : () => undefined;
+    }, [hasImage]);
+    useDoubleTap(rootRef, { toggleRef: doubleTapRef, tapRef, photoId: chrome?.photoId ?? null });
+    // What a tap cleared away comes back with the next tap, a move (step), a key, a mouse, or a scroll of the page. Never on
+    // a timer. It takes no touch meanwhile, so a tap where Close was only brings it back; a screen reader still presses it.
+    useEffect(() => {
+        const root = rootRef.current;
+        if (!bare || root === null) return;
+        const onStage = (event: Event) => event.target instanceof Element && event.target.closest(STAGE_SELECTOR) !== null;
+        const unlessOnStage = (event: Event) => {
+            if (!onStage(event)) showAround();
+        };
+        const onPointer = (event: PointerEvent) => {
+            if (event.pointerType === 'mouse') showAround();
+        };
+        document.addEventListener('keydown', showAround, true);
+        document.addEventListener('scroll', unlessOnStage, true);
+        root.addEventListener('click', unlessOnStage);
+        root.addEventListener('pointermove', onPointer);
+        return () => {
+            document.removeEventListener('keydown', showAround, true);
+            document.removeEventListener('scroll', unlessOnStage, true);
+            root.removeEventListener('click', unlessOnStage);
+            root.removeEventListener('pointermove', onPointer);
+        };
+    }, [bare, showAround]);
     // A mouse's double-click is the same Zoom, and it drags the zoomed photograph.
     useMousePan(rootRef, doubleTapRef);
+
+    // On a phone, pulling the photograph down closes the modal too. The page keeps the browser's own pull to reload.
+    const pullShell = useRef<PullShell>({ ready: () => false, motion: false, close });
+    useEffect(() => {
+        pullShell.current = {
+            ready: () => !zoomedRef.current && !unavailableRef.current && pendingRef.current === null && !closing.current && !isPinched(window.visualViewport?.scale),
+            motion: !reduced,
+            close,
+        };
+    }, [reduced, close]);
+    usePullClose(rootRef, pullShell, mode === 'modal');
 
     const actions = useMemo<ViewerChromeActions>(() => ({ step: (direction) => step(direction), close }), [step, close]);
     const busy = pending !== null;
@@ -854,9 +939,14 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const besideStage = useMemo<ReadonlyMap<string, ViewerPeek>>(() => {
         if (reduced) return NO_PEEKS;
         if (touched) return peeks;
-        const peek = leaving === null ? undefined : peeks.get(leaving);
-        return leaving === null || peek === undefined ? NO_PEEKS : new Map([[leaving, peek]]);
+        const peek = leaving === null ? undefined : peeks.get(leaving.key);
+        return leaving === null || peek === undefined ? NO_PEEKS : new Map([[leaving.key, peek]]);
     }, [reduced, touched, peeks, leaving]);
+    /** The photograph left before the last one, while it is still on its way out. */
+    const farther = useMemo(() => {
+        const peek = leaving === null || leaving.before === null ? undefined : peeks.get(leaving.before);
+        return leaving === null || peek === undefined ? null : { side: leaving.step === 'next' ? ('previous' as const) : ('next' as const), peek };
+    }, [peeks, leaving]);
     const context = useMemo<ViewerShellContext>(
         () => ({
             mode,
@@ -867,11 +957,12 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             technicalOpen,
             setTechnicalOpen,
             peeks: besideStage,
+            farther,
             busy,
             reportUnavailable,
             close,
         }),
-        [mode, chrome, zoomed, headingId, report, technicalOpen, besideStage, busy, reportUnavailable, close],
+        [mode, chrome, zoomed, headingId, report, technicalOpen, besideStage, farther, busy, reportUnavailable, close],
     );
     // The counter, the accents and the arrows' ends show a move once it's decided, before its photograph arrives, the
     // accent from every peek the shell has, beside the stage or not. Under reduced motion nothing slides, so they
@@ -906,6 +997,12 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
                     {offlineText(offline)}
                 </p>
             )}
+            {/* The same place says a press met an end, for the eye: the region has said it. */}
+            {end !== null && shown !== null && !unavailable && (
+                <p className={styles.offline} data-viewer-end="" aria-hidden="true">
+                    {boundaryText(end, shown.seriesTitle)}
+                </p>
+            )}
             {/* The leaving photograph's words, over the new ones for the 70 ms of their fade out (StageMotion.wordsIn). Empty otherwise. */}
             <div className={styles.leaving} data-viewer-leaving="" aria-hidden="true" />
             <p className="sr-only" role="status" aria-live="polite" data-viewer-announcer="">
@@ -923,6 +1020,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
                 data-surface="viewer"
                 data-viewer-mode="modal"
                 data-pinched={pinched ? '' : undefined}
+                data-bare={bare ?? undefined}
                 aria-labelledby={headingId}
                 className={styles.viewer}
                 style={surface}
@@ -939,6 +1037,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             data-surface="viewer"
             data-viewer-mode="page"
             data-pinched={pinched ? '' : undefined}
+            data-bare={bare ?? undefined}
             className={styles.viewer}
             style={surface}
         >
