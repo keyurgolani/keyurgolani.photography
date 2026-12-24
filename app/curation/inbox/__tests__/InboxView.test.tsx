@@ -685,7 +685,7 @@ describe('the forms', () => {
         // The captions say what the form starts from, not the suggestion it no longer shows.
         expect(screen.getByText('Starts on Harbor, where it was approved.')).toBeInTheDocument();
         expect(screen.queryByText(/Suggested leaving it unassigned/)).toBeNull();
-        expect(screen.getByRole('textbox', { name: 'Draft description' })).toHaveAccessibleDescription('The description it was approved with. Clear it to withdraw it.');
+        expect(screen.getByRole('textbox', { name: 'Draft description' })).toHaveAccessibleDescription('The description the photograph has now. Clear it to withdraw it.');
         expect(screen.queryByText(/^Nothing is suggested/)).toBeNull();
         await press(screen.getByRole('button', { name: 'Approve into draft' }));
         expect(sent.forms[0].fields).toMatchObject({ series: 'ser_harbor', intent: 'approve' });

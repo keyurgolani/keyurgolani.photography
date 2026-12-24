@@ -927,8 +927,8 @@ export function seriesCaption(
 export function descriptionHint(detail: Pick<InboxDetail, 'edits' | 'placed'>): string {
     const fromEdit = detail.edits?.description !== undefined;
     const saved = defaultDescription(detail);
-    if (saved?.kind === 'described') return fromEdit ? 'Your saved description. Clear it to withdraw it.' : 'The description it was approved with. Clear it to withdraw it.';
-    if (saved?.kind === 'decorative') return fromEdit ? 'Saved as decorative. Uncheck Decorative to withdraw it.' : 'Marked decorative when it was approved. Uncheck Decorative to withdraw it.';
+    if (saved?.kind === 'described') return fromEdit ? 'Your saved description. Clear it to withdraw it.' : 'The description the photograph has now. Clear it to withdraw it.';
+    if (saved?.kind === 'decorative') return fromEdit ? 'Saved as decorative. Uncheck Decorative to withdraw it.' : 'The photograph is marked decorative now. Uncheck Decorative to withdraw it.';
     return 'Publishing waits until the photograph has a description or is marked decorative.';
 }
 
