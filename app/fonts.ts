@@ -1,16 +1,17 @@
 import localFont from 'next/font/local';
 
-// Self-hosted from app/fonts/, whose README names each file's source and version.
+// Self-hosted from app/fonts/, whose README names each file's source and version, and how it was cut to the weights
+// the site uses: both at 400 and 500, and the sans to 700 for the curator's screens.
 
 export const serif = localFont({
-  src: [{ path: './fonts/newsreader/newsreader-latin-wght-normal.woff2', weight: '200 800', style: 'normal' }],
+  src: [{ path: './fonts/newsreader/newsreader-latin-wght-400-500-normal.woff2', weight: '400 500', style: 'normal' }],
   variable: '--font-serif',
   display: 'swap',
   adjustFontFallback: 'Times New Roman',
 });
 
 export const sans = localFont({
-  src: [{ path: './fonts/inter/inter-latin-wght-normal.woff2', weight: '100 900', style: 'normal' }],
+  src: [{ path: './fonts/inter/inter-latin-wght-400-700-normal.woff2', weight: '400 700', style: 'normal' }],
   variable: '--font-sans',
   display: 'swap',
   adjustFontFallback: 'Arial',
