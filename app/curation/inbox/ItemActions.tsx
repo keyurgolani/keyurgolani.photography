@@ -911,7 +911,8 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             {...submitOff(saving)}
         >
             <Plus size={16} aria-hidden="true" />
-            {movesFrom(detail, start, again.id) ? `Move it to ${again.label}` : `Put it in ${again.label} too`}
+            {/* In the strip, "it" would be the photograph the strip is about, the one just left (gc-7). */}
+            {movesFrom(detail, start, again.id) ? `Move ${arrivalSlot ? 'this next one' : 'it'} to ${again.label}` : `Put ${arrivalSlot ? 'this next one' : 'it'} in ${again.label} too`}
         </button>
     ) : null;
     const members = chosen?.members.filter((member) => member.photoId !== detail.photoId) ?? [];
@@ -944,7 +945,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             {caption ? <p className={styles.hint}>{caption}</p> : null}
             {move ? <p className={styles.hint}>{move}</p> : null}
             {from ? <input type="hidden" name="moveFrom" value={from} /> : null}
-            {arrivalSlot ? createPortal(againButton ?? (took !== null && took === seriesValue ? <p>It goes in {chosen?.label} when you approve it.</p> : null), arrivalSlot) : againButton}
+            {arrivalSlot ? createPortal(againButton ?? (took !== null && took === seriesValue ? <p>{`${itemName(detail)} goes in ${chosen?.label} when you approve it.`}</p> : null), arrivalSlot) : againButton}
             {evidence.length > 0 ? (
                 <ul className={styles.evidence}>
                     {evidence.map((line, index) => (
