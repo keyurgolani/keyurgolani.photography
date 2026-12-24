@@ -7,7 +7,7 @@ import { VARIANT_FORMATS, VARIANT_WIDTHS } from '@/lib/identity/variants';
 import { mediaUrl } from '@/lib/media/url';
 import { setPrefersReducedMotion } from '@/test/matchMedia';
 import StoryViewer from '../StoryViewer';
-import ViewerShell, { MOVE_WAIT_MS } from '../ViewerShell';
+import ViewerShell, { MOVE_WAIT_MS, OFFLINE_NOTICE_MS } from '../ViewerShell';
 import { lateText, offlineText } from '../viewerLabels';
 import ViewerUnavailable from '../ViewerUnavailable';
 import type { ViewerMode } from '../viewerContext';
@@ -1244,6 +1244,29 @@ describe('offline (#178)', () => {
         fireEvent.click(step('Next photograph'));
         expect(document.querySelector('[data-viewer-offline]')).toBeNull();
         expect(router.replace).toHaveBeenCalledTimes(2);
+    });
+
+    it('the notice fades after a few seconds, stays for a screen reader, and returns on the next press', () => {
+        vi.useFakeTimers();
+        renderShell('page', 2);
+        go(false);
+        const notice = () => document.querySelector('[data-viewer-offline]')!;
+        fireEvent.click(step('Next photograph'));
+        advance(OFFLINE_NOTICE_MS - 1);
+        expect(notice()).not.toHaveAttribute('data-faded');
+        advance(1);
+        expect(notice()).toHaveAttribute('data-faded');
+        expect(notice()).toHaveTextContent(offlineText('next'));
+        expect(notice()).not.toHaveAttribute('aria-hidden');
+        // The same press again: its whole time again.
+        fireEvent.click(step('Next photograph'));
+        expect(notice()).not.toHaveAttribute('data-faded');
+        advance(OFFLINE_NOTICE_MS - 1);
+        fireEvent.click(step('Next photograph'));
+        advance(OFFLINE_NOTICE_MS - 1);
+        expect(notice()).not.toHaveAttribute('data-faded');
+        advance(1);
+        expect(notice()).toHaveAttribute('data-faded');
     });
 
     it('an end offline is still the end', () => {
