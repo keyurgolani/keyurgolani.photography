@@ -1,7 +1,7 @@
 /* The theme menu's popover and its choices. Loaded after hydration by ThemeMenuPopoverStyles.tsx, so they aren't in
    any page's first-load CSS; the menu opens only once they're in (components/ThemeMenu.tsx). */
-/* The popover, in the top layer, under the nav's end. Anchor positioning would tie it to the button; until then it
-   takes the nav's corner, which is where the button always is. */
+/* The popover, in the top layer, under the nav's end: the nav's corner, or the button itself where there are anchors
+   (below). */
 .theme-menu-popover {
   position: fixed;
   inset: calc(var(--site-nav-height) + 0.25rem) var(--site-gutter) auto auto;
@@ -29,6 +29,31 @@
   max-height: calc(100dvh - var(--site-nav-height) - 1.5rem);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Under its button, wherever that is: large text wraps the nav to several rows, and a menu at one row's height would
+   cover the button that closes it. The choices scroll in what's left of the screen below. */
+@supports (position-area: bottom) {
+  .theme-menu-button {
+    anchor-name: --theme-button;
+  }
+
+  .theme-menu-popover {
+    inset: auto;
+    max-height: calc(100% - 1rem);
+    margin: 0.625rem 0 0.375rem;
+    position-anchor: --theme-button;
+    position-area: bottom span-left;
+  }
+
+  .theme-menu-popover:popover-open {
+    display: flex;
+  }
+
+  .theme-menu-scroll {
+    flex: 1;
+    max-height: none;
+  }
 }
 
 .theme-menu-group {
