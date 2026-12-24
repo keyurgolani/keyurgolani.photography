@@ -75,7 +75,7 @@
   --viewer-stage-pad: clamp(0.75rem, 2vw, 1.5rem);
   /* The reading area's own sizes, shared with the lead it keeps in the first screen below. */
   --viewer-reading-pad: clamp(1rem, 2.5vw, 1.75rem);
-  --viewer-title-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem);
+  --viewer-title-size: var(--gah-type-subtitle);
   /* The reading area's share of the first screen, the same for every photograph whatever it holds (9a's fixed stage):
      its accent rule and top padding (4 px over the pad), a title's line, the gap, the first line of a caption, and half a rem under it.
      A tall screen has room for the caption's second line too (below). */

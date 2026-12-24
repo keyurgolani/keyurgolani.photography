@@ -201,7 +201,7 @@
 .fallbackFullName {
   max-width: 100%;
   font-family: var(--font-serif), serif;
-  font-size: var(--lts-type-plate);
+  font-size: var(--gah-type-title);
   font-weight: 400;
   line-height: 1;
   letter-spacing: -0.03em;

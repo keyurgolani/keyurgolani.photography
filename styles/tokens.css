@@ -7,6 +7,9 @@
   --gah-type-display: clamp(2.375rem, 1.5rem + 3.5vw, 4.75rem);
   --gah-display-leading: 0.9;
   --gah-display-tracking: -0.04em;
+  /* A series' name in a list, or a heading within a page, then a chapter's or a photograph's title. */
+  --gah-type-title: clamp(1.5rem, 1.1rem + 1.2vw, 2.25rem);
+  --gah-type-subtitle: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem);
   --gah-type-statement: clamp(1rem, 0.9rem + 0.4vw, 1.1875rem);
   --gah-type-ui: 0.875rem;
   --gah-type-label: 0.75rem;

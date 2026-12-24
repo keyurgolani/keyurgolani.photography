@@ -200,7 +200,7 @@
 /* Authored: the title and the short statement. */
 .seriesTitle {
   margin: 0;
-  font-size: clamp(1.625rem, 1.2rem + 1.4vw, 2.5rem);
+  font-size: var(--gah-type-title);
   line-height: 1.05;
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
