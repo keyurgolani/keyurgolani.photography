@@ -72,9 +72,9 @@ const FRAME_GROUND = rgba('#101311');
 const PANEL = '#ecdfbf';
 
 describe('About in each theme', () => {
-  it("paints Dark with the shell's own dark: its ground and nav glass, no paper, no ribs, and the caption on the mat", () => {
+  it("paints Dark with the shell's own dark: its ground, no paper, no ribs, and the caption on the mat", () => {
     const t = themeTokens('dark');
-    expect([t['--lts-paper'], t['--lts-glass']]).toEqual([shellToken('--gah-ground'), shellToken('--gah-glass')]);
+    expect(t['--lts-paper']).toBe(shellToken('--gah-ground'));
     expect([t['--lts-ribs'], t['--lts-shadow']]).toEqual(['none', 'none']);
     expect([t['--lts-frame-ground'], t['--lts-caption-bg'], t['--lts-plate']]).toEqual(Array(3).fill(t['--lts-frame']));
   });
@@ -93,7 +93,7 @@ describe('About in each theme', () => {
     expect(contrast(over(t['--lts-ink-soft'], paper), paper), 'ink soft').toBeGreaterThanOrEqual(4.5);
     // Black draws no rule round a link at rest; the brand's line lights it on hover and focus.
     if (theme !== 'black') expect(contrast(over(t['--lts-link-rule'], paper), paper), 'link rule').toBeGreaterThanOrEqual(3);
-    // The nav's edge, the strong rule, still reads where it's drawn.
+    // The strong rule still reads where it's drawn.
     expect(contrast(over(t['--lts-rule-strong'], paper), paper), 'strong rule').toBeGreaterThanOrEqual(3);
     // Black puts the frame's ground on its own black (--lts-frame-ground, which about.module.css reads).
     const band = over(t['--lts-caption-bg'], t['--lts-frame-ground'] ? rgba(t['--lts-frame-ground']) : FRAME_GROUND);
@@ -117,10 +117,9 @@ describe('About in each theme', () => {
     expect([t['--lts-ribs'], t['--lts-shadow'], t['--lts-caption-bg']]).toEqual(['none', 'none', 'transparent']);
   });
 
-  it('draws no line in Black: no hairline under the nav (C2-5), and no box or resting glow round a link', () => {
+  it('draws no box or resting glow round a link in Black', () => {
     const t = themeTokens('black');
-    // --lts-rule's only reader is the About nav's bottom edge (SiteNav.module.css).
-    expect([t['--lts-rule'], t['--lts-link-rule'], t['--about-glow-rest']]).toEqual(['transparent', 'transparent', '0']);
+    expect([t['--lts-link-rule'], t['--about-glow-rest']]).toEqual(['transparent', '0']);
   });
 
   it('starts the name at the photo\'s edge in every theme, and the links at the statement\'s only where no box holds them', () => {

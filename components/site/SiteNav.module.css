@@ -18,6 +18,27 @@
   color: var(--gah-ink);
 }
 
+/* The first Tab stop, over the wordmark, and there only while it has the keyboard's focus. */
+.skip {
+  position: absolute;
+  z-index: 1;
+  top: 0.375rem;
+  left: var(--site-gutter);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 0.75rem;
+  background: var(--gah-raised);
+  color: var(--gah-ink);
+  font-family: var(--gah-font-sans);
+  font-size: var(--gah-type-ui);
+  font-weight: 500;
+}
+
+.skip:not(:focus-visible) {
+  clip-path: inset(50%);
+}
+
 .start,
 .end {
   display: flex;
@@ -25,7 +46,11 @@
   align-items: center;
 }
 
+/* The button's 20 px circle, not its 44 px target, stands on the page's edge, or as near it as leaves the focus ring
+   its 6 px on a phone. Moved, not given a margin, so the links stay centred. */
 .end {
+  position: relative;
+  left: min(12px, var(--site-gutter) - 6px);
   justify-content: flex-end;
 }
 
@@ -55,6 +80,20 @@
   font-family: var(--gah-font-serif);
   font-size: var(--gah-type-label);
   line-height: 1;
+  transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+/* Pointed at or focused, the mark answers as the theme circle at the other end does: a full-ink ring in a soft halo. */
+.wordmark:focus-visible .monogram {
+  border-color: var(--gah-ink);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--gah-ink) 9%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wordmark:hover .monogram {
+    border-color: var(--gah-ink);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--gah-ink) 9%, transparent);
+  }
 }
 
 .name {
@@ -93,13 +132,17 @@
   justify-content: center;
   min-width: 44px;
   min-height: 44px;
-  padding-inline: 0.75rem;
-  color: var(--gah-ink-muted);
+  /* 0.75rem from 390 px up. Less on a narrower phone, so the row fits 320 px in every browser, and less again as the
+     text grows, so the three links stay on one row. */
+  padding-inline: clamp(4px, 5.2vw - 0.5rem, 0.75rem);
+  color: var(--gah-ink-soft);
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-ui);
   font-weight: 500;
   text-decoration: none;
   text-underline-offset: 0.45em;
+  /* The pill's, so the focus ring follows it. */
+  border-radius: 999px;
   transition: color var(--motion-fast) var(--ease-standard);
 }
 
@@ -115,13 +158,13 @@
   text-decoration-thickness: 2px;
 }
 
-/* Pressed, and its page is on the way: lit at once, so a slow connection still answers the press. The underline stays
-   with the page on screen until the new one arrives. */
-.items .item:has([data-pending]) {
+/* Focused by keyboard, lit as under the pointer. Or pressed, and its page is on the way: lit at once, so a slow
+   connection still answers the press. The underline stays with the page on screen until the new one arrives. */
+.nav .items .item:is(:focus-visible, :has([data-pending])) {
   color: var(--gah-ink);
 }
 
-/* On Home the bar floats over the photograph, so it's glass (styles/glass.css), and its links take the soft ink. */
+/* On Home the bar floats over the photograph, so it's glass (styles/glass.css). */
 nav.nav[data-glass] {
   background: var(--glass-sheen), color-mix(in srgb, var(--gah-ground) var(--glass-tint), transparent);
   -webkit-backdrop-filter: var(--glass-filter);
@@ -137,10 +180,6 @@ nav.nav[data-glass] {
   }
 }
 
-.nav[data-glass] .item:not([aria-current], :has([data-pending])) {
-  color: var(--gah-ink-soft);
-}
-
 /* A drop of glass behind the current link, which slides to the one pointed at or focused, its two ends arriving a
    moment apart so it stretches on the way. It's placed by anchors, in CSS alone; a browser without them keeps the
    underline, which every browser has. */
@@ -148,6 +187,9 @@ nav.nav[data-glass] {
   .items {
     position: relative;
     isolation: isolate;
+    /* Under reduced motion globals.css gives everything a 0.01 ms transition, and with one here WebKit paints the drop's
+       own background and corners on the whole list too. */
+    transition: none;
   }
 
   .items:has([aria-current])::before {
@@ -202,31 +244,5 @@ nav.nav[data-glass] {
     .items::before {
       transition: left var(--motion-base) var(--ease-standard), right var(--motion-slow) var(--ease-spring);
     }
-  }
-}
-
-/* The paper variant, for About once #12 paints its paper ground. */
-.nav[data-surface='about'] {
-  background: var(--lts-glass);
-  box-shadow: inset 0 -1px 0 var(--lts-rule);
-  color: var(--lts-ink);
-}
-
-.nav[data-surface='about'] .monogram {
-  border-color: var(--gah-mark-rule, var(--lts-rule-strong));
-}
-
-.nav[data-surface='about'] .item {
-  color: var(--lts-ink-soft);
-}
-
-.nav[data-surface='about'] .item:has([data-pending]),
-.nav[data-surface='about'] .item[aria-current='page'] {
-  color: var(--lts-ink);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .nav[data-surface='about'] .item:hover {
-    color: var(--lts-ink);
   }
 }

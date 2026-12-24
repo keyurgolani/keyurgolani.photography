@@ -32,10 +32,9 @@ async function expectConfined(page: Page) {
 
 /** About's paper: Dark's is the shell's own ground (the project's dark device paints System as Dark); Light's is its own (R2-P1-2). */
 async function expectAboutSurface(page: Page, paper = '#080a09') {
-    await expect(page.locator('[data-surface]')).toHaveCount(2);
+    await expect(page.locator('[data-surface]')).toHaveCount(1);
     await expect(page.locator('main[data-surface="about"]')).toHaveCount(1);
-    await expect(page.locator('nav[aria-label="Primary"][data-surface="about"]')).toHaveCount(1);
-    expect(await tokensOf(page)).toEqual({ body: { paper: '', ground: '' }, nav: { paper, ground: '' }, main: { paper, ground: '' } });
+    expect(await tokensOf(page)).toEqual({ body: { paper: '', ground: '' }, nav: { paper: '', ground: '' }, main: { paper, ground: '' } });
 }
 
 // The harness server has published nothing, so its Home and Work are #21's error page; the catalog server's are the real ones.
@@ -47,13 +46,13 @@ for (const path of ['/', '/work', '/does-not-exist', `${CATALOG_ORIGIN}/`, `${CA
     });
 }
 
-test('on /about only main and the Primary nav carry the about surface, and neither sees a Chromatic Chapters token', async ({ page }) => {
+test('on /about only main carries the about surface, and it sees no Chromatic Chapters token', async ({ page }) => {
     await page.goto('/about');
     await waitForHydration(page);
     await expectAboutSurface(page);
 });
 
-test('on /about in Light the same two carry the about surface, on Light\'s own paper', async ({ page }) => {
+test('on /about in Light main alone carries the about surface, on Light\'s own paper', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.goto('/about');
     await waitForHydration(page);

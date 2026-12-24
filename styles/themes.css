@@ -239,12 +239,12 @@ html[data-theme='bright'] {
 
 /* Pointed at, or with its menu open: a full-ink ring in a halo of the nav pill's tint, as the links beside it answer. */
 .theme-menu-button:has(+ .theme-menu-popover:popover-open) .theme-menu-swatch {
-  box-shadow: 0 0 0 1px var(--swatch-lit, var(--gah-ink)), 0 0 0 7px color-mix(in srgb, var(--swatch-lit, var(--gah-ink)) 9%, transparent);
+  box-shadow: 0 0 0 1px var(--gah-ink), 0 0 0 7px color-mix(in srgb, var(--gah-ink) 9%, transparent);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .theme-menu-button:hover .theme-menu-swatch {
-    box-shadow: 0 0 0 1px var(--swatch-lit, var(--gah-ink)), 0 0 0 7px color-mix(in srgb, var(--swatch-lit, var(--gah-ink)) 9%, transparent);
+    box-shadow: 0 0 0 1px var(--gah-ink), 0 0 0 7px color-mix(in srgb, var(--gah-ink) 9%, transparent);
   }
 }
 
@@ -266,10 +266,4 @@ html:not([data-theme-choice='system']) [data-now],
 html:not([data-theme='light']) [data-now='light'],
 html:not([data-theme='dark']) [data-now='dark'] {
   display: none;
-}
-
-/* SiteNav's paper variant on About keeps the paper's ink. */
-[data-surface='about'] .theme-menu-button {
-  --swatch-lit: var(--lts-ink);
-  color: var(--lts-ink-soft);
 }

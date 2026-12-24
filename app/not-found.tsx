@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: { absolute: `Page not found · ${SITE
 export default function NotFound() {
   return (
     <>
-      <SiteNav />
+      <SiteNav lost />
       <StatusPage heading="Page not found" actions={<Link href={work?.href ?? '/'}>Browse the work</Link>}>
         This link may be out of date, or the work it pointed to is no longer published.
       </StatusPage>

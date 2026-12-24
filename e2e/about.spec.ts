@@ -39,9 +39,9 @@ test('passes axe', async ({ page }) => {
     await expectNoA11yViolations(page);
 });
 
-test('Tab goes through SiteNav, its theme control last, then the external links, and Shift+Tab walks back', async ({ page }) => {
+test('Tab goes through the skip link and SiteNav, its theme control last, then the external links, and Shift+Tab walks back', async ({ page }) => {
     await openAbout(page);
-    const stops = ['KG, Keyur Golani', '/', '/work', '/about', 'Theme: System (Dark now)', ...ENABLED.map((destination) => destination.href)];
+    const stops = ['#content', 'KG, Keyur Golani', '/', '/work', '/about', 'Theme: System (Dark now)', ...ENABLED.map((destination) => destination.href)];
     const forward: (string | undefined)[] = [];
     for (let press = 0; press < stops.length; press++) {
         await page.keyboard.press('Tab');
@@ -307,7 +307,7 @@ test.describe('the statement and portrait', () => {
         await expect(main(page).getByRole('heading')).toHaveCount(1);
         await expect(portrait(page).locator('figcaption')).toHaveText(caption);
         await expect(page.locator('main[data-surface="about"]')).toHaveCount(1);
-        await expect(primary(page)).toHaveAttribute('data-surface', 'about');
+        await expect(primary(page)).not.toHaveAttribute('data-surface');
     });
 
     test("the portrait loads from the host's site config folder, content-hashed, upright, and stripped, with portrait.json's alt and focal point", async ({ page }) => {

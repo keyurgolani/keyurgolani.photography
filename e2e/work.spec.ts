@@ -390,8 +390,8 @@ test('the series list carries the served revision, the one /api/ready names', as
 
 test('Tab reaches the entries right after SiteNav, in order, and Enter opens the focused series', async ({ page }) => {
     await openWork(page);
-    // The wordmark, Home, Work, About, and the theme toggle come first.
-    for (let press = 0; press < 5; press++) await page.keyboard.press('Tab');
+    // The skip link, the wordmark, Home, Work, About, and the theme toggle come first.
+    for (let press = 0; press < 6; press++) await page.keyboard.press('Tab');
     const hrefs: (string | null)[] = [];
     for (let press = 0; press < PUBLISHED.length; press++) {
         await page.keyboard.press('Tab');

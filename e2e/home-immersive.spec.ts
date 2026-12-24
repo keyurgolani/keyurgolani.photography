@@ -55,7 +55,9 @@ const position = (page: Page) => group(page).getByText(/^\d{2,} \/ \d{2,}$/);
 const playbackLabel = (page: Page) => playback(page).getByText(/^(Pause|Play)$/);
 const sequenceControls = (page: Page) => previous(page).or(next(page)).or(playback(page));
 /** Every control in the chrome. */
-const chromeControls = (page: Page) => chrome(page).locator('a[href], button');
+/** The skip link apart: it shows over the wordmark, and only while it has focus. */
+const skipLink = (page: Page) => chrome(page).getByRole('link', { name: 'Skip to content' });
+const chromeControls = (page: Page) => chrome(page).locator('a[href]:not([href="#content"]), button');
 const currentPhoto = (page: Page) => page.locator('[data-photo-id][aria-hidden="false"] img');
 
 /**
@@ -534,10 +536,14 @@ test.describe('the keyboard', () => {
     test('Tab reveals the chrome at once with a visible ring before anything activates, keyboard focus holds it, and focus leaving starts a fresh idle', async ({ page }) => {
         await openHome(page, { clock: true });
         await page.keyboard.press('Tab');
-        await expect(wordmark(page)).toBeFocused();
+        await expect(skipLink(page)).toBeFocused();
         await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
         await expect(page).toHaveURL('/');
-        expect(await effectiveOpacity(wordmark(page))).toBe(1);
+        expect(await effectiveOpacity(skipLink(page))).toBe(1);
+        await expectFocusRingVisible(skipLink(page));
+
+        await page.keyboard.press('Tab');
+        await expect(wordmark(page)).toBeFocused();
         await expectFocusRingVisible(wordmark(page));
 
         await runFor(page, IDLE * 4);
@@ -963,7 +969,8 @@ test.describe('contrast and reflow', () => {
         await page.goto('/');
         await waitForHydration(page);
         await expectHomeImmersive(page);
-        // Keyboard focus in the nav holds the chrome up through the checks.
+        // Keyboard focus in the nav holds the chrome up through the checks, past the skip link, which covers the wordmark.
+        await page.keyboard.press('Tab');
         await page.keyboard.press('Tab');
         await expect(main(page)).toHaveAttribute('data-chrome-holds', 'keyboard-focus');
 

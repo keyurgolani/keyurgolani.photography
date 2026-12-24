@@ -31,6 +31,18 @@ for (const theme of ['dark', 'light'] as const) {
             });
         }
 
+        test("a menu word's ring is round, as its pill is, and a text link's has a button's corners", async ({ page }) => {
+            await open(page, '/about');
+            await page.keyboard.press('Tab');
+            const nav = page.getByRole('navigation', { name: 'Primary' });
+            const word = nav.getByRole('link', { name: 'Work', exact: true });
+            await word.focus();
+            await expect(word).toHaveCSS('border-radius', '999px');
+            const wordmark = nav.getByRole('link', { name: 'KG, Keyur Golani' });
+            await wordmark.focus();
+            await expect(wordmark).toHaveCSS('border-radius', theme === 'light' ? '2px' : '3px');
+        });
+
         test('the About source link shows the focus ring', async ({ page }) => {
             await open(page, '/about');
             await expectFocusRingVisible(source(page));

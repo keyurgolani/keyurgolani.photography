@@ -13,7 +13,7 @@ export default function SiteNotFound() {
   const routes = useSiteRoutes();
   return (
     <>
-      <SiteNav />
+      <SiteNav lost />
       <StatusPage heading="Page not found" actions={<Link href={routes.workHref()}>Browse the work</Link>}>
         This link may be out of date, or the work it pointed to is no longer published.
       </StatusPage>
