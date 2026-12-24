@@ -15,7 +15,7 @@ interface StatusPageProps {
 export default function StatusPage({ heading, children, actions, standalone = false }: StatusPageProps) {
   return (
     <main className={standalone ? `${styles.page} ${styles.standalone}` : styles.page}>
-      <div className={styles.body}>
+      <div>
         <h1 className={styles.heading}>{heading}</h1>
         <p className={styles.text}>{children}</p>
         <div className={styles.actions}>{actions}</div>

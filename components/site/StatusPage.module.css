@@ -13,10 +13,6 @@
   color-scheme: var(--gah-color-scheme, dark);
 }
 
-.body {
-  max-width: 34rem;
-}
-
 /* The serif and its weight come from the global heading rule. */
 .heading {
   margin: 0;
@@ -26,6 +22,7 @@
 }
 
 .text {
+  max-width: 34rem;
   margin: 1.25rem 0 0;
   color: var(--gah-ink-soft);
   font-family: var(--gah-font-sans);
