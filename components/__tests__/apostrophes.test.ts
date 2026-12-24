@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '../../test/helpers/runTsx';
 
 // The words the site itself says to a visitor use the curly apostrophe, which the straight one sits badly beside in a
-// book face. The owner's own writing (data/artist.ts, and what's published) stays as it was typed, the curator's
-// screens are the owner's alone, and an error's message is for the log.
+// book face. The owner's own writing (data/artist.ts, and what's published) is stored as it was typed and curled as it's
+// shown (lib/site/curly.ts), the curator's screens are the owner's alone, and an error's message is for the log.
 
 const ROOTS = ['app', 'components'];
 const NOT_VISITOR = /(^|\/)(__tests__|curation|api)(\/|$)|SameOriginPostForm/;

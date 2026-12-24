@@ -5,6 +5,7 @@ import { VARIANT_FILE_RE, VARIANT_FORMATS, VARIANT_PIXELS, VARIANT_WIDTHS, type 
 import { shareResponse } from '../media/shareCard';
 import { parseShareFile, SHARE_SIZE, shareFile, shareFrameOf } from '../media/shareFrame';
 import { PORTRAIT_LIMITS, PORTRAIT_TOKEN_RE, readAboutPortrait, readPortraitSource, type AboutPortraitState, type FocalPoint } from './aboutPortrait';
+import { curly } from '../site/curly';
 import { globalSlot, slotKey } from '../globalSlot';
 
 /**
@@ -243,7 +244,7 @@ export async function aboutPortraitView(name: string, { logger = console, basePa
         set.retries += 1;
         encodeInto(set, [LQIP], logger);
     }
-    return { asset: portraitAsset(portrait, set?.lqip, basePath), alt: portrait.alt ?? defaultPortraitAlt(name), focalPoint: portrait.focalPoint ?? { x: 50, y: 50 } };
+    return { asset: portraitAsset(portrait, set?.lqip, basePath), alt: curly(portrait.alt ?? defaultPortraitAlt(name)), focalPoint: portrait.focalPoint ?? { x: 50, y: 50 } };
 }
 
 /** How the current portrait sits in a link preview, as a photograph does. */
@@ -255,7 +256,7 @@ function portraitFrame({ width, height, focalPoint }: Extract<AboutPortraitState
 export async function portraitShareImage(name: string): Promise<{ url: string; width: number; height: number; alt: string } | null> {
     const portrait = await readAboutPortrait();
     if (portrait.state !== 'ready') return null;
-    return { url: `/about/portrait/${portrait.token}/${shareFile(portraitFrame(portrait))}`, ...SHARE_SIZE, alt: portrait.alt ?? defaultPortraitAlt(name) };
+    return { url: `/about/portrait/${portrait.token}/${shareFile(portraitFrame(portrait))}`, ...SHARE_SIZE, alt: curly(portrait.alt ?? defaultPortraitAlt(name)) };
 }
 
 /** The share picture's answer: only the frame the portrait has now, drawn from its 1920 px variant, which only the current token has. */

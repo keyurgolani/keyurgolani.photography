@@ -1,3 +1,4 @@
+import { curly } from '../../site/curly';
 import { MAX_SLUG_LENGTH, SLUG_RE } from '../schema';
 import type { FocalPoint, SeriesRecord } from '../types';
 
@@ -14,6 +15,12 @@ export const CENTER: FocalPoint = Object.freeze({ x: 0.5, y: 0.5 });
 /** Authored text only when it holds something. */
 export function text(value: unknown): string | null {
     return typeof value === 'string' && /\S/.test(value) ? value : null;
+}
+
+/** The owner's words for a visitor, when there are any: text(), with its marks curled (lib/site/curly.ts). */
+export function words(value: unknown): string | null {
+    const typed = text(value);
+    return typed === null ? null : curly(typed);
 }
 
 /** An authored focal point when both coordinates fall in 0 to 1, else null. */

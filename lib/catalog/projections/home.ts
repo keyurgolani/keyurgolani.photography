@@ -5,8 +5,9 @@ import { PHOTO_ID_RE } from '../../identity/ids';
 import type { CatalogContent, CatalogReader, RouteBuilder } from '../reader';
 import { REVISION_ID_RE, SERIES_ID_RE } from '../schema';
 import type { Crop, FocalPoint, SeriesRecord, SiteRecord } from '../types';
+import { curly } from '../../site/curly';
 import { imageOf, type Ladder } from './ladder';
-import { CENTER, focal, openableSeries, seriesParams, text, type ScreenCatalog } from './shared';
+import { CENTER, focal, openableSeries, seriesParams, words, type ScreenCatalog } from './shared';
 
 /**
  * #4's Home read model: the featured series' authored sequence, from one
@@ -151,7 +152,7 @@ export interface HomeSource {
  */
 function altOf(alt: Photo['alt'] | undefined, position: number, total: number): string {
     if (alt?.kind === 'position') return photoImageAlt({ position, total });
-    return alt?.kind === 'described' ? text(alt.text) ?? '' : '';
+    return alt?.kind === 'described' ? words(alt.text) ?? '' : '';
 }
 
 /** One featured series that resolves, with its members in authored order and where its opening photograph sits among them. */
@@ -236,8 +237,8 @@ function loopSeriesOf({ series, members, openingIndex }: LoopEntry, routes: Pick
         id: series.id,
         slug: series.slug,
         href: routes.seriesHref(series.slug),
-        title: series.title,
-        shortStatement: text(series.shortStatement),
+        title: curly(series.title),
+        shortStatement: words(series.shortStatement),
         photoIds: members.map((photo) => photo.id),
         openingPhotoId: members[openingIndex].id,
         ...(cover && { coverPhotoId: cover.id }),

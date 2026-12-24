@@ -1,8 +1,9 @@
 import { parseShareFile, SHARE_SIZE, shareFrameOf, shareUrl } from '../../media/shareFrame';
 import type { CatalogContent } from '../reader';
 import type { SeriesRecord } from '../types';
+import { curly } from '../../site/curly';
 import { imageOf } from './ladder';
-import { focal, openableSeries, text } from './shared';
+import { focal, openableSeries, words } from './shared';
 
 type Photo = CatalogContent['photos'][number];
 
@@ -41,7 +42,7 @@ export function leadShareOf(source: { listSeries(): readonly SeriesRecord[]; pho
     for (const series of source.listSeries()) {
         const photo = openableSeries(source, series) ? source.photosOf(series.id).find((member) => member.id === series.cover?.photoId) : undefined;
         if (!photo || imageOf(photo, false) === null) continue;
-        return { ...shareImageOf(photo, series.cover), alt: (photo.alt.kind === 'described' ? text(photo.alt.text) : null) ?? `${series.title}, cover photograph` };
+        return { ...shareImageOf(photo, series.cover), alt: (photo.alt.kind === 'described' ? words(photo.alt.text) : null) ?? `${curly(series.title)}, cover photograph` };
     }
     return null;
 }

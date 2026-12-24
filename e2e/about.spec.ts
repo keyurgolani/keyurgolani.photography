@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import sharp from 'sharp';
 import { artist } from '../data/artist';
+import { curly } from '../lib/site/curly';
 import { expectNoA11yViolations } from './support/a11y';
 import { STAND_IN_PORTRAIT } from './support/aboutPortrait';
 import { expectFocusRingVisible, expectNoFadeOnBlur, expectRingNotClipped } from './support/focus';
@@ -158,7 +159,8 @@ test('the Site source link and the rest drop their focus ring at once on blur', 
 // The portrait is the generated stand-in the servers read from their site
 // config folder (e2e/support/write-site-config.ts), never a committed file.
 
-const { profile } = artist;
+/** The profile as a visitor reads it: typed with straight marks, shown with curled ones. */
+const profile = { ...artist.profile, statementHeading: curly(artist.profile.statementHeading), statementParagraphs: artist.profile.statementParagraphs.map(curly) };
 /** Absorbs subpixel layout. */
 const SLACK = 0.5;
 
