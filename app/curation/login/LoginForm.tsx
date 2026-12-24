@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import SameOriginPostForm from '@/components/site/SameOriginPostForm';
+import { useMissing } from '../useMissing';
 import styles from './login.module.css';
 
 interface LoginFormProps {
@@ -15,6 +16,7 @@ interface LoginFormProps {
 
 /** The sign-in form (page.tsx). It only collects the passphrase and says what the page tells it: the server checks and counts. */
 export default function LoginForm({ describedBy, failed, refusal }: LoginFormProps) {
+  const { missing, onInvalid, typed } = useMissing();
   return (
     <SameOriginPostForm
       className={styles.form}
@@ -40,10 +42,19 @@ export default function LoginForm({ describedBy, failed, refusal }: LoginFormPro
         autoComplete="current-password"
         required
         autoFocus
-        aria-invalid={failed ? true : undefined}
-        aria-describedby={describedBy}
+        onInvalid={onInvalid}
+        onInput={typed}
+        aria-invalid={failed || missing ? true : undefined}
+        aria-describedby={missing ? 'curator-passphrase-missing' : describedBy}
       />
-      {refusal}
+      {/* In place of the last try's answer, which this press has moved on from. */}
+      {missing ? (
+        <p id="curator-passphrase-missing" className={styles.refusal} role="alert">
+          Enter your passphrase.
+        </p>
+      ) : (
+        refusal
+      )}
     </SameOriginPostForm>
   );
 }

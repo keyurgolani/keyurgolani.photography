@@ -57,6 +57,25 @@ describe('a reason or a path typed and not sent (m-413)', () => {
     });
 });
 
+describe('a required field sent empty', () => {
+    it.each([
+        ['Dismiss', 'dismiss-reason', {}, 'Dismissing needs a reason.'],
+        ['Bind', 'bind-path', { ...missing, linkedFiles: [] }, 'Type the library path of the file that replaces it.'],
+    ])('%s says so under the field, and sends nothing', async (name, id, overrides, message) => {
+        render(item(overrides as Partial<InboxDetail>));
+        await press(name);
+        expect(screen.getByText(message)).toHaveAttribute('role', 'alert');
+        expect(field(id)).toHaveFocus();
+        expect(field(id)).toHaveAttribute('aria-invalid', 'true');
+        expect(field(id)).toHaveAccessibleDescription(expect.stringContaining(message));
+        expect(sent).toHaveLength(0);
+        type(id, 'trips/other.jpg');
+        expect(screen.queryByText(message)).toBeNull();
+        await press(name);
+        expect(sent).toHaveLength(1);
+    });
+});
+
 describe("a new series' title and address (m-413)", () => {
     const title = () => screen.getByLabelText('Title');
     const slug = () => screen.getByLabelText('Web address (optional)');

@@ -6,6 +6,7 @@ import styles from '../curator.module.css';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
 import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, releaseItem, reopenItem, restoreItem, retryItem } from './actions';
 import { keepPage, pressUnanswered } from '../keepPage';
+import { useMissing } from '../useMissing';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import DraftNote from './DraftNote';
 import OlderWords from './OlderWords';
@@ -277,17 +278,19 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
         const file = suggested.find((entry) => entry.libraryPath === typed);
         setChoice(file ? `suggested:${file.id}` : 'typed');
     });
+    const noPath = useMissing();
     const pathRef = useRef<HTMLInputElement>(null);
     const firstFileRef = useRef<HTMLInputElement>(null);
     const refusedBind = state.status !== 'idle' && state.status !== 'done' && state.action === 'bind' ? state : null;
-    const pathError = refusedBind?.field === 'path' ? refusedBind.message : null;
+    const refusedPath = refusedBind?.field === 'path' ? refusedBind.message : null;
+    const pathError = noPath.missing ? 'Type the library path of the file that replaces it.' : refusedPath;
     // A refusal about which linked file shows by the files, while there are files to show it by.
     const filesError = refusedBind?.field === 'bindTo' && choices > 0 ? refusedBind.message : null;
     const answerSerial = state.status === 'idle' ? 0 : state.serial;
     useEffect(() => {
-        if (pathError) pathRef.current?.focus();
+        if (refusedPath) pathRef.current?.focus();
         else if (filesError) firstFileRef.current?.focus();
-    }, [answerSerial, pathError, filesError]);
+    }, [answerSerial, refusedPath, filesError]);
     return (
         <details className={styles.more} ref={more}>
             <summary>Bind to the file that replaces it</summary>
@@ -347,15 +350,17 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
                         spellCheck={false}
                         onChange={(event) => {
                             setPath(event.target.value);
+                            noPath.typed();
                             // Typing a path chooses it, so the file sent is the one in the field.
                             if (choices > 0) setChoice('typed');
                         }}
+                        onInvalid={noPath.onInvalid}
                         aria-invalid={pathError ? true : undefined}
                         aria-describedby={pathError ? 'bind-path-error bind-path-hint' : 'bind-path-hint'}
                     />
                 </label>
                 {pathError ? (
-                    <p className={styles.fieldError} id="bind-path-error" data-state="invalid">
+                    <p className={styles.fieldError} id="bind-path-error" data-state="invalid" role={noPath.missing ? 'alert' : undefined}>
                         {pathError}
                     </p>
                 ) : null}
@@ -534,6 +539,7 @@ function DismissForm({ detail, activeRevisionId, state, pending, ready, slot, su
     const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'dismiss'), () => {
         if (more.current) more.current.open = true;
     });
+    const { missing, onInvalid, typed } = useMissing();
     return (
         <details className={styles.more} ref={more}>
             <summary>Dismiss with a reason</summary>
@@ -541,8 +547,28 @@ function DismissForm({ detail, activeRevisionId, state, pending, ready, slot, su
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 <label className={styles.label}>
                     Reason
-                    <input className={styles.control} id="dismiss-reason" name="reason" value={reason} onChange={(event) => setReason(event.target.value)} required maxLength={500} autoComplete="off" />
+                    <input
+                        className={styles.control}
+                        id="dismiss-reason"
+                        name="reason"
+                        value={reason}
+                        required
+                        maxLength={500}
+                        autoComplete="off"
+                        onChange={(event) => {
+                            setReason(event.target.value);
+                            typed();
+                        }}
+                        onInvalid={onInvalid}
+                        aria-invalid={missing ? true : undefined}
+                        aria-describedby={missing ? 'dismiss-reason-error' : undefined}
+                    />
                 </label>
+                {missing ? (
+                    <p className={styles.fieldError} id="dismiss-reason-error" data-state="invalid" role="alert">
+                        Dismissing needs a reason.
+                    </p>
+                ) : null}
                 {kept === null ? null : <DraftNote kept={kept} />}
                 <div className={styles.actions}>
                     <button type="submit" name="intent" value="dismiss" className={styles.button} {...submitOff(pending)}>
