@@ -5,7 +5,7 @@ import { openFrom, returnTo, returnToPage } from '../openFrom';
 interface Call {
     element: Element;
     keyframes: Keyframe[];
-    animation: { playState: string; finish: () => void; onfinish: (() => void) | null };
+    animation: { playState: string; finish: () => void; cancel: () => void; onfinish: (() => void) | null };
 }
 let calls: Call[] = [];
 
@@ -41,7 +41,7 @@ beforeEach(() => {
     vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => (run(0), 0));
     Object.assign(Element.prototype, {
         animate(this: Element, keyframes: Keyframe[]) {
-            const animation: Call['animation'] = { playState: 'running', onfinish: null, finish: vi.fn(() => animation.onfinish?.()) };
+            const animation: Call['animation'] = { playState: 'running', onfinish: null, cancel: vi.fn(), finish: vi.fn(() => animation.onfinish?.()) };
             calls.push({ element: this, keyframes, animation });
             return animation;
         },
@@ -113,6 +113,22 @@ describe('the modal closes back into its place', () => {
         const flight = callOn(document.body.querySelector('body > [aria-hidden="true"] img'))!;
         expect(flight.keyframes[0].boxShadow).toContain('7.000px');
         expect(flight.keyframes[1].boxShadow).toContain('5px');
+    });
+
+    it('lands at the strength the series page shows it at, and opens from that', () => {
+        const anchor = link(new DOMRect(20, 300, 300, 200));
+        anchor.style.opacity = '0.9';
+        const dialog = modal(imageAt(new DOMRect(200, 100, 600, 400)));
+        openFrom(dialog, anchor);
+        expect(callOn(dialog.querySelector('figure'))!.keyframes.map(({ opacity }) => opacity)).toEqual([0.9, 1]);
+        returnTo(dialog, anchor);
+        const copy = callOn(document.body.querySelector('body > [aria-hidden="true"] img'))!;
+        expect(copy.keyframes.map(({ opacity }) => opacity)).toEqual([1, 0.9]);
+        // Never both at once: its own is hidden until the copy goes.
+        const own = calls.filter((call) => call.element === anchor.querySelector('img')).at(-1)!;
+        expect(own.animation.cancel).not.toHaveBeenCalled();
+        copy.animation.onfinish!();
+        expect(own.animation.cancel).toHaveBeenCalledOnce();
     });
 
     it('waits over a place whose own file is still loading, then goes', () => {

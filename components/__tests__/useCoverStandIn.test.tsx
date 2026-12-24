@@ -88,6 +88,14 @@ describe('arriveInFrame', () => {
         expect(animate).toHaveBeenCalledOnce();
     });
 
+    it('fades a cover to the strength its place has only once it is there', () => {
+        page('cover-i', 'none');
+        screen.getByTestId('cover-i').style.opacity = '0.9';
+        pace('600ms');
+        arriveInFrame('cover-i');
+        expect(animate).toHaveBeenLastCalledWith([{ opacity: 1 }, { opacity: 1, offset: 600 / 900 }, {}], 900);
+    });
+
     it('does nothing under reduced motion, whose durations are 0, or for a cover that has left the page', () => {
         const { unmount } = page('cover-g', '0 0 0 12px red');
         pace('0ms');

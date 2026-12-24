@@ -27,6 +27,13 @@ export function printBox(image: HTMLImageElement): Box {
     return { left: left + (width - w) / 2, top: top + (height - h) / 2, width: w, height: h };
 }
 
+/** How strong the page round it lets an image show: the series page fades one away from the middle of the screen (styles/scroll-grow.css). */
+function strengthOf(image: Element): number {
+    let strength = 1;
+    for (let at = image.parentElement; at !== null; at = at.parentElement) strength *= parseFloat(getComputedStyle(at).opacity || '1');
+    return strength;
+}
+
 /** The link's photograph on the series page, or null when it has none to show, or none on screen to fly from or to. */
 function printOf(link: Element | null): { image: HTMLImageElement; box: Box } | null {
     const image = link?.querySelector('img') ?? null;
@@ -74,7 +81,10 @@ export function openFrom(dialog: HTMLDialogElement, link: Element | null): void 
         if (!hidden(at)) {
             // The stage clips what leaves it, and the photograph starts outside it.
             stage.style.overflow = 'visible';
-            const flight = print.animate([{ transformOrigin: '0 0', transform: move(source.box, at) }, { transformOrigin: '0 0', transform: 'none' }], FLIGHT);
+            const flight = print.animate(
+                [{ transformOrigin: '0 0', transform: move(source.box, at), opacity: strengthOf(source.image) }, { transformOrigin: '0 0', transform: 'none', opacity: 1 }],
+                FLIGHT,
+            );
             flight.onfinish = () => {
                 stage.style.overflow = '';
             };
@@ -171,8 +181,8 @@ function openUp(copy: HTMLElement, flight: Animation, cut: Edges): void {
 /**
  * The modal is about to leave the page: a copy of the photograph on it goes to its place on the series page while the
  * ground fades. It starts as the visitor sees it, cut where the Viewer cuts it, whenever they close, and goes with the
- * page if they scroll on meanwhile, in the mat it hangs in here, which thins to the one it has there. One with no place
- * on screen there fades where it is.
+ * page if they scroll on meanwhile, in the mat it hangs in here, which thins to the one it has there, and at the strength
+ * the page shows it at there. One with no place on screen there fades where it is.
  */
 export function returnTo(dialog: HTMLDialogElement, link: Element | null): void {
     // Measured in the next frame: the page may have just scrolled to the photograph, and its entrance follows the scroll.
@@ -208,17 +218,19 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
         copy.style.cssText = `position:absolute;max-width:none;transform-origin:0 0;left:${at.left}px;top:${at.top}px;width:${at.width}px;height:${at.height}px`;
     };
     const mat = surroundOf(shown.closest(PRINT));
+    const strength = strengthOf(shown);
     stand(from);
     const cut = hiddenEdges(viewer, from);
     if (cut !== null) copy.style.clipPath = inset(cut);
     copy.style.boxShadow = mat;
+    copy.style.opacity = `${strength}`;
     layer.append(copy);
     when((link) => {
         const fading = ground.animate([{ opacity: 1 }, { opacity: 0 }], timing);
         const place = placeOf(link, shown);
         if (place === null) {
             fading.onfinish = landed;
-            copy.animate([{ opacity: 1 }, { opacity: 0 }], timing);
+            copy.animate([{ opacity: strength }, { opacity: 0 }], timing);
             return;
         }
         const { image, box } = place;
@@ -226,22 +238,27 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
         layer.style.cssText += `;position:absolute;inset:${window.scrollY}px auto auto ${window.scrollX}px;width:${window.innerWidth}px;height:${window.innerHeight}px`;
         ground.style.position = 'fixed';
         stand(box);
-        // Its own place is empty until the photograph is back in it.
-        image.animate([{ opacity: 0 }, { opacity: 0 }], FLIGHT.duration - 30);
+        // Its own place is empty until the photograph is back in it. The two change over in one go: both at once, not quite
+        // at full strength, would show stronger than either.
+        const empty = image.animate([{ opacity: 0 }, { opacity: 0 }], FLIGHT.duration + 2 * HOLD_MS);
+        const settled = () => {
+            empty.cancel();
+            landed();
+        };
         const flight = copy.animate(
             [
-                { transform: move(from, box), boxShadow: thinned(mat, box.width / from.width) },
-                { transform: 'none', boxShadow: matOf(image, box) },
+                { transform: move(from, box), boxShadow: thinned(mat, box.width / from.width), opacity: strength },
+                { transform: 'none', boxShadow: matOf(image, box), opacity: strengthOf(image) },
             ],
             { ...FLIGHT, fill: 'forwards' },
         );
         if (cut !== null) openUp(copy, flight, [cut[0] * (box.height / from.height), cut[1] * (box.width / from.width), cut[2] * (box.height / from.height), cut[3] * (box.width / from.width)]);
         flight.onfinish = () => {
-            if (image.complete) return landed();
-            const timer = setTimeout(landed, HOLD_MS);
+            if (image.complete) return settled();
+            const timer = setTimeout(settled, HOLD_MS);
             const done = () => {
                 clearTimeout(timer);
-                landed();
+                settled();
             };
             for (const type of ['load', 'error']) image.addEventListener(type, done, { once: true });
         };
