@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import KeepPlace, { PLACE_KEY } from '../KeepPlace';
 
@@ -26,7 +26,7 @@ describe('KeepPlace', () => {
     it("notes the link that opens the next page in this one's entry, beside Next's own keys", () => {
         render(<Page />);
         click('B');
-        expect(window.history.state).toEqual({ next: 'router keys', [PLACE_KEY]: { at: 2, href: '/work/b' } });
+        expect(window.history.state).toEqual({ next: 'router keys', [PLACE_KEY]: { at: 0, href: '/work/b' } });
     });
 
     it('on the way back focuses that link without scrolling, once', () => {
@@ -84,15 +84,73 @@ describe('KeepPlace', () => {
     });
 
     it('moves nothing when something has focus already, or the link is another one now', () => {
-        window.history.replaceState({ [PLACE_KEY]: { at: 2, href: '/work/gone' } }, '');
+        window.history.replaceState({ [PLACE_KEY]: { at: 0, href: '/work/gone' } }, '');
         const gone = render(<Page />);
         expect(document.body).toHaveFocus();
         gone.unmount();
         const field = document.body.appendChild(document.createElement('input'));
         field.focus();
-        window.history.replaceState({ [PLACE_KEY]: { at: 2, href: '/work/b' } }, '');
+        window.history.replaceState({ [PLACE_KEY]: { at: 0, href: '/work/b' } }, '');
         render(<Page />);
         expect(field).toHaveFocus();
         field.remove();
+    });
+
+    describe('on Home', () => {
+        /** The menu's Work link and the story's go to the same page, and the photograph's comes in with the photograph. */
+        const Home = ({ photograph = '/work/a/photo/ph_1' }: { photograph?: string | null }) => (
+            <>
+                <a href="/work">Work</a>
+                {photograph !== null && <a href={photograph}>7 / 12</a>}
+                <a href="/work">All bodies of work</a>
+                <KeepPlace home />
+            </>
+        );
+
+        it("returns to the photograph's link once it's there, a moment after the page", async () => {
+            const page = render(<Home />);
+            click('7 / 12');
+            page.unmount();
+            const back = render(<Home photograph={null} />);
+            expect(document.body).toHaveFocus();
+            back.rerender(<Home photograph="/work/a/photo/ph_0" />);
+            await Promise.resolve();
+            expect(document.body).toHaveFocus();
+            back.rerender(<Home />);
+            await waitFor(() => expect(screen.getByRole('link', { name: '7 / 12' })).toHaveFocus());
+        });
+
+        it('returns to the link that was pressed, not another to the same page', () => {
+            const page = render(<Home />);
+            click('All bodies of work');
+            page.unmount();
+            render(<Home photograph={null} />);
+            expect(screen.getByRole('link', { name: 'All bodies of work' })).toHaveFocus();
+        });
+
+        it('waits no longer than the visitor does nothing', async () => {
+            const page = render(<Home />);
+            click('7 / 12');
+            page.unmount();
+            const back = render(<Home photograph={null} />);
+            fireEvent.pointerDown(document.body);
+            back.rerender(<Home />);
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            expect(document.body).toHaveFocus();
+        });
+
+        it("notes Firefox's press by key, which counts as one click", () => {
+            render(<Home />);
+            const link = screen.getByRole('link', { name: '7 / 12' });
+            link.addEventListener('click', (event) => event.preventDefault(), { once: true });
+            fireEvent(link, new PointerEvent('click', { detail: 1, pointerType: '', bubbles: true, cancelable: true }));
+            expect(place()).toEqual({ at: 0, href: '/work/a/photo/ph_1' });
+        });
+
+        it('notes no press by a pointer, whose focus would hold the slideshow', () => {
+            render(<Home />);
+            click('7 / 12', { detail: 1 });
+            expect(place()).toBeUndefined();
+        });
     });
 });
