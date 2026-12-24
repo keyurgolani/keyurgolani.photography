@@ -1,15 +1,16 @@
 .page {
-  display: flex;
   min-height: calc(100svh - var(--site-nav-height));
-  align-items: center;
-  padding: 3rem var(--site-gutter);
+  padding: var(--page-top) var(--site-gutter) 3rem;
   background: var(--gah-ground);
   color: var(--gah-ink);
 }
 
-/* No SiteNav above it, so the ground fills the window, and its native controls follow the theme. */
+/* No SiteNav above it, so the ground fills the window, the words sit in its middle, and its native controls follow the theme. */
 .standalone {
+  display: flex;
   min-height: 100svh;
+  align-items: center;
+  padding-block: 3rem;
   color-scheme: var(--gah-color-scheme, dark);
 }
 
