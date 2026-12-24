@@ -13,6 +13,12 @@ const last = (selector: string, prop: string) => {
   return value;
 };
 
+describe("Home's controls", () => {
+  it("end where the menu's do, on the inline margin the title starts at", () => {
+    expect(last('.sequence', 'padding')).toBe('0 var(--home-print-inline) var(--home-print-corner)');
+  });
+});
+
 // A backdrop-filter sees nothing past an ancestor under full opacity, so a layer that fades shows its glass unfrosted.
 describe("Home's chrome fades its pieces, not its layer", () => {
   it('switches the layer with no transition of its own, and off only once receding ends', () => {
