@@ -403,12 +403,18 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             });
             motion.wordsIn();
         }
+        // Read past the photograph's top, the next would come in part hidden under the bar: the page goes back up to it.
+        // Not with the technical details open, where the visitor is comparing them from one photograph to the next.
+        const [top, bar] = [STAGE_SELECTOR, 'header'].map((selector) => root?.querySelector(selector)?.getBoundingClientRect());
+        if (root && top && bar && !technicalOpen && top.top < bar.bottom - 1) {
+            (root instanceof HTMLDialogElement ? root : window).scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' });
+        }
         const active = document.activeElement;
         const lost = moved?.held != null && !moved.held.isConnected;
         if (root && lost && (active === null || active === document.body)) {
             root.querySelector<HTMLElement>(`[data-viewer-step="${moved.direction}"]`)?.focus();
         }
-    }, [chrome, reduced, announce]);
+    }, [chrome, reduced, announce, technicalOpen]);
 
     // A photograph whose file fails says so here too, as its box does for the eye. After the move's words, never in their place.
     const failed = chrome?.failed ?? false;

@@ -264,6 +264,41 @@ describe('a press at an end shows the words too', () => {
     });
 });
 
+describe('a move after reading on', () => {
+    /** The page as scrolled by `by`: the stage's top is that far under the bar's foot, at 60. */
+    const scrolled = (by: number) => {
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+            if (this.matches('header')) return new DOMRect(0, 0, 390, 60);
+            return new DOMRect(0, 60 - by, 390, 600);
+        });
+        return vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    };
+
+    it('goes back up to the photograph that arrives when its top would be under the bar', () => {
+        const { move } = renderShell('page', 1);
+        const scrollTo = scrolled(120);
+        fireEvent.click(step('Next photograph'));
+        move(2);
+        expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: 'smooth' });
+    });
+
+    it('stays where it is at the top, and with the technical details open', () => {
+        const top = renderShell('page', 1);
+        const scrollTo = scrolled(0);
+        fireEvent.click(step('Next photograph'));
+        top.move(2);
+        top.unmount();
+        const open = renderShell('page', 1, { technical: true });
+        scrolled(120);
+        Object.assign(Element.prototype, { scrollIntoView: vi.fn() });
+        fireEvent.click(screen.getByRole('button', { name: 'Show technical details' }));
+        fireEvent.click(step('Next photograph'));
+        open.move(2);
+        expect(scrollTo).not.toHaveBeenCalled();
+        delete (Element.prototype as Partial<Element>).scrollIntoView;
+    });
+});
+
 describe('announcements settle (#178)', () => {
     it('gives a move\'s position, title and description 250 ms after the photograph arrives', () => {
         vi.useFakeTimers();
