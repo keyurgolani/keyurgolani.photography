@@ -1,7 +1,7 @@
 /**
  * About's Light Takes Shape tokens for each theme, over the paper in styles/surfaces/light-takes-shape.css.
  *   Dark    the shell's own dark, from its tokens,
- *           a mat one step above the ground with the caption on it, and the name panel in the same tone,
+ *           no mat, the caption on the ground under the print, and the name panel one step above it,
  *           so About is the same room as Home and Work:
  *           no paper, no ribs.
  *   Light   Light's own paper and mat: toned paper, no ribs, a matted portrait, blue-black link rules.
@@ -24,12 +24,13 @@ const DARK = [
   '--lts-ink-soft:var(--gah-ink-soft)',
   '--lts-ribs:none',
   '--lts-rule-strong:var(--gah-rule-strong)',
+  '--lts-frame-width:0px',
   '--lts-frame:var(--gah-surface)',
-  '--lts-frame-ground:var(--gah-surface)',
+  '--lts-frame-ground:var(--gah-ground)',
   '--lts-shadow:none',
   '--lts-plate:var(--gah-surface)',
   '--lts-link-rule:var(--gah-rule-strong)',
-  '--lts-caption-bg:var(--gah-surface)',
+  '--lts-caption-bg:transparent',
   '--lts-caption-ink:var(--gah-ink)',
 ].join(';');
 const LIGHT = [

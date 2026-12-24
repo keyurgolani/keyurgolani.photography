@@ -77,7 +77,7 @@ describe('About in each theme', () => {
     expect(t['--lts-paper']).toBe(shellToken('--gah-ground'));
     expect(t['--lts-ribs']).toBe('none');
     expect(t['--lts-link-rule']).toBe(shellToken('--gah-rule-strong'));
-    expect([t['--lts-frame-ground'], t['--lts-caption-bg']]).toEqual(Array(2).fill(t['--lts-frame']));
+    expect([t['--lts-frame-width'], t['--lts-frame-ground'], t['--lts-caption-bg']]).toEqual(['0px', t['--lts-paper'], 'transparent']);
     expect(t['--lts-shadow']).toBe('none');
     expect(t['--lts-plate']).toBe(shellToken('--gah-surface'));
   });

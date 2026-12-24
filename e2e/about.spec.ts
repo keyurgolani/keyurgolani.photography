@@ -494,6 +494,8 @@ test.describe('the statement and portrait at set sizes', () => {
     // nothing moves when the photo is missing or fails mid-load.
     for (const [width, height] of [[1440, 900], [390, 844]] as const) {
         test(`keep the photo frame's box, tone, and the statement's place when the photo fails mid-load at ${width} by ${height}`, async ({ page }) => {
+            // Light, which has a mat to read the tone of. Dark and Black have none.
+            await page.addInitScript(() => localStorage.setItem('theme', 'light'));
             await page.setViewportSize({ width, height });
             // The image request hangs, then fails, after the frame has painted.
             let fail: () => void = () => undefined;
