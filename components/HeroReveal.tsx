@@ -320,7 +320,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
     void document.fonts?.ready.then(measure);
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     observer?.observe(root);
-    for (const region of root.querySelectorAll('[data-chrome-region="nav"], [data-chrome-region="story"]')) observer?.observe(region);
+    for (const region of root.querySelectorAll('[data-chrome-region="nav"], [data-chrome-region="story"], [data-chrome-panel]')) observer?.observe(region);
     return () => {
       current = false;
       observer?.disconnect();

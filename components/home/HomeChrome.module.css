@@ -50,6 +50,8 @@
   --gah-control-ink: #0b0b0b;
   --gah-action-hover: #333;
   --gah-panel-alpha: 0.78;
+  /* Short enough to end inside the frame. */
+  --glass-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.45);
 }
 
 :global(html[data-theme='black']) .root {
@@ -72,7 +74,7 @@
 /* The copy's scrim follows the photograph's tone in Light and Bright (spec §5, §10): over a dark photograph a paper or
    white scrim reads as fog, so the copy takes a dark scrim and light ink there. HomeSequence samples the photograph
    under the copy at each slide change (badgePlace.ts's copyTone()) and sets data-copy-tone on Home's root; unmeasured
-   means light, the theme's own. The theme still owns the margin, the mat, the nav, the button, the pill and the badge,
+   means light, the theme's own. The theme still owns the margin, the mat, the nav, the pill and the badge,
    and the panel's alpha and the phone hold don't change. Dark never reads it. */
 :global(html[data-theme='light']) .root[data-copy-tone='dark'] {
   --gah-scrim-rgb: 41 35 29;
@@ -84,6 +86,13 @@
   --gah-scrim-rgb: 11 11 11;
   --gah-scrim-ink: #ffffff;
   --gah-scrim-ink-soft: #e6e6e6;
+}
+
+/* Enter turns with it, or All bodies of work, on its pale glass, is the brighter of the two. */
+:global(html:is([data-theme='light'], [data-theme='bright'])) .root[data-copy-tone='dark'] {
+  --gah-action: var(--gah-scrim-ink);
+  --gah-action-ink: rgb(var(--gah-scrim-rgb));
+  --gah-action-hover: var(--gah-scrim-ink-soft);
 }
 
 /* The chrome layer sits above the intro's grain (40), ripples (41), and
@@ -98,7 +107,8 @@
   z-index: 50;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
+  /* The title's panel can reach past a small phone's side, and paints nothing there. */
+  overflow: hidden auto;
   /* The controls' own corner clears most of it. */
   padding-bottom: max(0px, env(safe-area-inset-bottom) - var(--home-print-corner));
   /* A control focused at an edge scrolls in with room for its ring, as StoryViewer's does: on a short screen the
@@ -115,18 +125,25 @@
   flex: 1 0 auto;
 }
 
+/* On a low window the title's panel would paint over the menu. */
+@media (max-height: 30rem) {
+  .story {
+    overflow-y: clip;
+  }
+}
+
 .sequence {
   display: flex;
   flex: none;
   justify-content: flex-end;
-  padding: 0 max(var(--home-print-corner), env(safe-area-inset-right)) var(--home-print-corner);
+  padding: 0 var(--home-print-inline) var(--home-print-corner);
 }
 
 /* A phone held sideways inside its browser's bars, about 330 to 340 px tall, has no room for the controls under the
    links, so their foot hung off the screen. There they share the links' row, centred on it: up by the story's 1rem
    foot, the links' 44 px and 4 px more. As wide as the controls, the region leaves the links to the pointer. A failure
    note needs the height, and enlarged text scrolls, so both keep the rows apart. */
-@media (min-width: 41.5rem) and (max-height: 24rem) {
+@media (min-width: 40rem) and (max-height: 24rem) {
   :global(main:not([data-text-enlarged])) .sequence:not(:has([data-failed])) {
     align-self: flex-end;
     margin-top: calc(-1rem - 48px);
@@ -155,7 +172,8 @@
   background: none;
 }
 
-@media (max-width: 39.99rem) {
+/* An upright phone's, and any screen too narrow for the panel. Held sideways this wash covered the whole photograph. */
+@media (max-width: 39.99rem) and (orientation: portrait), (max-width: 29.99rem) {
   .vignette {
     background: linear-gradient(0deg, rgb(8 10 9 / 0.92) 0%, rgb(8 10 9 / 0.28) 66%, rgb(8 10 9 / 0.12) 100%);
   }

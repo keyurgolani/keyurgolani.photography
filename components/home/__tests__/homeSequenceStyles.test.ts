@@ -72,6 +72,16 @@ describe("Home's slide framing", () => {
   });
 });
 
+describe("Home's stage", () => {
+  it("is as tall as Home itself, so a phone's toolbars never cut the photograph's foot", () => {
+    expect(declarations('.carousel').height).toBe('var(--gah-stage-size, 100%)');
+    const chrome = postcss.parse(read('HomeChrome.module.css'));
+    const heights: string[] = [];
+    chrome.walkRules('.root', (rule: Rule) => rule.walkDecls('height', (decl) => void heights.push(decl.value)));
+    expect(heights).toEqual(['100dvh']);
+  });
+});
+
 describe("Home's change of photograph", () => {
   const THEMES = ":global(html:not([data-theme='black']))";
   const inMotion: Record<string, Record<string, string>> = {};
@@ -99,6 +109,21 @@ describe("Home's change of photograph", () => {
   });
 });
 
+describe("Home's controls", () => {
+  const controls = postcss.parse(read('HomeSequenceControls.module.css'));
+  const found: Record<string, Record<string, string>> = {};
+  controls.walkRules((rule: Rule) => {
+    const at = rule.parent?.type === 'atrule' ? `${(rule.parent as AtRule).params} ` : '';
+    rule.walkDecls((decl) => void ((found[`${at}${rule.selector}`] ??= {})[decl.prop] = decl.important ? `${decl.value} !important` : decl.value));
+  });
+
+  it('draw the ring inside the button, both its colours, clear of the count beside it', () => {
+    const ring = found['.row .button:focus-visible'];
+    expect(ring['outline-offset']).toBe('calc(-1 * var(--focus-ring-width))');
+    expect(ring['box-shadow']).toBe('inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark) !important');
+  });
+});
+
 describe("Home's slow zoom", () => {
   it('is still moving when the photograph changes, even after a rest on the controls gave it its whole time again', () => {
     const [, seconds, easing] = /^home-slow-zoom (\d+)s (\S+) forwards$/.exec(declarations('.zoom').animation)!;
@@ -122,5 +147,15 @@ describe("Home's slide stylesheet", () => {
     });
     const source = read('CatalogSequence.tsx');
     expect([...classes].filter((name) => !source.includes(`styles.${name}`))).toEqual([]);
+  });
+});
+
+describe("Home's controls under a mouse", () => {
+  it('answer with reduced motion too, but not on a Play that does nothing', () => {
+    const fills: string[] = [];
+    postcss.parse(read('HomeSequenceControls.module.css')).walkRules(".button:not([aria-disabled='true']):hover", (rule) => {
+      rule.walkDecls((decl) => void fills.push(`${(rule.parent as AtRule).params} ${decl.prop}: ${decl.value}`));
+    });
+    expect(fills).toEqual(['(hover: hover) and (pointer: fine) background: color-mix(in srgb, currentcolor 9%, transparent)']);
   });
 });

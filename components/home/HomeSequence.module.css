@@ -5,7 +5,8 @@
   position: var(--gah-stage-position, relative);
   inset: var(--gah-stage-inset, auto);
   width: var(--gah-stage-size, 100%);
-  height: var(--gah-stage-size, 100vh); /* Full screen */
+  /* Home's own height (HomeChrome.module.css), which leaves out a phone's toolbars. */
+  height: var(--gah-stage-size, 100%);
   overflow: hidden;
   box-shadow: var(--gah-stage-surround, none);
   background-color: var(--gah-mat-fill, #000);

@@ -436,8 +436,8 @@ for (const { name: where, project, viewport, ...rest } of WHITE_CASES) {
             expect(await worstTextContrast(page, target), `the ${name}'s worst contrast over the white photograph`).toBeGreaterThanOrEqual(AA);
         }
         // Below 360 px the link stays under Enter the series (CatalogHome.module.css), so only the contrast applies.
-        if (project !== 'mobile' || (viewport && viewport.width < 360)) return;
-        // On a phone the link rides Enter's row, inside the print, and adds no height: the title sits where it does with
+        if (viewport && viewport.width < 360) return;
+        // Everywhere else the link rides Enter's row, inside the print, and adds no height: the title sits where it does with
         // the link taken out of the layout, which is next's story. Dark's phone wash is today's, so the title needs that.
         const [enterBox, workBox] = await Promise.all([enter(page).boundingBox(), allWork(page).boundingBox()]);
         const contentRight = await page.locator('[data-chrome-region="story"] > div').evaluate((el) => el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight));
