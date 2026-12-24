@@ -727,6 +727,18 @@ describe('arrow keys while zoomed, with focus outside the photograph', () => {
         expect(scrollTo).toHaveBeenCalledTimes(2);
     });
 
+    it('move the Viewer when the photograph has nothing to either side, wherever focus is, and Up and Down never do', () => {
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1200);
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        stage().focus();
+        expect(fireEvent.keyDown(stage(), { key: 'ArrowDown' })).toBe(true);
+        expect(router.replace).not.toHaveBeenCalled();
+        expect(fireEvent.keyDown(stage(), { key: 'ArrowRight' })).toBe(false);
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(3), { scroll: false });
+        expect(zoom()).toHaveAttribute('aria-pressed', 'false');
+    });
+
     it('are left to the photograph once it has focus, and to the page from the reading area', () => {
         renderShell('page', 2, { withImage: true, technical: true });
         fireEvent.click(zoom());

@@ -466,7 +466,7 @@ describe('StoryViewer', () => {
             resize(120);
             resize(500.4);
             fireEvent.click(screen.getByRole('button', { name: 'Zoom' }));
-            // clamp(fitted, 2 * fitted, 1920), rounded up, never under the fitted width.
+            // Twice the fitted width, rounded up.
             expect(container.querySelector('source[type="image/webp"]')).toHaveAttribute('sizes', '1001px');
         } finally {
             vi.unstubAllGlobals();
@@ -510,12 +510,12 @@ describe('StoryViewer', () => {
     });
 
     it.each([
-        // fitted, zoomed: clamp(fitted, 2 * fitted, the largest file's width).
+        // fitted, zoomed: twice, up to the largest file's width, and never less than 1.6 times.
         [600, 1200],
         [960, 1920],
         [1200, 1920],
-        // A very wide screen: Zoom never shrinks the photograph.
-        [2400, 2400],
+        // A very wide screen: Zoom still makes the photograph larger.
+        [2400, 3840],
     ])('zooms a photograph fitted at %i px to %i px', (fitted, zoomed) => {
         const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: fitted, height: fitted / 1.5, x: 0, y: 0, top: 0, left: 0, right: fitted, bottom: fitted / 1.5, toJSON: () => ({}) });
         try {

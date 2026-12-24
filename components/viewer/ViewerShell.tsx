@@ -90,6 +90,12 @@ const UPRIGHT_PLACE = 0.22;
 /** About how long the browser glides the zoomed photograph after an arrow press: a press inside it goes on from where that one was heading. */
 const PAN_SETTLE_MS = 400;
 
+/** Whether the zoomed photograph is wider than its stage, so a sideways drag or arrow moves it and not the Viewer. */
+function pansSideways(root: HTMLElement | null): boolean {
+    const stage = root?.querySelector(`${STAGE_SELECTOR}[data-zoomed]`);
+    return stage != null && stage.scrollWidth - stage.clientWidth > 1;
+}
+
 /** Whether the browser says it's offline at the press. Unknown counts as online. */
 function offlineNow(): boolean {
     return typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -301,7 +307,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         router.back();
     }, [router]);
 
-    const swipeShell = useRef<SwipeShell>({ zoomed, motion: false, previous: false, next: false, online: () => true, pending: () => false, step: () => undefined, engage: () => undefined });
+    const swipeShell = useRef<SwipeShell>({ zoomed: () => false, motion: false, previous: false, next: false, online: () => true, pending: () => false, step: () => undefined, engage: () => undefined });
     const { pinched, drop: dropGesture } = useSwipe(rootRef, { zoomed, shellRef: swipeShell, motionRef, photoId: chrome?.photoId ?? null });
 
     const step = useCallback(
@@ -595,6 +601,9 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         const photograph = stage.querySelector<HTMLElement>(CURRENT_SELECTOR);
         const upright = photograph !== null && photograph.offsetHeight > photograph.offsetWidth;
         stage.scrollTop = (stage.scrollHeight - stage.clientHeight) * (upright ? UPRIGHT_PLACE : 0.5);
+        // With nothing to either side, a sideways drag is a swipe, as it is unzoomed (StoryViewer.module.css).
+        stage.toggleAttribute('data-narrow', !pansSideways(rootRef.current));
+        return () => stage.removeAttribute('data-narrow');
     }, [zoomed]);
 
     // The photograph grows into its new size from the one it had. After this task and before the paint, since a double-tap
@@ -636,8 +645,9 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         zoomedRef.current = zoomed;
         stepRef.current = step;
         swipeShell.current = {
-            zoomed,
-            motion: !reduced,
+            zoomed: () => pansSideways(rootRef.current),
+            // Zoomed, there's no strip to follow the finger: the move comes at the lift.
+            motion: !reduced && !zoomed,
             previous: chrome?.previousHref != null,
             next: chrome?.nextHref != null,
             online: () => !offlineNow(),
@@ -875,7 +885,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             }
             if (zoomedRef.current) {
                 if (panZoomed(event)) event.preventDefault();
-                return;
+                // With nothing to either side, Left and Right move on, as they do unzoomed.
+                if (event.defaultPrevented || pansSideways(rootRef.current)) return;
             }
             const direction = stepForKey(event, false);
             if (direction === null) return;

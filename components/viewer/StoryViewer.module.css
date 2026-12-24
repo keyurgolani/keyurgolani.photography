@@ -446,6 +446,11 @@
   touch-action: manipulation;
 }
 
+/* No wider than the stage, it leaves a sideways drag to the swipe (ViewerShell). */
+.viewport[data-narrow] {
+  touch-action: pan-y pinch-zoom;
+}
+
 /* Its focus ring is an overlay inside the stage's edges, above the photograph: outside them the header and the words cover
    it, and a phone's screen ends. The stage itself scrolls, so the grid draws the ring in the stage's own cell. */
 .viewport[data-zoomed]:focus-visible {

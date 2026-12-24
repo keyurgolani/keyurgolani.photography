@@ -23,7 +23,8 @@ function besideStage(root: HTMLElement, target: Element): boolean {
 
 /** What the swipe reads from the shell as it goes, kept current there. */
 export interface SwipeShell {
-    zoomed: boolean;
+    /** Whether the photograph is zoomed with more of it to either side, which a sideways drag shows. */
+    zoomed(): boolean;
     /** False under reduced motion: nothing follows the finger, and a move is the cut at the lift. */
     motion: boolean;
     /** Whether there's a photograph each way, so a pull toward an end meets the rubber band. */
@@ -43,7 +44,7 @@ export interface SwipeShell {
  * Swipes on the Viewer's shell root (#9), which outlives every move, so a
  * gesture survives the photograph under it and its listeners go once. A
  * gesture starts on the photograph's stage, or on the ground and the words
- * under it (besideStage), while it isn't zoomed and the page isn't
+ * under it (besideStage), while it isn't zoomed wider than the stage and the page isn't
  * pinch-zoomed, and the root takes the pointer's capture, so the lift
  * comes back to it wherever the finger ends. The rule is reduceSwipe's.
  * The stage's `touch-action: pan-y pinch-zoom` (StoryViewer.module.css)
@@ -127,7 +128,7 @@ export function useSwipe(
                 swipesWith(event.pointerType) &&
                 clearOfEdges(event.clientX, window.innerWidth) &&
                 (onStage || (target !== null && besideStage(root, target))) &&
-                !shell.zoomed &&
+                !shell.zoomed() &&
                 !isPinched(window.visualViewport?.scale) &&
                 !shell.pending() &&
                 motion?.pendingStep() == null;
