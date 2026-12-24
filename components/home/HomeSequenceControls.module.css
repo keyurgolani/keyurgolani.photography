@@ -104,6 +104,13 @@
   text-align: right;
 }
 
+/* The menu's own patch, with reduced motion too, where nothing grows. */
+@media (hover: hover) and (pointer: fine) {
+  .button:not([aria-disabled='true']):hover {
+    background: color-mix(in srgb, currentcolor 9%, transparent);
+  }
+}
+
 /* Scale feedback only with motion allowed, and hover only for a fine pointer. */
 @media (prefers-reduced-motion: no-preference) {
   .button {

@@ -140,3 +140,13 @@ describe("Home's slide stylesheet", () => {
     expect([...classes].filter((name) => !source.includes(`styles.${name}`))).toEqual([]);
   });
 });
+
+describe("Home's controls under a mouse", () => {
+  it('answer with reduced motion too, but not on a Play that does nothing', () => {
+    const fills: string[] = [];
+    postcss.parse(read('HomeSequenceControls.module.css')).walkRules(".button:not([aria-disabled='true']):hover", (rule) => {
+      rule.walkDecls((decl) => void fills.push(`${(rule.parent as AtRule).params} ${decl.prop}: ${decl.value}`));
+    });
+    expect(fills).toEqual(['(hover: hover) and (pointer: fine) background: color-mix(in srgb, currentcolor 9%, transparent)']);
+  });
+});
