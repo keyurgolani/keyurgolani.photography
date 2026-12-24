@@ -36,7 +36,7 @@ vi.mock('@/lib/catalog/public-reader', async (importOriginal) => {
 
 const route = await import('../work/[slug]/photo/[photoId]/page');
 const { default: ViewerRoute, generateMetadata } = route;
-const { default: InterceptedRoute } = await import('../work/[slug]/@modal/(.)photo/[photoId]/page');
+const { default: InterceptedRoute, generateMetadata: generateInterceptedMetadata } = await import('../work/[slug]/@modal/(.)photo/[photoId]/page');
 const { CatalogUnavailableError } = await import('@/lib/catalog/public-reader');
 
 const id = (n: number) => `ph_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -382,9 +382,18 @@ describe('the Viewer\'s share metadata', () => {
         }
     });
 
-    it('gives every answer but a render no metadata of its own', async () => {
+    it('titles every not-found as the page it shows, and nothing else, so the tab keeps saying it', async () => {
         process.env.SITE_URL = 'https://photos.example.test';
-        for (const [slug, photoId] of [['route-a', P[3]], ['sentinel-old-slug', P[1]], ['route-draft', P[4]], ['Route-A', P[0]]]) {
+        for (const [slug, photoId] of [['route-draft', P[4]], ['route-hidden', P[5]], ['route-a', id(99)], ['no-such-series', id(99)], ['..', P[0]]]) {
+            expect(await generateMetadata(props(slug, photoId)), `${slug} ${photoId}`).toEqual({ title: { absolute: 'Page not found · Keyur Golani Photography' } });
+        }
+        // Inside the Viewer it's the photograph that is gone, a photograph moved out of the series among them.
+        expect(await generateInterceptedMetadata(props('route-b', P[0]))).toEqual({ title: { absolute: 'This photograph is no longer here · Keyur Golani Photography' } });
+    });
+
+    it('gives a redirect, or a catalog that can\'t be read, no metadata of its own', async () => {
+        process.env.SITE_URL = 'https://photos.example.test';
+        for (const [slug, photoId] of [['route-a', P[3]], ['sentinel-old-slug', P[1]], ['Route-A', P[0]]]) {
             expect(await generateMetadata(props(slug, photoId)), `${slug} ${photoId}`).toEqual({});
         }
         state.catalog = { state: 'unavailable', reason: 'not-published' } satisfies ActiveCatalog;

@@ -2,11 +2,11 @@
 // its plain exports sit beside the route components in viewerRoute.tsx without breaking Fast Refresh.
 import type { Metadata } from 'next';
 import { cache } from 'react';
-import { viewerTitle } from '@/components/viewer/viewerLabels';
+import { UNAVAILABLE_HEADING, viewerTitle } from '@/components/viewer/viewerLabels';
 import { viewerPhotoFrom } from '@/lib/catalog/projections/viewer';
 import { getActiveCatalog, publicRoutes } from '@/lib/catalog/public-reader';
 import { getSiteOrigin } from '@/lib/site/config';
-import { siteOpenGraph } from '@/lib/site/metadata';
+import { notFoundMetadata, SITE_NAME, siteOpenGraph } from '@/lib/site/metadata';
 import type { PageSearchParams } from '@/lib/site/redirect';
 
 export interface ViewerRouteProps {
@@ -46,9 +46,9 @@ export const answerFor = (slug: string, photoId: string, intercepted: boolean) =
 
 /**
  * Share metadata from the published photo and its series only. Every
- * not-found, redirect, and unavailable answer gets `{}`, so title and
- * body match whichever case it was, with Next's noindex on the not-found
- * page. URLs are paths Next resolves against the root layout's
+ * not-found gets its page's own title, and a redirect or unavailable answer
+ * `{}`, so title and body match whichever case it was, with Next's noindex
+ * on the not-found page. URLs are paths Next resolves against the root layout's
  * getMetadataBase(). Without a valid SITE_URL that base is localhost, so the
  * canonical link, og:url, and the share image are left out instead. A photo
  * with no usable set has no share image either, as on #5's series page. The
@@ -58,6 +58,9 @@ export async function generateMetadata(props: ViewerRouteProps): Promise<Metadat
     return metadataFor(props, false);
 }
 
+/** What a photograph gone mid-visit says, for the intercepted route and its not-found (ViewerUnavailable). */
+export const unavailableMetadata: Metadata = { title: { absolute: `${UNAVAILABLE_HEADING} · ${SITE_NAME}` } };
+
 /** The intercepted route's metadata: the same, for the answer it gives (interceptedFor). */
 export async function generateInterceptedMetadata(props: ViewerRouteProps): Promise<Metadata> {
     return metadataFor(props, true);
@@ -66,6 +69,7 @@ export async function generateInterceptedMetadata(props: ViewerRouteProps): Prom
 async function metadataFor({ params }: ViewerRouteProps, intercepted: boolean): Promise<Metadata> {
     const { slug, photoId } = await params;
     const result = await answerFor(slug, photoId, intercepted);
+    if (result.kind === 'not-found') return intercepted ? unavailableMetadata : notFoundMetadata;
     if (result.kind !== 'ok') return {};
     const { series, photo, position, total } = result.viewer;
     const hasOrigin = getSiteOrigin() !== null;

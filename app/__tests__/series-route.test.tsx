@@ -275,6 +275,8 @@ describe('route generation and visibility', () => {
     });
 
     /** Every slug that must answer exactly like an unknown one. */
+    /** The tab says so too, on a move inside the site as on a direct load. */
+    const NOT_FOUND_METADATA = { title: { absolute: 'Page not found · Keyur Golani Photography' } };
     const NOT_FOUND_SLUGS = [
         ['an unknown slug', 'no-such-series'],
         ['a draft series', 'sentinel-draft'],
@@ -291,9 +293,9 @@ describe('route generation and visibility', () => {
         ['an empty slug', ''],
     ] as const;
 
-    it.each(NOT_FOUND_SLUGS)('answers %s with the one not-found, and empty metadata', async (_name, slug) => {
+    it.each(NOT_FOUND_SLUGS)('answers %s with the one not-found, and the title of its page', async (_name, slug) => {
         expect(await answer(slug)).toEqual({ notFound: true });
-        expect(await generateMetadata(props(slug))).toEqual({});
+        expect(await generateMetadata(props(slug))).toEqual(NOT_FOUND_METADATA);
     });
 
     it('answers every not-found case with the same thrown value and the same metadata, so nothing tells them apart', async () => {
@@ -315,7 +317,7 @@ describe('route generation and visibility', () => {
         emptied.series[1].photoIds = [DANGLING];
         state.catalog = served(emptied);
         expect(await answer('fixture-b')).toEqual({ notFound: true });
-        expect(await generateMetadata(props('fixture-b'))).toEqual({});
+        expect(await generateMetadata(props('fixture-b'))).toEqual(NOT_FOUND_METADATA);
     });
 });
 

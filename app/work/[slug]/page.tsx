@@ -9,7 +9,7 @@ import { seriesPageFrom } from '@/lib/catalog/projections/series';
 import { CatalogUnavailableError, getActiveCatalog, publicRoutes } from '@/lib/catalog/public-reader';
 import { PHOTO_PARAM, photoParamOf } from '@/lib/catalog/routes';
 import { getSiteOrigin } from '@/lib/site/config';
-import { siteOpenGraph } from '@/lib/site/metadata';
+import { notFoundMetadata, siteOpenGraph } from '@/lib/site/metadata';
 import { redirectLocation, type PageSearchParams } from '@/lib/site/redirect';
 
 // Per request, never at build: the image builds with no data root, so a build-time read would freeze the series.
@@ -37,10 +37,10 @@ const seriesFor = cache((slug: string, photoId: string | null) => seriesPageFrom
 const photoOf = (query: PageSearchParams | undefined) => photoParamOf(query?.[PHOTO_PARAM]);
 
 /**
- * Share metadata from the published series record only. Every not-found,
- * redirect, and unavailable answer gets `{}`, so status, title, and
- * body match whichever case it was: #21's defaults and the not-found page's
- * title, with Next's noindex. URLs are paths that Next resolves against the
+ * Share metadata from the published series record only. Every not-found
+ * gets the not-found page's title, and a redirect or unavailable answer
+ * `{}`, so status, title, and body match whichever case it was, with Next's
+ * noindex. URLs are paths that Next resolves against the
  * root layout's getMetadataBase(). Without a valid SITE_URL that base is
  * localhost, so the canonical link, og:url, and the share image are left out
  * instead.
@@ -48,6 +48,7 @@ const photoOf = (query: PageSearchParams | undefined) => photoParamOf(query?.[PH
 export async function generateMetadata({ params, searchParams }: SeriesRouteProps): Promise<Metadata> {
     // The same answer as the page's, so `?photo=` is read here too; nothing below depends on it, and the canonical path never carries it.
     const result = await seriesFor((await params).slug, photoOf(await searchParams));
+    if (result.kind === 'not-found') return notFoundMetadata;
     if (result.kind !== 'ok') return {};
     const { metadata } = result.page;
     const hasOrigin = getSiteOrigin() !== null;
