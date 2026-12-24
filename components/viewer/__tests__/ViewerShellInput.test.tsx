@@ -1226,6 +1226,8 @@ describe('offline (#178)', () => {
         advance(1);
         expect(place()).toBe(here);
         expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent(lateText('next'));
+        // In the words of the buttons (RETRY_LABEL).
+        expect(lateText('next')).toBe('The next photograph is taking a long time. Try again.');
         fireEvent.click(step('Next photograph'));
         expect(document.querySelector('[data-viewer-offline]')).toBeNull();
         expect(router.replace).toHaveBeenCalledTimes(2);
