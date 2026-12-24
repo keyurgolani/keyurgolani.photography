@@ -126,6 +126,32 @@ test('SiteNav reflows at 320 px with 200% text, with no horizontal scroll', asyn
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 });
 
+test('at 320 px the row stands with room to spare, since Safari and Firefox set the words 3 px wider than Chromium', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await open(page, '/work');
+    const { height, spare } = await primary(page).evaluate((nav) => {
+        const items = nav.children[1].getBoundingClientRect();
+        const inner = nav.clientWidth - 2 * parseFloat(getComputedStyle(nav).paddingLeft);
+        return { height: nav.getBoundingClientRect().height, spare: inner - items.width - 2 * 44 - 2 * 8 };
+    });
+    expect(height).toBe(56);
+    expect(spare).toBeGreaterThanOrEqual(8);
+});
+
+for (const [width, rows] of [[390, 2], [320, 3]] as const) {
+    test(`at ${width} px and 200% text the three links share a row, and the menu takes ${rows}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await open(page, '/work');
+        await page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%'));
+        const centres = await navControls(page).evaluateAll((controls) =>
+            controls.map((control) => control.getBoundingClientRect()).map(({ top, bottom }) => Math.round((top + bottom) / 2)),
+        );
+        expect(new Set(centres.slice(1, 4)).size, 'Home, Work and About').toBe(1);
+        // The rows' centres, 1 px of rounding apart at most.
+        expect(centres.filter((centre, i) => i === 0 || centre - centres[i - 1] > 2).length).toBe(rows);
+    });
+}
+
 for (const path of ['/work', '/about']) {
     test(`SiteNav sits in normal flow on ${path}`, async ({ page }) => {
         await open(page, path);
