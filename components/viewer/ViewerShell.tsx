@@ -28,7 +28,7 @@ import { useZoomPlace } from './useZoomPlace';
 import type { LinkOf } from './viewerShellLoader';
 import { whenIdle } from './whenIdle';
 import { growFrom, zoomStart, type ZoomStart } from './zoomGrow';
-import { UNAVAILABLE_ANNOUNCEMENT, accentValue, boundaryText, failedText, moveText, offlineText } from './viewerLabels';
+import { UNAVAILABLE_ANNOUNCEMENT, accentValue, boundaryText, failedText, lateText, moveText, offlineText } from './viewerLabels';
 import styles from './StoryViewer.module.css';
 
 function sameChrome(a: ViewerChromeState | null, b: ViewerChromeState): boolean {
@@ -84,6 +84,8 @@ async function revisedOf(response: Response): Promise<Revised> {
 export const REVISION_CHECK_MS = 30_000;
 /** A photograph that waited this long for the next one's page has dimmed (`waiting` in StoryViewer.module.css). */
 const WAITED_MS = 550;
+/** A move not here after this long gives the controls back, so a press can ask again. */
+export const MOVE_WAIT_MS = 10_000;
 /** A move's announcement waits this long after its photograph arrives, so rapid presses give one message (#178). */
 export const ANNOUNCE_SETTLE_MS = 250;
 /** How long the end's words stay by the controls after a press there. */
@@ -223,6 +225,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         setEnd(null);
     }, []);
     useEffect(() => clearEnd, [clearEnd]);
+    /** The direction of a move given up on after MOVE_WAIT_MS, named in the same place, or null. */
+    const [late, setLate] = useState<ViewerStep | null>(null);
     /** Whether ViewerUnavailable is the child: the photograph isn't there, so neither are its controls (#178). */
     const [unavailable, setUnavailable] = useState(false);
     const unavailableRef = useRef(false);
@@ -327,7 +331,9 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             // photograph is coming. A press or a key now is remembered, the latest one, and runs once that photograph
             // arrives (the arrival effect below), so one move runs at a time in every mode (#178).
             if (pendingRef.current !== null) {
-                if (!settling) queued.current = direction;
+                // Offline, that photograph is still to come, and the notice by the controls says so.
+                if (offlineNow()) announce(offlineText(pendingRef.current.direction));
+                else if (!settling) queued.current = direction;
                 return;
             }
             const href = direction === 'previous' ? chrome.previousHref : chrome.nextHref;
@@ -336,6 +342,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
                 // visitor is, and the photograph they're on is never said again after it.
                 announce(boundaryText(direction, chrome.seriesTitle));
                 setOffline(null);
+                setLate(null);
                 setEnd(direction);
                 if (endTimer.current !== null) clearTimeout(endTimer.current);
                 endTimer.current = setTimeout(clearEnd, END_NOTICE_MS);
@@ -352,6 +359,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             setOffline(null);
             if (zoomed && motion !== null) zoomedFrom.current = zoomStart(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
             leftZoomed.current = zoomedFrom.current && { from: zoomedFrom.current, at: performance.now() };
+            setLate(null);
             setZoomed(false);
             movedOnce.current = true;
             movedWith.current = { direction, held: document.activeElement };
@@ -424,6 +432,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         if (first) return;
         setZoomed(false);
         setOffline(null);
+        setLate(null);
         announce(moveText(chrome.position, chrome.total, chrome.title, chrome.description), { settle: true });
         const root = rootRef.current;
         const moved = movedWith.current;
@@ -803,6 +812,30 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         if (online) setOffline(null);
     }, [online]);
 
+    // The connection went while a move was on its way: its page waits for it (pageRequests), and meanwhile the photograph
+    // that is here stands in its place with its own number, and the notice says why.
+    useEffect(() => {
+        if (online || pending === null) return;
+        queued.current = null;
+        motionRef.current?.reset();
+        setOffline(pending.direction);
+        announce(offlineText(pending.direction));
+    }, [online, pending, announce]);
+
+    // Or the connection says nothing and the page doesn't come: the controls answer again. If it does come, it shows.
+    useEffect(() => {
+        if (!online || pending === null) return;
+        const timer = setTimeout(() => {
+            pendingRef.current = null;
+            queued.current = null;
+            setPending(null);
+            motionRef.current?.reset();
+            setLate(pending.direction);
+            announce(lateText(pending.direction));
+        }, MOVE_WAIT_MS);
+        return () => clearTimeout(timer);
+    }, [online, pending, announce]);
+
     // ViewerUnavailable in place of a photograph (#178): nothing is on its way any more, the controls for a photograph
     // that isn't there go, focus moves to its heading (after showModal() in the modal), and the region says what happened.
     const reportUnavailable = useCallback((showing: boolean) => {
@@ -821,6 +854,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         motionRef.current?.reset();
         unzoom();
         setOffline(null);
+        setLate(null);
         rootRef.current?.querySelector<HTMLElement>('[data-viewer-unavailable-heading]')?.focus({ preventScroll: true });
         announce(UNAVAILABLE_ANNOUNCEMENT, { settle: true });
     }, [unavailable, announce, unzoom, mode, router]);
@@ -1013,7 +1047,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     // accent from every peek the shell has, beside the stage or not. Under reduced motion nothing slides, so they
     // change when it arrives, as before 9a.
     const shown = useMemo<ViewerChromeState | null>(() => {
-        if (chrome === null || pending === null || reduced || pending.from !== chrome.photoId) return chrome;
+        if (chrome === null || pending === null || offline !== null || reduced || pending.from !== chrome.photoId) return chrome;
         const to = pending.direction === 'next' ? chrome.nextPhotoId : chrome.previousPhotoId;
         const peek = to === null ? undefined : peeks.get(peekKey(chrome.revisionId, to));
         const position = chrome.position + (pending.direction === 'next' ? 1 : -1);
@@ -1027,7 +1061,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             previousHref: position > 1 ? toward : null,
             nextHref: position < chrome.total ? toward : null,
         };
-    }, [chrome, pending, peeks, reduced]);
+    }, [chrome, pending, offline, peeks, reduced]);
     const surface = (shown?.accent ? { '--cc-accent': shown.accent } : undefined) as CSSProperties | undefined;
 
     const body = (
@@ -1037,9 +1071,9 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             )}
             {children}
             {/* By the controls (#178): the stage's foot, between Previous and Next. Named in the region too. */}
-            {offline !== null && !unavailable && (
+            {(offline ?? late) !== null && !unavailable && (
                 <p className={styles.offline} data-viewer-offline="">
-                    {offlineText(offline)}
+                    {offline !== null ? offlineText(offline) : late !== null && lateText(late)}
                 </p>
             )}
             {/* The same place says a press met an end, for the eye: the region has said it. */}

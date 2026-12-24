@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import LinkPending from '@/components/site/LinkPending';
 import { navItems } from '@/components/site/nav';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import BackToTop from '@/components/work/BackToTop';
@@ -24,6 +25,7 @@ export default function SeriesEndLinks({ workHref, allWork }: SeriesEndLinksProp
             <li>
                 <Link href={workHref} className={styles.allWork}>
                     {allWork}
+                    <LinkPending />
                 </Link>
             </li>
             {navItems(routes)
@@ -32,6 +34,7 @@ export default function SeriesEndLinks({ workHref, allWork }: SeriesEndLinksProp
                     <li key={item.section}>
                         <Link href={item.href} className={styles.allWork}>
                             {item.label}
+                            <LinkPending />
                         </Link>
                     </li>
                 ))}

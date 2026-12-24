@@ -463,7 +463,7 @@
   box-shadow: var(--gah-print-edge, 0 0 0 1px var(--gah-rule-strong));
 }
 
-.entry:focus-visible + .caption .entryTitle {
+.entry:is(:focus-visible, :has([data-pending])) + .caption .entryTitle {
   text-decoration-color: currentColor;
 }
 
@@ -495,8 +495,20 @@
 
 /* A press, the same one Work's covers give, which is a phone's only answer. */
 @media (prefers-reduced-motion: no-preference) {
-  .page a:active [data-photo] {
+  .page a:is(:active, :has([data-pending])) [data-photo] {
     transform: scale(0.98);
+  }
+}
+
+/* While the page it opens is on the way it stays pressed, and a wait the eye would notice dims it too. The picture,
+   since its frame's opacity follows the scroll (scroll-grow.css). */
+.page a:has([data-pending]) [data-photo] picture {
+  animation: waiting var(--motion-base) 400ms forwards;
+}
+
+@keyframes waiting {
+  to {
+    opacity: 0.5;
   }
 }
 
@@ -670,7 +682,7 @@
   transition: text-decoration-color var(--motion-base) var(--ease-standard);
 }
 
-.nextLink:focus-visible .nextTitle {
+.nextLink:is(:focus-visible, :has([data-pending])) .nextTitle {
   text-decoration-color: currentColor;
 }
 
@@ -695,8 +707,13 @@
   transition: text-underline-offset var(--motion-base) var(--ease-standard);
 }
 
-.allWork:focus-visible {
+.allWork:is(:focus-visible, :has([data-pending])) {
   text-underline-offset: 0.4em;
+}
+
+/* Pressed, and its page on the way: the menu's 2 px line. */
+.allWork:has([data-pending]) {
+  text-decoration-thickness: 2px;
 }
 
 @media (hover: hover) and (pointer: fine) {

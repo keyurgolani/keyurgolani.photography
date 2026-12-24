@@ -2,7 +2,7 @@
 
 import { usePathname, useSelectedLayoutSegments } from 'next/navigation';
 import { use, useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { entryId, focusHeading, revealOnBack } from '@/components/series/returnPosition';
+import { entryId, focusHeading, noteViewer, revealOnBack } from '@/components/series/returnPosition';
 import { focusAfterPress, watchPresses } from './pressFocus';
 import { useLandingHold } from './routeAnnouncer';
 import type { ViewerMode } from './viewerContext';
@@ -82,6 +82,10 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
     const busy = useRef<HTMLElement | null>(null);
     const holdLanding = useLandingHold();
 
+    // After the effects of a page this commit mounted, which read what was shown before it (SeriesReturn).
+    useEffect(() => noteViewer(isViewerPath(pathname) ? pathname : null), [pathname]);
+    useEffect(() => () => noteViewer(null), []);
+
     // Before a press can open or close the modal, so the focus either one moves knows what pressed it.
     useEffect(() => watchPresses(), []);
 
@@ -154,7 +158,11 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
     /** The photograph's place on the series page, for the modal's opening and closing (viewerShellLoader's LinkOf). */
     const linkOf = useCallback<LinkOf>((photoId, closing = false) => {
         const pressed = opener.current;
-        if (pressed?.photoId === photoId && pressed.element.isConnected) return pressed.element;
+        if (pressed?.photoId === photoId && pressed.element.isConnected) {
+            // Asked for before the closing movement measures, so the photograph flies to where the page ends up.
+            if (closing) revealOnBack(pressed.element, true);
+            return pressed.element;
+        }
         const entry = document.getElementById(entryId(photoId));
         if (closing && entry !== null) revealOnBack(entry);
         return entry;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COVER_ID, RESTORE_WAIT_MS, RETURN_KEY, SERIES_TITLE_ID, clearReturn, focusHeading, openerOf, readReturn, restoreReturn, scheduleRestore, withReturn } from '../returnPosition';
+import { COVER_ID, RESTORE_WAIT_MS, RETURN_KEY, SERIES_TITLE_ID, clearReturn, focusHeading, openerOf, readReturn, restoreReturn, revealOnBack, scheduleRestore, withReturn } from '../returnPosition';
 import { SERIES_PAGES_KEY, SERIES_RESTORED_EVENT } from '../seriesContinuation';
 
 // The series page's return record (#5): what goes into the series' history
@@ -493,6 +493,28 @@ describe('the heading fallback (#5, B5)', () => {
         heading().remove();
         expect(focusHeading()).toBeNull();
         expect(document.activeElement).toBe(document.body);
+    });
+});
+
+describe('revealOnBack', () => {
+    const at = (top: number, bottom: number) => {
+        const target = document.createElement('a');
+        target.getBoundingClientRect = () => ({ top, bottom, height: bottom - top }) as DOMRect;
+        target.scrollIntoView = vi.fn();
+        return target;
+    };
+
+    it.each([
+        ['off the screen', 2000, 2200, 1, 1],
+        ['partly in view, its middle showing', -40, 200, 1, 0],
+        ['wholly in view', 100, 300, 0, 0],
+    ])('brings back a photograph %s', (_, top, bottom, anywhere, pressed) => {
+        vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+        const [other, own] = [at(top, bottom), at(top, bottom)];
+        revealOnBack(other);
+        revealOnBack(own, true);
+        expect(other.scrollIntoView).toHaveBeenCalledTimes(anywhere);
+        expect(own.scrollIntoView).toHaveBeenCalledTimes(pressed);
     });
 });
 

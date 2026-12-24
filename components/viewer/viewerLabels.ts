@@ -129,6 +129,11 @@ export function offlineText(step: 'previous' | 'next'): string {
     return `You’re offline. The ${step} photograph didn’t load.`;
 }
 
+/** A move that has taken too long with the connection still there (MOVE_WAIT_MS): the photograph stays, and a press asks again. */
+export function lateText(step: 'previous' | 'next'): string {
+    return `The ${step} photograph is taking a long time. Press again to retry.`;
+}
+
 /** A photograph unpublished, or moved to another series, while the Viewer had it open or was moving to it (#178). */
 export const UNAVAILABLE_HEADING = 'This photograph is no longer here';
 export const UNAVAILABLE_TEXT = 'It was unpublished or moved after this page loaded.';

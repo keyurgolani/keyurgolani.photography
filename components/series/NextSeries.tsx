@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { coverTravelName } from '@/components/coverTravel';
 import IntentPrefetchLink from '@/components/IntentPrefetchLink';
+import LinkPending from '@/components/site/LinkPending';
 // Types only: the projection pulls node:crypto in through lib/media/url.ts, which must stay out of the client bundle.
 import type { SeriesNext } from '@/lib/catalog/projections/series';
 import { nextSizes } from './seriesCopy';
@@ -33,6 +34,7 @@ export default function NextSeries({ next, label }: { next: SeriesNext; label: s
                     />
                 )}
                 <span className={styles.nextTitle}>{next.title}</span>
+                <LinkPending />
             </IntentPrefetchLink>
         </p>
     );

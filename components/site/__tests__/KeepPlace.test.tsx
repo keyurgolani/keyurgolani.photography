@@ -44,6 +44,37 @@ describe('KeepPlace', () => {
         expect(document.body).toHaveFocus();
     });
 
+    it.each([
+        ['a key', 0, true],
+        ['a pointer', 1, false],
+    ])("focuses the series' entry an All work link names, after a press by %s", (_, detail, focusVisible) => {
+        const page = render(<Page />);
+        click('B', { detail });
+        page.unmount();
+        window.history.replaceState({}, '', '/work#series-harbor');
+        const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+        const Work = () => (
+            <>
+                <a href="/">KG</a>
+                <ul>
+                    <li id="series-harbor">
+                        <a href="/work/harbor">Harbor</a>
+                    </li>
+                </ul>
+                <KeepPlace />
+            </>
+        );
+        const work = render(<Work />);
+        expect(screen.getByRole('link', { name: 'Harbor' })).toHaveFocus();
+        expect(focus).toHaveBeenCalledWith({ preventScroll: true, focusVisible });
+        focus.mockRestore();
+        // A load of the same address isn't an arrival by that link.
+        work.unmount();
+        render(<Work />);
+        expect(document.body).toHaveFocus();
+        window.history.replaceState({}, '', '/');
+    });
+
     it('notes nothing for a photograph, a jump on the page, or a link opened in a new tab', () => {
         render(<Page />);
         click('Photograph');

@@ -1,0 +1,38 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import NextSeries from '@/components/series/NextSeries';
+import SeriesEndLinks from '@/components/series/SeriesEndLinks';
+import SeriesCatalog from '@/components/work/SeriesCatalog';
+import WorkFoot from '@/components/work/WorkFoot';
+
+// Every link that leads on from Work or a series marks itself while its page is on the way, and the styles read the mark.
+
+vi.mock('next/link', () => ({
+  useLinkStatus: () => ({ pending: true }),
+  default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
+}));
+
+const work = { catalogRevision: 'rev', series: [{ id: 'ser_a', slug: 'a', href: '/work/a', title: 'A', shortStatement: null, derived: { photoCount: 1 }, cover: null }] };
+
+describe('a link whose page is on the way', () => {
+  it.each([
+    ['an entry on Work', <SeriesCatalog key="w" work={work} />],
+    ["Work's end links", <WorkFoot key="f" />],
+    ["a series' end links", <SeriesEndLinks key="e" workHref="/work#series-a" allWork="All work" />],
+    ['the next series', <NextSeries key="n" next={{ slug: 'b', title: 'B', href: '/work/b', cover: null }} label="Next series" />],
+  ])('%s carries the mark, outside its name', (_, page) => {
+    render(page);
+    const links = screen.getAllByRole('link').filter((link) => !link.getAttribute('href')?.startsWith('#'));
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) expect(link.querySelector('[data-pending]')).not.toBeVisible();
+  });
+
+  it.each(['components/work/SeriesCatalog.module.css', 'components/series/SeriesPage.module.css'])('%s keeps the press while it waits', (file) => {
+    const css = fs.readFileSync(path.join(process.cwd(), file), 'utf8');
+    expect(css).toMatch(/:is\(:active, :has\(\[data-pending\]\)\)[^{]*\{\s*transform: scale\(0\.98\)/);
+    expect(css).toMatch(/:has\(\[data-pending\]\)[^{]*\{\s*animation: waiting/);
+  });
+});

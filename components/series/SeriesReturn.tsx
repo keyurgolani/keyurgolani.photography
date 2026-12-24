@@ -18,8 +18,10 @@ import {
     RESTORE_WAIT_MS,
     restoreReturn,
     reveal,
+    revealOnBack,
     scheduleRestore,
     takeViewerClose,
+    viewerLeft,
     withArrival,
     withReturn,
     type SeriesReturn as ReturnRecord,
@@ -158,7 +160,9 @@ function navigationType(): string | undefined {
  * - Every restore, and the reload that skips one, takes the record out of the
  *   entry. So a later Back to the series from anywhere but the Viewer (Work,
  *   another site) leaves the visitor where the browser puts them. Forward to
- *   the Viewer and Back again doesn't refocus either.
+ *   the Viewer and Back again doesn't refocus either, unless a reload on the
+ *   Viewer came between: the page mounts afresh then, and lands on the
+ *   photograph it was left for (viewerLeft).
  */
 export default function SeriesReturn({ path, slug, revisionId, total, firstPosition, focusPhotoId }: SeriesReturnProps) {
     const pathname = usePathname();
@@ -220,8 +224,11 @@ export default function SeriesReturn({ path, slug, revisionId, total, firstPosit
         const closed = takeViewerClose(path, photoInUrl());
         if (landed.current) return;
         const state: unknown = window.history.state;
-        const record = readReturn(state);
         const asked = photoInUrl();
+        // Back from a photograph's own page finds no record when an earlier return used it up (Forward, a reload, Back): the
+        // photograph just left says where, and the browser's own offset stands if that shows it.
+        const left = asked === null ? viewerLeft(path) : null;
+        const record = readReturn(state) ?? (left === null ? null : { photoId: left, opener: 'entry' as const, scrollY: window.scrollY });
         // The visitor reloaded the series page: the browser keeps its own place, nothing was just closed, and the record is spent.
         if (hydrated.current && navigationType() === 'reload') {
             if (record !== null) clearReturn();
@@ -271,8 +278,11 @@ export default function SeriesReturn({ path, slug, revisionId, total, firstPosit
         if (record === null) return;
         const shown = photoIdOf(previous);
         const moved = shown === record.photoId ? null : document.getElementById(entryId(shown));
-        if (moved === null) restoreReturn(record);
-        else {
+        if (moved === null) {
+            // Laid out again meanwhile, as when the phone was turned, the old offset the browser puts back shows other photographs.
+            const target = restoreReturn(record);
+            if (target !== null) revealOnBack(target, true);
+        } else {
             reveal(moved);
             moved.focus({ preventScroll: true });
         }

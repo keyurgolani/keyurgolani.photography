@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import LinkPending from '@/components/site/LinkPending';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import { skip } from '@/components/site/skip';
 import { photoEntryName } from '@/lib/a11y/photoName';
@@ -129,6 +130,7 @@ function EntryList({ entries, total, slotRatio }: { entries: SeriesEntry[]; tota
                         data-ring-room=""
                     >
                         <SeriesPhoto image={entry.image} alt="" sizes={entrySizes(entry.image, slotRatio)} frameClassName={styles.thumbFrame} crop="contain" />
+                        <LinkPending />
                     </Link>
                     <p className={styles.caption} data-grow-copy="">
                         <span className={styles.position} data-position="">
