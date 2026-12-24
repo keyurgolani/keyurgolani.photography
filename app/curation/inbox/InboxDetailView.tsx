@@ -137,7 +137,8 @@ function TypeBox({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
                     rows={[
                         { label: 'Series', value: seriesMembershipText(detail.photoId, detail.references, view.series) },
                         { label: 'Your words', value: 'Its title, description and story stay with it' },
-                        { label: 'New version', value: 'Ready to use once all its web copies are made' },
+                        // Why it can't be used yet, which only the greyed button's own description said.
+                        ...(detail.confirmUnavailable !== null && detail.waiting === null && detail.group !== 'settled' ? [{ label: 'New version', value: detail.confirmUnavailable }] : []),
                     ]}
                 />
             </section>

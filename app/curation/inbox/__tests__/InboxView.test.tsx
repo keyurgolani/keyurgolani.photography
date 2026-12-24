@@ -428,11 +428,17 @@ describe('the detail', () => {
         ]);
     });
 
+    it('says on the page why a replacement\'s new version can\'t be used', () => {
+        renderInbox(view({ selected: detail({ type: 'replacement', title: 'Replacement', can: { approve: false, edit: true, defer: true, dismiss: true, retry: false, reopen: false, confirm: false, bind: false, archive: false }, confirmUnavailable: CONFIRM_UNAVAILABLE.failed }) }));
+        expect(screen.getByText('New version').nextElementSibling).toHaveTextContent(CONFIRM_UNAVAILABLE.failed);
+    });
+
     it('shows a replacement with Confirm in the primary place, and a missing source with Bind and Archive (#118)', () => {
         const open = { approve: false, edit: true, defer: true, dismiss: true, retry: false, reopen: false };
         const { unmount } = renderInbox(view({ selected: detail({ type: 'replacement', title: 'Replacement ready', can: { ...open, confirm: true, bind: false, archive: false }, primaryUnavailable: REPLACEMENT_HINT.keeps }) }));
         expect(screen.getByRole('heading', { name: 'Same photograph, new file' })).toBeInTheDocument();
-        expect(screen.getByText('Ready to use once all its web copies are made')).toBeInTheDocument();
+        // Ready, so there's nothing to say about it.
+        expect(screen.queryByText('New version')).toBeNull();
         const confirm = screen.getByRole('button', { name: 'Use the new version' });
         expect(confirm).toBeEnabled();
         expect(confirm).toHaveAttribute('type', 'submit');
