@@ -128,6 +128,24 @@ export class Names {
     }
 }
 
+/**
+ * A photograph's name where a revision is all there is to read it from, as in History: its title, else its file's name,
+ * as the ledger falls back to, else how its description starts. Its ID's start only when nothing else is known.
+ */
+export function revisionPhotoNames(contents: readonly (Pick<RevisionContent, 'photos'> | null)[], registry: Registry | null): (id: string) => string {
+    const photos = contents.flatMap((content) => content?.photos ?? []);
+    return (id) => {
+        const versions = photos.filter((photo) => photo.id === id);
+        const title = versions.find((photo) => photo.title)?.title;
+        if (title) return title;
+        const source = registry?.photos[id]?.source?.path;
+        if (source) return fileParts(source).name;
+        const alt = versions.flatMap(({ alt }) => (alt.kind === 'described' ? [alt.text.trim()] : [])).find(Boolean);
+        if (alt) return alt.length > 40 ? `${alt.slice(0, 40).replace(/\s+\S*$/, '')}…` : alt;
+        return `Photograph ${id.replace(/^ph_/, '').slice(0, 8)}`;
+    };
+}
+
 /** A revision's number, for an owner's sentence about what a review was made against. */
 function revisionNumberOf(activations: readonly Activation[], revisionId: string | null): number | null {
     if (revisionId === null) return null;

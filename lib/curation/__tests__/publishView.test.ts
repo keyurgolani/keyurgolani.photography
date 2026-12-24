@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { CatalogChange, CatalogDiff } from '../../catalog/diff';
 import type { FieldReviewReason, FieldReviewState, InboxItem, ReviewContext } from '../../catalog/review';
 import type { CandidateContent, Issue, RevisionContent, WorkingLayer } from '../../catalog/types';
+import type { Registry } from '../../identity/types';
 import { actorPhrase, countLine, displayFacts, orderRuns, resultCopy, rollbackStakes, rollbackWarning, timeOf, type Ledger, type PublishWarning, type ScreenView } from '../publish-facts';
 import { localize } from '../publish-history';
-import { buildLedger, Names, panelLines } from '../publish-view';
+import { buildLedger, Names, panelLines, revisionPhotoNames } from '../publish-view';
 
 // #16's Publish screen (16-3): the join over 16-1's reason list, and the
 // facts each state shows, on hand-made inputs. The real data roots are in
@@ -437,6 +438,18 @@ describe('warnings, which never block a publish', () => {
         expect(body({ kind: 'blocked', lead: 'L', blockers: [], ledger: empty, warnings: all })).toContain("3 warnings, listed above, which don't block publishing.");
         expect(body({ kind: 'blocked-at-publish', lead: 'L', blockers: [], ledger: empty, warnings: one })).toContain("1 warning, listed above, which doesn't block publishing.");
         for (const answer of [{ kind: 'valid' as const, stakes: 'S', warnings: [] }, { kind: 'valid' as const, stakes: 'S' }]) expect(body(answer).join(' ')).not.toMatch(/warning/);
+    });
+});
+
+describe("a photograph's name in History", () => {
+    it("is its title, else its file's name, else how its description starts, and its ID only when nothing else is known", () => {
+        const photo = (title: string | undefined, text: string) => ({ photos: [{ id: PHOTO, title, alt: { kind: 'described', text } }] }) as unknown as RevisionContent;
+        const registry = { photos: { [PHOTO]: { source: { path: 'desert/DSC_8126.jpg' } } } } as unknown as Registry;
+        const long = 'White salt to the horizon, a single set of tyre tracks curving away.';
+        expect(revisionPhotoNames([null, photo('Pier lamps', long)], registry)(PHOTO)).toBe('Pier lamps');
+        expect(revisionPhotoNames([photo(undefined, long)], registry)(PHOTO)).toBe('DSC_8126.jpg');
+        expect(revisionPhotoNames([photo(undefined, long)], null)(PHOTO)).toBe('White salt to the horizon, a single set…');
+        expect(revisionPhotoNames([null], null)(PHOTO)).toBe('Photograph 00000000');
     });
 });
 
