@@ -853,6 +853,9 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
 /** The actions that save none of the item's fields, so what's typed there stays the curator's. */
 const SAVES_NO_FIELDS: readonly unknown[] = ['defer', 'dismiss', 'reopen', 'retry'];
 
+/** The actions that keep their button, or open the next item, so their answer has no focus to catch. */
+const MOVES_ON: readonly InboxActionKind[] = ['edit', 'approve', 'defer'];
+
 /** 14-1's actions on the selected item, each a form the page's server actions take. */
 export default function ItemActions({ detail, order, open, activeRevisionId, series, seriesProblem, note }: ItemActionsProps) {
     const [answered, dispatch, pending] = useActionState(dispatchByIntent, IDLE);
@@ -971,11 +974,11 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
     const deferRefuses = can.defer && detail.type === 'replacement' && decideLaterRefuses(detail.replacement);
     const anyButton = unavailable || fields || (detail.type === 'new' && can.approve) || can.defer || can.confirm;
     const slot = slotOf(state, can, detail.release);
-    // #118: a confirm, bind, archive or retry that went through takes its control away once the page refreshes. Then the
-    // answer under the buttons takes the focus, which would otherwise drop to the page's body.
+    // #118: an action that stays on the item and went through takes its control away once the page refreshes. Then the
+    // answer under the buttons takes the focus, which would otherwise drop to the page's body, and comes into view with it.
     const answerRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        if (state.status !== 'done' || (state.action !== 'confirm' && state.action !== 'bind' && state.action !== 'archive' && state.action !== 'restore' && state.action !== 'release' && state.action !== 'retry') || slot !== 'actions') return;
+        if (state.status !== 'done' || MOVES_ON.includes(state.action) || slot !== 'actions') return;
         if (document.activeElement === null || document.activeElement === document.body) answerRef.current?.focus();
     }, [state, slot, detail]);
     return (
