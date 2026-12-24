@@ -95,16 +95,10 @@ describe('SiteNav', () => {
     expect(links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual(['Work']);
   });
 
-  it('puts data-surface="about" on the nav only for the paper variant', () => {
-    const { unmount } = render(<SiteNav />);
+  it.each(['/work', '/about'])('is the same bar on %s: no surface of its own, and no glass', (pathname) => {
+    navigation.pathname = pathname;
+    render(<SiteNav />);
     expect(primary()).not.toHaveAttribute('data-surface');
-    unmount();
-    render(<SiteNav surface="gallery" />);
-    expect(primary()).not.toHaveAttribute('data-surface');
-  });
-
-  it('paints the paper variant with surface="about"', () => {
-    render(<SiteNav surface="about" />);
-    expect(primary()).toHaveAttribute('data-surface', 'about');
+    expect(primary()).not.toHaveAttribute('data-glass');
   });
 });

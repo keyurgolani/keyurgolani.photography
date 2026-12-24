@@ -8,22 +8,18 @@ import { currentSection, navItems } from './nav';
 import { useSiteRoutes } from './siteRoutesContext';
 import styles from './SiteNav.module.css';
 
-export interface SiteNavProps {
-  /** `'about'` paints the Light Takes Shape paper variant. */
-  surface?: 'gallery' | 'about';
-}
-
 /**
  * The site navigation: the wordmark, the Home, Work, and About links, and the
  * theme toggle. It has no visibility state, timers, or positioning of its own,
  * so Home's chrome places it and decides when it shows. Its hrefs come from
  * the site's RouteBuilder, so inside #16's preview they stay in the preview.
+ * It looks the same on every page, but for the glass Home's floats on.
  */
-export default function SiteNav({ surface = 'gallery' }: SiteNavProps) {
+export default function SiteNav() {
   const routes = useSiteRoutes();
   const section = currentSection(usePathname(), routes.basePath);
   return (
-    <nav aria-label="Primary" className={styles.nav} data-surface={surface === 'about' ? 'about' : undefined} data-glass={section === 'home' ? 'bar' : undefined}>
+    <nav aria-label="Primary" className={styles.nav} data-glass={section === 'home' ? 'bar' : undefined}>
       <div className={styles.start}>
         {/*
           The name holds the visible "KG Keyur Golani" in order (WCAG 2.5.3). The space

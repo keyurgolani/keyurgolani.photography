@@ -20,7 +20,7 @@ export default async function AboutPage({ portraitBasePath = '' }: AboutPageProp
       <style href="about-themes" precedence="default">
         {ABOUT_THEMES_CSS}
       </style>
-      <SiteNav surface="about" />
+      <SiteNav />
       <AboutView profile={profile} portrait={portrait} destinations={destinations} />
     </>
   );

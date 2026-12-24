@@ -300,7 +300,7 @@ test.describe('the statement and portrait', () => {
         await expect(main(page).getByRole('heading')).toHaveCount(1);
         await expect(portrait(page).locator('figcaption')).toHaveText(caption);
         await expect(page.locator('main[data-surface="about"]')).toHaveCount(1);
-        await expect(primary(page)).toHaveAttribute('data-surface', 'about');
+        await expect(primary(page)).not.toHaveAttribute('data-surface');
     });
 
     test("the portrait loads from the host's site config folder, content-hashed, upright, and stripped, with portrait.json's alt and focal point", async ({ page }) => {

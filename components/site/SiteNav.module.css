@@ -100,7 +100,7 @@
   /* 0.75rem from 390 px up. Less on a narrower phone, so the row fits 320 px in every browser, and less again as the
      text grows, so the three links stay on one row. */
   padding-inline: clamp(4px, 5.2vw - 0.5rem, 0.75rem);
-  color: var(--gah-ink-muted);
+  color: var(--gah-ink-soft);
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-ui);
   font-weight: 500;
@@ -129,8 +129,7 @@
   color: var(--gah-ink);
 }
 
-/* On Home the bar floats over the photograph, so it's glass (styles/glass.css), and its links take the soft ink,
-   from a rule light enough for the pointed at, current and pressed links' full ink to win. */
+/* On Home the bar floats over the photograph, so it's glass (styles/glass.css). */
 nav.nav[data-glass] {
   background: var(--glass-sheen), color-mix(in srgb, var(--gah-ground) var(--glass-tint), transparent);
   -webkit-backdrop-filter: var(--glass-filter);
@@ -144,10 +143,6 @@ nav.nav[data-glass] {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-}
-
-:where(.nav[data-glass]) .item {
-  color: var(--gah-ink-soft);
 }
 
 /* A drop of glass behind the current link, which slides to the one pointed at or focused, its two ends arriving a
@@ -214,31 +209,5 @@ nav.nav[data-glass] {
     .items::before {
       transition: left var(--motion-base) var(--ease-standard), right var(--motion-slow) var(--ease-spring);
     }
-  }
-}
-
-/* The paper variant, for About once #12 paints its paper ground. */
-.nav[data-surface='about'] {
-  background: var(--lts-glass);
-  box-shadow: inset 0 -1px 0 var(--lts-rule);
-  color: var(--lts-ink);
-}
-
-.nav[data-surface='about'] .monogram {
-  border-color: var(--gah-mark-rule, var(--lts-rule-strong));
-}
-
-.nav[data-surface='about'] .item {
-  color: var(--lts-ink-soft);
-}
-
-.nav[data-surface='about'] .item:has([data-pending]),
-.nav[data-surface='about'] .item[aria-current='page'] {
-  color: var(--lts-ink);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .nav[data-surface='about'] .item:hover {
-    color: var(--lts-ink);
   }
 }
