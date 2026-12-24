@@ -150,20 +150,23 @@ describe("the selected row's outline", () => {
 });
 
 const login = read('app/curation/login/login.module.css');
+/** The sign-in's field, as its rule draws it: the theme's mat, or Dark's own fill where there is none. */
+const loginField = (theme: string) => (theme === 'dark' ? /\.input \{[^}]*background: var\(--gah-mat-fill, (#[0-9a-f]{6})\);/.exec(login)![1] : block(themes, `html[data-theme='${theme}']`, '--gah-mat-fill')['--gah-mat-fill']);
 const LOGIN: Record<string, Record<string, string>> = {
     dark: { ...today, ...block(login, '.page', '--login-header') },
     light: { ...THEMES.light, ...block(login, '.page', '--login-header'), ...block(login, ":global(html[data-theme='light']) .page") },
     bright: { ...THEMES.bright, ...block(login, '.page', '--login-header'), ...block(login, ":global(html[data-theme='bright']) .page") },    black: { ...THEMES.black, ...block(login, '.page', '--login-header'), ...block(login, ":global(html[data-theme='black']) .page") },
 };
 
-describe.each(Object.entries(LOGIN))('the sign-in in %s', (_, t) => {
+describe.each(Object.entries(LOGIN))('the sign-in in %s', (theme, t) => {
     const page = parse(t['--curator-page'] ?? t['--gah-surface']);
     const on = (fg: string, ground: Rgba) => ratio(over(parse(fg), ground), ground);
 
     it('reads: the ink on its header, its ground and its field; the field\'s edge at 3:1', () => {
-        for (const surface of ['--login-header', '--login-field']) expect(on(t['--gah-ink'], over(parse(t[surface]), page)), surface).toBeGreaterThanOrEqual(4.5);
+        for (const surface of [t['--login-header'], loginField(theme)]) expect(on(t['--gah-ink'], over(parse(surface), page)), surface).toBeGreaterThanOrEqual(4.5);
+        expect(on(t['--gah-ink-soft'], over(parse(loginField(theme)), page)), "the field's Show").toBeGreaterThanOrEqual(4.5);
         expect(on(t['--gah-ink-soft'], page), 'soft ink on the ground').toBeGreaterThanOrEqual(4.5);
-        expect(on(t['--gah-rule-strong'], over(parse(t['--login-field']), page)), "the field's edge").toBeGreaterThanOrEqual(3);
+        expect(on(t['--gah-rule-strong'], over(parse(loginField(theme)), page)), "the field's edge").toBeGreaterThanOrEqual(3);
     });
 
     it('reads its notices', () => {
@@ -230,7 +233,7 @@ describe('the sign-in in Black', () => {
 
     it("has no header rule and no surfaces (C2-5): the header and the field are the screen's own black", () => {
         expect(t['--login-rule']).toBe('transparent');
-        expect([t['--login-header'], t['--login-field']]).toEqual(['#000000', '#000000']);
+        expect([t['--login-header'], loginField('black')]).toEqual(['#000000', '#000000']);
     });
 });
 

@@ -6,6 +6,7 @@ import { requireCurator } from '@/lib/curation/auth';
 import { previewMediaUrls } from '@/lib/catalog/preview-reader';
 import { DESCRIPTION_PENDING_COPY, viewerPhotoFrom } from '@/lib/catalog/projections/viewer';
 import { redirectLocation, type PageSearchParams } from '@/lib/site/redirect';
+import DraftChanged from '../../../../DraftChanged';
 import { openPreview, peekPreview, previewMetadata } from '../../../../../../preview';
 
 /**
@@ -37,7 +38,9 @@ export async function generateMetadata({ params }: PreviewViewerProps): Promise<
 export default async function PreviewViewer({ params, searchParams }: PreviewViewerProps) {
     await requireCurator({ read: true });
     const { draftId, slug, photoId } = await params;
-    const { routes, catalog } = await openPreview(draftId);
+    const preview = await openPreview(draftId);
+    if (preview === null) return <DraftChanged />;
+    const { routes, catalog } = preview;
     const result = await viewerPhotoFrom(async () => catalog, slug, photoId);
     switch (result.kind) {
         case 'redirect':

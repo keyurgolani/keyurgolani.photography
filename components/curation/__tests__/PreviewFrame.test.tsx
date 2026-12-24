@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import postcss, { type Rule } from 'postcss';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import PreviewFrame from '../PreviewFrame';
 
 // #16's curator frame: the marker on its own toolbar, outside the visitor
@@ -21,6 +21,8 @@ const STYLES = (() => {
     });
     return rules;
 })();
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('PreviewFrame', () => {
     it('marks the preview outside the iframe, and frames the site it is given without sending a referrer', () => {
@@ -81,6 +83,21 @@ describe('PreviewFrame', () => {
         expect(frame).toHaveStyle({ width: '390px', height: '844px' });
         fireEvent.click(fit);
         expect(frame.style.width).toBe('');
+    });
+
+    it("goes back to fitting the window once that is a phone's, whose bar has no sizes, by the stylesheet's own query", () => {
+        const css = fs.readFileSync(path.join(process.cwd(), 'components/curation/PreviewFrame.module.css'), 'utf8');
+        const phone = Object.assign(new EventTarget(), { matches: false });
+        const matchMedia = vi.fn((query: string) => (css.includes(`@media ${query} {`) ? phone : new EventTarget()));
+        vi.stubGlobal('matchMedia', matchMedia);
+        render(<PreviewFrame src={SRC} presets />);
+        const frame = screen.getByTitle('Visitor preview of the draft catalog');
+        fireEvent.click(screen.getByRole('button', { name: 'Mobile 390 × 844' }));
+        expect(frame).toHaveStyle({ width: '390px' });
+        phone.matches = true;
+        act(() => void phone.dispatchEvent(new Event('change')));
+        expect(frame.style.width).toBe('');
+        expect(screen.getByTitle('Visitor preview of the draft catalog')).toBe(frame);
     });
 
     /** The name the page computes for `button`, through the same matcher getByRole uses. */

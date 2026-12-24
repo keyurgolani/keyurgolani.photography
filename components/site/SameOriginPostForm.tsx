@@ -18,6 +18,8 @@ interface SameOriginPostFormProps {
   alertBeforeButton?: boolean;
   /** Where the answer leads when it went through as meant. In a frame, the page around it then loads again instead. */
   doneAt?: string;
+  /** Sends nothing for now, and the button says so. It stays focusable, as it does while a post is on its way. */
+  closed?: boolean;
   /** Asked before each post; false sends nothing. */
   confirm?: () => boolean;
   /** Runs once the post went through, before the page goes on. */
@@ -56,6 +58,7 @@ export default function SameOriginPostForm({
   alertClassName,
   alertBeforeButton = false,
   doneAt,
+  closed = false,
   confirm,
   onDone,
   children,
@@ -77,7 +80,7 @@ export default function SameOriginPostForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending || confirm?.() === false) return;
+    if (sending || closed || confirm?.() === false) return;
     setSending(true);
     setFailed(false);
     try {
@@ -110,7 +113,7 @@ export default function SameOriginPostForm({
     <form className={className} method="post" action={action} onSubmit={submit} aria-busy={sending || undefined} data-settled={settled || undefined}>
       {children}
       {alertBeforeButton ? alert : null}
-      <button ref={button} className={buttonClassName} type="submit" disabled={!ready} aria-disabled={sending || undefined}>
+      <button ref={button} className={buttonClassName} type="submit" disabled={!ready} aria-disabled={sending || closed || undefined}>
         {sending && pendingLabel ? pendingLabel : submitLabel}
       </button>
       {alertBeforeButton ? null : alert}

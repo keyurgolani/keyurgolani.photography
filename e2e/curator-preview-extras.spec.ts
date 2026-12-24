@@ -14,7 +14,8 @@ import { expect, test } from './support/test';
 // never permanently, for a series page and a photograph's page, and the full
 // preview's toolbar has Fit the window, Desktop 1440 × 900 and Mobile
 // 390 × 844 as pressed buttons named by their visible text, the draft's
-// short hash and Back to Publish, which pass #1's checks at both widths.
+// short hash and Back to Publish, which pass #1's checks at both widths,
+// a phone's with the way back and the marker alone.
 // Test values only.
 
 test.describe.configure({ mode: 'serial' });
@@ -139,9 +140,36 @@ test.describe("the #1 checks on the preview's toolbar", () => {
             await page.setViewportSize({ width, height });
             await signedIn(page);
             await page.goto(`${origin()}/curation/preview/${draftId}`);
-            await checkSurface(page, {
-                controls: [page.getByRole('group', { name: 'Frame size' }).getByRole('button'), page.getByRole('link', { name: 'Back to Publish' })],
-            });
+            const sizes = page.getByRole('group', { name: 'Frame size' });
+            const back = page.getByRole('link', { name: 'Back to Publish' });
+            await checkSurface(page, { controls: width < 640 ? [back] : [sizes.getByRole('button'), back] });
+            if (width >= 640) return;
+            // A phone's own window is the phone's size, so its bar is one row: the way back, then the marker.
+            await expect(sizes).toBeHidden();
+            const bar = await page.locator('p', { has: back }).boundingBox();
+            expect(bar?.height).toBeLessThan(64);
+            await expect(page.getByText('Preview · not public')).toBeInViewport({ ratio: 1 });
         });
     }
+});
+
+// Last in this serial file: the draft moves on, so the one above is gone after it.
+test('says the draft has changed on a link pressed in a preview left open, with one way to the current one', async ({ page }) => {
+    await signedIn(page);
+    await page.goto(`${origin()}/curation/preview/${draftId}`);
+    const frame = await siteFrame(page);
+    await waitForHydration(page);
+    const work = frame.getByRole('link', { name: 'Work', exact: true }).first();
+    await expect(work).toBeVisible();
+    const record = (await readWorkingLayer(catalog!.root)).series.find((series) => series.id === SERIES.id)!;
+    await writeAuthoredRecord({ ...structuredClone(record), title: 'Preview renamed again' }, { expectedVersion: record.version, root: catalog!.root });
+    await work.click();
+    await expect(frame.getByRole('heading', { level: 1 })).toHaveText('The draft has changed');
+    await expect(frame.getByText('Page not found')).toHaveCount(0);
+    await expect(frame.getByRole('link')).toHaveCount(1);
+    // The whole window moves, so the bar names the new draft.
+    await frame.getByRole('link', { name: 'Open the current preview' }).click();
+    await expect(page).not.toHaveURL(new RegExp(draftId));
+    await expect(page).toHaveURL(/\/curation\/preview\/rev_[0-9a-f]{64}$/);
+    await expect(page.getByText(`Draft ${draftId.slice(4, 12)}`)).toHaveCount(0);
 });

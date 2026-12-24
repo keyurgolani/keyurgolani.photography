@@ -7,6 +7,7 @@ import { previewMediaUrls } from '@/lib/catalog/preview-reader';
 import { seriesPageFrom } from '@/lib/catalog/projections/series';
 import { PHOTO_PARAM } from '@/lib/catalog/routes';
 import { redirectLocation, type PageSearchParams } from '@/lib/site/redirect';
+import DraftChanged from '../../DraftChanged';
 import { openPreview, peekPreview, previewMetadata } from '../../../../preview';
 
 /**
@@ -36,7 +37,9 @@ export async function generateMetadata({ params }: PreviewSeriesProps): Promise<
 export default async function PreviewSeries({ params, searchParams }: PreviewSeriesProps) {
     await requireCurator({ read: true });
     const { draftId, slug } = await params;
-    const { routes, catalog } = await openPreview(draftId);
+    const preview = await openPreview(draftId);
+    if (preview === null) return <DraftChanged />;
+    const { routes, catalog } = preview;
     const query = await searchParams;
     const result = await seriesPageFrom(async () => catalog, slug, routes, { photoId: query?.[PHOTO_PARAM] });
     switch (result.kind) {

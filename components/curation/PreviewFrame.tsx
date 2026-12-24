@@ -39,7 +39,8 @@ export interface PreviewFrameProps {
      * A9 (#182): the full preview's toolbar. `presets` adds Fit the window,
      * Desktop (1440 × 900) and Mobile (390 × 844), which change the frame's
      * size only, scaled down to fit; `draftHash` shows the draft's short hash;
-     * `backHref` is "Back to Publish". The Publish screen's panel has none.
+     * `backHref` is "Back to Publish". The Publish screen's panel has none,
+     * and a phone's window has the marker and the way back alone.
      */
     presets?: boolean;
     draftHash?: string;
@@ -51,6 +52,9 @@ const SIZES: Record<Exclude<Preset, 'fit'>, { width: number; height: number; lab
     desktop: { width: 1440, height: 900, label: 'Desktop' },
     mobile: { width: 390, height: 844, label: 'Mobile' },
 };
+
+/** Where the toolbar has no presets: a phone's window, held either way (PreviewFrame.module.css). */
+const PHONE = '(max-width: 39.99rem), (max-height: 29.99rem)';
 
 /** How far a preset's frame scales down to fit `box`, never up. */
 function fitScale(box: { width: number; height: number }, size: { width: number; height: number }): number {
@@ -124,6 +128,16 @@ export default function PreviewFrame({ src, height, focusable = true, marker = '
     const [preset, setPreset] = useState<Preset>('fit');
     const [scale, setScale] = useState(1);
     const size = preset === 'fit' ? null : SIZES[preset];
+    // A window made a phone's keeps no size its bar can't change back.
+    useEffect(() => {
+        const phone = window.matchMedia?.(PHONE);
+        if (!phone) return;
+        const fit = () => {
+            if (phone.matches) setPreset('fit');
+        };
+        phone.addEventListener('change', fit);
+        return () => phone.removeEventListener('change', fit);
+    }, []);
     useEffect(() => {
         const box = stage.current;
         if (!size || !box) return;

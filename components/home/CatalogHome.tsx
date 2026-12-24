@@ -52,9 +52,11 @@ export default function CatalogHome(props: CatalogHomeProps) {
 interface CatalogHomeProps {
   home: PublishedHome;
   portrait?: AboutPortraitView | null;
+  /** Starts with the photograph already open, for the curator's preview: a draft is there to be checked, not to welcome. */
+  opened?: boolean;
 }
 
-function HomeVisit({ home, portrait = null }: CatalogHomeProps) {
+function HomeVisit({ home, portrait = null, opened = false }: CatalogHomeProps) {
   const series = home.featuredSeries;
   const key = `${home.catalogRevision} ${series?.id}`;
   // Coming back to Home in the same tab carries on from the photograph left on screen, whichever series this render
@@ -67,7 +69,7 @@ function HomeVisit({ home, portrait = null }: CatalogHomeProps) {
       </HomeChromeController>
     );
   }
-  const introCompleted = hasCompletedHomeHeroIntro();
+  const introCompleted = opened || hasCompletedHomeHeroIntro();
   return (
     <HomeChromeController
       initialLoading={!introCompleted}
@@ -77,7 +79,7 @@ function HomeVisit({ home, portrait = null }: CatalogHomeProps) {
     >
       {/* A new revision, or a new pick on the same one, starts over on its own opening photograph, so no screen mixes
           two revisions and the preload, the timer and the records all start from the photograph the server picked. */}
-      <FeaturedHome key={key} revisionId={home.catalogRevision} opening={series} following={home.followingSeries} portrait={portrait} left={arrival.key === key ? arrival.place : null} />
+      <FeaturedHome key={key} revisionId={home.catalogRevision} opening={series} following={home.followingSeries} portrait={portrait} opened={opened} left={arrival.key === key ? arrival.place : null} />
     </HomeChromeController>
   );
 }
@@ -139,6 +141,7 @@ interface FeaturedHomeProps {
   /** The rest of the loop, in the order they play after it. */
   following?: readonly HomeLoopSeries[];
   portrait: AboutPortraitView | null;
+  opened: boolean;
   /** Where the visitor left Home, when they're coming back to it. */
   left?: HomePlace | null;
 }
@@ -160,11 +163,11 @@ interface FeaturedHomeProps {
  * or Skip leaves because its move landed, focus goes to the Previous or Next
  * that started the move (Next, for Skip), else to "Enter the series".
  */
-function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = null }: FeaturedHomeProps) {
+function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened, left = null }: FeaturedHomeProps) {
   const { reportPhoto, reportIntro, reportHomeState, loading, openingPressed, hold, release } = useHomeChrome();
   const routes = useSiteRoutes();
   const visible = useDocumentVisible();
-  const [isSettled, setIsSettled] = useState(hasCompletedHomeHeroIntro);
+  const [isSettled, setIsSettled] = useState(() => opened || hasCompletedHomeHeroIntro());
   // Opened from another page here, whose menu already said whose site it is, so the opening is only the way in. The page
   // the browser itself opens mounts before ThemeProvider marks it hydrated.
   const [fromInside] = useState(() => typeof document !== 'undefined' && document.documentElement.hasAttribute('data-hydrated'));

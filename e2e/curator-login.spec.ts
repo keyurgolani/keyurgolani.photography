@@ -54,8 +54,11 @@ const server = () => {
 const portOf = () => new URL(server().origin).port;
 const passphrase = (page: Page) => page.getByLabel('Passphrase');
 
-/** The login's controls for checkSurface(): the wordmark, the field and the button. */
-const loginControls = (page: Page) => [page.getByRole('banner').getByRole('link'), passphrase(page), page.getByRole('main').getByRole('button')];
+/** The form's own button, whatever it says. */
+const submitButton = (page: Page) => page.getByRole('main').locator('button[type="submit"]');
+
+/** The login's controls for checkSurface(): the wordmark, the field, its Show and the button. */
+const loginControls = (page: Page) => [page.getByRole('banner').getByRole('link'), passphrase(page), page.getByRole('button', { name: 'Show', exact: true }), submitButton(page)];
 
 /**
  * Waits until the Sign in button is enabled and no transition is running on
@@ -63,7 +66,7 @@ const loginControls = (page: Page) => [page.getByRole('banner').getByRole('link'
  * hydrates, and it fades between its states.
  */
 async function buttonAtRest(page: Page): Promise<void> {
-    const button = page.getByRole('main').getByRole('button');
+    const button = submitButton(page);
     await expect(button).toBeEnabled();
     await button.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
 }
@@ -164,6 +167,21 @@ test('passes the automated and keyboard checks, at rest and with a refusal', asy
     await expect(page.getByRole('textbox')).toHaveCount(1);
     await expect(page.getByRole('textbox')).toHaveAccessibleName('Passphrase');
 
+    // The narrowest phone never scrolls sideways.
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 640 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    if (size) await page.setViewportSize(size);
+
+    // Show, a keyboard's too, shows the passphrase on this screen and Hide takes it back.
+    await passphrase(page).fill('typed on this screen');
+    await passphrase(page).press('Tab');
+    await page.keyboard.press('Space');
+    await expect(passphrase(page)).toHaveAttribute('type', 'text');
+    await expect(passphrase(page)).toHaveValue('typed on this screen');
+    await page.keyboard.press('Space');
+    await expect(passphrase(page)).toHaveAttribute('type', 'password');
+
     // Enter in the field submits, and so does Space on the button.
     await passphrase(page).fill('not the passphrase');
     await passphrase(page).press('Enter');
@@ -185,7 +203,7 @@ test('passes the automated and keyboard checks, at rest and with a refusal', asy
     const held = await holdNextPost(page, '/api/curation/login');
     await page.keyboard.press('Enter');
     await held.sent;
-    const button = page.getByRole('main').getByRole('button');
+    const button = submitButton(page);
     await expect(button).toHaveText('Signing in…');
     await expect(button).toHaveAttribute('aria-disabled', 'true');
     await expect(button).toBeFocused();
@@ -311,7 +329,7 @@ test.describe('in LAN mode', () => {
 });
 
 // Last in this serial file: the lock holds for 15 minutes, and every test above shares this server.
-test('during the lock, says only that it is on, how long it has left and the restart, for the right passphrase too', async ({ browser }) => {
+test('during the lock, says only that it is on, when it ends and the restart, and is refused with the right passphrase too', async ({ browser }) => {
     const origin = server().origin;
     const context = await browser.newContext();
     const page = await context.newPage();
@@ -330,21 +348,33 @@ test('during the lock, says only that it is on, how long it has left and the res
             ['right', server().passphrase],
         ] as const) {
             await page.goto(`${origin}/curation/login`);
-            await expect(page.locator('#curator-login-notice'), `${label}, before`).toContainText('Sign-in is paused');
             await waitForHydration(page);
-            await passphrase(page).fill(value);
-            await page.getByRole('button', { name: 'Sign in' }).click();
-            await expect(page, label).toHaveURL(`${origin}/curation/login?failed=1`);
+            // The page sends nothing during the lock, so this posts as its form would: the server refuses by itself.
+            const landed = await page.evaluate(async (value) => {
+                const response = await fetch('/api/curation/login', { method: 'POST', body: new URLSearchParams({ username: 'curator', passphrase: value }), credentials: 'same-origin' });
+                return new URL(response.url).pathname + new URL(response.url).search;
+            }, value);
+            expect(landed, label).toBe('/curation/login?failed=1');
+            await page.goto(`${origin}/curation/login?failed=1`);
+            await waitForHydration(page);
             const notice = page.locator('#curator-login-notice');
-            await expect(notice, label).toContainText(/^Sign-in is paused for about (?:1[0-5] more minutes|one more minute), after five wrong passphrases\./);
-            await expect(notice, label).toContainText('Restarting curator on the server also ends it.');
+            await expect(notice, label).toContainText(/^Sign-in is paused until \d{1,2}:\d{2}(?:\s[AP]M)?, after five wrong passphrases\./);
+            await expect(notice, label).toContainText('Restarting curator on the server also ends it');
             await expect(page.getByText('Check the passphrase'), label).toHaveCount(0);
             await expect(passphrase(page), label).not.toHaveAttribute('aria-invalid', 'true');
             await expect(passphrase(page), label).toHaveAccessibleDescription(/^Sign-in is paused/);
+            await expect(passphrase(page), label).toHaveAttribute('readonly', '');
+            await expect(submitButton(page), label).toHaveAttribute('aria-disabled', 'true');
             expect((await context.cookies(origin)).filter((cookie) => cookie.name === 'curator_session'), label).toEqual([]);
         }
-        await buttonAtRest(page);
+        // A press sends nothing, from the button or from Enter.
+        const posts: string[] = [];
+        page.on('request', (request) => void (request.method() === 'POST' && posts.push(request.url())));
+        await submitButton(page).click({ force: true });
+        await passphrase(page).press('Enter');
+        await submitButton(page).evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
         await expectNoA11yViolations(page);
+        expect(posts).toEqual([]);
     } finally {
         await context.close();
     }

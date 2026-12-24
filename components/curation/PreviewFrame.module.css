@@ -130,3 +130,17 @@
 .stage:not([data-preset='fit']) .sizer {
   flex: none;
 }
+
+/* A phone's window is the size a phone shows, and the other sizes only draw the site smaller than it is: the bar is one
+   row, the way back and the marker. PHONE in PreviewFrame.tsx is the same query. */
+@media (max-width: 39.99rem), (max-height: 29.99rem) {
+  .hash,
+  .presets {
+    display: none;
+  }
+
+  .back {
+    order: -1;
+    margin-inline-start: 0;
+  }
+}
