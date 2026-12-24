@@ -39,6 +39,14 @@
   clip-path: inset(50%);
 }
 
+/* On a narrow window it takes the bar's whole width, up to its own ring: it ended within Home, and left the last letter. */
+@media (max-width: 39.99rem) {
+  .skip {
+    inset-inline: 0.375rem;
+    padding-inline: calc(var(--site-gutter) - 0.375rem);
+  }
+}
+
 .start,
 .end {
   display: flex;
