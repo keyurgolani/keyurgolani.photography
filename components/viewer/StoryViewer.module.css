@@ -811,7 +811,7 @@
 .unavailableText {
   margin: 0;
   color: var(--cc-ink-soft);
-  font-size: var(--gah-type-statement);
+  font-size: var(--gah-type-body);
   line-height: 1.5;
 }
 
