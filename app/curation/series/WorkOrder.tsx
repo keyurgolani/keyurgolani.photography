@@ -10,7 +10,7 @@ import { movedTo, useMoves } from './useMoves';
 import { useLatest } from './useTurn';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
-import { VISIBILITY_LABEL, type WorkOrderView } from '@/lib/curation/series-view';
+import { VISIBILITY_LABEL, type WorkOrderView, type WorkSeries } from '@/lib/curation/series-view';
 
 /** The control a row's last press was, so focus can go back to it on the series' new row. */
 type Pressed = { seriesId: string; control: 'up' | 'down' };
@@ -178,6 +178,11 @@ export function FeaturedForm({ work, activeRevisionId }: { work: WorkOrderView; 
         // The ref is stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [answered]);
+    // A publish refuses a published series with no place on Work, featured or not.
+    const note = (entry: WorkSeries) => {
+        if (entry.visibility !== 'published') return `, ${VISIBILITY_LABEL[entry.visibility].toLowerCase()}`;
+        return work.offWork.some(({ id }) => id === entry.id) ? ", not on Work, so it can't publish yet" : '';
+    };
     const offered = work.all.filter((entry) => entry.visibility === 'published' || work.featured.includes(entry.id));
     return (
         <section className={`${styles.box} ${series.workBox}`} aria-labelledby="featured-heading">
@@ -193,7 +198,7 @@ export function FeaturedForm({ work, activeRevisionId }: { work: WorkOrderView; 
                         {offered.map((entry) => (
                             <label key={entry.id} className={styles.slot}>
                                 <input type="checkbox" name="featured" value={entry.id} defaultChecked={work.featured.includes(entry.id)} />
-                                {entry.visibility === 'published' ? entry.title : `${entry.title}, ${VISIBILITY_LABEL[entry.visibility].toLowerCase()}`}
+                                {`${entry.title}${note(entry)}`}
                             </label>
                         ))}
                     </fieldset>

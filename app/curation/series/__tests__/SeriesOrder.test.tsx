@@ -668,6 +668,12 @@ describe("the Series screen's Work order and featured series", () => {
         expect(sent.forms).toEqual([{ action: 'work', fields: { featured: ['ser_harbor', 'ser_coast'], ...SITE, op: 'featured' } }]);
         expect(screen.getByRole('status')).toHaveFocus();
     });
+
+    it("says beside a published series off Work that it can't publish yet", () => {
+        const [harbor, coast, roads] = WORK.all;
+        render(<FeaturedForm work={{ ...WORK, order: [harbor], offWork: [coast, roads], featured: ['ser_harbor', 'ser_coast'] }} activeRevisionId={LIVE} />);
+        expect(screen.getAllByRole('checkbox').map((box) => (box.closest('label') as HTMLElement).textContent)).toEqual(['Harbor', "Coast, not on Work, so it can't publish yet"]);
+    });
 });
 
 describe("a series' text form beside its order", () => {
