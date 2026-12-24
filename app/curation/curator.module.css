@@ -1364,9 +1364,9 @@ main.state {
     align-content: start;
   }
 
-  /* Short enough that the file name shows under it on a phone and at 200% zoom. */
+  /* Short enough that the file's name and the form's start show under a tall one. */
   .photoFrame img {
-    max-height: 55svh;
+    max-height: 45svh;
   }
 
   .fields {
