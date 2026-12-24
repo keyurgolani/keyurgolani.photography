@@ -4,7 +4,7 @@ import { useState, ViewTransition, type CSSProperties } from 'react';
 import { COVER_TRAVEL } from '@/components/coverTravel';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
 import { useWhenBackOnline } from '@/components/site/onlineStatus';
-import { useCoverStandIn } from '@/components/useCoverStandIn';
+import { arriveInFrame, useCoverStandIn } from '@/components/useCoverStandIn';
 // Types only: the projection pulls node:crypto in through lib/media/url.ts, which must stay out of the client bundle.
 import type { SeriesImage } from '@/lib/catalog/projections/series';
 import styles from './SeriesPage.module.css';
@@ -81,7 +81,7 @@ export default function SeriesPhoto({ image, alt, sizes, priority = false, focal
     );
     return (
         <span className={frameClassName} style={style} data-photo={crop}>
-            {travelName === undefined ? photo : <ViewTransition name={travelName ?? undefined} {...COVER_TRAVEL}>{photo}</ViewTransition>}
+            {travelName === undefined ? photo : <ViewTransition name={travelName ?? undefined} {...COVER_TRAVEL} onShare={() => arriveInFrame(travelName)}>{photo}</ViewTransition>}
         </span>
     );
 }

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useCoverStandIn } from '../useCoverStandIn';
+import { arriveInFrame, useCoverStandIn } from '../useCoverStandIn';
 
 /** A cover as either page has it. `src` names its file, `data-in` says whether it has arrived. */
 function Cover({ name, src, arrived }: { name?: string; src: string; arrived: boolean }) {
@@ -41,5 +41,38 @@ describe('useCoverStandIn', () => {
         second.unmount();
         render(<Cover src="/media/b/w1920.avif" arrived={false} />);
         expect(behind()).toBe('');
+    });
+});
+
+describe('arriveInFrame', () => {
+    const animate = vi.fn();
+    /** A frame as each page has it, with a surround or none. */
+    const page = (name: string, boxShadow: string) =>
+        render(<div data-photo="cover" data-testid={name} style={{ boxShadow }} ref={(frame) => void (frame && Object.assign(frame, { animate }))}><Cover name={name} src="/media/a/w800.avif" arrived /></div>);
+    const pace = (value: string) => document.documentElement.style.setProperty('--motion-slow', value);
+    afterEach(() => {
+        animate.mockClear();
+        document.documentElement.removeAttribute('style');
+    });
+
+    it("brings the frame's surround in over the last third of the travel, whichever way the build writes its length", () => {
+        page('cover-f', '0 0 0 12px red');
+        for (const value of ['600ms', '.6s']) {
+            pace(value);
+            arriveInFrame('cover-f');
+        }
+        const bare = { backgroundColor: 'transparent', boxShadow: 'none', outlineColor: 'transparent' };
+        expect(animate.mock.calls).toEqual([[[bare, { ...bare, offset: 2 / 3 }], 600], [[bare, { ...bare, offset: 2 / 3 }], 600]]);
+    });
+
+    it('does nothing under reduced motion, whose durations are 0, or for a cover that has left the page', () => {
+        const { unmount } = page('cover-g', '0 0 0 12px red');
+        pace('0ms');
+        arriveInFrame('cover-g');
+        pace('600ms');
+        unmount();
+        arriveInFrame('cover-g');
+        arriveInFrame(null);
+        expect(animate).not.toHaveBeenCalled();
     });
 });
