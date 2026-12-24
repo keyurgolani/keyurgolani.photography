@@ -615,7 +615,8 @@ function ArchiveForm({ detail, activeRevisionId, series, state, pending, out, re
 function ReleaseForm({ detail, activeRevisionId, state, pending, out, ready, slot, submit }: ResolveProps) {
     const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'release'));
     return (
-        <>
+        // Its own part, as Bind and Archive under it are, so its hint isn't read on from Decide later's.
+        <div className={styles.more}>
             <form method="post" onSubmit={submit} aria-label="Release" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 <p className={styles.hint} id="release-hint">
@@ -633,7 +634,7 @@ function ReleaseForm({ detail, activeRevisionId, state, pending, out, ready, slo
                 </div>
             </form>
             <AnswerRegion show={slot === 'release'} state={state} detail={detail} />
-        </>
+        </div>
     );
 }
 

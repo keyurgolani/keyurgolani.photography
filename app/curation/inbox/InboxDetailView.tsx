@@ -155,17 +155,16 @@ function TypeBox({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
             </section>
         );
     }
-    // A6's library item (#14, A8): what it holds back, and the two ways it ends.
+    // A6's library item (#14, A8): what it holds back, and how that ends. What happened says the rest.
     if (detail.type === 'library-unavailable' && detail.group !== 'settled') {
         return (
             <section className={styles.box} aria-labelledby="type-box">
                 <h3 className={styles.boxTitle} id="type-box">
-                    Library unavailable
+                    On hold with it
                 </h3>
                 <p>
-                    While the watcher can&apos;t see the library, or can&apos;t read its files, it changes nothing, and the missing items it found since the
-                    outage began wait here instead of counting as missing. A pass that reads the library again closes this item and releases them.
-                    Release each held item, or run <code>curation confirm-missing</code>, to release one that&apos;s really gone.
+                    Missing items the watcher found since then wait here instead of counting as missing. Once it can read the library again, it releases them
+                    and closes this item. If a file is really gone, open its item and release it.
                 </p>
             </section>
         );
