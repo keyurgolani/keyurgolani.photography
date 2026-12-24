@@ -1,7 +1,8 @@
 import { parseShareFile, SHARE_SIZE, shareFrameOf, shareUrl } from '../../media/shareFrame';
 import type { CatalogContent } from '../reader';
 import type { SeriesRecord } from '../types';
-import { focal } from './shared';
+import { imageOf } from './ladder';
+import { focal, openableSeries, text } from './shared';
 
 type Photo = CatalogContent['photos'][number];
 
@@ -30,4 +31,17 @@ export function namesShareImage(source: { photo(photoId: string): Photo | null; 
     const frame = parseShareFile(file);
     if (photo === null || frame === null) return false;
     return frame === frameOf(photo) || source.listSeries().some((series) => series.cover?.photoId === photoId && frame === frameOf(photo, series.cover));
+}
+
+/**
+ * What Home and Work share: the first cover in Work order that can be shown,
+ * so it's the owner's order that picks it. Null when there's none.
+ */
+export function leadShareOf(source: { listSeries(): readonly SeriesRecord[]; photosOf(seriesId: string): readonly Photo[] }): (ShareImage & { alt: string }) | null {
+    for (const series of source.listSeries()) {
+        const photo = openableSeries(source, series) ? source.photosOf(series.id).find((member) => member.id === series.cover?.photoId) : undefined;
+        if (!photo || imageOf(photo, false) === null) continue;
+        return { ...shareImageOf(photo, series.cover), alt: (photo.alt.kind === 'described' ? text(photo.alt.text) : null) ?? `${series.title}, cover photograph` };
+    }
+    return null;
 }

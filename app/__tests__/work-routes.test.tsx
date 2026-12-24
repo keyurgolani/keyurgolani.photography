@@ -204,13 +204,13 @@ describe('the /work metadata', () => {
         state.catalog = served('ok');
     });
 
-    it('with SITE_URL set gives the title, the description, the address /work twice, and the site\'s share image', async () => {
+    it('with SITE_URL set gives the title, the description, the address /work twice, and its first cover', async () => {
         state.origin = new URL('https://photos.example.test');
         expect(await metadataOf()).toEqual({
             title: 'Work',
             description: 'Photographic series by Keyur Golani.',
             alternates: { canonical: '/work' },
-            openGraph: { siteName: 'Keyur Golani Photography', type: 'website', url: '/work', images: SITE_IMAGES },
+            openGraph: { siteName: 'Keyur Golani Photography', type: 'website', url: '/work', images: [{ url: expect.stringMatching(/^\/media\/.+\/share1-(whole|50-50)\.jpg$/), width: 1200, height: 630, alt: expect.stringMatching(/\S/) }] },
         });
     });
 

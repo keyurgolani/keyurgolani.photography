@@ -1,3 +1,4 @@
+import type { APIRequestContext } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { freePort } from '../../test/helpers/ports';
 import path from 'node:path';
@@ -134,10 +135,14 @@ test.describe('with SITE_URL set for this server only', () => {
 /** The raw HTML's `<head>`, where a visitor without JavaScript, and a crawler, read the metadata. */
 const headOf = (html: string) => /<head>([\s\S]*?)<\/head>/.exec(html)?.[1] ?? '';
 
+/** What Home and Work share, their first cover, and what About does, the portrait. */
+const COVER = /^https:\/\/example\.test\/media\/.+\/share1-(whole|\d+-\d+)\.jpg$/;
+const PORTRAIT = /^https:\/\/example\.test\/about\/portrait\/[0-9a-f]{32}\/share1-(whole|\d+-\d+)\.jpg$/;
+
 /** Work and About's own metadata (#3, #12): Work needs a published catalog, so this server has one. */
 const OWN_METADATA = [
-    { route: '/work', title: `Work · ${SITE_NAME}`, description: 'Photographic series by Keyur Golani.', h1: 'Bodies of work' },
-    { route: '/about', title: `About · ${SITE_NAME}`, description: artist.profile.statementHeading, h1: artist.profile.statementHeading },
+    { route: '/work', title: `Work · ${SITE_NAME}`, description: 'Photographic series by Keyur Golani.', h1: 'Bodies of work', share: COVER },
+    { route: '/about', title: `About · ${SITE_NAME}`, description: artist.profile.statementHeading, h1: artist.profile.statementHeading, share: PORTRAIT },
 ] as const;
 
 test.describe('Work and About with SITE_URL set and a published catalog', () => {
@@ -160,8 +165,18 @@ test.describe('Work and About with SITE_URL set and a published catalog', () => 
         return server.origin;
     };
 
-    for (const { route, title, description } of OWN_METADATA) {
-        test(`${route} sends its title, description, and canonical link in the server HTML's head, with the site's share image`, async ({ request }) => {
+    /** The head names this picture for every app, and the server draws it. */
+    async function expectSharedPicture(request: APIRequestContext, head: string, share: RegExp) {
+        const image = meta(head, 'og:image') ?? '';
+        expect(image).toMatch(share);
+        expect(meta(head, 'twitter:image')).toBe(image);
+        expect([meta(head, 'og:image:width'), meta(head, 'og:image:height')]).toEqual(['1200', '630']);
+        const picture = await request.get(`${origin()}${new URL(image).pathname}`);
+        expect([picture.status(), picture.headers()['content-type']]).toEqual([200, 'image/jpeg']);
+    }
+
+    for (const { route, title, description, share } of OWN_METADATA) {
+        test(`${route} sends its title, description, and canonical link in the server HTML's head, with a picture to share`, async ({ request }) => {
             const response = await request.get(`${origin()}${route}`);
             expect(response.status()).toBe(200);
             const head = headOf(await response.text());
@@ -169,7 +184,7 @@ test.describe('Work and About with SITE_URL set and a published catalog', () => 
             expect(meta(head, 'description')).toBe(description);
             expect(head).toContain(`<link rel="canonical" href="https://example.test${route}"/>`);
             expect(meta(head, 'og:url')).toBe(`https://example.test${route}`);
-            expect(meta(head, 'og:image')).toMatch(/^https:\/\/example\.test\//);
+            await expectSharedPicture(request, head, share);
             expect(meta(head, 'og:site_name')).toBe(SITE_NAME);
         });
     }
@@ -178,7 +193,7 @@ test.describe('Work and About with SITE_URL set and a published catalog', () => 
         const head = headOf(await (await request.get(`${origin()}/?utm_source=card`)).text());
         expect(head).toContain('<link rel="canonical" href="https://example.test"/>');
         expect(meta(head, 'og:url')).toBe('https://example.test');
-        expect(meta(head, 'og:image')).toMatch(/^https:\/\/example\.test\//);
+        await expectSharedPicture(request, head, COVER);
     });
 
     test.describe('with JavaScript disabled', () => {

@@ -4,6 +4,7 @@ import { artist } from '../data/artist';
 import { homeStartPick } from '../lib/catalog/homePick';
 import { CatalogUnavailableError, getActiveCatalog, publicRoutes } from '../lib/catalog/public-reader';
 import { homeRouteOf } from '../lib/catalog/projections/home';
+import { leadShareOf } from '../lib/catalog/projections/share';
 import { pageMetadata } from '../lib/site/metadata';
 import { aboutPortraitView } from '../lib/siteConfig/portraitVariants';
 
@@ -12,13 +13,14 @@ import { aboutPortraitView } from '../lib/siteConfig/portraitVariants';
 export const dynamic = 'force-dynamic';
 
 /**
- * Home's own address, over the root layout's title and description, so a copy
+ * Home's own address and Work's first cover as its share image, over the root layout's title and description, so a copy
  * with a tracking code counts as this page. `{}` while the catalog is
  * unavailable, as on Work: the error page keeps the site's defaults.
  */
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
-    if ((await getActiveCatalog()).state === 'unavailable') return {};
-    return pageMetadata('/', parent);
+    const catalog = await getActiveCatalog();
+    if (catalog.state === 'unavailable') return {};
+    return pageMetadata('/', parent, leadShareOf(catalog.reader));
 }
 
 /**

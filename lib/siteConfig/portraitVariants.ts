@@ -2,6 +2,8 @@ import sharp from 'sharp';
 import { LQIP_RE } from '../catalog/schema';
 import { encodeLqip, encodeVariant, lqipDataUri, variantWidthFor } from '../identity/profile';
 import { VARIANT_FILE_RE, VARIANT_FORMATS, VARIANT_PIXELS, VARIANT_WIDTHS, type VariantFormat, type VariantWidth } from '../identity/variants';
+import { shareResponse } from '../media/shareCard';
+import { parseShareFile, SHARE_SIZE, shareFile, shareFrameOf } from '../media/shareFrame';
 import { PORTRAIT_LIMITS, PORTRAIT_TOKEN_RE, readAboutPortrait, readPortraitSource, type AboutPortraitState, type FocalPoint } from './aboutPortrait';
 import { globalSlot, slotKey } from '../globalSlot';
 
@@ -244,6 +246,26 @@ export async function aboutPortraitView(name: string, { logger = console, basePa
     return { asset: portraitAsset(portrait, set?.lqip, basePath), alt: portrait.alt ?? defaultPortraitAlt(name), focalPoint: portrait.focalPoint ?? { x: 50, y: 50 } };
 }
 
+/** How the current portrait sits in a link preview, as a photograph does. */
+function portraitFrame({ width, height, focalPoint }: Extract<AboutPortraitState, { state: 'ready' }>) {
+    return shareFrameOf({ width, height }, focalPoint && { x: focalPoint.x / 100, y: focalPoint.y / 100 });
+}
+
+/** The portrait as a link preview of About shows it, or null without one. */
+export async function portraitShareImage(name: string): Promise<{ url: string; width: number; height: number; alt: string } | null> {
+    const portrait = await readAboutPortrait();
+    if (portrait.state !== 'ready') return null;
+    return { url: `/about/portrait/${portrait.token}/${shareFile(portraitFrame(portrait))}`, ...SHARE_SIZE, alt: portrait.alt ?? defaultPortraitAlt(name) };
+}
+
+/** The share picture's answer: only the frame the portrait has now, drawn from its 1920 px variant, which only the current token has. */
+async function portraitShare(request: Request, token: string, file: string, cacheControl: string, logger: Logger): Promise<Response> {
+    const portrait = await readAboutPortrait();
+    if (portrait.state !== 'ready' || shareFile(portraitFrame(portrait)) !== file) return notFound();
+    const source = await portraitVariant(token, 'w1920', 'webp', { logger });
+    return source === null ? notFound() : shareResponse(request, { key: `${token}-${file}`, source, frame: portraitFrame(portrait), cacheControl });
+}
+
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
 function notFound(): Response {
@@ -259,14 +281,15 @@ export const PRIVATE_NO_STORE = 'private, no-store';
 
 /**
  * `GET /about/portrait/<token>/<variant>.<format>`. Anything but the current
- * portrait's token, or a variant file name other than the ten `/media`
- * uses, is a `no-store` 404. A hit is `immutable`, since its URL changes with
+ * portrait's token, or a file name other than the variants `/media`
+ * uses and the portrait's share picture, is a `no-store` 404. A hit is `immutable`, since its URL changes with
  * the source, unless `cacheControl` says otherwise, as the draft preview's
  * copy does with PRIVATE_NO_STORE.
  */
 export function createPortraitHandler({ logger = console, cacheControl = IMMUTABLE }: { logger?: Logger; cacheControl?: string } = {}): (request: Request, context: PortraitRouteContext) => Promise<Response> {
     return async (request, { params }) => {
         const { token, variant } = await params;
+        if (PORTRAIT_TOKEN_RE.test(token) && parseShareFile(variant)) return portraitShare(request, token, variant, cacheControl, logger);
         const match = VARIANT_FILE_RE.exec(variant);
         if (!PORTRAIT_TOKEN_RE.test(token) || !match) return notFound();
         const width = `w${match[1]}` as VariantWidth;

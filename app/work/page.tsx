@@ -4,6 +4,7 @@ import KeepPlace from '@/components/site/KeepPlace';
 import SiteNav from '@/components/site/SiteNav';
 import SeriesCatalog from '@/components/work/SeriesCatalog';
 import WorkFoot from '@/components/work/WorkFoot';
+import { leadShareOf } from '@/lib/catalog/projections/share';
 import { workRouteOf } from '@/lib/catalog/projections/work';
 import { CatalogUnavailableError, getActiveCatalog, publicRoutes } from '@/lib/catalog/public-reader';
 import { pageMetadata } from '@/lib/site/metadata';
@@ -11,7 +12,10 @@ import { pageMetadata } from '@/lib/site/metadata';
 // Per request, never at build: the image builds with no data root, so a build-time read would freeze Work.
 export const dynamic = 'force-dynamic';
 
-const readWork = async () => workRouteOf(await getActiveCatalog(), publicRoutes);
+const readWork = async () => {
+    const catalog = await getActiveCatalog();
+    return { ...workRouteOf(catalog, publicRoutes), share: catalog.state === 'unavailable' ? null : leadShareOf(catalog.reader) };
+};
 
 /** Each request's answer, by its headers object, which Next keeps for the whole request. */
 const answers = new WeakMap<object, ReturnType<typeof readWork>>();
@@ -36,7 +40,7 @@ async function workFor(): ReturnType<typeof readWork> {
 }
 
 /**
- * Work's own title, description, and address (#3), through the root
+ * Work's own title, description, address (#3), and first cover, through the root
  * layout's title template and metadataBase. While the catalog is unavailable
  * it gives `{}`, as the series pages do, so #21's error page keeps the site's
  * defaults with its 500. Without a valid SITE_URL the base is localhost, so
@@ -44,11 +48,12 @@ async function workFor(): ReturnType<typeof readWork> {
  * pages.
  */
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
-    if ((await workFor()).kind !== 'work') return {};
+    const { kind, share } = await workFor();
+    if (kind !== 'work') return {};
     return {
         title: 'Work',
         description: 'Photographic series by Keyur Golani.',
-        ...(await pageMetadata('/work', parent)),
+        ...(await pageMetadata('/work', parent, share)),
     };
 }
 
