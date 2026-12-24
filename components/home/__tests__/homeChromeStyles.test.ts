@@ -71,6 +71,14 @@ describe("Home's chrome fades its pieces, not its layer", () => {
   });
 });
 
+describe('Enter the series in Black', () => {
+  it('stands on a shade that keeps its words at 7:1 over a white photograph', () => {
+    const alpha = Number(/^rgb\(0 0 0 \/ ([\d.]+)\)$/.exec(last(":global(html[data-theme='black']) .root", '--gah-action')!)![1]);
+    const lum = (c: number) => ((c / 255 + 0.055) / 1.055) ** 2.4;
+    expect((lum(245) + 0.05) / (lum(255 * (1 - alpha)) + 0.05)).toBeGreaterThan(7);
+  });
+});
+
 describe("Home on an upright phone", () => {
   const sequence = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../HomeSequence.module.css', import.meta.url)), 'utf8'));
 

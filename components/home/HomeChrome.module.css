@@ -56,6 +56,8 @@
   --gah-scrim-rgb: 0 0 0;
   --gah-scrim-ink: #f5f5f5;
   --gah-control-ink: #f5f5f5;
+  /* Drawn, as everywhere in Black, but on a shade of its own: here a photograph is behind the words. */
+  --gah-action: rgb(0 0 0 / 0.78);
 }
 
 /* A phone takes the small mat, as its covers do. */
