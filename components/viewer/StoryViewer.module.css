@@ -870,6 +870,17 @@
   display: none;
 }
 
+/* The button needs the script. Without it the facts just show. */
+@media (scripting: none) {
+  .panel[hidden] {
+    display: block;
+  }
+
+  .technical > .control {
+    display: none;
+  }
+}
+
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));

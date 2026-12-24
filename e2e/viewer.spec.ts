@@ -645,6 +645,13 @@ test.describe('with scripts off', () => {
         await expect(page.getByRole('link', { name: 'Next photograph' })).toBeVisible();
         await expect(page.locator('[data-viewer-zoom]')).toBeHidden();
     });
+
+    test('the technical details show, with no button that can\'t open them', async ({ page }) => {
+        await page.goto(`${origin()}${href(P[0])}`);
+        await expect(technical(page)).toHaveCount(0);
+        await expect(page.getByText('Read from the camera file')).toBeVisible();
+        await expect(page.getByText('f/2.8')).toBeVisible();
+    });
 });
 
 test('the Viewer passes the #1 checks with its fixed chrome, at both scroll ends and at 320 px with 200% text, and its controls reflow', async ({ page }) => {
