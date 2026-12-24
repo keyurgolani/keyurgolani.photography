@@ -96,6 +96,24 @@ export interface SeriesOrderRebaseInput {
     base: readonly string[];
     /** The series IDs in `content.series` of the revision becoming active. */
     target: readonly string[];
+    /**
+     * Series a restore brings back: the target publishes them, the base
+     * didn't, and their records are published again. One the order lacks gets
+     * its place in the target, or it would be live with no place on Work.
+     */
+    returning?: readonly string[];
+}
+
+/** `list` with each of `ids` it lacks after the series before it in `target`, or else before the one after it. */
+function withReturning(list: readonly string[], ids: readonly string[], target: readonly string[]): string[] {
+    const next = [...list];
+    for (const [index, id] of target.entries()) {
+        if (!ids.includes(id) || next.includes(id)) continue;
+        const before = target.slice(0, index).findLast((entry) => next.includes(entry));
+        const after = target.slice(index + 1).find((entry) => next.includes(entry));
+        next.splice(before !== undefined ? next.indexOf(before) + 1 : after !== undefined ? next.indexOf(after) : next.length, 0, id);
+    }
+    return next;
 }
 
 /**
@@ -110,17 +128,24 @@ export interface SeriesOrderRebaseInput {
  * stays. It is a conflict when the target changed too (it reorders the base's
  * series or publishes one the base didn't) and the two orders of the series
  * they share differ.
+ *
+ * A series in `returning` joins both orders at its place in the target, so it
+ * isn't an owner's change. One the owner took off Work since the last rebase
+ * stays off: that is a change not published yet.
  */
-export function rebaseSeriesOrder({ authored, baseAuthored, base, target }: SeriesOrderRebaseInput): SeriesOrderRebase {
-    const inAuthored = new Set(authored);
+export function rebaseSeriesOrder({ authored: current, baseAuthored, base, target, returning = [] }: SeriesOrderRebaseInput): SeriesOrderRebase {
     const inBase = new Set(base);
     const inTarget = new Set(target);
     // A repeated entry has two slots and one place in a revision. refs.series-order reports it, and the order stays as it is.
     const repeats = (list: readonly string[]) => new Set(list).size !== list.length;
-    if (repeats(authored) || repeats(base) || repeats(target)) {
-        return { seriesOrder: [...authored], baseSeriesOrder: baseAuthored && !repeats(baseAuthored) ? [...baseAuthored] : null, conflict: null };
+    if (repeats(current) || repeats(base) || repeats(target)) {
+        return { seriesOrder: [...current], baseSeriesOrder: baseAuthored && !repeats(baseAuthored) ? [...baseAuthored] : null, conflict: null };
     }
-    const known = baseAuthored && !repeats(baseAuthored) ? baseAuthored : null;
+    const stored = baseAuthored && !repeats(baseAuthored) ? baseAuthored : null;
+    const joining = returning.filter((id) => !stored?.includes(id));
+    const authored = withReturning(current, joining, target);
+    const known = stored && withReturning(stored, joining, target);
+    const inAuthored = new Set(authored);
 
     /** `list` with the series the target publishes in the target's order, in the slots they hold. */
     const placed = (list: readonly string[]) => {

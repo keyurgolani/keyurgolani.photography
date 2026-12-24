@@ -144,6 +144,29 @@ describe('rebaseSeriesOrder', () => {
         });
     });
 
+    describe('with a series a restore brings back', () => {
+        it('gives it its place in the target, in both orders, so it is no change of the owner\'s', () => {
+            // The owner took B off Work and hid it, published that, and now restores the revision before.
+            expect(rebaseSeriesOrder({ authored: [A, 'ser_d', C], baseAuthored: [A, 'ser_d', C], base: [A, C], target: [A, B, C], returning: [B] }))
+                .toEqual({ seriesOrder: [A, B, 'ser_d', C], baseSeriesOrder: [A, B, 'ser_d', C], conflict: null });
+            // First and last in the target, and several at once.
+            expect(rebaseSeriesOrder({ authored: [B], baseAuthored: [B], base: [B], target: [A, B, C], returning: [A, C] }).seriesOrder).toEqual([A, B, C]);
+            expect(rebaseSeriesOrder({ authored: [], baseAuthored: [], base: [], target: [A, B], returning: [A, B] }).seriesOrder).toEqual([A, B]);
+        });
+
+        it('keeps the owner\'s own order around it, and the conflict that order had', () => {
+            expect(rebaseSeriesOrder({ authored: [A, 'ser_d', C], baseAuthored: ['ser_d', A, C], base: [A, C], target: [A, B, C], returning: [B] }))
+                .toEqual({ seriesOrder: [A, B, 'ser_d', C], baseSeriesOrder: ['ser_d', A, B, C], conflict: null });
+            expect(rebaseSeriesOrder({ authored: [C, A], baseAuthored: [A, C], base: [A, C], target: [A, B, C], returning: [B] }))
+                .toEqual({ seriesOrder: [C, A, B], baseSeriesOrder: [A, B, C], conflict: { field: 'seriesOrder', base: [A, C], active: [A, B, C] } });
+        });
+
+        it('leaves off one the owner took off Work and hasn\'t published yet, and never lists one twice', () => {
+            expect(rebaseSeriesOrder({ authored: [A, C], baseAuthored: [A, B, C], base: [A, C], target: [A, B, C], returning: [B] }).seriesOrder).toEqual([A, C]);
+            expect(rebaseSeriesOrder({ authored: [A, B, C], baseAuthored: [A, B, C], base: [A, C], target: [A, B, C], returning: [B] }).seriesOrder).toEqual([A, B, C]);
+        });
+    });
+
     describe('with no base to compare', () => {
         it('keeps the owner\'s order when the base Work order is unknown and the base revision is empty (the review\'s P1a)', () => {
             expect(rebaseSeriesOrder({ authored: [C, A, B], baseAuthored: null, base: [], target: [A, B, C] })).toEqual({
