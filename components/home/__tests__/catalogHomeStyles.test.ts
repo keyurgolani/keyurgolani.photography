@@ -146,6 +146,15 @@ describe('the wash and the panel behind the title', () => {
   });
 });
 
+describe("the title on a wide screen", () => {
+  it("keeps its own width where that's one line, and only the statement makes room for the portrait", () => {
+    const wide = atRule(sheet, 'media', '(min-width: 85rem)')!;
+    expect(declarations(wide, '.copy[data-badge-lane]')['--copy-lane']).toContain('var(--badge-lane)');
+    expect(declarations(wide, '.copy[data-badge-lane]:not([data-one-line])')['max-width']).toBe('var(--copy-lane)');
+    expect(declarations(wide, '.copy[data-one-line] .statement')['max-width']).toBe('min(39ch, var(--copy-lane, 39ch))');
+  });
+});
+
 /** Every top-level `@media (max-width: …)` query's width in px. */
 const maxWidths = () => {
   const found: { query: AtRule; px: number }[] = [];

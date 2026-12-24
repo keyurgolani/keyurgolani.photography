@@ -23,7 +23,7 @@ function Slides({ shown, loaded, contain }: { shown?: string; loaded: boolean; c
   return (
     <div ref={carousel}>
       {/* A tone is kept per photograph for the tab, so a test that starts with none takes one no other test measures. */}
-      {['a', 'b', 'new-1', 'new-2'].map((id) => (
+      {['a', 'b', 'new-1', 'new-2', 'new-3'].map((id) => (
         <div key={id} data-photo-id={id} data-crop={id === contain ? 'contain' : 'cover'} aria-hidden={id !== shown}>
           <img alt="" src={`/${id}.webp`} />
         </div>
@@ -71,6 +71,46 @@ describe('useCopyTone', () => {
     view.rerender(home('a', true, true, 'a'));
     await act(async () => undefined);
     expect(root.hasAttribute('data-copy-tone')).toBe(false);
+  });
+
+  describe('the wait for the first measure', () => {
+    const wide = (matches: boolean) => vi.stubGlobal('matchMedia', () => ({ matches, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    afterEach(() => void vi.unstubAllGlobals());
+
+    it('holds the words from the first paint until the photograph is measured, and not at the next slide', async () => {
+      wide(true);
+      withBoxes();
+      tone.held = true;
+      const view = render(home('wait-1', false));
+      const root = view.getByTestId('home');
+      expect(root).toHaveAttribute('data-copy-wait', 'on');
+      view.rerender(home('a', true));
+      expect(root).toHaveAttribute('data-copy-wait', 'on');
+      await act(async () => tone.resolvers[0]('dark'));
+      expect(root).toHaveAttribute('data-copy-tone', 'dark');
+      expect(root).not.toHaveAttribute('data-copy-wait');
+      view.rerender(home('b', true));
+      expect(root).not.toHaveAttribute('data-copy-wait');
+    });
+
+    it('fades in words already due, and an ended wait leaves nothing behind', async () => {
+      wide(true);
+      withBoxes();
+      tone.held = true;
+      const view = render(home('new-3', true));
+      const root = view.getByTestId('home');
+      root.dataset.interfaceState = 'interactive';
+      await act(async () => tone.resolvers[0]('light'));
+      expect(root).toHaveAttribute('data-copy-wait', 'over');
+      root.querySelector('[data-chrome-region="story"]')!.dispatchEvent(new Event('animationend', { bubbles: true }));
+      expect(root).not.toHaveAttribute('data-copy-wait');
+    });
+
+    it('never starts on an upright phone, whose words stand on the ground', () => {
+      wide(false);
+      const view = render(home('wait-2', false));
+      expect(view.getByTestId('home')).not.toHaveAttribute('data-copy-wait');
+    });
   });
 
   it('coming back starts in the tone the photograph had, before it is measured again', async () => {

@@ -144,7 +144,16 @@ describe("Home's controls on the smallest phones", () => {
     controls.walkAtRules('media', (at) => {
       if (at.params === '(max-width: 22.49rem)') at.walkDecls((decl) => void narrow.push(`${(decl.parent as Rule).selector} ${decl.prop}: ${decl.value}`));
     });
-    expect(narrow).toEqual(['.playback padding: 0 0.625rem 0 0.5rem']);
+    expect(narrow).toEqual(['.playback padding: 0 0.5rem 0 0.375rem']);
+  });
+});
+
+describe("Home's buttons", () => {
+  it('stand 8 px apart, and the count, wide round its numbers, takes none of it', () => {
+    const controls = postcss.parse(read('HomeSequenceControls.module.css'));
+    const of: Record<string, string> = {};
+    controls.walkRules(/^\.(row|position)$/, (rule: Rule) => rule.walkDecls(/^(gap|margin)$/, (decl) => void (of[`${rule.selector} ${decl.prop}`] = decl.value)));
+    expect(of).toEqual({ '.row gap': '0.5rem', '.position margin': '0 -0.5rem' });
   });
 });
 

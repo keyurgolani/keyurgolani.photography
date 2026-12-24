@@ -90,6 +90,8 @@ export const MOVE_WAIT_MS = 10_000;
 export const ANNOUNCE_SETTLE_MS = 250;
 /** How long the end's words stay by the controls after a press there. */
 export const END_NOTICE_MS = 2500;
+/** How long the offline words stay over the photograph after a press. */
+export const OFFLINE_NOTICE_MS = 6000;
 /** How far down its scroll Zoom opens an upright photograph: a portrait's face is in its top third. */
 const UPRIGHT_PLACE = 0.22;
 /** About how long the browser glides the zoomed photograph after an arrow press: a press inside it goes on from where that one was heading. */
@@ -171,7 +173,7 @@ export interface ViewerShellProps {
  * quiet (quietRouteAnnouncer), so its line is a move's one announcement (#247).
  * Keys ignore auto-repeat, composition and a key already taken; Escape while
  * zoomed only resets the zoom, and focus that was in the zoomed region goes
- * to Zoom. Offline, a move says so by the controls and doesn't navigate. One
+ * to Zoom. Offline, a move says so by the controls and waits for the connection. One
  * move runs at a time in every mode, the stage `aria-busy` until it lands.
  * Zoom resets on every move. The technical details stay as the visitor left
  * them, open or closed, for the whole visit.
@@ -216,6 +218,10 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const { message, say, drop } = useLiveMessage();
     /** The direction a move was asked for offline, which the notice by the controls names, or null (#178). */
     const [offline, setOffline] = useState<ViewerStep | null>(null);
+    /** Whether that notice has faded off the photograph, still there for a screen reader, until the next press. */
+    const [offlineFaded, setOfflineFaded] = useState(false);
+    const offlineTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    useEffect(() => () => clearTimeout(offlineTimer.current), []);
     /** The end a press just met, which the notice by the controls names for a moment, or null. */
     const [end, setEnd] = useState<ViewerStep | null>(null);
     const endTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -308,6 +314,18 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     );
     useEffect(() => clearAnnouncement, [clearAnnouncement]);
 
+    /** Says a move can't come offline, by the controls for a few seconds and in the region. */
+    const sayOffline = useCallback(
+        (direction: ViewerStep) => {
+            setOffline(direction);
+            setOfflineFaded(false);
+            clearTimeout(offlineTimer.current);
+            offlineTimer.current = setTimeout(() => setOfflineFaded(true), OFFLINE_NOTICE_MS);
+            announce(offlineText(direction));
+        },
+        [announce],
+    );
+
     const close = useCallback(() => {
         // One close, one Back: a quick second Escape fires close as well as cancel, and two Backs would leave the site.
         if (closing.current) return;
@@ -332,7 +350,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             // arrives (the arrival effect below), so one move runs at a time in every mode (#178).
             if (pendingRef.current !== null) {
                 // Offline, that photograph is still to come, and the notice by the controls says so.
-                if (offlineNow()) announce(offlineText(pendingRef.current.direction));
+                if (offlineNow()) sayOffline(pendingRef.current.direction);
                 else if (!settling) queued.current = direction;
                 return;
             }
@@ -351,8 +369,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             clearEnd();
             // Offline, the next page can't come (#178): say so by the controls and in the region, and stay.
             if (offlineNow()) {
-                setOffline(direction);
-                announce(offlineText(direction));
+                sayOffline(direction);
                 return;
             }
             clearAnnouncement();
@@ -378,7 +395,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             setPending(next);
             router.replace(href, { scroll: false });
         },
-        [chrome, router, reduced, zoomed, dropGesture, announce, clearAnnouncement, clearEnd, showAround],
+        [chrome, router, reduced, zoomed, dropGesture, announce, sayOffline, clearAnnouncement, clearEnd, showAround],
     );
 
     /**
@@ -825,11 +842,14 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         };
     }, [visible, unavailable, catalogApiHref]);
 
-    // Offline notices go once the browser is back online: the next press moves.
+    // Back online, the notice goes and the move it named is made, the last one asked for. One cut off on its way goes on
+    // by itself (pageRequests).
     const online = useOnline();
     useEffect(() => {
-        if (online) setOffline(null);
-    }, [online]);
+        if (!online || offline === null) return;
+        setOffline(null);
+        if (pendingRef.current === null) step(offline);
+    }, [online, offline, step]);
 
     // The connection went while a move was on its way: its page waits for it (pageRequests), and meanwhile the photograph
     // that is here stands in its place with its own number, and the notice says why.
@@ -837,9 +857,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         if (online || pending === null) return;
         queued.current = null;
         motionRef.current?.reset();
-        setOffline(pending.direction);
-        announce(offlineText(pending.direction));
-    }, [online, pending, announce]);
+        sayOffline(pending.direction);
+    }, [online, pending, sayOffline]);
 
     // Or the connection says nothing and the page doesn't come: the controls answer again. If it does come, it shows.
     useEffect(() => {
@@ -1091,7 +1110,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             {children}
             {/* By the controls (#178): the stage's foot, between Previous and Next. Named in the region too. */}
             {(offline ?? late) !== null && !unavailable && (
-                <p className={styles.offline} data-viewer-offline="">
+                <p className={styles.offline} data-viewer-offline="" data-faded={offline !== null && offlineFaded ? '' : undefined}>
                     {offline !== null ? offlineText(offline) : late !== null && lateText(late)}
                 </p>
             )}

@@ -109,7 +109,7 @@ export function useSwipe(
             const motion = shell.motion ? motionRef.current : null;
             const step = release.step;
             // Toward an end there's nothing to bring in: the photograph slides back, and the step announces the end.
-            // Offline nothing can come either, so it slides back the same way, and the step says it couldn't load.
+            // Offline nothing can come either, so it slides back the same way, and the step says so.
             const toward = step === null ? false : (step === 'next' ? shell.next : shell.previous) && shell.online();
             const settles = motion !== null && (release.followed || motion.heldOffset() !== 0);
             if (settles) motion.release(toward ? step : null, release.velocity);

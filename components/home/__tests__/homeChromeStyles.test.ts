@@ -17,7 +17,9 @@ const last = (selector: string, prop: string, upright = false) => {
 };
 
 describe("Home's controls", () => {
-  it("end where the menu's do, on the inline margin the title starts at", () => {
+  it('stay clear of the print\'s edge, while the title starts where the menu does', () => {
+    expect(last('.story', '--home-print-inline')).toBe('var(--site-gutter)');
+    expect(last('.chrome', '--home-print-inline')).toBe('max(var(--site-gutter), calc(var(--gah-stage-inset, 0px) + 0.75rem))');
     expect(last('.sequence', 'padding')).toBe('0 var(--home-print-inline) var(--home-print-corner)');
   });
 });
@@ -135,5 +137,16 @@ describe("Enter the series over a dark photograph", () => {
     const tone = ":global(html:is([data-theme='light'], [data-theme='bright'])) .root[data-copy-tone='dark']";
     expect(last(tone, '--gah-action')).toBe('var(--gah-scrim-ink)');
     expect(last(tone, '--gah-action-ink')).toBe('rgb(var(--gah-scrim-rgb))');
+  });
+});
+
+describe("Home's words before the photograph is measured", () => {
+  it('are held by an animation of their own, so they always come, and never from keyboard focus', () => {
+    const held = ":global(html:is([data-theme='light'], [data-theme='bright'])) .root[data-copy-wait='on'][data-interface-state='interactive']:not(:has(.chrome :focus-visible)) .story";
+    expect(last(held, 'animation')).toBe('home-words calc(2.5 * var(--motion-slow))');
+    expect(last(held, 'opacity')).toBeUndefined();
+    const stops: string[] = [];
+    sheet.walkAtRules('keyframes', (at) => at.walkRules((rule) => void stops.push(`${at.params} ${rule.selector}`)));
+    expect(stops).toEqual(['home-words 0%, 80%', 'home-words-in from']);
   });
 });

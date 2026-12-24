@@ -81,6 +81,8 @@ html[data-theme='light'] {
   --gah-glass: rgba(235, 229, 217, 0.9);
   /* Paper glass: the photograph's darks are lifted, so dark type reads over any of them. */
   --glass-tone: contrast(0.35) brightness(1.5);
+  /* And in a browser that draws no blur, over black itself. */
+  --glass-tint-control: 66%;
   --glass-edge: rgba(255, 255, 255, 0.9);
   --glass-sheen: linear-gradient(170deg, rgba(255, 255, 255, 0.45), transparent 55%);
   --gah-action: #2a4a72;
