@@ -10,6 +10,8 @@
  *   opens, so the page can say what happened once it's there;
  * - the series the last approval put a photograph in, so the next one can go
  *   there too on one press;
+ * - the rows ticked for a bulk action, each at the version it was ticked at,
+ *   until that action is done with them;
  * - what was typed on an item or a series and not saved yet, so opening
  *   another page loses none of it. It goes once it's saved or approved, and at
  *   sign-out; Decide later, Dismiss, Retry and Reopen keep it.
@@ -21,6 +23,7 @@ const RETURN_KEY = 'curation-inbox:return';
 const ARRIVAL_KEY = 'curation-inbox:arrival';
 const LIST_PLACE_KEY = 'curation-inbox:list-place';
 const SERIES_KEY = 'curation-inbox:last-series';
+const PICKS_KEY = 'curation-inbox:picks';
 const DRAFT_PREFIX = 'curation-draft:';
 /** An arrival older than this is left over from an earlier visit, not the page that set it. */
 const ARRIVAL_MS = 30_000;
@@ -100,6 +103,31 @@ export function rememberSeries(id: string): void {
 export function lastSeries(): string | null {
     const value = read(SERIES_KEY);
     return typeof value === 'string' ? value : null;
+}
+
+/** The rows ticked, each as its checkbox's value, `<item>:<version>`, so an item that changed since isn't ticked any more. */
+export function rememberedPicks(): string[] {
+    const value = read(PICKS_KEY);
+    return Array.isArray(value) ? value.filter((pick): pick is string => typeof pick === 'string') : [];
+}
+
+export function rememberPick(pick: string, ticked: boolean): void {
+    // An item is ticked at one version, so a tick at an older one goes too.
+    const id = pick.split(':')[0];
+    write(PICKS_KEY, [...rememberedPicks().filter((entry) => entry.split(':')[0] !== id), ...(ticked ? [pick] : [])]);
+}
+
+export function forgetPicks(picks: readonly string[]): void {
+    const left = rememberedPicks().filter((entry) => !picks.includes(entry));
+    if (left.length > 0) {
+        write(PICKS_KEY, left);
+        return;
+    }
+    try {
+        window.sessionStorage.removeItem(PICKS_KEY);
+    } catch {
+        // As write().
+    }
 }
 
 /** The list's filters and page in this tab's URL (#14, A8), so moving on keeps the list as the curator left it. */
@@ -250,8 +278,9 @@ export function carryDraft(id: string, from: number, to: number): void {
     }
 }
 
-/** At sign-out, every draft this tab holds. */
+/** At sign-out, every draft this tab holds, and the rows ticked. */
 export function forgetDrafts(): void {
+    forgetPicks(rememberedPicks());
     try {
         for (const key of Object.keys(window.sessionStorage)) if (key.startsWith(DRAFT_PREFIX)) window.sessionStorage.removeItem(key);
     } catch {

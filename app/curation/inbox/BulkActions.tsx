@@ -5,7 +5,7 @@ import styles from '../curator.module.css';
 import { keepPage } from '../keepPage';
 import { bulkItems } from './actions';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
-import { carryDraft, holdsDraft } from './journey';
+import { carryDraft, forgetPicks, holdsDraft, rememberedPicks, rememberPick } from './journey';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
 import { BULK_FORM_ID, BULK_IDLE, DEFER_LABEL } from '@/lib/curation/inbox-view';
 
@@ -49,6 +49,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
     useEffect(() => {
         if (state.status === 'idle') return;
         const done = new Set(state.results.filter((result) => result.status === 'done').map((result) => result.eventId));
+        forgetPicks(rememberedPicks().filter((pick) => done.has(pick.split(':')[0])));
         for (const entry of deferred.current) {
             const [id, version] = entry.split(':');
             if (done.has(id)) carryDraft(id, Number(version), Number(version) + 1);
@@ -142,8 +143,13 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
 /**
  * A row's checkbox for the bulk actions, which InboxList's Pick puts beside the row's link. It's this form's by its
  * `form` attribute, and its own client component so that it takes keepEnterOffChoices(): Enter on a ticked box would
- * otherwise send this form by its first button, Decide later on selected.
+ * otherwise send this form by its first button, Decide later on selected. The tab keeps its tick, so opening an item to
+ * look at it and coming back leaves the selection as it was. Only the rows on the page are ever sent.
  */
 export function PickBox({ id, value }: { id: string; value: string }) {
-    return <input className={styles.pickBox} type="checkbox" name="items" form={BULK_FORM_ID} id={id} value={value} onKeyDown={keepEnterOffChoices} />;
+    const ref = useRef<HTMLInputElement>(null);
+    useEffect(() => {
+        if (ref.current && rememberedPicks().includes(value)) ref.current.checked = true;
+    }, [value]);
+    return <input ref={ref} onChange={(event) => rememberPick(value, event.target.checked)} autoComplete="off" className={styles.pickBox} type="checkbox" name="items" form={BULK_FORM_ID} id={id} value={value} onKeyDown={keepEnterOffChoices} />;
 }
