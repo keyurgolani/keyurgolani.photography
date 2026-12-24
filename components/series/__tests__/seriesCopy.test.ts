@@ -20,8 +20,8 @@ describe('the series cover\'s sizes', () => {
 });
 
 describe('a sequence thumbnail\'s sizes', () => {
-    it('asks for its frame\'s width, a quarter, a third or half of the window less its gutters and gaps', () => {
-        const frame = '(min-width: 64rem) calc(25vw - 2rem), (min-width: 40rem) calc(33vw - 1.25rem), calc(50vw - 1.25rem)';
+    it('asks for its frame\'s width, a quarter, a third, half or, on the smallest phones, all of the window less its gutters and gaps', () => {
+        const frame = '(max-width: 22.65rem) calc(100vw - 2rem), (min-width: 64rem) calc(25vw - 2rem), (min-width: 40rem) calc(33vw - 1.25rem), calc(50vw - 1.25rem)';
         expect(entrySizes({ width: 2400, height: 1600 }, SLOT_RATIO)).toBe(frame);
         // Wider than the frame, it still fills the width.
         expect(entrySizes({ width: 3000, height: 1000 }, SLOT_RATIO)).toBe(frame);
@@ -29,7 +29,7 @@ describe('a sequence thumbnail\'s sizes', () => {
     });
 
     it('asks for less for an upright one, by how much of its frame it fills', () => {
-        expect(entrySizes({ width: 1000, height: 1000 }, SLOT_RATIO)).toBe('(min-width: 64rem) calc(16.67vw - 1.33rem), (min-width: 40rem) calc(22vw - 0.83rem), calc(33.33vw - 0.83rem)');
+        expect(entrySizes({ width: 1000, height: 1000 }, SLOT_RATIO)).toBe('(max-width: 22.65rem) calc(66.67vw - 1.33rem), (min-width: 64rem) calc(16.67vw - 1.33rem), (min-width: 40rem) calc(22vw - 0.83rem), calc(33.33vw - 0.83rem)');
         expect(entrySizes({ width: 800, height: 1000 }, TALL_SLOT_RATIO)).toBe(entrySizes(null, TALL_SLOT_RATIO));
     });
 });

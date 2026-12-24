@@ -27,10 +27,12 @@ export const coverSizes = (image: { width: number; height: number } | null) =>
     image === null ? '(min-width: 485px) 93.4vw, calc(100vw - 2rem)' : photoSizes(image, 'contain', COVER_BOXES);
 
 /**
- * A sequence frame's width: a quarter, a third or half of the window, less its share of the gutters and gaps
+ * A sequence frame's width: a quarter, a third, half or all of the window, less its share of the gutters and gaps
  * (SeriesPage.module.css, .entries). Light's and Bright's mats make it a little narrower, never wider.
  */
 const ENTRY_WIDTHS = [
+    // One across, where two 9.5rem columns, their gap and the widest mats don't fit.
+    { media: '(max-width: 22.65rem)', vw: 100, lessRem: 2 },
     { media: '(min-width: 64rem)', vw: 25, lessRem: 2 },
     { media: '(min-width: 40rem)', vw: 33, lessRem: 1.25 },
     { vw: 50, lessRem: 1.25 },
