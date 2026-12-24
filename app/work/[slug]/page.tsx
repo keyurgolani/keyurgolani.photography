@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
 import SeriesPage from '@/components/series/SeriesPage';
+import KeepOnTurn from '@/components/site/KeepOnTurn';
 import KeepPlace from '@/components/site/KeepPlace';
 import SiteNav from '@/components/site/SiteNav';
 import { seriesPageFrom } from '@/lib/catalog/projections/series';
@@ -95,6 +96,7 @@ export default async function SeriesRoute({ params, searchParams }: SeriesRouteP
                     <SiteNav />
                     <SeriesPage page={result.page} />
                     <KeepPlace />
+                    <KeepOnTurn />
                 </>
             );
     }
