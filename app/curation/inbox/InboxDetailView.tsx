@@ -21,7 +21,6 @@ import {
     systemResponse,
     SYSTEM_RESPONSE,
     bindWaitingText,
-    unseenByVisitors,
     whoText,
     type InboxDetail,
     type InboxView,
@@ -73,17 +72,17 @@ function SourceFacts({ view, detail }: { view: ReadyView; detail: InboxDetail })
                   { label: 'Source file', value: detail.sourcePath },
                   // Each ID in full, once, as one run of text.
                   { label: 'Photo ID', value: detail.photoId ?? 'No photo ID', mono: detail.photoId !== null },
-                  { label: 'Asset revision', value: detail.assetRevision ?? 'None', mono: detail.assetRevision !== null },
+                  { label: 'File version', value: detail.assetRevision ?? 'None', mono: detail.assetRevision !== null },
                   ...(detail.fromPath ? [{ label: 'Moved from', value: detail.fromPath }] : []),
-                  { label: 'Identity status', value: detail.identity },
-                  { label: 'Derivatives', value: detail.derivatives },
+                  { label: 'File status', value: detail.identity },
+                  { label: 'Web copies', value: detail.derivatives },
               ]),
         ...detail.facts,
         // A processing failure's reason is in the strip at the top while it's open, and here once it's settled.
         ...(detail.failure && failureNotice(detail) === null ? [{ label: 'Failure', value: detail.failure }] : []),
-        ...(detail.candidates.length > 0 ? [{ label: 'Candidates', value: detail.candidates.join(', ') }] : []),
-        ...(library ? [] : [{ label: 'Referenced by', value: referencedByText(detail.references, view.series) }]),
-        { label: 'Active revision', value: view.activeRevisionId ?? 'None yet', mono: view.activeRevisionId !== null },
+        ...(detail.candidates.length > 0 ? [{ label: 'May be', value: detail.candidates.join(', ') }] : []),
+        ...(library ? [] : [{ label: 'Used in', value: referencedByText(detail.references, view.series) }]),
+        { label: 'Live revision', value: view.activeRevisionId ?? 'None yet', mono: view.activeRevisionId !== null },
         {
             label: 'Observed',
             value:
@@ -130,27 +129,27 @@ function TypeBox({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
         return (
             <section className={styles.box} aria-labelledby="type-box">
                 <h3 className={styles.boxTitle} id="type-box">
-                    Identity-preserving replacement
+                    Same photograph, new file
                 </h3>
                 <Facts
                     rows={[
-                        { label: 'Series membership', value: seriesMembershipText(detail.photoId, detail.references, view.series) },
-                        { label: 'Authored fields', value: `Title, description, and story stay attached to ${detail.shortId}` },
-                        { label: 'Switch policy', value: 'Use the new bytes only after all derivatives succeed' },
+                        { label: 'Series', value: seriesMembershipText(detail.photoId, detail.references, view.series) },
+                        { label: 'Your words', value: 'Its title, description and story stay with it' },
+                        { label: 'New version', value: 'Ready to use once all its web copies are made' },
                     ]}
                 />
             </section>
         );
     }
-    // Settled, as when #17's watcher saw the source back or an archive took it: nothing is left to recover. And where the
-    // live site doesn't show the photograph, nothing published is there to protect.
-    if (detail.type === 'missing' && detail.group !== 'settled' && !unseenByVisitors(detail.references)) {
+    // Settled, as when #17's watcher saw the source back or an archive took it: nothing is left to recover. And only where
+    // the live site is known to show the photograph.
+    if (detail.type === 'missing' && detail.group !== 'settled' && detail.references?.some((ref) => ref.kind === 'revision')) {
         return (
             <section className={styles.box} aria-labelledby="type-box">
                 <h3 className={styles.boxTitle} id="type-box">
-                    Published output protected
+                    Still on the site
                 </h3>
-                <p>The source binding is unresolved. The current catalog and its derivatives keep serving while you choose how to recover it.</p>
+                <p>Visitors keep seeing this photograph, from its web copies, while you choose what to do about its file.</p>
             </section>
         );
     }
@@ -251,7 +250,7 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                             // A private, uncached preview of one derivative, so next/image's optimizer and its cache stay out of it.
                             <img src={detail.previewUrl} alt={`Candidate photograph ${file.name}`} width={800} decoding="async" />
                         ) : (
-                            <p className={styles.noPreview}>{detail.match ? 'No preview: the watcher makes one once it knows whose file this is.' : detail.photoId === null ? 'No photograph: nothing was made from this file.' : 'No preview yet: no derivative set is ready.'}</p>
+                            <p className={styles.noPreview}>{detail.match ? 'No preview: the watcher makes one once it knows whose file this is.' : detail.photoId === null ? 'No photograph: nothing was made from this file.' : 'No preview yet: its web copies aren\'t ready.'}</p>
                         )}
                     </div>
                 </div>
@@ -285,8 +284,8 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                 <Facts
                     rows={[
                         // Nothing for a new photograph that waits for its decision: that's every arrival, and its status says it's a draft.
-                        ...(response === SYSTEM_RESPONSE.new ? [] : [{ label: 'System response', value: response }]),
-                        ...(detail.waiting ? [{ label: 'Waiting', value: `${sentence(detail.waiting)}. Act on it once the set is ready.` }] : []),
+                        ...(response === SYSTEM_RESPONSE.new ? [] : [{ label: 'What happened', value: response }]),
+                        ...(detail.waiting ? [{ label: 'Waiting', value: `${sentence(detail.waiting)}. Act on it once they're ready.` }] : []),
                         // #17: a new photograph's pending merge says so under its unavailable approve instead.
                         ...(detail.bindWaiting?.kind === 'bind' ? [{ label: 'Bind waiting', value: bindWaitingText(detail.bindWaiting) }] : []),
                         // A processing failure says it in its strip above.

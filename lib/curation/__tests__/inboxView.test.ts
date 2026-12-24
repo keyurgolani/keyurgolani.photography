@@ -87,21 +87,21 @@ describe('short IDs', () => {
 describe('where the form starts, and the caption under the series', () => {
     it('starts on the suggestion and names who made it', () => {
         expect(formStart(start(), ['ser_harbor'])).toEqual({ series: 'ser_harbor', from: 'suggestion' });
-        expect(seriesCaption(start(), { series: 'ser_harbor', from: 'suggestion' }, labelOf)).toBe('Suggested Harbor, high confidence, by rules@abc.');
+        expect(seriesCaption(start(), { series: 'ser_harbor', from: 'suggestion' }, labelOf)).toBe('Suggested Harbor, high confidence.');
     });
 
-    it('says once that no rule is set up, instead of a suggestion from rules@none', () => {
+    it('says nothing where no rule is set up, rather than a suggestion from rules@none', () => {
         const detail = start({ suggestions: { series: NO_RULES, placement: null } });
         const from = formStart(detail, []);
         expect(from).toEqual({ series: null, from: 'suggestion' });
-        expect(seriesCaption(detail, from, labelOf)).toBe('No series rule is set up (curation/rules.json), so nothing is suggested.');
+        expect(seriesCaption(detail, from, labelOf)).toBe('');
     });
 
     it('says a reopened item starts where it was approved, and what the rules suggested', () => {
         const detail = start({ suggestions: { series: NO_RULES, placement: null }, decisions: APPROVED_THEN_REOPENED, placed: { alt: null, seriesIds: [] }, lastApprovedSeries: 'ser_draft' });
         const from = formStart(detail, ['ser_harbor', 'ser_draft']);
         expect(from).toEqual({ series: 'ser_draft', from: 'approved' });
-        expect(seriesCaption(detail, from, labelOf)).toBe('Starts on Draft series, where it was approved. No series rule is set up (curation/rules.json), so nothing is suggested.');
+        expect(seriesCaption(detail, from, labelOf)).toBe('Starts on Draft series, where it was approved.');
     });
 
     it('says a reopened item starts where a series holds it now', () => {
@@ -122,15 +122,15 @@ describe('where the form starts, and the caption under the series', () => {
 });
 
 describe('the hint under the description', () => {
-    it('says nothing is suggested when nothing is written', () => {
-        expect(descriptionHint({ edits: null, placed: null })).toMatch(/^Nothing is suggested\./);
+    it('says what publishing waits for when nothing is written', () => {
+        expect(descriptionHint({ edits: null, placed: null })).toMatch(/^Publishing waits until/);
     });
 
     it('says what a saved edit or the photo record holds, and how to withdraw it', () => {
         const edits = { description: { kind: 'described' as const, text: 'Mine.' }, editedAt: '2026-02-01T00:00:00.000Z', editedBy: 'curator:web' };
         expect(descriptionHint({ edits, placed: null })).toBe('Your saved description. Clear it to withdraw it.');
         expect(descriptionHint({ edits: { ...edits, description: { kind: 'decorative' as const } }, placed: null })).toBe('Saved as decorative. Uncheck Decorative to withdraw it.');
-        expect(descriptionHint({ edits: null, placed: { alt: { kind: 'described', text: 'At approval.' }, seriesIds: [] } })).toBe('The description it was approved with, stored as reviewed. Clear it to withdraw it.');
+        expect(descriptionHint({ edits: null, placed: { alt: { kind: 'described', text: 'At approval.' }, seriesIds: [] } })).toBe('The description it was approved with. Clear it to withdraw it.');
         expect(descriptionHint({ edits: null, placed: { alt: { kind: 'decorative' }, seriesIds: [] } })).toBe('Marked decorative when it was approved. Uncheck Decorative to withdraw it.');
     });
 });
@@ -142,12 +142,12 @@ describe('the status and the system response', () => {
     it('never calls an approval no longer placed approved, and says where it is', () => {
         const unplaced = item({ status: 'approved', group: 'unplaced', unplacedSeries: 'ser_draft', placed: { alt: null, seriesIds: [] }, lastApprovedSeries: 'ser_draft' });
         expect(statusLabel(unplaced)).toEqual({ text: 'Approved, no longer placed', tone: 'change' });
-        expect(systemResponse(unplaced, labelOf)).toBe('It was approved into Draft series, but nothing holds its photo now, so it sits in the draft unassigned. Nothing publishes.');
+        expect(systemResponse(unplaced, labelOf)).toBe('It was approved into Draft series, but no series holds it now, so it sits in the draft unassigned. Nothing is published.');
     });
 
     it('says an approval is in the draft, in its series', () => {
         const approved = item({ status: 'approved', group: 'settled', placed: { alt: null, seriesIds: ['ser_draft'] }, lastApprovedSeries: 'ser_draft' });
-        expect(statusLabel(approved)).toEqual({ text: 'Suggestion approved', tone: 'approved' });
+        expect(statusLabel(approved)).toEqual({ text: 'Approved', tone: 'approved' });
         expect(systemResponse(approved, labelOf)).toBe('In the draft, in Draft series. Nothing publishes until you publish.');
         expect(systemResponse(item({ status: 'approved', group: 'settled', placed: { alt: null, seriesIds: [] } }), labelOf)).toBe('In the draft, unassigned. Nothing publishes until you publish.');
     });
@@ -155,9 +155,9 @@ describe('the status and the system response', () => {
     it('leads with live for an approval the active revision already shows, and never says nothing publishes', () => {
         const live = [{ kind: 'revision' as const, id: REV }, { kind: 'series' as const, id: 'ser_harbor' }];
         const placed = item({ status: 'approved', group: 'settled', placed: { alt: null, seriesIds: ['ser_harbor'] }, references: live });
-        expect(systemResponse(placed, labelOf)).toBe('Live in the active revision, and in Harbor in the draft. Draft changes publish only when you publish.');
+        expect(systemResponse(placed, labelOf)).toBe('Live on the site, and in Harbor in the draft. Draft changes publish only when you publish.');
         const unassigned = item({ status: 'approved', group: 'settled', placed: { alt: null, seriesIds: [] }, references: [{ kind: 'revision', id: REV }] });
-        expect(systemResponse(unassigned, labelOf)).toBe('Live in the active revision, and unassigned in the draft. Draft changes publish only when you publish.');
+        expect(systemResponse(unassigned, labelOf)).toBe('Live on the site, and unassigned in the draft. Draft changes publish only when you publish.');
         for (const text of [systemResponse(placed, labelOf), systemResponse(unassigned, labelOf)]) expect(text).not.toContain('Nothing publishes');
         // A series that holds it in the draft alone is not live, and when the holders can't be read the line claims nothing about live.
         expect(systemResponse(item({ status: 'approved', group: 'settled', placed: { alt: null, seriesIds: ['ser_harbor'] }, references: [{ kind: 'series', id: 'ser_harbor' }] }), labelOf)).toBe('In the draft, in Harbor. Nothing publishes until you publish.');
@@ -167,12 +167,12 @@ describe('the status and the system response', () => {
     it('names a file that produced nothing for what it is', () => {
         expect(statusLabel(item({ type: 'processing-failure', status: 'failed' }))).toEqual({ text: 'Not processed', tone: null });
         expect(statusLabel(item())).toEqual({ text: 'Draft only', tone: null });
-        expect(systemResponse(item({ status: 'dismissed', group: 'settled' }), labelOf)).toBe('Dismissed, so it needs no judgment. Nothing a visitor sees changed.');
+        expect(systemResponse(item({ status: 'dismissed', group: 'settled' }), labelOf)).toBe('Dismissed, so it needs no decision. Nothing a visitor sees changed.');
         // A dismissed replacement whose draft still uses the new version says the draft keeps it, and what publishing then does (#106).
         const dismissed = (replacement: ReplacementDraft) => systemResponse(item({ type: 'replacement', status: 'dismissed', group: 'settled', replacement }), labelOf);
-        expect(dismissed({ draft: 'new', live: false, decideLater: 'blocked' })).toBe('Dismissed, so it needs no judgment. The draft keeps the new version, and the next publish uses it. Nothing is published until you publish.');
-        expect(dismissed({ draft: 'new', live: true, decideLater: 'keeps' })).toBe('Dismissed, so it needs no judgment. The draft keeps the new version, and so does the live revision.');
-        expect(dismissed({ draft: 'other', live: false, decideLater: 'keeps' })).toBe('Dismissed, so it needs no judgment. Nothing a visitor sees changed.');
+        expect(dismissed({ draft: 'new', live: false, decideLater: 'blocked' })).toBe('Dismissed, so it needs no decision. The draft keeps the new version, and the next publish uses it. Nothing is published until you publish.');
+        expect(dismissed({ draft: 'new', live: true, decideLater: 'keeps' })).toBe('Dismissed, so it needs no decision. The draft keeps the new version, and so does the live site.');
+        expect(dismissed({ draft: 'other', live: false, decideLater: 'keeps' })).toBe('Dismissed, so it needs no decision. Nothing a visitor sees changed.');
         // #17's resolved never claims nothing a visitor sees changed: an archive's publish takes the photo down.
         expect(statusLabel(item({ status: 'resolved', group: 'settled' }))).toEqual({ text: 'Resolved', tone: null });
         // With no close the page knows, it points at History, never at a bare "needs no judgment".
@@ -182,23 +182,23 @@ describe('the status and the system response', () => {
     it("words a resolved item by what closed it (#17), with no IDs and never a bare 'needs no judgment'", () => {
         const resolved = (type: Item['type'], resolvedBy: ResolvedCause | null) => systemResponse(item({ type, status: 'resolved', group: 'settled', resolvedBy }), labelOf);
         expect(resolved('missing', { kind: 'same-file' })).toBe('The same file came back, so nothing a visitor sees changed.');
-        expect(resolved('missing', { kind: 'other-bytes' })).toBe('The file came back with other bytes, so its replacement item reviews the new version. Visitors keep the current one until you confirm it and publish.');
-        expect(resolved('missing', { kind: 'bound' })).toBe('Bound to the new file, so its replacement item reviews the new version. Visitors keep the current one until you confirm it and publish.');
-        expect(resolved('new', { kind: 'merged', into: 'harbor/landscape.jpg' })).toBe("A bind made this file the new version of the photograph that was at harbor/landscape.jpg, so that photograph's replacement item reviews it.");
+        expect(resolved('missing', { kind: 'other-bytes' })).toBe('The file came back changed, so its replacement item shows the new version. Visitors keep the current one until you choose the new one and publish.');
+        expect(resolved('missing', { kind: 'bound' })).toBe('Bound to the new file, so its replacement item shows the new version. Visitors keep the current one until you choose the new one and publish.');
+        expect(resolved('new', { kind: 'merged', into: 'harbor/landscape.jpg' })).toBe("A bind made this file the new version of the photograph that was at harbor/landscape.jpg, so that photograph's replacement item shows it.");
         // A file replaced in place shares its path with the photograph it became, so the sentence never names its own file as the other.
         expect(systemResponse(item({ status: 'resolved', group: 'settled', resolvedBy: { kind: 'merged', into: 'harbor/landscape.jpg' }, sourcePath: 'harbor/landscape.jpg' }), labelOf)).toBe(
-            "A bind made this file the new version of the photograph that was at this path, so that photograph's replacement item reviews it.",
+            "A bind made this file the new version of the photograph that was at this path, so that photograph's replacement item shows it.",
         );
         expect(systemResponse(item({ status: 'resolved', group: 'settled', resolvedBy: { kind: 'merged', into: 'harbor/landscape.jpg' }, sourcePath: 'harbor/other.jpg' }), labelOf)).toContain('the photograph that was at harbor/landscape.jpg,');
-        expect(resolved('new', { kind: 'merged', into: null })).toBe("A bind made this file the new version of another photograph, so that photograph's replacement item reviews it.");
-        expect(resolved('new', { kind: 'archived' })).toBe('The photograph is archived, so this file needs no judgment.');
+        expect(resolved('new', { kind: 'merged', into: null })).toBe("A bind made this file the new version of another photograph, so that photograph's replacement item shows it.");
+        expect(resolved('new', { kind: 'archived' })).toBe('The photograph is archived, so this file needs no decision.');
         expect(resolved('processing-failure', { kind: 'archived' })).toBe('The photograph is archived, so nothing needs retrying.');
-        expect(resolved('processing-failure', { kind: 'built' })).toBe('Its derivatives built on a later try, so nothing needs retrying.');
-        expect(resolved('processing-failure', { kind: 'gone' })).toBe('The registry no longer holds the photograph, so nothing needs retrying.');
-        expect(resolved('processing-failure', { kind: 'moved' })).toBe("The file holds other bytes now, and the photograph's newer items cover them.");
+        expect(resolved('processing-failure', { kind: 'built' })).toBe('Its web copies were made on a later try, so nothing needs retrying.');
+        expect(resolved('processing-failure', { kind: 'gone' })).toBe('The watcher no longer holds the photograph, so nothing needs retrying.');
+        expect(resolved('processing-failure', { kind: 'moved' })).toBe("The file has changed since, and the photograph's newer items cover it.");
         const kinds = ['same-file', 'other-bytes', 'bound', 'archived', 'built', 'gone', 'moved'] as const;
         for (const kind of kinds) {
-            expect(resolvedResponse({ kind }, 'missing')).not.toBe('Resolved, so it needs no judgment.');
+            expect(resolvedResponse({ kind }, 'missing')).not.toBe('Resolved, so it needs no decision.');
             expect(resolvedResponse({ kind }, 'missing')).not.toMatch(/\b(ph|evt|rev|p)_|sha256-/);
         }
     });
@@ -264,7 +264,7 @@ describe('the status and the system response', () => {
         expect(systemResponse(archived([{ kind: 'revision', id: REV }]), labelOf)).toBe('Archived and out of every series in the draft. The live site shows it until you publish.');
         expect(systemResponse(archived([]), labelOf)).toBe('Archived, and nothing shows it any more.');
         // When the holders can't be read, it doesn't claim the draft lists it nowhere.
-        expect(systemResponse(archived(null), labelOf)).toBe("Archived. Can't tell what shows it now: a revision or working-layer file can't be read.");
+        expect(systemResponse(archived(null), labelOf)).toBe("Archived. Can't tell what shows it now: a file that says so can't be read.");
         expect(systemResponse(item(), labelOf)).toBe('It has a stable ID and waits here as a draft suggestion. Nothing publishes.');
     });
 
@@ -286,7 +286,7 @@ describe('the status and the system response', () => {
     it("words a missing item the watcher dismissed for the same bytes back at its path as the same file back, not a curator's dismiss", () => {
         const back = item({ type: 'missing', status: 'dismissed', group: 'settled', resolvedBy: { kind: 'same-file' } });
         expect(systemResponse(back, labelOf)).toBe('The same file came back at its path, so nothing a visitor sees changed.');
-        expect(systemResponse(item({ type: 'missing', status: 'dismissed', group: 'settled', resolvedBy: null }), labelOf)).toBe('Dismissed, so it needs no judgment. Nothing a visitor sees changed.');
+        expect(systemResponse(item({ type: 'missing', status: 'dismissed', group: 'settled', resolvedBy: null }), labelOf)).toBe('Dismissed, so it needs no decision. Nothing a visitor sees changed.');
     });
 
     it("tells the watcher's same-bytes dismiss of a missing item from any other dismiss", () => {
@@ -310,15 +310,15 @@ describe('a replacement, by what its draft holds (#17)', () => {
     const confirmed = (replacement: ReplacementDraft | null) => item({ type: 'replacement', status: 'approved', group: 'settled', references: [{ kind: 'revision', id: REV }, { kind: 'series', id: 'ser_harbor' }], replacement });
 
     it('calls a confirmed replacement confirmed, never an approved suggestion', () => {
-        expect(statusLabel(confirmed(draft()))).toEqual({ text: 'New version confirmed', tone: 'approved' });
+        expect(statusLabel(confirmed(draft()))).toEqual({ text: 'New version chosen', tone: 'approved' });
     });
 
     it('says the confirmed version is in the draft, not live, while the live revision serves the earlier one', () => {
         // The active revision holds the photo ID, but its earlier bytes.
         expect(systemResponse(confirmed(draft()), labelOf)).toBe('The draft uses the new version. Visitors keep the current one until you publish.');
-        expect(systemResponse(confirmed(draft({ live: true })), labelOf)).toBe('The draft uses the new version, and so does the live revision.');
-        expect(systemResponse(confirmed(draft({ draft: 'other', decideLater: 'refuses' })), labelOf)).toBe('Confirmed earlier, but the draft uses another version of this photograph now. Nothing publishes until you publish.');
-        expect(systemResponse(confirmed(null), labelOf)).toBe('The new version was confirmed into the draft. Nothing publishes until you publish.');
+        expect(systemResponse(confirmed(draft({ live: true })), labelOf)).toBe('The draft uses the new version, and so does the live site.');
+        expect(systemResponse(confirmed(draft({ draft: 'other', decideLater: 'refuses' })), labelOf)).toBe('You chose the new version earlier, but the draft uses another one now. Nothing is published until you publish.');
+        expect(systemResponse(confirmed(null), labelOf)).toBe('You put the new version in the draft. Nothing is published until you publish.');
         for (const replacement of [draft(), draft({ draft: 'other' }), null]) expect(systemResponse(confirmed(replacement), labelOf)).not.toMatch(/^Live/);
     });
 
@@ -332,7 +332,7 @@ describe('a replacement, by what its draft holds (#17)', () => {
 
     it('says before the click what Decide later does with the draft', () => {
         // Confirmed, then reopened: Decide later writes the draft, so it never reads like the never-confirmed hint.
-        expect(replacementHint(draft({ decideLater: 'put-back' }))).toBe('The draft uses the new version, confirmed earlier. Decide later puts the earlier version back in the draft. Nothing is published until you publish.');
+        expect(replacementHint(draft({ decideLater: 'put-back' }))).toBe('The draft uses the new version, as you chose earlier. Decide later puts the earlier version back in the draft. Nothing is published until you publish.');
         expect(replacementHint(draft({ decideLater: 'put-back' }))).not.toBe(REPLACEMENT_HINT.keeps);
         // Never confirmed: the draft keeps the version it has.
         expect(replacementHint(draft({ draft: 'other' }))).toBe(REPLACEMENT_HINT.keeps);
@@ -340,14 +340,14 @@ describe('a replacement, by what its draft holds (#17)', () => {
         // The draft on the new bytes already, by an edit, a rollback, or a lost confirm: Decide later keeps them.
         expect(replacementHint(draft())).toBe('The draft already uses the new version, so Decide later keeps it there, and the next publish uses it. Nothing is published until you publish.');
         // The draft moved after the confirm: Decide later refuses, and the hint says what to do instead.
-        expect(replacementHint(draft({ draft: 'other', decideLater: 'refuses' }))).toBe("This photograph's draft moved to another version after the new one was confirmed, so Decide later can't tell which one to put back. Set its version with photos edit, or dismiss this item.");
+        expect(replacementHint(draft({ draft: 'other', decideLater: 'refuses' }))).toBe("This photograph's draft moved to another version after you chose the new one, so Decide later can't tell which one to put back. Set its version with photos edit, or dismiss this item.");
     });
 });
 
 describe('what refers to a photograph', () => {
     it('names series by title and keeps the live revision apart from draft series', () => {
         // Active revision, the row below it, has the revision's ID, so this doesn't repeat it.
-        expect(referencedByText([{ kind: 'revision', id: REV }, { kind: 'series', id: 'ser_harbor' }, { kind: 'series', id: 'ser_draft' }], SERIES)).toBe('The live revision; series Harbor and Draft series (draft)');
+        expect(referencedByText([{ kind: 'revision', id: REV }, { kind: 'series', id: 'ser_harbor' }, { kind: 'series', id: 'ser_draft' }], SERIES)).toBe('The live site; series Harbor and Draft series (draft)');
         expect(referencedByText([{ kind: 'series', id: 'ser_draft' }], SERIES)).toBe('Series Draft series (draft), not published');
         expect(referencedByText([], SERIES)).toBe('Nothing');
         expect(referencedByText(null, SERIES)).toMatch(/^Can't tell/);
@@ -449,7 +449,7 @@ describe('the action names', () => {
     });
 
     it("are the mockup's for a replacement, and a missing source has none: it settles by Bind or Archive (#118)", () => {
-        expect(PRIMARY_ACTION.replacement).toBe('Confirm new asset revision');
+        expect(PRIMARY_ACTION.replacement).toBe('Use the new version');
         expect(PRIMARY_ACTION.missing).toBeUndefined();
     });
 });
@@ -472,7 +472,7 @@ describe('confirm, bind and archive in the inbox (#118)', () => {
     });
 
     it("says what Decide later and Confirm each do on a replacement that was never confirmed", () => {
-        expect(REPLACEMENT_HINT.keeps).toBe('Decide later writes nothing, so the draft keeps the version it has. Confirm new asset revision puts the new version in the draft instead. Nothing is published until you publish.');
+        expect(REPLACEMENT_HINT.keeps).toBe('Decide later changes nothing, so the draft keeps the version it has. Use the new version puts the new one in the draft instead. Nothing is published until you publish.');
         // With no photo record, Confirm is unavailable, so the hint promises it nowhere.
         expect(replacementHint({ draft: 'none', live: false, decideLater: 'keeps' })).toBe(REPLACEMENT_HINT.noRecord);
         expect(REPLACEMENT_HINT.noRecord).not.toMatch(/Confirm/);
@@ -480,11 +480,11 @@ describe('confirm, bind and archive in the inbox (#118)', () => {
 
     it('says why Confirm is unavailable, by what holds it back, with no ID or command', () => {
         expect(CONFIRM_UNAVAILABLE).toEqual({
-            building: "Its new derivatives are still building. Confirm it once they're ready.",
-            failed: "Building the new version failed, so there's nothing ready to confirm. Choose Decide later to keep the current version.",
-            changed: 'The source changed again since this item opened, so a newer item reviews it.',
-            noRecord: "This photograph has no photo record in the draft yet, so there's no version for the new one to replace.",
-            unknown: "The identity registry can't be read, so the page can't tell whether the new version is ready.",
+            building: "Its new web copies are still being made. You can use it once they're ready.",
+            failed: "Making the new version's web copies failed, so there's nothing ready to use. Choose Decide later to keep the current version.",
+            changed: 'The file changed again since this item opened, so a newer item shows it.',
+            noRecord: "This photograph isn't in the draft yet, so there's no version for the new one to replace.",
+            unknown: "The watcher's records can't be read, so the page can't tell whether the new version is ready.",
         });
         for (const text of Object.values(CONFIRM_UNAVAILABLE)) expect(text).not.toMatch(/\b(ph|evt|rev|ser)_|sha256-|--[a-z]|photos |curation /);
     });
@@ -494,7 +494,7 @@ describe('confirm, bind and archive in the inbox (#118)', () => {
             open: 'Decide later keeps it here, and the published photograph stays as it is. To settle it, put the same file back in the library, bind it to the file that replaces it, or archive it.',
             unseen: 'Decide later keeps it here. To settle it, put the same file back in the library, bind it to the file that replaces it, or archive it.',
             bindWaiting: "Bind and Archive wait until the watcher applies the bind on its next pass. Decide later keeps it here meanwhile.",
-            back: 'Its source is back in the library, so the watcher closes this item on its next pass. Decide later keeps it here meanwhile.',
+            back: 'Its file is back in the library, so the watcher closes this item on its next pass. Decide later keeps it here meanwhile.',
             archiveWaiting: "An archive waits for the watcher's next pass, which takes this photograph down, so Bind and Archive aren't offered. Decide later keeps it here meanwhile.",
         });
     });
@@ -505,15 +505,15 @@ describe('confirm, bind and archive in the inbox (#118)', () => {
     });
 
     it('answers a confirm and an archive in page words', () => {
-        expect(DONE_ANSWER.confirm).toBe('Confirmed the new version into the draft. Its series, position, title, description, and story stay as they were. Visitors keep the current one until you publish.');
-        expect(DONE_ANSWER.confirmedAlready).toBe("The draft already uses the new version, so nothing in it changed, and it's recorded as confirmed. Nothing is published until you publish.");
+        expect(DONE_ANSWER.confirm).toBe('The draft uses the new version now. Its series, position, title, description, and story stay as they were. Visitors keep the current one until you publish.');
+        expect(DONE_ANSWER.confirmedAlready).toBe("The draft already uses the new version, so nothing in it changed. Nothing is published until you publish.");
         expect(DONE_ANSWER.archive).toBe("Archived. It's out of every series in the draft, and the next publish takes it off the public site. Visitors see it until then. Nothing was deleted.");
     });
 
     it('answers a bind as waiting for the watcher, never as done, naming the file it binds', () => {
         const waiting = "Bind recorded, and waiting for the watcher. On its next pass, unless the file is still changing, it gives this photograph the file at harbor/landscape.jpg, and this item closes then. Refresh after it runs.";
-        expect(bindAnswer('harbor/landscape.jpg', true)).toBe(`${waiting} That file holds this photograph's own bytes, so nothing new needs confirming.`);
-        expect(bindAnswer('harbor/landscape.jpg', false)).toBe(`${waiting} A replacement item then opens for the new bytes: confirm it there once its derivatives are built. Visitors keep the current photograph until you publish.`);
+        expect(bindAnswer('harbor/landscape.jpg', true)).toBe(`${waiting} That file is this photograph's own, so there's no new version to choose.`);
+        expect(bindAnswer('harbor/landscape.jpg', false)).toBe(`${waiting} A replacement item then opens for the new version: choose it there once its web copies are made. Visitors keep the current photograph until you publish.`);
         expect(bindAnswer('harbor/landscape.jpg', null)).toBe(waiting);
         for (const own of [true, false, null]) expect(bindAnswer('harbor/landscape.jpg', own)).not.toMatch(/^(Done|Bound)|\b(ph|evt)_|curation show/);
     });
@@ -556,7 +556,7 @@ describe('a processing failure', () => {
         }
         // Retry or a good copy, never both: a copy is a new revision, which Retry would not read.
         expect(failed('undecodable', { can: { approve: false, edit: true, defer: true, dismiss: true, retry: true, reopen: false, confirm: false, bind: false, archive: false } })!.next).toBe(
-            "If the file opens, choose Retry processing. If it doesn't, put a good copy in its place in the library, which the watcher picks up as a new revision, then dismiss this one with a reason. Decide later keeps it here meanwhile.",
+            "If the file opens, choose Retry processing. If it doesn't, put a good copy in its place in the library, which the watcher picks up as a new version, then dismiss this one with a reason. Decide later keeps it here meanwhile.",
         );
         expect(failed('undecodable')!.next).not.toMatch(/Retry/);
         // The failure names no other file, so neither does the step.

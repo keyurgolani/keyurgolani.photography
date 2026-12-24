@@ -215,7 +215,7 @@ describe('the same bytes back', { timeout: 60_000 }, () => {
         const before = layers(w);
         expect(await runInboxAction('reopen', form)).toMatchObject({
             status: 'refused',
-            message: "The same file is back at its path, so this item stays closed, and the inbox doesn't reopen it. Nothing was written.",
+            message: "The same file is back at its path, so this item stays closed, and the inbox doesn't reopen it. Nothing was saved.",
         });
         expect(await w.event(w.missingId)).toMatchObject({ status: 'dismissed', version: dismissed.version });
         expect(layers(w)).toEqual(before);
@@ -342,11 +342,11 @@ describe('other bytes back', { timeout: 60_000 }, () => {
 
         const missing = await pageItem(w.missingId);
         expect(missing.detail).toMatchObject({ status: 'resolved', resolvedBy: { kind: 'bound' }, title: 'Bound to a new file', can: { reopen: false } });
-        expect(missing.response).toBe('Bound to the new file, so its replacement item reviews the new version. Visitors keep the current one until you confirm it and publish.');
+        expect(missing.response).toBe('Bound to the new file, so its replacement item shows the new version. Visitors keep the current one until you choose the new one and publish.');
         const merged = await pageItem(newItem.id);
         expect(merged.detail).toMatchObject({ status: 'resolved', resolvedBy: { kind: 'merged', into: P_PATH }, can: { reopen: false } });
         // The file replaced P's in place, so the sentence says "this path" rather than naming its own file as the other.
-        expect(merged.response).toBe("A bind made this file the new version of the photograph that was at this path, so that photograph's replacement item reviews it.");
+        expect(merged.response).toBe("A bind made this file the new version of the photograph that was at this path, so that photograph's replacement item shows it.");
         for (const response of [missing.response, merged.response]) expect(response).not.toMatch(/\b(ph|evt)_|needs no judgment/);
     });
 
@@ -527,7 +527,7 @@ describe('other bytes back', { timeout: 60_000 }, () => {
         const refused = await approve();
         expect(refused).toMatchObject({ ok: false, code: 'refused', message: expect.stringContaining(`${n} is merged into ${w.p} by the bind decision`) });
         // The inbox page says why, with no ID in it.
-        expect(pageWording((refused as { message: string }).message)).toBe(`A bind waiting for the watcher's next pass makes this file the new version of another photograph, so it can't be approved. ${BIND_WAITING_NEXT} Nothing was written.`);
+        expect(pageWording((refused as { message: string }).message)).toBe(`A bind waiting for the watcher's next pass makes this file the new version of another photograph, so it can't be approved. ${BIND_WAITING_NEXT} Nothing was saved.`);
         const run = await runCurationCli(['approve', newItem.id, '--version', String(newItem.version), '--base', w.revisionId, '--series', SERIES, '--end'], { dataRoot: w.root, libraryRoot: w.lib.root }, {});
         expect(run.exitCode).toBe(1);
         expect(treeBytes(path.join(w.root, 'authored'))).toEqual(authored);
@@ -1242,7 +1242,7 @@ describe("archiving a missing photo and its new item", { timeout: 60_000 }, () =
         await takeDown(w);
         const closed = await pageItem(fresh.id);
         expect(closed.detail).toMatchObject({ status: 'resolved', resolvedBy: { kind: 'archived' }, can: { reopen: true } });
-        expect(closed.response).toBe('The photograph is archived, so this file needs no judgment.');
+        expect(closed.response).toBe('The photograph is archived, so this file needs no decision.');
         const archived = await pageItem(w.missingId);
         expect(archived.detail).toMatchObject({ status: 'approved', group: 'settled', title: 'Photograph archived', references: [], can: { reopen: true } });
         expect(archived.response).toBe('Archived, and nothing shows it any more.');

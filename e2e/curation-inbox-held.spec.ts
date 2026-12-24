@@ -171,7 +171,7 @@ test('counts the held items apart from the judgment count, and lists them under 
     const held = await heldNow();
     expect(held.length).toBeGreaterThan(0);
     await openInbox(page);
-    await expect(page.locator('#inbox-list header p')).toHaveText(new RegExp(`^\\d+ of \\d+ items require judgment, ${held.length} held`));
+    await expect(page.locator('#inbox-list header p')).toHaveText(new RegExp(`^\\d+ of \\d+ items need a decision, ${held.length} held`));
     // A phone keeps the filters behind the Filter button.
     const button = page.getByRole('button', { name: 'Filter', exact: true });
     if (await button.isVisible()) await button.click();
@@ -219,7 +219,7 @@ test("sends nothing for Enter on a suggested file's radio in Bind, and keeps it 
     await openInbox(page, `?item=${missingId}#item`);
     await page.getByText('Bind to the file that replaces it').click();
     const form = page.getByRole('form', { name: 'Bind' });
-    const suggestion = form.getByRole('radio', { name: `${suggestedPath}: same file name, different pixels` });
+    const suggestion = form.getByRole('radio', { name: `${suggestedPath}: same file name, but not identical` });
     await suggestion.check();
     await expect(form.getByRole('combobox', { name: 'Library path' })).toHaveValue(suggestedPath);
     const sends = await watchSends(page);
@@ -238,7 +238,7 @@ test('lists the suggested files in Bind after the linked ones, none chosen, and 
     const form = page.getByRole('form', { name: 'Bind' });
     const choices = form.getByRole('group', { name: 'File to bind' }).getByRole('radio');
     await expect(choices).toHaveCount(2);
-    const suggestion = form.getByRole('radio', { name: `${suggestedPath}: same file name, different pixels` });
+    const suggestion = form.getByRole('radio', { name: `${suggestedPath}: same file name, but not identical` });
     await expect(suggestion).not.toBeChecked();
     await expect(form.getByRole('radio', { name: 'Another file in the library' })).toBeChecked();
     await expect(form.getByRole('combobox', { name: 'Library path' })).toHaveValue('');

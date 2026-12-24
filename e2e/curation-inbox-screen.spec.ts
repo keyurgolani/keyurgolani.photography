@@ -135,9 +135,9 @@ for (const theme of ['light', 'dark'] as const) {
         // on "Leave unassigned". With no series there's nothing to place it in: the position select is disabled, by
         // design, saying "No position: left unassigned", and a disabled control takes no focus. It's held disabled here,
         // and checkSurface() gets every enabled select, so any other one, or this one once it's enabled, is still checked.
-        await expect(item.getByRole('combobox', { name: 'Suggested series' })).toHaveValue('unassigned');
-        await expect(item.getByRole('combobox', { name: 'Proposed sequence position' })).toBeDisabled();
-        await expect(item.getByRole('combobox', { name: 'Proposed sequence position' })).toContainText('No position: left unassigned');
+        await expect(item.getByRole('combobox', { name: 'Series', exact: true })).toHaveValue('unassigned');
+        await expect(item.getByRole('combobox', { name: 'Position in the series' })).toBeDisabled();
+        await expect(item.getByRole('combobox', { name: 'Position in the series' })).toContainText('No position: left unassigned');
         await checkSurface(page, {
             controls: [
                 item.getByRole('form', { name: 'Review' }).getByRole('button'),
@@ -292,7 +292,7 @@ test('polls the summary every minute: says new items once, and raises a stale al
     const shown = (await readEvent(data().root, open))!;
     expect(await deferEvent({ root: data().root, eventId: open, expectedVersion: shown.version, actor: 'curator:cli' })).toMatchObject({ ok: true });
     await page.clock.fastForward(60_000);
-    await expect(updates).toHaveText(/1 new item needs judgment\. Refresh the inbox(?! to see)/);
+    await expect(updates).toHaveText(/1 new item needs a decision\. Refresh the inbox(?! to see)/);
     expect((await updates.textContent())?.match(/Refresh the inbox/g)).toHaveLength(1);
     const alert = page.locator('#item [role="alert"][data-state="stale"]');
     await expect(alert).toContainText('changed since the page loaded');

@@ -231,10 +231,10 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
     const groups = (
         <>
             {judgment.length > 0 ? (
-                <Rows items={judgment} label="Requires judgment" row={link} />
+                <Rows items={judgment} label="Needs a decision" row={link} />
             ) : view.items.length > 0 && !filtered ? (
                 <p className={styles.empty} id="inbox-empty" tabIndex={-1}>
-                    Nothing requires judgment right now.
+                    Nothing needs a decision right now.
                 </p>
             ) : null}
             {others
@@ -305,9 +305,9 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
             {empty ? (
                 <div className={styles.empty}>
                     <h2 id="inbox-empty" tabIndex={-1}>
-                        Nothing requires judgment
+                        Nothing needs a decision
                     </h2>
-                    <p>Add photographs to the library folder. The watcher picks them up, and each one shows up here as a draft suggestion. Nothing publishes from the inbox.</p>
+                    <p>Add photographs to the library folder. The watcher picks them up, and each one shows up here. Nothing is published from the inbox.</p>
                     <a className={styles.linkButton} href="/curation/publish">
                         Preview &amp; publish
                     </a>

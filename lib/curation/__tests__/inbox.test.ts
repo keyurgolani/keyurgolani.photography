@@ -107,7 +107,7 @@ describe('loadInbox', () => {
         cleanups.push(setDataDir(root));
         const view = ready(await loadInbox(null));
         expect(view).toMatchObject({ needsJudgment: 0, waiting: 0, items: [], problems: [], selected: null, activeRevisionId: null });
-        expect(summaryText(view)).toBe('0 items require judgment');
+        expect(summaryText(view)).toBe('0 items need a decision');
     });
 
     it('is not-ready, and reads nothing, when the data root is not set up', async () => {
@@ -177,8 +177,8 @@ describe('loadInbox', () => {
         expect(view.items.map((item) => item.group)).toEqual(['judgment', 'judgment', 'judgment', 'judgment', 'judgment', 'waiting']);
         expect(view.items.slice(0, 5).map((item) => item.type).sort()).toEqual(['ambiguous', 'missing', 'new', 'processing-failure', 'reappeared']);
         expect(view.items[5].type).toBe('replacement');
-        expect(summaryText(view)).toBe('5 of 6 items require judgment, 1 waiting');
-        expect(view.items[5]).toMatchObject({ title: 'Replacement building', waiting: 'its new derivatives are still building' });
+        expect(summaryText(view)).toBe('5 of 6 items need a decision, 1 waiting');
+        expect(view.items[5]).toMatchObject({ title: 'Replacement building', waiting: 'its new web copies are still being made' });
         // With no selection, the first item that needs judgment shows.
         expect(view.selected?.id).toBe(view.items[0].id);
         expect(ids).toContain(view.selected?.id);
@@ -195,7 +195,7 @@ describe('loadInbox', () => {
         expect(placed).toMatchObject({ group: 'placed', placedBy: `its photo is in the series ${DRAFT}` });
         expect(view.items.find((item) => item.photoId === f.fresh[1])?.group).toBe('judgment');
         expect(view).toMatchObject({ needsJudgment: 1, placed: 1, unplaced: 0 });
-        expect(summaryText(view)).toBe('1 of 2 items requires judgment, 1 already placed');
+        expect(summaryText(view)).toBe('1 of 2 items needs a decision, 1 already placed');
         const listed = JSON.parse((await runCurationCli(['list', '--json'], { dataRoot: f.root })).output);
         expect({ needsJudgment: listed.needsJudgment, placed: listed.placed, unplaced: listed.unplaced }).toEqual({ needsJudgment: view.needsJudgment, placed: view.placed, unplaced: view.unplaced });
         expect(view.selected?.id).toBe(ids[1]);
@@ -213,7 +213,7 @@ describe('loadInbox', () => {
         const view = ready(await loadInbox(ids[0]));
         expect(view.selected).toMatchObject({ group: 'unplaced', unplacedSeries: DRAFT, title: 'Approved, no longer placed', can: { reopen: true } });
         expect(view).toMatchObject({ unplaced: 1, needsJudgment: 0 });
-        expect(summaryText(view)).toBe('0 of 1 item requires judgment, 1 approved but no longer placed');
+        expect(summaryText(view)).toBe('0 of 1 item needs a decision, 1 approved but no longer placed');
         const shown = (await runCurationCli(['show', ids[0]], { dataRoot: f.root })).output;
         expect(shown).toContain(`No longer placed: it was approved into ${DRAFT}`);
         const listed = JSON.parse((await runCurationCli(['list', '--json'], { dataRoot: f.root })).output);
@@ -299,7 +299,7 @@ describe('loadInbox', () => {
         const stored = (await readEvent(f.root, ids[0]))!;
         expect(ready(await loadInbox(ids[0])).selected).toMatchObject({ type: 'missing', group: 'judgment', primaryUnavailable: expect.stringContaining('Decide later') });
         await withCurationLock(f.root, {}, (hold) => writeEvent(f.root, { ...stored, status: 'resolved' }, stored.version, hold));
-        // Its source is back, so the page offers no Reopen either: reopened, it would say the source is missing (#17).
+        // Its file is back, so the page offers no Reopen either: reopened, it would say the source is missing (#17).
         expect(ready(await loadInbox(ids[0])).selected).toMatchObject({ type: 'missing', group: 'settled', primaryUnavailable: null, can: { defer: false, reopen: false } });
     });
 
@@ -311,7 +311,7 @@ describe('loadInbox', () => {
         const before = layers(f.root);
         expect(await runInboxAction('reopen', itemForm(resolved, f.catalog.revisionId))).toMatchObject({
             status: 'refused',
-            message: "Its source is back, so this item stays resolved, and the inbox doesn't reopen it. Nothing was written.",
+            message: "Its file is back, so this item stays resolved, and the inbox doesn't reopen it. Nothing was saved.",
         });
         expect(await readEvent(f.root, ids[0])).toMatchObject({ status: 'resolved', version: resolved.version });
         expect(layers(f.root)).toEqual(before);
@@ -896,7 +896,7 @@ describe('confirm, bind and archive from the page (#118)', { timeout: 60_000 }, 
             const w = await replacement();
             const before = written(w.root);
             const state = await runInboxAction('confirm', itemForm(await w.event(), w.revisionId));
-            expect(state).toMatchObject({ status: 'refused', message: `${CONFIRM_UNAVAILABLE.building} Nothing was written.` });
+            expect(state).toMatchObject({ status: 'refused', message: `${CONFIRM_UNAVAILABLE.building} Nothing was saved.` });
             inPageWords(state, [w.root, w.lib.root]);
             expect(written(w.root)).toEqual(before);
         });
@@ -960,7 +960,7 @@ describe('confirm, bind and archive from the page (#118)', { timeout: 60_000 }, 
             // Archive while the bind waits: refused, and nothing is written.
             const before = written(w.root);
             const archived = await runInboxAction('archive', itemForm(await w.event(w.missingId), w.revisionId, { reason: 'Gone for good.', confirmed: 'yes' }));
-            expect(archived).toMatchObject({ status: 'refused', message: "A bind waiting for the watcher's next pass gives this photograph a file, so it can't be archived yet. Refresh after the watcher runs, and archive it then if the bind didn't go through. Nothing was written." });
+            expect(archived).toMatchObject({ status: 'refused', message: "A bind waiting for the watcher's next pass gives this photograph a file, so it can't be archived yet. Refresh after the watcher runs, and archive it then if the bind didn't go through. Nothing was saved." });
             inPageWords(archived, [w.root, w.lib.root]);
             expect(written(w.root)).toEqual(before);
 
@@ -987,7 +987,7 @@ describe('confirm, bind and archive from the page (#118)', { timeout: 60_000 }, 
             fs.writeFileSync(w.lib.file('harbor/elsewhere.jpg'), images.third);
             const event = await w.event(w.missingId);
             const before = written(w.root);
-            const outside = "That isn't a path inside the library. Type it from the library's top folder, such as harbor/landscape.jpg. Nothing was written.";
+            const outside = "That isn't a path inside the library. Type it from the library's top folder, such as harbor/landscape.jpg. Nothing was saved.";
             for (const typed of ['../outside.jpg', `${w.lib.root}/harbor/elsewhere.jpg`, '/etc/hosts', 'harbor//elsewhere.jpg', './harbor/elsewhere.jpg', 'harbor/../harbor/elsewhere.jpg', 'harbor/\0.jpg']) {
                 const state = await runInboxAction('bind', itemForm(event, w.revisionId, { bindTo: 'typed', path: typed }));
                 expect(state, typed).toMatchObject({ status: 'invalid', field: 'path', message: outside });
@@ -996,14 +996,14 @@ describe('confirm, bind and archive from the page (#118)', { timeout: 60_000 }, 
             expect(await runInboxAction('bind', itemForm(event, w.revisionId, { bindTo: 'typed', path: '  ' }))).toMatchObject({
                 status: 'invalid',
                 field: 'path',
-                message: "Type the library path of the file that replaces it. Nothing was written.",
+                message: "Type the library path of the file that replaces it. Nothing was saved.",
             });
             // In the library, but not a file the watcher has seen yet.
             const unseen = await runInboxAction('bind', itemForm(event, w.revisionId, { bindTo: 'typed', path: 'harbor/elsewhere.jpg' }));
-            expect(unseen).toMatchObject({ status: 'refused', field: 'path', message: "The watcher hasn't seen a photograph at that path. Check it, or wait for the watcher's next pass after copying the file there. Nothing was written." });
+            expect(unseen).toMatchObject({ status: 'refused', field: 'path', message: "The watcher hasn't seen a photograph at that path. Check it, or wait for the watcher's next pass after copying the file there. Nothing was saved." });
             // Nothing is linked, and no path is typed.
             const none = await runInboxAction('bind', itemForm(event, w.revisionId));
-            expect(none).toMatchObject({ status: 'invalid', field: 'path', message: 'No file is linked to this photograph. Type the library path of the file that replaces it. Nothing was written.' });
+            expect(none).toMatchObject({ status: 'invalid', field: 'path', message: 'No file is linked to this photograph. Type the library path of the file that replaces it. Nothing was saved.' });
             for (const state of [unseen, none]) inPageWords(state, [w.root, w.lib.root]);
             expect(written(w.root)).toEqual(before);
         });
@@ -1027,8 +1027,8 @@ describe('confirm, bind and archive from the page (#118)', { timeout: 60_000 }, 
                 const event = await w.event(w.missingId);
                 const before = written(w.root);
                 // None chosen, or a file no longer linked: the page says so by the files, and writes nothing.
-                expect(await runInboxAction('bind', itemForm(event, w.revisionId))).toMatchObject({ status: 'invalid', field: 'bindTo', message: 'More than one file is linked to this photograph. Choose the one that replaces it. Nothing was written.' });
-                expect(await runInboxAction('bind', itemForm(event, w.revisionId, { bindTo: event.id }))).toMatchObject({ status: 'invalid', field: 'bindTo', message: "That file isn't linked to this photograph any more. Refresh the inbox. Nothing was written." });
+                expect(await runInboxAction('bind', itemForm(event, w.revisionId))).toMatchObject({ status: 'invalid', field: 'bindTo', message: 'More than one file is linked to this photograph. Choose the one that replaces it. Nothing was saved.' });
+                expect(await runInboxAction('bind', itemForm(event, w.revisionId, { bindTo: event.id }))).toMatchObject({ status: 'invalid', field: 'bindTo', message: "That file isn't linked to this photograph any more. Refresh the inbox. Nothing was saved." });
                 expect(written(w.root)).toEqual(before);
                 const state = await runInboxAction('bind', itemForm(event, w.revisionId, { bindTo: odd.id }));
                 expect(state, name).toMatchObject({ status: 'done', message: bindAnswer(printable(name), false) });
@@ -1049,7 +1049,7 @@ describe('confirm, bind and archive from the page (#118)', { timeout: 60_000 }, 
             expect(await shown(w.missingId)).toMatchObject({ status: 'open', can: { bind: false, archive: false, defer: true }, primaryUnavailable: MISSING_HINT.archiveWaiting });
             const event = await w.event(w.missingId);
             const before = written(w.root);
-            const refusal = "An archive waiting for the watcher's next pass takes this photograph down already, so it can't be bound or archived again. Refresh after the watcher runs. Nothing was written.";
+            const refusal = "An archive waiting for the watcher's next pass takes this photograph down already, so it can't be bound or archived again. Refresh after the watcher runs. Nothing was saved.";
             const answers = [
                 await runInboxAction('bind', itemForm(event, w.revisionId, { bindTo: 'typed', path: 'harbor/elsewhere.jpg' })),
                 await runInboxAction('archive', itemForm(event, w.revisionId, { reason: 'Again.', confirmed: 'yes' })),
@@ -1135,7 +1135,7 @@ describe('confirm, bind and archive from the page (#118)', { timeout: 60_000 }, 
             const catalog = layers(w.root).catalog;
             const before = written(w.root);
             expect(await runInboxAction('archive', itemForm(event, w.revisionId, { reason: ' ', confirmed: 'yes' }))).toMatchObject({ status: 'invalid', field: 'reason', message: 'Archiving needs a reason.' });
-            expect(await runInboxAction('archive', itemForm(event, w.revisionId, { reason: 'Gone for good.' }))).toMatchObject({ status: 'invalid', message: 'Confirm the archive at its second step first. Nothing was written.' });
+            expect(await runInboxAction('archive', itemForm(event, w.revisionId, { reason: 'Gone for good.' }))).toMatchObject({ status: 'invalid', message: 'Confirm the archive at its second step first. Nothing was saved.' });
             expect(written(w.root)).toEqual(before);
 
             const state = await runInboxAction('archive', itemForm(event, w.revisionId, { reason: 'Gone for good.', confirmed: 'yes' }));
@@ -1175,17 +1175,17 @@ describe('confirm, bind and archive from the page (#118)', { timeout: 60_000 }, 
         const P = 'ph_00000000-0000-4000-8000-000000000001';
         const E = `evt_${'0'.repeat(24)}`;
         const R = `rev_${'1'.repeat(64)}`;
-        const base = "The page didn't carry the active revision. Refresh the inbox and review it again. Nothing was written.";
+        const base = "The page didn't carry the active revision. Refresh the inbox and review it again. Nothing was saved.";
         const cases: [string, string][] = [
             [`confirm needs --base ${R}, the active revision it was reviewed against. Show it again if that isn't the one. Nothing was written.`, base],
             [`archive needs --base ${R}, the active revision it was reviewed against. Show it again if that isn't the one. Nothing was written.`, base],
-            [`No file is linked to ${P}. Other bytes at its last path link here by themselves; for a file anywhere else, pass --path <library path>. Nothing was written.`, 'No file is linked to this photograph. Type the library path of the file that replaces it. Nothing was written.'],
-            [`2 files are linked to ${P}: a.jpg, b.jpg. Pass --path with the one that replaces it. Nothing was written.`, 'More than one file is linked to this photograph. Choose the one that replaces it. Nothing was written.'],
-            [`A bind for ${P} waits for the watcher's next pass: the decision d gives it a.jpg. Archive after the watcher applies it, or once it refuses it; curation show ${E} says which. Nothing was written.`, "A bind waiting for the watcher's next pass gives this photograph a file, so it can't be archived yet. Refresh after the watcher runs, and archive it then if the bind didn't go through. Nothing was written."],
-            [`#10 holds a.jpg in doubt: it may still be ${P}'s file, and a bind would merge ${P} into ${P}. Settle that path's ambiguous item first, with photos identity bind or photos identity new, then bind again. Nothing was written.`, "The watcher isn't sure whose file that is. Settle that path's ambiguous item first, then bind again. Nothing was written."],
-            [`A bind for ${P} already waits for the watcher's next pass: the decision d gives it a.jpg. Wait for that pass, or for the watcher to refuse it; curation show ${E} says which. Nothing was written.`, "A bind waiting for the watcher's next pass already gives this photograph a file. Refresh after the watcher runs. Nothing was written."],
-            [`An archive of ${P} waits for the watcher's next pass: the decision d. Nothing can be bound to it, and it needs no second archive. Nothing was written.`, "An archive waiting for the watcher's next pass takes this photograph down already, so it can't be bound or archived again. Refresh after the watcher runs. Nothing was written."],
-            [`${P}'s photo record pins sha256-${'a'.repeat(64)}, not this event's sha256-${'b'.repeat(64)}. Confirming new bytes for a photograph is #17's. Nothing was written.`, "Its photo record holds another version of this photograph, so approving can't place these bytes. Confirm the new version on its replacement item instead. Nothing was written."],
+            [`No file is linked to ${P}. Other bytes at its last path link here by themselves; for a file anywhere else, pass --path <library path>. Nothing was written.`, 'No file is linked to this photograph. Type the library path of the file that replaces it. Nothing was saved.'],
+            [`2 files are linked to ${P}: a.jpg, b.jpg. Pass --path with the one that replaces it. Nothing was written.`, 'More than one file is linked to this photograph. Choose the one that replaces it. Nothing was saved.'],
+            [`A bind for ${P} waits for the watcher's next pass: the decision d gives it a.jpg. Archive after the watcher applies it, or once it refuses it; curation show ${E} says which. Nothing was written.`, "A bind waiting for the watcher's next pass gives this photograph a file, so it can't be archived yet. Refresh after the watcher runs, and archive it then if the bind didn't go through. Nothing was saved."],
+            [`#10 holds a.jpg in doubt: it may still be ${P}'s file, and a bind would merge ${P} into ${P}. Settle that path's ambiguous item first, with photos identity bind or photos identity new, then bind again. Nothing was written.`, "The watcher isn't sure whose file that is. Settle that path's ambiguous item first, then bind again. Nothing was saved."],
+            [`A bind for ${P} already waits for the watcher's next pass: the decision d gives it a.jpg. Wait for that pass, or for the watcher to refuse it; curation show ${E} says which. Nothing was written.`, "A bind waiting for the watcher's next pass already gives this photograph a file. Refresh after the watcher runs. Nothing was saved."],
+            [`An archive of ${P} waits for the watcher's next pass: the decision d. Nothing can be bound to it, and it needs no second archive. Nothing was written.`, "An archive waiting for the watcher's next pass takes this photograph down already, so it can't be bound or archived again. Refresh after the watcher runs. Nothing was saved."],
+            [`${P}'s photo record pins sha256-${'a'.repeat(64)}, not this event's sha256-${'b'.repeat(64)}. Confirming new bytes for a photograph is #17's. Nothing was written.`, "The draft holds another version of this photograph, so approving can't place this one. Use the new version from its replacement item instead. Nothing was saved."],
             [`The event ${E} is approved, so it can't be confirmed. Reopen it first.`, "This item is approved, so it can't be confirmed. Refresh the inbox."],
             [`The event ${E} is approved, so it can't be archived. Reopen it first.`, "This item is approved, so it can't be archived. Refresh the inbox."],
         ];

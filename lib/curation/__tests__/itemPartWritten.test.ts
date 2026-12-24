@@ -43,7 +43,7 @@ describe('an approval whose last write fails (m-431)', () => {
         const detail = await w.detail();
         expect(formStart(detail, [DRAFT, PUBLISHED])).toEqual({ series: DRAFT, from: 'placed' });
         const answer = await w.send('approve', { series: 'unassigned', decorative: 'off' });
-        expect(answer).toMatchObject({ status: 'refused', message: `This photograph is already in ${title}, and approving doesn't take it out. Choose ${title} to approve it, or another series to move it. Nothing was written.` });
+        expect(answer).toMatchObject({ status: 'refused', message: `This photograph is already in ${title}, and approving doesn't take it out. Choose ${title} to approve it, or another series to move it. Nothing was saved.` });
         expect(answer.status !== 'idle' && answer.message).not.toMatch(NO_ID);
         expect(await w.send('approve', { series: formSeries(detail, [DRAFT, PUBLISHED])!, decorative: 'off' })).toMatchObject({ status: 'done' });
     });

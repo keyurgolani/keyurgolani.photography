@@ -14,7 +14,7 @@ describe('a reopened photograph put in another series (m-377)', () => {
     it('says it moves before the press, and sends the series it leaves', async () => {
         render(item(inKutch));
         expect(screen.queryByText(/^Approving moves it/)).toBeNull();
-        fireEvent.change(screen.getByLabelText('Suggested series'), { target: { value: 'ser_monsoon' } });
+        fireEvent.change(screen.getByLabelText('Series'), { target: { value: 'ser_monsoon' } });
         expect(screen.getByText('Approving moves it from Kutch to Monsoon.')).toBeInTheDocument();
         await press('Approve into draft');
         expect(sent[0].form.get('series')).toBe('ser_monsoon');

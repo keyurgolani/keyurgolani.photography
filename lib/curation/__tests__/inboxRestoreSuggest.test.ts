@@ -92,7 +92,7 @@ describe('Restore on the Inbox (#17)', { timeout: 60_000 }, () => {
         form.set('base', w.revisionId);
         form.append('items', `${item.id}:${item.version}`);
         const state = await runInboxBulk('unassigned', form);
-        expect(state).toMatchObject({ status: 'refused', results: [{ message: 'It matches an archived photograph, so it can only be restored or dismissed. Open it to decide. Nothing was written.' }] });
+        expect(state).toMatchObject({ status: 'refused', results: [{ message: 'It matches an archived photograph, so it can only be restored or dismissed. Open it to decide. Nothing was saved.' }] });
         expect((await w.event(item.id)).version).toBe(item.version);
     });
 
@@ -126,7 +126,7 @@ describe('Restore on the Inbox (#17)', { timeout: 60_000 }, () => {
         expect((await shown(item.id)).restores).toBeNull();
         const before = written(w.root);
         const state = await runInboxAction('restore', itemForm(item, w.revisionId));
-        expect(state).toMatchObject({ status: 'stale', action: 'restore', message: 'This item changed since the page loaded, so nothing was written. Refresh and review it again.' });
+        expect(state).toMatchObject({ status: 'stale', action: 'restore', message: 'This item changed since the page loaded, so nothing was saved. Refresh and review it again.' });
         expect(written(w.root)).toEqual(before);
         expect(await w.event(item.id)).toMatchObject({ status: 'open', version: item.version });
     });
@@ -150,8 +150,8 @@ describe("Bind's suggested files on the Inbox (#17)", { timeout: 60_000 }, () =>
         const detail = await shown(w.missingId);
         expect(detail.linkedFiles).toEqual([]);
         expect(detail.suggestedFiles).toEqual([{ id: item.id, path: 'edits/landscape.jpg', libraryPath: 'edits/landscape.jpg', by: 'basename' }]);
-        expect(suggestedFileLabel('edits/landscape.jpg', 'basename')).toBe('edits/landscape.jpg: same file name, different pixels');
-        expect(suggestedFileLabel('edits/landscape.jpg', 'capture-time')).toBe('edits/landscape.jpg: taken at the same moment, different pixels');
+        expect(suggestedFileLabel('edits/landscape.jpg', 'basename')).toBe('edits/landscape.jpg: same file name, but not identical');
+        expect(suggestedFileLabel('edits/landscape.jpg', 'capture-time')).toBe('edits/landscape.jpg: taken at the same moment, but not identical');
         const show = (await runCurationCli(['show', w.missingId], { dataRoot: w.root, libraryRoot: w.lib.root }, {})).output;
         expect(show).toContain('Suggested: edits/landscape.jpg has its file name');
         const state = await runInboxAction('bind', itemForm(missing, w.revisionId, { bindTo: 'typed', path: 'edits/landscape.jpg' }));

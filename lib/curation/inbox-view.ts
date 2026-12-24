@@ -37,7 +37,7 @@ export function itemTitle(type: CurationEventType, waiting: boolean): string {
         case 'reappeared':
             return 'Source file back';
         case 'ambiguous':
-            return 'Identity needs a choice';
+            return 'Which photograph is it?';
         case 'processing-failure':
             return 'Processing failed';
         case 'library-unavailable':
@@ -69,12 +69,12 @@ export function settledMissingTitle(status: CurationEventStatus, cause: Resolved
 /** What the system did with the item, by type. Never a claim about what a visitor sees changing. */
 export const SYSTEM_RESPONSE: Record<CurationEventType, string> = {
     new: 'It has a stable ID and waits here as a draft suggestion. Nothing publishes.',
-    replacement: 'It keeps its photo ID and its place in the story. The new bytes are a new asset revision, used only after every derivative succeeds.',
-    missing: 'The source is marked missing. The site keeps serving the last published derivatives until you resolve it.',
-    reappeared: 'The source is back. Nothing a visitor sees changed.',
-    ambiguous: 'It matches more than one photograph, so no identity is bound until you choose one.',
+    replacement: 'The file in the library changed. It is still the same photograph, in the same place.',
+    missing: 'Its file is missing from the library.',
+    reappeared: 'Its file is back in the library. Nothing a visitor sees changed.',
+    ambiguous: 'It matches more than one photograph, so it belongs to none of them until you choose.',
     'processing-failure': "The watcher couldn't process it, so nothing was made from it.",
-    'library-unavailable': "The watcher can't see the library, so it changes nothing and marks nothing missing until it can. The site keeps serving what it published.",
+    'library-unavailable': "The watcher can't see the library, so it changes nothing and marks nothing missing until it can. The site keeps showing what it published.",
 };
 
 /**
@@ -85,7 +85,7 @@ export const SYSTEM_RESPONSE: Record<CurationEventType, string> = {
  */
 export const PRIMARY_ACTION: Partial<Record<CurationEventType, string>> = {
     new: 'Approve into draft',
-    replacement: 'Confirm new asset revision',
+    replacement: 'Use the new version',
 };
 
 /** The button that defers an item (14-1's `defer`), as the owner named it (2026-10-25). */
@@ -111,9 +111,9 @@ export const DONE_ANSWER = {
     /** Reopen on a confirmed replacement whose Decide later would put the earlier version back. */
     reopenedPutBack: 'Reopened. The draft still uses the new version until you decide.',
     /** #118: a confirm that pointed the photo record at the new bytes. */
-    confirm: 'Confirmed the new version into the draft. Its series, position, title, description, and story stay as they were. Visitors keep the current one until you publish.',
+    confirm: 'The draft uses the new version now. Its series, position, title, description, and story stay as they were. Visitors keep the current one until you publish.',
     /** #118: a confirm on a photo record that already pinned the new bytes, which writes the item only. */
-    confirmedAlready: "The draft already uses the new version, so nothing in it changed, and it's recorded as confirmed. Nothing is published until you publish.",
+    confirmedAlready: "The draft already uses the new version, so nothing in it changed. Nothing is published until you publish.",
     /** #118: an archive, which is the next publish's takedown. Any notes about the series it left follow. */
     archive: "Archived. It's out of every series in the draft, and the next publish takes it off the public site. Visitors see it until then. Nothing was deleted.",
     /** The same for a photograph the live site didn't show. */
@@ -131,8 +131,8 @@ export function bindAnswer(path: string | null, ownBytes: boolean | null): strin
     const waiting = `Bind recorded, and waiting for the watcher. On its next pass, unless the file is still changing, it gives this photograph ${file}, and this item closes then. Refresh after it runs.`;
     if (ownBytes === null) return waiting;
     return ownBytes
-        ? `${waiting} That file holds this photograph's own bytes, so nothing new needs confirming.`
-        : `${waiting} A replacement item then opens for the new bytes: confirm it there once its derivatives are built. Visitors keep the current photograph until you publish.`;
+        ? `${waiting} That file is this photograph's own, so there's no new version to choose.`
+        : `${waiting} A replacement item then opens for the new version: choose it there once its web copies are made. Visitors keep the current photograph until you publish.`;
 }
 
 /** #118: what Archive says before the reason field, plainly: it's the takedown, at the next publish. */
@@ -186,13 +186,13 @@ export const STATUS_LABELS: Record<CurationEventStatus, string> = {
     // What Decide later leaves it as. "Draft" names only where an approval goes.
     deferred: 'Left for later',
     dismissed: 'Dismissed',
-    approved: 'Suggestion approved',
+    approved: 'Approved',
     // #17's: the watcher, a bind, or an archive closed it, since what it reported is over.
     resolved: 'Resolved',
 };
 
 /** The status of a confirmed replacement (#17), which was never a suggestion. */
-export const CONFIRMED_LABEL = 'New version confirmed';
+export const CONFIRMED_LABEL = 'New version chosen';
 
 /** Where an item sits in the list. */
 /**
@@ -433,7 +433,7 @@ export function restoreHint(name: string): string {
 
 /** #17: a file the watcher suggests in Bind's choices, by its path and why: its file name, or its capture time. */
 export function suggestedFileLabel(path: string, by: 'basename' | 'capture-time'): string {
-    return by === 'capture-time' ? `${path}: taken at the same moment, different pixels` : `${path}: same file name, different pixels`;
+    return by === 'capture-time' ? `${path}: taken at the same moment, but not identical` : `${path}: same file name, but not identical`;
 }
 
 /** #17: the hint beside Release, on a missing item the library item holds. */
@@ -481,37 +481,37 @@ export function resolvedResponse(cause: ResolvedCause | null, type: CurationEven
         case 'same-file':
             return 'The same file came back, so nothing a visitor sees changed.';
         case 'other-bytes':
-            return 'The file came back with other bytes, so its replacement item reviews the new version. Visitors keep the current one until you confirm it and publish.';
+            return 'The file came back changed, so its replacement item shows the new version. Visitors keep the current one until you choose the new one and publish.';
         case 'bound':
-            return 'Bound to the new file, so its replacement item reviews the new version. Visitors keep the current one until you confirm it and publish.';
+            return 'Bound to the new file, so its replacement item shows the new version. Visitors keep the current one until you choose the new one and publish.';
         case 'merged':
-            return `A bind made this file the new version of ${mergedIntoText(cause.into, ownPath)}, so that photograph's replacement item reviews it.`;
+            return `A bind made this file the new version of ${mergedIntoText(cause.into, ownPath)}, so that photograph's replacement item shows it.`;
         case 'archived':
-            return type === 'processing-failure' ? 'The photograph is archived, so nothing needs retrying.' : 'The photograph is archived, so this file needs no judgment.';
+            return type === 'processing-failure' ? 'The photograph is archived, so nothing needs retrying.' : 'The photograph is archived, so this file needs no decision.';
         case 'built':
-            return 'Its derivatives built on a later try, so nothing needs retrying.';
+            return 'Its web copies were made on a later try, so nothing needs retrying.';
         case 'gone':
-            return 'The registry no longer holds the photograph, so nothing needs retrying.';
+            return 'The watcher no longer holds the photograph, so nothing needs retrying.';
         case 'moved':
-            return "The file holds other bytes now, and the photograph's newer items cover them.";
+            return "The file has changed since, and the photograph's newer items cover it.";
         case 'identified':
             return "The watcher now knows whose file this is, so there's nothing left to decide here.";
         case 'unheld':
             return "The file changed or left the library, so there's nothing left to decide here.";
         case 'superseded':
-            return 'The file changed again before this version was built, so the newer replacement item reviews it instead.';
+            return 'The file changed again before this version was ready, so the newer replacement item shows it instead.';
         case 'reverted':
-            return 'The file went back to an earlier version, so there is nothing new here to confirm.';
+            return 'The file went back to an earlier version, so there is nothing new here to choose.';
         case 'withdrawn':
             return 'No published revision or draft series lists the photograph, so its file going takes nothing down.';
         case 'split':
-            return "The file is its own photograph now, and that photograph's new item reviews it.";
+            return "The file is its own photograph now, and that photograph's new item shows it.";
         case 'restored':
             return RESTORED_TEXT;
         case 'readable':
             return 'The watcher can read the file again, so it processes it as usual.';
         case 'available':
-            return 'The library is available again. A source it held that is still gone now shows as missing.';
+            return 'The library is available again. A file that is still gone now shows as missing.';
         default:
             return 'The watcher closed it. History says what it found.';
     }
@@ -544,14 +544,14 @@ export const BLOCKED_NEXT = 'Dismiss this item to keep the new version, or leave
 /** The hint under a replacement's actions, by what Decide later does with its draft now. */
 export const REPLACEMENT_HINT = {
     /** Never confirmed, or the draft already on another version: Decide later writes nothing. */
-    keeps: 'Decide later writes nothing, so the draft keeps the version it has. Confirm new asset revision puts the new version in the draft instead. Nothing is published until you publish.',
+    keeps: 'Decide later changes nothing, so the draft keeps the version it has. Use the new version puts the new one in the draft instead. Nothing is published until you publish.',
     keepsNew: 'The draft already uses the new version, so Decide later keeps it there, and the next publish uses it. Nothing is published until you publish.',
-    putBack: 'The draft uses the new version, confirmed earlier. Decide later puts the earlier version back in the draft. Nothing is published until you publish.',
-    refuses: "This photograph's draft moved to another version after the new one was confirmed, so Decide later can't tell which one to put back. Set its version with photos edit, or dismiss this item.",
+    putBack: 'The draft uses the new version, as you chose earlier. Decide later puts the earlier version back in the draft. Nothing is published until you publish.',
+    refuses: "This photograph's draft moved to another version after you chose the new one, so Decide later can't tell which one to put back. Set its version with photos edit, or dismiss this item.",
     /** As leaveInDraft()'s refusal says it after the click (lib/curation/inbox-form.ts REFUSAL_WORDING). */
     blocked: `${BLOCKED_WHY} ${BLOCKED_NEXT}`,
     /** #118: no photo record, so Confirm is unavailable and Decide later writes nothing. Promises neither. */
-    noRecord: "This photograph has no photo record in the draft yet, so there's no version for the new one to replace, and Decide later writes nothing. Nothing is published until you publish.",
+    noRecord: "This photograph isn't in the draft yet, so there's no version for the new one to replace, and Decide later changes nothing. Nothing is published until you publish.",
 } as const;
 
 /**
@@ -560,11 +560,11 @@ export const REPLACEMENT_HINT = {
  * with no photo record, or a registry the page can't read.
  */
 export const CONFIRM_UNAVAILABLE = {
-    building: "Its new derivatives are still building. Confirm it once they're ready.",
-    failed: "Building the new version failed, so there's nothing ready to confirm. Choose Decide later to keep the current version.",
-    changed: 'The source changed again since this item opened, so a newer item reviews it.',
-    noRecord: "This photograph has no photo record in the draft yet, so there's no version for the new one to replace.",
-    unknown: "The identity registry can't be read, so the page can't tell whether the new version is ready.",
+    building: "Its new web copies are still being made. You can use it once they're ready.",
+    failed: "Making the new version's web copies failed, so there's nothing ready to use. Choose Decide later to keep the current version.",
+    changed: 'The file changed again since this item opened, so a newer item shows it.',
+    noRecord: "This photograph isn't in the draft yet, so there's no version for the new one to replace.",
+    unknown: "The watcher's records can't be read, so the page can't tell whether the new version is ready.",
 } as const;
 
 /** #118: the hint under a missing source's actions, while Decide later is offered. */
@@ -575,7 +575,7 @@ export const MISSING_HINT = {
     bindWaiting: 'Bind and Archive wait until the watcher applies the bind on its next pass. Decide later keeps it here meanwhile.',
     /** A reopened item whose archive the watcher hasn't applied yet. */
     archiveWaiting: "An archive waits for the watcher's next pass, which takes this photograph down, so Bind and Archive aren't offered. Decide later keeps it here meanwhile.",
-    back: 'Its source is back in the library, so the watcher closes this item on its next pass. Decide later keeps it here meanwhile.',
+    back: 'Its file is back in the library, so the watcher closes this item on its next pass. Decide later keeps it here meanwhile.',
 } as const;
 
 /** Decide later can't do anything for this draft, so the page shows it disabled with the hint as its reason. */
@@ -593,7 +593,7 @@ export function replacementHint(replacement: ReplacementDraft | null): string {
 }
 
 /** What Decide later answers when the draft moved after the confirm (the `refuses` plan): what changed, and what to do. */
-export const MOVED_ANSWER = "This photograph's draft moved to another version after the new one was confirmed, so Decide later can't tell which one to put back. Nothing was written. Set its version with photos edit, or dismiss this item.";
+export const MOVED_ANSWER = "This photograph's draft moved to another version after you chose the new one, so Decide later can't tell which one to put back. Nothing was saved. Set its version with photos edit, or dismiss this item.";
 
 /**
  * #14: whether the watcher checks in, from its heartbeat in the data root.
@@ -656,14 +656,14 @@ export type InboxView =
           missingSelection: string | null;
       };
 
-/** "N items require judgment" (or "N of M items", once other items are listed too, as in "5 of 25 items require judgment, 20 held"), then what's held, what waits, what's already placed, and what's no longer placed, counted as `curation list` counts them. */
+/** "N items need a decision" (or "N of M items", once other items are listed too, as in "5 of 25 items need a decision, 20 held"), then what's held, what waits, what's already placed, and what's no longer placed, counted as `curation list` counts them. */
 export function summaryText(view: { needsJudgment: number; held?: number; waiting: number; placed?: number; unplaced?: number; items?: readonly unknown[] }): string {
     // Once the list holds more than the items needing judgment (settled ones too), the summary names both counts.
     const n = view.needsJudgment;
     const total = view.items?.length ?? n;
-    const judgment = total === n ? `${n} ${n === 1 ? 'item requires' : 'items require'} judgment` : `${n} of ${total} ${total === 1 ? 'item requires' : n === 1 ? 'items requires' : 'items require'} judgment`;
+    const judgment = total === n ? `${n} ${n === 1 ? 'item needs' : 'items need'} a decision` : `${n} of ${total} ${total === 1 ? 'item needs' : n === 1 ? 'items needs' : 'items need'} a decision`;
     const rest = [
-        // #17: held items are left out of the judgment count, and said apart: "5 of 25 items require judgment, 20 held".
+        // #17: held items are left out of the judgment count, and said apart: "5 of 25 items need a decision, 20 held".
         ...((view.held ?? 0) > 0 ? [`${view.held} held`] : []),
         ...(view.waiting > 0 ? [`${view.waiting} waiting`] : []),
         ...((view.placed ?? 0) > 0 ? [`${view.placed} already placed`] : []),
@@ -862,12 +862,10 @@ export function seriesName(series: readonly SeriesOption[], seriesId: string): s
     return series.find((option) => option.id === seriesId)?.label ?? seriesId;
 }
 
-const NO_RULES = 'No series rule is set up (curation/rules.json), so nothing is suggested.';
-
-/** A suggestion the rules file couldn't make (none, or not valid), which is a fact about the setup and not a suggestion. */
+/** A suggestion the rules file couldn't make, which is a fact about the setup and not a suggestion: what to say of it, and nothing where no rules are set up. */
 function rulesProblem(suggested: InboxSuggestion | null): string | null {
     if (suggested === null || suggested.value !== null) return null;
-    if (suggested.producedBy === 'rules@none') return NO_RULES;
+    if (suggested.producedBy === 'rules@none') return '';
     if (suggested.producedBy === 'rules@invalid') return suggested.evidence[0] ?? 'curation/rules.json is not valid, so no series is suggested.';
     return null;
 }
@@ -894,7 +892,7 @@ export function seriesCaption(
     const withRules = (lead: string) => (rules ? `${lead} ${rules}` : lead);
     switch (start.from) {
         case 'suggestion':
-            return problem ?? `Suggested ${named(suggested?.value ?? null)}, ${suggested?.confidence} confidence, by ${suggested?.producedBy}.`;
+            return problem ?? `Suggested ${named(suggested?.value ?? null)}, ${suggested?.confidence} confidence.`;
         case 'edit':
             return withRules(start.series ? `Starts on your saved choice, ${labelOf(start.series)}.` : 'Starts unassigned, as you saved it.');
         case 'placed':
@@ -910,9 +908,9 @@ export function seriesCaption(
 export function descriptionHint(detail: Pick<InboxDetail, 'edits' | 'placed'>): string {
     const fromEdit = detail.edits?.description !== undefined;
     const saved = defaultDescription(detail);
-    if (saved?.kind === 'described') return fromEdit ? 'Your saved description. Clear it to withdraw it.' : 'The description it was approved with, stored as reviewed. Clear it to withdraw it.';
+    if (saved?.kind === 'described') return fromEdit ? 'Your saved description. Clear it to withdraw it.' : 'The description it was approved with. Clear it to withdraw it.';
     if (saved?.kind === 'decorative') return fromEdit ? 'Saved as decorative. Uncheck Decorative to withdraw it.' : 'Marked decorative when it was approved. Uncheck Decorative to withdraw it.';
-    return 'Nothing is suggested. What you type here is stored as reviewed, and publishing waits until the photograph has a description or is marked decorative.';
+    return 'Publishing waits until the photograph has a description or is marked decorative.';
 }
 
 type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'restoreWaiting' | 'replacement' | 'resolvedBy' | 'sourcePath'>>;
@@ -957,20 +955,20 @@ function joined(names: string[]): string {
 export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => string): string {
     if (item.restoreWaiting) return restoreAnswer(item.restoreWaiting.name);
     if (item.group === 'unplaced' && item.unplacedSeries) {
-        return `It was approved into ${labelOf(item.unplacedSeries)}, but nothing holds its photo now, so it sits in the draft unassigned. Nothing publishes.`;
+        return `It was approved into ${labelOf(item.unplacedSeries)}, but no series holds it now, so it sits in the draft unassigned. Nothing is published.`;
     }
     if (item.status === 'approved' && item.type === 'replacement') {
         // A confirm writes the draft only. Which version the draft and the live revision use is the item's own fact, not the photo ID's.
         const replacement = item.replacement ?? null;
-        if (replacement?.draft === 'new') return replacement.live ? 'The draft uses the new version, and so does the live revision.' : 'The draft uses the new version. Visitors keep the current one until you publish.';
-        if (replacement) return 'Confirmed earlier, but the draft uses another version of this photograph now. Nothing publishes until you publish.';
-        return 'The new version was confirmed into the draft. Nothing publishes until you publish.';
+        if (replacement?.draft === 'new') return replacement.live ? 'The draft uses the new version, and so does the live site.' : 'The draft uses the new version. Visitors keep the current one until you publish.';
+        if (replacement) return 'You chose the new version earlier, but the draft uses another one now. Nothing is published until you publish.';
+        return 'You put the new version in the draft. Nothing is published until you publish.';
     }
     if (item.type === 'missing' && item.status === 'approved') {
         // #17's archive: out of every series in the draft, and off the site once a publish leaves it out. A rollback, or
         // photos sequence insert, can put it back in a draft series. A publish then refuses any change (`<id> is
         // archived`), and with none, finds the draft already active, so nothing publishes either way.
-        if (item.references === null) return "Archived. Can't tell what shows it now: a revision or working-layer file can't be read.";
+        if (item.references === null) return "Archived. Can't tell what shows it now: a file that says so can't be read.";
         const live = item.references.some((ref) => ref.kind === 'revision');
         const listed = item.references.filter((ref) => ref.kind === 'series').map((ref) => labelOf(ref.id));
         if (listed.length > 0) {
@@ -985,7 +983,7 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
         const held = item.placed?.seriesIds ?? [];
         if (live) {
             const draft = item.placed === null ? '' : held.length > 0 ? `, and in ${joined(held.map(labelOf))} in the draft` : ', and unassigned in the draft';
-            return `Live in the active revision${draft}. Draft changes publish only when you publish.`;
+            return `Live on the site${draft}. Draft changes publish only when you publish.`;
         }
         if (item.placed === null) return 'Approved into the draft. Nothing publishes until you publish.';
         return held.length > 0 ? `In the draft, in ${joined(held.map(labelOf))}. Nothing publishes until you publish.` : 'In the draft, unassigned. Nothing publishes until you publish.';
@@ -996,12 +994,12 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
     // the blocked hint sends the owner here to keep it. Saying only that nothing changed would leave out the next publish.
     if (item.status === 'dismissed' && item.type === 'replacement' && item.replacement?.draft === 'new') {
         return item.replacement.live
-            ? 'Dismissed, so it needs no judgment. The draft keeps the new version, and so does the live revision.'
-            : 'Dismissed, so it needs no judgment. The draft keeps the new version, and the next publish uses it. Nothing is published until you publish.';
+            ? 'Dismissed, so it needs no decision. The draft keeps the new version, and so does the live site.'
+            : 'Dismissed, so it needs no decision. The draft keeps the new version, and the next publish uses it. Nothing is published until you publish.';
     }
-    if (item.status === 'dismissed') return 'Dismissed, so it needs no judgment. Nothing a visitor sees changed.';
+    if (item.status === 'dismissed') return 'Dismissed, so it needs no decision. Nothing a visitor sees changed.';
     if (item.status === 'resolved') return resolvedResponse(item.resolvedBy ?? null, item.type, item.sourcePath ?? null);
-    if (item.type === 'missing' && unseenByVisitors(item.references)) return "Its file is gone from the library. Visitors don't see this photograph.";
+    if (item.type === 'missing' && unseenByVisitors(item.references)) return "Its file is missing from the library. Visitors don't see this photograph.";
     return SYSTEM_RESPONSE[item.type];
 }
 
@@ -1015,7 +1013,7 @@ export function failureNotice(
     detail: Pick<InboxDetail, 'type' | 'failure' | 'failureCode' | 'status' | 'can' | 'sourcePath'> & Partial<Pick<InboxDetail, 'group' | 'retryWaiting'>>,
 ): { reason: string; next: string | null } | null {
     if (detail.type !== 'processing-failure') return null;
-    // A settled item, dismissed or closed by the watcher (#17), has nothing to warn about: System response says what
+    // A settled item, dismissed or closed by the watcher (#17), has nothing to warn about: What happened says what
     // settled it, and Source facts keeps the reason.
     if (detail.group === 'settled') return null;
     // A format it doesn't read is named by the file's own extension, which says more to the owner than "not a format".
@@ -1039,7 +1037,7 @@ export function failureNotice(
                 reason,
                 // Two ways out, never both: Retry reads this revision again, and a good copy is a new revision the watcher picks up by itself.
                 next: detail.can.retry
-                    ? `If the file opens, choose Retry processing. If it doesn't, put a good copy in its place in the library, which the watcher picks up as a new revision, then dismiss this one with a reason.${keep}`
+                    ? `If the file opens, choose Retry processing. If it doesn't, put a good copy in its place in the library, which the watcher picks up as a new version, then dismiss this one with a reason.${keep}`
                     : `Check that the file opens, and put a good copy in its place in the library, or dismiss this one with a reason.${keep}`,
             };
         default:
@@ -1084,12 +1082,12 @@ export function whoText(by: string | null): string {
 
 /** What holds a photograph, by title: the live revision apart from the working layer's series, and a draft series marked as one. */
 export function referencedByText(references: readonly HolderRef[] | null, series: readonly SeriesOption[]): string {
-    if (references === null) return "Can't tell: a revision or working-layer file can't be read.";
+    if (references === null) return "Can't tell: a file that says so can't be read.";
     if (references.length === 0) return 'Nothing';
     const revision = references.find((ref) => ref.kind === 'revision');
     const names = references.filter((ref) => ref.kind === 'series').map((ref) => `${seriesName(series, ref.id)}${visibilityNote(series.find((option) => option.id === ref.id))}`);
     // The revision's ID is Active revision's, the row below, so it isn't repeated here.
-    const live = revision ? 'The live revision' : null;
+    const live = revision ? 'The live site' : null;
     if (names.length === 0) return live as string;
     return live ? `${live}; series ${joined(names)}` : `Series ${joined(names)}, not published`;
 }
@@ -1105,7 +1103,7 @@ export function nowInText(references: readonly HolderRef[] | null, series: reado
 
 /** A replacement's series, by title and position, as the mockup words it ("At the Waterline, position 05"). */
 export function seriesMembershipText(photoId: string | null, references: readonly HolderRef[] | null, series: readonly SeriesOption[]): string {
-    if (references === null) return "Can't tell: a revision or working-layer file can't be read.";
+    if (references === null) return "Can't tell: a file that says so can't be read.";
     const rows = references
         .filter((ref) => ref.kind === 'series')
         .map((ref) => {

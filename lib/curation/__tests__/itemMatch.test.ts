@@ -107,7 +107,7 @@ describe('an ambiguous match, answered in the browser (m-257)', () => {
         const { match } = await w.detail();
         expect(match!.candidates.map((one) => one.unavailable)).toEqual(["That photograph is archived, so this file can't be given to it.", "That photograph's own file is still in the library, so this file can't be it."]);
         for (const [index, id] of [w.x, w.y].entries()) {
-            expect(await w.send(id)).toMatchObject({ status: 'refused', message: `${match!.candidates[index].unavailable} Nothing was written.` });
+            expect(await w.send(id)).toMatchObject({ status: 'refused', message: `${match!.candidates[index].unavailable} Nothing was saved.` });
         }
         expect(w.pending()).toEqual([]);
     });
