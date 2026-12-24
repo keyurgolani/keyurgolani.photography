@@ -34,6 +34,20 @@ export function onWaitingPages(listener: () => void): () => void {
     return () => listeners.delete(listener);
 }
 
+/** The page a visitor looking closely at this one isn't to be taken to yet, and what lets it go on. */
+let held: { pathname: string; over: Promise<void> } | null = null;
+
+/** Holds a page that lost its connection back once that returns, until the answer is called. One that never lost it just comes. */
+export function holdPage(href: string): () => void {
+    let release = () => {};
+    const mine = { pathname: new URL(href, window.location.href).pathname, over: new Promise<void>((resolve) => (release = resolve)) };
+    held = mine;
+    return () => {
+        if (held === mine) held = null;
+        release();
+    };
+}
+
 /** The visitor went somewhere else meanwhile, so what still waits is no longer what they're waiting for. */
 export function forgetWaitingPages(): void {
     asked += 1;
@@ -48,6 +62,7 @@ async function connection(pathname: string): Promise<boolean> {
     await new Promise((resolve) => window.addEventListener('online', resolve, { once: true }));
     const at = waiting.indexOf(pathname);
     setWaiting(waiting.filter((_, index) => index !== at));
+    if (held?.pathname === pathname) await held.over;
     return true;
 }
 

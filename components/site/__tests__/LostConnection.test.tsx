@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react';
 import * as nextHeaders from 'next/dist/client/components/app-router-headers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LostConnection, { WAITING_TEXT } from '../LostConnection';
+import { holdPage } from '../pageRequests';
 
 // A page's request that fails with the connection gone waits for it instead of reaching Next, which would load the
 // address in full and leave the visitor on the browser's error page.
@@ -82,6 +83,25 @@ describe('LostConnection', () => {
     await go(true);
     await advance(0);
     expect(failed).toHaveBeenCalledOnce();
+  });
+
+  it('holds a page that waited until it is let go, and no other', async () => {
+    render(<LostConnection />);
+    const release = holdPage('/work/harbor/photo/ph_2');
+    await go(false);
+    network.mockImplementation(gone);
+    const [mine, other] = [vi.fn(), vi.fn()];
+    void window.fetch('/work/harbor/photo/ph_2?_rsc=1', page).then(mine);
+    void window.fetch('/about', page).then(other);
+    await advance(300);
+    network.mockImplementation(async () => new Response('page'));
+    await go(true);
+    await advance(20_000);
+    expect(other).toHaveBeenCalledOnce();
+    expect(mine).not.toHaveBeenCalled();
+    release();
+    await advance(0);
+    expect(mine).toHaveBeenCalledOnce();
   });
 
   it('never fails one the visitor has turned away from', async () => {
