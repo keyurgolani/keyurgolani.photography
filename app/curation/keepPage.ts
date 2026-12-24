@@ -18,6 +18,9 @@ export const PRESS_LOST_EVENT = 'curation-press-lost';
 
 const say = (lost: Lost | null) => window.dispatchEvent(new CustomEvent(PRESS_LOST_EVENT, { detail: lost }));
 
+/** Whether the session is live now, by the Inbox's own check, which reads and never renews it. */
+export const isSignedIn = async () => (await fetchInboxSummary(null, null)).kind === 'summary';
+
 async function reasonFor(error: unknown): Promise<Lost> {
     if (unstable_isUnrecognizedActionError(error)) return 'updated';
     // The proxy's own refusal, whose words Next passes on: the press got no further, so nothing was saved.

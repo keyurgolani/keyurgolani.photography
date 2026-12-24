@@ -8,6 +8,8 @@ import { SIGNED_OUT_ANSWER } from '@/lib/curation/auth/answers';
 
 /** jsdom has no popovers: it never shows one, so its role counts as hidden here. */
 const SHOWN = { hidden: true };
+/** What the summary route answers a signed-in page. */
+const SUMMARY = { state: 'ready', readAt: '2026-12-23T10:00:00.000Z', cursor: 0, arrived: null, needsJudgment: 0, waiting: 0, placed: 0, unplaced: 0, total: 0, unreadable: 0, watcher: { state: 'running' }, item: null };
 const refused = async () => {
     throw new Error('An unexpected response was received from the server.');
 };
@@ -49,6 +51,29 @@ describe('a press that got no answer', () => {
         expect(screen.getByRole('alert', SHOWN)).toHaveTextContent("You're signed out, and what you pressed may have been saved before that.");
         expect(screen.getByRole('alert', SHOWN)).not.toHaveTextContent("wasn't saved");
         expect(screen.getByRole('link', { name: /^Sign in/, ...SHOWN })).toHaveAttribute('href', '/curation/login');
+    });
+
+    it('says so once you have signed in again in another tab, and not before', async () => {
+        let status = 401;
+        vi.stubGlobal('fetch', vi.fn(async () => (status === 200 ? new Response(JSON.stringify(SUMMARY)) : new Response('Unauthorized', { status }))));
+        render(<PressLost />);
+        await press(async () => {
+            throw new Error(SIGNED_OUT_ANSWER);
+        });
+        const back = () => act(async () => void window.dispatchEvent(new Event('focus')));
+        await back();
+        expect(screen.getByRole('alert', SHOWN)).toHaveTextContent("You're signed out");
+        status = 200;
+        await back();
+        expect(screen.getByRole('alert', SHOWN)).toHaveTextContent("You're signed in again. This page is as you left it. Press the button again.");
+        expect(screen.queryByRole('link', SHOWN)).toBeNull();
+        // Out again later: the next lost press says that, not this.
+        status = 401;
+        await press(refused);
+        expect(screen.getByRole('alert', SHOWN)).toHaveTextContent("You're signed out, and what you pressed may have been saved");
+        status = 200;
+        await back();
+        expect(screen.getByRole('alert', SHOWN)).toHaveTextContent('if your press was saved, the answer will say so');
     });
 
     it('offers Refresh when the curator was updated since the page opened', async () => {
