@@ -215,6 +215,11 @@ describe('the filters, paging and age labels', () => {
         expect(screen.getByRole('link', { name: /The photo library/ })).toBeInTheDocument();
         expect(screen.getByRole('heading', { level: 2, name: 'The photo library' })).toBeInTheDocument();
         expect(screen.getByText('The library root is missing')).toBeInTheDocument();
+        // It's no file and no photograph, so it has no picture's place, no file's rows and no word on what visitors see.
+        expect(screen.queryByText(/nothing was made from this file/)).toBeNull();
+        for (const row of ['Source file', 'Photo ID', 'Derivatives', 'Referenced by']) expect(screen.queryByText(row)).toBeNull();
+        expect(screen.queryByText('Draft only')).toBeNull();
+        expect(within(screen.getByRole('region', { name: 'Item details' })).getAllByText('Library unavailable')[0]).toHaveAttribute('data-tone', 'alert');
     });
 });
 

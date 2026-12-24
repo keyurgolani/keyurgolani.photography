@@ -496,6 +496,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The library's item, whose badge has no photograph to sit on. */
+.fieldsHeader .badge + h2 {
+  margin-top: 0.5rem;
+}
+
 .identityLine {
   margin: 0.25rem 0 0;
   color: var(--gah-ink-soft);
@@ -1168,6 +1173,11 @@ main.state {
     grid-template-rows: auto minmax(0, 1fr);
   }
 
+  /* The library's own item has no photograph. `:not()` outranks the tablet's rows below. */
+  .detail:not(:has(> .photo)) {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 46rem);
+  }
+
   /* The photograph's column is the panels' height and never scrolls, so the frame fills it instead of sticking in it. */
   .photo {
     min-height: 0;
@@ -1420,6 +1430,10 @@ main.state {
     display: grid;
     grid-template-columns: minmax(0, 45%) minmax(0, 1fr);
     grid-template-rows: auto auto 1fr;
+  }
+
+  .detail:not(:has(> .photo)) {
+    grid-template-columns: auto minmax(0, 1fr);
   }
 
   .watcherPointer,

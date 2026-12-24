@@ -60,19 +60,25 @@ function Facts({ rows }: { rows: FactRow[] }) {
  * failure's reason is in the strip at the top of the item.
  */
 function SourceFacts({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
+    // The library itself is no file and no photograph, so it has none of theirs.
+    const library = detail.type === 'library-unavailable';
     const rows: FactRow[] = [
-        { label: 'Source file', value: detail.sourcePath },
-        // Each ID in full, once, as one run of text.
-        { label: 'Photo ID', value: detail.photoId ?? 'No photo ID', mono: detail.photoId !== null },
-        { label: 'Asset revision', value: detail.assetRevision ?? 'None', mono: detail.assetRevision !== null },
-        ...(detail.fromPath ? [{ label: 'Moved from', value: detail.fromPath }] : []),
-        { label: 'Identity status', value: detail.identity },
-        { label: 'Derivatives', value: detail.derivatives },
+        ...(library
+            ? []
+            : [
+                  { label: 'Source file', value: detail.sourcePath },
+                  // Each ID in full, once, as one run of text.
+                  { label: 'Photo ID', value: detail.photoId ?? 'No photo ID', mono: detail.photoId !== null },
+                  { label: 'Asset revision', value: detail.assetRevision ?? 'None', mono: detail.assetRevision !== null },
+                  ...(detail.fromPath ? [{ label: 'Moved from', value: detail.fromPath }] : []),
+                  { label: 'Identity status', value: detail.identity },
+                  { label: 'Derivatives', value: detail.derivatives },
+              ]),
         ...detail.facts,
         // A processing failure's reason is in the strip at the top while it's open, and here once it's settled.
         ...(detail.failure && failureNotice(detail) === null ? [{ label: 'Failure', value: detail.failure }] : []),
         ...(detail.candidates.length > 0 ? [{ label: 'Candidates', value: detail.candidates.join(', ') }] : []),
-        { label: 'Referenced by', value: referencedByText(detail.references, view.series) },
+        ...(library ? [] : [{ label: 'Referenced by', value: referencedByText(detail.references, view.series) }]),
         { label: 'Active revision', value: view.activeRevisionId ?? 'None yet', mono: view.activeRevisionId !== null },
         {
             label: 'Observed',
@@ -209,6 +215,8 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
         );
     }
     const labelOf = (seriesId: string) => seriesName(view.series, seriesId);
+    // No photograph to show, so its item is the form alone.
+    const library = detail.type === 'library-unavailable';
     const file = { ...fileParts(detail.sourcePath), name: itemName(detail) };
     const status = statusLabel(detail);
     const failure = failureNotice(detail);
@@ -227,27 +235,30 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
             <WatcherPointer watcher={view.watcher} />
             {/* What the last approval or Decide later did, above the photograph and the form, when it opened this item. */}
             <ArrivalStrip key={detail.id} itemId={detail.id} />
-            <div className={styles.photo}>
-                {/* Sticky on a wide screen, so the photograph stays in view while the curator describes it. */}
-                <div className={styles.photoFrame}>
-                    <EventBadge type={detail.type} settled={detail.group === 'settled'} />
-                    {detail.previewUrl ? (
-                        // A private, uncached preview of one derivative, so next/image's optimizer and its cache stay out of it.
-                        <img src={detail.previewUrl} alt={`Candidate photograph ${file.name}`} width={800} decoding="async" />
-                    ) : (
-                        <p className={styles.noPreview}>{detail.match ? 'No preview: the watcher makes one once it knows whose file this is.' : detail.photoId === null ? 'No photograph: nothing was made from this file.' : 'No preview yet: no derivative set is ready.'}</p>
-                    )}
+            {library ? null : (
+                <div className={styles.photo}>
+                    {/* Sticky on a wide screen, so the photograph stays in view while the curator describes it. */}
+                    <div className={styles.photoFrame}>
+                        <EventBadge type={detail.type} settled={detail.group === 'settled'} />
+                        {detail.previewUrl ? (
+                            // A private, uncached preview of one derivative, so next/image's optimizer and its cache stay out of it.
+                            <img src={detail.previewUrl} alt={`Candidate photograph ${file.name}`} width={800} decoding="async" />
+                        ) : (
+                            <p className={styles.noPreview}>{detail.match ? 'No preview: the watcher makes one once it knows whose file this is.' : detail.photoId === null ? 'No photograph: nothing was made from this file.' : 'No preview yet: no derivative set is ready.'}</p>
+                        )}
+                    </div>
                 </div>
-            </div>
+            )}
             {/* On a wide screen this scrolls on its own beside the photograph (#145), so it's a named region a keyboard can reach. */}
             <div className={styles.fields} id="item-details" role="region" aria-label="Item details" tabIndex={0}>
                 <header className={styles.fieldsHeader}>
                     <div>
+                        {library ? <EventBadge type={detail.type} settled={detail.group === 'settled'} /> : null}
                         {/* tabIndex -1: LandOnItem focuses it when a row or the next item opens, and it stays out of the tab order. */}
                         <h2 id="item-heading" tabIndex={-1}>
                             {file.name}
                         </h2>
-                        <p className={styles.identityLine}>{detail.type === 'library-unavailable' ? 'The whole library, as the watcher reads it' : identityLine(detail.sourcePath, detail.capturedDate)}</p>
+                        <p className={styles.identityLine}>{library ? 'The whole library, as the watcher reads it' : identityLine(detail.sourcePath, detail.capturedDate)}</p>
                     </div>
                     {status.text === null ? null : (
                         <span className={styles.status} data-tone={status.tone ?? undefined}>
