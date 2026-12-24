@@ -647,7 +647,9 @@ export type FormStartSource = 'edit' | 'placed' | 'approved' | 'suggestion' | 'n
  * still one of `seriesIds`. That's the series "No longer placed" says to
  * approve it into. The form sends the series it shows, so the approval goes
  * there only if the curator leaves it chosen; the CLI's bare approve still
- * leaves it unassigned, and says to pass --series.
+ * leaves it unassigned, and says to pass --series. A photograph a series holds
+ * already starts on it even before an approval is on record, while the CLI's
+ * bare first approve still takes the suggestion.
  */
 export function formStart(
     detail: Parameters<typeof defaultSeries>[0] & Pick<InboxDetail, 'lastApprovedSeries'>,
@@ -655,7 +657,8 @@ export function formStart(
 ): { series: string | null | undefined; from: FormStartSource } {
     if (detail.edits?.seriesId !== undefined) return { series: detail.edits.seriesId, from: 'edit' };
     const approvedBefore = detail.decisions?.some((decision) => decision.action === 'approve') ?? false;
-    if (approvedBefore && detail.placed) {
+    // A series can hold it with no approval on record, as when the last write of one failed: it starts there too.
+    if (detail.placed && (approvedBefore || detail.placed.seriesIds.length > 0)) {
         const now = detail.placed.seriesIds[0] ?? null;
         const last = detail.lastApprovedSeries;
         if (now === null && last !== null && seriesIds.includes(last)) return { series: last, from: 'approved' };

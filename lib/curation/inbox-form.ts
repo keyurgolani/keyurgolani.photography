@@ -4,7 +4,7 @@ import { isLibraryPath, PHOTO_ID_RE } from '../identity/ids';
 import { readRegistry } from '../identity/registry';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
 import { approveEvent, dismissEvent, editEvent, reopenEvent, retryEvent, type ActionInput, type ActionOutcome, type Choices } from './actions';
-import { pendingArchiveOf } from './binds';
+import { pendingArchiveOf, pendingBindOf, pendingMergeOf } from './binds';
 import { printable, scrub } from './commands';
 import { EVENT_ID_RE, type CurationEvent, type CuratorDescription } from './events';
 import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DONE_ANSWER, MOVED_ANSWER, fileParts, parsePlacementValue, RELEASED_ANSWER, restoreAnswer, type InboxActionKind, type InboxActionState } from './inbox-view';
@@ -357,6 +357,7 @@ async function namedNotes(root: string, notes: readonly string[]): Promise<strin
 const NAMED_REFUSAL: [RegExp, (names: string) => string][] = [
     [/ can't leave (ser_\S+): .*\(chapter-would-be-empty\)/, (name) => `This photograph is the only one in a chapter of ${name}, so it can't move out yet. On the Series screen, put another photograph in that chapter or remove the chapter, then approve this again. Nothing was written.`],
     [/ is already in the published series (ser_.+?)\. A photograph belongs/, (names) => `This photograph is already in ${names}, and a photograph belongs to one published series. Take it out of ${names} on the Series screen first. Nothing was written.`],
+    [/ is already in (ser_\S+(?: and ser_\S+)*), and an approval doesn't/, (names) => `This photograph is already in ${names}, and approving doesn't take it out. Choose ${names.includes(' and ') ? 'one of them' : names} to approve it, or another series to move it. Nothing was written.`],
 ];
 
 async function namedRefusal(root: string, message: string): Promise<string | null> {
@@ -408,6 +409,51 @@ function partialArchive(before: ArchiveFootprint | null, after: ArchiveFootprint
     return null;
 }
 
+/** What an approval has put in the draft so far: the photo record's version, and the series that list the photograph. */
+async function approvalFootprint(root: string, photoId: string) {
+    const { series } = await readAuthoredSeries(root);
+    return { record: (await readAuthoredRecord(root, 'photo', photoId))?.version ?? 0, series: series.filter((entry) => entry.photoIds.includes(photoId)) };
+}
+
+/**
+ * For an action whose last write is the item's own: a look at what's written now, and what to say if the action then
+ * stops after some of it landed. The answer is null when nothing did, or it can't be told, so the plain one stands.
+ */
+async function watchPartial(kind: InboxActionKind, root: string, eventId: string, form: FormData): Promise<() => Promise<string | null>> {
+    const quiet = async () => null;
+    if (kind === 'archive') {
+        const before = await archiveFootprint(root, eventId);
+        return async () => partialArchive(before, await archiveFootprint(root, eventId));
+    }
+    if (kind !== 'approve' && kind !== 'bind' && kind !== 'restore') return quiet;
+    try {
+        const photoId = (await readEvent(root, eventId))?.photoId ?? null;
+        if (photoId === null) return quiet;
+        if (kind === 'approve') {
+            const before = await approvalFootprint(root, photoId);
+            return async () => {
+                const after = await approvalFootprint(root, photoId).catch(() => null);
+                if (after === null) return null;
+                const again = 'but the item still waits. Press Approve into draft again to finish it.';
+                const joined = after.series.find((entry) => !before.series.some((had) => had.id === entry.id));
+                const old = after.series.find((entry) => entry.id === form.get('moveFrom') && entry.id !== form.get('series'));
+                const name = (entry: { title: string }) => entry.title.trim() || 'that series';
+                if (joined) return `The approval stopped part way: this photograph is in ${name(joined)} now${old ? ` and still in ${name(old)}` : ''}, ${again}`;
+                if (after.series.length < before.series.length) return `The approval stopped part way: this photograph has moved in the draft, ${again}`;
+                return after.record === before.record ? null : `The approval stopped part way: its details are saved in the draft, ${again}`;
+            };
+        }
+        const pending = async () => ((await (kind === 'bind' ? pendingBindOf(root, photoId) : pendingMergeOf(root, photoId)))?.decisionId ?? null);
+        const before = await pending();
+        return async () => {
+            if (before !== null || (await pending().catch(() => null)) === null) return null;
+            return `The ${kind} is recorded, and waiting for the watcher, but the item couldn't be updated to say so. There's nothing to press again: refresh after the watcher runs.`;
+        };
+    } catch {
+        return quiet;
+    }
+}
+
 /** #118: a bind's answer, by the path the event recorded and whether the file holds the photograph's own bytes. */
 function bindDone(event: CurationEvent, notes: readonly string[]): string {
     const bound = event.decisions.at(-1);
@@ -453,9 +499,8 @@ export async function runInboxAction(
         throw error;
     }
     let outcome: ActionOutcome;
-    // #118: what an archive has written before it runs, so a failure part way never answers that nothing was.
-    const footprint = kind === 'archive' ? await archiveFootprint(input.root, input.eventId) : null;
-    const partWritten = async () => (kind === 'archive' ? partialArchive(footprint, await archiveFootprint(input.root, input.eventId)) : null);
+    // #118: what an action has written before it runs, so a failure part way never answers that nothing was.
+    const partWritten = await watchPartial(kind, input.root, input.eventId, form);
     try {
         switch (kind) {
             case 'approve':
@@ -520,11 +565,11 @@ export async function runInboxAction(
     }
     // Refreshing doesn't change what the draft holds, so this refusal names what changed and what to do, with no refresh to offer.
     if (kind === 'defer' && outcome.code === 'stale' && MOVED_REFUSAL.test(outcome.message)) return answer('refused', input.eventId, MOVED_ANSWER);
-    // #118: an archive that stopped after a series or its decision landed wrote something, so none of the "nothing was
+    // #118: an action that stopped after a series, a record or its decision landed wrote something, so none of the "nothing was
     // written" answers fits, whatever the writer or the event's write said.
-    const partial = kind === 'archive' ? await partWritten() : null;
+    const partial = await partWritten();
     if (partial !== null) {
-        console.warn(`[curation] The inbox archive on ${input.eventId} stopped part way: ${scrub(outcome.message, [dataRootStatus().root, configuredLibraryRoot()])}`);
+        console.warn(`[curation] The inbox ${kind} on ${input.eventId} stopped part way: ${scrub(outcome.message, [dataRootStatus().root, configuredLibraryRoot()])}`);
         return answer('failed', input.eventId, partial);
     }
     // A set still building is the item waiting, not the data root failing.
