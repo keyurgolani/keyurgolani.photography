@@ -332,6 +332,17 @@ test('the fifth width goes to Home and the photograph page on a large screen, an
     for (const phone of [WIDTHS[390], SIDEWAYS]) for (const path of ['/', photograph]) expect(await rungs(phone, path), `${path} at ${phone.viewport.width}`).toBeLessThanOrEqual(1920);
 });
 
+test("a photograph's file says its size, so a browser can tell how much is left", async ({ request }) => {
+    const html = await (await request.get(`${origin()}/work`)).text();
+    const file = /\/media\/[^" ,]+\.avif/.exec(html)![0];
+    // Next drops a handler's own Content-Length (lib/http/contentLength.ts).
+    for (const answer of [await request.get(`${origin()}${file}`), await request.head(`${origin()}${file}`)]) {
+        const headers = answer.headers();
+        expect(Number(headers['content-length'])).toBe((await (await request.get(`${origin()}${file}`)).body()).length);
+        expect([headers['transfer-encoding'], headers['x-body-bytes']]).toEqual([undefined, undefined]);
+    }
+});
+
 test('Work: the first two covers load at once, only the first at high priority, the rest lazily (#3)', async ({ browser }) => {
     const { page } = await open(browser, 1280, '/work', TARGETS.work);
     try {

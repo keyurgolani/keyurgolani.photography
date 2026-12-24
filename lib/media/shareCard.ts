@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import { sizeHeaders } from '../http/contentLength';
 import { SHARE_SIZE, type ShareFrame } from './shareFrame';
 
 /** The site's dark ground, the share card's too. */
@@ -46,7 +47,7 @@ export async function shareResponse(request: Request, { key, source, frame, cach
     if (request.headers.get('if-none-match')?.split(',').some((tag) => tag.trim().replace(/^W\//, '') === etag)) return new Response(null, { status: 304, headers });
     try {
         const data = await shareCard(key, source, frame);
-        return new Response(data as Uint8Array<ArrayBuffer>, { status: 200, headers: { ...headers, 'Content-Type': 'image/jpeg', 'Content-Length': String(data.length) } });
+        return new Response(data as Uint8Array<ArrayBuffer>, { status: 200, headers: { ...headers, 'Content-Type': 'image/jpeg', ...sizeHeaders(data.length) } });
     } catch (error) {
         console.warn(`[media] Could not draw the share picture ${key}: ${(error as Error).message}`);
         return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });

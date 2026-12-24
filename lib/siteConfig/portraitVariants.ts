@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import { sizeHeaders } from '../http/contentLength';
 import { LQIP_RE } from '../catalog/schema';
 import { encodeLqip, encodeVariant, lqipDataUri, variantWidthFor } from '../identity/profile';
 import { VARIANT_FILE_RE, VARIANT_FORMATS, VARIANT_PIXELS, VARIANT_WIDTHS, type VariantFormat, type VariantWidth } from '../identity/variants';
@@ -302,6 +303,6 @@ export function createPortraitHandler({ logger = console, cacheControl = IMMUTAB
         if (ifNoneMatch !== null && ifNoneMatch.split(',').some((tag) => tag.trim() === '*' || tag.trim().replace(/^W\//, '') === etag)) {
             return new Response(null, { status: 304, headers });
         }
-        return new Response(data as Uint8Array<ArrayBuffer>, { status: 200, headers: { ...headers, 'Content-Type': `image/${format}`, 'Content-Length': String(data.length) } });
+        return new Response(data as Uint8Array<ArrayBuffer>, { status: 200, headers: { ...headers, 'Content-Type': `image/${format}`, ...sizeHeaders(data.length) } });
     };
 }
