@@ -574,6 +574,10 @@ function Row({ row, facts, ctx }: { row: LedgerRow; facts: DisplayFacts; ctx: Fi
                     <Ways ways={row.ways} />
                     {row.usePublished ? <UsePublishedAction row={row} fix={row.usePublished} ctx={ctx} /> : null}
                 </div>
+            ) : row.ways && facts.showFixes && !row.blocks ? (
+                <div className={styles.rowFix}>
+                    <Ways ways={row.ways} />
+                </div>
             ) : null}
         </li>
     );
@@ -1119,10 +1123,10 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                     <h1>{facts.heading}</h1>
                     {facts.lead ? <p className={styles.lead}>{facts.lead}</p> : null}
                     {facts.keptBack?.map((series) => (
-                        <p key={series.href} className={styles.lead}>
+                        <p key={`${series.name} ${series.href}`} className={styles.lead}>
                             {keptBackLine(series)}{' '}
                             <a className={styles.inlineLink} href={series.href}>
-                                Change its visibility<span className={curator.visuallyHidden}>: {series.name}</span>
+                                {series.visibility === 'published' ? 'Put it on Work' : 'Change its visibility'}<span className={curator.visuallyHidden}>: {series.name}</span>
                             </a>
                         </p>
                     ))}

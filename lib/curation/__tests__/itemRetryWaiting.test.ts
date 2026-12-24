@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setDataDir } from '../../../test/helpers/tempDataRoot';
 import { loadInbox } from '../inbox';
 import { runInboxAction } from '../inbox-form';
+import { readRegistry, writeRegistry } from '../../identity/registry';
 import { failureNotice, type InboxView } from '../inbox-view';
 import { listEvents, readEvent } from '../repository';
 import { createCurationSink } from '../sink';
@@ -38,6 +39,11 @@ describe('a retry the watcher has not made yet (m-415)', () => {
         const [name] = fs.readdirSync(dir).filter((entry) => entry.endsWith('.json'));
         fs.mkdirSync(path.join(dir, 'applied'), { recursive: true });
         fs.renameSync(path.join(dir, name), path.join(dir, 'applied', name));
-        expect(await shown()).toMatchObject({ can: { retry: true }, retryWaiting: null });
+        expect(await shown()).toMatchObject({ can: { retry: true }, retryWaiting: null, retried: null });
+        // Said to have failed again only once the build it asked for has (gc-5).
+        const registry = await readRegistry(f.root);
+        Object.values(registry.photos[f.fresh[0]].revisions[fact.assetRevision!].profiles)[0].state = 'failed';
+        await writeRegistry(f.root, registry, registry.version);
+        expect(await shown()).toMatchObject({ can: { retry: true }, retried: waiting.retryWaiting });
     });
 });

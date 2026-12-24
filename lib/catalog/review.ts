@@ -344,6 +344,9 @@ export interface InboxItem {
     photoId: string | null;
     status: string;
     lastObservedAt: string;
+    /** An ambiguous item's file and the photographs it could be, for the Publish screen's words: staleness reads neither. */
+    sourcePath?: string;
+    candidates?: string[];
 }
 
 /** What review state needs beyond the working layer and the active revision. publish and validate read it with readReviewContext(). */

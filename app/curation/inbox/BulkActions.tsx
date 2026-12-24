@@ -36,6 +36,8 @@ const sendBulk = keepPage(bulkItems);
 /** Why an approval left a row alone: what's typed on it is in this tab only, which the server can't see. */
 const HELD_WORDS = "It has words you haven't saved. Open it first.";
 const BULK_HINT = 'Leave unassigned approves into the draft, with no series.';
+/** Its place while only files the watcher couldn't process are ticked. */
+const NONE_NEW = 'Only new photographs are approved, and none is ticked.';
 
 /**
  * #14 (A8): the list's bulk Decide later (the mockup's "Leave in draft"), Leave unassigned and Put in series, under
@@ -79,12 +81,13 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
     const formRef = useRef<HTMLFormElement>(null);
     const answerRef = useRef<HTMLDivElement>(null);
     // The rows' own boxes hold the ticks, so the bar counts them there: after every tick, and whenever the rows changed.
-    const [count, setCount] = useState({ ticked: 0, all: 0 });
+    const [count, setCount] = useState({ ticked: 0, fresh: 0, all: 0 });
     const lastTicked = useRef<HTMLInputElement | null>(null);
     const recount = useCallback(() => {
         const all = boxesOf(formRef.current);
-        const ticked = all.filter((box) => box.checked).length;
-        setCount((was) => (was.ticked === ticked && was.all === all.length ? was : { ticked, all: all.length }));
+        const ticked = all.filter((box) => box.checked);
+        const now = { ticked: ticked.length, fresh: ticked.filter((box) => box.dataset.approvable !== 'no').length, all: all.length };
+        setCount((was) => (was.ticked === now.ticked && was.fresh === now.fresh && was.all === now.all ? was : now));
     }, []);
     useEffect(recount, [recount, rows, state]);
     useEffect(() => {
@@ -97,6 +100,8 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
         return () => document.removeEventListener('change', heard);
     }, [recount]);
     const picked = count.ticked > 0;
+    /** Nothing ticked is a new photograph, which is all an approval takes (gc-10). */
+    const noneNew = picked && count.fresh === 0;
     useEffect(() => {
         // The bar comes up over the foot of the list, so a row ticked there scrolls clear of it.
         if (picked) lastTicked.current?.closest('li')?.scrollIntoView?.({ block: 'nearest' });
@@ -137,6 +142,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
         // Where Enter on a box would press the first button, the box stops it (PickBox). The form's data takes the
         // checked boxes the form owns by their `form` attribute, outside it in the rows.
         if (!(submitter instanceof HTMLButtonElement) || submitter.name !== 'intent' || !['defer', 'unassigned', 'series'].includes(submitter.value)) return;
+        if (noneNew && submitter.value !== 'defer') return;
         const form = new FormData(event.currentTarget);
         form.set(submitter.name, submitter.value);
         // An approval saves only what the server holds, so a row with words typed here and not saved isn't sent.
@@ -154,6 +160,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
         startTransition(() => dispatch(form));
     };
     const off = submitOff(pending);
+    const approveOff = submitOff(pending || noneNew);
     // A press that sent nothing has no answer from the server, and the one before it is about another press.
     const answered = state.status === 'idle' || state === ticked || !press.sent ? null : state;
     const held = pending ? [] : press.held.map((eventId) => ({ eventId, message: HELD_WORDS }));
@@ -192,18 +199,18 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
                     </button>
                 ) : null}
                 {canUnassign ? (
-                    <button type="submit" name="intent" value="unassigned" className={styles.button} aria-label="Leave unassigned: selected rows" aria-describedby="bulk-unassigned-hint" {...off}>
+                    <button type="submit" name="intent" value="unassigned" className={styles.button} aria-label="Leave unassigned: selected rows" aria-describedby="bulk-unassigned-hint" {...approveOff}>
                         Leave unassigned
                     </button>
                 ) : null}
                 {canUnassign && series.length > 0 ? (
-                    <button type="button" className={styles.button} aria-expanded={choosing} aria-controls="bulk-into" onClick={choose}>
+                    <button type="button" className={styles.button} aria-expanded={choosing && !noneNew} aria-controls="bulk-into" aria-describedby={noneNew ? 'bulk-unassigned-hint' : undefined} onClick={() => noneNew || choose()} {...submitOff(noneNew)}>
                         Put in series
                     </button>
                 ) : null}
             </div>
             {canUnassign && series.length > 0 ? (
-                <div className={styles.bulkInto} id="bulk-into" hidden={!choosing}>
+                <div className={styles.bulkInto} id="bulk-into" hidden={!choosing || noneNew}>
                     <label htmlFor="bulk-series">Series for the selected rows</label>
                     <select className={styles.control} id="bulk-series" name="series" value={into} onChange={(event) => setInto(event.target.value)} onKeyDown={keepEnterOffChoices}>
                         <option value="">Choose a series</option>
@@ -213,14 +220,14 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
                             </option>
                         ))}
                     </select>
-                    <button type="submit" name="intent" value="series" className={styles.button} aria-label="Approve selected into this series" {...off}>
+                    <button type="submit" name="intent" value="series" className={styles.button} aria-label="Approve selected into this series" {...approveOff}>
                         Approve
                     </button>
                 </div>
             ) : null}
             {canUnassign ? (
                 <p className={styles.hint} id="bulk-unassigned-hint">
-                    {BULK_HINT}
+                    {noneNew ? NONE_NEW : BULK_HINT}
                 </p>
             ) : null}
             {/* What went through, said once. A refusal of the whole selection is the summary's alone. */}
@@ -261,10 +268,10 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
  * otherwise send this form by its first button, Decide later on selected. The tab keeps its tick, so opening an item to
  * look at it and coming back leaves the selection as it was. Only the rows on the page are ever sent.
  */
-export function PickBox({ id, value }: { id: string; value: string }) {
+export function PickBox({ id, value, approvable = true }: { id: string; value: string; approvable?: boolean }) {
     const ref = useRef<HTMLInputElement>(null);
     useEffect(() => {
         if (ref.current && rememberedPicks().includes(value)) ref.current.checked = true;
     }, [value]);
-    return <input ref={ref} onChange={(event) => rememberPick(value, event.target.checked)} autoComplete="off" className={styles.pickBox} type="checkbox" name="items" form={BULK_FORM_ID} id={id} value={value} onKeyDown={keepEnterOffChoices} />;
+    return <input ref={ref} onChange={(event) => rememberPick(value, event.target.checked)} autoComplete="off" className={styles.pickBox} type="checkbox" name="items" data-approvable={approvable ? undefined : 'no'} form={BULK_FORM_ID} id={id} value={value} onKeyDown={keepEnterOffChoices} />;
 }

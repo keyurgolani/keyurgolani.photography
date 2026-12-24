@@ -303,6 +303,11 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                             <strong>{failure.reason}</strong>
                         </p>
                         {failure.next || retry ? <p>{failure.next ?? retry}</p> : null}
+                        {detail.retried ? (
+                            <p>
+                                You asked for another try on <LocalTime at={detail.retried} />: {detail.failureCode === 'undecodable' ? "it still can't be read" : 'it failed again'}.
+                            </p>
+                        ) : null}
                         {detail.newer?.itemId ? (
                             <a className={styles.linkButton} href={`/curation/inbox${inboxQueryString(listQuery, { item: detail.newer.itemId })}#item`}>
                                 Open the newer version

@@ -320,7 +320,10 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                             words.save({ id: photo.id, words: photo.words! }, typed);
                         }}
                         onClose={() => closeWords(photo.id)}
-                        onTyped={readUnsaved}
+                        onTyped={() => {
+                            readUnsaved();
+                            words.typed();
+                        }}
                     />
                 ) : null}
             </li>
@@ -411,7 +414,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                         <PhotoStrip photos={[...inSeries, ...elsewhere]} photoId={added} onChoose={setAdding} />
                         <p className={styles.hint} id="add-photo-hint">
                             Approved photographs this series doesn&apos;t hold. One in another series stays there too.
-                            {order.published ? ' A photograph belongs to one published series, so one another published series holds isn’t offered.' : ''}
+                            {order.published ? ' A photograph belongs to one published series, so one another published series holds isn’t offered.' : ' Only one published series can hold a photograph.'}
                         </p>
                         <label className={styles.label}>
                             Position

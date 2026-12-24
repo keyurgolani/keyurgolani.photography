@@ -42,7 +42,7 @@ export default function ArrivalStrip({ itemId }: { itemId: string }) {
 
 /**
  * The answer and the way back to the item it decided, in the done tone. The list's empty state shows the same. With
- * `next`, there's a photograph under it, whose form puts its "Put it in … too" beside the way back.
+ * `next`, there's a photograph under it, whose form puts its "Put this next one in … too" beside the way back.
  */
 export function ArrivalNote({ arrival, next = false }: { arrival: Arrival; next?: boolean }) {
     return (

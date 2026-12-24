@@ -10,6 +10,7 @@ import { mediaFilePath } from '@/lib/media/path';
 import { createTestCatalog } from '@/lib/catalog/testing';
 import { readActivePointer, readAuthoredRecord } from '@/lib/catalog/working-layer';
 import { writeAuthoredRecord } from '@/lib/catalog/working-layer-writer';
+import { dismissEvent } from '@/lib/curation/actions';
 import { readEvent } from '@/lib/curation/repository';
 import { displayFacts, IDLE_STATE, resultCopy, type Answer, type LedgerRow, type PublishState, type ScreenView } from '@/lib/curation/publish-facts';
 import { setDataDir } from '@/test/helpers/tempDataRoot';
@@ -129,6 +130,18 @@ describe('the page read', () => {
         expect(facts.panel.rollback).toBe('Revision 2 stays live until you publish, and you can go back to it afterwards.');
     });
 
+    it('says a photograph its owner dismissed still publishes, with the way to take it out (gc-1)', async () => {
+        await fixBoth(fixture);
+        const about = `Add ${BREAKWATER_TITLE} to Low Tide Hours after photograph 04`;
+        expect(rowAbout(await view(), about).ways).toBeUndefined();
+        await reopenBreakwater(fixture);
+        const { version } = (await readEvent(fixture.root, fixture.breakwaterEvent))!;
+        expect(await dismissEvent({ root: fixture.root, eventId: fixture.breakwaterEvent, expectedVersion: version, actor: 'curator:web', reason: 'Not good enough' })).toMatchObject({ ok: true });
+        const row = rowAbout(await view(), about);
+        expect(row.detail).toMatch(/You dismissed its Inbox item, but Low Tide Hours still holds it, so this publishes it\.$/);
+        expect(row).toMatchObject({ blocks: false, ways: [{ label: 'Open it in Low Tide Hours', name: BREAKWATER_TITLE, href: `/curation/series/${LOW_TIDE}#row-${BREAKWATER}` }] });
+    });
+
     it('says nothing to publish once the working catalog is the live revision, with the rollback line one back', async () => {
         await fixBoth(fixture);
         await publishFromCli(fixture);
@@ -154,6 +167,12 @@ describe('the page read', () => {
         const facts = displayFacts(screen, null, null);
         expect(facts.keptBack).toEqual([{ name: 'Salt Roads', visibility: 'draft', photoCount: roads.photoIds.length, href: `/curation/series/${SALT_ROADS}#series-visibility-legend` }]);
         expect(facts.lead).toContain('once you approve them into a published series');
+        // Published again, it still waits for its place on Work, which puts it on the site (gc-2).
+        const drafted = (await readAuthoredRecord(fixture.root, 'series', SALT_ROADS))!;
+        const live = { ...review.review, baseRevisionId: drafted.baseRevisionId };
+        await writeAuthoredRecord({ ...drafted, visibility: 'published' }, { root: fixture.root, review: live, expectedVersion: drafted.version });
+        const offWork = await view();
+        expect(offWork).toMatchObject({ kind: 'nothing', keptBack: [{ name: 'Salt Roads', visibility: 'published', photoCount: roads.photoIds.length, href: '/curation/series#put-on-work-heading' }] });
         // Until a stopped publish is finished, what's waiting isn't known.
         expect(displayFacts({ ...screen, unfinished: 'publish' }, null, null).keptBack).toBeUndefined();
     });

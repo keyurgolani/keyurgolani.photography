@@ -7,6 +7,7 @@
  */
 
 import type { CurationEventStatus, CurationEventType, Placement } from './events';
+import { rowId } from './series-view';
 
 /** The watcher's reasons for making nothing from a file, as lib/curation/events.ts's FAILURE_REASONS names them. */
 /** A6 adds `io-error`. */
@@ -63,7 +64,8 @@ export function titleAdds(item: Pick<InboxItem, 'type' | 'title'>): boolean {
 export function settledMissingTitle(status: CurationEventStatus, cause: ResolvedCause | null): string | null {
     // Only #17's archive approves a missing item, and only a source present again resolves one. The watcher dismisses
     // one when the same bytes come back at its own path, which resolvedCauseOf() reads as `same-file`.
-    if (status === 'approved') return 'Photograph archived';
+    // An archive whose file is back is `same-file` as well: the photograph isn't archived.
+    if (status === 'approved') return cause?.kind === 'same-file' ? 'Source file back' : 'Photograph archived';
     if (status === 'resolved') return cause?.kind === 'bound' ? 'Bound to a new file' : 'Source file back';
     if (status === 'dismissed' && cause?.kind === 'same-file') return 'Source file back';
     return null;
@@ -72,7 +74,7 @@ export function settledMissingTitle(status: CurationEventStatus, cause: Resolved
 /** What the system did with the item, by type. Never a claim about what a visitor sees changing. */
 export const SYSTEM_RESPONSE: Record<CurationEventType, string> = {
     new: 'It has a stable ID and waits here as a draft suggestion. Nothing publishes.',
-    replacement: 'The file in the library changed. It is still the same photograph, in the same place.',
+    replacement: 'The file in the library changed. It is still the same photograph.',
     missing: 'Its file is missing from the library.',
     reappeared: 'Its file is back in the library. Nothing a visitor sees changed.',
     ambiguous: 'It matches more than one photograph, so it belongs to none of them until you choose.',
@@ -365,8 +367,12 @@ export interface InboxDetail extends InboxItem {
     restores: { name: string } | null;
     /** The archived photograph a pressed Restore brings back once the watcher applies it, by file name, or null when none waits. */
     restoreWaiting?: { name: string } | null;
+    /** An archived missing item whose photograph's file is in the library again, so it isn't archived, whatever was asked. */
+    fileBack?: boolean;
     /** When Retry processing was last pressed, while the watcher hasn't taken that try yet, or null. */
     retryWaiting?: string | null;
+    /** When it was last pressed, once the watcher has made that try and it failed again, or null. */
+    retried?: string | null;
     /**
      * For a failure whose file has been replaced since: the item that's about the file as it is now, or a null ID when
      * none is. Trying the old one again would make nothing. Null while the file is still the one that failed.
@@ -973,15 +979,15 @@ export function descriptionHint(detail: Pick<InboxDetail, 'edits' | 'placed'>): 
     return 'Publishing waits until the photograph has a description or is marked decorative.';
 }
 
-type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'restoreWaiting' | 'replacement' | 'resolvedBy' | 'sourcePath' | 'identified'>>;
+type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'restoreWaiting' | 'fileBack' | 'replacement' | 'resolvedBy' | 'sourcePath' | 'identified'>>;
 
 /** The status beside the item's identity, from its status and where it sits now, so an approval nothing holds never reads approved. */
-export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references' | 'restoreWaiting' | 'restores' | 'placed'>>): { text: string | null; tone: 'approved' | 'change' | null } {
+export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references' | 'restoreWaiting' | 'fileBack' | 'restores' | 'placed'>>): { text: string | null; tone: 'approved' | 'change' | null } {
     // Restore records an approval, but nothing is in the draft until the watcher applies it.
     if (item.restoreWaiting) return { text: 'Restore waiting', tone: 'change' };
     if (item.group === 'unplaced') return { text: 'Approved, no longer placed', tone: 'change' };
-    // Only #17's archive approves a missing item.
-    if (item.type === 'missing' && item.status === 'approved') return { text: 'Archived', tone: null };
+    // Only #17's archive approves a missing item. The watcher refuses one whose file came back first, and Restore undoes one.
+    if (item.type === 'missing' && item.status === 'approved') return { text: item.fileBack ? 'Back in the library' : 'Archived', tone: null };
     if (item.status === 'open') {
         const live = item.references?.some((ref) => ref.kind === 'revision') ?? false;
         switch (item.type) {
@@ -1036,6 +1042,14 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
         if (replacement) return 'You chose the new version earlier, but the draft uses another one now. Nothing is published until you publish.';
         return 'You put the new version in the draft. Nothing is published until you publish.';
     }
+    if (item.type === 'missing' && item.status === 'approved' && item.fileBack) {
+        const head = "Its file is back in the library, so this photograph isn't archived.";
+        if (item.references === null) return `${head} Can't tell what shows it now: a file that says so can't be read.`;
+        const live = item.references.some((ref) => ref.kind === 'revision');
+        const listed = item.references.filter((ref) => ref.kind === 'series').map((ref) => labelOf(ref.id));
+        if (listed.length > 0) return `${head} It is in ${joined(listed)} in the draft${live ? ', and live on the site' : ''}.`;
+        return `${head} No series in the draft holds it: add it to one from the Series screen.${live ? ' The live site shows it until you publish.' : ''}`;
+    }
     if (item.type === 'missing' && item.status === 'approved') {
         // #17's archive: out of every series in the draft, and off the site once a publish leaves it out. A rollback, or
         // photos sequence insert, can put it back in a draft series. A publish then refuses any change (`<id> is
@@ -1069,6 +1083,15 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
             ? 'Dismissed, so it needs no decision. The draft keeps the new version, and so does the live site.'
             : 'Dismissed, so it needs no decision. The draft keeps the new version, and the next publish uses it. Nothing is published until you publish.';
     }
+    // Nor does it take a photograph an approval placed out of its series (gc-1).
+    if (item.status === 'dismissed' && item.type === 'new') {
+        const head = 'Dismissed, so it needs no decision.';
+        if (item.references === null) return `${head} Can't tell what shows it now: a file that says so can't be read.`;
+        const live = item.references.some((ref) => ref.kind === 'revision');
+        const held = item.references.filter((ref) => ref.kind === 'series').map((ref) => labelOf(ref.id));
+        if (held.length > 0) return `${head} It is still in ${joined(held)}, and ${live ? 'live on the site' : `goes live with ${held.length === 1 ? 'it' : 'them'}`}.`;
+        if (live) return `${head} The live site shows it until you publish.`;
+    }
     if (item.status === 'dismissed') return 'Dismissed, so it needs no decision. Nothing a visitor sees changed.';
     if (item.status === 'resolved' && item.resolvedBy?.kind === 'identified' && item.identified) {
         return item.identified.own ? 'This is a photograph of its own now, and its own item is where you place it.' : `This is ${namedIn(item.identified)}.`;
@@ -1093,8 +1116,13 @@ export function failureNotice(
     if (detail.group === 'settled') return null;
     // A format it doesn't read is named by the file's own extension, which says more to the owner than "not a format".
     const extension = /\.([a-z0-9]{2,5})$/i.exec(fileParts(detail.sourcePath).name)?.[1];
+    const format = extension && ({ jpg: 'JPEG', jpeg: 'JPEG', png: 'PNG', webp: 'WebP' } as Record<string, string>)[extension.toLowerCase()];
     const reason =
-        detail.failureCode === 'unsupported-format' && extension ? `This is a ${extension.toUpperCase()} file, which the watcher doesn't read.` : (detail.failure ?? "The watcher couldn't process the file.");
+        detail.failureCode === 'unsupported-format' && extension
+            ? `This is a ${extension.toUpperCase()} file, which the watcher doesn't read.`
+            : detail.failureCode === 'undecodable' && format
+              ? `This file is damaged, or isn't really a ${format}.`
+              : (detail.failure ?? "The watcher couldn't process the file.");
     if (detail.status !== 'failed' && detail.status !== 'open' && detail.status !== 'deferred') return { reason, next: null };
     if (detail.newer) return { reason: 'A newer version of this file is in the library.', next: 'This item is about the one it replaced, so there is nothing to try again. Dismiss it with a reason.' };
     // The page says when the try was asked for instead: there's nothing to do until the watcher has made it.
@@ -1109,13 +1137,8 @@ export function failureNotice(
         case 'io-error':
             return { reason, next: `Check the file's permissions, or the disk it is on. The watcher reads it again on every pass; once it can, dismiss this one with a reason.${keep}` };
         case 'undecodable':
-            return {
-                reason,
-                // Two ways out, never both: Retry reads this revision again, and a good copy is a new revision the watcher picks up by itself.
-                next: detail.can.retry
-                    ? `If the file opens, choose Retry processing. If it doesn't, put a good copy in its place in the library, which the watcher picks up as a new version, then dismiss this one with a reason.${keep}`
-                    : `Check that the file opens, and put a good copy in its place in the library, or dismiss this one with a reason.${keep}`,
-            };
+            // Not Retry, which reads the same bytes again: a good copy is a new revision, which the watcher picks up by itself (gc-5).
+            return { reason, next: `Put a good copy in its place in the library: it shows up here as a new version. Then dismiss this one with a reason.${keep}` };
         default:
             return { reason, next: detail.can.retry ? `Choose Retry processing to try it again, or dismiss it with a reason.${keep}` : `Dismiss it with a reason.${keep}` };
     }
@@ -1186,6 +1209,23 @@ export function nowInText(references: readonly HolderRef[] | null, series: reado
     const names = references.filter((ref) => ref.kind === 'series').map((ref) => `${seriesName(series, ref.id)}${visibilityNote(series.find((option) => option.id === ref.id))}`);
     if (names.length > 0) return `Now in ${joined(names)}, ${live ? 'and live on the site' : 'not live yet'}.`;
     return live ? 'Now in no series in the draft, but still live on the site.' : 'Now in no series, and not live.';
+}
+
+/**
+ * What dismissing a placed photograph leaves as it is, before the press and after it, and the way to its row in each
+ * series, where Remove is (gc-1). Dismiss settles the question alone, so the owner who meant "not in the series" is told
+ * how. Null when no series holds it.
+ */
+export function dismissLeaves(detail: Pick<InboxDetail, 'type' | 'status' | 'photoId' | 'references'>, series: readonly SeriesOption[]): { text: string; ways: { name: string; href: string }[] } | null {
+    const { photoId } = detail;
+    const holders = detail.references?.filter((ref) => ref.kind === 'series') ?? [];
+    if (detail.type !== 'new' || photoId === null || holders.length === 0) return null;
+    const ways = holders.map((ref) => ({ name: seriesName(series, ref.id), href: `/curation/series/${encodeURIComponent(ref.id)}#${rowId(photoId)}` }));
+    const live = detail.references?.some((ref) => ref.kind === 'revision') ?? false;
+    const out = (where: string) => (live ? `To take it off the site, take it out ${where} and publish.` : `To keep it off the site, take it out ${where}.`);
+    if (detail.status === 'dismissed') return { text: out(`of ${joined(ways.map((way) => way.name))}`), ways };
+    const names = holders.map((ref) => `${seriesName(series, ref.id)}${visibilityNote(series.find((option) => option.id === ref.id))}`);
+    return { text: `Dismissing leaves it in ${joined(names)}, and ${live ? 'live on the site' : `it goes live with ${names.length === 1 ? 'it' : 'them'}`}. ${out('there')}`, ways };
 }
 
 /** A replacement's series, by title and position, as the mockup words it ("At the Waterline, position 05"). */

@@ -29,6 +29,7 @@ import {
     defaultTitle,
     defaultPlacement,
     descriptionHint,
+    dismissLeaves,
     formStart,
     IDLE,
     itemName,
@@ -670,13 +671,32 @@ function ReleaseForm({ detail, activeRevisionId, state, pending, out, ready, slo
     );
 }
 
+/** What dismissing leaves in a series, and the way to the photograph's row there, where Remove is (gc-1). */
+function StillPlaced({ leaves }: { leaves: NonNullable<ReturnType<typeof dismissLeaves>> }) {
+    return (
+        <>
+            <p className={styles.hint} id="dismiss-leaves">
+                {leaves.text}
+            </p>
+            <div className={styles.actions}>
+                {leaves.ways.map((way) => (
+                    <a key={way.href} className={styles.linkButton} href={way.href}>
+                        Open it in {way.name}
+                    </a>
+                ))}
+            </div>
+        </>
+    );
+}
+
 /** Dismiss, with the reason it needs. */
-function DismissForm({ detail, activeRevisionId, state, pending, out, ready, slot, submit }: ResolveProps) {
+function DismissForm({ detail, activeRevisionId, series, state, pending, out, ready, slot, submit }: ResolveProps & Pick<ItemActionsProps, 'series'>) {
     const more = useRef<HTMLDetailsElement>(null);
     const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'dismiss'), () => {
         if (more.current) more.current.open = true;
     });
     const { missing, onInvalid, typed } = useMissing();
+    const leaves = dismissLeaves(detail, series);
     return (
         <details className={styles.more} ref={more}>
             <MoreSummary>Dismiss with a reason</MoreSummary>
@@ -707,8 +727,9 @@ function DismissForm({ detail, activeRevisionId, state, pending, out, ready, slo
                     </p>
                 ) : null}
                 {kept === null ? null : <DraftNote kept={kept} />}
+                {leaves ? <StillPlaced leaves={leaves} /> : null}
                 <div className={styles.actions}>
-                    <ActionButton action="dismiss" out={out} off={pending} className={styles.button}>
+                    <ActionButton action="dismiss" out={out} off={pending} className={styles.button} aria-describedby={leaves ? 'dismiss-leaves' : undefined}>
                         Dismiss
                     </ActionButton>
                 </div>
@@ -890,7 +911,8 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             {...submitOff(saving)}
         >
             <Plus size={16} aria-hidden="true" />
-            {movesFrom(detail, start, again.id) ? `Move it to ${again.label}` : `Put it in ${again.label} too`}
+            {/* In the strip, "it" would be the photograph the strip is about, the one just left (gc-7). */}
+            {movesFrom(detail, start, again.id) ? `Move ${arrivalSlot ? 'this next one' : 'it'} to ${again.label}` : `Put ${arrivalSlot ? 'this next one' : 'it'} in ${again.label} too`}
         </button>
     ) : null;
     const members = chosen?.members.filter((member) => member.photoId !== detail.photoId) ?? [];
@@ -923,7 +945,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             {caption ? <p className={styles.hint}>{caption}</p> : null}
             {move ? <p className={styles.hint}>{move}</p> : null}
             {from ? <input type="hidden" name="moveFrom" value={from} /> : null}
-            {arrivalSlot ? createPortal(againButton ?? (took !== null && took === seriesValue ? <p>It goes in {chosen?.label} when you approve it.</p> : null), arrivalSlot) : againButton}
+            {arrivalSlot ? createPortal(againButton ?? (took !== null && took === seriesValue ? <p>{`${itemName(detail)} goes in ${chosen?.label} when you approve it.`}</p> : null), arrivalSlot) : againButton}
             {evidence.length > 0 ? (
                 <ul className={styles.evidence}>
                     {evidence.map((line, index) => (
@@ -1198,6 +1220,15 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
     }, [detail.id]);
     const primary = PRIMARY_ACTION[detail.type];
     const { can } = detail;
+    const retryForm = can.retry ? (
+        <form method="post" onSubmit={submit} className={styles.actions} {...submitGate(ready)}>
+            <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
+            <ActionButton action="retry" out={out} off={pending} className={styles.button} aria-describedby={detail.failureCode === 'undecodable' ? 'retry-hint' : undefined}>
+                Retry processing
+            </ActionButton>
+        </form>
+    ) : null;
+    const leftIn = detail.status === 'dismissed' ? dismissLeaves(detail, series) : null;
     // #17: a new photograph whose bytes are an archived one's restores it, with its own details, outside any series. So
     // Restore takes Approve's place, and the series, position and description fields, which it can't take, aren't shown.
     const restoring = detail.type === 'new' && can.approve && detail.restores !== null;
@@ -1299,18 +1330,22 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                         {restoreHint(detail.restores.name)}
                     </p>
                 ) : null}
-                {detail.status === 'approved' ? <p className={styles.hint}>{reopenHint(detail)}</p> : null}
+                {detail.status === 'approved' && !detail.fileBack ? <p className={styles.hint}>{reopenHint(detail)}</p> : null}
                 {detail.type === 'new' && !fields && can.reopen ? <KeptWords detail={detail} /> : null}
             </form>
 
-            {can.retry ? (
-                <form method="post" onSubmit={submit} className={styles.actions} {...submitGate(ready)}>
-                    <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
-                    <ActionButton action="retry" out={out} off={pending} className={styles.button}>
-                        Retry processing
-                    </ActionButton>
-                </form>
-            ) : null}
+            {/* The same damaged bytes fail the same way, so there it's folded away, under what does help (gc-5). */}
+            {can.retry && detail.failureCode === 'undecodable' ? (
+                <details className={styles.more}>
+                    <MoreSummary>Try the same file again</MoreSummary>
+                    <p className={styles.hint} id="retry-hint">
+                        A damaged file fails the same way each time.
+                    </p>
+                    {retryForm}
+                </details>
+            ) : (
+                retryForm
+            )}
 
             {can.reopen ? (
                 <form method="post" onSubmit={submit} className={styles.actions} {...submitGate(ready)}>
@@ -1323,6 +1358,8 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
 
             {/* Every answer but a dismissal, a bind or an archive lands here, right under the buttons that produced it. */}
             <AnswerRegion show={slot === 'actions'} state={state} detail={detail} regionRef={answerRef} />
+            {/* Under its own answer, and still there each time the dismissed item is opened. */}
+            {leftIn ? <StillPlaced leaves={leftIn} /> : null}
             {/* #14 (A8): the poll's word that the item moved, unless an action already said so. */}
             {polledFor === detail.version && state.status !== 'stale' ? <StaleAlert message={pressUnanswered(detail.id, detail.version) ? POLLED_OWN : POLLED_STALE} detail={detail} /> : null}
 
@@ -1333,7 +1370,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
             {can.bind ? <BindForm key={`bind-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} out={out} ready={ready} slot={slot} submit={submit} /> : null}
             {can.archive ? <ArchiveForm key={`archive-${detail.version}`} detail={detail} series={series} activeRevisionId={activeRevisionId} state={state} pending={pending} out={out} ready={ready} slot={slot} submit={submit} /> : null}
 
-            {can.dismiss ? <DismissForm detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} out={out} ready={ready} slot={slot} submit={submit} /> : null}
+            {can.dismiss ? <DismissForm detail={detail} series={series} activeRevisionId={activeRevisionId} state={state} pending={pending} out={out} ready={ready} slot={slot} submit={submit} /> : null}
         </>
     );
 }

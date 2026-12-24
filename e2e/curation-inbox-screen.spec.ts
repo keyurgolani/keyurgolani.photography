@@ -96,6 +96,18 @@ test("at 320 px with 200% text, the header's and an item's controls stay inside 
     await expectReflow(page.locator('#item').getByRole('form', { name: 'Review' }).getByRole('button'));
 });
 
+for (const width of [320, 1280]) {
+    test(`at ${width} px with 200% text, an item's type and the enlarge sign on its photograph stay clear of each other`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await openInbox(page, `?item=${newItem(FRESH.approve)}#item`);
+        await page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%'));
+        const sign = page.locator('#item').getByRole('link', { name: /Open larger/ });
+        const type = await sign.locator('xpath=preceding-sibling::span').first().boundingBox();
+        const icon = await sign.locator('svg').boundingBox();
+        expect(type!.x + type!.width).toBeLessThanOrEqual(icon!.x);
+    });
+}
+
 const list = (page: Page) => page.locator('#inbox-list');
 const rows = (page: Page) => list(page).locator('a[data-row]');
 

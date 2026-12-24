@@ -392,7 +392,7 @@ export async function loadSeriesDetail(seriesId: string): Promise<{ state: 'read
     const record = await readAuthoredRecord(status.root, 'series', seriesId);
     if (record === null) return { state: 'not-found' };
     const order = await workOrder(status.root);
-    const shown = await seriesOrderView(status.root, record);
+    const { shared, ...shown } = await seriesOrderView(status.root, record);
     return {
         state: 'ready',
         activeRevisionId,
@@ -411,6 +411,7 @@ export async function loadSeriesDetail(seriesId: string): Promise<{ state: 'read
             inWorkOrder: order.has(record.id),
             hasCover: record.cover !== null && record.photoIds.includes(record.cover.photoId),
             ...(await undescribedIn(status.root, record.id, shown)),
+            ...(shared ? { shared } : {}),
         },
     };
 }

@@ -108,11 +108,12 @@ describe('a description pasted from a document', () => {
 describe('the last series, offered in the strip that says where the last one went', () => {
     const FROM = `evt_${'1'.padStart(24, '0')}`;
     const NEXT = `evt_${'2'.padStart(24, '0')}`;
+    const NEXT_NAME = 'IMG_2.jpg';
     const arrival = { to: NEXT, at: Date.now(), from: FROM, fromName: 'IMG_1.jpg', message: 'Approved IMG_1.jpg into draft.' };
     const page = () => (
         <>
             <ArrivalStrip itemId={NEXT} />
-            {item({ id: NEXT })}
+            {item({ id: NEXT, sourcePath: `trips/${NEXT_NAME}` })}
         </>
     );
     const strip = () => within(screen.getByText(arrival.message).closest<HTMLElement>('[role="status"]')!);
@@ -124,17 +125,17 @@ describe('the last series, offered in the strip that says where the last one wen
     it('is there once, chooses the series, and then says where it goes', async () => {
         window.sessionStorage.setItem('curation-inbox:arrival', JSON.stringify(arrival));
         render(page());
-        const offer = strip().getByRole('button', { name: 'Put it in Monsoon too' });
-        expect(screen.getAllByRole('button', { name: 'Put it in Monsoon too' })).toEqual([offer]);
+        const offer = strip().getByRole('button', { name: 'Put this next one in Monsoon too' });
+        expect(screen.getAllByRole('button', { name: 'Put this next one in Monsoon too' })).toEqual([offer]);
         expect(strip().getByRole('link', { name: 'Open IMG_1.jpg again' })).toBeInTheDocument();
-        await press('Put it in Monsoon too');
+        await press('Put this next one in Monsoon too');
         expect(screen.getByLabelText('Series')).toHaveValue('ser_monsoon');
         expect(screen.getByLabelText('Series')).toHaveFocus();
-        expect(strip().getByText('It goes in Monsoon when you approve it.')).toBeInTheDocument();
+        expect(strip().getByText(`${NEXT_NAME} goes in Monsoon when you approve it.`)).toBeInTheDocument();
         expect(sent).toHaveLength(0);
         // Another choice, and the strip says nothing untrue.
         fireEvent.change(screen.getByLabelText('Series'), { target: { value: '' } });
-        expect(screen.queryByText('It goes in Monsoon when you approve it.')).toBeNull();
+        expect(screen.queryByText(`${NEXT_NAME} goes in Monsoon when you approve it.`)).toBeNull();
     });
 
     it('stays by the list of series when no strip shows, and never in the empty list', () => {

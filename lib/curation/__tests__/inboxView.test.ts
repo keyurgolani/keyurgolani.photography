@@ -284,6 +284,20 @@ describe('the status and the system response', () => {
         );
     });
 
+    it("never calls a photograph archived once its file is in the library again, and says where it stands", () => {
+        const back = (references: Item['references']) => item({ type: 'missing', status: 'approved', group: 'settled', references, fileBack: true });
+        const HEAD = "Its file is back in the library, so this photograph isn't archived.";
+        expect(statusLabel(back([]))).toEqual({ text: 'Back in the library', tone: null });
+        expect(systemResponse(back([]), labelOf)).toBe(`${HEAD} No series in the draft holds it: add it to one from the Series screen.`);
+        expect(systemResponse(back([{ kind: 'revision', id: REV }, { kind: 'series', id: 'ser_harbor' }]), labelOf)).toBe(`${HEAD} It is in Harbor in the draft, and live on the site.`);
+        expect(systemResponse(back([{ kind: 'series', id: 'ser_harbor' }]), labelOf)).toBe(`${HEAD} It is in Harbor in the draft.`);
+        expect(systemResponse(back(null), labelOf)).toBe(`${HEAD} Can't tell what shows it now: a file that says so can't be read.`);
+    });
+
+    it('never says a replacement is in the same place, since the new file can come from another folder', () => {
+        expect(systemResponse(item({ type: 'replacement', status: 'open' }), labelOf)).toBe('The file in the library changed. It is still the same photograph.');
+    });
+
     it("says reopening an archived missing item doesn't undo the archive", () => {
         expect(reopenHint({ type: 'missing', replacement: null, references: [] })).toBe("Reopening doesn't undo the archive. The photograph stays archived and out of every series.");
         expect(reopenHint({ type: 'missing', replacement: null, references: [{ kind: 'series', id: 'ser_harbor' }] })).toBe("Reopening doesn't undo the archive. The photograph stays archived.");
@@ -568,11 +582,11 @@ describe('a processing failure', () => {
             expect(notice.next).toMatch(/dismiss this one with a reason/);
             expect(notice.next).toMatch(/Decide later keeps it here meanwhile\.$/);
         }
-        // Retry or a good copy, never both: a copy is a new revision, which Retry would not read.
-        expect(failed('undecodable', { can: { approve: false, edit: true, defer: true, dismiss: true, retry: true, reopen: false, confirm: false, bind: false, archive: false } })!.next).toBe(
-            "If the file opens, choose Retry processing. If it doesn't, put a good copy in its place in the library, which the watcher picks up as a new version, then dismiss this one with a reason. Decide later keeps it here meanwhile.",
-        );
-        expect(failed('undecodable')!.next).not.toMatch(/Retry/);
+        // The same bytes fail each time, so Retry isn't the advice even while it's there (gc-5).
+        const retry = { approve: false, edit: true, defer: true, dismiss: true, retry: true, reopen: false, confirm: false, bind: false, archive: false };
+        for (const can of [retry, { ...retry, retry: false }]) {
+            expect(failed('undecodable', { can })!.next).toBe('Put a good copy in its place in the library: it shows up here as a new version. Then dismiss this one with a reason. Decide later keeps it here meanwhile.');
+        }
         // The failure names no other file, so neither does the step.
         expect(failed('digest-collision')!.next).toMatch(/^Find the other copy in the library and keep the one you mean/);
         expect(failed(null)!.reason).toBe("The watcher couldn't process the file.");
@@ -590,7 +604,9 @@ describe('a processing failure', () => {
         expect(failed('unsupported-format', { sourcePath: 'inbox/IMG_0001.CR3' })!.reason).toBe("This is a CR3 file, which the watcher doesn't read.");
         // No extension to name: the watcher's own words.
         expect(failed('unsupported-format')!.reason).toBe('Reason for unsupported-format.');
-        expect(failed('undecodable', { sourcePath: 'inbox/a.jpg' })!.reason).toBe('Reason for undecodable.');
+        // One it reads by name, and can't by its bytes.
+        expect(failed('undecodable', { sourcePath: 'inbox/a.jpg' })!.reason).toBe("This file is damaged, or isn't really a JPEG.");
+        expect(failed('undecodable', { sourcePath: 'inbox/a.WEBP' })!.reason).toBe("This file is damaged, or isn't really a WebP.");
     });
 
     it('offers no next step once settled, and is nothing for any other item', () => {

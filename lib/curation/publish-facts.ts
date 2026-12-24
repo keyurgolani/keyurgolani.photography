@@ -117,7 +117,7 @@ export interface LedgerRow {
     blocks: boolean;
     compare?: Compare;
     fix?: Fix;
-    /** Where to fix what a rule stops on, when that's on another screen. */
+    /** Where to fix what a rule stops on, when that's on another screen, or to take a dismissed photograph out of its series. */
     ways?: Way[];
     usePublished?: UsePublishedFix;
 }
@@ -204,17 +204,18 @@ export type RollbackReadiness =
     | { state: 'failed'; reason: 'live-check' | 'last-verify' | 'record-damaged' | 'chain' };
 
 /** Everything a page load knows: Unvalidated, or one of the Nothing states. */
-/** A series that isn't published but holds photographs: why they aren't on the site, and its Visibility. */
+/** A series that holds photographs and isn't on the site: why, and where that's changed, its Visibility or its place on Work. */
 export interface KeptBack {
     name: string;
-    visibility: 'draft' | 'hidden';
+    /** `published` for one the Work order doesn't list yet. */
+    visibility: 'draft' | 'hidden' | 'published';
     photoCount: number;
     href: string;
 }
 
 /** "Kutch is a draft, so its 10 photographs aren't on the site." */
 export const keptBackLine = ({ name, visibility, photoCount }: KeptBack): string =>
-    `${name} is ${visibility === 'draft' ? 'a draft' : 'hidden'}, so its ${photoCount === 1 ? "photograph isn't" : `${photoCount} photographs aren't`} on the site.`;
+    `${name} is ${{ draft: 'a draft', hidden: 'hidden', published: "set to Published but isn't on Work" }[visibility]}, so its ${photoCount === 1 ? "photograph isn't" : `${photoCount} photographs aren't`} on the site.`;
 
 export interface ScreenView {
     draftId: string;
@@ -231,7 +232,7 @@ export interface ScreenView {
     /** The warnings this load's own check of the draft found, current with the draft and the registry's source health. */
     warnings?: PublishWarning[];
     panel: PanelView;
-    /** With nothing to publish: the draft and hidden series that hold photographs, which a publish leaves out. */
+    /** With nothing to publish: the series that hold photographs and that a publish leaves out. */
     keptBack?: KeptBack[];
     /** The live revision's publish or restore stopped after visitors got it, so the draft and History haven't caught up. */
     unfinished?: Publisher['kind'];

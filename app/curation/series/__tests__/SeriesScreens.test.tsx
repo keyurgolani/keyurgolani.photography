@@ -282,6 +282,10 @@ describe("a series' page", () => {
         const waiting = (count: number) => publishNeeds(detail({ undescribed: { count, first: 'ph_first' } }));
         expect(waiting(3)).toEqual([{ label: 'A description for 3 photographs', href: '#row-ph_first' }]);
         expect(waiting(1)[0].label).toBe('A description for 1 photograph');
+        // One published series holds a photograph, which a publish would refuse it for (gc-9).
+        const shared = (count: number) => publishNeeds(detail({ shared: [{ title: 'Winter Lights', count, first: 'ph_first' }] }));
+        expect(shared(1)).toEqual([{ label: '1 photograph taken out of here or Winter Lights, since both hold it', href: '#row-ph_first' }]);
+        expect(shared(2)[0].label).toBe('2 photographs taken out of here or Winter Lights, since both hold them');
     });
 
     it('announces a refused visibility on the chosen radio, and moves focus to it', async () => {

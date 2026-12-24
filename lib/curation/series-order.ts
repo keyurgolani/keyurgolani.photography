@@ -25,6 +25,7 @@ import {
     type OrderActionKind,
     type OrderActionState,
     type OrderField,
+    type SeriesDetail,
     type SeriesOrderKind,
     type SeriesOrderView,
     type SequencePhoto,
@@ -684,7 +685,7 @@ export async function runOrderAction(scope: 'series' | 'work', form: unknown, op
  * A series' order for its page: its photographs in sequence, its cover, opening photograph and chapters, and the
  * photographs it can take. Two photographs the page would name alike are named by their library paths instead.
  */
-export async function seriesOrderView(root: string, record: AuthoredSeries): Promise<SeriesOrderView> {
+export async function seriesOrderView(root: string, record: AuthoredSeries): Promise<SeriesOrderView & Pick<SeriesDetail, 'shared'>> {
     const [layer, registry] = await Promise.all([readWorkingLayer(root), readRegistry(root).catch((error: unknown) => {
         console.warn(`[curation] The registry can't be read for a series' page, so its photographs are named without their files: ${scrub((error as Error).message, [root, configuredLibraryRoot()])}`);
         return null;
@@ -695,6 +696,11 @@ export async function seriesOrderView(root: string, record: AuthoredSeries): Pro
     const shown = (photoId: string): SequencePhoto => ({ id: photoId, name: photoName(photos.get(photoId), registry, photoId), thumbnailUrl: photoThumbnail(registry, photoId, photos.get(photoId)?.assetRevision) });
     const members = record.photoIds.map((photoId) => ({ ...shown(photoId), words: photoWords(photos.get(photoId)) }));
     const published = record.visibility === 'published';
+    // What refs.membership refuses once this one is published too: a draft may share a photograph with a published series (gc-9).
+    const shared = layer.series.flatMap((entry) => {
+        const both = entry.id === record.id || entry.visibility !== 'published' ? [] : record.photoIds.filter((photoId) => entry.photoIds.includes(photoId));
+        return both.length > 0 ? [{ title: seriesName(entry.title), count: both.length, first: both[0] }] : [];
+    });
     const addable: AddablePhoto[] = layer.photos
         .filter((photo) => !record.photoIds.includes(photo.id))
         .filter((photo) => {
@@ -720,6 +726,7 @@ export async function seriesOrderView(root: string, record: AuthoredSeries): Pro
         openingPhotoId: record.openingPhotoId ?? null,
         chapters: record.chapters.map((chapter) => ({ id: chapter.id, title: chapter.title, startPhotoId: chapter.startPhotoId })),
         addable,
+        ...(shared.length > 0 ? { shared } : {}),
     };
 }
 

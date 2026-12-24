@@ -112,15 +112,16 @@ export async function runInboxBulk(kind: BulkKind, form: unknown, options: Param
         series = wanted;
         into = `into ${printable(record.title.trim()) || 'the series'}, in the draft`;
     }
+    /** Rows that are no new photograph, which an approval leaves as they are and its headline doesn't count (gc-10). */
+    let others = 0;
     for (const { eventId, version } of kind === 'series' && root !== null ? await asTaken(root, items) : items) {
-        if (kind === 'defer' && root !== null) {
-            // A type never changes, so this read needs no lock: a moved item is still the writer's to call stale.
-            const type = await readEvent(root, eventId).then((event) => event?.type ?? null, () => null);
-            if (type !== null && !BULK_DEFER_TYPES.has(type)) {
-                results.push({ eventId, status: 'refused', message: DEFER_TYPE_REFUSAL });
-                continue;
-            }
+        // A type never changes, so this read needs no lock: a moved item is still the writer's to call stale.
+        const type = root === null ? null : await readEvent(root, eventId).then((event) => event?.type ?? null, () => null);
+        if (kind === 'defer' && type !== null && !BULK_DEFER_TYPES.has(type)) {
+            results.push({ eventId, status: 'refused', message: DEFER_TYPE_REFUSAL });
+            continue;
         }
+        if (kind !== 'defer' && type !== null && type !== 'new') others += 1;
         const single = new FormData();
         single.set('eventId', eventId);
         single.set('version', version);
@@ -135,5 +136,5 @@ export async function runInboxBulk(kind: BulkKind, form: unknown, options: Param
         else results.push({ eventId, status: answer.status, message: answer.message, ...(answer.status === 'done' && answer.message !== PLAIN[kind] ? { note: true } : {}) });
     }
     const done = results.filter((result) => result.status === 'done').length;
-    return { status: done === results.length ? 'done' : done === 0 ? 'refused' : 'partial', kind, message: headline(kind, done, results.length, into), results, serial };
+    return { status: done === results.length ? 'done' : done === 0 ? 'refused' : 'partial', kind, message: headline(kind, done, results.length - others, into), results, serial };
 }
