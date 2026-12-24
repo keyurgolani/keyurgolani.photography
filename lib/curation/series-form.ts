@@ -184,11 +184,16 @@ function firstFree(base: string, free: (candidate: string) => boolean): string {
     for (let n = 2; ; n++) if (free(`${base}-${n}`)) return `${base}-${n}`;
 }
 
+/** The address a delete gives a series that was never public, so its own is free (deletedSeries()). */
+const MADE_BY_DELETE_RE = /-deleted(?:-\d+)?$/;
+
 /** New series' slug: the one typed, which must be free, or one made from the title, made free. */
 function slugFrom(typed: string, title: string, used: Set<string>, deleted: Set<string>): string {
     if (typed !== '') {
         if (!SLUG_RE.test(typed) || typed.length > MAX_SLUG_LENGTH) invalid(`A web address is lowercase letters and digits in words joined by single hyphens, at most ${MAX_SLUG_LENGTH} characters. ${NOTHING}`, 'slug');
         if (reserved(typed)) invalid(`The site keeps /${typed} for its own pages. Choose another web address. ${NOTHING}`, 'slug');
+        // One the delete made up was never public, so no revision can bring a series back there.
+        if (deleted.has(typed) && MADE_BY_DELETE_RE.test(typed)) invalid(`That web address is taken. Choose another. ${NOTHING}`, 'slug');
         if (deleted.has(typed)) invalid(`A series you deleted had that web address, and restoring an old revision can bring it back, so it's kept. Choose another. ${NOTHING}`, 'slug');
         if (used.has(typed)) invalid(`Another series has that web address already. Choose another. ${NOTHING}`, 'slug');
         return typed;

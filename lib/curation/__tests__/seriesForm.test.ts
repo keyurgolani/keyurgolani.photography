@@ -573,6 +573,8 @@ describe('Delete', { timeout: 30_000 }, () => {
         // The same title again: its address is free, its ID is its own, and no twin is named.
         expect(await run('create', createForm({ title: 'Night ferries', slug: 'night-ferries' }))).toMatchObject({ status: 'done', seriesId: 'ser_night-ferries-2', message: 'Made Night ferries, a draft. Nothing is public until you publish.' });
         expect((await series(root, 'ser_night-ferries-2')).slug).toBe('night-ferries');
+        // The address it was given instead is only taken: nothing public ever had it.
+        expect(await run('create', createForm({ title: 'Ferries', slug: 'night-ferries-deleted' }))).toMatchObject({ status: 'invalid', field: 'slug', message: 'That web address is taken. Choose another. Nothing was written.' });
     });
 
     it('comes back when its visibility is chosen again, as `photos edit` can', async () => {
