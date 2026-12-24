@@ -489,7 +489,7 @@ describe('CatalogHome', () => {
       expect(screen.queryByTestId('hero-reveal')).toBeNull();
       expect(loading()).toBe('false');
       expect(main()).toHaveAttribute('data-home-intro', 'settled');
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
       expect(playback()).not.toBe('advancing');
       load(3);
       expect(playback()).toBe('advancing');
