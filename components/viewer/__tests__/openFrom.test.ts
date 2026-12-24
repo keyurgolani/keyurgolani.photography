@@ -275,6 +275,42 @@ describe("the photograph's own page closes into its place on the series page", (
         now.mockRestore();
     });
 
+    it('keeps the ground up until the photographs on screen there are ready to paint, for 250 ms at most', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const arrive = (decode: () => Promise<void>) => {
+            calls = [];
+            document.body.innerHTML = '';
+            returnToPage(page(), 'ph_a');
+            const entry = link(new DOMRect(20, 300, 300, 200));
+            entry.id = 'photo-ph_a';
+            entry.href = '/work/harbor/photo/ph_a';
+            const beside = document.createElement('span');
+            beside.dataset.photo = 'cover';
+            beside.append(Object.assign(imageAt(new DOMRect(20, 520, 300, 200)), { decode }));
+            document.body.append(beside);
+            entry.focus();
+            frame();
+        };
+        const gone = () => callOn(layer()!.querySelector('img')) !== undefined;
+        let ready = () => {};
+        arrive(() => new Promise((resolve) => (ready = resolve)));
+        await vi.advanceTimersByTimeAsync(100);
+        expect(gone()).toBe(false);
+        ready();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(gone()).toBe(true);
+        // One that fails holds nothing up, and one that never comes only so long.
+        arrive(() => Promise.reject(new Error('broken')));
+        await vi.advanceTimersByTimeAsync(1);
+        expect(gone()).toBe(true);
+        arrive(() => new Promise(() => {}));
+        await vi.advanceTimersByTimeAsync(249);
+        expect(gone()).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(gone()).toBe(true);
+        vi.useRealTimers();
+    });
+
     it('shows any other page at once', () => {
         returnToPage(page(), 'ph_a');
         frame();

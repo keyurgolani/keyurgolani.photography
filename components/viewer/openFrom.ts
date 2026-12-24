@@ -130,6 +130,20 @@ function placeOf(link: Element | null, shown: HTMLImageElement): { image: HTMLIm
     return { image, box: { left: left + (width - w) / 2, top: top + (height - h) / 2, width: w, height: h } };
 }
 
+/** And then for the photographs on screen there to be ready to paint, at most. */
+const READY_MS = 250;
+
+/** Goes on once every photograph on screen is ready to paint, so the ground never clears onto empty places, or at READY_MS. */
+function whenPainted(go: () => void): void {
+    const shown = [...document.querySelectorAll<HTMLImageElement>('[data-photo] img')].filter((image) => {
+        const { top, bottom, width } = image.getBoundingClientRect();
+        return width > 0 && bottom > 0 && top < window.innerHeight && typeof image.decode === 'function';
+    });
+    if (shown.length === 0) return go();
+    // One that fails says so in its own place.
+    void Promise.race([Promise.all(shown.map((image) => image.decode().catch(() => undefined))), new Promise((resolve) => setTimeout(resolve, READY_MS))]).then(go);
+}
+
 /** How long a photograph's own page waits for the series page to settle on the photograph. In time, not frames, which a slow device has fewer of. */
 const SETTLE_MS = 150;
 
@@ -147,7 +161,7 @@ export function returnToPage(viewer: HTMLElement, photoId: string): void {
             // The photograph's own entry, or the cover when that's what opened it.
             const focused = document.activeElement?.closest(`a[href$="/photo/${photoId}"]`) ?? null;
             if (focused === null && performance.now() - since < SETTLE_MS) requestAnimationFrame(look);
-            else go(focused ?? entry);
+            else whenPainted(() => go(focused ?? entry));
         };
         requestAnimationFrame(look);
     });
