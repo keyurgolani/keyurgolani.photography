@@ -11,7 +11,8 @@
  * - the series the last approval put a photograph in, so the next one can go
  *   there too on one press;
  * - what was typed on an item or a series and not saved yet, so opening
- *   another page loses none of it. It goes once it's saved, and at sign-out.
+ *   another page loses none of it. It goes once it's saved or approved, and at
+ *   sign-out; Decide later, Dismiss, Retry and Reopen keep it.
  * Nothing in it is sent anywhere. What's read back is checked before use,
  * since anything in the tab could have written it.
  */
@@ -181,7 +182,7 @@ export function rememberedDraft(id: string, basis: string): Record<string, strin
 /** What an item's form opened on: its version, and the description stored for it, which can change on its own. */
 export const itemBasis = (version: number, saved: unknown): string => JSON.stringify([version, saved ?? null]);
 
-/** Decide later saves none of the item's fields, so its draft moves on to the version that answer made. */
+/** An action that saves none of the item's fields, as Decide later or Reopen, moves its draft on to the version it made. */
 export function carryDraft(id: string, from: number, to: number): void {
     const value = read(DRAFT_PREFIX + id);
     if (!isObject(value) || typeof value.basis !== 'string') return;

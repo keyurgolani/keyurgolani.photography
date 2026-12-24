@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { startTransition, useActionState, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { ArchiveRestore, Check, Plus, Save } from 'lucide-react';
 import styles from '../curator.module.css';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
@@ -774,6 +774,9 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
     );
 }
 
+/** The actions that save none of the item's fields, so what's typed there stays the curator's. */
+const SAVES_NO_FIELDS: readonly unknown[] = ['defer', 'dismiss', 'reopen', 'retry'];
+
 /** 14-1's actions on the selected item, each a form the page's server actions take. */
 export default function ItemActions({ detail, order, open, activeRevisionId, series, seriesProblem, note }: ItemActionsProps) {
     const [answered, dispatch, pending] = useActionState(dispatchByIntent, IDLE);
@@ -786,6 +789,8 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
     const [seen] = useState(order);
     // The version an approval or Decide later was sent for. Once the page shows a newer one, the refresh after it has landed, and `open` is current.
     const sentVersion = useRef<number | null>(null);
+    /** The version a press that saves none of the fields was sent for, and the answer the page showed then. */
+    const carrying = useRef<{ version: number; state: InboxActionState } | null>(null);
     /** The series the last press sent, or null for none. */
     const sentSeries = useRef<string | null>(null);
     // Where the page was when a submit named this item in the URL, and what the page showed then. See the effect below.
@@ -802,6 +807,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         if (submitter instanceof HTMLButtonElement && submitter.name) form.set(submitter.name, submitter.value);
         const intent = form.get('intent');
         sentVersion.current = intent === 'approve' || intent === 'defer' ? detail.version : null;
+        carrying.current = SAVES_NO_FIELDS.includes(intent) ? { version: detail.version, state: answered } : null;
         const into = form.get('series');
         sentSeries.current = typeof into === 'string' && into !== 'unassigned' ? into : null;
         setSentFor(detail.version);
@@ -827,17 +833,26 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         const panel = document.getElementById('item-details');
         if (panel) panel.scrollTop = pin.panelTop;
     }, [state, detail]);
-    // Saved, approved or dismissed: what was typed is in the draft, or done with.
-    useEffect(() => {
-        if (state.status === 'done' && state.eventId === detail.id && (state.action === 'edit' || state.action === 'approve' || state.action === 'dismiss')) forgetDraft(detail.id);
-    }, [state, detail.id]);
+    // Saved or approved: what was typed is in the draft. Once for each answer, so words typed since it stay. In a layout
+    // effect, as the one after it, so it's done before the fields, new for each version, look for what to put back.
+    useLayoutEffect(() => {
+        if (answered.status === 'done' && answered.eventId === detail.id && (answered.action === 'edit' || answered.action === 'approve')) forgetDraft(detail.id);
+    }, [answered, detail.id]);
+    // Any other action leaves it typed, so it moves on to the version that action made, one on, and only to that one: a
+    // version someone else made since isn't what it was typed over.
+    useLayoutEffect(() => {
+        const sent = carrying.current;
+        if (sent !== null && answered !== sent.state && answered.status !== 'done') carrying.current = null;
+        else if (sent !== null && detail.version === sent.version + 1) {
+            carryDraft(detail.id, sent.version, detail.version);
+            carrying.current = null;
+        }
+    }, [answered, detail.id, detail.version]);
     // After an approval or Decide later, open the next item that needs a decision (owner, 2026-10-25). Reopen and the rest stay on the item.
     useEffect(() => {
         if (state.status !== 'done' || (state.action !== 'approve' && state.action !== 'defer') || state.eventId !== detail.id) return;
         if (sentVersion.current === null || detail.version === sentVersion.current) return;
-        // Decide later saves nothing that was typed, so it stays kept, for when the item is opened again.
         if (state.action === 'approve' && sentSeries.current) rememberSeries(sentSeries.current);
-        if (state.action === 'defer') carryDraft(detail.id, sentVersion.current, detail.version);
         sentVersion.current = null;
         const fromName = fileParts(detail.sourcePath).name;
         moveOn({ to: nextItemId(seen, detail.id, open), from: detail.id, fromName, message: arrivalMessage(state.action, fromName, state.message) });
