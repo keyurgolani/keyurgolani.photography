@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SITE_NAME } from '@/lib/site/metadata';
 import ErrorPage from '../error';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -56,6 +57,25 @@ describe('app/error', () => {
     const heading = screen.getByRole('heading', { level: 1, name: 'Something went wrong' });
     expect(nav.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("This page didn’t load. Try again in a moment.")).toBeInTheDocument();
+  });
+
+  it('names the tab for what happened, ahead of the title of the page that did not load', () => {
+    document.head.innerHTML = '<title>Work · Keyur Golani Photography</title>';
+    render(<ErrorPage error={failure} reset={vi.fn()} />);
+    expect(document.title).toBe(`Something went wrong · ${SITE_NAME}`);
+  });
+
+  it('puts focus on its heading when it replaces a page already open, and leaves a first page alone', () => {
+    const { unmount } = render(<ErrorPage error={failure} reset={vi.fn()} />);
+    expect(document.body).toHaveFocus();
+    unmount();
+    document.documentElement.dataset.hydrated = 'true';
+    try {
+      render(<ErrorPage error={failure} reset={vi.fn()} />);
+      expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    } finally {
+      delete document.documentElement.dataset.hydrated;
+    }
   });
 
   it('never shows the message, the digest, or a path', () => {

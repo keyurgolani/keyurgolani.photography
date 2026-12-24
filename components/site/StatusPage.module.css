@@ -14,8 +14,9 @@
   color-scheme: var(--gah-color-scheme, dark);
 }
 
-/* The serif and its weight come from the global heading rule. */
+/* The serif and its weight come from the global heading rule. As wide as its words, for the ring round them. */
 .heading {
+  width: fit-content;
   margin: 0;
   font-size: var(--gah-type-display);
   line-height: var(--gah-display-leading);
