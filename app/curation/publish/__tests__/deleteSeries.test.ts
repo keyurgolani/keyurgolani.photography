@@ -49,7 +49,7 @@ async function deleteLowTide(): Promise<void> {
     const emptied = await writeAuthoredRecord({ ...before, photoIds: [], chapters: [], cover: null, openingPhotoId: undefined } as never, { expectedVersion: before.version, root: fixture.root, review: { baseRevisionId: await live(), origin: 'curator', actor: 'curator:web', reviewedAt: new Date().toISOString() } });
     const page = await loadSeriesDetail(LOW_TIDE);
     if (page.state !== 'ready') throw new Error(page.state);
-    expect(page.detail.goes).toEqual({ live: true, onHome: true, onlyOnHome: false });
+    expect(page.detail.goes).toEqual({ live: true, wasPublic: true, onHome: true, onlyOnHome: false });
     const form = new FormData();
     for (const [name, value] of Object.entries({ seriesId: LOW_TIDE, version: emptied.version, base: await live(), onWork: 'yes', onHome: 'yes' })) form.set(name, String(value));
     expect(await runSeriesAction('delete', form)).toMatchObject({ status: 'done' });

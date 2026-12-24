@@ -103,6 +103,7 @@ export default function DeleteSeries({ detail, activeRevisionId }: { detail: Ser
                                     Delete the series {seriesName(detail.title)}? {goesWith(detail)} No photograph is deleted.
                                 </p>
                                 <p>{goes.live ? `Visitors go on seeing it until you publish. Then its page, /work/${detail.slug}, is gone.` : "It isn't on the site, so visitors see no change."}</p>
+                                <p>{goes.wasPublic ? 'You can put it back until you publish, and after that from History.' : 'You can put it back until you next publish or restore a revision, but not after that.'}</p>
                                 {goes.onlyOnHome ? <p>It&apos;s the only series Home features, so choose another before you publish.</p> : null}
                                 <div className={styles.actions}>
                                     <button type="button" className={styles.button} onClick={() => pending || cancel()} {...offWhile(pending)}>

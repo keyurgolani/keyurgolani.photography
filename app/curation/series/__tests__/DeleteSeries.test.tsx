@@ -22,7 +22,7 @@ const { default: DeletedSeries } = await import('../DeletedSeries');
 const { holdsDrafts, rememberDraft } = await import('../../inbox/journey');
 
 const LIVE = `rev_${'b'.repeat(64)}`;
-const detail = (overrides: Partial<SeriesDetail> = {}): SeriesDetail => ({ id: 'ser_harbor', version: 4, title: 'Harbor', slug: 'harbor', statement: '', shortStatement: '', visibility: 'published', photoCount: 0, carriedOver: false, inWorkOrder: true, hasCover: false, goes: { live: true, onHome: true, onlyOnHome: true }, ...overrides });
+const detail = (overrides: Partial<SeriesDetail> = {}): SeriesDetail => ({ id: 'ser_harbor', version: 4, title: 'Harbor', slug: 'harbor', statement: '', shortStatement: '', visibility: 'published', photoCount: 0, carriedOver: false, inWorkOrder: true, hasCover: false, goes: { live: true, wasPublic: true, onHome: true, onlyOnHome: true }, ...overrides });
 const show = (overrides?: Partial<SeriesDetail>) => render(<DeleteSeries detail={detail(overrides)} activeRevisionId={LIVE} />);
 const GONE = { seriesId: 'ser_harbor', title: 'Harbor', live: false, version: 5, activeRevisionId: LIVE, canPutBack: true };
 const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole('button', { name })));
@@ -50,15 +50,16 @@ describe('Delete this series', () => {
         expect(question).toHaveFocus();
         const group = screen.getByRole('group', { name: /^Delete the series Harbor\?/ });
         expect(group).toHaveTextContent('Visitors go on seeing it until you publish. Then its page, /work/harbor, is gone.');
+        expect(group).toHaveTextContent('You can put it back until you publish, and after that from History.');
         expect(group).toHaveTextContent("It's the only series Home features, so choose another before you publish.");
         await press('Yes, delete it');
         expect(sent.forms).toEqual([{ seriesId: 'ser_harbor', version: '4', base: LIVE, onWork: 'yes', onHome: 'yes' }]);
     });
 
     it('cancels back to its button, and says only what is so for a series nobody has seen', async () => {
-        show({ inWorkOrder: false, visibility: 'draft', goes: { live: false, onHome: false, onlyOnHome: false } });
+        show({ inWorkOrder: false, visibility: 'draft', goes: { live: false, wasPublic: false, onHome: false, onlyOnHome: false } });
         await press('Delete series');
-        expect(screen.getByRole('group')).toHaveTextContent("Delete the series Harbor? Its words go with it. No photograph is deleted.It isn't on the site, so visitors see no change.");
+        expect(screen.getByRole('group')).toHaveTextContent("Delete the series Harbor? Its words go with it. No photograph is deleted.It isn't on the site, so visitors see no change.You can put it back until you next publish or restore a revision, but not after that.");
         await press('Cancel');
         expect(screen.queryByRole('group')).toBeNull();
         expect(screen.getByRole('button', { name: 'Delete series' })).toHaveFocus();

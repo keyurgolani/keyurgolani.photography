@@ -50,7 +50,7 @@ export interface SeriesDetail {
     /** One of its own photographs is its cover. */
     hasCover: boolean;
     /** With no photographs, so it can be deleted: what that takes with it besides its words. Absent while it has any. */
-    goes?: { live: boolean; onHome: boolean; onlyOnHome: boolean };
+    goes?: { live: boolean; /** Whether any revision ever had it, so History can bring it back. */ wasPublic: boolean; onHome: boolean; onlyOnHome: boolean };
     /** Its photographs with no description, which a publish stops on, and the first of them. Absent with none. */
     undescribed?: { count: number; first: string };
     /** Its photographs that another published series holds too, by that series, and the first of them. Absent with none. */

@@ -632,7 +632,7 @@ export async function loadSeriesDetail(seriesId: string): Promise<{ state: 'read
             inWorkOrder: order.has(record.id),
             hasCover: record.cover !== null && record.photoIds.includes(record.cover.photoId),
             ...(await undescribedIn(status.root, record.id, shown)),
-            ...(record.photoIds.length === 0 ? { goes: { live: await publishedIn(status.root, activeRevisionId, record.id), ...(await homeOf(status.root, record.id)) } } : {}),
+            ...(record.photoIds.length === 0 ? { goes: { live: await publishedIn(status.root, activeRevisionId, record.id), wasPublic: await everPublished(status.root, record.id), ...(await homeOf(status.root, record.id)) } } : {}),
             ...(shared ? { shared } : {}),
         },
     };
