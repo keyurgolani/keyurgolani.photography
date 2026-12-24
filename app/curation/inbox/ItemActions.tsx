@@ -8,7 +8,8 @@ import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem
 import { keepPage } from '../keepPage';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import DraftNote from './DraftNote';
-import { carryDraft, forgetDraft, itemBasis, itemUrl, lastSeries, moveOn, rememberDraft, rememberedDraft, rememberSeries } from './journey';
+import OlderWords from './OlderWords';
+import { carryDraft, dropOlderWords, forgetDraft, itemBasis, itemUrl, keepOlderWords, lastSeries, moveOn, olderWords, rememberDraft, rememberedDraft, rememberSeries, setAside } from './journey';
 import Thumbnail from '../series/Thumbnail';
 import {
     ARCHIVE_TAKEDOWN,
@@ -539,6 +540,8 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
     const unsaved = seriesTouched || placement !== null || description !== savedText || decorative !== (saved?.kind === 'decorative');
     const basis = itemBasis(detail.version, saved);
     const [kept, setKept] = useState(true);
+    // Words typed over an older version of the item, which the form offers and never puts in by itself.
+    const [older, setOlder] = useState<string[]>([]);
     const restored = useRef(false);
     useEffect(() => {
         if (restored.current) {
@@ -548,6 +551,11 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         }
         // The first run, once the page is hydrated: the server can't know the draft, so the form opens on what's stored.
         restored.current = true;
+        // Words already saved, as when only the answer to the save was lost, need no offer.
+        setAside(detail.id, basis, ['description']);
+        const typedBefore = olderWords(detail.id, 'description');
+        if (typedBefore.includes(savedText)) dropOlderWords(detail.id, 'description', savedText);
+        setOlder(typedBefore.filter((text) => text !== savedText));
         const draft = rememberedDraft(detail.id, basis);
         if (draft === null) return;
         setDescription(draft.description ?? savedText);
@@ -603,6 +611,23 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         observer.observe(box);
         return () => observer.disconnect();
     }, [description]);
+    const dropOlder = (text: string) => {
+        dropOlderWords(detail.id, 'description', text);
+        setOlder((words) => words.filter((entry) => entry !== text));
+        // The buttons go with the press, so focus goes to the field they're about.
+        descriptionRef.current?.focus({ preventScroll: true });
+    };
+    const applyOlder = (text: string) => {
+        if (saving) return;
+        // What's typed there now and not saved takes the place of what goes in, so neither is lost.
+        const typed = description.trim();
+        const swapped = typed !== '' && typed !== text && description !== savedText;
+        if (swapped) keepOlderWords(detail.id, 'description', typed);
+        setDescription(text);
+        setDecorative(false);
+        dropOlder(text);
+        if (swapped) setOlder((words) => [...words.filter((entry) => entry !== typed), typed]);
+    };
     // A position chosen for one series means nothing in another, so a new series starts from its own default.
     const pickSeries = (value: string) => {
         if (saving) return;
@@ -666,6 +691,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             {unknownSuggestion ? <p className={styles.hint}>The suggested series {unknownSuggestion} isn&apos;t in the working layer any more.</p> : null}
             {seriesProblem ? <p className={styles.hint}>{seriesProblem}</p> : null}
 
+            <OlderWords words={older} record="item" onUse={applyOlder} onDiscard={(text) => saving || dropOlder(text)} off={submitOff(saving)} />
             <label className={styles.label}>
                 Draft description
                 {/* Three lines at least, so it reads as a sentence to write, and it grows. A description can't hold a line

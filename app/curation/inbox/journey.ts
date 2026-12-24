@@ -179,6 +179,46 @@ export function rememberedDraft(id: string, basis: string): Record<string, strin
     return Object.values(value.fields).every((field) => typeof field === 'string' && field.length <= DRAFT_MAX) ? (value.fields as Record<string, string>) : null;
 }
 
+/** The key starts as a draft's does, so sign-out clears it with them. */
+const olderKey = (id: string, name: string) => `${DRAFT_PREFIX}older:${name}:${id}`;
+
+/**
+ * Words typed in the field `name` of the record `id` before it changed, and never saved, oldest first: for the form to
+ * offer above the field, and never to put back by itself. setAside() puts them here.
+ */
+export function olderWords(id: string, name: string): string[] {
+    const value = read(olderKey(id, name));
+    return Array.isArray(value) ? value.filter((text): text is string => typeof text === 'string' && text !== '' && text.length <= DRAFT_MAX) : [];
+}
+
+/** False when the browser wouldn't keep them. */
+export function keepOlderWords(id: string, name: string, text: string): boolean {
+    const list = olderWords(id, name);
+    return list.includes(text) || write(olderKey(id, name), [...list, text]);
+}
+
+export function dropOlderWords(id: string, name: string, text: string): void {
+    const left = olderWords(id, name).filter((entry) => entry !== text);
+    if (left.length > 0) write(olderKey(id, name), left);
+    else forgetDraft(`older:${name}:${id}`);
+}
+
+/**
+ * A draft kept on another basis than the form opens on, moved to a list of its own for each of its text fields `names`,
+ * so typing something new there, or saving, takes none of it away.
+ */
+export function setAside(id: string, basis: string, names: readonly string[]): void {
+    const value = read(DRAFT_PREFIX + id);
+    if (!isObject(value) || typeof value.basis !== 'string' || value.basis === basis) return;
+    const fields = rememberedDraft(id, value.basis) ?? {};
+    const texts = names.map((name) => [name, fields[name]?.trim() ?? ''] as const).filter(([, text]) => text !== '');
+    // Forgotten only once the browser has all of them in their lists.
+    if (texts.every(([name, text]) => keepOlderWords(id, name, text))) forgetDraft(id);
+}
+
+/** Whether this tab holds something typed or chosen on an item and not saved, on whichever version. */
+export const holdsDraft = (id: string): boolean => read(DRAFT_PREFIX + id) !== null || olderWords(id, 'description').length > 0;
+
 /** What an item's form opened on: its version, and the description stored for it, which can change on its own. */
 export const itemBasis = (version: number, saved: unknown): string => JSON.stringify([version, saved ?? null]);
 
