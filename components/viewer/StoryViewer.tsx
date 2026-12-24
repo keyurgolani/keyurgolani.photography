@@ -20,6 +20,7 @@ import {
     technicalFacts,
 } from './viewerLabels';
 import { fitSizes, zoomWidth } from './viewerSizes';
+import { prefersReducedMotion } from '@/components/motion/usePrefersReducedMotion';
 import styles from './StoryViewer.module.css';
 
 export interface StoryViewerProps {
@@ -193,6 +194,15 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
     const technicalOpen = shell === null ? ownTechnical : shell.technicalOpen;
     const setTechnicalOpen = shell === null ? setOwnTechnical : shell.setTechnicalOpen;
     const technicalId = useId();
+    const panel = useRef<HTMLDivElement>(null);
+    /** Set by a press that opens the panel, not by a move that keeps it open. */
+    const revealPanel = useRef(false);
+    // The panel opens under the fold, so a press that opens it brings it into view: the facts are what it asked for.
+    useEffect(() => {
+        if (!revealPanel.current) return;
+        revealPanel.current = false;
+        if (technicalOpen) panel.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
+    }, [technicalOpen]);
     const readingId = useId();
 
     const accent = accentValue(photo.accent, series.accent);
@@ -316,12 +326,15 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                             aria-expanded={technicalOpen}
                             aria-controls={technicalId}
                             data-viewer-focus="technical"
-                            onClick={() => setTechnicalOpen(!technicalOpen)}
+                            onClick={() => {
+                                revealPanel.current = !technicalOpen;
+                                setTechnicalOpen(!technicalOpen);
+                            }}
                         >
                             <SlidersHorizontal aria-hidden="true" size={16} />
                             {technicalOpen ? HIDE_TECHNICAL : SHOW_TECHNICAL}
                         </button>
-                        <div id={technicalId} className={styles.panel} hidden={!technicalOpen}>
+                        <div ref={panel} id={technicalId} className={styles.panel} hidden={!technicalOpen}>
                             <p className={styles.label}>{TECHNICAL_SOURCE}</p>
                             <dl className={styles.facts}>
                                 {facts.map((fact) => (

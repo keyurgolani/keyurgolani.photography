@@ -18,6 +18,9 @@ vi.mock('next/link', () => ({
     ),
 }));
 
+// jsdom has no scrollIntoView, which a press on the technical toggle calls.
+Element.prototype.scrollIntoView = () => undefined;
+
 const PHOTO_ID = 'ph_00000000-0000-4000-8000-000000000003';
 const REF = { photoId: PHOTO_ID, assetRevision: `sha256-${'3'.repeat(64)}`, profileId: 'p_0123456789abcdef' };
 
@@ -192,6 +195,19 @@ describe('StoryViewer', () => {
         fireEvent.click(toggle);
         expect(toggle).toHaveAttribute('aria-expanded', 'false');
         expect(document.activeElement).toBe(toggle);
+    });
+
+    it('brings the technical details into view when a press opens them, not when one closes them', () => {
+        const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+        renderViewer();
+        const toggle = screen.getByRole('button', { name: SHOW_TECHNICAL });
+        expect(scrolled, 'at rest').not.toHaveBeenCalled();
+        fireEvent.click(toggle);
+        expect(scrolled.mock.contexts).toEqual([document.getElementById(toggle.getAttribute('aria-controls')!)]);
+        expect(scrolled).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' });
+        fireEvent.click(toggle);
+        expect(scrolled).toHaveBeenCalledTimes(1);
+        scrolled.mockRestore();
     });
 
     it('toggles Zoom as a pressed state, and the zoomed photograph sits in a scroll region the keyboard can reach', () => {

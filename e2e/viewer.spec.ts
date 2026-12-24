@@ -732,6 +732,23 @@ test('the technical details open apart from the photograph, and the first photog
     expect(overlap, 'the panel never covers the photograph').toBeLessThanOrEqual(0);
 });
 
+test('a press that opens the technical details brings them into view, and a move that keeps them open doesn\'t go to them', async ({ page }) => {
+    // At once, so the scroll is over when it's read. The unit test covers the smooth one.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openViewer(page, P[0]);
+    const toggle = technical(page);
+    await toggle.click();
+    const panel = page.locator(`[id="${await toggle.getAttribute('aria-controls')}"]`);
+    await expect.poll(() => panel.evaluate((element) => innerHeight - element.getBoundingClientRect().bottom), 'the facts are on screen').toBeGreaterThanOrEqual(0);
+    const shown = await page.evaluate(() => scrollY);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL(`${origin()}${href(P[1])}`);
+    await expect(technical(page)).toHaveAttribute('aria-expanded', 'true');
+    // Not 0: focus was on the toggle, which leaves with its photograph, and lands on Next, which scrolls in with its own room.
+    expect(await page.evaluate(() => scrollY)).toBeLessThan(shown);
+});
+
 test('Close, the position and Zoom stay on screen at the foot of the page, over the reading area', async ({ page }) => {
     await page.setViewportSize({ width: page.viewportSize()!.width, height: 480 });
     await openViewer(page, P[1]);

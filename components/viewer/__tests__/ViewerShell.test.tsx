@@ -11,6 +11,9 @@ import SiteRoutesProvider from '@/components/site/SiteRoutes';
 import ViewerShell from '../ViewerShell';
 import type { ViewerMode } from '../viewerContext';
 
+// jsdom has no scrollIntoView, which a press on the technical toggle calls.
+Element.prototype.scrollIntoView = () => undefined;
+
 // jsdom has HTMLDialogElement but no showModal() or close(), so these stand in:
 // showModal() opens the dialog and focuses its first control, as the browser's
 // dialog focusing steps do, and close() fires close once, as the browser does.
