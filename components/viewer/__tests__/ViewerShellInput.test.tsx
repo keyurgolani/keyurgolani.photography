@@ -513,6 +513,19 @@ describe('one tap on the photograph', () => {
         expect(bare()).toBe(false);
     });
 
+    const fail = () => fireEvent.error(screen.getByRole('img'));
+
+    it('is the button\'s own on Try again, which leaves the controls where they are when the photograph arrives', () => {
+        renderShell('page', 2, { withImage: true });
+        fail();
+        const retry = screen.getByRole('button', { name: 'Try again' });
+        tap(retry);
+        fireEvent.click(retry);
+        expect(screen.getByRole('img')).toBeInTheDocument();
+        advance(1000);
+        expect(bare()).toBe(false);
+    });
+
     it.each([
         ['a key', () => fireEvent.keyDown(document.body, { key: 'Tab' })],
         ['a tap beside the photograph', () => fireEvent.click(root())],
