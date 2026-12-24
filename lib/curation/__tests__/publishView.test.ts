@@ -81,6 +81,25 @@ describe('the join, over 16-1 reasons', () => {
         expect(link).toBe({ description: 'description', restamp: 'restamp', inbox: 'inbox', hint: 'row' }[fix]);
     });
 
+    it('blames only the photograph whose Inbox item was reopened, and names it on the rows that rest on the same order', () => {
+        const eventId = 'evt_0123456789abcdef01234567';
+        const other = 'ph_00000000-0000-4000-8000-000000000002';
+        const order: FieldReviewState = { record: { kind: 'series', id: SERIES }, field: 'photoIds', state: 'stale', reason: 'item-reopened', eventId };
+        const adds = (id: string, digit: string) => change('item-reopened', { id: digit.repeat(16), record: { kind: 'photo', id }, field: '', category: 'new', review: { state: 'stale', fields: [order] } });
+        const moves = (id: string, digit: string) => change('item-reopened', { id: digit.repeat(16), record: { kind: 'series', id: SERIES }, field: `photoIds[${id}]`, category: 'moved', before: { position: 1 }, after: { position: 2 }, review: { state: 'stale', fields: [order] } });
+        const twoPhotos = { ...layer, photos: [...layer.photos, { ...layer.photos[0], id: other, title: 'Salt lines' }] } as unknown as WorkingLayer;
+        const inbox = new Map([[eventId, { id: eventId, type: 'new', photoId: PHOTO, status: 'open', lastObservedAt: '2026-10-25T08:30:00.000Z' }]]);
+        const diff: CatalogDiff = { activeRevisionId: REV(2), empty: false, changes: [adds(PHOTO, 'a'), adds(other, 'b'), moves(PHOTO, 'c'), moves(other, 'd')] };
+        const { ledger, blockers } = buildLedger({ diff, layer: twoPhotos, active: content, candidate: content as CandidateContent, registry: null, review: { ...review, inbox }, activations: [], issues: null, media: { draft: (url) => url, live: (url) => url } });
+        const own = 'Its Inbox item needs a decision again.';
+        const waits = 'Waits for Pier lamps, whose Inbox item needs a decision again.';
+        expect(ledger.authored.map((row) => row.detail)).toEqual([own, waits, own, waits]);
+        // They all still block, and each link says whose item it opens.
+        expect(ledger.authored.every((row) => row.blocks)).toBe(true);
+        expect(blockers.map((blocker) => blocker.message)).toEqual([own, waits, own, waits].map((text) => `Stale review: ${text.charAt(0).toLowerCase()}${text.slice(1)}`));
+        expect([ledger.authored[1].fix, ledger.authored[3].fix, blockers[1].link]).toEqual(Array(3).fill({ type: 'inbox', record: 'Pier lamps', eventId }));
+    });
+
     it('sends a photograph with no description to where one is written, on load and after Validate, and offers no review', () => {
         const record: Issue['record'] = { kind: 'photo', id: PHOTO };
         const unstamped: FieldReviewState = { record, field: 'alt', state: 'unreviewed', reason: 'no-stamp' };

@@ -186,7 +186,7 @@ describe('Use the published value (A9)', () => {
         const row = rowAbout(screen, MOVED);
         const record = await readAuthoredRecord(fixture.root, 'series', LOW_TIDE);
         const state = await publishAction(IDLE_STATE, publishedForm(screen, row, { id: LOW_TIDE, version: record?.version ?? 0, valueHash: hashValue(record?.kind === 'series' ? record.photoIds : null) }));
-        expect(state.answer).toMatchObject({ kind: 'fix-refused', text: 'Its Inbox item needs a decision again, so nothing was written. Decide it in the Inbox first.' });
+        expect(state.answer).toMatchObject({ kind: 'fix-refused', text: 'An Inbox item it rests on needs a decision again, so nothing was written. Decide it in the Inbox first.' });
     });
 
     it('runs requireCurator() first: an anonymous post is refused before a field is read, and writes nothing', async () => {

@@ -438,7 +438,7 @@ describe('the fixes keep the Inbox in charge of what it settled', () => {
         const series = await readAuthoredRecord(fixture.root, 'series', LOW_TIDE);
         if (series === null) throw new Error('No Low Tide Hours');
         const refused = await publishAction(IDLE_STATE, form({ intent: 'mark-reviewed', rowId: 'chg-0000000000000000', kind: 'series', id: LOW_TIDE, version: series.version, hashes: JSON.stringify({ photoIds: hashValue(series.photoIds) }), field: 'order', active: screen.active.revisionId }));
-        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: 'chg-0000000000000000', text: 'Its Inbox item needs a decision again, so nothing was written. Decide it in the Inbox first.' });
+        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: 'chg-0000000000000000', text: 'An Inbox item it rests on needs a decision again, so nothing was written. Decide it in the Inbox first.' });
         expect(await readAuthoredRecord(fixture.root, 'series', LOW_TIDE)).toEqual(series);
     });
 
@@ -450,7 +450,7 @@ describe('the fixes keep the Inbox in charge of what it settled', () => {
         expect((await stillRight(screen, moved)).answer).toEqual({ kind: 'fixed', rowId: moved.id });
         expect((await readAuthoredRecord(fixture.root, 'series', SALT_ROADS))?.review?.fields.photoIds).toMatchObject({ baseRevisionId: fixture.revisions[1], actor: 'curator:web', event: { id: fixture.breakwaterEvent } });
         await reopenBreakwater(fixture);
-        expect(rowAbout(await view(), 'Pier lamps moves from position 7 to 2 in Salt Roads')).toMatchObject({ review: 'stale', blocks: true, detail: 'Its Inbox item needs a decision again.', fix: { type: 'inbox', eventId: fixture.breakwaterEvent } });
+        expect(rowAbout(await view(), 'Pier lamps moves from position 7 to 2 in Salt Roads')).toMatchObject({ review: 'stale', blocks: true, detail: `Waits for ${BREAKWATER_TITLE}, whose Inbox item needs a decision again.`, fix: { type: 'inbox', eventId: fixture.breakwaterEvent } });
     });
 
     it('refuses Still right once the Inbox item is reopened, where the stale base would have hidden it, and writes nothing', async () => {
@@ -460,7 +460,7 @@ describe('the fixes keep the Inbox in charge of what it settled', () => {
         await reopenBreakwater(fixture);
         const before = await readAuthoredRecord(fixture.root, 'series', SALT_ROADS);
         const refused = await stillRight(screen, moved);
-        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: moved.id, text: 'Its Inbox item needs a decision again, so nothing was written. Decide it in the Inbox first.' });
+        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: moved.id, text: 'An Inbox item it rests on needs a decision again, so nothing was written. Decide it in the Inbox first.' });
         expect(await readAuthoredRecord(fixture.root, 'series', SALT_ROADS)).toEqual(before);
     });
 
@@ -469,7 +469,7 @@ describe('the fixes keep the Inbox in charge of what it settled', () => {
         await reopenBreakwater(fixture);
         const screen = await view();
         const moved = rowAbout(screen, 'Pier lamps moves from position 7 to 2 in Salt Roads');
-        expect(moved).toMatchObject({ blocks: true, detail: 'Its Inbox item needs a decision again.', fix: { type: 'inbox', eventId: fixture.breakwaterEvent } });
+        expect(moved).toMatchObject({ blocks: true, detail: `Waits for ${BREAKWATER_TITLE}, whose Inbox item needs a decision again.`, fix: { type: 'inbox', eventId: fixture.breakwaterEvent } });
         expect(screen.blockers.find((blocker) => blocker.rowId === moved.id)?.link).toMatchObject({ type: 'inbox', eventId: fixture.breakwaterEvent });
     });
 
