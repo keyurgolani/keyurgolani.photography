@@ -97,6 +97,38 @@ test('the keyboard finds it whole at once, and holds it', async ({ page, isMobil
     await expect(menu(page)).toHaveAttribute('data-menu', 'back');
 });
 
+test('with text so large that it takes two rows it stays at the top, and everything in it is still reached', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'On a phone alone.');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, LONG);
+    await page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%'));
+    await scrollBy(page, 900);
+    await scrollBy(page, -100);
+    await expect(menu(page)).toHaveCSS('position', 'static');
+    await expect(menu(page)).not.toBeInViewport();
+    await scrollBy(page, -800);
+    for (const control of await menu(page).locator('a, button').all()) await expect(control).toBeInViewport({ ratio: 1 });
+});
+
+test('moving back through it by keyboard leaves the page where it is', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'On a phone alone.');
+    await open(page, LONG);
+    await scrollBy(page, 900);
+    await scrollBy(page, -100);
+    await expect(menu(page)).toHaveAttribute('data-menu', 'back');
+    const y = await page.evaluate(() => window.scrollY);
+    await menu(page).getByRole('link', { name: 'About', exact: true }).focus();
+    const at: string[] = [];
+    for (let press = 0; press < 4; press++) {
+        await page.keyboard.press('Shift+Tab');
+        await page.waitForTimeout(200);
+        at.push(await page.evaluate(() => `${document.activeElement!.getAttribute('href')} ${window.scrollY}`));
+        // Every one of them in sight, the skip link before the menu too.
+        expect(await page.evaluate(() => document.activeElement!.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
+    }
+    expect(at).toEqual([`/work ${y}`, `/ ${y}`, `/ ${y}`, `#content ${y}`]);
+});
+
 test('it stays off a pinched page', async ({ page, isMobile }) => {
     test.skip(!isMobile || !realTouches(page), 'Only Chromium takes two real fingers here.');
     await open(page, LONG);

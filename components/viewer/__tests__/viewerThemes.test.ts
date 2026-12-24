@@ -34,9 +34,10 @@ function resolve(value: string, ...scopes: Record<string, string>[]): string {
   });
 }
 
-/** Every custom property a theme's rules declare, the shared rule included. */
+/** Every custom property the Viewer has in a theme: the surface's own, then what the theme's rules declare over them. */
 function tokens(theme: string, scope: '.viewer') {
   const found: Record<string, string> = {};
+  postcss.parse(SURFACE).walkDecls((decl) => void (found[decl.prop] = decl.value));
   root.walkRules((rule: Rule) => {
     const mine = rule.selectors.some((selector) => selector.includes(`[data-theme='${theme}']`) && selector.endsWith(` ${scope}`));
     if (mine) rule.walkDecls((decl: Declaration) => void (found[decl.prop] = decl.value));
@@ -95,7 +96,7 @@ describe('the Viewer in Dark', () => {
     expect(value('.frame', 'box-shadow')).toBe('var(--viewer-surround)');
     expect(value('.caption', 'color')).toBe('var(--cc-caption-ink, inherit)');
     // One plain ground, as in every other theme.
-    expect(SURFACE).toContain('--cc-bands: none;');
+    expect(value('.viewer', 'background')).toBe('var(--cc-ground)');
   });
 });
 
@@ -105,7 +106,6 @@ describe('the Viewer in Black (OLED)', () => {
 
   it("is the print alone on the screen's black: no bands, solid black bars, no rules, no mat, a bare print", () => {
     expect([viewer['--cc-ground'], viewer['--cc-chrome']]).toEqual(['#000000', '#000000']);
-    expect(viewer['--cc-bands']).toBe('none');
     expect(viewer['--cc-rule']).toBe('transparent');
     expect(viewer['--gah-surround-lg'], 'no mat').toBeUndefined();
     expect(viewer['--gah-room-lg'], 'no room for one').toBeUndefined();
@@ -143,7 +143,6 @@ describe.each(THEMES)('the Viewer in %s', (theme) => {
 
   it('sets its whole room: no bands, its own inks, a solid panel, a matted print and no hairline', () => {
     for (const name of CC) expect(viewer[name], name).toBeDefined();
-    expect(viewer['--cc-bands']).toBe('none');
     // A transparent hairline, which forced colours paint in a system colour once they drop the surround.
     expect(viewer['--gah-viewer-image-outline']).toBe('1px solid transparent');
     expect(viewer['--gah-viewer-fit']).toBe('contain');

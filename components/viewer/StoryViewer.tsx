@@ -25,6 +25,7 @@ import {
     technicalFacts,
 } from './viewerLabels';
 import { fitSizes, zoomWidth } from './viewerSizes';
+import { useZoomFile } from './useZoomFile';
 import { prefersReducedMotion } from '@/components/motion/usePrefersReducedMotion';
 import styles from './StoryViewer.module.css';
 
@@ -115,6 +116,9 @@ function Photograph({ photoId, image, alt, zoomed, largest, failed, setFailed }:
         setAttempt((value) => value + 1);
         setFailed(false);
     });
+    const zoomedWidth = zoomed ? Math.max(zoomWidth(fitted, largest), Math.ceil(enlarged)) : null;
+    // The box grows at once, and the file on screen fills it until the larger one is in.
+    const zoomFile = useZoomFile(frame, zoomedWidth);
     const shape = { '--ratio': `${image.width} / ${image.height}` } as CSSProperties;
     if (failed) {
         return (
@@ -136,7 +140,6 @@ function Photograph({ photoId, image, alt, zoomed, largest, failed, setFailed }:
             </div>
         );
     }
-    const zoomedWidth = zoomed ? Math.max(zoomWidth(fitted, largest), Math.ceil(enlarged)) : null;
     return (
         <figure
             ref={frame}
@@ -149,7 +152,7 @@ function Photograph({ photoId, image, alt, zoomed, largest, failed, setFailed }:
                 key={attempt}
                 asset={image}
                 alt={alt}
-                sizes={zoomedWidth === null ? fitSizes(image.width, image.height) : `${zoomedWidth}px`}
+                sizes={zoomedWidth === null || zoomFile === null ? fitSizes(image.width, image.height) : `${zoomFile}px`}
                 loading="eager"
                 fetchPriority="high"
                 preload={zoomedWidth === null}

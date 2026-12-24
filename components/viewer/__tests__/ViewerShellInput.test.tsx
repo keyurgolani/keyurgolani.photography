@@ -10,6 +10,7 @@ import { mediaUrl } from '@/lib/media/url';
 import { setPrefersReducedMotion } from '@/test/matchMedia';
 import StoryViewer from '../StoryViewer';
 import ViewerShell, { MOVE_WAIT_MS, OFFLINE_NOTICE_MS } from '../ViewerShell';
+import * as pageRequests from '@/components/site/pageRequests';
 import { lateText, offlineText } from '../viewerLabels';
 import ViewerUnavailable from '../ViewerUnavailable';
 import type { ViewerMode } from '../viewerContext';
@@ -1260,6 +1261,51 @@ describe('offline (#178)', () => {
         expect(router.replace).toHaveBeenCalledTimes(1);
         fireEvent.click(step('Previous photograph'));
         expect(router.replace).toHaveBeenLastCalledWith(photoHref(2), { scroll: false });
+    });
+
+    it('a move asked for offline waits for the zoom to end, whenever the connection returns', () => {
+        renderShell('page', 2, { withImage: true });
+        go(false);
+        fireEvent.click(step('Next photograph'));
+        fireEvent.click(zoom());
+        go(true);
+        expect(router.replace).not.toHaveBeenCalled();
+        expect(zoom()).toHaveAttribute('aria-pressed', 'true');
+        expect(document.querySelector('[data-viewer-offline]'), 'no longer offline').toBeNull();
+        fireEvent.click(zoom());
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(3), { scroll: false });
+    });
+
+    it('and a press meanwhile is the move made', () => {
+        renderShell('page', 2, { withImage: true });
+        go(false);
+        fireEvent.click(step('Previous photograph'));
+        fireEvent.click(zoom());
+        go(true);
+        fireEvent.click(step('Next photograph'));
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(3), { scroll: false });
+        expect(zoom()).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('a move cut off on its way is held while the visitor is zoomed in, with no word that it is late', () => {
+        vi.useFakeTimers();
+        const release = vi.fn();
+        const hold = vi.spyOn(pageRequests, 'holdPage').mockReturnValue(release);
+        const view = renderShell('page', 2, { withImage: true });
+        fireEvent.click(step('Next photograph'));
+        go(false);
+        fireEvent.click(zoom());
+        expect(hold).toHaveBeenCalledExactlyOnceWith(photoHref(3));
+        go(true);
+        advance(MOVE_WAIT_MS * 2);
+        expect(document.querySelector('[data-viewer-offline]')).toBeNull();
+        expect(release).not.toHaveBeenCalled();
+        // A press there ends the zoom, which lets the same move go on, and asks for no other.
+        fireEvent.click(step('Next photograph'));
+        expect(zoom()).toHaveAttribute('aria-pressed', 'false');
+        expect(release).toHaveBeenCalledOnce();
+        view.move(3);
+        expect(router.replace).toHaveBeenCalledTimes(1);
     });
 
     it('gives the controls back when a move never comes, so a press asks again', () => {

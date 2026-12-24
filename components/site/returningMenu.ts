@@ -12,14 +12,23 @@ const DOWN_PX = 8;
  */
 export type MenuPlace = 'ready' | 'back' | 'away' | undefined;
 
+/** Whether the menu's parts stand under one another, as very large text has them. */
+const wraps = (nav: HTMLElement) => {
+    const boxes = [...nav.querySelectorAll(':scope > *, li')].map((part) => part.getBoundingClientRect()).filter((box) => box.height > 0);
+    return Math.max(...boxes.map((box) => box.top)) >= Math.min(...boxes.map((box) => box.bottom));
+};
+
 /**
  * On a phone, brings the menu back as the visitor scrolls up, anywhere down a long page, and sends it off as they
- * scroll on. The menu keeps its room at the page's top, so the page never moves for it. It stays off while the page is
+ * scroll on. `room` is the height it leaves at the page's top, which SiteNav keeps, so the page never moves for it. It stays off while the page is
  * pinched, when it would cover most of what the visitor zoomed in on, and off whatever holds the keyboard's focus.
+ * Nor does it come where its text is so large that it takes more than one row, a sixth of a phone each time: there it
+ * stays at the page's top, a scroll or a Shift+Tab away, and the page's foot has the same links.
  * Focus coming into the menu itself brings it too, and the keyboard's holds it, since a control never has focus unseen.
  */
-export function useReturningMenu(menu: RefObject<HTMLElement | null>, on: boolean): MenuPlace {
+export function useReturningMenu(menu: RefObject<HTMLElement | null>, on: boolean): { place: MenuPlace; room: number } {
     const [place, setPlace] = useState<MenuPlace>(undefined);
+    const [room, setRoom] = useState(0);
     useEffect(() => {
         const nav = menu.current;
         if (!on || !nav || typeof window.matchMedia !== 'function') return;
@@ -31,6 +40,8 @@ export function useReturningMenu(menu: RefObject<HTMLElement | null>, on: boolea
         let frame = 0;
 
         const go = (next: MenuPlace) => {
+            // In its own place still, so this is the room it takes there.
+            if (!now) setRoom(nav.getBoundingClientRect().height);
             now = next;
             setPlace(next);
         };
@@ -50,7 +61,7 @@ export function useReturningMenu(menu: RefObject<HTMLElement | null>, on: boolea
             if (jumped) turn = y;
             else if (step !== 0 && Math.sign(step) !== Math.sign(last - turn)) turn = last;
             last = y;
-            if (!phone.matches || y === 0) {
+            if (!phone.matches || y === 0 || wraps(nav)) {
                 if (now) go(undefined);
             } else if (!now) {
                 if (y > nav.offsetHeight) go('ready');
@@ -84,5 +95,5 @@ export function useReturningMenu(menu: RefObject<HTMLElement | null>, on: boolea
             setPlace(undefined);
         };
     }, [menu, on]);
-    return place;
+    return { place, room };
 }

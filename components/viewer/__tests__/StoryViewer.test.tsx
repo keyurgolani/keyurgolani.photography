@@ -75,6 +75,25 @@ function renderViewer(props: Partial<StoryViewerProps> = {}) {
     );
 }
 
+/** The larger files asked for beside the photograph on screen (useZoomFile), in order. jsdom loads none, so a test says how each went. */
+function zoomFiles() {
+    const asked: HTMLImageElement[] = [];
+    const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')!;
+    vi.spyOn(HTMLImageElement.prototype, 'src', 'set').mockImplementation(function (this: HTMLImageElement, value: string) {
+        src.set!.call(this, value);
+        if (!this.isConnected && this.parentElement?.tagName === 'PICTURE') asked.push(this);
+    });
+    const last = () => asked.at(-1)!;
+    return {
+        asked,
+        sources: () => [...last().parentElement!.querySelectorAll('source')].map((source) => [source.type, source.sizes]),
+        load: () => act(() => void last().dispatchEvent(new Event('load'))),
+        fail: () => act(() => void last().dispatchEvent(new Event('error'))),
+    };
+}
+
+afterEach(() => vi.restoreAllMocks());
+
 describe('StoryViewer', () => {
     it('names the series and the position in the header, with Close back to the series and Zoom', () => {
         const { container } = renderViewer();
@@ -210,6 +229,7 @@ describe('StoryViewer', () => {
     });
 
     it('toggles Zoom as a pressed state, and the zoomed photograph sits in a scroll region the keyboard can reach', () => {
+        const files = zoomFiles();
         const { container } = renderViewer();
         const zoom = screen.getByRole('button', { name: 'Zoom' });
         // The glass's plus, then its minus: what the next press does.
@@ -222,6 +242,7 @@ describe('StoryViewer', () => {
         expect(document.activeElement).toBe(zoom);
         const region = screen.getByRole('region', { name: 'Zoomed photograph' });
         expect(region).toHaveAttribute('tabindex', '0');
+        files.load();
         expect(container.querySelector('source[type="image/webp"]')).toHaveAttribute('sizes', '1920px');
         fireEvent.click(zoom);
         expect(zoom).toHaveAttribute('aria-pressed', 'false');
@@ -460,6 +481,7 @@ describe('StoryViewer', () => {
             },
         );
         try {
+            const files = zoomFiles();
             const { container } = renderViewer();
             const figure = container.querySelector('figure')!;
             const resize = (width: number) =>
@@ -474,13 +496,57 @@ describe('StoryViewer', () => {
             fireEvent.click(screen.getByRole('button', { name: 'Zoom' }));
             // Twice the fitted width, rounded up.
             const sizes = () => container.querySelector('source[type="image/webp"]')?.getAttribute('sizes');
+            files.load();
             expect(sizes()).toBe('1001px');
             // Zoomed, the box follows the window, and the file with it.
             resize(1601.2);
+            expect(sizes(), 'until that one is in').toBe('1001px');
+            files.load();
             expect(sizes()).toBe('1602px');
         } finally {
             vi.unstubAllGlobals();
         }
+    });
+
+    it('keeps the file on screen while a larger one is on its way or can\'t come, and asks again once back online', () => {
+        const files = zoomFiles();
+        const { container } = renderViewer();
+        const fitted = fitSizes(2400, 1600);
+        const sizes = () => container.querySelector('source[type="image/webp"]')?.getAttribute('sizes');
+        const shown = screen.getByRole('img');
+        fireEvent.click(screen.getByRole('button', { name: 'Zoom' }));
+        expect(files.sources()).toEqual([['image/avif', '1920px'], ['image/webp', '1920px']]);
+        expect(sizes()).toBe(fitted);
+        // Its AVIF file fails, then its WebP one, as with no connection.
+        const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+        fireEvent(window, new Event('offline'));
+        files.fail();
+        expect(files.sources()).toEqual([['image/webp', '1920px']]);
+        const before = files.asked.length;
+        files.fail();
+        expect(files.asked, 'nothing left to ask for').toHaveLength(before);
+        expect(container.querySelector('[data-photo="unavailable"]')).toBeNull();
+        expect(screen.getByRole('img')).toBe(shown);
+        expect([sizes(), screen.getByRole('button', { name: 'Zoom' }).getAttribute('aria-pressed')]).toEqual([fitted, 'true']);
+        online.mockReturnValue(true);
+        fireEvent(window, new Event('online'));
+        expect(files.asked).toHaveLength(before + 1);
+        files.load();
+        expect(sizes()).toBe('1920px');
+        expect(screen.getByRole('img'), 'in the same element').toBe(shown);
+        online.mockRestore();
+    });
+
+    it('stops fetching the larger file once Zoom is off', () => {
+        const files = zoomFiles();
+        renderViewer();
+        const zoom = screen.getByRole('button', { name: 'Zoom' });
+        const complete = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
+        fireEvent.click(zoom);
+        const [larger] = files.asked;
+        fireEvent.click(zoom);
+        expect(larger).not.toHaveAttribute('src');
+        complete.mockRestore();
     });
 
     it('asks again when the connection returns, moving focus only from Retry, which goes', () => {
@@ -529,8 +595,10 @@ describe('StoryViewer', () => {
     ])('zooms a photograph fitted at %i px to %i px', (fitted, zoomed) => {
         const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: fitted, height: fitted / 1.5, x: 0, y: 0, top: 0, left: 0, right: fitted, bottom: fitted / 1.5, toJSON: () => ({}) });
         try {
+            const files = zoomFiles();
             const { container } = renderViewer();
             fireEvent.click(screen.getByRole('button', { name: 'Zoom' }));
+            files.load();
             expect(container.querySelector('source[type="image/webp"]')).toHaveAttribute('sizes', `${zoomed}px`);
             // The box works its own width out from the window, up to the file's (viewerSizes.test.ts).
             expect((container.querySelector('figure') as HTMLElement).style.getPropertyValue('--zoom-file')).toBe('1920px');

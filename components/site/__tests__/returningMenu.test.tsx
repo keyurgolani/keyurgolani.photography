@@ -8,12 +8,14 @@ let phone = true;
 
 function Menu({ on = true }: { on?: boolean }) {
   const nav = useRef<HTMLElement>(null);
-  const place = useReturningMenu(nav, on);
+  const { place, room } = useReturningMenu(nav, on);
   return (
     <>
       <nav ref={nav} data-place={place ?? 'top'}>
         <a href="/work">Work</a>
+        <div data-testid="end" />
       </nav>
+      <div data-testid="room">{room}</div>
       <a href="/photo">A photograph</a>
     </>
   );
@@ -72,6 +74,17 @@ describe('the returning menu', () => {
     expect(place()).toBe('top');
   });
 
+  it('says the room it leaves, as it was in its own place', async () => {
+    render(<Menu />);
+    const box = at(screen.getByRole('navigation'), 0);
+    await scrollTo(1000);
+    expect(screen.getByTestId('room')).toHaveTextContent('40');
+    box.mockReturnValue({ top: -56, bottom: 0, height: 56 } as DOMRect);
+    await scrollTo(900);
+    expect(place()).toBe('back');
+    expect(screen.getByTestId('room')).toHaveTextContent('40');
+  });
+
   it('is for phones, and for the pages that ask', async () => {
     phone = false;
     const { rerender } = render(<Menu />);
@@ -94,6 +107,19 @@ describe('the returning menu', () => {
     await scrollTo(4200);
     expect(place()).toBe('ready');
     await scrollTo(4160);
+    expect(place()).toBe('back');
+  });
+
+  it('stays at the top where large text gives it a second row, and comes once it has one again', async () => {
+    render(<Menu />);
+    const [start, end] = [at(screen.getByRole('link', { name: 'Work' }), 0), at(screen.getByTestId('end'), 40)];
+    start.mockReturnValue({ top: 0, bottom: 40, height: 40 } as DOMRect);
+    await scrollTo(1000);
+    await scrollTo(900);
+    expect(place()).toBe('top');
+    end.mockReturnValue({ top: 0, bottom: 40, height: 40 } as DOMRect);
+    await scrollTo(1000);
+    await scrollTo(900);
     expect(place()).toBe('back');
   });
 

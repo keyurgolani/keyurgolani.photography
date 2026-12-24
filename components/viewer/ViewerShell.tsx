@@ -8,6 +8,7 @@ import { usePrefersReducedMotion } from '@/components/motion/usePrefersReducedMo
 import { useLiveMessage } from '@/components/liveMessage';
 import { savesData } from '@/components/savesData';
 import { useOnline } from '@/components/site/onlineStatus';
+import { holdPage } from '@/components/site/pageRequests';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 // Types only: the projection pulls the catalog schema and node:crypto in, which must stay out of the client bundle.
 import type { PeekPhotoState } from '@/lib/catalog/projections/viewer';
@@ -351,6 +352,12 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             if (pendingRef.current !== null) {
                 // Offline, that photograph is still to come, and the notice by the controls says so.
                 if (offlineNow()) sayOffline(pendingRef.current.direction);
+                // Back online, it was only waiting for the zoom to end, which this press does.
+                else if (zoomed && offline !== null) {
+                    if (motion !== null) zoomedFrom.current = zoomStart(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
+                    setZoomed(false);
+                    if (direction !== pendingRef.current.direction) queued.current = direction;
+                }
                 else if (!settling) queued.current = direction;
                 return;
             }
@@ -395,7 +402,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             setPending(next);
             router.replace(href, { scroll: false });
         },
-        [chrome, router, reduced, zoomed, dropGesture, announce, sayOffline, clearAnnouncement, clearEnd, showAround],
+        [chrome, router, reduced, zoomed, offline, dropGesture, announce, sayOffline, clearAnnouncement, clearEnd, showAround],
     );
 
     /**
@@ -843,13 +850,19 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     }, [visible, unavailable, catalogApiHref]);
 
     // Back online, the notice goes and the move it named is made, the last one asked for. One cut off on its way goes on
-    // by itself (pageRequests).
+    // by itself (pageRequests). Neither while the visitor is zoomed in, perhaps long after the press: once the zoom ends.
     const online = useOnline();
     useEffect(() => {
-        if (!online || offline === null) return;
+        if (!online || offline === null || zoomed) return;
         setOffline(null);
         if (pendingRef.current === null) step(offline);
-    }, [online, offline, step]);
+    }, [online, offline, zoomed, step]);
+    // The page of one cut off is held with it: it comes by itself as soon as the connection is back.
+    useEffect(() => {
+        const state = chromeRef.current;
+        const href = pending?.direction === 'previous' ? state?.previousHref : state?.nextHref;
+        if (zoomed && pending !== null && href != null) return holdPage(href);
+    }, [zoomed, pending]);
 
     // The connection went while a move was on its way: its page waits for it (pageRequests), and meanwhile the photograph
     // that is here stands in its place with its own number, and the notice says why.
@@ -862,7 +875,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
 
     // Or the connection says nothing and the page doesn't come: the controls answer again. If it does come, it shows.
     useEffect(() => {
-        if (!online || pending === null) return;
+        if (!online || pending === null || (zoomed && offline !== null)) return;
         const timer = setTimeout(() => {
             pendingRef.current = null;
             queued.current = null;
@@ -872,7 +885,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             announce(lateText(pending.direction));
         }, MOVE_WAIT_MS);
         return () => clearTimeout(timer);
-    }, [online, pending, announce]);
+    }, [online, pending, zoomed, offline, announce]);
 
     // ViewerUnavailable in place of a photograph (#178): nothing is on its way any more, the controls for a photograph
     // that isn't there go, focus moves to its heading (after showModal() in the modal), and the region says what happened.
@@ -1100,6 +1113,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             nextHref: position < chrome.total ? toward : null,
         };
     }, [chrome, pending, offline, peeks, reduced]);
+    /** The notice's direction: back online it's no longer so, though the move may still wait for the zoom to end. */
+    const offlineNote = online ? null : offline;
     const surface = (shown?.accent ? { '--cc-accent': shown.accent } : undefined) as CSSProperties | undefined;
 
     const body = (
@@ -1109,9 +1124,9 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             )}
             {children}
             {/* By the controls (#178): the stage's foot, between Previous and Next. Named in the region too. */}
-            {(offline ?? late) !== null && !unavailable && (
-                <p className={styles.offline} data-viewer-offline="" data-faded={offline !== null && offlineFaded ? '' : undefined}>
-                    {offline !== null ? offlineText(offline) : late !== null && lateText(late)}
+            {(offlineNote ?? late) !== null && !unavailable && (
+                <p className={styles.offline} data-viewer-offline="" data-faded={offlineNote !== null && offlineFaded ? '' : undefined}>
+                    {offlineNote !== null ? offlineText(offlineNote) : late !== null && lateText(late)}
                 </p>
             )}
             {/* The same place says a press met an end, for the eye: the region has said it. */}
