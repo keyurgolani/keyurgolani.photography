@@ -49,8 +49,10 @@
 @media (min-width: 64rem) {
   .layout {
     display: grid;
-    grid-template-columns: 41% minmax(0, 1fr);
-    padding-block: var(--page-top) 4rem;
+    /* As tall as the window leaves room for under the nav, with the name below it: 13rem is the nav, --page-top at its
+       largest, the caption, the mat and the room under it. */
+    grid-template-columns: min(41%, max(14rem, (100svh - 13rem) * 0.8)) minmax(0, 1fr);
+    padding-block: var(--page-top) 2rem;
     gap: 0;
     /* 6% of the 90rem the layout stops at. Left to grow with the window, the padding shrank the portrait on wider screens. */
     padding-inline: min(6%, 5.4rem);

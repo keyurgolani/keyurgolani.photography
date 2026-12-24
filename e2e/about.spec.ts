@@ -448,12 +448,13 @@ test.describe('the statement and portrait at set sizes', () => {
         expect((await boxOf(heading(page))).top, "the heading's top is inside the first viewport").toBeLessThan(800);
     });
 
-    for (const [width, height] of [[1024, 768], [1440, 900]] as const) {
-        test(`frame the portrait 4:5 beside the statement at ${width} by ${height}`, async ({ page }) => {
+    for (const [width, height] of [[1024, 768], [1280, 640], [1366, 768], [1440, 900]] as const) {
+        test(`frame the portrait 4:5 beside the statement, whole with its name on the first screen, at ${width} by ${height}`, async ({ page }) => {
             await page.setViewportSize({ width, height });
             await openAbout(page);
             await expectSideBySide(page);
             await expectFrameRatio(page, 'side by side');
+            expect((await boxOf(portrait(page))).bottom, 'the portrait and its name end inside the window').toBeLessThanOrEqual(height);
         });
     }
 
