@@ -1692,6 +1692,17 @@ describe('CatalogHome', () => {
         expect(failure()).toBe('');
       });
 
+      it('offers no Pause while there is nothing to play, and brings it back with a photograph', async () => {
+        await renderHome();
+        fail(3);
+        fail(0);
+        expect(queryButton('Pause slideshow')).toBeNull();
+        expect(button('Previous photograph')).toBeInTheDocument();
+        click('Next photograph');
+        load(4);
+        expect(button('Pause slideshow')).toBeInTheDocument();
+      });
+
       it('a photograph still loading at #18\'s 6 s bound counts as failed, so a stalled one never stops Home', async () => {
         await renderHome();
         load(3);
@@ -1896,10 +1907,14 @@ describe('CatalogHome', () => {
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(0));
       });
 
-      for (const name of ['Next photograph', 'Pause slideshow']) {
-        it(`a walk that ends in image-unavailable keeps focus on ${name}, never on the body (2)`, async () => {
+      for (const [from, name] of [
+        ['Next photograph', 'Next photograph'],
+        // Pause leaves, with nothing to play, so focus goes to the control beside it.
+        ['Pause slideshow', 'Next photograph'],
+      ]) {
+        it(`a walk that ends in image-unavailable takes focus on ${from} to ${name}, never to the body (2)`, async () => {
           await renderHome();
-          focus(name);
+          focus(from);
           fail(3);
           fail(0);
           expect(homeState()).toBe('image-unavailable');

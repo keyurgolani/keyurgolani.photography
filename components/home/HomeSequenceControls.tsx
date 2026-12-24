@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useId } from 'react';
+import React, { useId, useLayoutEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { usePrefersReducedMotion } from '../motion/usePrefersReducedMotion';
 import { positionLabel } from '../positionLabel';
@@ -18,6 +18,10 @@ interface HomeSequenceControlsProps {
   uncounted?: boolean;
   /** From useHomePlayback. It alone picks the button's name, so holds and hidden tabs never change it. */
   wantsPlay: boolean;
+  /** Nothing is playing or could, so there's no Pause or Play. */
+  unplayable?: boolean;
+  /** Pause or Play left with focus on it, for a caller to give it a place. */
+  onPlaybackLeftWithFocus?: () => void;
   onPrev: () => void;
   onNext: () => void;
   onTogglePlayback: () => void;
@@ -42,6 +46,8 @@ const HomeSequenceControls: React.FC<HomeSequenceControlsProps> = ({
   steps = count,
   uncounted = false,
   wantsPlay,
+  unplayable = false,
+  onPlaybackLeftWithFocus,
   onPrev,
   onNext,
   onTogglePlayback,
@@ -76,22 +82,11 @@ const HomeSequenceControls: React.FC<HomeSequenceControlsProps> = ({
         <button ref={nextRef} type="button" className={styles.button} aria-label="Next photograph" aria-busy={busy === 'next' || undefined} onClick={onNext}>
           <ChevronRight size={24} aria-hidden="true" />
         </button>
-        {/* aria-disabled, not disabled, keeps it in the keyboard order under reduced motion. */}
-        <button
-          type="button"
-          className={`${styles.button} ${styles.playback}`}
-          aria-label={wantsPlay ? 'Pause slideshow' : 'Play slideshow'}
-          aria-disabled={reducedMotion ? 'true' : undefined}
-          aria-describedby={reducedMotion ? hintId : undefined}
-          onClick={reducedMotion ? undefined : onTogglePlayback}
-        >
-          {wantsPlay ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
-          <span className={styles.label}>
-            <span>{wantsPlay ? 'Pause' : 'Play'}</span>
-          </span>
-        </button>
+        {!unplayable && (
+          <PlaybackButton wantsPlay={wantsPlay} hintId={reducedMotion ? hintId : undefined} onClick={onTogglePlayback} onLeftWithFocus={onPlaybackLeftWithFocus} />
+        )}
       </div>
-      {reducedMotion && (
+      {reducedMotion && !unplayable && (
         <span id={hintId} className={styles.hint}>
           Off with reduced motion
         </span>
@@ -99,5 +94,37 @@ const HomeSequenceControls: React.FC<HomeSequenceControlsProps> = ({
     </div>
   );
 };
+
+/** Pause or Play. With a hint, which says why, it does nothing: aria-disabled, not disabled, keeps it in the keyboard order. */
+function PlaybackButton({ wantsPlay, hintId, onClick, onLeftWithFocus }: { wantsPlay: boolean; hintId?: string; onClick: () => void; onLeftWithFocus?: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const left = useRef(onLeftWithFocus);
+  useLayoutEffect(() => {
+    left.current = onLeftWithFocus;
+  });
+  // React runs this cleanup before it removes the button, so focus is still on it.
+  useLayoutEffect(() => {
+    const element = ref.current;
+    return () => {
+      if (element !== null && element === document.activeElement) left.current?.();
+    };
+  }, []);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={`${styles.button} ${styles.playback}`}
+      aria-label={wantsPlay ? 'Pause slideshow' : 'Play slideshow'}
+      aria-disabled={hintId ? 'true' : undefined}
+      aria-describedby={hintId}
+      onClick={hintId ? undefined : onClick}
+    >
+      {wantsPlay ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+      <span className={styles.label}>
+        <span>{wantsPlay ? 'Pause' : 'Play'}</span>
+      </span>
+    </button>
+  );
+}
 
 export default HomeSequenceControls;

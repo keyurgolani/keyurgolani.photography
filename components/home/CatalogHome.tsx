@@ -453,6 +453,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
     }
   });
 
+  const focusNext = useCallback(() => nextRef.current?.focus(), []);
   const handleSettled = useCallback(() => setIsSettled(true), []);
   const announce = playback.source === 'manual' ? 'polite' : 'off';
   // The visitor's own move, while the photograph before stays up in its place: the arrow says it was heard.
@@ -534,6 +535,8 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
               steps={photoIds.length}
               uncounted={unavailable}
               wantsPlay={playback.wantsPlay && !suspended}
+              unplayable={unavailable}
+              onPlaybackLeftWithFocus={focusNext}
               onPrev={prev}
               onNext={next}
               onTogglePlayback={togglePlayback}
