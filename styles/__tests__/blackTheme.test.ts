@@ -39,6 +39,15 @@ describe("Black's tokens", () => {
         expect(t['--gah-photo-radius']).toBe('0px');
     });
 
+    it("leave a sequence print in the slot's lower left corner, on its title, with the hover mark on the print, as Dark does; a mat centres it", () => {
+        expect(Object.keys(t).filter((name) => /^--gah-(print|slot)-/.test(name))).toEqual([]);
+        const series = allRules('components/series/SeriesPage.module.css');
+        expect(series[".thumbFrame[data-photo='contain'] .image"].margin).toBe('var(--gah-print-margin, auto auto 0 0)');
+        expect(series[".entry:focus-visible [data-photo='contain'] .image"]['box-shadow']).toBe('var(--gah-print-edge, 0 0 0 1px var(--gah-rule-strong))');
+        const themes = allRules('styles/themes.css');
+        for (const theme of ['light', 'bright']) expect(themes[`html[data-theme='${theme}']`]['--gah-print-margin'], theme).toBe('auto');
+    });
+
     it("draw the action, keep the focus ring's dark band, and fill the KG mark", () => {
         expect([t['--gah-action'], t['--gah-action-rule'], t['--gah-action-ink']]).toEqual(['transparent', '#f5f5f5', '#f5f5f5']);
         expect([t['--focus-ring-light'], t['--focus-ring-dark']]).toEqual(['#ffffff', '#000000']);

@@ -112,7 +112,6 @@ const SENTINELS = [
     'sentinel-hidden',
     'sentinel-old-hidden',
     'old-fixture-a',
-    'SENTINEL caption',
     'SENTINEL credit',
     'SENTINEL make',
     'private/SENTINEL-source.jpg',
@@ -138,7 +137,7 @@ beforeAll(async () => {
             {
                 id: P[0],
                 title: 'Fixture title one',
-                caption: 'SENTINEL caption',
+                caption: 'Fixture caption one.',
                 credit: 'SENTINEL credit',
                 technical: { Make: 'SENTINEL make' },
                 location: 'Fixture location one',
@@ -541,7 +540,7 @@ describe('the page', () => {
         const entries = entriesOf(doc);
         expect(entries.map((entry) => entry.getAttribute('href'))).toEqual(ORDER_A.map((photoId) => `/work/fixture-a/photo/${photoId}`));
         expect(entries.map((entry) => entry.id)).toEqual(ORDER_A.map((photoId) => `photo-${photoId}`));
-        expect(entries.map((entry) => entry.querySelector('[data-position]')?.textContent)).toEqual(['1', '2', '3', '4', '5', '6']);
+        expect(entries.map((entry) => entry.closest('li')?.querySelector('[data-position]')?.textContent)).toEqual(['1', '2', '3', '4', '5', '6']);
     });
 
     it('names each entry with photoEntryName(), unique, and gives its image an empty alt inside the named link', async () => {
@@ -551,7 +550,9 @@ describe('the page', () => {
         expect(names).toEqual(
             ORDER_A.map((photoId, index) => {
                 const text = describedText(photoId);
-                return photoEntryName({ title: photoOf(photoId).title ?? null, alt: text === null ? { kind: 'decorative' } : { kind: 'described', text }, position: index + 1, total: 6 });
+                // A titled one leaves its description to the words under it, unless those are the owner's note (rule 2).
+                const { title = null, caption = null } = photoOf(photoId);
+                return photoEntryName({ title, alt: text === null || (title !== null && caption === null) ? { kind: 'decorative' } : { kind: 'described', text }, position: index + 1, total: 6 });
             }),
         );
         expect(names[1]).toBe('Photograph 2 of 6');
@@ -561,23 +562,23 @@ describe('the page', () => {
         for (const entry of entries) for (const img of entry.querySelectorAll('img')) expect(img.getAttribute('alt')).toBe('');
     });
 
-    it('keeps each entry\'s visible text, its number, inside its name (WCAG 2.5.3)', async () => {
+    it('keeps each entry\'s visible number inside its link\'s name, with no other text in the link (WCAG 2.5.3)', async () => {
         for (const entry of entriesOf(await documentOf())) {
-            const visible = entry.textContent ?? '';
+            expect(entry.textContent).toBe('');
+            const visible = entry.closest('li')?.querySelector('[data-position]')?.textContent ?? '';
             expect(visible).toMatch(/^\d+$/);
             expect(entry.getAttribute('aria-label')).toMatch(new RegExp(`\\bphotograph ${visible} of \\d+$`, 'i'));
         }
     });
 
-    it('shows each entry\'s position, title, and description without hover', async () => {
+    it('shows each entry\'s position, title, and the owner\'s note, or else its description, without hover', async () => {
         const doc = await documentOf();
         const items = [...doc.querySelectorAll('main ol > li')];
         const first = items[0];
-        expect(first.querySelector('a [data-position]')?.textContent).toBe('1');
-        expect(first.querySelector('p')?.textContent).toBe(`Fixture title one${describedText(P[0])}`);
-        // The decorative photo has no text to show.
-        expect(items[1].querySelector('p')).toBeNull();
-        expect(items[2].querySelector('p')?.textContent).toBe(describedText(P[1]));
+        expect(first.querySelector('p')?.textContent).toBe('1 Fixture title oneFixture caption one.');
+        // The decorative photo has only its number to show.
+        expect(items[1].querySelector('p')?.textContent).toBe('2 ');
+        expect(items[2].querySelector('p')?.textContent).toBe(`3 ${describedText(P[1])}`);
     });
 
     it('cuts chapters out of the one order: a lead run, then each chapter\'s list starting at its position', async () => {
@@ -619,10 +620,10 @@ describe('the page', () => {
         expect(entry?.getAttribute('href')).toBe(`/work/fixture-a/photo/${P[2]}`);
         expect(entry?.getAttribute('aria-label')).toBe(photoEntryName({ alt: { kind: 'described', text: describedText(P[2]) ?? '' }, position: 4, total: 6 }));
         expect(entry?.querySelector('img')).toBeNull();
-        // No text in the mark, so the link's visible text stays its number, part of its name.
+        // No text in the mark: the number and the words under it say which one it is.
         expect(entry?.querySelector('[data-photo="unavailable"]')?.textContent).toBe('');
-        expect(entry?.textContent).toBe('4');
-        expect(entry?.closest('li')?.querySelector('p')?.textContent).toBe(describedText(P[2]));
+        expect(entry?.textContent).toBe('');
+        expect(entry?.closest('li')?.querySelector('p')?.textContent).toBe(`4 ${describedText(P[2])}`);
         expect(entriesOf(doc).map((link) => link.id)).toEqual(ORDER_A.map((photoId) => `photo-${photoId}`));
     });
 
@@ -652,10 +653,10 @@ describe('the page', () => {
         photo.title = 'Fixture cover title';
         state.catalog = served(titled);
         const doc = await documentOf();
-        const entryName = photoEntryName({ title: 'Fixture cover title', alt: { kind: 'described', text: describedText(P[1]) ?? '' }, position: 3, total: 6 });
-        expect(entryName.startsWith('Fixture cover title, ')).toBe(true);
-        expect(doc.getElementById(`photo-${P[1]}`)?.getAttribute('aria-label')).toBe(entryName);
-        expect(doc.getElementById('series-cover')?.getAttribute('aria-label')).toBe(`${entryName}, series cover`);
+        // The entry leaves the description to its caption. The cover has none, so its name keeps it.
+        expect(doc.getElementById(`photo-${P[1]}`)?.getAttribute('aria-label')).toBe('Fixture cover title, photograph 3 of 6');
+        const coverName = photoEntryName({ title: 'Fixture cover title', alt: { kind: 'described', text: describedText(P[1]) ?? '' }, position: 3, total: 6 });
+        expect(doc.getElementById('series-cover')?.getAttribute('aria-label')).toBe(`${coverName}, series cover`);
     });
 
     it('names a decorative cover by its position, still apart from its entry', async () => {

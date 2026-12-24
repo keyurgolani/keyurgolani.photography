@@ -81,10 +81,13 @@ test('Show more by keyboard appends each page in order, keeping scroll, with foc
     await showMore(page).scrollIntoViewIfNeeded();
     const scrollBefore = await page.evaluate(() => window.scrollY);
     await pressShowMore(page, 200);
-    // Focus moves to the first new entry after each append (B5), which sits where the control was, so nothing scrolls.
+    // Focus moves to the first new entry after each append (B5), which sits where the control was. So nothing scrolls,
+    // unless the entry is too tall to show whole from there, as one across on a phone: then by the least that shows it.
     await expect(entry(page, 101)).toBeFocused();
     await expect(entry(page, 101)).toBeInViewport();
-    expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrollBefore)).toBeLessThanOrEqual(1);
+    const { scrolled, below } = await entry(page, 101).evaluate((el, before) => ({ scrolled: window.scrollY - before, below: window.innerHeight - parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) - el.getBoundingClientRect().bottom }), scrollBefore);
+    if (scrolled > 1) expect(Math.abs(below), `it scrolled ${scrolled} px, just until the entry's foot met the scroll padding`).toBeLessThanOrEqual(1);
+    else expect(Math.abs(scrolled)).toBeLessThanOrEqual(1);
     await expect(page.getByRole('status').filter({ hasText: 'Added photographs 101 to 200 of 250.' })).toBeVisible();
     // The last page: the control goes, and focus moves to the first new entry rather than the page.
     await pressShowMore(page, 250);

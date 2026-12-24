@@ -59,7 +59,6 @@ const SENTINELS = [
     'sentinel-hidden',
     'sentinel-old-hidden',
     'old-harbor',
-    'SENTINEL caption',
     'SENTINEL credit',
     'private/SENTINEL-source.jpg',
     '#5e7173',
@@ -87,7 +86,7 @@ test.beforeAll(async () => {
         seed: 51,
         withAssets: true,
         photos: [
-            { ...photo(0), title: 'Fixture harbor title', location: 'Fixture quay', caption: 'SENTINEL caption', credit: 'SENTINEL credit', sourcePath: 'private/SENTINEL-source.jpg', capturedAt: CAPTURE_DAY },
+            { ...photo(0), title: 'Fixture harbor title', location: 'Fixture quay', caption: 'Fixture harbor note', credit: 'SENTINEL credit', sourcePath: 'private/SENTINEL-source.jpg', capturedAt: CAPTURE_DAY },
             photo(1),
             { ...photo(2), alt: { kind: 'decorative' } },
             photo(3),
@@ -341,7 +340,7 @@ test('each cover keeps its own aspect ratio under the height cap, around its foc
     }
 });
 
-test('each sequence thumbnail keeps its 3:2 box and shows the whole photograph', async ({ page }) => {
+test('each sequence thumbnail keeps its box, 3:2 or, one across on a phone, its own shape, and shows the whole photograph', async ({ page }, testInfo) => {
     // At rest, where the layout puts it: scroll-grow scales a card by where it sits on the screen.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHarbor(page);
@@ -350,7 +349,10 @@ test('each sequence thumbnail keeps its 3:2 box and shows the whole photograph',
         await link.scrollIntoViewIfNeeded();
         const box = await link.locator('[data-photo]').boundingBox();
         expect(box?.height ?? 0, `${photoId} has a height`).toBeGreaterThan(0);
-        expect((box?.width ?? 0) / (box?.height ?? 1), `${photoId} keeps 3:2`).toBeCloseTo(3 / 2, 1);
+        // The missing photograph's box has no shape of its own, so it's 3:2 everywhere.
+        const own = testInfo.project.use.isMobile && photoId !== BROKEN;
+        const shape = own ? await link.locator('img').evaluate((image) => Number(image.getAttribute('width')) / Number(image.getAttribute('height'))) : 3 / 2;
+        expect((box?.width ?? 0) / (box?.height ?? 1), `${photoId} keeps its shape`).toBeCloseTo(shape, 1);
         if (photoId === BROKEN) continue;
         expectFillsFrame(await link.locator('img').boundingBox(), box, photoId);
         expect(await link.locator('img').evaluate((image) => getComputedStyle(image).objectFit), photoId).toBe('contain');
@@ -364,15 +366,16 @@ test('the sequence keeps the authored order across its chapter, each entry a lin
         await expect(link).toHaveAttribute('href', viewerPath(photoId));
         await expect(link).toHaveAttribute('id', `photo-${photoId}`);
         await expect(link).toHaveAccessibleName(new RegExp(`photograph ${index + 1} of ${HARBOR.length}$`, 'i'));
-        await expect(link.locator('[data-position]')).toHaveText(String(index + 1));
+        await expect(link.locator('xpath=..').locator('[data-position]')).toHaveText(String(index + 1));
     }
     const chapter = page.getByRole('main').getByRole('region', { name: 'Fixture tide' });
     await expect(chapter.getByRole('heading', { level: 3 })).toHaveText('Fixture tide');
     await expect(chapter.locator('ol')).toHaveAttribute('start', '3');
     await expect(chapter.locator('ol > li > a')).toHaveCount(3);
     await expect(entry(page, P[0]).locator('xpath=..').locator('p')).toContainText('Fixture harbor title');
-    // A titled photograph's name leads with its title (#5).
-    await expect(entry(page, P[0])).toHaveAccessibleName(/^Fixture harbor title, .*photograph 2 of 5$/);
+    // The owner's note is what shows, so the link's name keeps the description (rule 2).
+    await expect(entry(page, P[0]).locator('xpath=..').locator('p')).toContainText('Fixture harbor note');
+    await expect(entry(page, P[0])).toHaveAccessibleName(/^Fixture harbor title, .+, photograph 2 of 5$/);
     const end = page.getByRole('main').getByRole('link', { name: 'All work', exact: true }).last();
     await expect(end).toHaveAttribute('href', '/work#series-harbor');
 });

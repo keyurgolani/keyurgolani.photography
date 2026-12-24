@@ -18,8 +18,8 @@ export { seriesParams } from './shared';
  * hidden, or removed series and its former slugs are absent and resolve like
  * an unknown slug: one not-found, so the route can't tell a visitor which one
  * it was. Only the fields the page shows leave here: no `accent` (Chromatic
- * Chapters stays in the Viewer), `openingPhotoId`, `slugAliases`, caption,
- * credit, capture date per photo, camera facts, profile, or source path.
+ * Chapters stays in the Viewer), `openingPhotoId`, `slugAliases`, credit,
+ * capture date per photo, camera facts, profile, or source path.
  * Every prop the page hands a client component ships to visitors, so this
  * allowlist bounds those props too.
  *
@@ -62,6 +62,8 @@ export interface SeriesEntry {
     title: string | null;
     /** The described text, or null for a decorative photo or one whose description is pending (a draft only). */
     description: string | null;
+    /** The owner's own note, or null. The page shows it in the description's place, as the Viewer's reading area does. */
+    caption: string | null;
     /** #7's canonical Viewer link, from the route builder: `/work/<slug>/photo/<photoId>`. */
     href: string;
     /**
@@ -347,6 +349,7 @@ function pageOf(series: SeriesRecord, members: readonly Photo[], offset: number,
         position: offset + index + 1,
         title: text(photo.title),
         description: descriptionOf(photo.alt),
+        caption: text(photo.caption),
         href: routes.photoHref(series.slug, photo.id),
         image: imageOf(photo, false),
     }));

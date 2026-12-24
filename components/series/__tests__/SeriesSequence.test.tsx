@@ -18,7 +18,7 @@ const PAGE_2 = '/api/catalog/series/fixture-long/pages/CURSOR2';
 const PAGE_3 = '/api/catalog/series/fixture-long/pages/CURSOR3';
 
 function entry(position: number): SeriesEntry {
-    return { photoId: id(position), position, title: null, description: `Fixture photograph ${position}`, href: `/work/fixture-long/photo/${id(position)}`, image: null };
+    return { photoId: id(position), position, title: null, description: `Fixture photograph ${position}`, caption: null, href: `/work/fixture-long/photo/${id(position)}`, image: null };
 }
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, n) => entry(from + n));
 const CHAPTERS: SeriesChapter[] = [{ id: 'ch-one', title: 'Fixture chapter one', startPosition: 150 }];

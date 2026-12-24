@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverSizes } from '../seriesCopy';
+import { coverSizes, entrySizes, SLOT_RATIO, TALL_SLOT_RATIO } from '../seriesCopy';
 
 // The series cover is drawn at its own shape, at most 82svh tall, in the column: the window less its two gutters,
 // clamp(1rem, 3.3vw, 3rem) each (styles/tokens.css). #6's size rule then asks for the narrower of the column and the
@@ -16,5 +16,22 @@ describe('the series cover\'s sizes', () => {
 
     it('asks for the column without the photograph\'s dimensions', () => {
         expect(coverSizes(null)).toBe('(min-width: 485px) 93.4vw, calc(100vw - 2rem)');
+    });
+});
+
+describe('a sequence thumbnail\'s sizes', () => {
+    it('asks for its frame\'s width, a quarter, a third or half of the window less its gutters and gaps, and the column on a phone', () => {
+        const frame = '(min-width: 64rem) calc(25vw - 2rem), (min-width: 40rem) calc(33vw - 1.25rem), (min-width: 30rem) calc(50vw - 1.25rem), calc(100vw - 2rem)';
+        expect(entrySizes({ width: 2400, height: 1600 }, SLOT_RATIO)).toBe(frame);
+        // Wider than the frame, it still fills the width.
+        expect(entrySizes({ width: 3000, height: 1000 }, SLOT_RATIO)).toBe(frame);
+        expect(entrySizes(null, SLOT_RATIO)).toBe(frame);
+    });
+
+    it('asks for less for an upright one, by how much of its frame it fills, but the column on a phone, where its frame is its own shape', () => {
+        expect(entrySizes({ width: 1000, height: 1000 }, SLOT_RATIO)).toBe(
+            '(min-width: 64rem) calc(16.67vw - 1.33rem), (min-width: 40rem) calc(22vw - 0.83rem), (min-width: 30rem) calc(33.33vw - 0.83rem), calc(100vw - 2rem)',
+        );
+        expect(entrySizes({ width: 800, height: 1000 }, TALL_SLOT_RATIO)).toBe(entrySizes(null, TALL_SLOT_RATIO));
     });
 });

@@ -134,9 +134,9 @@ describe('seriesContinuationOf', () => {
         const joined = allPages().flatMap((page) => page.entries);
         const first = firstPage();
         expect(joined.slice(0, 100)).toEqual(first.entries);
-        for (const entry of joined) expect(Object.keys(entry).sort()).toEqual(['description', 'href', 'image', 'photoId', 'position', 'title']);
+        for (const entry of joined) expect(Object.keys(entry).sort()).toEqual(['caption', 'description', 'href', 'image', 'photoId', 'position', 'title']);
         const json = JSON.stringify(continuation(first.nextHref as string));
-        for (const leak of ['technical', 'profileId', 'assetRevision', 'slugAliases', 'old-fixture-long', 'lqip', 'caption', 'credit']) expect(json).not.toContain(leak);
+        for (const leak of ['technical', 'profileId', 'assetRevision', 'slugAliases', 'old-fixture-long', 'lqip', 'credit']) expect(json).not.toContain(leak);
     });
 
     it('gives the same pages and the same nextHref strings on every read of one revision', () => {

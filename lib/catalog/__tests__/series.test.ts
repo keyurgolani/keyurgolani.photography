@@ -196,6 +196,7 @@ describe('seriesPageOf on a revision', () => {
                     position: index + 1,
                     title: photoId === P[0] ? 'Fixture title one' : null,
                     description: described(photoId),
+                    caption: photoId === P[0] ? 'Fixture caption one.' : null,
                     href: `/work/fixture-a/photo/${photoId}`,
                     image: entryImage(photoId),
                 })),
@@ -734,10 +735,10 @@ describe('the authored copy and metadata inputs', () => {
 });
 
 describe('the allowlist', () => {
-    it('returns only the approved fields: no accent, aliases, caption, credit, per-photo date, camera facts, profile, or source', () => {
+    it('returns only the approved fields: no accent, aliases, credit, per-photo date, camera facts, profile, or source', () => {
         const result = page(readerOf(revisionContent()).getSeriesPage('fixture-a'));
         expect(Object.keys(result).sort()).toEqual(['authored', 'catalogRevision', 'chapters', 'cover', 'entries', 'facts', 'focusPhotoId', 'href', 'id', 'metadata', 'next', 'nextHref', 'prevHref', 'slug', 'total', 'workHref']);
-        expect(Object.keys(result.entries[0]).sort()).toEqual(['description', 'href', 'image', 'photoId', 'position', 'title']);
+        expect(Object.keys(result.entries[0]).sort()).toEqual(['caption', 'description', 'href', 'image', 'photoId', 'position', 'title']);
         expect(Object.keys(result.cover ?? {}).sort()).toEqual(['crop', 'description', 'focalPoint', 'href', 'image', 'photoId', 'position', 'title']);
         expect(Object.keys(result.metadata).sort()).toEqual(['canonicalPath', 'description', 'shareImage', 'title']);
         // The next series is its cover, its title and its link, never a record.
@@ -746,7 +747,7 @@ describe('the allowlist', () => {
         expect(Object.keys(result.next?.cover?.image ?? {}).sort()).toEqual(['height', 'variants', 'width']);
         // The cover's own files carry its photograph's ID, so its image is left out of the search below.
         const json = JSON.stringify({ ...result, next: { ...result.next, cover: null } });
-        for (const leak of ['#a0b0c0', '#c08040', 'accent', 'old-fixture-a', 'slugAliases', 'Fixture caption', 'Fixture credit', 'Fixture Make', 'Fixture Model', 'technical', 'profileId', 'assetRevision', 'fixture-source-one', 'openingPhotoId', 'ser_fixture-b', 'fixture-draft', 'fixture-hidden', P[7], P[8], P[9]]) {
+        for (const leak of ['#a0b0c0', '#c08040', 'accent', 'old-fixture-a', 'slugAliases', 'Fixture credit', 'Fixture Make', 'Fixture Model', 'technical', 'profileId', 'assetRevision', 'fixture-source-one', 'openingPhotoId', 'ser_fixture-b', 'fixture-draft', 'fixture-hidden', P[7], P[8], P[9]]) {
             expect(json).not.toContain(leak);
         }
     });
