@@ -100,6 +100,11 @@
   transition: none;
 }
 
+/* In Bright the ring is the frame while it shows: the cover's own dark line would run close inside it as a second one. */
+:global(html[data-theme='bright']) .entry:has(.link:focus-visible) .frame {
+  box-shadow: none;
+}
+
 /* The cover's reserved box: it holds its shape on the ground while the image loads, fails, or is missing. */
 .frame {
   position: relative;
