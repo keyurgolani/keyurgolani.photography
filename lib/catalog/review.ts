@@ -217,6 +217,12 @@ export interface StampInputs {
      * inbox item and the confirm's `asset` the old one named.
      */
     reviewedValues?: Readonly<Record<string, string>>;
+    /**
+     * An undo's: the stamp each field had before the change it takes back,
+     * or null for none. Each goes back as it was, with the value the write
+     * puts back, so an undo never counts as a review.
+     */
+    putBack?: Readonly<Record<string, FieldReview | null>>;
     actor: string;
     reviewedAt: string;
 }
@@ -281,6 +287,11 @@ export function stampWrite(
         const value = valueOf(next, field);
         const hash = hashValue(value);
         const before = existing ? valueOf(existing, field) : undefined;
+        if (inputs.putBack && Object.hasOwn(inputs.putBack, field)) {
+            const was = inputs.putBack[field];
+            if (was) fields[field] = was;
+            continue;
+        }
         const reviewedHere = inputs.reviewedValues !== undefined && Object.hasOwn(inputs.reviewedValues, field) && inputs.reviewedValues[field] === hash;
         if (hashValue(before) === hash && !settled.has(field) && !reviewedHere && !(inputs.restamp?.includes(field) && refreshable(prior[field], value))) {
             if (prior[field]) fields[field] = prior[field];

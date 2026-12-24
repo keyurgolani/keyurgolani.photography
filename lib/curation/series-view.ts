@@ -111,6 +111,20 @@ export interface SequencePhoto {
     name: string;
     /** The curator-only route's w400 WebP of the set it pins, or null when no set is ready. */
     thumbnailUrl: string | null;
+    /** One of the series' own: the words its photo record holds, or null with no record to read. */
+    words?: PhotoWords | null;
+}
+
+/** A placed photograph's words, as the row's form opens on them, with the photo record's version that it carries. */
+export interface PhotoWords {
+    version: number;
+    title: string;
+    /** Empty with none yet, or for a decorative one. */
+    description: string;
+    decorative: boolean;
+    /** A suggested description nobody has marked ready yet. */
+    suggested: boolean;
+    caption: string;
 }
 
 /** A photograph the page offers to add: the draft holds its photo record and its source is in the library. */
@@ -176,6 +190,24 @@ export type OrderActionState =
           field?: OrderField;
           serial: number;
       };
+
+/** A photograph's words from its row on the series' page: saved, or put back as they were before the save. */
+export type WordsActionKind = 'save' | 'back';
+export type WordsField = 'title' | 'description' | 'caption';
+
+export type WordsActionState =
+    | { status: 'idle' }
+    | {
+          /** As SeriesActionState's, of the photograph. */
+          status: 'done' | 'unchanged' | 'stale' | 'busy' | 'refused' | 'invalid' | 'failed';
+          action: WordsActionKind;
+          photoId: string | null;
+          message: string;
+          field?: WordsField;
+          serial: number;
+      };
+
+export const IDLE_WORDS: WordsActionState = { status: 'idle' };
 
 export const IDLE_ORDER: OrderActionState = { status: 'idle' };
 

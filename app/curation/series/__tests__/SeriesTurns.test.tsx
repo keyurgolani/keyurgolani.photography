@@ -29,7 +29,7 @@ vi.mock('../actions', () => {
         await new Promise<void>((resolve) => server.waiting.push(resolve));
         return server.handle(fields);
     };
-    return { createSeries: action, saveSeries: action, orderSeries: action, orderWork: action };
+    return { createSeries: action, saveSeries: action, orderSeries: action, savePhotoWords: action, orderWork: action };
 });
 vi.mock('@/lib/curation/inbox-watch', () => ({ fetchInboxSummary: async () => ({ kind: 'failed' }) }));
 
@@ -455,7 +455,7 @@ describe('Put it back after a press that failed (m-417)', () => {
 });
 
 describe('quick presses on Move (m-383)', () => {
-    const names = () => within(screen.getByRole('list', { name: 'Photographs in order' })).getAllByRole('listitem').map((row) => row.querySelector('[class*="memberName"]')?.textContent);
+    const names = () => within(screen.getByRole('list', { name: 'Photographs in order' })).getAllByRole('listitem').map((row) => row.querySelector('[class*="memberLine"]')?.textContent);
     const down = (id: number) => document.querySelector<HTMLButtonElement>(`[data-photo="${P(id)}"] [data-control="down"]`)!;
     const again = async (button: HTMLButtonElement) => {
         await act(async () => {
@@ -673,11 +673,29 @@ describe('Put it back for a move, a cover, a chapter and Work order (m-285)', ()
         expect(screen.queryByRole('button', { name: /^Put it back/ })).toBeNull();
     });
 
-    it('undoes Move to a position, and stays offered through other changes, saying what it would do', async () => {
+    it('undoes a move to a position, with the presses that followed it and the chapter it started', async () => {
         render(<SeriesPage />);
-        const form = within(screen.getByRole('form', { name: 'Move to a position' }));
-        fireEvent.change(form.getByLabelText('Photograph'), { target: { value: P(5) } });
-        await press('Move');
+        // Photo 4 starts Dusk, which its leaving hands to Photo 5.
+        await press('4. Photo 4: move to a position');
+        await press('First');
+        // It's there at once, so its own buttons move it on before the answer.
+        expect(within(screen.getByRole('list', { name: 'Photographs in order' })).getAllByRole('listitem')[0]).toHaveTextContent('1. Photo 4');
+        await press('Move down: 1. Photo 4');
+        await answerNext();
+        await answerNext();
+        expect(ids()).toEqual([1, 4, 2, 3, 5]);
+        expect(shownOrder.chapters[1].startPhotoId).toBe(P(5));
+        await press('Put it back: Photo 4 was at position 4 before');
+        expect(server.forms.at(-1)).toMatchObject({ op: 'move', position: '4', back: 'yes', wasChapter: 'ch_dusk' });
+        await answerNext();
+        expect(ids()).toEqual([1, 2, 3, 4, 5]);
+        expect(shownOrder.chapters[1].startPhotoId).toBe(P(4));
+    });
+
+    it('undoes a move to a position, and stays offered through other changes, saying what it would do', async () => {
+        render(<SeriesPage />);
+        await press('5. Photo 5: move to a position');
+        await press('First');
         await answerNext();
         expect(ids()).toEqual([5, 1, 2, 3, 4]);
         await press('Set opening photograph');

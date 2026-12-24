@@ -7,7 +7,7 @@ import type { OrderActionState, SeriesActionState, SeriesDetail, SeriesOrderView
 import { disabledSet, gateMarks, serverHtml } from '@/test/helpers/submitGateForms';
 
 // The Series screens' forms at the submit gate (components/site/submitGateScript.ts): New series, Put on Work and
-// Featured on Home on the Series screen; Edit series, Add a photograph, Move to a position, Cover, Opening photograph,
+// Featured on Home on the Series screen; Edit series, Add a photograph, Cover, Opening photograph,
 // each chapter's Move the start and Add a chapter on a series' page. Each submits by hand, from its handler, so the
 // head's script drops a press on it until it has mounted. In the server HTML each waits; once mounted each is ready;
 // nothing is disabled for the gate, so with no JavaScript, where nothing gates, the server's markup is all there is;
@@ -24,7 +24,7 @@ vi.mock('../actions', () => {
         sent.forms.push(`${action}:${String(form.get('op') ?? '')}`);
         return previous;
     };
-    return { createSeries: make('create'), saveSeries: make('edit'), orderSeries: make('series'), orderWork: make('work') };
+    return { createSeries: make('create'), saveSeries: make('edit'), orderSeries: make('series'), savePhotoWords: make('words'), orderWork: make('work') };
 });
 
 const { default: NewSeriesForm } = await import('../NewSeriesForm');
@@ -78,7 +78,7 @@ const SCREENS: { name: string; element: () => ReactElement; forms: string[] }[] 
     { name: 'Work order', element: () => <WorkOrderEditor work={WORK} activeRevisionId={LIVE} />, forms: ['Put on Work'] },
     { name: 'Featured on Home', element: () => <FeaturedForm work={WORK} activeRevisionId={LIVE} />, forms: ['Featured on Home'] },
     { name: 'Edit series', element: () => <SeriesEditForm detail={DETAIL} activeRevisionId={LIVE} />, forms: ['Edit series'] },
-    { name: 'the sequence', element: () => <SequenceEditor seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Add a photograph', 'Move to a position'] },
+    { name: 'the sequence', element: () => <SequenceEditor seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Add a photograph'] },
     { name: 'the cover', element: () => <CoverForm seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Cover', 'Opening photograph'] },
     { name: 'the chapters', element: () => <ChapterEditor seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Move the start of Dawn (at 1)', 'Move the start of Dusk (at 3)', 'Add a chapter'] },
 ];
@@ -104,8 +104,8 @@ describe("the Series screens' forms at the submit gate", () => {
         });
     }
 
-    it('holds ten form sites in all, a chapter move counted once', () => {
-        expect(new Set(SCREENS.flatMap(({ forms }) => forms.map((form) => form.replace(/^Move the start of .*/, 'Move the start')))).size).toBe(10);
+    it('holds nine form sites in all, a chapter move counted once', () => {
+        expect(new Set(SCREENS.flatMap(({ forms }) => forms.map((form) => form.replace(/^Move the start of .*/, 'Move the start')))).size).toBe(9);
     });
 });
 

@@ -8,6 +8,7 @@ import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { useKeptText } from '../inbox/useKeptText';
 import { orderSeries } from './actions';
 import { errorFor, offWhile, useOrder, type Press, type Undo } from './useOrder';
+import PhotoStrip from './PhotoStrip';
 import { useLatest } from './useTurn';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
@@ -16,10 +17,17 @@ import { placeLabel, type SequencePhoto, type SeriesOrderView } from '@/lib/cura
 /** Where a chapter starts, as chosen. A photograph taken out of the series meanwhile can't start one, so the choice goes back to the stored start, not to the first photograph as the browser's own would. */
 function StartSelect({ stored, photos, label, children }: { stored: string; photos: SequencePhoto[]; label: string; children: ReactNode }) {
     const [chosen, setChosen] = useState(stored);
+    const start = photos.some((photo) => photo.id === chosen) ? chosen : stored;
     return (
-        <select className={styles.control} name="startPhotoId" value={photos.some((photo) => photo.id === chosen) ? chosen : stored} onChange={(event) => setChosen(event.target.value)} aria-label={label}>
-            {children}
-        </select>
+        <>
+            <label className={styles.label}>
+                Starts at
+                <select className={styles.control} name="startPhotoId" value={start} onChange={(event) => setChosen(event.target.value)} aria-label={label}>
+                    {children}
+                </select>
+            </label>
+            <PhotoStrip photos={photos} photoId={start} onChoose={setChosen} />
+        </>
     );
 }
 
@@ -120,12 +128,9 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
                                 <p className={series.memberName}>{chapter.title}</p>
                                 <p className={styles.hint}>Starts at {placeOf.get(chapter.startPhotoId) ?? 'a photograph the series no longer holds'}</p>
                                 <form key={`${chapter.id}:${chapter.startPhotoId}`} method="post" onSubmit={submit('chapter-move', () => moveStart(chapter.id))} aria-label={`Move the start of ${named}`} {...submitGate(ready)}>
-                                    <label className={styles.label}>
-                                        Starts at
-                                        <StartSelect stored={chapter.startPhotoId} photos={photos} label={`Starts at: ${named}`}>
-                                            {options}
-                                        </StartSelect>
-                                    </label>
+                                    <StartSelect stored={chapter.startPhotoId} photos={photos} label={`Starts at: ${named}`}>
+                                        {options}
+                                    </StartSelect>
                                     <div className={styles.actions}>
                                         <button type="submit" className={styles.button} aria-label={`Move start: ${named}`} {...offWhile(pending)}>
                                             Move start
@@ -166,6 +171,7 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
                             {startError}
                         </p>
                     ) : null}
+                    <PhotoStrip photos={photos} photoId={start} onChoose={setStart} />
                     {title || start ? <DraftNote kept={titleKept !== false && startKept !== false} /> : null}
                     <div className={styles.actions}>
                         <button type="submit" className={styles.button} {...offWhile(pending)}>

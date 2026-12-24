@@ -15,10 +15,10 @@ import { loadSeriesDetail } from '@/lib/curation/series-form';
 import { photoCountLabel, seriesName, VISIBILITY_LABEL } from '@/lib/curation/series-view';
 
 /**
- * `/curation/series/<seriesId>` (#150): one series' title, statements and
- * visibility, as `photos edit` would open them (2a), then its sequence,
- * cover, opening photograph and chapters, as `photos sequence show` lists
- * them (2b). It reads per request, behind requireCurator(), and writes
+ * `/curation/series/<seriesId>` (#150): one series' sequence, which is what
+ * the page is opened for most, then its title, statements and visibility, as
+ * `photos edit` would open them (2a), and its cover, opening photograph and
+ * chapters, as `photos sequence show` lists them (2b). It reads per request, behind requireCurator(), and writes
  * nothing; Save and every ordering form post to ../actions.ts with the
  * version this page showed.
  */
@@ -78,10 +78,13 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
                             <dd>{loaded.detail.inWorkOrder ? 'Listed' : 'Not listed'}</dd>
                         </div>
                     </dl>
-                    {/* The words come first and run past a phone's screen, so what's under them is a press away. */}
+                    {/* The sequence runs far past a screen, so what's under it is a press away. */}
                     <nav className={series.jumps} aria-label="On this page">
                         <a className={styles.linkButton} href="#sequence-heading">
                             Sequence
+                        </a>
+                        <a className={styles.linkButton} href="#words-heading">
+                            Words
                         </a>
                         <a className={styles.linkButton} href="#cover-heading">
                             Cover
@@ -91,10 +94,17 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
                         </a>
                     </nav>
                     <Turns>
-                        <SeriesEditForm detail={loaded.detail} activeRevisionId={loaded.activeRevisionId} />
-                        <SequenceEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
-                        <CoverForm seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
-                        <ChapterEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
+                        <div className={series.columns}>
+                            <SequenceEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
+                            <div>
+                                <section className={series.section} aria-labelledby="words-heading">
+                                    <h2 id="words-heading">Words</h2>
+                                    <SeriesEditForm detail={loaded.detail} activeRevisionId={loaded.activeRevisionId} />
+                                </section>
+                                <CoverForm seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
+                                <ChapterEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
+                            </div>
+                        </div>
                     </Turns>
                 </main>
             )}

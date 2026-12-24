@@ -26,7 +26,7 @@ vi.mock('../actions', () => {
         if (sent.hold) await sent.hold;
         return sent.answer ?? { status: 'done', action: (fields.op ?? 'move') as never, message: 'Done.', serial: sent.forms.length };
     };
-    return { createSeries: make('create'), saveSeries: make('edit'), orderSeries: make('series'), orderWork: make('work') };
+    return { createSeries: make('create'), saveSeries: make('edit'), orderSeries: make('series'), savePhotoWords: make('words'), orderWork: make('work') };
 });
 
 const { default: SequenceEditor } = await import('../SequenceEditor');
@@ -81,7 +81,7 @@ describe("a series' sequence", () => {
     it('lists the photographs in order, each by its place and name with its thumbnail, and what it is to the series, never by ID', () => {
         render(<SequenceEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
         const rows = within(sequence()).getAllByRole('listitem');
-        expect(rows.map((row) => row.querySelector('[class*="memberName"]')?.textContent)).toEqual(['1. Ferry at dawn', '2. harbor-2.jpg', '3. harbor-3.jpg']);
+        expect(rows.map((row) => row.querySelector('[class*="memberLine"]')?.textContent)).toEqual(['1. Ferry at dawn', '2. harbor-2.jpg', '3. harbor-3.jpg']);
         expect(rows[0]).toHaveTextContent('Cover');
         expect(rows[0]).toHaveTextContent('Starts the chapter Dawn');
         expect(rows[1]).toHaveTextContent('Opening photograph');
@@ -101,11 +101,11 @@ describe("a series' sequence", () => {
         render(<SequenceEditor seriesId={SERIES} order={order({ photos })} activeRevisionId={LIVE} />);
         const buttons = within(sequence()).getAllByRole('button');
         const names = buttons.map((button) => button.getAttribute('aria-label'));
-        expect(names).toEqual(['Move up: 1. Dusk', 'Move down: 1. Dusk', 'Remove: 1. Dusk', 'Move up: 2. Dusk', 'Move down: 2. Dusk', 'Remove: 2. Dusk', 'Move up: 3. harbor-3.jpg', 'Move down: 3. harbor-3.jpg', 'Remove: 3. harbor-3.jpg']);
+        expect(names).toEqual(['1. Dusk', '2. Dusk', '3. harbor-3.jpg'].flatMap((name) => [`${name}: move to a position`, `Move up: ${name}`, `Move down: ${name}`, `Remove: ${name}`]));
         expect(new Set(names).size).toBe(names.length);
         for (const button of buttons) {
             // The name starts with the words the button shows (WCAG 2.5.3).
-            expect(button.getAttribute('aria-label')?.startsWith(`${button.textContent}: `), button.textContent ?? '').toBe(true);
+            expect(button.getAttribute('aria-label')?.startsWith(`${button.textContent}${button.dataset.control === 'place' ? ' ' : ': '}`), button.textContent ?? '').toBe(true);
             expect(button).toHaveAttribute('type', 'button');
             expect(button).not.toBeDisabled();
             expect(button).not.toHaveAttribute('tabindex');
@@ -195,8 +195,8 @@ describe("a series' sequence", () => {
         await press(down);
         expect(down).toHaveFocus();
         const on = within(sequence()).getAllByRole('button').filter((button) => button.getAttribute('aria-disabled') !== 'true');
-        // It shows at its new place already, where further presses move it on (m-383).
-        expect(on.map((button) => button.getAttribute('aria-label'))).toEqual(['Move up: 2. Ferry at dawn', 'Move down: 2. Ferry at dawn']);
+        // It shows at its new place already, where further presses move it on (m-383). A number only opens its form, whose own buttons are off.
+        expect(on.filter((button) => button.dataset.control !== 'place').map((button) => button.getAttribute('aria-label'))).toEqual(['Move up: 2. Ferry at dawn', 'Move down: 2. Ferry at dawn']);
         await press(screen.getByRole('button', { name: 'Remove: 1. harbor-2.jpg' }));
         expect(sent.forms).toHaveLength(1);
         await act(async () => release());
@@ -248,6 +248,28 @@ describe("a series' sequence", () => {
         expect(sent.forms.at(-1)?.fields).toMatchObject({ photoId: P(5), position: '5', version: '8' });
     });
 
+    it('takes the photograph to add from the small ones under the list too, and leaves the next one chosen meanwhile', async () => {
+        let release = () => undefined as void;
+        sent.hold = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        sent.answer = answer('done', 'insert', 'Added Night ferry at position 4 of 4.');
+        render(<SequenceEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
+        const form = screen.getByRole('form', { name: 'Add a photograph' });
+        const small = () => [...form.querySelectorAll('[data-choose]')];
+        // In the list's order, each hidden from a screen reader, which has the list.
+        expect(small().map((entry) => entry.getAttribute('data-choose'))).toEqual([P(4), P(5)]);
+        expect(small()[0].closest('[aria-hidden="true"]')).not.toBeNull();
+        fireEvent.click(small()[0]);
+        expect(within(form).getByLabelText('Photograph')).toHaveValue(P(4));
+        expect(small()[0]).toHaveAttribute('data-chosen', 'true');
+        await press(within(form).getByRole('button', { name: 'Add' }));
+        fireEvent.click(small()[1]);
+        await act(async () => release());
+        expect(sent.forms[0].fields).toMatchObject({ photoId: P(4), op: 'insert' });
+        expect(within(form).getByLabelText('Photograph')).toHaveValue(P(5));
+    });
+
     it('shows a refused photograph by the field, marks it, and moves focus there', async () => {
         sent.answer = answer('invalid', 'insert', 'Choose a photograph to add. Nothing was written.', { field: 'addPhoto' });
         render(<SequenceEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
@@ -259,20 +281,97 @@ describe("a series' sequence", () => {
         expect(photo).toHaveAccessibleDescription(/Choose a photograph to add/);
     });
 
-    it('moves a photograph straight to a position, for a long series', async () => {
+    it('shows the photographs together as a grid of the same list, whose numbers still move them', async () => {
         render(<SequenceEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
-        const form = within(screen.getByRole('form', { name: 'Move to a position' }));
-        fireEvent.change(form.getByLabelText('Photograph'), { target: { value: P(3) } });
-        fireEvent.change(form.getByLabelText('To position'), { target: { value: '1' } });
-        await press(form.getByRole('button', { name: 'Move' }));
-        expect(sent.forms).toEqual([{ action: 'series', fields: { photoId: P(3), position: '1', ...CARRIED, op: 'move' } }]);
+        const toggle = screen.getByRole('button', { name: 'See them together' });
+        expect(toggle).toHaveAttribute('aria-pressed', 'false');
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute('aria-pressed', 'true');
+        const cells = within(sequence()).getAllByRole('listitem');
+        expect(cells).toHaveLength(3);
+        expect(cells[0]).toHaveTextContent('Cover');
+        // The number alone in each cell, named by the photograph.
+        expect(within(sequence()).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['1. Ferry at dawn', '2. harbor-2.jpg', '3. harbor-3.jpg'].map((name) => `${name}: move to a position`));
+        fireEvent.click(screen.getByRole('button', { name: '3. harbor-3.jpg: move to a position' }));
+        await press(screen.getByRole('button', { name: 'First' }));
+        expect(sent.forms.at(-1)?.fields).toMatchObject({ op: 'move', photoId: P(3), position: '1' });
+        fireEvent.click(toggle);
+        expect(screen.getByRole('button', { name: /^Move up: 1/ })).toBeInTheDocument();
+    });
+
+    describe('Move to position, in the row', () => {
+        const number = (name: string) => screen.getByRole('button', { name: `${name}: move to a position` });
+        const form = () => within(screen.getByRole('form', { name: /to a position$/ }));
+
+        it('opens on the place the photograph has, sends it to the one typed, and follows it there', async () => {
+            sent.answer = answer('done', 'move', 'Moved harbor-3.jpg to position 1 of 3.');
+            const { rerender } = render(<SequenceEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
+            expect(number('3. harbor-3.jpg')).toHaveAttribute('aria-expanded', 'false');
+            fireEvent.click(number('3. harbor-3.jpg'));
+            const field = form().getByLabelText('Move to position');
+            expect(field).toHaveFocus();
+            expect(field).toHaveValue(3);
+            fireEvent.change(field, { target: { value: '1' } });
+            await press(form().getByRole('button', { name: 'Move' }));
+            expect(sent.forms).toEqual([{ action: 'series', fields: { photoId: P(3), position: '1', ...CARRIED, op: 'move' } }]);
+            const [first, second, third] = order().photos;
+            rerender(<SequenceEditor seriesId={SERIES} order={order({ version: 8, photos: [third, first, second] })} activeRevisionId={LIVE} />);
+            expect(screen.queryByRole('form', { name: /to a position$/ })).toBeNull();
+            expect(number('1. harbor-3.jpg')).toHaveFocus();
+        });
+
+        it('has First and Last, and Escape closes it', async () => {
+            render(<SequenceEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
+            fireEvent.click(number('2. harbor-2.jpg'));
+            fireEvent.keyDown(form().getByLabelText('Move to position'), { key: 'Escape' });
+            expect(screen.queryByRole('form', { name: /to a position$/ })).toBeNull();
+            expect(number('2. harbor-2.jpg')).toHaveFocus();
+            fireEvent.click(number('2. harbor-2.jpg'));
+            await press(form().getByRole('button', { name: 'Last' }));
+            fireEvent.click(number('2. harbor-2.jpg'));
+            await press(form().getByRole('button', { name: 'First' }));
+            expect(sent.forms.map(({ fields }) => fields.position)).toEqual(['3', '1']);
+        });
+
+        it('says by the field which positions there are, and sends nothing for another, or for the place it has', async () => {
+            render(<SequenceEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
+            fireEvent.click(number('2. harbor-2.jpg'));
+            const field = form().getByLabelText('Move to position');
+            for (const value of ['0', '4', '1.5', '']) {
+                fireEvent.change(field, { target: { value } });
+                await press(form().getByRole('button', { name: 'Move' }));
+                expect(field).toHaveFocus();
+                expect(field).toHaveAccessibleDescription('Type a position from 1 to 3.');
+            }
+            fireEvent.change(field, { target: { value: '2' } });
+            await press(form().getByRole('button', { name: 'Move' }));
+            expect(screen.queryByRole('form', { name: /to a position$/ })).toBeNull();
+            expect(sent.forms).toEqual([]);
+        });
+
+        it("leaves focus in a row's form opened while a move is on its way", async () => {
+            let release = () => undefined as void;
+            sent.hold = new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            render(<SequenceEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
+            await press(screen.getByRole('button', { name: 'Move down: 1. Ferry at dawn' }));
+            fireEvent.click(number('3. harbor-3.jpg'));
+            // One change at a time, as every other control here.
+            expect(form().getByRole('button', { name: 'First' })).toHaveAttribute('aria-disabled', 'true');
+            await press(form().getByRole('button', { name: 'First' }));
+            expect(sent.forms).toHaveLength(1);
+            form().getByLabelText('Move to position').focus();
+            await act(async () => release());
+            expect(form().getByLabelText('Move to position')).toHaveFocus();
+        });
     });
 
     it('says when nothing is free to add, and when the series has no photographs', () => {
         render(<SequenceEditor seriesId={SERIES} order={order({ photos: [], addable: [], cover: null, chapters: [], openingPhotoId: null })} activeRevisionId={null} />);
         expect(screen.getByText('No photographs yet. Add one below.')).toBeInTheDocument();
         expect(screen.getByText(/No approved photograph is free to add/)).toBeInTheDocument();
-        expect(screen.queryByRole('form', { name: 'Move to a position' })).toBeNull();
+        expect(screen.queryByRole('button', { name: /move to a position$/ })).toBeNull();
     });
 });
 
@@ -404,6 +503,18 @@ describe('chapters', () => {
             { action: 'series', fields: { startPhotoId: P(2), ...CARRIED, op: 'chapter-move', chapterId: 'ch_dusk' } },
             { action: 'series', fields: { ...CARRIED, op: 'chapter-remove', chapterId: 'ch_dawn' } },
         ]);
+    });
+
+    it('takes a start from the small photographs under each list too', async () => {
+        render(<ChapterEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
+        const move = screen.getByRole('form', { name: 'Move the start of Dusk (at 3)' });
+        fireEvent.click(move.querySelector(`[data-choose="${P(2)}"]`)!);
+        expect(within(move).getByRole('combobox')).toHaveValue(P(2));
+        await press(within(move).getByRole('button', { name: /^Move start/ }));
+        expect(sent.forms.at(-1)?.fields).toMatchObject({ op: 'chapter-move', chapterId: 'ch_dusk', startPhotoId: P(2) });
+        const add = screen.getByRole('form', { name: 'Add a chapter' });
+        fireEvent.click(add.querySelector(`[data-choose="${P(2)}"]`)!);
+        expect(within(add).getByLabelText('Starts at')).toHaveValue(P(2));
     });
 
     it('names two chapters titled alike by where each starts, so no two controls share a name', () => {

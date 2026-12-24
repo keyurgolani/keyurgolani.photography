@@ -24,7 +24,7 @@ export function movedTo<Row>(list: readonly Row[], from: number, to: number): Ro
 }
 
 /**
- * Move up and Move down, for a list whose every move is one write. The row shows at its new place at once, and presses
+ * Move up, Move down and a place typed, for a list whose every move is one write. The row shows at its new place at once, and presses
  * on it while its move is out are counted, then sent together as one move to where they add up to: on a slow
  * connection five presses are five places, and two writes. A move refused or lost leaves the row where it's stored.
  */
@@ -45,10 +45,10 @@ export function useMoves<Row extends { id: string }>(op: string, { rows, pending
             aim.current = null;
             setGoing(null);
         },
-        /** Whether the press counted. */
-        move: (id: string, control: 'up' | 'down'): boolean => {
+        /** One place on, or straight to a place, from 0. Says whether the press counted. */
+        move: (id: string, control: 'up' | 'down' | number): boolean => {
             const index = shown.findIndex((row) => row.id === id);
-            const to = control === 'up' ? index - 1 : index + 1;
+            const to = control === 'up' ? index - 1 : control === 'down' ? index + 1 : control;
             if (index === -1 || to < 0 || to >= shown.length) return false;
             const more = pending;
             if (more && going?.id !== id) return false;

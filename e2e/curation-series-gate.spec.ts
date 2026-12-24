@@ -13,7 +13,7 @@ import { GATE_STATUS, holdScripts } from './support/inbox-gate';
 import { expect, test } from './support/test';
 
 // The Series screens' forms at the submit gate (components/site/submitGateScript.ts): New series, Put on Work and
-// Featured on Home on the Series screen; Edit series, Add a photograph, Move to a position, Cover, Opening photograph,
+// Featured on Home on the Series screen; Add a photograph, Edit series, Cover, Opening photograph,
 // a chapter's Move the start and Add a chapter on a series' page. Each submits by hand, from its handler, and has no
 // plain-post route, so a plain post before hydration lands on the curator's 403. Before the page hydrates, the head's
 // script drops every press on them and what their controls would take, and the first drop says the page is still
@@ -155,8 +155,8 @@ test.describe('with JavaScript, before the page hydrates', () => {
 
     test("every press on a series' page posts nothing and lands on no 403, the controls take no input, the status says so, and once ready Set opening photograph posts", async ({ page }) => {
         test.setTimeout(5 * 60_000);
-        // Edit series, Add a photograph, Move to a position, Cover, Opening photograph, Dawn's Move the start, Add a chapter.
-        const { release, forms } = await openHeld(page, `/curation/series/${HARBOR.id}`, 7);
+        // Add a photograph, Edit series, Cover, Opening photograph, Dawn's Move the start, Add a chapter.
+        const { release, forms } = await openHeld(page, `/curation/series/${HARBOR.id}`, 6);
         const setOpening = page.getByRole('button', { name: 'Set opening photograph' });
         await expect(setOpening, 'the press it makes once ready is offered').toHaveCount(1);
         const watch = watchPosts(page);
@@ -201,13 +201,13 @@ test.describe('with JavaScript, before the page hydrates', () => {
         expect(covered).toEqual(
             expect.arrayContaining([
                 "a series' page: press Save",
-                "a series' page: Enter in title, form 1",
+                "a series' page: Enter in title, form 2",
                 "a series' page: press Add",
                 "a series' page: press Set cover",
-                "a series' page: Enter in focalX, form 4",
+                "a series' page: Enter in focalX, form 3",
                 "a series' page: press Set opening photograph",
                 "a series' page: press Add chapter",
-                "a series' page: requestSubmit, form 7",
+                "a series' page: requestSubmit, form 6",
                 "a series' page: text field, radio and select",
             ]),
         );

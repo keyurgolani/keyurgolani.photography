@@ -6,7 +6,7 @@ import DraftNote from '../inbox/DraftNote';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { useKeptChoice } from '../inbox/useKeptText';
 import { orderSeries } from './actions';
-import Thumbnail from './Thumbnail';
+import PhotoStrip from './PhotoStrip';
 import { errorFor, offWhile, useOrder, type Press } from './useOrder';
 import { useLatest } from './useTurn';
 import SeriesAnswer from './SeriesAnswer';
@@ -41,34 +41,6 @@ function ChosenPhoto({ photo, point, onPoint }: { photo: SequencePhoto | undefin
         <span className={series.chosenPhoto} data-focal={onPoint ? 'true' : undefined} aria-hidden="true" onClick={onPoint ? (event) => onPoint(pointOf(event)) : undefined}>
             <img src={photo.thumbnailUrl} alt="" decoding="async" />
             {left !== null && top !== null ? <span className={series.focalMark} style={{ left, top }} /> : null}
-        </span>
-    );
-}
-
-/**
- * The series' photographs, small, under a list that names them: a press on one chooses it there, since a photograph is
- * known by sight sooner than by its title. On a phone it's one row to swipe. Hidden from a screen reader and out of the
- * tab order, as ChosenPhoto is: the list does the same.
- */
-function PhotoStrip({ photos, photoId, onChoose }: { photos: SequencePhoto[]; photoId: string; onChoose: (photoId: string) => void }) {
-    const strip = useRef<HTMLSpanElement>(null);
-    // The one chosen, also from the list, is in view. Only the strip moves, never the page.
-    useEffect(() => {
-        const row = strip.current;
-        const at = row?.querySelector<HTMLElement>('[data-chosen]');
-        if (row && at) row.scrollLeft = at.offsetLeft - (row.clientWidth - at.offsetWidth) / 2;
-    }, [photoId]);
-    const choose = (event: MouseEvent<HTMLElement>) => {
-        const pressed = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-choose]')?.dataset.choose : undefined;
-        if (pressed) onChoose(pressed);
-    };
-    return (
-        <span ref={strip} className={series.strip} aria-hidden="true" tabIndex={-1} onClick={choose}>
-            {photos.map((photo) => (
-                <span key={photo.id} data-choose={photo.id} data-chosen={photo.id === photoId ? 'true' : undefined}>
-                    <Thumbnail url={photo.thumbnailUrl} />
-                </span>
-            ))}
         </span>
     );
 }

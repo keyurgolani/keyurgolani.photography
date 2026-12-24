@@ -22,6 +22,7 @@ import type {
     AuthoredSeriesInput,
     AuthoredSite,
     AuthoredSiteInput,
+    FieldReview,
 } from './types';
 import { backfillUnknown, noteHandMade, rebaseStamps, stampWrite } from './review';
 import { ensureReviewBackfill } from './review-backfill';
@@ -82,7 +83,8 @@ export interface WriteAuthoredOptions {
      */
     review?: ReviewInputs;
     /**
-     * Only `photos carry-over` passes it: the write may add or change the
+     * Only `photos carry-over` passes it, and the series page's Put it back,
+     * for the marker its own save took off: the write may add or change the
      * carry-over marker. Every other write keeps the stored marker, and one
      * that adds a marker the stored version lacks is refused.
      */
@@ -112,6 +114,8 @@ export interface ReviewInputs {
      * each one that still holds that value, under the same hold.
      */
     reviewedValues?: Readonly<Record<string, string>>;
+    /** The series page's Put it back: the stamps the fields had before (review.ts's StampInputs). */
+    putBack?: Readonly<Record<string, FieldReview | null>>;
     actor: string;
     reviewedAt: string;
 }
@@ -260,6 +264,7 @@ async function commit(
             ...(review?.asset ? { asset: review.asset } : {}),
             ...(review?.restamp ? { restamp: review.restamp } : {}),
             ...(review?.reviewedValues ? { reviewedValues: review.reviewedValues } : {}),
+            ...(review?.putBack ? { putBack: review.putBack } : {}),
             actor: review?.actor ?? DEFAULT_REVIEW_ACTOR,
             reviewedAt: review?.reviewedAt ?? new Date().toISOString(),
         }, { next: await coverAsset(root, unstamped.value), existing: await coverAsset(root, existing), backfill });

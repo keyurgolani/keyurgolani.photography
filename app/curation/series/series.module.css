@@ -3,7 +3,7 @@
    properties .page sets in every theme), so the five themes need nothing
    here. States are text, never color alone. Every control is at least 44 px (contract rule 5),
    hover applies only under a fine pointer (rule 3), and nothing here clips
-   a focus ring: no container scrolls or hides overflow. */
+   a focus ring: no container scrolls or hides overflow but .strip, whose photographs take no focus. */
 
 .body {
   max-width: 72rem;
@@ -127,9 +127,35 @@
   margin-top: 0;
 }
 
-/* A series' page: the way back, the heading, its facts, then the form, one readable column. */
+/* A series' page: the way back, the heading, its facts, then its parts, one readable column. */
 .detail {
   max-width: 44rem;
+}
+
+/* On a wide screen the order is beside the rest, with photographs big enough to judge it by. */
+@media (min-width: 1200px) {
+  .detail {
+    max-width: 96rem;
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 0 3rem;
+  }
+
+  .columns .member {
+    grid-template-columns: 96px minmax(0, 1fr) auto;
+  }
+
+  .columns .member > :is(img, [data-thumb]) {
+    width: 96px;
+    height: 96px;
+  }
+
+  .columns .together {
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  }
 }
 
 .back {
@@ -199,7 +225,7 @@ textarea.statement {
   padding: 0 0.625rem 0.5rem calc(0.625rem + 1.25rem);
 }
 
-/* 2b: a series' order, under its text form, each part its own section with a rule above it. */
+/* A series' page's parts, each with a rule above it. */
 .section {
   margin-top: 2.5rem;
   padding-top: 1.25rem;
@@ -272,8 +298,8 @@ textarea.statement {
   scroll-margin-bottom: -8rem;
 }
 
-/* And a row's button that takes focus is never under it: the page's padding, and this for words that wrap. */
-.memberActions button {
+/* And a row's control that takes focus is never under it: the page's padding, and this for words that wrap. */
+.member :is(button, input, textarea) {
   scroll-margin-bottom: 4rem;
 }
 
@@ -288,6 +314,60 @@ textarea.statement {
   margin: 0;
   color: var(--gah-ink);
   overflow-wrap: anywhere;
+}
+
+/* It opens the photograph's words. Underlined, as every press that isn't a box is here. */
+.nameButton {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: var(--gah-rule-strong);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+/* The number, then the name, which goes under it where the row leaves too little beside it. */
+.memberLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+}
+
+.memberLine .memberName {
+  flex: 1 1 6rem;
+}
+
+.member .place {
+  min-width: 44px;
+  padding: 0 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.place svg {
+  color: var(--gah-ink-muted);
+}
+
+/* Move to position, across the row it's opened in. */
+.placeForm {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.wordsForm {
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+
+.placeForm input {
+  width: 8rem;
 }
 
 .memberNotes {
@@ -316,14 +396,51 @@ textarea.statement {
   }
 }
 
-/* Every photograph of the series, to choose by sight: rows that wrap, and on a phone one row to swipe, which bleeds to
-   the screen's edge so the cut one says there's more. The padding is the chosen one's ring's room. */
+/* See them together: the same list as a grid of whole photographs, none cropped, each over its number. A form opens in
+   its own cell, so no other photograph moves. */
+.together {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 1rem 0.75rem;
+  border: 0;
+}
+
+.together > .member {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  border: 0;
+}
+
+.together > .member > :is(img, [data-thumb]) {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: none;
+}
+
+.together > .taken {
+  grid-column: 1 / -1;
+}
+
+.together .placeForm input {
+  width: 100%;
+}
+
+/* Photographs, to choose by sight: rows that wrap, scrolling past the fourth, which is cut so it says there's more, and
+   on a phone one row to swipe, which bleeds to the screen's edge for the same reason. The padding is the chosen one's
+   ring's room. */
 .strip {
   position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 0.75rem;
+  max-height: 17.5rem;
+  margin: 0.5rem -0.25rem 0;
+  padding: 0.25rem;
+  overflow-y: auto;
 }
 
 .strip > span {
@@ -409,6 +526,15 @@ textarea.statement {
     padding: 0;
   }
 
+  /* The name goes under its number there. Its 44 px reach into the space under it, so the rows stay close. */
+  .memberLine {
+    row-gap: 0;
+  }
+
+  .nameButton {
+    margin-bottom: -0.5rem;
+  }
+
   .actionWord {
     display: none;
   }
@@ -479,6 +605,7 @@ textarea.statement {
 
 @media (hover: hover) and (pointer: fine) {
   .rowLink:hover,
+  .nameButton:hover,
   .back:hover {
     color: var(--gah-ink);
     text-decoration-color: currentcolor;
