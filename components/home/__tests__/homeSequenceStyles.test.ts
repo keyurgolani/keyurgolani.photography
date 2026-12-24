@@ -75,13 +75,18 @@ describe("Home's change of photograph", () => {
 
   it('fades the next photograph in over the last, which stays whole until it is covered, so the ground never shows', () => {
     expect(inMotion['.slide.active']).toEqual({ 'z-index': '1' });
-    expect(inMotion['.carousel']['--transition-duration']).toBe('var(--motion-slow)');
     // The last one waits out the whole fade before it goes.
     expect(inMotion[".carousel:not(:has(.active[data-crop='contain'])) .slide.outgoing"].transition).toBe('opacity var(--motion-fast) linear var(--transition-duration)');
   });
 
   it('leaves Black its dip to black, and changes nothing outside motion', () => {
-    expect(Object.keys(inMotion)).toHaveLength(3);
+    expect(Object.keys(inMotion)).toHaveLength(2);
+  });
+
+  it('goes at one pace in every theme, Black included, only in motion', () => {
+    const paces: string[] = [];
+    root.walkDecls('--transition-duration', (decl) => void paces.push(`${(decl.parent as Rule).selector} ${decl.value} ${(decl.parent!.parent as AtRule).params}`));
+    expect(paces).toEqual(['.carousel var(--motion-slow) (prefers-reduced-motion: no-preference)']);
   });
 });
 

@@ -9,9 +9,10 @@ import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
 import { HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from '../homeChromeConfig';
 import { HOME_AUTO_ADVANCE_MS } from '../homePlayback';
 import { heroSizes } from '../heroSizes';
+import { setPrefersReducedMotion } from '@/test/matchMedia';
 import { setDocumentVisibility } from '@/test/visibility';
 
-// Like the real intro without its timers: loading while Home loads, revealing after, then settled.
+// Like the real intro without its timers: loading while Home loads, revealing after, then settled. Reduced motion has none.
 vi.mock('@/components/HeroReveal', async () => {
   const { useEffect, useState } = await import('react');
   return {
@@ -24,7 +25,7 @@ vi.mock('@/components/HeroReveal', async () => {
       onSettled: () => void;
       onPhaseChange?: (phase: 'loading' | 'revealing' | 'settled') => void;
     }) {
-      const [settled, setSettled] = useState(!isLoading);
+      const [settled, setSettled] = useState(() => !isLoading || globalThis.window?.matchMedia('(prefers-reduced-motion: reduce)').matches);
       useEffect(() => {
         if (!isLoading) setSettled(true);
       }, [isLoading]);
@@ -265,6 +266,27 @@ describe('CatalogHome', () => {
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
     });
 
+    it('leaves the arrow keys to the theme menu while it is open, wherever focus is', async () => {
+      await renderHome();
+      load(3);
+      // As the browser tells the chrome its popover opened or closed.
+      const toggle = (newState: string) =>
+        act(() => {
+          button('Open menu').dispatchEvent(Object.assign(new Event('toggle'), { newState }));
+        });
+      const right = () =>
+        act(() => {
+          fireEvent.keyDown(button('Open menu'), { key: 'ArrowRight' });
+        });
+      toggle('open');
+      right();
+      expect(mountedIds()).toEqual([id(3), id(0)]);
+      toggle('closed');
+      right();
+      load(0);
+      expect(position()).toBe('04 / 04');
+    });
+
     describe('a swipe', () => {
       const touch = (target: Element, type: string, clientX: number, clientY = 300, init: PointerEventInit = {}) =>
         act(() => {
@@ -459,9 +481,12 @@ describe('CatalogHome', () => {
       expect(loading()).toBe('false');
       expect(screen.queryByTestId('hero-reveal')).toBeNull();
       expect(playback()).toBe('not-ready');
-      advance(HOME_AUTO_ADVANCE_MS * 2);
       expect(position()).toBe('03 / 04');
+      advance(HOME_AUTO_ADVANCE_MS * 2);
+      expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
+      expect(position()).toBe('Loading');
       load(3);
+      expect(position()).toBe('03 / 04');
       expect(playback()).toBe('advancing');
       second.unmount();
     });
@@ -501,6 +526,58 @@ describe('CatalogHome', () => {
       expect(holds()).toBe('no-photo');
       load(3);
       expect(holds()).toBe('');
+    });
+
+    it('with reduced motion the wait is said among the controls, so nothing covers the photograph already there', async () => {
+      setPrefersReducedMotion(true);
+      await renderHome();
+      expect(loading()).toBe('true');
+      expect(failure()).toBe('');
+      advance(1000);
+      expect(failure()).toBe('Loading');
+      expect(position()).toBe('Loading');
+      expect(screen.getByRole('status').closest('[data-home-chrome]')).not.toBeNull();
+      load(3);
+      expect(failure()).toBe('');
+      expect(position()).toBe('03 / 04');
+    });
+
+    it('says a first photograph is still loading once the opening is over, and only then', async () => {
+      await renderHome();
+      advance(HOME_LOADING_TIMEOUT_MS);
+      expect(failure()).toBe('');
+      advance(1000);
+      expect(failure()).toBe('Loading');
+      expect(position()).toBe('Loading');
+      load(3);
+      expect(failure()).toBe('');
+    });
+
+    it('a small copy stands in for a first photograph that takes over 1.5 s, over its blur, and for no later one', async () => {
+      const copies: HTMLImageElement[] = [];
+      const NativeImage = window.Image;
+      vi.stubGlobal('Image', function () {
+        const copy = new NativeImage();
+        copies.push(copy);
+        return copy;
+      });
+      const complete = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
+      const asked = () => copies.map((copy) => copy.getAttribute('src')).filter(Boolean);
+      await renderHome();
+      advance(1499);
+      expect(asked()).toEqual([]);
+      advance(1);
+      expect(asked()).toEqual([image(3).variants.w400.webp.url]);
+      act(() => {
+        copies.forEach((copy) => copy.onload?.(new Event('load')));
+      });
+      expect(slideImage(3)!.style.backgroundImage).toContain('w400.webp');
+      complete.mockRestore();
+      load(3);
+      click('Next photograph');
+      advance(3000);
+      expect(copies.filter((copy) => copy.getAttribute('src')?.includes(id(0)))).toEqual([]);
+      vi.unstubAllGlobals();
     });
 
     it('an opening AVIF that failed before hydration takes its WebP retry, not a failure, and the WebP load commits (#6)', async () => {
@@ -667,7 +744,7 @@ describe('CatalogHome', () => {
       expect(button('Retry')).toBeInTheDocument();
       expect(button('Skip')).toBeInTheDocument();
       expect(loading()).toBe('false');
-      expect(holds()).toBe('');
+      expect(holds()).toBe('notice');
     });
 
     it('Retry fetches the failed image again, and its load brings it on screen', async () => {
@@ -1404,6 +1481,31 @@ describe('CatalogHome', () => {
         expect(position()).toBe('04 / 04');
       });
 
+      it('marks the arrow of a move of the visitor\'s that waits on its photograph, and none for Home\'s own', async () => {
+        await renderHome();
+        const busy = () => ['Previous photograph', 'Next photograph'].filter((name) => button(name).getAttribute('aria-busy') === 'true');
+        load(3);
+        act(() => {
+          fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
+        });
+        expect(busy()).toEqual(['Previous photograph']);
+        load(1);
+        expect(busy()).toEqual([]);
+        click('Next photograph');
+        tick();
+        expect(busy()).toEqual([]);
+        load(0);
+        click('Next photograph');
+        expect(busy()).toEqual(['Next photograph']);
+        fail(4);
+        // The note says it now, until Retry waits again.
+        expect(busy()).toEqual([]);
+        click('Retry');
+        expect(busy()).toEqual(['Next photograph']);
+        load(4);
+        expect(busy()).toEqual([]);
+      });
+
       it('mounts only the photograph on screen, the one it moves to, and the one after that, and lets the one before go once it has faded', async () => {
         await renderHome();
         load(3);
@@ -1566,6 +1668,16 @@ describe('CatalogHome', () => {
         expect(queryButton('Skip')).toBeNull();
       });
 
+      it('marks a failed photograph, which keeps its description, until Retry asks for it again', async () => {
+        await renderHome(published({ order: [3], opening: 3 }));
+        expect(shownSlide()).not.toHaveAttribute('data-failed');
+        fail(3);
+        expect(shownSlide()).toHaveAttribute('data-failed');
+        expect(slideImage(3)).toHaveAccessibleName('Described photograph 3');
+        click('Retry');
+        expect(shownSlide()).not.toHaveAttribute('data-failed');
+      });
+
       it('a manual move that fails says which photograph, and keeps Skip in place while Skip\'s own move loads', async () => {
         await renderHome();
         load(3);
@@ -1580,6 +1692,17 @@ describe('CatalogHome', () => {
         expect(failure()).toBe('');
       });
 
+      it('offers no Pause while there is nothing to play, and brings it back with a photograph', async () => {
+        await renderHome();
+        fail(3);
+        fail(0);
+        expect(queryButton('Pause slideshow')).toBeNull();
+        expect(button('Previous photograph')).toBeInTheDocument();
+        click('Next photograph');
+        load(4);
+        expect(button('Pause slideshow')).toBeInTheDocument();
+      });
+
       it('a photograph still loading at #18\'s 6 s bound counts as failed, so a stalled one never stops Home', async () => {
         await renderHome();
         load(3);
@@ -1592,6 +1715,36 @@ describe('CatalogHome', () => {
         expect(failure()).toBe('');
         load(4);
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(4));
+      });
+
+      it('the note about the visitor\'s move brings the controls back and keeps them until a move lands, with the slideshow still running', async () => {
+        await renderHome();
+        load(3);
+        click('Next photograph');
+        // The controls go after their idle, two seconds before the stalled photograph counts as failed.
+        advance(HOME_LOADING_TIMEOUT_MS - 1);
+        expect(main()).toHaveAttribute('data-interface-state', 'immersive');
+        advance(1);
+        expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+        expect(main()).toHaveAttribute('data-interface-state', 'interactive');
+        expect(holds()).toBe('notice');
+        expect(playback()).toBe('advancing');
+        advance(HOME_CHROME_IDLE_MS + 1000);
+        expect(main()).toHaveAttribute('data-interface-state', 'interactive');
+        click('Skip');
+        load(4);
+        expect(holds()).toBe('');
+        advance(HOME_CHROME_IDLE_MS + 1000);
+        expect(main()).toHaveAttribute('data-interface-state', 'immersive');
+      });
+
+      it('Home\'s own skipped failure brings nothing up', async () => {
+        await renderHome();
+        load(3);
+        tick();
+        fail(0);
+        expect(main()).toHaveAttribute('data-interface-state', 'immersive');
+        expect(holds()).toBe('');
       });
 
       it('the visitor\'s move still loading at 6 s says so, and a late arrival still lands', async () => {
@@ -1754,10 +1907,14 @@ describe('CatalogHome', () => {
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(0));
       });
 
-      for (const name of ['Next photograph', 'Pause slideshow']) {
-        it(`a walk that ends in image-unavailable keeps focus on ${name}, never on the body (2)`, async () => {
+      for (const [from, name] of [
+        ['Next photograph', 'Next photograph'],
+        // Pause leaves, with nothing to play, so focus goes to the control beside it.
+        ['Pause slideshow', 'Next photograph'],
+      ]) {
+        it(`a walk that ends in image-unavailable takes focus on ${from} to ${name}, never to the body (2)`, async () => {
           await renderHome();
-          focus(name);
+          focus(from);
           fail(3);
           fail(0);
           expect(homeState()).toBe('image-unavailable');
@@ -1779,6 +1936,20 @@ describe('CatalogHome', () => {
         expect(failure()).toBe('');
         expect(queryButton('Retry')).toBeNull();
         expect(playback()).toBe('advancing');
+      });
+
+      it('shows no position while there is no photograph to count, so Retry never moves it, and brings it back with one', async () => {
+        await renderHome();
+        fail(3);
+        fail(0);
+        const count = () => within(screen.getByRole('group', { name: 'Slideshow' })).getByText(/^\d+ \/ \d+$/);
+        expect(count()).not.toBeVisible();
+        click('Retry');
+        fail(0);
+        expect(count()).not.toBeVisible();
+        load(4);
+        expect(count()).toBeVisible();
+        expect(count()).toHaveTextContent('01 / 04');
       });
 
       it('image-unavailable keeps Next, and the visitor\'s Next that lands brings Home back (4)', async () => {
@@ -1876,6 +2047,12 @@ describe('CatalogHome', () => {
     });
 
     describe('markers', () => {
+      it('gives a screen reader the navigation before main, not inside it', async () => {
+        await renderHome();
+        const owner = main().previousElementSibling!;
+        expect(document.getElementById(owner.getAttribute('aria-owns')!)).toContainElement(screen.getByRole('navigation', { name: 'Primary' }));
+      });
+
       it('marks the state and the revision on Home\'s main', async () => {
         await renderHome();
         expect(main()).toHaveAttribute('data-home-state', 'ready');

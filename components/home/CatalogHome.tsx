@@ -5,10 +5,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { V110_LANE } from '@/components/badgePlace';
 import HeroReveal from '@/components/HeroReveal';
 import { useDocumentVisible } from '@/components/motion/useDocumentVisible';
-import { usePrefersReducedMotion } from '@/components/motion/usePrefersReducedMotion';
 import { padPosition } from '@/components/positionLabel';
 import LinkPending from '@/components/site/LinkPending';
-import LoadingState from '@/components/site/LoadingState';
 import SiteNav from '@/components/site/SiteNav';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import { stepForKey } from '@/components/viewer/viewerKeys';
@@ -19,6 +17,7 @@ import CatalogSequence from './CatalogSequence';
 import HomeChromeController, { HomeChrome, HomeVignette } from './HomeChromeController';
 import { homeLoopOf } from './homeLoop';
 import HomeSequenceControls from './HomeSequenceControls';
+import { NOTICE } from './homeChrome';
 import { HOME_LOADING_TIMEOUT_MS } from './homeChromeConfig';
 import { tinyCopyOf } from './tinyCopy';
 import { useHomeChrome } from './useHomeChrome';
@@ -104,6 +103,9 @@ const NONE: readonly HomeLoopSeries[] = [];
  */
 const OPENING_ATTEMPTS = 2;
 
+/** How long Home waits on its first photograph, once the opening is over, before it says so: a quick one never flashes the word. */
+const LOADING_NOTE_MS = 1000;
+
 /** Automatic failures in a row that suspend playback until the visitor moves it, or presses Play. */
 const SUSPEND_AFTER = 2;
 
@@ -142,9 +144,8 @@ interface FeaturedHomeProps {
  * that started the move (Next, for Skip), else to "Enter the series".
  */
 function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = null }: FeaturedHomeProps) {
-  const { reportPhoto, reportIntro, reportHomeState, loading } = useHomeChrome();
+  const { reportPhoto, reportIntro, reportHomeState, loading, hold, release } = useHomeChrome();
   const routes = useSiteRoutes();
-  const reducedMotion = usePrefersReducedMotion();
   const visible = useDocumentVisible();
   const [isSettled, setIsSettled] = useState(hasCompletedHomeHeroIntro);
   /** Something has committed: the opening walk is over. */
@@ -207,6 +208,18 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
   const walkRequests = useRef(0);
   const walkTried = useRef(0);
 
+  // Past the opening with nothing on screen but a stand-in, so Home says the photograph is still coming.
+  const awaitingFirst = isSettled && !shown && !unavailable;
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!awaitingFirst) return;
+    const timer = setTimeout(() => setLate(true), LOADING_NOTE_MS);
+    return () => {
+      clearTimeout(timer);
+      setLate(false);
+    };
+  }, [awaitingFirst]);
+
   const note = unavailable
     ? 'These photographs can’t be shown right now.'
     : suspended
@@ -245,6 +258,15 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
     }
     setNoticeId(currentId);
   }, [currentFailed, currentId, current, shown, unavailable, photoIds.length, playback, reportPhoto]);
+
+  // The note is about the visitor's own move, and a stalled photograph's comes after the controls have gone, so it brings
+  // them back and keeps them until a move lands.
+  const noticed = noticeId !== null;
+  useEffect(() => {
+    if (!noticed) return;
+    hold(NOTICE);
+    return () => release(NOTICE);
+  }, [noticed, hold, release]);
 
   // A failure belongs to the visit it happened on: once a move leaves the photograph, it's cleared and its image
   // remounts, so coming back fetches it again instead of skipping a photograph that may load fine now.
@@ -292,6 +314,8 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
 
   // Focus: the Previous or Next that started the visitor's move, and the actions it should come back from.
   const origin = useRef<'prev' | 'next' | null>(null);
+  /** The arrow the visitor's latest move went by, by a press, a key or a swipe. */
+  const [way, setWay] = useState<'prev' | 'next'>('next');
   const previousRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const enterRef = useRef<HTMLAnchorElement>(null);
@@ -348,16 +372,19 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
 
   const prev = useCallback(() => {
     origin.current = 'prev';
+    setWay('prev');
     playback.prev();
   }, [playback]);
   const next = useCallback(() => {
     origin.current = 'next';
+    setWay('next');
     playback.next();
   }, [playback]);
   // Left and Right move as the arrows on screen do, by the Viewer's own rule, once the opening is over. The controller
-  // shows the controls for any key, so the position says what moved.
+  // shows the controls for any key, so the position says what moved. While the theme menu is open they're its keys.
+  const { isMenuOpen } = useHomeChrome();
   useEffect(() => {
-    if (!isSettled) return;
+    if (!isSettled || isMenuOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const step = stepForKey(event, false);
       if (step === null) return;
@@ -367,7 +394,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isSettled, prev, next]);
+  }, [isSettled, isMenuOpen, prev, next]);
   // A swipe across the photograph is Previous or Next, once the opening is over. The buttons stay, so nothing needs one.
   const insideRef = useRef<HTMLDivElement>(null);
   useHomeSwipe(insideRef, { enabled: isSettled, onStep: (step) => (step === 'previous' ? prev() : next()) });
@@ -387,6 +414,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
   // Skip moves on as Next does, so focus comes back to Next once it lands, whichever control started the move before.
   const skip = useCallback(() => {
     origin.current = 'next';
+    setWay('next');
     playback.next();
   }, [playback]);
   // Home's own moves start nothing the visitor would come back to.
@@ -425,8 +453,11 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
     }
   });
 
+  const focusNext = useCallback(() => nextRef.current?.focus(), []);
   const handleSettled = useCallback(() => setIsSettled(true), []);
   const announce = playback.source === 'manual' ? 'polite' : 'off';
+  // The visitor's own move, while the photograph before stays up in its place: the arrow says it was heard.
+  const moving = playback.source === 'manual' && waitingOn !== null && waitingOn !== shownId;
 
   return (
     <div ref={insideRef} className="contents" data-playback={playback.playbackState}>
@@ -439,6 +470,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
           photoIds={photoIds}
           photos={photos}
           recordsFailed={recordFailed}
+          failed={failed}
           index={playback.index}
           openingId={opening.openingPhotoId}
           playbackState={playback.playbackState}
@@ -452,12 +484,6 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
           onShownChange={setShownId}
         />
       </div>
-
-      {reducedMotion && loading && (
-        <div className="absolute inset-0 z-[1]">
-          <LoadingState />
-        </div>
-      )}
 
       <HomeVignette />
       <HomeChrome
@@ -488,6 +514,8 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
           <div className={styles.sequence}>
             <div role="status" className={styles.failure} data-failed={note !== null ? '' : undefined} data-glass={note !== null ? 'note' : undefined}>
               {note !== null && <p>{note}</p>}
+              {/* Shown where the position goes, so nothing moves for it. Read from here. */}
+              {late && <p className="sr-only">Loading</p>}
             </div>
             {(showActions || unavailable) && (
               <FailureActions onLeftWithFocus={handleActionsLeft}>
@@ -503,11 +531,16 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
             <HomeSequenceControls
               index={onScreen.position}
               count={onScreen.count}
+              loading={late}
               steps={photoIds.length}
+              uncounted={unavailable}
               wantsPlay={playback.wantsPlay && !suspended}
+              unplayable={unavailable}
+              onPlaybackLeftWithFocus={focusNext}
               onPrev={prev}
               onNext={next}
               onTogglePlayback={togglePlayback}
+              busy={moving ? way : undefined}
               previousRef={previousRef}
               nextRef={nextRef}
               {...pointerHandlers}

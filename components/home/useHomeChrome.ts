@@ -8,6 +8,8 @@ export interface HomeChromeApi {
   loading: boolean;
   /** Keyboard focus is inside the chrome, which holds it up. Pointer focus never does. */
   isKeyboardHeld: boolean;
+  /** The theme menu is open, so the arrow keys are its. */
+  isMenuOpen: boolean;
   holds: ReadonlySet<string>;
   /** Keeps the chrome up for `reason`, such as a dialog opened from it, until `release(reason)`. */
   hold: (reason: string) => void;

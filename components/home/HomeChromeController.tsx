@@ -10,6 +10,8 @@ import styles from './HomeChrome.module.css';
 
 /** The chrome's controls, for the hover and press holds. */
 const CONTROL = 'a[href], button, input, select, textarea';
+/** Home's navigation, by ID. */
+const NAV_ID = 'home-nav';
 /** Pressed alone, these only modify another key, so they aren't activity. */
 const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 /** The first gesture's click guard disarms this long after the gesture ends. */
@@ -416,6 +418,7 @@ export default function HomeChromeController({
       visibility: state.visibility,
       loading: state.loading,
       isKeyboardHeld: state.holds.has(KEYBOARD_FOCUS),
+      isMenuOpen: state.holds.has(MENU),
       holds: state.holds,
       hold,
       release,
@@ -429,6 +432,9 @@ export default function HomeChromeController({
 
   return (
     <ChromeContext.Provider value={context}>
+      {/* The menu scrolls and fades with the rest of the chrome, so it's drawn inside main. A screen reader finds it here,
+          before main, where every other page has it. */}
+      <div aria-owns={NAV_ID} />
       <main
         ref={rootRef}
         className={styles.root}
@@ -462,7 +468,7 @@ export function HomeChrome({ nav, story, sequence }: HomeChromeProps) {
   const { registerChrome } = useChromeContext();
   return (
     <div ref={registerChrome} className={styles.chrome} data-home-chrome="">
-      <div data-chrome-region="nav" className={styles.nav}>
+      <div id={NAV_ID} data-chrome-region="nav" className={styles.nav}>
         {nav}
       </div>
       <div data-chrome-region="story" className={styles.story}>

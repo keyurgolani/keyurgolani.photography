@@ -45,6 +45,7 @@ function sequence({ index, photos, announce = 'polite', recordsFailed = new Set<
       seriesOf={seriesOf}
       announce={announce}
       recordsFailed={recordsFailed}
+      failed={new Set()}
       onImageReady={() => undefined}
       onImageFailed={() => undefined}
     />

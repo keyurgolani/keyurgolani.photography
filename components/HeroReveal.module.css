@@ -94,7 +94,7 @@ main:not([data-text-enlarged]) .badge[data-badge-place='none'] {
 
 .badge[data-lingering],
 [data-interface-state='interactive'] .badge[data-landed],
-main:has([data-home-chrome] :focus-visible) .badge[data-landed] {
+main:has([data-home-chrome] :is(:focus-visible, [data-pending])) .badge[data-landed] {
   opacity: 1;
 }
 
