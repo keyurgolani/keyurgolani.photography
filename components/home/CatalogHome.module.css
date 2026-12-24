@@ -109,6 +109,14 @@
   }
 }
 
+/* Black draws its action without a fill, and a clear ground stays clear in forced colours, with the photograph behind the
+   words. The link beside it is the glass's Canvas there. */
+@media (forced-colors: active) {
+  .enter {
+    background: Canvas;
+  }
+}
+
 /* "All bodies of work", the secondary action under it (#4): the controls' own glass (styles/glass.css) and ink, as Retry,
    Skip and the failure note have, so it holds 4.5:1 over any photograph without competing with Enter's fill. The glass's
    rim is their edge; the border shows for a pointer, and in forced colours. */
