@@ -88,7 +88,7 @@ function cut(target: Locator) {
             const r = el.getBoundingClientRect();
             return { x: r.x, y: r.y, w: r.width, h: r.height };
         };
-        return { slot: box(slot), print: box(print), fill: getComputedStyle(slot).backgroundColor, edge: getComputedStyle(print).boxShadow, ratio: print.naturalWidth / print.naturalHeight };
+        return { link: box(link), slot: box(slot), print: box(print), fill: getComputedStyle(slot).backgroundColor, edge: getComputedStyle(print).boxShadow, ratio: print.naturalWidth / print.naturalHeight };
     });
 }
 
@@ -100,11 +100,13 @@ for (const theme of THEMES) {
             const seen = [];
             for (const n of SHAPES.keys()) seen.push(await cut(entry(page, n)));
             for (const [n, shape] of SHAPES.entries()) {
-                const { slot, print, fill, edge, ratio } = seen[n];
-                // The slot is the 3:2 frame in every theme, and the image is the photograph's own shape, pixels and all
-                // (to a tenth: a small variant rounds its height to whole pixels, 1200:675 at 400 wide is 400:224).
-                // One across on a phone, the slot is that shape too.
-                expect(slot.w / slot.h, `entry ${n}'s slot`).toBeCloseTo(viewport.width < 480 ? shape.width / shape.height : 3 / 2, 2);
+                const { link, slot, print, fill, edge, ratio } = seen[n];
+                // The slot is the 3:2 frame in Light and Bright, and the image is the photograph's own shape, pixels and
+                // all (to a tenth: a small variant rounds its height to whole pixels, 1200:675 at 400 wide is 400:224).
+                // One across on a phone, and in Dark, which shows no mat, the slot is that shape too.
+                expect(slot.w / slot.h, `entry ${n}'s slot`).toBeCloseTo(viewport.width < 480 || theme === 'dark' ? shape.width / shape.height : 3 / 2, 2);
+                // The link is the slot, so the focus ring fits what shows (fs-2).
+                for (const side of ['x', 'y', 'w', 'h'] as const) expect(Math.abs(link[side] - slot[side]), `entry ${n}'s link is its slot, ${side}`).toBeLessThan(0.5);
                 expect(ratio, `entry ${n}'s image is ${shape.width}:${shape.height}`).toBeCloseTo(shape.width / shape.height, 1);
                 // Dark has no mat: nothing shows beside the print, and it has no edge.
                 expect(fill, `entry ${n}'s slot is the mat`).toBe(theme === 'dark' ? 'rgba(0, 0, 0, 0)' : CUT[theme].mat);
@@ -117,9 +119,11 @@ for (const theme of THEMES) {
                 expect(Math.abs(theme === 'dark' ? slot.x - print.x : slot.x + slot.w / 2 - (print.x + print.w / 2))).toBeLessThan(0.5);
                 expect(Math.abs(theme === 'dark' ? slot.y + slot.h - (print.y + print.h) : slot.y + slot.h / 2 - (print.y + print.h / 2))).toBeLessThan(0.5);
             }
+            // Every slot in a row ends level, whatever its shape, so its words start level too.
+            if (viewport.width >= 480) for (const { slot } of seen) expect(Math.abs(slot.y + slot.h - (seen[0].slot.y + seen[0].slot.h))).toBeLessThan(0.5);
             // Neighbours in a row keep today's gap plus both their surrounds between their slots.
             const [first, second] = seen;
-            if (Math.round(first.slot.y) === Math.round(second.slot.y)) {
+            if (viewport.width >= 480) {
                 // Today's column gap, clamp(0.75rem, 2vw, 1.25rem).
                 const today = Math.min(20, Math.max(12, viewport.width * 0.02));
                 expect(second.slot.x - (first.slot.x + first.slot.w), 'the gap between two slots in a row').toBeGreaterThanOrEqual(2 * (theme === 'dark' ? 0 : CUT[theme].room) + today - 0.01);
@@ -278,10 +282,11 @@ test('in black, every print stands right over the start of its own title, and th
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, '/work/mixed', 'black');
     for (const [n, shape] of SHAPES.entries()) {
-        const { slot, print } = await cut(entry(page, n));
+        const { link, print } = await cut(entry(page, n));
         const words = await entry(page, n).locator('xpath=..').locator('p').evaluate((el) => el.getBoundingClientRect().left);
         expect(print.x, `entry ${n}'s print starts with its words`).toBeCloseTo(words, 0);
-        expect(print.y + print.h, `entry ${n}'s print stands on its slot's lower edge`).toBeCloseTo(slot.y + slot.h, 0);
+        // The link is the print, so the focus ring takes in no empty space beside it (fs-2).
+        for (const side of ['x', 'y', 'w', 'h'] as const) expect(Math.abs(link[side] - print[side]), `entry ${n}'s link is its print, ${side}`).toBeLessThan(0.5);
         expect(print.w / print.h, `entry ${n}'s print is its own shape`).toBeCloseTo(shape.width / shape.height, 1);
     }
     await entry(page, 1).hover();
