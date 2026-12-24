@@ -65,6 +65,15 @@
   }
 }
 
+/* On a very large screen the same page, a step up. */
+@media (min-width: 120rem) and (min-height: 70rem) {
+  .layout {
+    --lts-type-heading: 4rem;
+    --gah-type-statement: 1.375rem;
+    max-width: 110rem;
+  }
+}
+
 /* The portrait sits on the mockup's near-black ground inside a 9 px paper
    frame. Its caption is a band below the photo, in flow, so enlarged text
    grows the frame instead of covering the face. The frame, the ground under

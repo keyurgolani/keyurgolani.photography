@@ -17,6 +17,8 @@ export interface ArtistPortraitProps {
  * The photo's width at each of about.module.css's layouts.
  */
 export const PORTRAIT_SIZES = [
+  // A very large screen: 41% of 110rem.
+  '(min-width: 120rem) and (min-height: 70rem) 683px',
   // Wide: 41% of the layout inside its padding, which stops growing at 90rem.
   '(min-width: 64rem) min(38.3vw, 552px, max(224px, 80vh - 166px))',
   // Beside the words in a smaller window: a column of the layout.
