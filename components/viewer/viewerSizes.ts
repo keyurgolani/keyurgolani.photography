@@ -6,6 +6,9 @@ import { heightCappedSizes } from '@/components/photoSizes';
  * StoryViewer.module.css sizes its box. With the height cap, a tall
  * photograph on a wide screen asks for the rung it renders at (#6).
  *
+ * An upright tablet takes the phone's layout, the arrows under the photograph,
+ * so the photograph has the full width there too.
+ *
  * On a wide screen under 40rem tall (a phone held sideways), the header and
  * the stage's padding (4.75rem there) are a large share of the height, and the box
  * keeps the rest, with no room for the title line (#9b). The cap takes them
@@ -20,6 +23,7 @@ import { heightCappedSizes } from '@/components/photoSizes';
  */
 export const fitSizes = (width: number, height: number) =>
     heightCappedSizes(width, height, 100, [
+        { media: '(max-width: 64rem) and (orientation: portrait)', vw: 100 },
         { media: '(min-width: 48rem) and (height < 40rem)', vw: 80, offsetRem: 4.75 },
         { media: '(min-width: 48rem)', vw: 80 },
         { vw: 100 },

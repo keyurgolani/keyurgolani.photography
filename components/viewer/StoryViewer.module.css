@@ -349,10 +349,10 @@
 }
 
 /* On a wide screen the zoomed stage keeps the fitted one's height, padding included, so Zoom never moves Previous, Next
-   or the words under the photograph. A phone's keeps its own (below). */
+   or the words under the photograph. A phone's keeps its own (below), and an upright tablet's its fixed stage. */
 @media (min-width: 48rem), (min-width: 30rem) and (max-height: 29.99rem) {
   .viewport[data-zoomed] {
-    height: calc(var(--viewer-stage-height) + 2 * var(--viewer-stage-pad));
+    height: var(--viewer-phone-stage, calc(var(--viewer-stage-height) + 2 * var(--viewer-stage-pad)));
     max-height: none;
   }
 }
@@ -746,11 +746,12 @@
   overflow-wrap: anywhere;
 }
 
-/* Narrow screens, but not a phone held sideways (above): the photograph takes the width, and Previous and Next sit in a row under it, at the edges.
+/* Narrow screens, but not a phone held sideways (above), and a tablet held upright, whose height is to spare and whose
+   width isn't: the photograph takes the width, and Previous and Next sit in a row under it, at the edges.
    As in the approved mockup, the stage takes the height the screen has left and centers the photograph in it, so the
    arrows and the start of the reading area sit at the foot of the first screen, under the thumb (#9b). The reading area
    runs on from there to the foot of the page, and a long one scrolls. */
-@media (max-width: 29.99rem), (max-width: 47.99rem) and (min-height: 30rem) {
+@media (max-width: 29.99rem), (max-width: 47.99rem) and (min-height: 30rem), (max-width: 64rem) and (orientation: portrait) {
   .viewer {
     /* The arrows' row under the stage: the arrow, and its margins (below). */
     --viewer-step-gap: clamp(0.5rem, 2vw, 1.5rem);

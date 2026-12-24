@@ -11,6 +11,8 @@ describe('fitSizes', () => {
     it('takes the header and the stage\'s padding off the height cap on a short wide screen, and keeps the share elsewhere', () => {
         expect(fitSizes(2400, 1600)).toBe(
             [
+                '(max-width: 64rem) and (orientation: portrait) and (min-aspect-ratio: 1500/1000) 150vh',
+                '(max-width: 64rem) and (orientation: portrait) 100vw',
                 '(min-width: 48rem) and (height < 40rem) and (min-aspect-ratio: 1875/1000) calc(150vh - 7.125rem)',
                 '(min-width: 48rem) and (height < 40rem) 80vw',
                 '(min-width: 48rem) and (min-aspect-ratio: 1875/1000) 150vh',
@@ -59,6 +61,15 @@ describe('fitSizes', () => {
         expect(allowance).toBe('calc(4px + var(--viewer-reading-pad) + 1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + 0.5rem)');
         // Where the lead applies, the title and the caption sit in a block that tall, so what follows starts under the first screen.
         expect(blocks).toEqual(new Map([['(min-width: 48rem) and (min-height: 40rem)', 'calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement))']]));
+    });
+
+    it('gives an upright tablet the full width where the CSS puts the arrows under the photograph', () => {
+        const stacked: string[] = [];
+        css.walkAtRules('media', (rule: AtRule) => {
+            if (rule.toString().includes("'previous next'")) stacked.push(rule.params);
+        });
+        expect(stacked).toHaveLength(1);
+        expect(stacked[0]).toContain(', (max-width: 64rem) and (orientation: portrait)');
     });
 
     it('takes off what the CSS box does there: the header and the stage chrome', () => {
