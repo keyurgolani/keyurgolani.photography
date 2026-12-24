@@ -399,6 +399,79 @@ describe('pulling the photograph down', () => {
     });
 });
 
+describe('two fingers on the photograph', () => {
+    const image = () => screen.getByRole('img');
+    const zoomed = () => stage().hasAttribute('data-zoomed');
+    /** Two fingers either side of 200, 300, landing `from` px apart, then as far apart as each of `to`. Each move says whether the browser may still take it. */
+    const pinch = (from: number, to: number[], { second = stage(), cancelable = true }: { second?: Element; cancelable?: boolean } = {}) => {
+        const touches = (gap: number) => [
+            { identifier: 1, clientX: 200 - gap / 2, clientY: 300, target: stage() },
+            { identifier: 2, clientX: 200 + gap / 2, clientY: 300, target: second },
+        ];
+        fireEvent.touchStart(stage(), { touches: touches(from).slice(0, 1) });
+        fireEvent.touchStart(stage(), { touches: touches(from) });
+        return to.map((gap) => fireEvent.touchMove(stage(), { touches: touches(gap), cancelable }));
+    };
+    const lift = () => fireEvent.touchEnd(stage(), { touches: [{ identifier: 1, clientX: 100, clientY: 300, target: stage() }] });
+
+    it('spread, take it along and zoom in when they lift; closed, they zoom out', () => {
+        renderShell('page', 2, { withImage: true });
+        expect(pinch(100, [110, 150])).toEqual([false, false]);
+        expect(image().style.transform).toBe('translate(0px, 0px) scale(1.5)');
+        expect(stage().style.overflowY).toBe('clip');
+        expect(zoomed()).toBe(false);
+        lift();
+        expect(zoomed()).toBe(true);
+        expect(image().style.transform).toBe('');
+        expect(pinch(200, [190, 120])).toEqual([false, false]);
+        expect(image().style.transform).toBe('translate(0px, 0px) scale(0.6)');
+        lift();
+        expect(zoomed()).toBe(false);
+        expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it('let it go back when they spread too little, or a third lands', () => {
+        renderShell('page', 2, { withImage: true });
+        const back = () => {
+            expect(zoomed()).toBe(false);
+            expect(image().style.transform).toBe('');
+            expect(stage().style.overflowY).toBe('');
+        };
+        pinch(100, [110]);
+        lift();
+        back();
+        pinch(100, [180]);
+        fireEvent.touchStart(stage(), { touches: [1, 2, 3].map((identifier) => ({ identifier, clientX: 100, clientY: 300, target: stage() })) });
+        lift();
+        back();
+    });
+
+    it('are the browser\'s off the photograph, on the zoomed one spreading, once it has them, and with nothing to zoom', () => {
+        const view = renderShell('page', 2, { withImage: true });
+        expect(pinch(100, [200], { second: root() })).toEqual([true]);
+        lift();
+        pinch(100, [200], { cancelable: false });
+        lift();
+        expect(zoomed()).toBe(false);
+        fireEvent.click(zoom());
+        expect(pinch(100, [200, 50])).toEqual([true, true]);
+        lift();
+        expect(zoomed()).toBe(true);
+        view.unmount();
+        renderShell('page', 2);
+        expect(pinch(100, [200])).toEqual([true]);
+    });
+
+    it('zoom under reduced motion too, with nothing following them', () => {
+        setPrefersReducedMotion(true);
+        renderShell('page', 2, { withImage: true });
+        pinch(100, [150]);
+        expect(image().style.transform).toBe('');
+        lift();
+        expect(zoomed()).toBe(true);
+    });
+});
+
 describe('one tap on the photograph', () => {
     const tap = (target: Element = stage()) => {
         pointer(target, 'pointerdown');

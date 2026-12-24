@@ -21,6 +21,7 @@ import { PAN_STEP, isViewerPath, panForKey, stepForKey, type ViewerStep } from '
 import { CURRENT_SELECTOR, useDoubleTap } from './useDoubleTap';
 import { useMousePan } from './useMousePan';
 import { openFrom, returnTo, returnToPage } from './openFrom';
+import { usePinchZoom, type PinchShell } from './usePinchZoom';
 import { usePullClose, type PullShell } from './usePullClose';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
 import { useZoomPlace } from './useZoomPlace';
@@ -152,7 +153,8 @@ export interface ViewerShellProps {
  * In both, Left and Right move (see stepForKey), and so does a horizontal
  * swipe on the photograph's stage (see useSwipe), which on a phone takes the
  * ground above and below the photograph too. A double-tap there toggles
- * Zoom, as the Zoom button does (see useDoubleTap), and one tap clears
+ * Zoom, as the Zoom button does (see useDoubleTap), as do two fingers
+ * spreading or closing on it (see usePinchZoom), and one tap clears
  * everything but the photograph away, until the next. In the modal, pulling
  * the photograph down closes it (see usePullClose). Previous and
  * Next replace the history entry without scrolling, an end announces itself
@@ -957,6 +959,13 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     }, [bare, showAround]);
     // A mouse's double-click is the same Zoom, and it drags the zoomed photograph.
     useMousePan(rootRef, doubleTapRef);
+
+    // Two fingers spreading on the photograph are Zoom as well.
+    const pinchShell = useRef<PinchShell>({ ready: () => false, motion: false, toggle: () => undefined });
+    useEffect(() => {
+        pinchShell.current = { ready: () => hasImage && !unavailableRef.current && pendingRef.current === null, motion: !reduced, toggle: toggleZoom };
+    }, [hasImage, reduced, toggleZoom]);
+    usePinchZoom(rootRef, pinchShell);
 
     // On a phone, pulling the photograph down closes the modal too. The page keeps the browser's own pull to reload.
     const pullShell = useRef<PullShell>({ ready: () => false, motion: false, close });

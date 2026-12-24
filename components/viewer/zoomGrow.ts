@@ -22,7 +22,11 @@ export function zoomStart(stage: Element | null): ZoomStart | null {
 
 /** The box the image fills, which wears the mat. */
 const boxOf = (image: Element) => image.closest('picture')?.parentElement ?? image;
-const matOf = (image: Element) => getComputedStyle(boxOf(image)).boxShadow || 'none';
+/** The mat round the photograph: its box's, or its own while two fingers carry it (usePinchZoom). */
+export function matOf(image: Element): string {
+    const worn = getComputedStyle(image).boxShadow || 'none';
+    return worn === 'none' ? getComputedStyle(boxOf(image)).boxShadow || 'none' : worn;
+}
 
 /**
  * Zoom's change of size as a movement: the photograph is already laid out at its new size, and grows or shrinks into it

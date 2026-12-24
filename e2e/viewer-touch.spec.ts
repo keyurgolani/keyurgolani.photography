@@ -266,9 +266,31 @@ test.describe('swipe', () => {
         await expectStill(page, P[2], 3);
     });
 
-    test('two fingers, as in a pinch, never move; the pinch zooms, a drag on the pinched page pans it, and back at scale 1 a swipe moves', async ({ page }) => {
+    test('two fingers spreading on the photograph zoom it and leave the page alone, and closing them zooms out', async ({ page }) => {
+        runsOn(test.info(), 'mobile');
         await openPage(page, P[1]);
-        const from = await centerOf(stage(page));
+        const frame = stage(page).locator('figure');
+        const from = await centerOf(frame);
+        const [zoom, fitted] = [button(page, 'Zoom'), (await frame.boundingBox())!];
+        await twoFingerSpread(page, { from });
+        await expect(zoom).toHaveAttribute('aria-pressed', 'true');
+        await page.waitForTimeout(SETTLE + 50);
+        const zoomed = (await frame.boundingBox())!;
+        expect(zoomed.width).toBeGreaterThan(fitted.width * 1.5);
+        expect((from.x - zoomed.x) / zoomed.width, 'the place between the fingers stays there').toBeCloseTo(0.5, 1);
+        expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+        await twoFingerSpread(page, { from, gap: 220, spread: -80 });
+        await expect(zoom).toHaveAttribute('aria-pressed', 'false');
+        await page.waitForTimeout(SETTLE + 50);
+        await expectStill(page, P[1], 2);
+        await swipe(page, -150);
+        await expectStill(page, P[2], 3);
+    });
+
+    test('two fingers, as in a pinch, never move; off the photograph the pinch zooms the page, a drag there pans it, and back at scale 1 a swipe moves', async ({ page }) => {
+        await openPage(page, P[1]);
+        // The words under the photograph, where a pinch is the browser's.
+        const from = await centerOf(viewer(page).locator('[data-viewer-reading]'));
         const scale = () => page.evaluate(() => window.visualViewport?.scale ?? 1);
         const heard = await recordLive(page, VIEWER_STATUS);
         await twoFingerSpread(page, { from });
@@ -276,10 +298,11 @@ test.describe('swipe', () => {
         await expect(announcer(page)).toHaveText('');
         expect(await heard(), 'nothing announced since the gesture began').toEqual([]);
         if (realTouches(page)) {
-            // The stage keeps pinch zoom (touch-action pinch-zoom), so the spread zoomed the page in.
+            // The Viewer keeps pinch zoom (touch-action pinch-zoom), so the spread zoomed the page in.
             await expect.poll(scale, 'the pinch zoomed the page').toBeGreaterThan(1.01);
             await expect(viewer(page)).toHaveAttribute('data-pinched', '');
-            // Pinched in, a sideways drag on the photograph is the browser's pan, not a move. The pinch kept this point on the stage.
+            // Pinched in, a sideways drag is the browser's pan, not a move, on the words here as on the photograph.
+            await expect(stage(page)).toHaveCSS('touch-action', 'auto');
             const offset = () => page.evaluate(() => window.visualViewport?.offsetLeft ?? 0);
             const before = await offset();
             await touchDrag(page, { from, dx: -150 });

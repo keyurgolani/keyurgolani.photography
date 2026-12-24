@@ -10,15 +10,15 @@ import { STAGE_SELECTOR } from './useSwipe';
 export const CURRENT_SELECTOR = '[data-viewer-current]';
 
 /**
- * Toggles Zoom at `at`: zooming in, the zoomed photograph scrolls so the place there stays there. Returns the zoomed
- * region it scrolled, or null when it scrolled none.
+ * Toggles Zoom at `at`: zooming in, the zoomed photograph scrolls so the place there stays there, or the place that was
+ * at `from`, which two fingers have carried to `at`. Returns the zoomed region it scrolled, or null when it scrolled none.
  */
-export function zoomAt(root: HTMLElement, toggle: () => void, at: { x: number; y: number }): HTMLElement | null {
+export function zoomAt(root: HTMLElement, toggle: () => void, at: { x: number; y: number }, from = at): HTMLElement | null {
     const stage = root.querySelector<HTMLElement>(STAGE_SELECTOR);
     const zoomingIn = stage !== null && !stage.hasAttribute('data-zoomed');
     const fitted = zoomingIn ? stage.querySelector(CURRENT_SELECTOR)?.getBoundingClientRect() : undefined;
     flushSync(toggle);
-    const place = fitted ? placeOnPhoto(fitted, at) : null;
+    const place = fitted ? placeOnPhoto(fitted, from) : null;
     if (stage === null || place === null || !stage.hasAttribute('data-zoomed')) return null;
     const zoomed = stage.querySelector(CURRENT_SELECTOR)?.getBoundingClientRect();
     if (!zoomed) return null;

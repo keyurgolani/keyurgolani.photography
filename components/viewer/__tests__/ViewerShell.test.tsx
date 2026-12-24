@@ -624,10 +624,13 @@ describe('ViewerShell, swipes', () => {
                 const { unmount } = renderShell('page', 2);
                 // React adds its own passive touchmove listeners on the container, so only the root's count.
                 const added = add.mock.calls.filter(([type], index) => type === 'touchmove' && add.mock.contexts[index] === root());
-                expect(added).toHaveLength(1);
-                expect(added[0][2]).toEqual({ passive: false });
+                // The swipe's and the pinch's.
+                expect(added).toHaveLength(2);
                 unmount();
-                expect(remove.mock.calls.filter(([type, listener]) => type === 'touchmove' && listener === added[0][1])).toHaveLength(1);
+                for (const [, listener, options] of added) {
+                    expect(options).toEqual({ passive: false });
+                    expect(remove.mock.calls.filter(([type, removed]) => type === 'touchmove' && removed === listener)).toHaveLength(1);
+                }
             } finally {
                 add.mockRestore();
                 remove.mockRestore();
