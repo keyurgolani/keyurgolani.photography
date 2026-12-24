@@ -126,6 +126,14 @@ export function choicesFrom(form: FormData, kind: 'approve' | 'edit'): Choices {
     return choices;
 }
 
+/** The series the page said the photograph moves out of, when another one is chosen (movesFrom()). */
+function moveFrom(form: FormData): { moveFrom?: string } {
+    const from = field(form, 'moveFrom');
+    if (from === null || from === '') return {};
+    if (!SERIES_ID_RE.test(from)) invalid('That series is not one the working layer holds. Refresh the inbox.');
+    return { moveFrom: from };
+}
+
 /** The reason field. `required` names the action that needs one, in the refusal's words. */
 function reasonFrom(form: FormData, required?: 'Dismissing' | 'Archiving'): string | undefined {
     const reason = field(form, 'reason');
@@ -317,24 +325,48 @@ function staleWording(code: 'stale' | 'not-found', message: string): string {
     return 'This item changed since the page loaded, so nothing was written. Refresh and review it again.';
 }
 
-/**
- * #118: archive's notes about the series it left, in the page's words: each series by its title, never its ID, and
- * a chapter's new start as "the next photograph". Any note that would still name an ID is left out.
- */
-async function archiveNotes(root: string, notes: readonly string[]): Promise<string[]> {
-    let titles = new Map<string, string>();
+/** Each series' title by its ID, for words that name one. Empty when they can't be read, so nothing is named. */
+async function seriesTitles(root: string): Promise<Map<string, string>> {
     try {
-        titles = new Map((await readAuthoredSeries(root)).series.map((series) => [series.id, series.title.trim() || 'A series']));
+        return new Map((await readAuthoredSeries(root)).series.map((series) => [series.id, series.title.trim() || 'A series']));
     } catch {
-        // Without titles every note names an ID, so none shows. The series themselves say what changed.
+        return new Map();
     }
+}
+
+/**
+ * #118: an action's notes about the series it changed, in the page's words: each series by its title, never its ID,
+ * and a chapter's new start as "the next photograph". Any note that would still name an ID is left out: the series
+ * themselves say what changed.
+ */
+async function namedNotes(root: string, notes: readonly string[]): Promise<string[]> {
+    const titles = await seriesTitles(root);
     const named = (id: string) => titles.get(id) ?? id;
     return notes
-        .slice(1, -1)
         .map((note) => note
+            .replace(/^Moved from (ser_\S+) to (ser_\S+)\.$/, (_, from: string, to: string) => `Moved from ${named(from)} to ${named(to)}.`)
             .replace(/^(ser_\S+?)('s chapter \S+ starts at \S+ now\.)$/, (_, id: string) => `A chapter in ${named(id)} starts at the next photograph now.`)
             .replace(/^(ser_[^\s']+)/, (id) => named(id)))
         .filter((note) => !NOT_FOR_THE_PAGE.test(note));
+}
+
+/**
+ * An approval's refusals that turn on a series, naming it by its title, so the curator knows where to go. Null for any
+ * other refusal, or when the title can't be read: the plain wording says it then.
+ */
+const NAMED_REFUSAL: [RegExp, (names: string) => string][] = [
+    [/ can't leave (ser_\S+): .*\(chapter-would-be-empty\)/, (name) => `This photograph is the only one in a chapter of ${name}, so it can't move out yet. On the Series screen, put another photograph in that chapter or remove the chapter, then approve this again. Nothing was written.`],
+    [/ is already in the published series (ser_.+?)\. A photograph belongs/, (names) => `This photograph is already in ${names}, and a photograph belongs to one published series. Take it out of ${names} on the Series screen first. Nothing was written.`],
+];
+
+async function namedRefusal(root: string, message: string): Promise<string | null> {
+    for (const [pattern, wording] of NAMED_REFUSAL) {
+        const ids = pattern.exec(message)?.[1].split(/, | and /);
+        if (ids === undefined) continue;
+        const titles = await seriesTitles(root);
+        return ids.every((id) => titles.has(id)) ? wording(ids.map((id) => titles.get(id)).join(' and ')) : null;
+    }
+    return null;
 }
 
 /** #118: the field a bind's refusal is about: the files to choose from when several are linked, the path otherwise. */
@@ -427,7 +459,7 @@ export async function runInboxAction(
     try {
         switch (kind) {
             case 'approve':
-                outcome = await approveEvent({ ...input, choices: choicesFrom(form, 'approve'), keepPlaced: true, ...(options.keepSavedSeries ? { keepSavedSeries: true } : {}) });
+                outcome = await approveEvent({ ...input, choices: choicesFrom(form, 'approve'), keepPlaced: true, ...moveFrom(form), ...(options.keepSavedSeries ? { keepSavedSeries: true } : {}) });
                 break;
             case 'edit':
                 outcome = await editEvent({ ...input, choices: choicesFrom(form, 'edit') });
@@ -478,9 +510,9 @@ export async function runInboxAction(
         if (kind === 'confirm') return answer('done', outcome.event.id, (outcome.event.decisions.at(-1)?.writes?.length ?? 0) > 0 ? DONE.confirm : DONE_ANSWER.confirmedAlready);
         if (kind === 'bind') return answer('done', outcome.event.id, bindDone(outcome.event, outcome.notes));
         if (kind === 'restore') return answer('done', outcome.event.id, await restoreDone(input.root, outcome.event));
-        if (kind === 'archive') return answer('done', outcome.event.id, [DONE.archive, ...(await archiveNotes(input.root, outcome.notes))].join(' '));
-        // An approval's later notes say what still holds publishing back, such as a missing or unreviewed description.
-        const extra = kind === 'approve' ? outcome.notes.slice(1) : [];
+        if (kind === 'archive') return answer('done', outcome.event.id, [DONE.archive, ...(await namedNotes(input.root, outcome.notes.slice(1, -1)))].join(' '));
+        // An approval's later notes say what a move changed, and what still holds publishing back, such as a missing or unreviewed description.
+        const extra = kind === 'approve' ? await namedNotes(input.root, outcome.notes.slice(1)) : [];
         // Decide later that put an earlier revision back changed the draft, so it can't say nothing did. One that kept a
         // replacement's new version in the draft says the next publish uses it, as the CLI's defer does.
         const head = kind === 'defer' && (outcome.event.decisions.at(-1)?.writes?.length ?? 0) > 0 ? DONE_ANSWER.putBack : ((await replacementAnswer(input.root, kind, outcome.event)) ?? DONE[kind]);
@@ -502,5 +534,6 @@ export async function runInboxAction(
     const status = STATUS_FOR[outcome.code] as 'refused' | 'invalid' | 'failed';
     // 14-1's own words, IDs and all, stay in the server log.
     if (status === 'failed') console.warn(`[curation] The inbox ${kind} on ${input.eventId} failed: ${scrub(outcome.message, [dataRootStatus().root, configuredLibraryRoot()])}`);
-    return answer(status, input.eventId, pageWording(outcome.message, status), kind === 'bind' ? bindField(outcome.message) : undefined);
+    const named = kind === 'approve' && status === 'refused' ? await namedRefusal(input.root, outcome.message) : null;
+    return answer(status, input.eventId, named ?? pageWording(outcome.message, status), kind === 'bind' ? bindField(outcome.message) : undefined);
 }

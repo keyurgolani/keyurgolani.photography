@@ -361,6 +361,11 @@ export interface ApplyOptions {
      * A `policy` actor's write is stamped as generated, since nobody chose it.
      */
     review?: ReviewInputs;
+    /**
+     * A series the photograph leaves next, under the same hold, as an inbox move does. An insert doesn't count it as
+     * holding the photograph, so the new place is written before the old one goes and no failure leaves it in neither.
+     */
+    leaving?: string;
 }
 
 export type ApplyResult =
@@ -387,7 +392,7 @@ async function applyUnderHold(root: string, op: SequenceOp, options: ApplyOption
 
     const [registry, { series, problems }] = await Promise.all([readRegistry(root), readAuthoredSeries(root)]);
     // Every series problem, misnamed entries included: sequenceContext decides which ones the Work order may name.
-    const context = sequenceContext({ registry, series, unreadable: problems.filter((problem) => problem.kind === 'series').map((problem) => problem.id) });
+    const context = sequenceContext({ registry, series: series.filter((entry) => isSiteOp(op) || entry.id !== options.leaving), unreadable: problems.filter((problem) => problem.kind === 'series').map((problem) => problem.id) });
     const result = isSiteOp(op)
         ? applySiteOp((current as AuthoredSite | null) ?? { schemaVersion: 1, version: 0, baseRevisionId: null, kind: 'site', featuredSeriesIds: [], seriesOrder: [], baseSeriesOrder: null }, op, context)
         : applySeriesOp(current as AuthoredSeries, op, context);

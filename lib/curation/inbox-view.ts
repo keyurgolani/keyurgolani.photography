@@ -665,6 +665,27 @@ export function formStart(
     return { series: undefined, from: 'none' };
 }
 
+/**
+ * The series an approval into `chosen` takes the photograph out of: the one the form says it's in now. A saved choice
+ * starts the form elsewhere, so then it's the one series that holds it. Null when nothing is left behind, or when
+ * several hold it and none was shown as its place, since the curator said nothing about which.
+ */
+export function movesFrom(detail: Pick<InboxDetail, 'placed'>, start: ReturnType<typeof formStart>, chosen: string | null): string | null {
+    if (chosen === null) return null;
+    if (start.from === 'placed' && start.series) return start.series === chosen ? null : start.series;
+    const held = detail.placed?.seriesIds ?? [];
+    // A suggestion is nobody's choice, so it never moves a photograph by itself.
+    return start.from === 'edit' && held.length === 1 && held[0] !== chosen ? held[0] : null;
+}
+
+/** What approving into `chosen` does to where the photograph is now, said before the press. Null when it only adds it, or keeps it. */
+export function moveText(detail: Pick<InboxDetail, 'placed'>, from: string | null, chosen: string | null, labelOf: (seriesId: string) => string): string | null {
+    if (chosen === null) return null;
+    const stays = (detail.placed?.seriesIds ?? []).filter((id) => id !== from && id !== chosen).map(labelOf);
+    const also = stays.length === 0 ? '' : `It stays in ${joined(stays)}.`;
+    return [from === null ? '' : `Approving moves it from ${labelOf(from)} to ${labelOf(chosen)}.`, also].filter(Boolean).join(' ') || null;
+}
+
 /** The series the page's form starts on (formStart() without its source). */
 export function formSeries(detail: Parameters<typeof formStart>[0], seriesIds: readonly string[]): string | null | undefined {
     return formStart(detail, seriesIds).series;

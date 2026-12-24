@@ -23,6 +23,8 @@ import {
     formStart,
     IDLE,
     itemName,
+    movesFrom,
+    moveText,
     LIBRARY_PATH_HINT,
     nextItemId,
     parsePlacementValue,
@@ -522,6 +524,8 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
     useEffect(() => setLast(lastSeries()), []);
     const again = seriesTouched ? null : (series.find((option) => option.id === last && option.id !== seriesValue) ?? null);
     const seriesRef = useRef<HTMLSelectElement>(null);
+    // A photograph a series already holds moves: approving it into another takes it out of the one it's in.
+    const from = movesFrom(detail, start, chosen?.id ?? null);
     const initialPlacement = chosen ? placementValue(defaultPlacement(detail, chosen.id)) : 'end';
     const [placement, setPlacement] = useState<string | null>(null);
     const [editor, setEditor] = useState(false);
@@ -569,6 +573,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         seriesValue === initialValue && initialValue !== ''
             ? seriesCaption(detail, start, labelOf)
             : seriesCaption(detail, suggested ? { series: suggested.value, from: 'suggestion' } : { series: undefined, from: 'none' }, labelOf);
+    const move = moveText(detail, from, chosen?.id ?? null, labelOf);
     const evidence = suggestionEvidence(suggested);
     // A refused description shows by the field, and the field takes focus, so the curator is where the fix goes.
     const descriptionError = answer.status === 'invalid' && answer.field === 'description' ? answer.message : null;
@@ -634,6 +639,8 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                 </select>
             </label>
             <p className={styles.hint}>{caption}</p>
+            {move ? <p className={styles.hint}>{move}</p> : null}
+            {from ? <input type="hidden" name="moveFrom" value={from} /> : null}
             {again ? (
                 <button
                     type="button"
@@ -646,7 +653,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                     {...submitOff(saving)}
                 >
                     <Plus size={16} aria-hidden="true" />
-                    Put it in {again.label} too
+                    {movesFrom(detail, start, again.id) ? `Move it to ${again.label}` : `Put it in ${again.label} too`}
                 </button>
             ) : null}
             {evidence.length > 0 ? (
