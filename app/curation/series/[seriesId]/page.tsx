@@ -94,13 +94,17 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
                         </a>
                     </nav>
                     <Turns>
-                        <SequenceEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
-                        <section className={series.section} aria-labelledby="words-heading">
-                            <h2 id="words-heading">Words</h2>
-                            <SeriesEditForm detail={loaded.detail} activeRevisionId={loaded.activeRevisionId} />
-                        </section>
-                        <CoverForm seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
-                        <ChapterEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
+                        <div className={series.columns}>
+                            <SequenceEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
+                            <div>
+                                <section className={series.section} aria-labelledby="words-heading">
+                                    <h2 id="words-heading">Words</h2>
+                                    <SeriesEditForm detail={loaded.detail} activeRevisionId={loaded.activeRevisionId} />
+                                </section>
+                                <CoverForm seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
+                                <ChapterEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
+                            </div>
+                        </div>
                     </Turns>
                 </main>
             )}

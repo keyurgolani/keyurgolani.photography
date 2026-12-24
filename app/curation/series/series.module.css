@@ -132,6 +132,32 @@
   max-width: 44rem;
 }
 
+/* On a wide screen the order is beside the rest, with photographs big enough to judge it by. */
+@media (min-width: 1200px) {
+  .detail {
+    max-width: 96rem;
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 0 3rem;
+  }
+
+  .columns .member {
+    grid-template-columns: 96px minmax(0, 1fr) auto;
+  }
+
+  .columns .member > :is(img, [data-thumb]) {
+    width: 96px;
+    height: 96px;
+  }
+
+  .columns .together {
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  }
+}
+
 .back {
   display: inline-flex;
   min-height: 44px;
