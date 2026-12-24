@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderInAppRouter } from '@/test/helpers/appRouter';
 import SiteNav from '../SiteNav';
 import SiteRoutesProvider from '../SiteRoutes';
 
@@ -44,6 +45,16 @@ describe('SiteNav', () => {
     expect(document.activeElement).toBe(document.getElementById('content'));
     expect(primary().compareDocumentPosition(document.activeElement!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(window.location.hash).toBe('');
+  });
+
+  it("fetches no link's page on sight, and each on a visitor's intent", () => {
+    const router = { prefetch: vi.fn(), push: vi.fn(), replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn() };
+    renderInAppRouter(router, <SiteNav />);
+    expect(router.prefetch).not.toHaveBeenCalled();
+    fireEvent.pointerEnter(screen.getByRole('link', { name: 'Work' }));
+    fireEvent.touchStart(screen.getByRole('link', { name: 'About' }));
+    fireEvent.focus(screen.getByRole('link', { name: 'KG, Keyur Golani' }));
+    expect(router.prefetch.mock.calls.map(([href]) => href)).toEqual(['/work', '/about', '/']);
   });
 
   it('keeps the wordmark text as separate words, so its visible label sits inside its name', () => {

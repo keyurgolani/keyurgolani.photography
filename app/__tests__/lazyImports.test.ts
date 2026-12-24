@@ -41,7 +41,8 @@ describe('the lazy loads off every route', () => {
         const layout = staticImports(source('app/layout.tsx'));
         expect(layout).toEqual(expect.arrayContaining(['../components/site/SiteNav', '../components/site/StatusHeading']));
         // LinkPending and next/link come with SiteNav; StatusHeading comes from StatusPage.
-        expect(staticImports(source('components/site/SiteNav.tsx'))).toEqual(expect.arrayContaining(['./LinkPending', 'next/link']));
+        expect(staticImports(source('components/site/SiteNav.tsx'))).toEqual(expect.arrayContaining(['./LinkPending', '@/components/IntentPrefetchLink']));
+        expect(staticImports(source('components/IntentPrefetchLink.tsx'))).toContain('next/link');
         const held = ['next/link', '@/components/site/LinkPending', '@/components/site/SiteNav'];
         const isClient = (module: string) => module === 'next/link' || (/^@\/.*\/[A-Z]\w*$/.test(module) && /^'use client'/.test(source(`${module.slice(2)}.tsx`)));
         expect(staticImports(source('app/not-found.tsx')).filter(isClient).sort()).toEqual([...held].sort());
