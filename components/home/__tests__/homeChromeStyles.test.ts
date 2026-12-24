@@ -44,3 +44,19 @@ describe("Home's chrome fades its pieces, not its layer", () => {
     expect(last(".root[data-home-loading='true'] :is(.chrome, .vignette)", 'opacity')).toBe('1');
   });
 });
+
+describe("Enter the series over a dark photograph", () => {
+  it("takes the copy's light ink as its fill and the scrim as its words, in Light and Bright alone", () => {
+    const tone = ":global(html:is([data-theme='light'], [data-theme='bright'])) .root[data-copy-tone='dark']";
+    expect(last(tone, '--gah-action')).toBe('var(--gah-scrim-ink)');
+    expect(last(tone, '--gah-action-ink')).toBe('rgb(var(--gah-scrim-rgb))');
+  });
+});
+
+describe("Enter the series over a dark photograph", () => {
+  it("takes the copy's light ink as its fill and the scrim as its words, in Light and Bright alone", () => {
+    const tone = ":global(html:is([data-theme='light'], [data-theme='bright'])) .root[data-copy-tone='dark']";
+    expect(last(tone, '--gah-action')).toBe('var(--gah-scrim-ink)');
+    expect(last(tone, '--gah-action-ink')).toBe('rgb(var(--gah-scrim-rgb))');
+  });
+});

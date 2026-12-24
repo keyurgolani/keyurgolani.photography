@@ -70,7 +70,7 @@
 /* The copy's scrim follows the photograph's tone in Light and Bright (spec §5, §10): over a dark photograph a paper or
    white scrim reads as fog, so the copy takes a dark scrim and light ink there. HomeSequence samples the photograph
    under the copy at each slide change (badgePlace.ts's copyTone()) and sets data-copy-tone on Home's root; unmeasured
-   means light, the theme's own. The theme still owns the margin, the mat, the nav, the button, the pill and the badge,
+   means light, the theme's own. The theme still owns the margin, the mat, the nav, the pill and the badge,
    and the panel's alpha and the phone hold don't change. Dark never reads it. */
 :global(html[data-theme='light']) .root[data-copy-tone='dark'] {
   --gah-scrim-rgb: 41 35 29;
@@ -82,6 +82,13 @@
   --gah-scrim-rgb: 11 11 11;
   --gah-scrim-ink: #ffffff;
   --gah-scrim-ink-soft: #e6e6e6;
+}
+
+/* Enter turns with it, or All bodies of work, on its pale glass, is the brighter of the two. */
+:global(html:is([data-theme='light'], [data-theme='bright'])) .root[data-copy-tone='dark'] {
+  --gah-action: var(--gah-scrim-ink);
+  --gah-action-ink: rgb(var(--gah-scrim-rgb));
+  --gah-action-hover: var(--gah-scrim-ink-soft);
 }
 
 /* The chrome layer sits above the intro's grain (40), ripples (41), and
