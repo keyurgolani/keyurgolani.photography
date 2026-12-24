@@ -195,6 +195,22 @@ for (const width of [320, 1280]) {
     });
 }
 
+test('the KG mark answers the pointer and the keyboard alike', async ({ page }, testInfo) => {
+    await open(page, '/work');
+    const wordmark = primary(page).getByRole('link', { name: 'KG, Keyur Golani' });
+    const mark = wordmark.getByText('KG', { exact: true });
+    await expect(mark).toHaveCSS('box-shadow', 'none');
+    if (testInfo.project.name !== 'mobile') {
+        await wordmark.hover();
+        await expect(mark).not.toHaveCSS('box-shadow', 'none');
+        await parkPointer(page);
+        await expect(mark).toHaveCSS('box-shadow', 'none');
+    }
+    await page.keyboard.press('Tab');
+    await wordmark.focus();
+    await expect(mark).not.toHaveCSS('box-shadow', 'none');
+});
+
 test.describe('on /about at short screens, over the in-flow portrait', () => {
     // The legacy About's fixed bottom portrait reached up behind SiteNav on short screens and painted over the links.
     // Since #11 the portrait sits in flow below SiteNav, and nothing in main is fixed or sticky.

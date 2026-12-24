@@ -59,6 +59,20 @@
   font-family: var(--gah-font-serif);
   font-size: var(--gah-type-label);
   line-height: 1;
+  transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+/* Pointed at or focused, the mark answers as the theme circle at the other end does: a full-ink ring in a soft halo. */
+.wordmark:focus-visible .monogram {
+  border-color: var(--gah-ink);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--gah-ink) 9%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wordmark:hover .monogram {
+    border-color: var(--gah-ink);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--gah-ink) 9%, transparent);
+  }
 }
 
 .name {
