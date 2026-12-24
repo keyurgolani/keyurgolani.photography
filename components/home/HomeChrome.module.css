@@ -262,6 +262,28 @@
   opacity: 1;
 }
 
+/* A step on the clear photograph (HomeChromeController): the slideshow's controls alone come up, and go. The menu and the
+   story stay out, and fade in beside them if the rest wakes meanwhile. */
+.root[data-home-step] :is(.nav, .story) {
+  transition: --chrome-shown var(--motion-base) var(--ease-standard);
+}
+
+.root:is([data-home-step='shown'], [data-home-step='going']) .chrome {
+  opacity: 1;
+}
+
+.root:is([data-home-step='shown'], [data-home-step='going']) :is(.nav, .story) {
+  --chrome-shown: 0;
+}
+
+.root[data-home-step='shown'] .chrome {
+  --chrome-shown: 1;
+}
+
+.root[data-home-step='shown'] .sequence > * {
+  pointer-events: auto;
+}
+
 /* Receding, the chrome still takes the pointer, so a tap during the fade lands. */
 .root:is([data-interface-state='interactive'], [data-interface-state='receding']) .chrome,
 .root:has(.chrome :is(:focus-visible, [data-pending])) .chrome {

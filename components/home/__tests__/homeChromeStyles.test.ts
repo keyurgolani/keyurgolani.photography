@@ -48,6 +48,14 @@ describe("Home's chrome fades its pieces, not its layer", () => {
     expect(last(`${held} .chrome`, 'pointer-events')).toBe('auto');
   });
 
+  it('shows the slideshow controls alone for a step, and fades the rest in beside them', () => {
+    const during = ".root:is([data-home-step='shown'], [data-home-step='going'])";
+    expect(last(`${during} .chrome`, 'opacity')).toBe('1');
+    expect(last(`${during} :is(.nav, .story)`, '--chrome-shown')).toBe('0');
+    expect(last(".root[data-home-step='shown'] .chrome", '--chrome-shown')).toBe('1');
+    expect(last('.root[data-home-step] :is(.nav, .story)', 'transition')).toBe(last('.chrome', 'transition'));
+  });
+
   it('fades every piece by the one number', () => {
     expect(last('.chrome :is(.nav > *, .story > * > *, .sequence > * > *)', 'opacity')).toBe('var(--chrome-shown)');
   });

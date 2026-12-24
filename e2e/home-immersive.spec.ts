@@ -683,7 +683,8 @@ test.describe('touch', () => {
             await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         };
         await swipe(-160);
-        await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
+        await expect(main(page)).toHaveAttribute('data-home-step', 'shown');
+        await expect(main(page)).toHaveAttribute('data-interface-state', 'immersive');
         await expect(position(page)).toHaveText(positionAfter(before, 1));
         await swipe(-160);
         await expect(position(page)).toHaveText(positionAfter(before, 2));
@@ -698,9 +699,9 @@ test.describe('touch', () => {
         const point = await photoPoint(page);
 
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: point.x, y: point.y, id: 1 }] });
-        await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
         await expect(main(page)).toHaveAttribute('data-reveal-gesture');
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+        await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
         await runFor(page, FRAME);
         await expect(main(page)).not.toHaveAttribute('data-reveal-gesture');
         await runFor(page, 500);

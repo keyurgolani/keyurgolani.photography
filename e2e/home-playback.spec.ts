@@ -266,11 +266,12 @@ test.describe('normal motion', () => {
         await expect(next(page)).toBeFocused();
     });
 
-    test('Right and Left arrow keys show the controls and move one photograph each', async ({ page, isMobile }) => {
+    test('Right and Left arrow keys show the slideshow controls alone and move one photograph each', async ({ page, isMobile }) => {
         test.skip(isMobile, 'A hardware keyboard runs on the desktop project.');
         await openHome(page);
         await page.keyboard.press('ArrowRight');
-        await expect(home(page)).toHaveAttribute('data-interface-state', 'interactive');
+        await expect(home(page)).toHaveAttribute('data-home-step', 'shown');
+        await expect(home(page)).toHaveAttribute('data-interface-state', 'immersive');
         await expect(position(page)).toHaveText(at(1));
         await page.keyboard.press('ArrowLeft');
         await expect(position(page)).toHaveText(at(0));

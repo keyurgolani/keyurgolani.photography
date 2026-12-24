@@ -7,6 +7,7 @@ import { claimsTouch } from '../viewer/swipe';
 import { HOME_CHROME_FADE_MS, HOME_CHROME_FIRST_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from './homeChromeConfig';
 import { HOVER, initialChrome, KEYBOARD_FOCUS, MENU, PRESS, reduceChrome, type ChromeEvent, type ChromeState, type IntroPhase } from './homeChrome';
 import { ChromeContext, useChromeContext, type ChromeContextValue, type HomeChromeApi, type HomeState } from './useHomeChrome';
+import { stepsByKey, stepsByTouch, useHomeStep, type HomeStep } from './useHomeStep';
 import styles from './HomeChrome.module.css';
 
 /** The chrome's controls, for the hover and press holds. */
@@ -53,7 +54,9 @@ type HomeChromeControllerProps = {
  * The one owner of Home chrome visibility. A first visit starts immersive, with the
  * chrome invisible and untargetable but still in the document, and any intent
  * shows it: a mouse or pen that moves once the intro has settled, focus, a
- * key, a wheel or scroll, or a first tap, which only reveals. While the opening plays over a photograph that's in, a
+ * key, a wheel or scroll, or a first tap, which only reveals. An arrow key or a swipe on the clear photograph shows the
+ * slideshow's controls alone, for a moment, so the photographs stay in view while they're stepped through. While the
+ * opening plays over a photograph that's in, a
  * press or a key other than Tab ends the opening instead. It shows once too, a moment after the opening ends, so a
  * first-time visitor sees whose site it is and that there are controls, and coming back starts with it up. It recedes `idleMs` after the last activity
  * unless a hold stands, or at once for a tap on the photograph while it's up. It renders Home's `<main>` with the state as data
@@ -147,6 +150,11 @@ export default function HomeChromeController({
     if (introduced.current && state.visibility === 'immersive') setMet(true);
   }, [state.visibility]);
 
+  // A step on the clear photograph: the controls alone, then their fade. Whatever wakes the rest fades it in beside them.
+  const [step, setStep] = useState<HomeStep>(null);
+  const awake = state.visibility !== 'immersive';
+  useHomeStep(step, setStep, awake, reducedMotionRef);
+
   const setHeld = useCallback(
     (reason: string, held: boolean) => {
       const has = stateRef.current.holds.has(reason);
@@ -231,6 +239,8 @@ export default function HomeChromeController({
     const root = rootRef.current;
     if (!root) return;
     let gesturePointer: number | null = null;
+    /** Where a finger came down on the clear photograph: whether it's a tap or a swipe is known at the lift. */
+    let finger: { x: number; y: number } | null = null;
     let clickGuard: { expiry: ReturnType<typeof setTimeout> | null } | null = null;
     let keyGuard: string | null = null;
     let lastPoint: { x: number; y: number } | null = null;
@@ -289,7 +299,8 @@ export default function HomeChromeController({
         gesturePointer = event.pointerId;
         root.setAttribute('data-reveal-gesture', '');
         clickGuard = { expiry: null };
-        activity();
+        if (event.pointerType === 'touch') finger = { x: event.clientX, y: event.clientY };
+        else activity();
         return;
       }
       activity();
@@ -325,6 +336,12 @@ export default function HomeChromeController({
     const onPointerEnd = (event: PointerEvent) => {
       if (gesturePointer !== null && event.pointerId === gesturePointer) {
         gesturePointer = null;
+        if (finger) {
+          const swiped = stepsByTouch(event, finger);
+          finger = null;
+          if (swiped && stateRef.current.visibility === 'immersive') setStep({ phase: 'shown' });
+          else activity();
+        }
         nextFrame(() => root.removeAttribute('data-reveal-gesture'));
         if (clickGuard) clickGuard.expiry = setTimeout(disarmClickGuard, GUARD_EXPIRY_MS);
       }
@@ -381,6 +398,11 @@ export default function HomeChromeController({
       }
       // Tab is on its way to a control, which shows itself.
       if (event.key !== 'Tab' && endsOpening()) return;
+      // A step from a clear screen, and the repeats of a key held down, which move nothing. Focus in the chrome shows it all.
+      if (stepsByKey(event) && stateRef.current.visibility === 'immersive' && stateRef.current.intro === 'settled' && !(chrome && active && chrome.contains(active))) {
+        setStep({ phase: 'shown' });
+        return;
+      }
       activity();
       recheckKeyboardFocus();
     };
@@ -512,6 +534,7 @@ export default function HomeChromeController({
         data-home-intro={state.intro}
         data-home-state={homeState}
         data-home-met={met ? '' : undefined}
+        data-home-step={step === null ? undefined : awake ? 'waking' : step.phase}
         {...dataAttributes}
       >
         {children}
