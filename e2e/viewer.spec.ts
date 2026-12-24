@@ -536,6 +536,19 @@ test('on a phone, the stage takes the screen less a fixed reading allowance, wit
     expect(layouts[1].reading?.top).toBeCloseTo(layouts[0].reading?.top ?? NaN, 1);
 });
 
+test('with the text at 200% and 400% on a laptop, the photograph keeps over half the screen\'s height', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The wide layout.');
+    for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }]) {
+        await page.setViewportSize(size);
+        for (const text of ['200%', '400%']) {
+            await openViewer(page, P[0]);
+            await page.evaluate((value) => document.documentElement.style.setProperty('font-size', value), text);
+            const { stage } = await titleLine(page);
+            expect(stage!.bottom - stage!.top, `${size.width} by ${size.height}, text at ${text}`).toBeGreaterThanOrEqual(size.height * 0.6);
+        }
+    }
+});
+
 test('the header\'s Close icon and Zoom label sit on the gutter Previous and Next line up on, with room for the focus ring', async ({ page }, testInfo) => {
     // As in the approved header, whose buttons have no inline padding: the icon and the label carry the edge, not the box.
     const size = testInfo.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 };

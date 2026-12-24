@@ -102,8 +102,10 @@
   --viewer-reading-lead: 0px;
   /* The fixed stage (9a) on a wide screen: the tallest box a photograph takes, whatever its shape, so the stage never
      resizes from one photograph to the next. A wide or a tall one is fitted and centered in it, and the reading area
-     under it stays put. The zoomed box keeps the same cap on a phone too. */
-  --viewer-stage-height: calc(100dvh - var(--viewer-header) - var(--viewer-stage-chrome) - var(--viewer-reading-lead));
+     under it stays put. The zoomed box keeps the same cap on a phone too. What it leaves is sized with the text, so
+     enlarged text would take the photograph's room: it never gets less than 60% of the screen, which ordinary text
+     never reaches. */
+  --viewer-stage-height: max(60dvh, 100dvh - var(--viewer-header) - var(--viewer-stage-chrome) - var(--viewer-reading-lead));
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   /* The reading area takes what the stage leaves, so its ground reaches the foot of the screen under a short one. */
