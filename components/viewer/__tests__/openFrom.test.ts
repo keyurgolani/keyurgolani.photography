@@ -230,6 +230,18 @@ describe('the modal closes back into its place', () => {
         returnTo(modal(imageAt(new DOMRect(200, 100, 600, 400))), null);
         expect(callOn(document.body.querySelector('body > [aria-hidden="true"] img'))!.keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
     });
+
+    it('keeps the ring off its empty place until it lands', () => {
+        const anchor = link(new DOMRect(20, 300, 300, 200));
+        returnTo(modal(imageAt(new DOMRect(200, 100, 600, 400))), anchor);
+        expect(anchor).toHaveAttribute('data-landing');
+        callOn(document.body.querySelector('body > [aria-hidden="true"] img'))!.animation.onfinish!();
+        expect(anchor).not.toHaveAttribute('data-landing');
+        // Nowhere to fly to, so nothing to wait for.
+        const far = link(new DOMRect(20, 5000, 300, 200));
+        returnTo(modal(imageAt(new DOMRect(200, 100, 600, 400))), far);
+        expect(far).not.toHaveAttribute('data-landing');
+    });
 });
 
 describe("the photograph's own page closes into its place on the series page", () => {

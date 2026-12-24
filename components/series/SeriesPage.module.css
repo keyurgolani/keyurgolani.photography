@@ -514,6 +514,21 @@
   }
 }
 
+/* While a photograph closed by keyboard flies back to its place (openFrom.ts), the place is empty: the ring, and the
+   frame's own mark, wait until it lands. */
+.page a[data-landing]:focus-visible {
+  outline: 0;
+  box-shadow: none !important;
+}
+
+.page a[data-landing]:focus-visible [data-photo] {
+  outline: 0;
+}
+
+.page a[data-landing]:focus-visible [data-photo]::after {
+  display: none;
+}
+
 /* A press, the same one Work's covers give, which is a phone's only answer. */
 @media (prefers-reduced-motion: no-preference) {
   .page a:is(:active, :has([data-pending])) [data-photo] {

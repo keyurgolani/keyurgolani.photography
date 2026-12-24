@@ -301,6 +301,8 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
         // Its own place is empty until the photograph is back in it. The two change over in one go: both at once, not quite
         // at full strength, would show stronger than either.
         const empty = image.animate([{ opacity: 0 }, { opacity: 0 }], FLIGHT.duration + 2 * HOLD_MS);
+        // Focus is on its link already, and shows its ring once there's a photograph in it (SeriesPage.module.css).
+        link?.setAttribute('data-landing', '');
         const settled = () => {
             empty.cancel();
             landed();
@@ -314,6 +316,7 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
         );
         if (cut !== null) openUp(copy, flight, [cut[0] * (box.height / from.height), cut[1] * (box.width / from.width), cut[2] * (box.height / from.height), cut[3] * (box.width / from.width)]);
         flight.onfinish = () => {
+            link?.removeAttribute('data-landing');
             if (image.complete) return settled();
             const timer = setTimeout(settled, HOLD_MS);
             const done = () => {
