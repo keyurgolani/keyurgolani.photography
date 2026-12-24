@@ -173,7 +173,7 @@ const usage = (run: () => unknown): string => {
 
 describe("a rollback plan's warnings", () => {
     it('says a shared series title is a warning that blocks nothing, never that a publish goes ahead', { timeout: 120_000 }, async () => {
-        // Left under os.tmpdir() for whoever clears it: this test deletes nothing.
+        // Removed with the test file's temp folder (test/helpers/runTemp.ts): this test deletes nothing.
         const catalog = await createTestCatalog({ seed: 331, photos: 3, series: [{ title: 'Fixture harbor' }, { title: 'FIXTURE HARBOR' }], variantBytes: VARIANT_BYTES });
         const root = catalog.root;
         const one = await publish({ dataRoot: root, actor: 'test', confirmLaunch: true, logger: quiet });

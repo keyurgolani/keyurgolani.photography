@@ -14,7 +14,7 @@ import { setDataDir } from '@/test/helpers/tempDataRoot';
 
 // The Publish screen's warnings on a real data root: the three warning rules at once, listed after Validate and on
 // every load, counted as `photos validate` and the activation count them, and never in the way of Publish. Each
-// catalog is left under os.tmpdir(): this test deletes nothing. Test values only.
+// catalog goes with the test file's temp folder: this test deletes nothing. Test values only.
 
 vi.mock('@/lib/curation/auth', async (importOriginal) => ({ ...(await importOriginal<object>()), requireCurator: async () => ({}) }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
