@@ -26,6 +26,8 @@ const { default: SeriesList } = await import('../SeriesList');
 const { default: NewSeriesForm } = await import('../NewSeriesForm');
 const { default: SeriesEditForm } = await import('../SeriesEditForm');
 
+const { forgetDrafts } = await import('../../inbox/journey');
+
 const NOTE = 'Not saved yet. Kept in this tab.';
 const LIVE = `rev_${'b'.repeat(64)}`;
 
@@ -284,5 +286,42 @@ describe("a series' page", () => {
         expect(screen.getByLabelText('Statement')).toHaveValue('New words.');
         expect(screen.queryByText(NOTE)).toBeNull();
         expect(window.sessionStorage).toHaveLength(0);
+    });
+
+    describe('a chosen visibility (m-386)', () => {
+        const radio = (name: RegExp) => screen.getByRole('radio', { name });
+
+        it('is called unsaved, is there again after leaving the page, and goes with the save', async () => {
+            const { unmount } = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'draft' })} />);
+            fireEvent.click(radio(/Hidden/));
+            expect(screen.getByText(NOTE)).toBeInTheDocument();
+            unmount();
+            const { rerender } = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'draft' })} />);
+            expect(radio(/Hidden/)).toBeChecked();
+            expect(screen.getByText(NOTE)).toBeInTheDocument();
+            await submit(screen.getByRole('button', { name: 'Save' }));
+            expect(sent.forms[0].fields.visibility).toBe('hidden');
+            rerender(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'hidden', version: 5 })} />);
+            expect(screen.queryByText(NOTE)).toBeNull();
+            expect(window.sessionStorage).toHaveLength(0);
+        });
+
+        it('stays when the order or the words were changed elsewhere, and going back to the stored one forgets it', () => {
+            const { unmount } = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'draft' })} />);
+            fireEvent.click(radio(/Hidden/));
+            unmount();
+            render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'draft', version: 6, title: 'Renamed elsewhere' })} />);
+            expect(radio(/Hidden/)).toBeChecked();
+            fireEvent.click(radio(/Draft/));
+            expect(screen.queryByText(NOTE)).toBeNull();
+            expect(window.sessionStorage).toHaveLength(0);
+        });
+
+        it('goes at sign-out with the words', () => {
+            render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'draft' })} />);
+            fireEvent.click(radio(/Hidden/));
+            forgetDrafts();
+            expect(window.sessionStorage).toHaveLength(0);
+        });
     });
 });

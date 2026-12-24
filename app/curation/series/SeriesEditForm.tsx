@@ -12,7 +12,7 @@ import SeriesAnswer from './SeriesAnswer';
 import { UNSENT, useLatest, useTurn } from './useTurn';
 import series from './series.module.css';
 import { asStored } from '@/lib/catalog/plain-text';
-import { IDLE_SERIES, NOTHING_PUBLIC, VISIBILITIES, VISIBILITY_HINT, VISIBILITY_LABEL, type SeriesActionState, type SeriesDetail, type SeriesField } from '@/lib/curation/series-view';
+import { IDLE_SERIES, NOTHING_PUBLIC, VISIBILITIES, VISIBILITY_HINT, VISIBILITY_LABEL, type SeriesActionState, type SeriesDetail, type SeriesField, type SeriesVisibility } from '@/lib/curation/series-view';
 
 const save = keepPage(saveSeries);
 
@@ -39,6 +39,15 @@ const differs = (typed: string, stored: string) => typed !== stored && asStored(
 /** The three texts, as one value: what typing was typed over. */
 const textOf = (detail: SeriesDetail) => JSON.stringify([detail.title, detail.statement, detail.shortStatement]);
 
+/** A chosen visibility is a draft of its own, kept against the one it was chosen over, so words changed elsewhere don't take it away. */
+const visibilityKey = (id: string) => `visibility:${id}`;
+const isVisibility = (value: string | undefined): value is SeriesVisibility => (VISIBILITIES as readonly string[]).includes(value ?? '');
+
+function forgetEdits(id: string) {
+    forgetDraft(id);
+    forgetDraft(visibilityKey(id));
+}
+
 /**
  * The four fields, opened on the version the page showed. Keyed by what
  * they show, so the refresh after a save opens them on what was stored, the
@@ -49,11 +58,15 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
     const [title, setTitle] = useState(detail.title);
     const [statement, setStatement] = useState(detail.statement);
     const [shortStatement, setShortStatement] = useState(detail.shortStatement);
+    const [visibility, setVisibility] = useState(detail.visibility);
     // Typed and not saved yet, kept in this tab (journey.ts) against the text it was typed over, not the version, which
     // a change to the series' order moves on too.
     const unsaved = differs(title, detail.title) || differs(statement, detail.statement) || differs(shortStatement, detail.shortStatement);
     const [kept, setKept] = useState(true);
+    const chosen = visibility !== detail.visibility;
+    const [choiceKept, setChoiceKept] = useState(true);
     const restored = useRef(false);
+    const choiceRestored = useRef(false);
     useEffect(() => {
         const basis = textOf(detail);
         if (restored.current) {
@@ -70,6 +83,18 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
         // Only what was typed writes the draft.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [title, statement, shortStatement]);
+    useEffect(() => {
+        if (choiceRestored.current) {
+            if (chosen) setChoiceKept(rememberDraft(visibilityKey(detail.id), detail.visibility, { visibility }));
+            else forgetDraft(visibilityKey(detail.id));
+            return;
+        }
+        choiceRestored.current = true;
+        const had = rememberedDraft(visibilityKey(detail.id), detail.visibility)?.visibility;
+        if (isVisibility(had)) setVisibility(had);
+        // Only a choice writes the draft.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [visibility]);
     const titleError = errorFor(state, 'title');
     const statementError = errorFor(state, 'statement');
     const shortError = errorFor(state, 'shortStatement');
@@ -167,7 +192,8 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
                                 type="radio"
                                 name="visibility"
                                 value={value}
-                                defaultChecked={detail.visibility === value}
+                                checked={visibility === value}
+                                onChange={() => setVisibility(value)}
                                 // The refusal first, so the radio that takes focus reads it out.
                                 aria-describedby={visibilityError ? `series-visibility-error series-visibility-${value}` : `series-visibility-${value}`}
                             />
@@ -184,7 +210,7 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
                     {visibilityError}
                 </p>
             ) : null}
-            {unsaved ? <DraftNote kept={kept} /> : null}
+            {unsaved || chosen ? <DraftNote kept={(!unsaved || kept) && (!chosen || choiceKept)} /> : null}
         </>
     );
 }
@@ -221,7 +247,7 @@ export default function SeriesEditForm({ detail, activeRevisionId }: { detail: S
     useEffect(() => {
         if (answered.status === 'idle') return;
         // Either way the draft holds what was sent.
-        if (answered.status === 'done' || answered.status === 'unchanged') forgetDraft(detail.id);
+        if (answered.status === 'done' || answered.status === 'unchanged') forgetEdits(detail.id);
         if (answered.status === 'done' && away(refs.title.current?.closest('form'))) return;
         ((answered.field ? focusTarget(refs, answered.field) : null) ?? answerRef.current)?.focus();
         // The refs are stable; only a new answer moves focus.
