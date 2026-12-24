@@ -277,6 +277,12 @@
   cursor: pointer;
 }
 
+/* Two quick taps on a button are two presses, never the browser's own zoom, as on the photograph. */
+.control,
+.step {
+  touch-action: manipulation;
+}
+
 .control > svg {
   flex: none;
 }
