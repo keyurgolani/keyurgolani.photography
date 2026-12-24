@@ -48,9 +48,10 @@ test('Zoom with no connection enlarges the photograph that is here, and its larg
 });
 
 test('a photograph that failed with no connection comes when it returns', async ({ page, context }) => {
+    // From the start: a phone may have the file from the series page already.
+    await page.route('**/media/**', (route) => route.abort());
     await page.goto(`${origin()}${LONG}`);
     await waitForHydration(page);
-    await page.route('**/media/**', (route) => route.abort());
     await page.locator(`[id="photo-${photo(5)}"]`).click();
     await expect(page.locator('dialog[open] [data-photo="unavailable"]')).toBeVisible();
     await context.setOffline(true);
@@ -59,7 +60,11 @@ test('a photograph that failed with no connection comes when it returns', async 
     await expect.poll(() => loaded(page)).toBe(true);
 });
 
+/** No page asked for ahead, so the move's own request is the one cut off: with the next page in already, it's just made. */
+const askNothingAhead = (page: Page) => page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+
 test('a move between photographs cut off on its way keeps the one on screen, and goes on', async ({ page, context }) => {
+    await askNothingAhead(page);
     await page.goto(`${origin()}${LONG}`);
     await waitForHydration(page);
     await page.locator(`[id="photo-${photo(5)}"]`).click();
@@ -80,8 +85,7 @@ test('a move between photographs cut off on its way keeps the one on screen, and
 
 for (const cut of ['asked for offline', 'cut off on its way']) {
     test(`a move ${cut} waits while the visitor is zoomed in, and is made once the zoom ends`, async ({ page, context }) => {
-        // No page asked for ahead, so the move's own request is the one cut off.
-        await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+        await askNothingAhead(page);
         await page.goto(`${origin()}${LONG}`);
         await waitForHydration(page);
         await page.locator(`[id="photo-${photo(5)}"]`).click();
