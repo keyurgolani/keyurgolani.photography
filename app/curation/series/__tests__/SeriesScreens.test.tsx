@@ -334,6 +334,30 @@ describe("a series' page", () => {
         expect(document.querySelector('input[name="version"]')).toHaveValue('5');
     });
 
+    it("takes a save's answer away once something more is typed or chosen, but not a refusal (fc-19)", async () => {
+        for (const [status, message] of [['done', 'Saved to the draft.'], ['unchanged', 'Nothing was changed.']] as const) {
+            sent.answer = answer(status, 'edit', message);
+            const { unmount } = render(<SeriesEditForm detail={detail()} activeRevisionId={LIVE} />);
+            await submit(screen.getByRole('button', { name: 'Save' }));
+            expect(screen.getByText(message)).toBeInTheDocument();
+            fireEvent.click(screen.getByRole('radio', { name: /Hidden/ }));
+            expect(screen.getByText(NOTE)).toBeInTheDocument();
+            expect(screen.queryByText(message)).toBeNull();
+            // Back as saved, it isn't said again. The next save says its own.
+            fireEvent.click(screen.getByRole('radio', { name: /Published/ }));
+            expect(screen.queryByText(message)).toBeNull();
+            sent.answer = answer(status, 'edit', message, { serial: 2 });
+            await submit(screen.getByRole('button', { name: 'Save' }));
+            expect(screen.getByText(message)).toBeInTheDocument();
+            unmount();
+        }
+        sent.answer = answer('stale', 'edit', 'The series moved. Refresh the page.');
+        render(<SeriesEditForm detail={detail()} activeRevisionId={LIVE} />);
+        await submit(screen.getByRole('button', { name: 'Save' }));
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Other' } });
+        expect(screen.getByText('The series moved. Refresh the page.')).toBeInTheDocument();
+    });
+
     it('calls nothing unsaved that the server would store as it is, before a save and after one (m-437)', async () => {
         const { rerender } = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ title: 'Café' })} />);
         for (const [label, value] of [['Title', ' Cafe\u0301 '], ['Statement', 'The harbor before the ferries.\n\nA second paragraph.\n']]) fireEvent.change(screen.getByLabelText(label), { target: { value } });

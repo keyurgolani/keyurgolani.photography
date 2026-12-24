@@ -61,7 +61,7 @@ function forgetEdits(id: string) {
  * was typed before the words themselves changed, in another tab or by the
  * command line, is offered above its field, for the curator to use or let go.
  */
-function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: SeriesDetail; activeRevisionId: string | null; state: SeriesActionState; refs: Refs; saving: boolean }) {
+function Fields({ detail, activeRevisionId, state, refs, saving, onUnsaved }: { detail: SeriesDetail; activeRevisionId: string | null; state: SeriesActionState; refs: Refs; saving: boolean; onUnsaved: () => void }) {
     const [title, setTitle] = useState(detail.title);
     const [statement, setStatement] = useState(detail.statement);
     const [shortStatement, setShortStatement] = useState(detail.shortStatement);
@@ -75,6 +75,12 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
     const [kept, setKept] = useState(true);
     const chosen = visibility !== detail.visibility;
     const [choiceKept, setChoiceKept] = useState(true);
+    const holdsUnsaved = unsaved || chosen;
+    useEffect(() => {
+        if (holdsUnsaved) onUnsaved();
+        // Once, as the form comes to hold something the draft doesn't.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [holdsUnsaved]);
     const restored = useRef(false);
     const choiceRestored = useRef(false);
     useEffect(() => {
@@ -301,7 +307,7 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
                     </div>
                 </div>
             ) : null}
-            {unsaved || chosen ? <DraftNote kept={(!unsaved || kept) && (!chosen || choiceKept)} /> : null}
+            {holdsUnsaved ? <DraftNote kept={(!unsaved || kept) && (!chosen || choiceKept)} /> : null}
         </>
     );
 }
@@ -319,7 +325,10 @@ export default function SeriesEditForm({ detail, activeRevisionId }: { detail: S
     const { busy: pending, unsent, old, take, away } = useTurn(`${version} ${base}`, answered, out);
     const latest = useLatest({ version, base });
     // An answer that a change in another section has since made old isn't shown, but a refusal about a field still holds.
-    const past = old && !(answered.status !== 'idle' && answered.field);
+    // Nor is Saved once there's something more to save, or it would be read as being about that.
+    const [typedAfter, setTypedAfter] = useState<SeriesActionState | null>(null);
+    const saved = answered.status === 'done' || answered.status === 'unchanged';
+    const past = (old && !(answered.status !== 'idle' && answered.field)) || (saved && typedAfter === answered);
     const state: SeriesActionState = useMemo(() => (unsent ? { status: 'busy', action: 'edit', seriesId: null, message: UNSENT, serial: 0 } : past ? IDLE_SERIES : answered), [unsent, past, answered]);
     // The form submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
@@ -340,7 +349,7 @@ export default function SeriesEditForm({ detail, activeRevisionId }: { detail: S
     useEffect(() => {
         if (answered.status === 'idle') return;
         // Either way the draft holds what was sent.
-        if (answered.status === 'done' || answered.status === 'unchanged') forgetEdits(detail.id);
+        if (saved) forgetEdits(detail.id);
         if (answered.status === 'done' && away(refs.title.current?.closest('form'))) return;
         ((answered.field ? focusTarget(refs, answered.field) : null) ?? answerRef.current)?.focus();
         // The refs are stable; only a new answer moves focus.
@@ -354,7 +363,7 @@ export default function SeriesEditForm({ detail, activeRevisionId }: { detail: S
                 </p>
             ) : null}
             <form method="post" onSubmit={submit} aria-label="Edit series" {...submitGate(ready)}>
-                <Fields key={`${textOf(detail)}${detail.visibility}`} detail={detail} activeRevisionId={activeRevisionId} state={state} refs={refs} saving={pending} />
+                <Fields key={`${textOf(detail)}${detail.visibility}`} detail={detail} activeRevisionId={activeRevisionId} state={state} refs={refs} saving={pending} onUnsaved={() => setTypedAfter(answered)} />
                 <p className={styles.hint}>Saving changes the draft only. {NOTHING_PUBLIC}</p>
                 <div className={styles.actions}>
                     <PressButton className={`${styles.button} ${styles.primary}`} off={pending} working={pending ? 'Saving…' : null}>
