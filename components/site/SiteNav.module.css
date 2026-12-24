@@ -25,7 +25,11 @@
   align-items: center;
 }
 
+/* The button's 20 px circle, not its 44 px target, stands on the page's edge, or as near it as leaves the focus ring
+   its 6 px on a phone. Moved, not given a margin, so the links stay centred. */
 .end {
+  position: relative;
+  left: min(12px, var(--site-gutter) - 6px);
   justify-content: flex-end;
 }
 

@@ -66,6 +66,22 @@ test('SiteNav reads left to right in DOM and Tab order', async ({ page }) => {
     await expectTabOrderMatchesVisualOrder(page, navControls(page));
 });
 
+test('the theme circle stands on the page edge on a wide screen, and its ring stays on a phone, with the links centred', async ({ page }) => {
+    await open(page, '/work');
+    for (const [width, inset] of [[1440, 0], [390, 2]] as const) {
+        await page.setViewportSize({ width, height: 800 });
+        const { edge, circle, button, centre } = await primary(page).evaluate((nav) => {
+            const right = (selector: string) => nav.querySelector(selector)!.getBoundingClientRect().right;
+            const list = nav.querySelector('ul')!.getBoundingClientRect();
+            return { edge: nav.clientWidth - parseFloat(getComputedStyle(nav).paddingRight), circle: right('.theme-menu-swatch'), button: right('button'), centre: (list.left + list.right) / 2 };
+        });
+        expect(edge - circle, `the circle's inset at ${width}`).toBeCloseTo(inset, 0);
+        expect(width - button, `room for the ring at ${width}`).toBeGreaterThanOrEqual(6);
+        // On a phone the wordmark is 44 px wide, as the button is.
+        if (width === 390) expect(Math.abs(centre - width / 2)).toBeLessThan(1);
+    }
+});
+
 test('on / Home is the current page', async ({ page }) => {
     await open(page, '/');
     await expect(primary(page).locator('[aria-current="page"]')).toHaveText(['Home']);
