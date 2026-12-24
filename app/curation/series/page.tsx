@@ -45,6 +45,10 @@ export default async function SeriesPage() {
                 <main className={series.body}>
                     <h1>Series</h1>
                     <p className={series.lead}>Every series in the draft, in Work order and then by title. What you change here changes the draft. {NOTHING_PUBLIC}</p>
+                    {/* Every post without it carries a "null" Origin, which the boundary refuses: said before anything is typed. */}
+                    <noscript>
+                        <p className={series.lead}>Changes here need JavaScript. Nothing is written without it.</p>
+                    </noscript>
                     <Turns>
                         <div className={series.layout}>
                             <div>

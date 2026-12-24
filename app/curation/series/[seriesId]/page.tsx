@@ -116,6 +116,10 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
                             Chapters
                         </a>
                     </nav>
+                    {/* Every post without it carries a "null" Origin, which the boundary refuses: said before anything is typed. */}
+                    <noscript>
+                        <p className={series.lead}>Changes here need JavaScript. Nothing is written without it.</p>
+                    </noscript>
                     <Turns>
                         <div className={series.columns}>
                             <SequenceEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
