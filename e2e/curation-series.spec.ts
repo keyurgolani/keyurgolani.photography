@@ -243,6 +243,16 @@ test('answers refresh to a form a write overtook, and writes nothing', async ({ 
     await waitForHydration(page);
     await expect(page.getByLabel('Short statement')).toHaveValue('Saved from the command line while the page was open.');
     await expect(page.getByLabel('Title', { exact: true })).toHaveValue(HARBOR.title);
+    // What was typed isn't lost to the refresh: it's offered above its field, and one press puts it back there.
+    const typed = page.getByRole('group', { name: 'The title typed before the series changed' });
+    await expect(typed).toContainText('A title that never lands');
+    await page.keyboard.press('Tab');
+    await checkSurface(page, { controls: [typed.getByRole('button')] });
+    await typed.getByRole('button', { name: /^Use these words\s*: title$/ }).click();
+    await expect(page.getByLabel('Title', { exact: true })).toHaveValue('A title that never lands');
+    await expect(page.getByLabel('Title', { exact: true })).toBeFocused();
+    await expect(typed).toHaveCount(0);
+    expect(await record(HARBOR.id)).toEqual(overtaken);
 });
 
 test('renames the published series and writes its statement, and the draft Preview shows both', async ({ page }) => {

@@ -365,4 +365,78 @@ describe("a series' page", () => {
             expect(window.sessionStorage).toHaveLength(0);
         });
     });
+
+    describe('words typed before the series changed elsewhere (m-385)', () => {
+        const newer = detail({ version: 6, title: 'Renamed elsewhere', statement: 'Newer words.' });
+        const offer = (field: string) => screen.queryByRole('group', { name: `The ${field} typed before the series changed` });
+        const use = (field: string) => submit(screen.getByRole('button', { name: `Use these words: ${field}` }));
+        const typed = 'My first line.\n\nMy second.';
+        const typedThenChanged = () => {
+            const first = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail()} />);
+            fireEvent.change(screen.getByLabelText('Statement'), { target: { value: typed } });
+            first.unmount();
+            return render(<SeriesEditForm activeRevisionId={LIVE} detail={newer} />);
+        };
+
+        it('are offered above their own field after Refresh, never put in it, and one press uses them', async () => {
+            typedThenChanged();
+            expect(screen.getByLabelText('Statement')).toHaveValue('Newer words.');
+            expect(offer('statement')).toHaveTextContent('My first line. My second.');
+            // Only what was typed: the title was left alone here.
+            expect(offer('title')).toBeNull();
+            await use('statement');
+            expect(screen.getByLabelText('Statement')).toHaveValue(typed);
+            expect(screen.getByLabelText('Statement')).toHaveFocus();
+            expect(offer('statement')).toBeNull();
+            expect(screen.getByText(NOTE)).toBeInTheDocument();
+        });
+
+        it('are offered when the page is read again in place too, and stay through a save of something else', async () => {
+            const { rerender } = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail()} />);
+            fireEvent.change(screen.getByLabelText('Statement'), { target: { value: typed } });
+            rerender(<SeriesEditForm activeRevisionId={LIVE} detail={newer} />);
+            expect(offer('statement')).not.toBeNull();
+            fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Mine' } });
+            await submit(screen.getByRole('button', { name: 'Save' }));
+            rerender(<SeriesEditForm activeRevisionId={LIVE} detail={{ ...newer, version: 7, title: 'Mine' }} />);
+            expect(offer('statement')).not.toBeNull();
+            expect(offer('title')).toBeNull();
+        });
+
+        it('change places with what is typed there now, and go for good with Discard', async () => {
+            const { unmount } = typedThenChanged();
+            fireEvent.change(screen.getByLabelText('Statement'), { target: { value: 'Something else.' } });
+            await use('statement');
+            expect(screen.getByLabelText('Statement')).toHaveValue(typed);
+            expect(offer('statement')).toHaveTextContent('Something else.');
+            await submit(screen.getByRole('button', { name: 'Discard: statement' }));
+            unmount();
+            render(<SeriesEditForm activeRevisionId={LIVE} detail={newer} />);
+            expect(offer('statement')).toBeNull();
+            expect(screen.getByLabelText('Statement')).toHaveValue(typed);
+        });
+
+        it('are not offered once the series holds them, as after a save or a lost answer to one', () => {
+            const first = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail()} />);
+            fireEvent.change(screen.getByLabelText('Statement'), { target: { value: 'Newer words. ' } });
+            fireEvent.click(screen.getByRole('radio', { name: /Hidden/ }));
+            first.unmount();
+            render(<SeriesEditForm activeRevisionId={LIVE} detail={{ ...newer, visibility: 'hidden' }} />);
+            expect(screen.queryByRole('group')).toBeNull();
+            expect(window.sessionStorage).toHaveLength(0);
+        });
+
+        it('leave a chosen visibility to be chosen again, when it too was changed elsewhere', async () => {
+            const first = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'draft' })} />);
+            fireEvent.click(screen.getByRole('radio', { name: /Hidden/ }));
+            first.unmount();
+            render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'published', version: 6 })} />);
+            expect(screen.getByRole('radio', { name: /Published/ })).toBeChecked();
+            expect(screen.getByRole('group', { name: 'The visibility chosen before the series changed' })).toHaveTextContent('Hidden');
+            await submit(screen.getByRole('button', { name: 'Choose it again: visibility' }));
+            expect(screen.getByRole('radio', { name: /Hidden/ })).toBeChecked();
+            expect(screen.getByRole('radio', { name: /Hidden/ })).toHaveFocus();
+            expect(screen.queryByRole('group')).toBeNull();
+        });
+    });
 });

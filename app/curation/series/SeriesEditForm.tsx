@@ -4,7 +4,8 @@ import { startTransition, useActionState, useEffect, useMemo, useRef, useState, 
 import { Save } from 'lucide-react';
 import styles from '../curator.module.css';
 import DraftNote from '../inbox/DraftNote';
-import { forgetDraft, rememberDraft, rememberedDraft } from '../inbox/journey';
+import { dropOlderWords, forgetDraft, keepOlderWords, olderWords, rememberDraft, rememberedDraft, setAside } from '../inbox/journey';
+import OlderWords from '../inbox/OlderWords';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { keepPage } from '../keepPage';
 import { saveSeries } from './actions';
@@ -16,10 +17,15 @@ import { IDLE_SERIES, NOTHING_PUBLIC, VISIBILITIES, VISIBILITY_HINT, VISIBILITY_
 
 const save = keepPage(saveSeries);
 
+const TEXTS = ['title', 'statement', 'shortStatement'] as const;
+type TextName = (typeof TEXTS)[number];
+/** The fields' names in a sentence. */
+const TEXT_LABEL: Record<TextName, string> = { title: 'title', statement: 'statement', shortStatement: 'short statement' };
+
 /** What the submit button says while an action is out: unavailable, but focusable still (#1's focus contract). */
 const offWhile = (pending: boolean) => ({ 'aria-disabled': pending || undefined, 'data-off': pending ? 'true' : undefined });
 
-type Refs = Record<'title' | 'statement' | 'shortStatement', RefObject<HTMLInputElement | HTMLTextAreaElement | null>> & { visibility: RefObject<HTMLFieldSetElement | null> };
+type Refs = Record<TextName, RefObject<HTMLInputElement | HTMLTextAreaElement | null>> & { visibility: RefObject<HTMLFieldSetElement | null> };
 
 /** What takes focus for a refusal about `field`: the field, or for visibility the chosen radio, else the first. */
 function focusTarget(refs: Refs, field: SeriesField): HTMLElement | null {
@@ -52,13 +58,18 @@ function forgetEdits(id: string) {
  * The four fields, opened on the version the page showed. Keyed by what
  * they show, so the refresh after a save opens them on what was stored, the
  * text as the cleaning left it, while a change to the series' order (2b),
- * which bumps the version but not the text, keeps what was typed here.
+ * which bumps the version but not the text, keeps what was typed here. What
+ * was typed before the words themselves changed, in another tab or by the
+ * command line, is offered above its field, for the curator to use or let go.
  */
 function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: SeriesDetail; activeRevisionId: string | null; state: SeriesActionState; refs: Refs; saving: boolean }) {
     const [title, setTitle] = useState(detail.title);
     const [statement, setStatement] = useState(detail.statement);
     const [shortStatement, setShortStatement] = useState(detail.shortStatement);
     const [visibility, setVisibility] = useState(detail.visibility);
+    const text = { title: [title, setTitle], statement: [statement, setStatement], shortStatement: [shortStatement, setShortStatement] } as const;
+    const [older, setOlder] = useState<Partial<Record<TextName, string[]>>>({});
+    const [olderChoice, setOlderChoice] = useState<SeriesVisibility | null>(null);
     // Typed and not saved yet, kept in this tab (journey.ts) against the text it was typed over, not the version, which
     // a change to the series' order moves on too.
     const unsaved = differs(title, detail.title) || differs(statement, detail.statement) || differs(shortStatement, detail.shortStatement);
@@ -70,11 +81,23 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
     useEffect(() => {
         const basis = textOf(detail);
         if (restored.current) {
-            if (unsaved) setKept(rememberDraft(detail.id, basis, { title, statement, shortStatement }));
+            if (unsaved) setKept(rememberDraft(detail.id, basis, Object.fromEntries(TEXTS.filter((name) => differs(text[name][0], detail[name])).map((name) => [name, text[name][0]]))));
             else forgetDraft(detail.id);
             return;
         }
         restored.current = true;
+        setAside(detail.id, basis, TEXTS);
+        setOlder(
+            Object.fromEntries(
+                TEXTS.map((name) => {
+                    const words = olderWords(detail.id, name);
+                    // Words the series holds now, as after a save, need no offer.
+                    const held = words.filter((entry) => asStored(entry) === detail[name]);
+                    for (const entry of held) dropOlderWords(detail.id, name, entry);
+                    return [name, words.filter((entry) => !held.includes(entry))];
+                }),
+            ),
+        );
         const draft = rememberedDraft(detail.id, basis);
         if (draft === null) return;
         setTitle(draft.title ?? detail.title);
@@ -90,11 +113,40 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
             return;
         }
         choiceRestored.current = true;
+        setAside(visibilityKey(detail.id), detail.visibility, ['visibility']);
+        // Only the last choice counts, and none once the series has it.
+        const before = olderWords(visibilityKey(detail.id), 'visibility');
+        const last = before.at(-1);
+        for (const entry of before) if (entry !== last || entry === detail.visibility) dropOlderWords(visibilityKey(detail.id), 'visibility', entry);
+        if (isVisibility(last) && last !== detail.visibility) setOlderChoice(last);
         const had = rememberedDraft(visibilityKey(detail.id), detail.visibility)?.visibility;
         if (isVisibility(had)) setVisibility(had);
         // Only a choice writes the draft.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [visibility]);
+    const dropOlder = (name: TextName, words: string) => {
+        dropOlderWords(detail.id, name, words);
+        setOlder((now) => ({ ...now, [name]: now[name]?.filter((entry) => entry !== words) }));
+        // The buttons go with the press, so focus goes to the field they're about.
+        refs[name].current?.focus({ preventScroll: true });
+    };
+    const applyOlder = (name: TextName, words: string) => {
+        const [typed, set] = text[name];
+        // What's typed there now and not saved takes the place of what goes in, so neither is lost.
+        const swapped = typed.trim() !== '' && typed.trim() !== words && differs(typed, detail[name]) ? typed.trim() : null;
+        if (swapped !== null) keepOlderWords(detail.id, name, swapped);
+        set(words);
+        dropOlder(name, words);
+        if (swapped !== null) setOlder((now) => ({ ...now, [name]: [...(now[name] ?? []).filter((entry) => entry !== swapped), swapped] }));
+    };
+    const settleChoice = (value: SeriesVisibility, use: boolean) => {
+        dropOlderWords(visibilityKey(detail.id), 'visibility', value);
+        setOlderChoice(null);
+        if (use) setVisibility(value);
+        refs.visibility.current?.querySelector<HTMLInputElement>(use ? `input[value="${value}"]` : 'input:checked')?.focus({ preventScroll: true });
+    };
+    const off = { 'aria-disabled': saving || undefined } as const;
+    const offered = (name: TextName) => <OlderWords words={older[name] ?? []} record="series" field={TEXT_LABEL[name]} onUse={(words) => saving || applyOlder(name, words)} onDiscard={(words) => saving || dropOlder(name, words)} off={off} />;
     const titleError = errorFor(state, 'title');
     const statementError = errorFor(state, 'statement');
     const shortError = errorFor(state, 'shortStatement');
@@ -105,6 +157,7 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
             <input type="hidden" name="seriesId" value={detail.id} />
             <input type="hidden" name="version" value={detail.version} />
             <input type="hidden" name="base" value={activeRevisionId ?? 'none'} />
+            {offered('title')}
             <label className={styles.label}>
                 Title
                 <input
@@ -125,6 +178,7 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
                     {titleError}
                 </p>
             ) : null}
+            {offered('statement')}
             {/* Beside its label, not inside it, so the label's text is the field's whole name, never its text too. */}
             <label className={styles.label} htmlFor="series-statement">
                 Statement
@@ -149,6 +203,7 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
             <p className={`${styles.hint} ${series.clear}`} id="series-statement-hint">
                 The series&apos; page opens with it. A blank line starts a new paragraph.
             </p>
+            {offered('shortStatement')}
             <label className={styles.label} htmlFor="series-short-statement">
                 Short statement
             </label>
@@ -176,6 +231,17 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
             <p className={`${styles.hint} ${series.clear}`} id="series-short-hint">
                 A sentence or two, with no line break: the series&apos; line on Work, and its description in search results.
             </p>
+            {olderChoice ? (
+                <OlderWords
+                    words={[VISIBILITY_LABEL[olderChoice]]}
+                    record="series"
+                    field="visibility"
+                    chosen
+                    onUse={() => saving || settleChoice(olderChoice, true)}
+                    onDiscard={() => saving || settleChoice(olderChoice, false)}
+                    off={off}
+                />
+            ) : null}
             <fieldset
                 ref={refs.visibility}
                 className={`${styles.sequence} ${series.visibility}`}
