@@ -424,14 +424,10 @@
     min-height: calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement));
   }
 
-  /* A title with no caption: the description takes the caption's place right under it, on the caption's line, so its
+  /* A title with no caption: the description takes the caption's place right under it, so its
      first line shows and the fold falls before its second, never through a line. */
   .lead:has(> .title):not(:has(> .caption)):has(+ .description > .descriptionText) {
     min-height: 0;
-  }
-
-  .lead:has(> .title):not(:has(> .caption)) + .description > .descriptionText {
-    line-height: calc(1.5 * var(--gah-type-statement));
   }
 
   /* With no title or caption the title line's block has nothing to show, so the first block after it takes its room,
@@ -670,7 +666,9 @@
   overflow-wrap: anywhere;
 }
 
-.caption {
+/* A description stands in for a caption that isn't there, so it takes the caption's voice: a visitor can't know there are two. */
+.caption,
+.descriptionText {
   margin: 0;
   font-family: var(--gah-font-serif);
   font-size: var(--gah-type-statement);
@@ -689,18 +687,12 @@
   text-transform: uppercase;
 }
 
-.descriptionText,
 .pending {
-  margin: 0;
-  color: var(--cc-ink-soft);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.pending {
-  margin-top: 0.25rem;
+  margin: 0.25rem 0 0;
   color: var(--cc-label);
   font-style: italic;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .technical {

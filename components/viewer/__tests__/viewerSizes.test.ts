@@ -99,6 +99,18 @@ describe('the failed photograph\'s sentence (#7)', () => {
 });
 
 describe("the Viewer's text (#7)", () => {
+    it('sets a description as it sets a caption, so the words keep one voice from photograph to photograph', () => {
+        const voices = (selector: string) => {
+            const found: string[] = [];
+            css.walkRules((rule) => {
+                if (rule.selectors.includes(selector)) rule.walkDecls(/^(font-family|font-size|line-height|color)$/, (decl) => void found.push(`${decl.prop}: ${decl.value}`));
+            });
+            return found;
+        };
+        expect(voices('.descriptionText')).toContain('font-family: var(--gah-font-serif)');
+        expect(voices('.descriptionText')).toEqual(voices('.caption'));
+    });
+
     it('draws no text at no size: the heading is named by its aria-label, not by hidden text', () => {
         const zero: string[] = [];
         css.walkDecls('font-size', (decl) => {
