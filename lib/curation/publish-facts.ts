@@ -231,8 +231,8 @@ export type Answer =
     /** A9: Use the published value wrote the live value back; the row leaves the ledger, so this says what happened. */
     /** `undo`: what puts the draft's own value back. An undo's own answer has none. */
     | { kind: 'reverted'; text: string; undo?: UndoPublished }
-    /** `retry`: what refused it passes, a busy catalog or a write that failed, so the same press may go through. */
-    | { kind: 'fix-refused'; rowId: string; text: string; retry?: true }
+    /** `retry`: what refused it passes, a busy catalog or a write that failed, so the same press may go through. `moved`: the record isn't the one the page showed. */
+    | { kind: 'fix-refused'; rowId: string; text: string; retry?: true; moved?: true }
     /** Finishing what a publish or restore left: done, or why not. */
     | { kind: 'finished' | 'finish-refused'; text: string };
 

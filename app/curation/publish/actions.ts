@@ -185,7 +185,7 @@ async function withHistory(answer: Answer, root: string, form: FormData): Promis
 }
 
 const refused = (previous: PublishState, intent: Intent, rowId: string, what: string) =>
-    next(previous, intent, { kind: 'fix-refused', rowId, text: `${what} changed since the page loaded, so nothing was written.` });
+    next(previous, intent, { kind: 'fix-refused', rowId, text: `${what} changed since the page loaded, so nothing was written.`, moved: true });
 
 /** A review fix the screen's own rules refuse: the text says why. */
 class FixRefused extends Error {}

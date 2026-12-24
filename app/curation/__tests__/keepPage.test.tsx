@@ -66,3 +66,59 @@ describe('a press that got no answer', () => {
         await expect(keepPage(async (): Promise<string> => notFound())('as it was', null)).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK|NEXT_NOT_FOUND/);
     });
 });
+
+describe('the press after one that got no answer', () => {
+    const lose = <State,>(state: State, fields: Record<string, string>) => {
+        vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
+        return keepPage<State, FormData>(refused)(state, formOf(fields));
+    };
+    const formOf = (fields: Record<string, string>) => {
+        const form = new FormData();
+        for (const [name, value] of Object.entries(fields)) form.set(name, value);
+        return form;
+    };
+    const stale = { status: 'stale', message: 'This changed since the page loaded, so nothing was written.' };
+    const answers = <State,>(state: State, fields: Record<string, string>) => keepPage<State, FormData>(async () => state)(state, formOf(fields));
+
+    it.each([
+        ['an item', { eventId: 'evt_a', version: '3' }],
+        ['a series, from any of its sections', { op: 'move', seriesId: 'ser_a', photoId: 'ph_a', version: '3' }],
+        ['Work order, whichever series is moved', { op: 'work-order', seriesId: 'ser_b', version: '3' }],
+    ])("says a stale answer may be the earlier press's, for %s", async (_, fields) => {
+        expect(await answers(stale, fields)).toBe(stale);
+        await lose(stale, fields);
+        expect(await answers(stale, fields)).toMatchObject({ status: 'stale', message: expect.stringMatching(/^Your earlier press.*may have been saved.*This one wrote nothing/) });
+        // From a newer version of it, or another record, the change is someone else's.
+        expect(await answers(stale, { ...fields, version: '4' })).toBe(stale);
+        expect(await answers(stale, { eventId: 'evt_other', version: '3' })).toBe(stale);
+        // Any other answer is as it was.
+        const done = { status: 'done', message: 'Saved.' };
+        expect(await answers(done, fields)).toBe(done);
+    });
+
+    it('knows Work order from the series it moves', async () => {
+        await lose(stale, { op: 'featured', version: '8' });
+        expect(await answers(stale, { op: 'work-order', seriesId: 'ser_c', version: '8' })).not.toBe(stale);
+        expect(await answers(stale, { op: 'move', seriesId: 'ser_c', version: '8' })).toBe(stale);
+    });
+
+    it("says it for a bulk action's own rows, and for Publish's review fixes", async () => {
+        await lose(stale, { items: 'evt_b:2' });
+        const bulk = { status: 'refused', results: [{ eventId: 'evt_b', ...stale }, { eventId: 'evt_c', ...stale }] };
+        const { results } = await answers(bulk, { items: 'evt_b:2' });
+        expect(results[0].message).toMatch(/^Your earlier press/);
+        expect(results[1]).toBe(bulk.results[1]);
+        await lose(stale, { kind: 'photo', id: 'ph_b', version: '5' });
+        const moved = { answer: { kind: 'fix-refused', rowId: 'chg', text: 'The order changed since the page loaded.', moved: true } };
+        expect((await answers(moved, { photoId: 'ph_b', version: '5' })).answer.text).toMatch(/^Your earlier press/);
+        const inbox = { answer: { kind: 'fix-refused', rowId: 'chg', text: 'Decide it in the Inbox first.' } };
+        expect(await answers(inbox, { photoId: 'ph_b', version: '5' })).toBe(inbox);
+    });
+
+    it('stays with someone else when the server turned the first press away', async () => {
+        await keepPage<typeof stale, FormData>(async () => {
+            throw new Error(SIGNED_OUT_ANSWER);
+        })(stale, formOf({ eventId: 'evt_d', version: '1' }));
+        expect(await answers(stale, { eventId: 'evt_d', version: '1' })).toBe(stale);
+    });
+});
