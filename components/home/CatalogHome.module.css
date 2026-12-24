@@ -18,7 +18,7 @@
 }
 
 /* The title and statement, as wide as their longest line. --panel-fade is
-   how far the panel's fade reaches past them. */
+   how far the panel's box reaches past them. */
 .copy {
   --panel-fade: 6rem;
   position: relative;
@@ -59,12 +59,30 @@
     display: block;
     position: absolute;
     z-index: -1;
-    /* It starts at the print's edge, not the screen's, so it never washes a theme's margin or frame, and its strength
-       is the theme's: Light and Bright lean on it alone (P1-1). */
+    /* It starts at the print's edge, not the screen's, so it never washes a theme's margin or frame. This box is what the
+       portrait keeps 16 px clear of, and the shade may spill into that much. */
     inset: -3rem calc(-1 * var(--panel-fade)) -1.5rem calc(var(--gah-stage-inset, 0px) - var(--home-print-inline, var(--site-gutter)));
-    background: linear-gradient(90deg, rgb(var(--gah-scrim-rgb, 8 10 9) / var(--gah-panel-alpha, 0.6)) calc(100% - var(--panel-fade)), rgb(var(--gah-scrim-rgb, 8 10 9) / 0) 100%);
-    mask-image: linear-gradient(0deg, transparent 0, #000 1.5rem, #000 calc(100% - 3rem), transparent 100%);
+    clip-path: inset(-8rem -1rem -8rem 0);
     pointer-events: none;
+  }
+
+  /* A blurred sheet, whole behind the words: a gradient showed its edges and its corner on an open sky. Its strength is
+     the theme's: Light and Bright lean on it alone (P1-1). */
+  .panel::before {
+    content: '';
+    position: absolute;
+    inset: -0.75rem 3.25rem -2rem -8rem;
+    border-radius: 0 8rem 4rem 0;
+    background: rgb(var(--gah-scrim-rgb, 8 10 9) / var(--gah-panel-alpha, 0.6));
+    filter: blur(2.5rem);
+  }
+}
+
+/* Tighter on a low window, to be gone by the story's foot, where it's cut (HomeChrome.module.css). */
+@media (max-height: 30rem) {
+  .panel::before {
+    bottom: -0.25rem;
+    filter: blur(1.5rem);
   }
 }
 
@@ -88,8 +106,9 @@
   line-height: 1.25;
 }
 
-/* "Enter the series", the one primary action. */
+/* "Enter the series", the one primary action, over the foot of the panel's shade. */
 .enter {
+  position: relative;
   display: inline-flex;
   min-height: 44px;
   align-items: center;

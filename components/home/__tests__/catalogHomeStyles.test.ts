@@ -184,3 +184,39 @@ describe("Dark's phone wash on a short stage", () => {
     expect(rules[0].selectors).toEqual([`${DARK} .root[data-text-enlarged] .vignette`, `${DARK} .root[data-copy-high] .vignette`]);
   });
 });
+
+describe('the shade behind the title', () => {
+  // Whichever screens the panel shows on.
+  let panel!: Container;
+  sheet.walkRules('.panel::before', (rule) => void (panel ??= rule.parent as Container));
+
+  it('fades all round, out of a box that stays as it was, which the portrait keeps clear of', () => {
+    expect(declarations(panel, '.panel').inset).toMatch(/^-3rem calc\(-1 \* var\(--panel-fade\)\) -1\.5rem /);
+    expect(declarations(panel, '.panel').background).toBeUndefined();
+    expect(declarations(panel, '.panel::before').filter).toMatch(/^blur\(/);
+    // Nothing of it past the 16 px the portrait keeps, nor over a theme's margin on the left.
+    expect(declarations(panel, '.panel')['clip-path']).toMatch(/^inset\(\S+ -1rem \S+ 0\)$/);
+  });
+
+  it('passes under Enter the series, not over it', () => {
+    expect(declarations(sheet, '.enter').position).toBe('relative');
+  });
+});
+
+describe('the shade behind the title', () => {
+  // Whichever screens the panel shows on.
+  let panel!: Container;
+  sheet.walkRules('.panel::before', (rule) => void (panel ??= rule.parent as Container));
+
+  it('fades all round, out of a box that stays as it was, which the portrait keeps clear of', () => {
+    expect(declarations(panel, '.panel').inset).toMatch(/^-3rem calc\(-1 \* var\(--panel-fade\)\) -1\.5rem /);
+    expect(declarations(panel, '.panel').background).toBeUndefined();
+    expect(declarations(panel, '.panel::before').filter).toMatch(/^blur\(/);
+    // Nothing of it past the 16 px the portrait keeps, nor over a theme's margin on the left.
+    expect(declarations(panel, '.panel')['clip-path']).toMatch(/^inset\(\S+ -1rem \S+ 0\)$/);
+  });
+
+  it('passes under Enter the series, not over it', () => {
+    expect(declarations(sheet, '.enter').position).toBe('relative');
+  });
+});
