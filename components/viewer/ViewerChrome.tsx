@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowRight, X, ZoomIn, ZoomOut } from 'lucide-react';
 import Link from 'next/link';
 import type { MouseEvent } from 'react';
-import { markViewerClose } from '@/components/series/returnPosition';
+import { isBefore, markViewerClose } from '@/components/series/returnPosition';
 import type { ViewerChromeState, ViewerMode } from './viewerContext';
 import type { ViewerStep } from './viewerKeys';
 import { positionRoom } from '../positionLabel';
@@ -65,11 +65,16 @@ function Step({ step, href, actions }: { step: ViewerStep; href: string | null; 
 
 /**
  * A plain activation of Close on the photograph's own page (#256), a click or Enter: the series page it lands on puts
- * focus on the photograph's entry, or its heading, as the modal's Close does. A modified click opens elsewhere.
+ * focus on the photograph's entry, or its heading, as the modal's Close does. The link takes the photograph's place in
+ * the history, so the browser's Back leads on from the series and not back into what was closed. Reloaded over its series,
+ * the photograph has that page right before it, so Close is a Back to it, as the modal's is. A modified click opens elsewhere.
  */
-function onPageClose(event: MouseEvent<HTMLAnchorElement>, closeHref: string): void {
+function onPageClose(event: MouseEvent<HTMLAnchorElement>, closeHref: string, actions: ViewerChromeActions | null): void {
     if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     markViewerClose(closeHref);
+    if (actions === null || !isBefore(closeHref)) return;
+    event.preventDefault();
+    actions.close();
 }
 
 /**
@@ -89,7 +94,7 @@ export default function ViewerChrome({ state, mode, headingId, zoomed, onZoom, a
                         {CLOSE_LABEL}
                     </button>
                 ) : (
-                    <Link href={closeHref} prefetch={false} className={styles.control} onClick={mode === 'page' ? (event) => onPageClose(event, closeHref) : undefined}>
+                    <Link href={closeHref} replace prefetch={false} className={styles.control} onClick={mode === 'page' ? (event) => onPageClose(event, closeHref, actions) : undefined}>
                         <X aria-hidden="true" size={18} />
                         {CLOSE_LABEL}
                     </Link>

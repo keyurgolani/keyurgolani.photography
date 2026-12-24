@@ -48,3 +48,30 @@ test('a double-click that opens a photograph leaves nothing selected', async ({ 
     await expect(page.locator('dialog[open]')).toBeVisible();
     expect(await page.evaluate(() => window.getSelection()?.type)).not.toBe('Range');
 });
+
+test('Close on a reloaded photograph goes back to its series, at the photograph moved on to, and adds nothing to Back', async ({ page }) => {
+    await open(page, 5);
+    const length = await page.evaluate(() => history.length);
+    await page.reload();
+    await waitForHydration(page);
+    await page.getByRole('button', { name: 'Next photograph' }).click();
+    await expect(page).toHaveURL(new RegExp(`${photo(6)}$`));
+    await page.getByRole('link', { name: 'Close' }).click();
+    // The browser's Navigation API says the series is right before it. Without one, the link takes the photograph's place.
+    const told = await page.evaluate(() => 'navigation' in window);
+    await expect(page).toHaveURL(`${origin()}${LONG}${told ? '' : `?photo=${photo(6)}`}`);
+    await expect(entry(page, 6)).toBeFocused();
+    await expect(entry(page, 6)).toBeInViewport();
+    expect(await page.evaluate(() => history.length)).toBe(length);
+});
+
+test('Close on a photograph opened by its link takes its place in the history', async ({ page }) => {
+    await page.goto(`${origin()}/about`);
+    await page.goto(`${origin()}${LONG}/photo/${photo(5)}`);
+    await waitForHydration(page);
+    await page.getByRole('link', { name: 'Close' }).click();
+    await expect(page).toHaveURL(`${origin()}${LONG}?photo=${photo(5)}`);
+    await expect(entry(page, 5)).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(`${origin()}/about`);
+});

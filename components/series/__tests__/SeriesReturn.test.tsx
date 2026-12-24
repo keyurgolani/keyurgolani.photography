@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ARRIVAL_KEY, COVER_ID, noteViewer, RESTORE_WAIT_MS, RETURN_KEY, SERIES_TITLE_ID } from '../returnPosition';
+import { ARRIVAL_KEY, COVER_ID, markViewerClose, noteViewer, RESTORE_WAIT_MS, RETURN_KEY, SERIES_TITLE_ID } from '../returnPosition';
 import { SERIES_PAGES_KEY, SERIES_RESTORED_EVENT } from '../seriesContinuation';
 import SeriesReturn from '../SeriesReturn';
 
@@ -194,6 +194,19 @@ describe('a series page that mounts again', () => {
         noteViewer(null);
         expect(scrollTo).toHaveBeenCalledWith({ top: 116, left: 0, behavior: 'instant' });
         expect(document.activeElement).toBe(byId(`photo-${B}`));
+    });
+
+    it.each([
+        ['closed on another photograph on its own page, lands on that one', true, B],
+        ["left by the browser's Back, lands on the one that opened the Viewer", false, A],
+    ])('%s', (_name, close, landing) => {
+        stored({ photoId: A, opener: 'entry', scrollY: 900 });
+        noteViewer(`/work/harbor/photo/${B}`);
+        if (close) markViewerClose(`/work/harbor?photo=${B}`);
+        mount();
+        noteViewer(null);
+        expect(document.activeElement).toBe(byId(`photo-${landing}`));
+        expect(returnState()).toBeUndefined();
     });
 
     it("moves nothing after another series' photograph", () => {
