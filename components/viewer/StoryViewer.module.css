@@ -557,14 +557,19 @@
 .failed {
   flex-direction: column;
   align-items: flex-start;
-  justify-content: flex-end;
   gap: 0.5rem;
   overflow-y: auto;
   overscroll-behavior: contain;
+  container-type: size;
 }
 
 .failed > * {
   max-width: min(100%, 65ch);
+}
+
+/* At the box's foot by a margin, not by the box's alignment, which would put what overflows above where it can't be scrolled to. */
+.failed > :first-child {
+  margin-top: auto;
 }
 
 /* The sentence says what happened, so it reads as written, in sentence case, not in the missing-image label's capitals. */
@@ -581,6 +586,30 @@
   color: var(--cc-ink-soft);
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+/* A low box, on a phone: the alt keeps to the lines there's room for, so what happened, the words and Retry all show. */
+@container (max-height: 18rem) {
+  .failedAlt {
+    display: -webkit-box;
+    flex: none;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+  }
+}
+
+@container (max-height: 13.5rem) {
+  .failedAlt {
+    -webkit-line-clamp: 3;
+  }
+}
+
+/* A panorama's box is lower still: what happened and Retry show, and the alt is a scroll away. */
+@container (max-height: 8rem) {
+  .failedAlt {
+    order: 1;
+  }
 }
 
 .failed > .control {

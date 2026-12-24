@@ -856,6 +856,22 @@ test('a failed photograph says so, keeps its alt, and Retry loads the same varia
     expect(await page.evaluate(() => document.activeElement?.hasAttribute('data-viewer-current') ?? false)).toBe(true);
 });
 
+test('on a phone held sideways, a failed photograph says what happened, with Retry, inside its box', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The sideways layout.');
+    await page.route(`**/media/${P[1]}/**`, (route) => route.fulfill({ status: 404, body: '' }));
+    for (const size of [{ width: 844, height: 390 }, { width: 568, height: 320 }]) {
+        await page.setViewportSize(size);
+        await openViewer(page, P[1]);
+        const missing = page.locator('[data-surface="viewer"] [data-photo="unavailable"]');
+        await expect(missing).toContainText('This photograph could not be loaded.');
+        // A long description, as a real one is.
+        await missing.locator('p').nth(1).evaluate((alt) => (alt.textContent = 'An old brick clock tower rises above trees beside a calm channel of the river. '.repeat(4)));
+        const [box, said, retry] = await Promise.all([missing, missing.locator('p').first(), missing.getByRole('button', { name: 'Retry' })].map((part) => part.boundingBox()));
+        expect(said!.y, `${size.width} by ${size.height}: the first line`).toBeGreaterThanOrEqual(box!.y);
+        expect(retry!.y + retry!.height, `${size.width} by ${size.height}: Retry`).toBeLessThanOrEqual(box!.y + box!.height);
+    }
+});
+
 /** Each theme's Viewer (spec §3 and §5, R2-P1-1): its ground and ink, and whether its print keeps today's hairline. No theme has bands. */
 const VIEWER_THEMES = {
     // Dark is today's Viewer without its bands; Black the print alone on black (the OLED spec), with no bands and no surround.
