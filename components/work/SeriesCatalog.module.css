@@ -166,8 +166,8 @@
 }
 
 /* On a phone every cover is the column wide, so an upright one takes an upright frame: 4:3 would keep 60% of its height
-   and cut a portrait off at the chin. Above 768 px the row sets the shape (below). */
-@media (max-width: 767.98px) {
+   and cut a portrait off at the chin. From 48rem up the row sets the shape (below). */
+@media (max-width: 47.99rem) {
   /* No taller than 82svh, as a series page's cover is, by its width so its crop stays: a phone held sideways sees all of it. */
   .frame {
     width: min(100%, calc(82svh * 4 / 3));
@@ -180,8 +180,8 @@
 }
 
 /* A phone held sideways: the height limit makes the cover narrow, so its words stand beside it, as a series page's do.
-   From 768 px the entries pair up instead. */
-@media (min-width: 35rem) and (max-width: 767.98px) and (max-height: 30rem) {
+   From 48rem the entries pair up instead. */
+@media (min-width: 35rem) and (max-width: 47.99rem) and (max-height: 30rem) {
   .entry {
     display: flex;
     align-items: flex-start;
@@ -333,10 +333,10 @@
   }
 }
 
-/* Above 768 px the entries pair up, wide and narrow, alternating by row, so
+/* From 48rem up the entries pair up, wide and narrow, alternating by row, so
    they read as separate bodies of work rather than a uniform grid. Both covers in a row are one height, so they end on
    one line and the titles start on one. */
-@media (min-width: 768px) {
+@media (min-width: 48rem) {
   /* The column gap reserves both neighbours' surrounds, so two frames never read as one double line. */
   .list {
     grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -416,7 +416,7 @@
   inset: 0 0 calc(-1 * var(--work-reach));
 }
 
-@media (min-width: 768px) {
+@media (min-width: 48rem) {
   :global(html[data-theme='black']) .list {
     --work-gap: 2px;
   }

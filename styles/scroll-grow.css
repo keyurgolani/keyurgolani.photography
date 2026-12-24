@@ -61,7 +61,7 @@ li:first-child > [data-grow]:has([data-cover]) {
   --grow-copy-from: 1;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 48rem) {
   li:nth-child(2) > [data-grow]:has([data-cover]) {
     --grow-from: 1;
     --grow-dim-from: 1;
