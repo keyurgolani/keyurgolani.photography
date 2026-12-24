@@ -323,6 +323,15 @@
   color: var(--cc-ground);
 }
 
+/* Forced colours drop the fill, the one sign that Zoom is on, so it takes the system's own selected pair. */
+@media (forced-colors: active) {
+  .zoom[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
 .viewport {
   grid-area: viewport;
   align-self: stretch;
