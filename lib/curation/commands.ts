@@ -29,6 +29,7 @@ import { draftPlanText, readDraftPlan, replacedBy } from './pins';
 import { libraryCauseText } from './library';
 import { archiveMissing, bindAmbiguous, bindReplacement, bindSuggestions, confirmMissing, confirmReplacement, leaveInDraft, linkedNewItems, resolveItem } from './resolutions';
 import { decisionState, pendingMergeOf, type DecisionState } from './binds';
+import { inInboxOrder } from './capture-order';
 import { EventUnusableError, listEvents, readEvent, type EventProblem } from './repository';
 import { MAX_DESCRIPTION_LENGTH, MAX_REASON_LENGTH, ownerText } from './text';
 
@@ -347,8 +348,10 @@ function problemLine(problem: EventProblem): string {
 }
 
 async function list(root: string, command: Extract<CurationCommand, { command: 'list' }>): Promise<CommandResult> {
-    const { events, problems } = await listEvents(root);
-    const registry = events.length > 0 ? await readRegistry(root).catch(() => null) : null;
+    const { events: stored, problems } = await listEvents(root);
+    const registry = stored.length > 0 ? await readRegistry(root).catch(() => null) : null;
+    // The order the Inbox lists them in.
+    const events = inInboxOrder(stored, registry);
     const profileId = currentProfileId();
     const waiting = new Map(events.map((event) => [event.id, waitingReason(event, registry, profileId)]));
     const { placed, unplaced, unknown } = await placedItems(root, events);

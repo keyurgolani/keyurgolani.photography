@@ -8,6 +8,7 @@ import type { ProfileEntry, Registry } from '../identity/types';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
 import { decisionState, pendingAnswerAt, pendingArchiveOf, pendingBindOf, pendingMergeOf } from './binds';
 import { candidateOf } from './candidates';
+import { inInboxOrder } from './capture-order';
 import { printable, scrub } from './commands';
 import { backAtItsPath, closeCauseOf, EVENT_ID_RE, FAILURE_TEXT, needsJudgment, waitingReason, type CurationEvent } from './events';
 import { photoHolderEntries, type ReferenceCache } from './holders';
@@ -648,11 +649,13 @@ async function watcherOf(root: string): Promise<InboxWatcher> {
 async function readItems(root: string) {
     // The sequence first: an item that arrives between the two reads is counted on the next check, never skipped.
     const arrivals = await readArrivals(root);
-    const { events, problems } = await listEvents(root);
+    const { events: stored, problems } = await listEvents(root);
+    const registry = stored.length > 0 ? await readRegistry(root).catch(() => null) : null;
+    // Before the groups are split off, so each keeps it, and the next item and a group's placement follow the list.
+    const events = inInboxOrder(stored, registry);
     // #17: the missing items the open library item holds, as `photos status` counts them (lib/curation/alerts.ts).
     const library = events.find((event) => event.id === LIBRARY_EVENT_ID) ?? null;
     const held = new Set(heldMissingIds(events, library));
-    const registry = events.length > 0 ? await readRegistry(root).catch(() => null) : null;
     const profileId = currentProfileId();
     // The same lookup `curation list` and `show` use, so the page and the CLI count alike.
     const placements = await placedItems(root, events);
