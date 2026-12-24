@@ -28,8 +28,9 @@ import { v1Reads } from './events-v1';
  * and the build failure codes. Each is a value v1.7.0's schema doesn't know,
  * so an item that holds one is stamped 2 by itself, under the same version.
  *
- * Version 3 (m-256) adds a title to an item's saved edits. Only an item with
- * one saved and not yet approved is stamped 3, so v2.0 and v2.1, whose
+ * Version 3 (m-256) adds a title to an item's saved edits, and what the
+ * photo record held when words were saved over it (`over`). Only an item with
+ * one of them saved and not yet approved is stamped 3, so v2.0 and v2.1, whose
  * schema is strict, read it as a newer build's rather than as damaged.
  */
 export const CURATION_SCHEMA_VERSION = 3;
@@ -105,6 +106,7 @@ const photoId = z.string().regex(PHOTO_ID_RE, 'must be a photo ID');
 const seriesId = z.string().regex(SERIES_ID_RE, 'must be a series ID');
 const timestamp = z.iso.datetime();
 const libraryPath = z.string().min(1);
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 
 /** #8's `Placement`, as the inbox offers it. */
 export const placementSchema = z.union([z.literal('start'), z.literal('end'), z.strictObject({ after: photoId })]);
@@ -140,6 +142,8 @@ export const editsSchema = z.strictObject({
     description: descriptionSchema.nullable().optional(),
     /** Null takes the photo record's title off. */
     title: z.string().min(1).nullable().optional(),
+    /** The hash of the title and the description the photo record held when each was saved here, absent for none (words.ts). */
+    over: z.strictObject({ title: sha256.optional(), description: sha256.optional() }).optional(),
     editedAt: timestamp,
     editedBy: z.string().min(1),
 });
@@ -315,13 +319,13 @@ export function parseEvent(value: unknown): ParsedEvent {
 /**
  * The oldest schema version that reads `event` as it is: 1 only when a
  * frozen copy of v1.7.0's schema (lib/curation/events-v1.ts), enum values
- * included, parses it as version 1, 3 when it holds a saved title, else 2. The repository stamps each
+ * included, parses it as version 1, 3 when it holds a saved title or `over`, else 2. The repository stamps each
  * version file with it, so v1.7.x, after an image rollback, reads what it
  * can, and reads the rest as a newer build's. A new type, status, action,
  * field, or enum value is stamped 2 by itself.
  */
 export function schemaVersionFor(event: CurationEvent): 1 | 2 | 3 {
-    if (event.edits?.title !== undefined) return 3;
+    if (event.edits?.title !== undefined || event.edits?.over !== undefined) return 3;
     return v1Reads({ ...event, schemaVersion: 1 }) ? 1 : 2;
 }
 

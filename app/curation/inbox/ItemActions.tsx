@@ -31,6 +31,8 @@ import {
     IDLE,
     itemName,
     movesFrom,
+    outdatedNote,
+    outdatedText,
     moveText,
     LIBRARY_PATH_HINT,
     nextItemId,
@@ -729,10 +731,13 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         setAside(detail.id, basis, ['title', 'description']);
         const typedBefore = (name: 'title' | 'description', stored: string) => {
             dropOlderWords(detail.id, name, stored);
-            return olderWords(detail.id, name);
+            // And words saved on the item before the photograph's own changed, unless they're back in the field.
+            const outdated = outdatedText(detail, name);
+            const list = olderWords(detail.id, name);
+            return outdated === '' || outdated === draft?.[name] || list.includes(outdated) ? list : [outdated, ...list];
         };
-        setOlder({ title: typedBefore('title', savedTitle), description: typedBefore('description', savedText) });
         const draft = rememberedDraft(detail.id, basis);
+        setOlder({ title: typedBefore('title', savedTitle), description: typedBefore('description', savedText) });
         if (draft === null) return;
         setTitle(draft.title ?? savedTitle);
         setDescription(draft.description ?? savedText);
@@ -818,7 +823,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         if (swapped) setOlder((words) => ({ ...words, [name]: [...words[name].filter((entry) => entry !== typed), typed] }));
     };
     /** Each names its field only where the form offers both. */
-    const offered = (name: 'title' | 'description') => <OlderWords words={older[name]} record="item" field={name === 'title' || older.title.length > 0 ? name : undefined} onUse={(text) => applyOlder(name, text)} onDiscard={(text) => saving || dropOlder(name, text)} off={submitOff(saving)} />;
+    const offered = (name: 'title' | 'description') => <OlderWords words={older[name]} record={outdatedText(detail, name) === '' ? 'item' : 'photograph'} field={name === 'title' || older.title.length > 0 ? name : undefined} onUse={(text) => applyOlder(name, text)} onDiscard={(text) => saving || dropOlder(name, text)} off={submitOff(saving)} />;
     // A position chosen for one series means nothing in another, so a new series starts from its own default.
     const pickSeries = (value: string) => {
         if (saving) return;
@@ -912,6 +917,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             <p className={styles.hint} id="title-hint">
                 {lengthNote(title, FIELD_LIMITS.title)} Shown with the photograph on the site.
             </p>
+            {outdatedNote(detail, 'title') ? <p className={styles.hint}>{outdatedNote(detail, 'title')}</p> : null}
             {offered('description')}
             <label className={styles.label}>
                 Draft description
@@ -948,6 +954,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                 {/* First, so it's right under the field: how long it is, once it nears the most it can be. */}
                 {lengthNote(description, FIELD_LIMITS.alt)} {descriptionHint(detail)}
             </p>
+            {outdatedNote(detail, 'description') ? <p className={styles.hint}>{outdatedNote(detail, 'description')}</p> : null}
             <label className={styles.check}>
                 <input type="checkbox" checked={decorative} onChange={(event) => saving || tickDecorative(event.target.checked)} onKeyDown={keepEnterOffChoices} />
                 Decorative: it needs no description

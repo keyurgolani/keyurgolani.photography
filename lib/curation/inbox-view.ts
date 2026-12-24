@@ -291,6 +291,8 @@ export interface InboxDetail extends InboxItem {
         editedAt: string;
         editedBy: string;
     } | null;
+    /** Words saved on the item before the photograph's own changed, so `edits` leaves them out: the form offers them beside the newer ones. */
+    outdated?: { title?: string | null; description?: { kind: 'described'; text: string } | { kind: 'decorative' } | null } | null;
     /**
      * What the working layer already holds for this photograph, once an
      * approval placed it: its title, its reviewed description or the decorative
@@ -752,6 +754,20 @@ export function defaultDescription(detail: Pick<InboxDetail, 'edits' | 'placed'>
 
 /** The title the form starts on, as the description does. */
 export const defaultTitle = (detail: Pick<InboxDetail, 'edits' | 'placed'>): string => (detail.edits?.title !== undefined ? detail.edits.title : detail.placed?.title) ?? '';
+
+/** The words `outdated` holds for a field, for the form to offer, and '' when they're none or the decorative flag, which outdatedNote() says. */
+export function outdatedText(detail: Pick<InboxDetail, 'outdated'>, name: 'title' | 'description'): string {
+    if (name === 'title') return detail.outdated?.title ?? '';
+    return detail.outdated?.description?.kind === 'described' ? detail.outdated.description.text : '';
+}
+
+/** What was saved on the item before the photograph's own words changed, when there are no words to offer. */
+export function outdatedNote(detail: Pick<InboxDetail, 'outdated'>, name: 'title' | 'description'): string | null {
+    const saved = detail.outdated?.[name];
+    if (saved === undefined || outdatedText(detail, name) !== '') return null;
+    if (saved !== null) return 'You saved this item as decorative before the photograph’s description changed. It opens on the newer one: tick Decorative to choose that again.';
+    return `You cleared the ${name} on this item before the photograph’s own changed. It opens on the newer one: clear it again to take it off.`;
+}
 
 /**
  * The position an approval would use for `seriesId` with no new choice, the

@@ -360,6 +360,9 @@ function staleWording(code: 'stale' | 'not-found', message: string): string {
     if (/no longer holds .* in doubt/.test(message)) return "The watcher isn't in doubt about this file any more, so nothing was written, and it closes this item on its next pass. Refresh after it runs.";
     const words = /'s (title|description) changed since/.exec(message)?.[1];
     if (words) return `The photograph's ${words} changed since the page loaded, as from its series' page, so nothing was written. Refresh and review it again.`;
+    // From the list's bulk actions, which show no words, so refreshing it changes nothing: the item has both.
+    const saved = /'s (title|description) changed after one was saved/.exec(message)?.[1];
+    if (saved) return `The photograph's ${saved} changed after one was saved on this item, so nothing was written. Open it to choose between them.`;
     if (/source changed/.test(message)) return "The photograph's source changed since the page loaded, so nothing was written. Refresh and review the newer item.";
     if (/photo record moved while leaving it in draft waited/.test(message)) return "This photograph's draft changed while Decide later waited, so nothing was written. Refresh and review it again.";
     return 'This item changed since the page loaded, so nothing was written. Refresh and review it again.';
