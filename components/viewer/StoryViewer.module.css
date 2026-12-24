@@ -383,6 +383,23 @@
   touch-action: pan-y pinch-zoom;
 }
 
+/* The next photograph's page is slow: the one still here dims, so the press is seen to have been heard. An ordinary move
+   lands well before that. An animation and not a transition, whose wait reduced motion takes away. */
+.viewport[aria-busy='true'] [data-viewer-current] {
+  animation: waiting var(--motion-base) 400ms forwards;
+}
+
+/* It leaves as dim as it waited. */
+.viewer[data-waited] .peek {
+  opacity: 0.5;
+}
+
+@keyframes waiting {
+  to {
+    opacity: 0.5;
+  }
+}
+
 /* The strip the swipe moves (StageMotion): the photograph centered in the stage, and the neighbors one stage and the
    16 px gap away each side (swipe.ts's PEEK_GAP), each fitted and centered in a slot of its own the stage's size. */
 .track {

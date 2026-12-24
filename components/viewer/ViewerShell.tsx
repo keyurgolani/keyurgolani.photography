@@ -70,6 +70,8 @@ async function revisedOf(response: Response): Promise<Revised> {
  * none, so the bound is this check's (coordinator bug review, 11-04). One conditional GET per visible Viewer, mostly a 304.
  */
 export const REVISION_CHECK_MS = 30_000;
+/** A photograph that waited this long for the next one's page has dimmed (`waiting` in StoryViewer.module.css). */
+const WAITED_MS = 550;
 /** A move's announcement waits this long after its photograph arrives, so rapid presses give one message (#178). */
 export const ANNOUNCE_SETTLE_MS = 250;
 /** How long the end's words stay by the controls after a press there. */
@@ -215,6 +217,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     /** The move decided and on its way, from the photograph it leaves, so the counter and accents show it at once. */
     const [pending, setPending] = useState<{ from: string; direction: ViewerStep } | null>(null);
     const pendingRef = useRef<typeof pending>(null);
+    /** When the move on its way was asked for. */
+    const askedAt = useRef(0);
     /** The latest press of a control or a key while a move was on its way, which runs once its photograph arrives. */
     const queued = useRef<ViewerStep | null>(null);
     /** The peeks the shell has, by peekKey (revision and photo ID): every photograph it has shown, and the neighbors it asked the endpoint for. */
@@ -329,6 +333,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             }
             const next = { from: chrome.photoId, direction };
             pendingRef.current = next;
+            askedAt.current = performance.now();
             setPending(next);
             router.replace(href, { scroll: false });
         },
@@ -398,8 +403,11 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             // The photograph left slides out beside this one, and is beside the stage until the slide lands.
             const slide = ++slides.current;
             setLeaving(left);
+            root?.toggleAttribute('data-waited', performance.now() - askedAt.current > WAITED_MS);
             motion.arrive(moved?.direction ?? null, () => {
-                if (slides.current === slide) setLeaving(null);
+                if (slides.current !== slide) return;
+                setLeaving(null);
+                root?.removeAttribute('data-waited');
             });
             motion.wordsIn();
         }

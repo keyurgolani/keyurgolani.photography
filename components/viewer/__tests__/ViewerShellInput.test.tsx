@@ -299,6 +299,30 @@ describe('a move after reading on', () => {
     });
 });
 
+describe('a slow page (StoryViewer.module.css dims the photograph that waits)', () => {
+    // The slide has to be seen under way, so the browser's animation is stood in for by one that never ends.
+    beforeEach(() => {
+        Object.assign(Element.prototype, { animate: () => ({ currentTime: 0, onfinish: null, cancel: vi.fn(), effect: null }) });
+    });
+    afterEach(() => {
+        delete (Element.prototype as Partial<Element>).animate;
+    });
+
+    it('the photograph leaves as dim as it waited, and one that never waited leaves as it was', () => {
+        vi.useFakeTimers();
+        const { move } = renderShell('page', 1);
+        fireEvent.click(step('Next photograph'));
+        advance(2000);
+        expect(root()).not.toHaveAttribute('data-waited');
+        move(2);
+        expect(root()).toHaveAttribute('data-waited');
+        fireEvent.click(step('Next photograph'));
+        advance(100);
+        move(3);
+        expect(root()).not.toHaveAttribute('data-waited');
+    });
+});
+
 describe('announcements settle (#178)', () => {
     it('gives a move\'s position, title and description 250 ms after the photograph arrives', () => {
         vi.useFakeTimers();

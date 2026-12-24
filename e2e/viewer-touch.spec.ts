@@ -1068,14 +1068,17 @@ test.describe('presentation', () => {
         await page.evaluate(() => {
             const record = { animations: [] as string[], transforms: [] as string[], running: true };
             (window as unknown as { kgMotion: typeof record }).kgMotion = record;
-            const MOVES = /^(transform|translate|scale|rotate|left|right|top|bottom|inset|margin|offset)/i;
+            const MOVES = /^(transform|translate|scale|rotate|left|right|top|bottom|inset|margin|offset|cssOffset)/i;
             const sample = () => {
                 if (!record.running) return;
                 for (const animation of document.getAnimations()) {
                     const effect = animation.effect as KeyframeEffect | null;
                     const duration = Number(effect?.getTiming().duration ?? 0);
                     const properties =
-                        animation instanceof CSSTransition ? [animation.transitionProperty] : (effect?.getKeyframes() ?? []).flatMap((frame) => Object.keys(frame));
+                        // A keyframe's own offset is its time, not the CSS property, which is cssOffset here.
+                        animation instanceof CSSTransition
+                            ? [animation.transitionProperty]
+                            : (effect?.getKeyframes() ?? []).flatMap((frame) => Object.keys(frame).filter((key) => key !== 'offset'));
                     const moves = properties.some((property) => MOVES.test(property));
                     if (duration > 0.01 || moves) {
                         const target = effect?.target instanceof Element ? `${effect.target.tagName}.${effect.target.className}` : 'none';
