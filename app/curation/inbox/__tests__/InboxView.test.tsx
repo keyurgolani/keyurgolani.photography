@@ -290,6 +290,8 @@ describe('the detail', () => {
     it('leads with the file name, its folder and capture date, and the photograph, then the form; the photo ID and the revision are in Source facts, each once in full', () => {
         renderInbox();
         expect(screen.getByRole('img', { name: 'Candidate photograph harbor-1.jpg' })).toHaveAttribute('src', expect.stringMatching(/^\/api\/curation\/media\//));
+        // A larger copy of the same set, from the same curator-only route.
+        expect(screen.getByRole('link', { name: 'Open larger' })).toHaveAttribute('href', `/api/curation/media/${P(9)}/${REV}/p_${'c'.repeat(16)}/w1920.webp`);
         expect(screen.getByRole('heading', { level: 2, name: 'harbor-1.jpg' })).toBeInTheDocument();
         expect(screen.getByText('In trips, captured 1 June 2024')).toBeInTheDocument();
         // A new photograph's form comes straight after its name: nothing the curator has to read past.

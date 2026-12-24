@@ -759,6 +759,9 @@ export function formSeries(detail: Parameters<typeof formStart>[0], seriesIds: r
     return formStart(detail, seriesIds).series;
 }
 
+/** The same photograph in the widest size every set has, for a close look. Never the original. */
+export const largerUrl = (previewUrl: string): string => previewUrl.replace(/w800\.webp$/, 'w1920.webp');
+
 /** The description the form starts on: the saved edit, then what the photo record holds. */
 export function defaultDescription(detail: Pick<InboxDetail, 'edits' | 'placed'>): { kind: 'described'; text: string } | { kind: 'decorative' } | null {
     if (detail.edits?.description !== undefined) return detail.edits.description;

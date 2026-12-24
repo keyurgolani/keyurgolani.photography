@@ -309,7 +309,8 @@
 }
 
 /* The list column ends at the row's edges, so the focus token sits inside the row instead of outside it. */
-.items .item:focus-visible {
+.items .item:focus-visible,
+.larger:focus-visible {
   outline-offset: calc(-1 * var(--focus-ring-width));
   box-shadow: inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark) !important;
 }
@@ -416,6 +417,7 @@
 
 .photo {
   min-height: 22rem;
+  container-type: inline-size;
   background: var(--gah-ground);
 }
 
@@ -447,6 +449,30 @@
   top: 1rem;
   /* One left edge with the photograph, at both widths. */
   left: 1.125rem;
+}
+
+/* The link to a larger copy covers the photograph, with its words level with the badge. */
+.larger {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  padding: 1.25rem 1.125rem;
+  color: var(--gah-ink-soft);
+  font-size: var(--gah-type-label);
+  line-height: 1;
+  text-decoration: none;
+  cursor: zoom-in;
+}
+
+/* Too narrow for the badge and the words side by side, as with large text: its icon alone, which still says them. */
+@container (max-width: 17.5rem) {
+  .larger > span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
 }
 
 .backToList {
@@ -1439,6 +1465,10 @@ main.state {
 
   .photoFrame > .badge {
     top: 3.5rem;
+  }
+
+  .larger {
+    padding-top: 3.75rem;
   }
 
   .photoFrame img {

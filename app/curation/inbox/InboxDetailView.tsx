@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Maximize2 } from 'lucide-react';
 import styles from '../curator.module.css';
 import ArrivalStrip from './ArrivalStrip';
 import { WatcherPointer } from './WatcherNotice';
@@ -13,6 +13,7 @@ import {
     fileParts,
     identityLine,
     itemName,
+    largerUrl,
     placedText,
     referencedByText,
     seriesMembershipText,
@@ -248,7 +249,14 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                         <EventBadge type={detail.type} settled={detail.group === 'settled'} />
                         {detail.previewUrl ? (
                             // A private, uncached preview of one derivative, so next/image's optimizer and its cache stay out of it.
-                            <img src={detail.previewUrl} alt={`Candidate photograph ${file.name}`} width={800} decoding="async" />
+                            <>
+                                <img src={detail.previewUrl} alt={`Candidate photograph ${file.name}`} width={800} decoding="async" />
+                                {/* Over the whole photograph. The browser's own view of it zooms, and Back returns to the form, whose words are kept. */}
+                                <a className={styles.larger} href={largerUrl(detail.previewUrl)}>
+                                    <span>Open larger</span>
+                                    <Maximize2 size={14} aria-hidden="true" />
+                                </a>
+                            </>
                         ) : (
                             <p className={styles.noPreview}>{detail.match ? 'No preview: the watcher makes one once it knows whose file this is.' : detail.photoId === null ? 'No photograph: nothing was made from this file.' : 'No preview yet: its web copies aren\'t ready.'}</p>
                         )}
