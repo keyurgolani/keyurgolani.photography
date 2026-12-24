@@ -29,6 +29,7 @@ import {
     moveText,
     LIBRARY_PATH_HINT,
     nextItemId,
+    nowInText,
     parsePlacementValue,
     placementLabel,
     placementValue,
@@ -381,7 +382,7 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
  * and archives it, which the next publish makes public. That is a takedown, so it needs a reason and a second,
  * explicit step that names the file, and only that step's button sends the form.
  */
-function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, submit }: ResolveProps) {
+function ArchiveForm({ detail, activeRevisionId, series, state, pending, ready, slot, submit }: ResolveProps & Pick<ItemActionsProps, 'series'>) {
     const more = useRef<HTMLDetailsElement>(null);
     const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'archive'), () => {
         if (more.current) more.current.open = true;
@@ -423,6 +424,7 @@ function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, su
         setConfirming(false);
         archiveRef.current?.focus();
     };
+    const now = nowInText(detail.references, series);
     const question = archiveQuestion(fileParts(detail.sourcePath).name);
     return (
         <details className={styles.more} ref={more}>
@@ -432,6 +434,7 @@ function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, su
                 <p className={styles.hint} id="archive-takedown">
                     {ARCHIVE_TAKEDOWN}
                 </p>
+                {now ? <p className={styles.hint}>{now}</p> : null}
                 <label className={styles.label}>
                     Reason for archiving
                     <input
@@ -1080,7 +1083,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
 
             {/* Keyed by the version the page showed, as the suggestion is, so a form left open across a refresh never reads as another state's. */}
             {can.bind ? <BindForm key={`bind-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
-            {can.archive ? <ArchiveForm key={`archive-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
+            {can.archive ? <ArchiveForm key={`archive-${detail.version}`} detail={detail} series={series} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
 
             {can.dismiss ? <DismissForm detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
         </>

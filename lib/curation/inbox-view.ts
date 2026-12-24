@@ -1017,6 +1017,15 @@ export function referencedByText(references: readonly HolderRef[] | null, series
     return live ? `${live}; series ${joined(names)}` : `Series ${joined(names)}, not published`;
 }
 
+/** Where the photograph is now, for Archive, which takes it out of all of it. Null when it can't be told, so nothing is claimed. */
+export function nowInText(references: readonly HolderRef[] | null, series: readonly SeriesOption[]): string | null {
+    if (references === null) return null;
+    const live = references.some((ref) => ref.kind === 'revision');
+    const names = references.filter((ref) => ref.kind === 'series').map((ref) => `${seriesName(series, ref.id)}${visibilityNote(series.find((option) => option.id === ref.id))}`);
+    if (names.length > 0) return `Now in ${joined(names)}, ${live ? 'and live on the site' : 'not live yet'}.`;
+    return live ? 'Now in no series in the draft, but still live on the site.' : 'Now in no series, and not live.';
+}
+
 /** A replacement's series, by title and position, as the mockup words it ("At the Waterline, position 05"). */
 export function seriesMembershipText(photoId: string | null, references: readonly HolderRef[] | null, series: readonly SeriesOption[]): string {
     if (references === null) return "Can't tell: a revision or working-layer file can't be read.";

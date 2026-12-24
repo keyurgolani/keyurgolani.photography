@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InboxDetail } from '@/lib/curation/inbox-view';
 import { CAN, freshPage, itemOf, press } from './itemHarness';
@@ -38,5 +38,27 @@ describe('the keyboard after a press that takes its own button away', () => {
         await press('Save edits');
         rerender(item({ version: 4 }));
         expect(save).toHaveFocus();
+    });
+});
+
+describe('Archive says where the photograph is now', () => {
+    const missing = (references: InboxDetail['references']) => item({ type: 'missing', can: { ...CAN, approve: false, edit: false, archive: true }, references });
+    const LIVE = { kind: 'revision', id: 'rev_live' } as const;
+    const inSeries = (id: string) => ({ kind: 'series', id }) as const;
+
+    it.each([
+        [[LIVE, inSeries('ser_kutch')], 'Now in Kutch, and live on the site.'],
+        [[LIVE, inSeries('ser_kutch'), inSeries('ser_monsoon')], 'Now in Kutch and Monsoon (draft), and live on the site.'],
+        [[inSeries('ser_monsoon')], 'Now in Monsoon (draft), not live yet.'],
+        [[LIVE], 'Now in no series in the draft, but still live on the site.'],
+        [[], 'Now in no series, and not live.'],
+    ])('%#: %s', (references, said) => {
+        render(missing(references));
+        expect(within(screen.getByRole('form', { name: 'Archive' })).getByText(said)).toBeInTheDocument();
+    });
+
+    it("claims nothing when what holds it can't be read", () => {
+        render(missing(null));
+        expect(screen.queryByText(/^Now in/)).toBeNull();
     });
 });

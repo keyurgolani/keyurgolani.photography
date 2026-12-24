@@ -26,7 +26,7 @@ export const detail = (overrides: Partial<InboxDetail> = {}) =>
     ({
         id: EVT, version: 3, type: 'new', status: 'open', group: 'judgment', title: 'Uncurated photograph', photoId: P(9), shortId: 'ph_9', sourcePath: 'trips/harbor-1.jpg',
         suggestions: { series: null, placement: null }, edits: null, placed: null, lastApprovedSeries: null, decisions: [], linkedFiles: [], suggestedFiles: [], restores: null, release: false,
-        replacement: null, primaryUnavailable: null, confirmUnavailable: null, can: CAN,
+        references: [], replacement: null, primaryUnavailable: null, confirmUnavailable: null, can: CAN,
         ...overrides,
     }) as unknown as InboxDetail;
 
