@@ -50,7 +50,9 @@
   margin-top: 1.5rem;
 }
 
+/* It's in Work order's order, so a move there moves its rows too, and the browser mustn't scroll after one. */
 .rows {
+  overflow-anchor: none;
   margin: 0;
   padding: 0;
   border-top: 1px solid var(--curator-rule);

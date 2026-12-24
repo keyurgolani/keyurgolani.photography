@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowDownUp, ArrowUp, LayoutGrid, Plus, Undo2, X } from 'lucide-react';
 import styles from '../curator.module.css';
 import PressButton from '../PressButton';
@@ -15,6 +15,7 @@ import { movedTo, useMoves } from './useMoves';
 import { usePhotoWords } from './usePhotoWords';
 import { useLatest } from './useTurn';
 import { basisOf, holdsWords } from './wordsDraft';
+import { useStep } from './useStep';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
 import { IDLE_ORDER, IDLE_WORDS, NOTHING_PUBLIC, placeLabel, rowId, type SeriesOrderView } from '@/lib/curation/series-view';
@@ -99,14 +100,19 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
         return { fields, undo: { kind: 'move', op: 'move', id: photoId, text: `${now[index].name} was at position ${index + 1} before.`, index, chapter, left: orderOf(movedTo(now, index, to)), fields: back } };
     };
     const { shown, moving, settle, move } = useMoves('move', { rows: photos, pending, send, sendMore, press: (photoId, _from, to) => moveTo(photoId, to) });
-    /** Focus on the control pressed last, on the photograph's row as it is now. */
-    const focusPressed = () => {
+    const { rowOf, follow } = useStep();
+    /** The control pressed last, on the photograph's row as it is now. */
+    const pressedNow = () => {
         const last = pressed.current;
-        const button = last && listRef.current?.querySelector<HTMLButtonElement>(`[data-photo="${CSS.escape(last.photoId)}"] [data-control="${last.control}"]`);
+        return last && (listRef.current?.querySelector<HTMLButtonElement>(`[data-photo="${CSS.escape(last.photoId)}"] [data-control="${last.control}"]`) ?? null);
+    };
+    const focusPressed = () => {
+        const button = pressedNow();
         button?.focus();
         return !!button;
     };
-    const step = (photoId: string, control: 'up' | 'down') => {
+    const step = (on: string, control: 'up' | 'down') => (event: MouseEvent<HTMLElement>) => {
+        const photoId = rowOf(on, control, event);
         // A press that doesn't count mustn't take over where the answer puts focus either.
         if (move(photoId, control)) pressed.current = { photoId, control };
     };
@@ -213,6 +219,8 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const movingTo = moving === null ? -1 : shown.findIndex((row) => row.id === moving);
     useEffect(() => {
         if (movingTo === -1 || pressed.current?.photoId !== moving) return;
+        // Under the pointer still, so there's nothing to bring into view. Safari gives a button no focus when it's clicked.
+        if (follow(moving!, pressedNow())) return pressedNow()?.focus({ preventScroll: true });
         if (document.activeElement === document.body) focusPressed();
         // Sent far, it's shown among its new neighbours.
         if (listRef.current?.contains(document.activeElement)) document.activeElement?.scrollIntoView?.({ block: pressed.current.control === 'place' ? 'center' : 'nearest', behavior: 'instant' });
@@ -283,11 +291,11 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                     Each name starts with the button's words, then the photograph's place and name, so no two rows share one even when titles repeat (contract rule 2). */}
                 {together ? null : (
                     <div className={series.memberActions}>
-                        <button type="button" className={styles.button} data-control="up" aria-label={`Move up: ${place}`} onClick={() => step(photo.id, 'up')} {...offWhile((pending && moving !== photo.id) || index === 0)}>
+                        <button type="button" className={styles.button} data-control="up" aria-label={`Move up: ${place}`} onClick={step(photo.id, 'up')} {...offWhile((pending && moving !== photo.id) || index === 0)}>
                             <ArrowUp size={16} aria-hidden="true" />
                             <span className={series.actionWord}>Move up</span>
                         </button>
-                        <button type="button" className={styles.button} data-control="down" aria-label={`Move down: ${place}`} onClick={() => step(photo.id, 'down')} {...offWhile((pending && moving !== photo.id) || index === count - 1)}>
+                        <button type="button" className={styles.button} data-control="down" aria-label={`Move down: ${place}`} onClick={step(photo.id, 'down')} {...offWhile((pending && moving !== photo.id) || index === count - 1)}>
                             <ArrowDown size={16} aria-hidden="true" />
                             <span className={series.actionWord}>Move down</span>
                         </button>

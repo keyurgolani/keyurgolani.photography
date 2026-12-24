@@ -132,6 +132,8 @@ describe('the public routes', () => {
             'app/curation/series/useMoves.ts',
             'app/curation/series/useOrder.ts',
             'app/curation/series/usePhotoWords.ts',
+            // Keeps a step button where it was pressed.
+            'app/curation/series/useStep.ts',
             'app/curation/series/useTurn.ts',
             'app/curation/series/wordsDraft.ts',
             // Round four: a required field left empty, said in the curator's own words.

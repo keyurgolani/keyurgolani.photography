@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type MouseEvent } from 'react';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import styles from '../curator.module.css';
 import PressButton from '../PressButton';
@@ -8,6 +8,7 @@ import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderWork } from './actions';
 import { offWhile, useOrder, type Press } from './useOrder';
 import { movedTo, useMoves } from './useMoves';
+import { useStep } from './useStep';
 import { useLatest } from './useTurn';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
@@ -59,7 +60,9 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
         return { fields, undo: { kind: 'off', op: 'work-order', id: seriesId, text: `${now[from].title} is off Work.`, fields: () => ({ seriesId, move: 'on', position: String(from + 1) }) } };
     };
     const offers = [...offer('off', ({ id }) => work.offWork.some((entry) => entry.id === id), true), ...offer('move', ({ id, index }) => work.order.some((entry, at) => entry.id === id && at !== index))];
-    const step = (seriesId: string, control: 'up' | 'down') => {
+    const { rowOf, follow } = useStep();
+    const step = (on: string, control: 'up' | 'down') => (event: MouseEvent<HTMLElement>) => {
+        const seriesId = rowOf(on, control, event);
         // A press that doesn't count mustn't take over where the answer puts focus either.
         if (move(seriesId, control)) pressed.current = { seriesId, control };
     };
@@ -69,10 +72,13 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
         settle();
         pressed.current = null;
     };
-    /** Focus on the control pressed last, on the series' row as it is now. */
-    const focusPressed = () => {
+    /** The control pressed last, on the series' row as it is now. */
+    const pressedNow = () => {
         const last = pressed.current;
-        const button = last && listRef.current?.querySelector<HTMLButtonElement>(`[data-series="${CSS.escape(last.seriesId)}"] [data-control="${last.control}"]`);
+        return last && (listRef.current?.querySelector<HTMLButtonElement>(`[data-series="${CSS.escape(last.seriesId)}"] [data-control="${last.control}"]`) ?? null);
+    };
+    const focusPressed = () => {
+        const button = pressedNow();
         button?.focus();
         return !!button;
     };
@@ -80,6 +86,8 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
     const movingTo = moving === null ? -1 : shown.findIndex((row) => row.id === moving);
     useEffect(() => {
         if (movingTo === -1 || pressed.current?.seriesId !== moving) return;
+        // As in a series' sequence (SequenceEditor.tsx).
+        if (follow(moving!, pressedNow())) return pressedNow()?.focus({ preventScroll: true });
         if (document.activeElement === document.body) focusPressed();
         else if (listRef.current?.contains(document.activeElement)) document.activeElement?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
         // Once for each place it's shown at.
@@ -118,11 +126,11 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
                                 </span>
                                 {/* As a photograph's in its series: where the row is narrow, icons alone, each still named (series.module.css). */}
                                 <span className={series.memberActions}>
-                                    <button type="button" className={styles.button} data-control="up" aria-label={`Move up: ${place}`} onClick={() => step(entry.id, 'up')} {...offWhile((pending && moving !== entry.id) || index === 0)}>
+                                    <button type="button" className={styles.button} data-control="up" aria-label={`Move up: ${place}`} onClick={step(entry.id, 'up')} {...offWhile((pending && moving !== entry.id) || index === 0)}>
                                         <ArrowUp size={16} aria-hidden="true" />
                                         <span className={series.actionWord}>Move up</span>
                                     </button>
-                                    <button type="button" className={styles.button} data-control="down" aria-label={`Move down: ${place}`} onClick={() => step(entry.id, 'down')} {...offWhile((pending && moving !== entry.id) || index === count - 1)}>
+                                    <button type="button" className={styles.button} data-control="down" aria-label={`Move down: ${place}`} onClick={step(entry.id, 'down')} {...offWhile((pending && moving !== entry.id) || index === count - 1)}>
                                         <ArrowDown size={16} aria-hidden="true" />
                                         <span className={series.actionWord}>Move down</span>
                                     </button>

@@ -395,6 +395,31 @@ test('says what a move did at the screen edge, sends a press in another section 
     expect((await record(HARBOR.id)).photoIds).toEqual(start.photoIds);
 });
 
+for (const [where, height] of [['the page scrolls', 560], ['there is nothing to scroll', 4000]] as const) {
+    test(`moves one photograph on with presses in one spot, where ${where}`, async ({ page }) => {
+        const start = await record(HARBOR.id);
+        const last = start.photoIds.at(-1)!;
+        // On a phone a row with notes is taller, so where the page can't scroll the next press may land beside a button and do nothing.
+        await page.setViewportSize({ width: height === 560 ? page.viewportSize()!.width : 1280, height });
+        await open(page, `/curation/series/${HARBOR.id}`);
+        const up = page.getByRole('list', { name: 'Photographs in order' }).locator(`[data-photo="${last}"] [data-control="up"]`);
+        await up.evaluate((button) => button.scrollIntoView({ block: 'center' }));
+        const box = (await up.boundingBox())!;
+        // A hand that stays where it is, each press as soon as the last one shows.
+        for (let place = start.photoIds.length - 1; place > 0; place -= 1) {
+            await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+            await expect(up).toHaveAccessibleName(new RegExp(`^Move up: ${place}\\. `));
+            if (height === 560) expect(Math.abs((await up.boundingBox())!.y - box.y)).toBeLessThanOrEqual(1);
+        }
+        const said = answerIn(page, 'Sequence', 'done');
+        await expect(said).toHaveText(/ to position 1 of 4\./);
+        await expect.poll(async () => (await record(HARBOR.id)).photoIds[0]).toBe(last);
+        await said.getByRole('button', { name: /^Put it back: / }).click();
+        await expect(said).toHaveText(/ back at position 4 of 4\./);
+        expect((await record(HARBOR.id)).photoIds).toEqual(start.photoIds);
+    });
+}
+
 test('sends a photograph to a position from its number by keyboard, and puts it back', async ({ page }) => {
     const start = await record(HARBOR.id);
     await open(page, `/curation/series/${HARBOR.id}`);
