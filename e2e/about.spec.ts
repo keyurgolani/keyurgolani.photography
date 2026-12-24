@@ -417,6 +417,8 @@ test.describe('the statement and portrait at set sizes', () => {
             await expectClearOfPinned(page);
             await expectFrameRatio(page, 'stacked');
             expect((await boxOf(heading(page))).top, "the heading's top is inside the first viewport").toBeLessThan(height);
+            const [figure, last] = [await boxOf(portrait(page)), await boxOf(links(page).last())];
+            expect(Math.abs(last.right - figure.right), 'the links end where the portrait does').toBeLessThanOrEqual(12);
         });
     }
 

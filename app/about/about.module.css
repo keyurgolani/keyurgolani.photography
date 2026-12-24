@@ -283,3 +283,10 @@
     --links-inset: calc(0.75rem + 1px);
   }
 }
+
+/* Under a portrait that spans the page, the links span it too. */
+@media (max-width: 63.99rem) {
+  .links ul {
+    max-width: none;
+  }
+}
