@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDocumentVisible } from '../motion/useDocumentVisible';
 import { usePrefersReducedMotion } from '../motion/usePrefersReducedMotion';
 import { HOME_CHROME_FADE_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from './homeChromeConfig';
-import { HOVER, initialChrome, KEYBOARD_FOCUS, PRESS, reduceChrome, type ChromeEvent, type ChromeState, type IntroPhase } from './homeChrome';
+import { HOVER, initialChrome, KEYBOARD_FOCUS, MENU, PRESS, reduceChrome, type ChromeEvent, type ChromeState, type IntroPhase } from './homeChrome';
 import { ChromeContext, useChromeContext, type ChromeContextValue, type HomeChromeApi, type HomeState } from './useHomeChrome';
 import styles from './HomeChrome.module.css';
 
@@ -43,11 +43,11 @@ type HomeChromeControllerProps = {
 } & { [attribute: `data-${string}`]: string | undefined };
 
 /**
- * The one owner of Home chrome visibility. Home starts immersive, with the
+ * The one owner of Home chrome visibility. A first visit starts immersive, with the
  * chrome invisible and untargetable but still in the document, and any intent
  * shows it: a mouse or pen that moves once the intro has settled, focus, a
  * key, a wheel or scroll, or a first tap, which only reveals. The end of the opening shows it once too, so a
- * first-time visitor sees whose site it is and that there are controls. It recedes `idleMs` after the last activity
+ * first-time visitor sees whose site it is and that there are controls, and coming back starts with it up. It recedes `idleMs` after the last activity
  * unless a hold stands. It renders Home's `<main>` with the state as data
  * attributes, and one setTimeout arms the idle, so mouse movement doesn't
  * re-render Home.
@@ -112,10 +112,10 @@ export default function HomeChromeController({
     send({ type: 'activity' });
   }, [send]);
 
-  // Once per opening, as it ends: a visitor who does nothing sees the name, the title and the controls for one idle, then
-  // the photograph alone. A return visit has no opening, and a hidden tab waits until it's looked at.
+  // Once per visit to Home, as its opening ends, or at once on coming back, which has none: a visitor who does nothing sees
+  // the name, the title and the controls for one idle, then the photograph alone. A hidden tab waits until it's looked at.
   const opening = state.loading || state.intro !== 'settled';
-  const introduced = useRef(!opening);
+  const introduced = useRef(false);
   useEffect(() => {
     if (introduced.current || opening || !documentVisible) return;
     introduced.current = true;
@@ -359,7 +359,7 @@ export default function HomeChromeController({
     };
   }, [activity, recheckKeyboardFocus, setHeld]);
 
-  // Focus, hover, and scroll inside the chrome.
+  // Focus, hover, scroll, and the open theme menu inside the chrome.
   useEffect(() => {
     const chrome = chromeElement;
     if (!chrome) return;
@@ -379,12 +379,15 @@ export default function HomeChromeController({
       if (holdsPointer(event) && !controlIn(chrome, event.relatedTarget)) setHeld(HOVER, false);
     };
     const onScroll = () => activity();
+    // A popover's toggle doesn't bubble, so it's caught on the way down.
+    const onToggle = (event: Event) => setHeld(MENU, (event as ToggleEvent).newState === 'open');
 
     chrome.addEventListener('focusin', onFocusIn);
     chrome.addEventListener('focusout', onFocusOut);
     chrome.addEventListener('pointerover', onPointerOver);
     chrome.addEventListener('pointerout', onPointerOut);
     chrome.addEventListener('scroll', onScroll, { passive: true });
+    chrome.addEventListener('toggle', onToggle, true);
     // Hydration fires no focusin, so focus a Tab put in the server HTML's chrome counts here, before any key.
     if (document.activeElement && chrome.contains(document.activeElement)) onFocusIn();
     return () => {
@@ -393,6 +396,7 @@ export default function HomeChromeController({
       chrome.removeEventListener('pointerover', onPointerOver);
       chrome.removeEventListener('pointerout', onPointerOut);
       chrome.removeEventListener('scroll', onScroll);
+      chrome.removeEventListener('toggle', onToggle, true);
     };
   }, [chromeElement, activity, recheckKeyboardFocus, setHeld]);
 

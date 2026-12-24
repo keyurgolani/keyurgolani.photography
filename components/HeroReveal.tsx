@@ -76,7 +76,9 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
   const settledRef = useRef(phase === 'settled');
   const [ripples, setRipples] = useState<number[]>([]);
   const [ripplesExiting, setRipplesExiting] = useState(false);
-  const [profileRadius, setProfileRadius] = useState(160);
+  // A phone's until the width is known: the server's HTML paints first, and a wider hole than the portrait over it showed
+  // the photograph as a ring around it. A wide screen's portrait covers this one too.
+  const [profileRadius, setProfileRadius] = useState(128);
   const [maxRadius, setMaxRadius] = useState(2000);
   const [portraitFailed, setPortraitFailed] = useState(false);
   // The badge is in place: it landed, or a return visit or reduced motion put it there.

@@ -14,12 +14,13 @@ import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import { stepForKey } from '@/components/viewer/viewerKeys';
 import type { HomeLoopSeries, HomeSeries, PublishedHome } from '@/lib/catalog/projections/home';
 import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
-import { hasCompletedHomeHeroIntro, markHomeHeroIntroCompleted } from '@/utils/homeHeroCache';
+import { hasCompletedHomeHeroIntro, lastHomePlace, markHomeHeroIntroCompleted, rememberHomePlace, type HomePlace } from '@/utils/homeHeroCache';
 import CatalogSequence from './CatalogSequence';
 import HomeChromeController, { HomeChrome, HomeVignette } from './HomeChromeController';
 import { homeLoopOf } from './homeLoop';
 import HomeSequenceControls from './HomeSequenceControls';
 import { HOME_LOADING_TIMEOUT_MS } from './homeChromeConfig';
+import { tinyCopyOf } from './tinyCopy';
 import { useHomeChrome } from './useHomeChrome';
 import { useHomePlayback, type HomePlayback } from './useHomePlayback';
 import { useHomeRecords } from './useHomeRecords';
@@ -40,6 +41,10 @@ import styles from './CatalogHome.module.css';
  */
 export default function CatalogHome({ home, portrait = null }: { home: PublishedHome; portrait?: AboutPortraitView | null }) {
   const series = home.featuredSeries;
+  const key = `${home.catalogRevision} ${series?.id}`;
+  // Coming back to Home in the same tab carries on from the photograph left on screen, whichever series this render
+  // picked. Read once, as Home mounts, so a new revision or pick under a Home already open still starts over.
+  const [arrival] = useState(() => ({ key, place: lastHomePlace() }));
   if (series === null) {
     return (
       <HomeChromeController initialLoading={false} initialIntro="settled" initialHomeState="empty" data-catalog-revision={home.catalogRevision}>
@@ -57,7 +62,7 @@ export default function CatalogHome({ home, portrait = null }: { home: Published
     >
       {/* A new revision, or a new pick on the same one, starts over on its own opening photograph, so no screen mixes
           two revisions and the preload, the timer and the records all start from the photograph the server picked. */}
-      <FeaturedHome key={`${home.catalogRevision} ${series.id}`} revisionId={home.catalogRevision} opening={series} following={home.followingSeries} portrait={portrait} />
+      <FeaturedHome key={key} revisionId={home.catalogRevision} opening={series} following={home.followingSeries} portrait={portrait} left={arrival.key === key ? arrival.place : null} />
     </HomeChromeController>
   );
 }
@@ -116,6 +121,8 @@ interface FeaturedHomeProps {
   /** The rest of the loop, in the order they play after it. */
   following?: readonly HomeLoopSeries[];
   portrait: AboutPortraitView | null;
+  /** Where the visitor left Home, when they're coming back to it. */
+  left?: HomePlace | null;
 }
 
 /**
@@ -134,7 +141,7 @@ interface FeaturedHomeProps {
  * or Skip leaves because its move landed, focus goes to the Previous or Next
  * that started the move (Next, for Skip), else to "Enter the series".
  */
-function FeaturedHome({ revisionId, opening, following = NONE, portrait }: FeaturedHomeProps) {
+function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = null }: FeaturedHomeProps) {
   const { reportPhoto, reportIntro, reportHomeState, loading } = useHomeChrome();
   const routes = useSiteRoutes();
   const reducedMotion = usePrefersReducedMotion();
@@ -155,16 +162,22 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait }: Featu
   const loop = useMemo(() => homeLoopOf([opening, ...following]), [opening, following]);
   const photoIds = loop.photoIds;
   const seriesIds = useMemo(() => new Map([...loop.seriesOf].map(([photoId, entry]) => [photoId, entry.id] as const)), [loop]);
-  const playback = useHomePlayback({ photoIds, ready: shown && isSettled, initialIndex: 0, settledPhotoId: settledId });
+  // Where Home starts: the photograph it was left on, while this revision still plays it, else the opening one. Its record
+  // comes along, so it's on screen at once. One from another revision is never used.
+  const [start] = useState(() => {
+    const at = left?.revisionId === revisionId ? photoIds.indexOf(left.photo.id) : -1;
+    return at > 0 && left ? { index: at, records: [...opening.records, left.photo] } : { index: 0, records: opening.records };
+  });
+  const playback = useHomePlayback({ photoIds, ready: shown && isSettled, initialIndex: start.index, settledPhotoId: settledId });
   const pointerHandlers = usePlaybackHolds(playback.setHold);
   // The opening walk asks for no window past the photograph it tries, so a dead media route costs one request (#6).
   const walking = !shown && playback.moves > 0;
   // The server sent three records; the rest arrive as Home moves, from the revision it rendered (#6).
-  const { records: photos, failed: recordFailed, retry: retryRecord } = useHomeRecords({ revisionId, photoIds, seriesOf: seriesIds, initial: opening.records, index: playback.index, ahead: !walking });
+  const { records: photos, failed: recordFailed, retry: retryRecord } = useHomeRecords({ revisionId, photoIds, seriesOf: seriesIds, initial: start.records, index: playback.index, ahead: !walking });
 
   const currentId = photoIds[playback.index];
   // The title, statement, link and position name the photograph on screen, which stays up until the next decodes.
-  const [shownId, setShownId] = useState<string | undefined>(opening.openingPhotoId);
+  const [shownId, setShownId] = useState<string | undefined>(photoIds[start.index]);
   const series = (shownId !== undefined && loop.seriesOf.get(shownId)) || opening;
   const placeOf = useCallback((photoId: string) => {
     const entry = loop.seriesOf.get(photoId) ?? opening;
@@ -306,6 +319,8 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait }: Featu
     retried.current = false;
     setNoticeId(null);
     setUnavailable(false);
+    const photo = photos.get(photoId);
+    if (photo) rememberHomePlace({ revisionId, photo });
     if (shown) return;
     // The first photograph on screen ends loading, marks the intro done for the tab, and releases any no-photo hold.
     setShown(true);
@@ -356,6 +371,19 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait }: Featu
   // A swipe across the photograph is Previous or Next, once the opening is over. The buttons stay, so nothing needs one.
   const insideRef = useRef<HTMLDivElement>(null);
   useHomeSwipe(insideRef, { enabled: isSettled, onStep: (step) => (step === 'previous' ? prev() : next()) });
+  // Leaving, Home keeps a tiny copy of the photograph on screen, since only the opening one's record comes with an LQIP:
+  // coming back draws it under the photograph while that decodes, so there's no blank frame. A layout effect's cleanup
+  // runs while the image is still in the document.
+  useLayoutEffect(() => {
+    const inside = insideRef.current;
+    return () => {
+      const last = lastHomePlace();
+      const image = last?.photo.image;
+      if (!last || !image || image.lqip) return;
+      const lqip = tinyCopyOf(inside?.querySelector<HTMLImageElement>(`[data-photo-id="${last.photo.id}"] img`));
+      if (lqip) rememberHomePlace({ ...last, photo: { ...last.photo, image: { ...image, lqip } } });
+    };
+  }, []);
   // Skip moves on as Next does, so focus comes back to Next once it lands, whichever control started the move before.
   const skip = useCallback(() => {
     origin.current = 'next';

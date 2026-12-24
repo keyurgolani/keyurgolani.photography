@@ -358,6 +358,8 @@ test.describe('at rest', () => {
         expect((await dispatched()).synthetic).toEqual([]);
 
         await roundTripToAbout(page, isMobile);
+        // Off the menu it pressed, which holds the controls up while the pointer rests there.
+        await parkPointer(page);
         await expectHomeImmersive(page);
         await expect.poll(() => photoCoversViewport(page)).toBe(true);
     });
@@ -389,6 +391,8 @@ test.describe('at rest', () => {
         await openHome(page);
         expect(await introSeen()).toEqual([]);
         await roundTripToAbout(page, isMobile);
+        // Off the menu it pressed, which holds the controls up while the pointer rests there.
+        await parkPointer(page);
         await expectHomeImmersive(page);
     });
 
