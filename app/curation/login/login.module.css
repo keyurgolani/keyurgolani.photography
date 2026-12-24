@@ -134,6 +134,35 @@
   font-size: 1rem;
 }
 
+/* Show stands in the field's own end, which the passphrase stops short of. */
+.field {
+  position: relative;
+  display: grid;
+}
+
+.field .input {
+  /* Its own width is more than a 320 px phone's, with that room in it. */
+  min-width: 0;
+  padding-right: 4rem;
+}
+
+.show {
+  position: absolute;
+  inset: 0 0 0 auto;
+  padding: 0 0.75rem;
+  border: 0;
+  background: none;
+  color: var(--gah-ink-soft);
+  font: inherit;
+  font-size: var(--gah-type-ui);
+  cursor: pointer;
+}
+
+/* Edge's own eye, which would be a second one. */
+.input::-ms-reveal {
+  display: none;
+}
+
 .input[aria-invalid='true'] {
   border-color: var(--login-alert-ink);
 }

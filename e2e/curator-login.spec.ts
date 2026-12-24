@@ -54,8 +54,11 @@ const server = () => {
 const portOf = () => new URL(server().origin).port;
 const passphrase = (page: Page) => page.getByLabel('Passphrase');
 
-/** The login's controls for checkSurface(): the wordmark, the field and the button. */
-const loginControls = (page: Page) => [page.getByRole('banner').getByRole('link'), passphrase(page), page.getByRole('main').getByRole('button')];
+/** The form's own button, whatever it says. */
+const submitButton = (page: Page) => page.getByRole('main').locator('button[type="submit"]');
+
+/** The login's controls for checkSurface(): the wordmark, the field, its Show and the button. */
+const loginControls = (page: Page) => [page.getByRole('banner').getByRole('link'), passphrase(page), page.getByRole('button', { name: 'Show', exact: true }), submitButton(page)];
 
 /**
  * Waits until the Sign in button is enabled and no transition is running on
@@ -63,7 +66,7 @@ const loginControls = (page: Page) => [page.getByRole('banner').getByRole('link'
  * hydrates, and it fades between its states.
  */
 async function buttonAtRest(page: Page): Promise<void> {
-    const button = page.getByRole('main').getByRole('button');
+    const button = submitButton(page);
     await expect(button).toBeEnabled();
     await button.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
 }
@@ -164,6 +167,21 @@ test('passes the automated and keyboard checks, at rest and with a refusal', asy
     await expect(page.getByRole('textbox')).toHaveCount(1);
     await expect(page.getByRole('textbox')).toHaveAccessibleName('Passphrase');
 
+    // The narrowest phone never scrolls sideways.
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 640 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    if (size) await page.setViewportSize(size);
+
+    // Show, a keyboard's too, shows the passphrase on this screen and Hide takes it back.
+    await passphrase(page).fill('typed on this screen');
+    await passphrase(page).press('Tab');
+    await page.keyboard.press('Space');
+    await expect(passphrase(page)).toHaveAttribute('type', 'text');
+    await expect(passphrase(page)).toHaveValue('typed on this screen');
+    await page.keyboard.press('Space');
+    await expect(passphrase(page)).toHaveAttribute('type', 'password');
+
     // Enter in the field submits, and so does Space on the button.
     await passphrase(page).fill('not the passphrase');
     await passphrase(page).press('Enter');
@@ -185,7 +203,7 @@ test('passes the automated and keyboard checks, at rest and with a refusal', asy
     const held = await holdNextPost(page, '/api/curation/login');
     await page.keyboard.press('Enter');
     await held.sent;
-    const button = page.getByRole('main').getByRole('button');
+    const button = submitButton(page);
     await expect(button).toHaveText('Signing in…');
     await expect(button).toHaveAttribute('aria-disabled', 'true');
     await expect(button).toBeFocused();

@@ -38,4 +38,30 @@ describe('the sign-in form', () => {
     fireEvent.input(field(), { target: { value: 'x' } });
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('shows what is typed only while asked to, keeps it, and hides it again before it is sent', async () => {
+    const { container } = render(<LoginForm failed={false} refusal={null} />);
+    await ready();
+    expect(field()).toHaveAttribute('type', 'password');
+    fireEvent.input(field(), { target: { value: 'typed here' } });
+    field().focus();
+    const show = screen.getByRole('button', { name: 'Show' });
+    expect(show).toHaveAccessibleDescription('Passphrase');
+    expect(show).toHaveAttribute('type', 'button');
+    // The press leaves the focus, and a phone's keyboard, with the field.
+    expect(fireEvent.mouseDown(show)).toBe(false);
+    fireEvent.click(show);
+    expect(field()).toHaveAttribute('type', 'text');
+    expect(field()).toHaveValue('typed here');
+    for (const [name, value] of [['spellcheck', 'false'], ['autocapitalize', 'none'], ['autocorrect', 'off'], ['autocomplete', 'current-password']]) expect(field()).toHaveAttribute(name, value);
+    // The page keeps no copy of it: not in its markup, and not in the tab's storage.
+    expect(container.innerHTML).not.toContain('typed here');
+    expect(sessionStorage).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    expect(field()).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    fireEvent.click(signIn());
+    expect(field()).toHaveAttribute('type', 'password');
+    expect(posted).toHaveBeenCalledTimes(1);
+  });
 });
