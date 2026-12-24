@@ -12,7 +12,7 @@ import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVA
 import { readDraftPlan } from './pins';
 import { readEvent } from './repository';
 import { archiveMissing, bindReplacement, confirmMissing, confirmReplacement, leaveInDraft, linkedNewItems } from './resolutions';
-import { MAX_DESCRIPTION_LENGTH, MAX_REASON_LENGTH, ownerText } from './text';
+import { MAX_DESCRIPTION_LENGTH, MAX_REASON_LENGTH, ownerText, plainer } from './text';
 
 /**
  * The inbox page's forms, read into 14-1's actions (lib/curation/actions.ts)
@@ -66,7 +66,7 @@ function field(form: FormData, name: string): string | null {
 
 function text(value: string, label: string, max: number, field: 'description' | 'reason'): string {
     const checked = ownerText(value, { field: label, max });
-    if (!checked.ok) invalid(checked.problem, field);
+    if (!checked.ok) invalid(plainer(checked.problem, value), field);
     return (checked as { text: string }).text;
 }
 

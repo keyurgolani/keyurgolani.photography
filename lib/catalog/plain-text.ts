@@ -83,6 +83,17 @@ export type PlainTextProblem =
 /** `value` as plainText() stores it when it passes, for a form to tell whether what's typed there would change anything. */
 export const asStored = (value: string): string => value.replace(/\r\n?/g, '\n').trim().normalize('NFC');
 
+/** What's typed or pasted, for a field of one paragraph: a run of line breaks or tabs, with the spaces around it, is one space. */
+export const oneLine = (value: string): string => value.replace(/\s*[\r\n\t\v\f]\s*/g, ' ');
+
+/** How close `value` is to a field's limit, once it's past nine tenths of it, or null. Counted as plainText() counts. */
+export function lengthNote(value: string, limit: number): string | null {
+    const length = [...asStored(value)].length;
+    if (length <= limit * 0.9) return null;
+    const said = (count: number) => count.toLocaleString('en-US');
+    return `${said(length)} of ${said(limit)} characters${length > limit ? `, ${said(length - limit)} too many` : ''}.`;
+}
+
 /**
  * `value` as it is stored: line breaks as LF, trimmed, checked by
  * refusedCharacter(), NFC, and at most `limit` characters (code points). A

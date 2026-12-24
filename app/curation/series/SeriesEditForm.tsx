@@ -12,7 +12,7 @@ import { saveSeries } from './actions';
 import SeriesAnswer from './SeriesAnswer';
 import { UNSENT, useLatest, useTurn } from './useTurn';
 import series from './series.module.css';
-import { asStored } from '@/lib/catalog/plain-text';
+import { asStored, oneLine } from '@/lib/catalog/plain-text';
 import { IDLE_SERIES, NOTHING_PUBLIC, VISIBILITIES, VISIBILITY_HINT, VISIBILITY_LABEL, type SeriesActionState, type SeriesDetail, type SeriesField, type SeriesVisibility } from '@/lib/curation/series-view';
 
 const save = keepPage(saveSeries);
@@ -219,7 +219,7 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
                 onKeyDown={(event) => {
                     if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
                 }}
-                onChange={(event) => setShortStatement(event.target.value.replace(/[^\S\r\n]*(?:\r\n|[\r\n])+\s*/g, ' '))}
+                onChange={(event) => setShortStatement(oneLine(event.target.value))}
                 aria-invalid={shortError ? true : undefined}
                 aria-describedby={shortError ? 'series-short-error series-short-hint' : 'series-short-hint'}
             />

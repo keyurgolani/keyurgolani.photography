@@ -46,6 +46,7 @@ import {
     type InboxDetail,
     type SeriesOption,
 } from '@/lib/curation/inbox-view';
+import { FIELD_LIMITS, lengthNote, oneLine } from '@/lib/catalog/plain-text';
 import { ITEM_CHANGED_EVENT } from '@/lib/curation/inbox-watch';
 
 const ACTIONS: Record<InboxActionKind, (previous: InboxActionState, form: FormData) => Promise<InboxActionState>> = {
@@ -758,7 +759,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             <label className={styles.label}>
                 Draft description
                 {/* Three lines at least, so it reads as a sentence to write, and it grows. A description can't hold a line
-                    break, as the server stores it, so Enter adds none and a pasted run of them, with the spaces around it, becomes one space. */}
+                    break or a tab, as the server stores it, so Enter adds none and a pasted run of them, with the spaces around it, becomes one space. */}
                 <textarea
                     ref={descriptionRef}
                     id="item-description"
@@ -773,7 +774,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                     }}
                     // What's changed while an answer is out would be in neither the draft nor the page that follows it.
                     readOnly={saving}
-                    onChange={(event) => setDescription(event.target.value.replace(/[^\S\r\n]*(?:\r\n|[\r\n])+\s*/g, ' '))}
+                    onChange={(event) => setDescription(oneLine(event.target.value))}
                     aria-invalid={descriptionError ? true : undefined}
                     aria-describedby={descriptionError ? 'description-error description-hint' : 'description-hint'}
                 />
@@ -786,7 +787,8 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                 </p>
             ) : null}
             <p className={styles.hint} id="description-hint">
-                {descriptionHint(detail)}
+                {/* First, so it's right under the field: how long it is, once it nears the most it can be. */}
+                {lengthNote(description, FIELD_LIMITS.alt)} {descriptionHint(detail)}
             </p>
             <label className={styles.check}>
                 <input type="checkbox" checked={decorative} onChange={(event) => saving || tickDecorative(event.target.checked)} onKeyDown={keepEnterOffChoices} />

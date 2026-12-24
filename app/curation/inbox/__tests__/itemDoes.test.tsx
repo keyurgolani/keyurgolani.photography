@@ -82,3 +82,24 @@ describe("Bind's library path", () => {
         expect(path()).toHaveAccessibleDescription(LIBRARY_PATH_HINT);
     });
 });
+
+describe('a description pasted from a document', () => {
+    const box = () => screen.getByLabelText('Draft description') as HTMLTextAreaElement;
+    const paste = (value: string) => fireEvent.change(box(), { target: { value } });
+
+    it('has each tab, as each line break, as one space', () => {
+        render(item());
+        paste('Boats\tdrawn up \r\n\t on the sand.');
+        expect(box()).toHaveValue('Boats drawn up on the sand.');
+    });
+
+    it('says how long it is once it nears the most it can be, and how much is too many', () => {
+        render(item());
+        paste('x'.repeat(900));
+        expect(screen.queryByText(/characters/)).toBeNull();
+        paste('x'.repeat(901));
+        expect(box()).toHaveAccessibleDescription(/^901 of 1,000 characters\. /);
+        paste('x'.repeat(1020));
+        expect(box()).toHaveAccessibleDescription(/^1,020 of 1,000 characters, 20 too many\. /);
+    });
+});

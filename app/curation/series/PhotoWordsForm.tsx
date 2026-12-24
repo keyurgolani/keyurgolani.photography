@@ -8,7 +8,7 @@ import { submitGate } from '../inbox/useHydrated';
 import series from './series.module.css';
 import { offWhile } from './useOrder';
 import { keepWords, keyOf, opening, sameWords, type Typed } from './wordsDraft';
-import { asStored } from '@/lib/catalog/plain-text';
+import { asStored, FIELD_LIMITS, lengthNote, oneLine } from '@/lib/catalog/plain-text';
 import type { PhotoWords, WordsActionState, WordsField } from '@/lib/curation/series-view';
 
 interface PhotoWordsFormProps {
@@ -109,7 +109,7 @@ export default function PhotoWordsForm({ photoId, name, words, state, saving, pe
             {offered('title')}
             <label className={styles.label}>
                 Title
-                <input ref={title} className={styles.control} aria-label={`Title: ${name}`} {...field('title')} onChange={(event) => change({ title: event.target.value })} />
+                <input ref={title} className={styles.control} aria-label={`Title: ${name}`} {...field('title')} onChange={(event) => change({ title: oneLine(event.target.value) })} />
             </label>
             {refusal('title')}
             {offered('description')}
@@ -126,12 +126,12 @@ export default function PhotoWordsForm({ photoId, name, words, state, saving, pe
                     onKeyDown={(event: KeyboardEvent) => {
                         if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
                     }}
-                    onChange={(event) => change({ description: event.target.value.replace(/[^\S\r\n]*(?:\r\n|[\r\n])+\s*/g, ' ') })}
+                    onChange={(event) => change({ description: oneLine(event.target.value) })}
                 />
             </label>
             {refusal('description')}
             <p className={styles.hint} id="words-description-hint">
-                {words.suggested ? 'Suggested, and not marked ready yet: Publish asks you to, unless you write another here.' : 'What the photograph shows, for someone who can’t see it.'}
+                {lengthNote(typed.description, FIELD_LIMITS.alt)} {words.suggested ? 'Suggested, and not marked ready yet: Publish asks you to, unless you write another here.' : 'What the photograph shows, for someone who can’t see it.'}
             </p>
             <label className={styles.check}>
                 <input type="checkbox" checked={typed.decorative} aria-label={`Decorative: it needs no description, ${name}`} onChange={(event) => change({ decorative: event.target.checked, ...(!event.target.checked && typed.description === '' ? { description: underDecorative(key) } : {}) })} />

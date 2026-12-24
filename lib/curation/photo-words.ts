@@ -13,6 +13,7 @@ import { LockLostError, LockTimeoutError, withLock } from '../storage/lock';
 import { scrub } from './commands';
 import { couldntFinish } from './failure';
 import { WEB_ACTOR } from './inbox-form';
+import { plainer } from './text';
 import { BUSY_ANSWER, NOTHING_PUBLIC, type PhotoWords, type WordsActionKind, type WordsActionState, type WordsField } from './series-view';
 
 /**
@@ -82,7 +83,7 @@ function cleaned(form: FormData): { title: string; alt: AuthoredPhoto['alt']; ca
     const words = { title: text(form, 'title'), alt: { kind: 'described' as const, text: decorative ? '' : text(form, 'description'), reviewed: true }, caption: text(form, 'caption') };
     const found = checkText(words, 'photo').map((problem) => {
         const name = problem.split(' ', 1)[0];
-        return { ...FIELDS[name], problem: problem.slice(name.length) };
+        return { ...FIELDS[name], problem: plainer(problem.slice(name.length), text(form, FIELDS[name].field)) };
     });
     if (found.length > 0) invalid(`${found.map(({ label, problem }) => `${label}${problem}`).join(' ')} ${NOTHING}`, found[0].field);
     return { ...words, alt: decorative ? { kind: 'decorative' } : words.alt.text === '' ? null : words.alt };
