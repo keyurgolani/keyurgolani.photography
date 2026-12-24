@@ -37,6 +37,7 @@ import {
     outdatedText,
     moveText,
     LIBRARY_PATH_HINT,
+    keepsPlace,
     nextItemId,
     nowInText,
     parsePlacementValue,
@@ -48,6 +49,7 @@ import {
     restoreHint,
     seriesCaption,
     seriesName,
+    STAY,
     suggestedFileLabel,
     suggestionEvidence,
     unseenByVisitors,
@@ -704,7 +706,10 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
     const seriesRef = useRef<HTMLSelectElement>(null);
     // A photograph a series already holds moves: approving it into another takes it out of the one it's in.
     const from = movesFrom(detail, start, chosen?.id ?? null);
-    const initialPlacement = chosen ? placementValue(defaultPlacement(detail, chosen.id)) : 'end';
+    // One the series holds already stays where it is unless a position is picked, so the list says so.
+    const place = chosen ? keepsPlace(detail, chosen) : null;
+    const stay = place === null ? null : `Stay at ${String(place).padStart(2, '0')}`;
+    const initialPlacement = stay !== null ? STAY : chosen ? placementValue(defaultPlacement(detail, chosen.id)) : 'end';
     const [placement, setPlacement] = useState<string | null>(null);
     const [editor, setEditor] = useState(false);
     const placementShown = placement ?? initialPlacement;
@@ -987,11 +992,12 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                             return;
                         }
                         setEditor(false);
-                        setPlacement(event.target.value);
+                        setPlacement(event.target.value === STAY ? null : event.target.value);
                     }}
                     onKeyDown={keepEnterOffChoices}
                 >
                     {!chosen ? <option value={placementShown}>{seriesValue === 'unassigned' ? 'No position: left unassigned' : 'Choose a series first'}</option> : null}
+                    {stay ? <option value={STAY}>{stay}</option> : null}
                     {chosen
                         ? options.map((value) => (
                               <option key={value} value={value}>
@@ -1010,6 +1016,12 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             {chosen && editor ? (
                 <fieldset className={styles.sequence}>
                     <legend>Place it in {chosen.label}</legend>
+                    {stay ? (
+                        <label className={styles.slot}>
+                            <input type="radio" name="sequenceSlot" value={STAY} checked={placementShown === STAY} onChange={() => saving || setPlacement(null)} onKeyDown={keepEnterOffChoices} />
+                            {stay}
+                        </label>
+                    ) : null}
                     <label className={styles.slot}>
                         <input type="radio" name="sequenceSlot" value="start" checked={placementShown === 'start'} onChange={() => saving || setPlacement('start')} onKeyDown={keepEnterOffChoices} />
                         At the start

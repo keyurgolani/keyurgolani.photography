@@ -798,6 +798,19 @@ export function defaultPlacement(detail: Pick<InboxDetail, 'edits' | 'suggestion
     return 'end';
 }
 
+/** The position list's value for leaving a photograph where it is. It sends no position, so an approval keeps its place. */
+export const STAY = 'stay';
+
+/**
+ * The place, from 1, a photograph the series already holds keeps when it's approved with no position picked, as
+ * approveEvent() leaves it, or null when it isn't in the series or a position saved for that series would move it.
+ */
+export function keepsPlace(detail: Pick<InboxDetail, 'edits' | 'suggestions' | 'photoId'>, option: Pick<SeriesOption, 'id' | 'members'>): number | null {
+    if (detail.edits?.placement !== undefined && (detail.edits.seriesId ?? detail.suggestions.series?.value) === option.id) return null;
+    const at = option.members.findIndex((member) => member.photoId === detail.photoId);
+    return at < 0 ? null : at + 1;
+}
+
 /** A position in words, for a select or a message. */
 export function placementLabel(placement: Placement, members: readonly Pick<SeriesMember, 'photoId' | 'shortId' | 'name'>[]): string {
     if (placement === 'start') return 'At the start';
