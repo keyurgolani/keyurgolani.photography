@@ -3,6 +3,7 @@
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { UNAVAILABLE_HEADING, viewerTitle } from '@/components/viewer/viewerLabels';
+import { seriesPageFrom } from '@/lib/catalog/projections/series';
 import { viewerPhotoFrom } from '@/lib/catalog/projections/viewer';
 import { getActiveCatalog, publicRoutes } from '@/lib/catalog/public-reader';
 import { getSiteOrigin } from '@/lib/site/config';
@@ -56,6 +57,25 @@ export const answerFor = (slug: string, photoId: string, intercepted: boolean) =
  */
 export async function generateMetadata(props: ViewerRouteProps): Promise<Metadata> {
     return metadataFor(props, false);
+}
+
+/** A published series, as a page that lost one of its photographs offers it. */
+export interface SeriesLeft {
+    href: string;
+    title: string;
+}
+
+/**
+ * The series a dead photograph link names, or null when there's no such link
+ * to offer: the photograph is there, or the series isn't published. A draft
+ * or hidden series answers as an unknown one does, so the link never says one
+ * exists. A former slug finds the series under its new one.
+ */
+export async function seriesLeftFor(slug: string, photoId: string): Promise<SeriesLeft | null> {
+    if ((await answerFor(slug, photoId, false)).kind !== 'not-found') return null;
+    const answer = await seriesPageFrom(getActiveCatalog, slug, publicRoutes);
+    const series = answer.kind === 'redirect' ? await seriesPageFrom(getActiveCatalog, answer.slug, publicRoutes) : answer;
+    return series.kind === 'ok' ? { href: series.page.metadata.canonicalPath, title: series.page.metadata.title } : null;
 }
 
 /** What a photograph gone mid-visit says, for the intercepted route and its not-found (ViewerUnavailable). */

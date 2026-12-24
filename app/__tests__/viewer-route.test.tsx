@@ -37,6 +37,7 @@ vi.mock('@/lib/catalog/public-reader', async (importOriginal) => {
 const route = await import('../work/[slug]/photo/[photoId]/page');
 const { default: ViewerRoute, generateMetadata } = route;
 const { default: InterceptedRoute, generateMetadata: generateInterceptedMetadata } = await import('../work/[slug]/@modal/(.)photo/[photoId]/page');
+const { seriesLeftFor } = await import('../work/[slug]/photo/[photoId]/viewerLookup');
 const { CatalogUnavailableError } = await import('@/lib/catalog/public-reader');
 
 const id = (n: number) => `ph_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -325,6 +326,19 @@ describe('the Viewer route', () => {
             ['Route--A', P[0]],
         ];
         for (const [slug, photoId] of cases) expect(await answer(slug, photoId), `${slug} ${photoId}`).toEqual({ notFound: true });
+    });
+
+    it('offers the series a dead link names only when it is published, so a draft or hidden one reads as an unknown one', async () => {
+        const routeA = { href: '/work/route-a', title: 'Route A' };
+        expect(await seriesLeftFor('route-a', id(99))).toEqual(routeA);
+        // A malformed photograph, another case, and a former slug find it too.
+        for (const [slug, photoId] of [['route-a', 'IMG_0001.jpg'], ['Route-A', id(99)], ['sentinel-old-slug', id(99)]]) expect(await seriesLeftFor(slug, photoId), slug).toEqual(routeA);
+        for (const slug of ['route-draft', 'route-hidden', 'no-such-series', '..']) expect(await seriesLeftFor(slug, id(99)), slug).toBeNull();
+        // Nothing is lost when the photograph is there, or answers from another series.
+        expect(await seriesLeftFor('route-a', P[0])).toBeNull();
+        expect(await seriesLeftFor('route-b', P[0])).toBeNull();
+        state.catalog = { state: 'unavailable', reason: 'not-published' } satisfies ActiveCatalog;
+        expect(await seriesLeftFor('route-a', id(99))).toBeNull();
     });
 
     it('throws CatalogUnavailableError while the catalog is unavailable, nothing published included, so the error page answers', async () => {
