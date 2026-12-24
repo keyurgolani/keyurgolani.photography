@@ -820,7 +820,7 @@ describe('CatalogHome', () => {
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
       expect(slideImage(3)).toBeInTheDocument();
       expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
-      expect(button('Retry')).toBeInTheDocument();
+      expect(button('Try again')).toBeInTheDocument();
       expect(button('Skip')).toBeInTheDocument();
       expect(loading()).toBe('false');
       expect(holds()).toBe('notice');
@@ -832,16 +832,16 @@ describe('CatalogHome', () => {
       click('Next photograph');
       fail(0);
       const failed = slideImage(0);
-      click('Retry');
+      click('Try again');
       // Retry stays, with its note, until its photograph lands.
-      expect(button('Retry')).toBeInTheDocument();
+      expect(button('Try again')).toBeInTheDocument();
       // A new element, since a failed image's decode() doesn't fetch again.
       expect(slideImage(0)).not.toBe(failed);
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
       load(0);
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(0));
       expect(failure()).toBe('');
-      expect(queryButton('Retry')).toBeNull();
+      expect(queryButton('Try again')).toBeNull();
     });
 
     it('Skip moves on in authored order, and coming back tries the photograph again, offering it once it fails again', async () => {
@@ -869,7 +869,7 @@ describe('CatalogHome', () => {
       expect(loading()).toBe('false');
       expect(holds()).toBe('no-photo');
       expect(main()).toHaveAttribute('data-interface-state', 'interactive');
-      click('Retry');
+      click('Try again');
       load(0);
       expect(holds()).toBe('');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(0));
@@ -917,7 +917,7 @@ describe('CatalogHome', () => {
       expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
       expect(button('Skip')).toBeInTheDocument();
       // Nothing to fetch again.
-      expect(queryButton('Retry')).toBeNull();
+      expect(queryButton('Try again')).toBeNull();
     });
 
     it('counts a photograph as failed only once its WebP retry fails too (#6)', async () => {
@@ -927,18 +927,18 @@ describe('CatalogHome', () => {
       const current = vi.spyOn(HTMLImageElement.prototype, 'currentSrc', 'get').mockReturnValue(`http://localhost${image(0).variants.w1200.avif.url}`);
       fail(0);
       expect(failure()).toBe('');
-      expect(queryButton('Retry')).toBeNull();
+      expect(queryButton('Try again')).toBeNull();
       expect(slideImage(0)?.parentElement?.querySelector('source[type="image/avif"]')).toBeNull();
       current.mockReturnValue(`http://localhost${image(0).variants.w1200.webp.url}`);
       fail(0);
       expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
-      expect(button('Retry')).toBeInTheDocument();
+      expect(button('Try again')).toBeInTheDocument();
     });
 
     it('a one-photograph series that fails offers Retry alone', async () => {
       await renderHome(published({ order: [3], opening: 3 }));
       fail(3);
-      expect(button('Retry')).toBeInTheDocument();
+      expect(button('Try again')).toBeInTheDocument();
       expect(queryButton('Skip')).toBeNull();
     });
   });
@@ -1359,7 +1359,7 @@ describe('CatalogHome', () => {
       expect(position()).toBe('04 / 06');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
       expect(failure()).toBe('');
-      expect(queryButton('Retry')).toBeNull();
+      expect(queryButton('Try again')).toBeNull();
     });
 
     it('shows a record that couldn\'t be fetched as failed, with Retry asking again', async () => {
@@ -1375,7 +1375,7 @@ describe('CatalogHome', () => {
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
       fetch.mockImplementation(async () => ok([3, 4, 5]));
       const before = live(fetch).length;
-      click('Retry');
+      click('Try again');
       await flush();
       expect(live(fetch).slice(before)).toEqual([href(4)]);
       expect(document.querySelector(`[data-photo-id="${id(4)}"] img`)).not.toBeNull();
@@ -1579,7 +1579,7 @@ describe('CatalogHome', () => {
         fail(4);
         // The note says it now, until Retry waits again.
         expect(busy()).toEqual([]);
-        click('Retry');
+        click('Try again');
         expect(busy()).toEqual(['Next photograph']);
         load(4);
         expect(busy()).toEqual([]);
@@ -1722,7 +1722,7 @@ describe('CatalogHome', () => {
         fail(0);
         expect(homeState()).toBe('image-unavailable');
         expect(failure()).toBe('These photographs didn’t load.');
-        expect(button('Retry')).toBeInTheDocument();
+        expect(button('Try again')).toBeInTheDocument();
         expect(queryButton('Skip')).toBeNull();
         // Next stays, the visitor's own way on.
         expect(button('Next photograph')).toBeInTheDocument();
@@ -1732,7 +1732,7 @@ describe('CatalogHome', () => {
         expect(holds()).toBe('no-photo');
         // At most two photographs asked for: the walk stops instead of asking for the whole loop.
         expect(mountedIds()).toEqual([id(0)]);
-        click('Retry');
+        click('Try again');
         load(0);
         expect(homeState()).toBe('ready');
         expect(holds()).toBe('');
@@ -1743,7 +1743,7 @@ describe('CatalogHome', () => {
         await renderHome(published({ order: [3], opening: 3 }));
         fail(3);
         expect(homeState()).toBe('image-unavailable');
-        expect(button('Retry')).toBeInTheDocument();
+        expect(button('Try again')).toBeInTheDocument();
         expect(queryButton('Skip')).toBeNull();
       });
 
@@ -1753,7 +1753,7 @@ describe('CatalogHome', () => {
         fail(3);
         expect(shownSlide()).toHaveAttribute('data-failed');
         expect(slideImage(3)).toHaveAccessibleName('Described photograph 3');
-        click('Retry');
+        click('Try again');
         expect(shownSlide()).not.toHaveAttribute('data-failed');
       });
 
@@ -1878,8 +1878,8 @@ describe('CatalogHome', () => {
         load(3);
         click('Previous photograph');
         fail(1);
-        focus('Retry');
-        click('Retry');
+        focus('Try again');
+        click('Try again');
         load(1);
         expect(document.activeElement).toBe(button('Previous photograph'));
       });
@@ -1888,8 +1888,8 @@ describe('CatalogHome', () => {
         await renderHome();
         fail(3);
         fail(0);
-        focus('Retry');
-        click('Retry');
+        focus('Try again');
+        click('Try again');
         load(0);
         expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Enter the series' }));
       });
@@ -2011,11 +2011,11 @@ describe('CatalogHome', () => {
         fail(0);
         fail(4);
         expect(failure()).toBe('Some photographs didn’t load.');
-        click('Retry');
+        click('Try again');
         load(4);
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(4));
         expect(failure()).toBe('');
-        expect(queryButton('Retry')).toBeNull();
+        expect(queryButton('Try again')).toBeNull();
         expect(playback()).toBe('advancing');
       });
 
@@ -2036,7 +2036,7 @@ describe('CatalogHome', () => {
           expect(playback()).toBe('held');
           online();
           expect(failure()).toBe('');
-          expect(queryButton('Retry')).toBeNull();
+          expect(queryButton('Try again')).toBeNull();
           expect(button('Pause slideshow')).toBeInTheDocument();
           load(4);
           expect(shownSlide()).toHaveAttribute('data-photo-id', id(4));
@@ -2103,7 +2103,7 @@ describe('CatalogHome', () => {
         fail(0);
         const count = () => within(screen.getByRole('group', { name: 'Slideshow' })).getByText(/^\d+ \/ \d+$/);
         expect(count()).not.toBeVisible();
-        click('Retry');
+        click('Try again');
         fail(0);
         expect(count()).not.toBeVisible();
         load(4);
@@ -2178,10 +2178,10 @@ describe('CatalogHome', () => {
         await flushAll();
         expect(failure()).toBe('Photograph 5 of 6 didn’t load.');
         fetch.mockImplementation(async () => ({ ok: true, status: 200, json: async () => ({ revisionId: REVISION, photos: [photo(3), photo(4, { image: null }), photo(5)] }) }) as unknown as Response);
-        focus('Retry');
-        click('Retry');
+        focus('Try again');
+        click('Try again');
         await flushAll();
-        expect(queryButton('Retry')).toBeNull();
+        expect(queryButton('Try again')).toBeNull();
         expect(document.activeElement).toBe(button('Skip'));
       });
 

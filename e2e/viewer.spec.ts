@@ -875,7 +875,7 @@ test('a failed photograph says so, keeps its alt, and Retry loads the same varia
     const rung = (path: string) => /\/(w\d+)\.(?:avif|webp)$/.exec(path)?.[1];
     const failedRung = rung(asked[asked.length - 1]);
     failing = false;
-    const retry = missing.getByRole('button', { name: 'Retry' });
+    const retry = missing.getByRole('button', { name: 'Try again' });
     await retry.focus();
     await retry.press('Enter');
     await expect.poll(() => photograph(page).evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
@@ -895,7 +895,7 @@ test('on a phone held sideways, a failed photograph says what happened, with Ret
         await expect(missing).toContainText('This photograph didn’t load.');
         // A long description, as a real one is.
         await missing.locator('p').nth(1).evaluate((alt) => (alt.textContent = 'An old brick clock tower rises above trees beside a calm channel of the river. '.repeat(4)));
-        const [box, said, retry] = await Promise.all([missing, missing.locator('p').first(), missing.getByRole('button', { name: 'Retry' })].map((part) => part.boundingBox()));
+        const [box, said, retry] = await Promise.all([missing, missing.locator('p').first(), missing.getByRole('button', { name: 'Try again' })].map((part) => part.boundingBox()));
         expect(said!.y, `${size.width} by ${size.height}: the first line`).toBeGreaterThanOrEqual(box!.y);
         expect(retry!.y + retry!.height, `${size.width} by ${size.height}: Retry`).toBeLessThanOrEqual(box!.y + box!.height);
     }

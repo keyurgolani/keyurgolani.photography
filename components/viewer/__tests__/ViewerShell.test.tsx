@@ -278,7 +278,7 @@ describe('ViewerShell, on a page', () => {
         // The arrows still move.
         fireEvent.keyDown(document, { key: 'ArrowRight' });
         expect(router.replace).toHaveBeenCalledWith(photoHref(3), { scroll: false });
-        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(zoom).not.toHaveAttribute('aria-disabled');
         expect(stage()).not.toHaveAttribute('data-zoomed');
     });

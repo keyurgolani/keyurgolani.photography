@@ -619,7 +619,7 @@ function RetryButton({ onClick, onLeftWithFocus }: { onClick: () => void; onLeft
   }, [onLeftWithFocus]);
   return (
     <button ref={ref} type="button" className={styles.action} data-glass="control" onClick={onClick}>
-      Retry
+      Try again
     </button>
   );
 }

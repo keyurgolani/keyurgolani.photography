@@ -543,7 +543,8 @@ const keyboardFocus = async (page: Page, target: Locator) => {
 };
 const homeNext = (page: Page) => page.getByRole('button', { name: 'Next photograph' });
 const homeEnter = (page: Page) => page.getByRole('link', { name: /^Enter the series/ });
-const homeRetry = (page: Page) => page.getByRole('button', { name: 'Retry', exact: true });
+/** The base may still call it Retry. */
+const homeRetry = (page: Page) => page.getByRole('button', { name: /^(Retry|Try again)$/ });
 /** Next from the keyboard onto the photograph failNext fails, which both builds answer with the notice, Retry and Skip. */
 const failNextFromKeyboard = async (page: Page) => {
     await revealChrome(page);

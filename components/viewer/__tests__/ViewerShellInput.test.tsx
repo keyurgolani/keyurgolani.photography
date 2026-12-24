@@ -281,7 +281,7 @@ describe('announcements settle (#178)', () => {
         expect(announcer().textContent).toBe(`${words} This photograph didn’t load.`);
         // A Retry that fails too is said again, alone.
         advance(LIVE_HOLD_MS);
-        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         fail();
         expect(announcer().textContent).toBe('This photograph didn’t load.');
     });

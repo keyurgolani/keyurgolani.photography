@@ -11,7 +11,7 @@ export const UNAVAILABLE_LABEL = 'Photograph unavailable';
 export const FAILED_LABEL = 'This photograph didn’t load.';
 
 /** The button under it. */
-export const RETRY_LABEL = 'Retry';
+export const RETRY_LABEL = 'Try again';
 export const PREVIOUS_LABEL = 'Previous photograph';
 export const NEXT_LABEL = 'Next photograph';
 export const DESCRIPTION_LABEL = 'Description';

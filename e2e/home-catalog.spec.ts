@@ -157,7 +157,7 @@ const after = (steps: number) => HOME_ORDER[(HOME_ORDER.indexOf(HOME_OPENING) + 
 const status = (page: Page) => page.locator('[data-chrome-region="sequence"] [role="status"]');
 const homeState = (page: Page) => page.locator('[data-home-state]');
 const skip = (page: Page) => page.getByRole('button', { name: 'Skip', exact: true });
-const retry = (page: Page) => page.getByRole('button', { name: 'Retry', exact: true });
+const retry = (page: Page) => page.getByRole('button', { name: 'Try again', exact: true });
 
 /** Shift+Tab from where focus is until `target` has it, so it's keyboard focus. */
 async function shiftTabTo(page: Page, target: Locator, limit = 4) {
