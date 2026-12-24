@@ -122,7 +122,7 @@ describe('an item left before Save edits', () => {
         const { unmount } = render(item());
         type('Old words');
         unmount();
-        render(item({ placed: { alt: { kind: 'described', text: 'Newer words' } } as unknown as InboxDetail['placed'] }));
+        render(item({ placed: { alt: { kind: 'described', text: 'Newer words' }, seriesIds: [] } as unknown as InboxDetail['placed'] }));
         expect(description()).toHaveValue('Newer words');
     });
 

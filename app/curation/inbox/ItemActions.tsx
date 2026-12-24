@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { startTransition, useActionState, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { ArchiveRestore, Check, Plus, Save } from 'lucide-react';
 import styles from '../curator.module.css';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
@@ -8,7 +8,9 @@ import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem
 import { keepPage } from '../keepPage';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import DraftNote from './DraftNote';
-import { carryDraft, forgetDraft, itemBasis, itemUrl, lastSeries, moveOn, rememberDraft, rememberedDraft, rememberSeries } from './journey';
+import OlderWords from './OlderWords';
+import { carryDraft, dropOlderWords, forgetDraft, itemBasis, itemUrl, keepOlderWords, keepUnderDecorative, lastSeries, moveOn, olderWords, rememberDraft, rememberedDraft, rememberSeries, setAside, underDecorative } from './journey';
+import { KEPT_FIELD, keptFieldKey, useKeptText } from './useKeptText';
 import Thumbnail from '../series/Thumbnail';
 import {
     ARCHIVE_TAKEDOWN,
@@ -23,6 +25,8 @@ import {
     formStart,
     IDLE,
     itemName,
+    movesFrom,
+    moveText,
     LIBRARY_PATH_HINT,
     nextItemId,
     parsePlacementValue,
@@ -263,7 +267,13 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
     const choices = linked.length + suggested.length;
     // A linked file goes by its item's ID, never its path, which the page shows escaped: the server reads the path again.
     const [choice, setChoice] = useState<string | null>(linked.length === 1 ? linked[0].id : linked.length === 0 ? 'typed' : null);
-    const [path, setPath] = useState('');
+    const more = useRef<HTMLDetailsElement>(null);
+    const { text: path, setText: setPath, kept } = useKeptText(keptFieldKey(detail.id, 'bind'), (typed) => {
+        if (more.current) more.current.open = true;
+        // The path back in the field is the file it sends, whether it was typed or a suggestion's.
+        const file = suggested.find((entry) => entry.libraryPath === typed);
+        setChoice(file ? `suggested:${file.id}` : 'typed');
+    });
     const pathRef = useRef<HTMLInputElement>(null);
     const firstFileRef = useRef<HTMLInputElement>(null);
     const refusedBind = state.status !== 'idle' && state.status !== 'done' && state.action === 'bind' ? state : null;
@@ -276,7 +286,7 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
         else if (filesError) firstFileRef.current?.focus();
     }, [answerSerial, pathError, filesError]);
     return (
-        <details className={styles.more}>
+        <details className={styles.more} ref={more}>
             <summary>Bind to the file that replaces it</summary>
             <form method="post" onSubmit={submit} aria-label="Bind" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
@@ -349,6 +359,7 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
                 <p className={styles.hint} id="bind-path-hint">
                     {LIBRARY_PATH_HINT}
                 </p>
+                {kept === null ? null : <DraftNote kept={kept} />}
                 <p className={styles.hint}>The watcher applies a bind on its next pass, so this item stays open until then. Nothing a visitor sees changes.</p>
                 <div className={styles.actions}>
                     <button type="submit" name="intent" value="bind" className={styles.button} {...submitOff(pending)}>
@@ -368,7 +379,10 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
  * explicit step that names the file, and only that step's button sends the form.
  */
 function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, submit }: ResolveProps) {
-    const [reason, setReason] = useState('');
+    const more = useRef<HTMLDetailsElement>(null);
+    const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'archive'), () => {
+        if (more.current) more.current.open = true;
+    });
     const [confirming, setConfirming] = useState(false);
     const [missingReason, setMissingReason] = useState(false);
     // Counts each time the page asks for a reason, so the live region says it every time, and the field takes focus
@@ -408,7 +422,7 @@ function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, su
     };
     const question = archiveQuestion(fileParts(detail.sourcePath).name);
     return (
-        <details className={styles.more}>
+        <details className={styles.more} ref={more}>
             <summary>Archive and take it down</summary>
             <form method="post" onSubmit={submit} aria-label="Archive" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
@@ -448,6 +462,7 @@ function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, su
                         {reasonError}
                     </p>
                 ) : null}
+                {kept === null ? null : <DraftNote kept={kept} />}
                 <div className={styles.actions}>
                     <button ref={archiveRef} type="button" className={styles.button} aria-expanded={confirming} aria-controls="archive-confirm" aria-describedby="archive-takedown" onClick={toggle}>
                         Archive
@@ -486,6 +501,7 @@ function ArchiveForm({ detail, activeRevisionId, state, pending, ready, slot, su
  * Dismiss.
  */
 function ReleaseForm({ detail, activeRevisionId, state, pending, ready, slot, submit }: ResolveProps) {
+    const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'release'));
     return (
         <>
             <form method="post" onSubmit={submit} aria-label="Release" {...submitGate(ready)}>
@@ -495,8 +511,9 @@ function ReleaseForm({ detail, activeRevisionId, state, pending, ready, slot, su
                 </p>
                 <label className={styles.label}>
                     Reason for releasing
-                    <input className={styles.control} id="release-reason" name="reason" maxLength={500} autoComplete="off" />
+                    <input className={styles.control} id="release-reason" name="reason" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} autoComplete="off" />
                 </label>
+                {kept === null ? null : <DraftNote kept={kept} />}
                 <div className={styles.actions}>
                     <button type="submit" name="intent" value="release" className={styles.button} aria-describedby="release-hint" {...submitOff(pending)}>
                         Release
@@ -505,6 +522,33 @@ function ReleaseForm({ detail, activeRevisionId, state, pending, ready, slot, su
             </form>
             <AnswerRegion show={slot === 'release'} state={state} detail={detail} />
         </>
+    );
+}
+
+/** Dismiss, with the reason it needs. */
+function DismissForm({ detail, activeRevisionId, state, pending, ready, slot, submit }: ResolveProps) {
+    const more = useRef<HTMLDetailsElement>(null);
+    const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'dismiss'), () => {
+        if (more.current) more.current.open = true;
+    });
+    return (
+        <details className={styles.more} ref={more}>
+            <summary>Dismiss with a reason</summary>
+            <form method="post" onSubmit={submit} {...submitGate(ready)}>
+                <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
+                <label className={styles.label}>
+                    Reason
+                    <input className={styles.control} id="dismiss-reason" name="reason" value={reason} onChange={(event) => setReason(event.target.value)} required maxLength={500} autoComplete="off" />
+                </label>
+                {kept === null ? null : <DraftNote kept={kept} />}
+                <div className={styles.actions}>
+                    <button type="submit" name="intent" value="dismiss" className={styles.button} {...submitOff(pending)}>
+                        Dismiss
+                    </button>
+                </div>
+            </form>
+            <AnswerRegion show={slot === 'dismiss'} state={state} detail={detail} />
+        </details>
     );
 }
 
@@ -522,6 +566,8 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
     useEffect(() => setLast(lastSeries()), []);
     const again = seriesTouched ? null : (series.find((option) => option.id === last && option.id !== seriesValue) ?? null);
     const seriesRef = useRef<HTMLSelectElement>(null);
+    // A photograph a series already holds moves: approving it into another takes it out of the one it's in.
+    const from = movesFrom(detail, start, chosen?.id ?? null);
     const initialPlacement = chosen ? placementValue(defaultPlacement(detail, chosen.id)) : 'end';
     const [placement, setPlacement] = useState<string | null>(null);
     const [editor, setEditor] = useState(false);
@@ -535,6 +581,8 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
     const unsaved = seriesTouched || placement !== null || description !== savedText || decorative !== (saved?.kind === 'decorative');
     const basis = itemBasis(detail.version, saved);
     const [kept, setKept] = useState(true);
+    // Words typed over an older version of the item, which the form offers and never puts in by itself.
+    const [older, setOlder] = useState<string[]>([]);
     const restored = useRef(false);
     useEffect(() => {
         if (restored.current) {
@@ -544,6 +592,11 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         }
         // The first run, once the page is hydrated: the server can't know the draft, so the form opens on what's stored.
         restored.current = true;
+        // Words already saved, as when only the answer to the save was lost, need no offer.
+        setAside(detail.id, basis, ['description']);
+        const typedBefore = olderWords(detail.id, 'description');
+        if (typedBefore.includes(savedText)) dropOlderWords(detail.id, 'description', savedText);
+        setOlder(typedBefore.filter((text) => text !== savedText));
         const draft = rememberedDraft(detail.id, basis);
         if (draft === null) return;
         setDescription(draft.description ?? savedText);
@@ -569,6 +622,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         seriesValue === initialValue && initialValue !== ''
             ? seriesCaption(detail, start, labelOf)
             : seriesCaption(detail, suggested ? { series: suggested.value, from: 'suggestion' } : { series: undefined, from: 'none' }, labelOf);
+    const move = moveText(detail, from, chosen?.id ?? null, labelOf);
     const evidence = suggestionEvidence(suggested);
     // A refused description shows by the field, and the field takes focus, so the curator is where the fix goes.
     const descriptionError = answer.status === 'invalid' && answer.field === 'description' ? answer.message : null;
@@ -598,6 +652,28 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         observer.observe(box);
         return () => observer.disconnect();
     }, [description]);
+    // Unticked, the box gives back the description it was saved without, unless there's another in the field.
+    const tickDecorative = (ticked: boolean) => {
+        setDecorative(ticked);
+        if (!ticked && description === '') setDescription(underDecorative(detail.id));
+    };
+    const dropOlder = (text: string) => {
+        dropOlderWords(detail.id, 'description', text);
+        setOlder((words) => words.filter((entry) => entry !== text));
+        // The buttons go with the press, so focus goes to the field they're about.
+        descriptionRef.current?.focus({ preventScroll: true });
+    };
+    const applyOlder = (text: string) => {
+        if (saving) return;
+        // What's typed there now and not saved takes the place of what goes in, so neither is lost.
+        const typed = description.trim();
+        const swapped = typed !== '' && typed !== text && description !== savedText;
+        if (swapped) keepOlderWords(detail.id, 'description', typed);
+        setDescription(text);
+        setDecorative(false);
+        dropOlder(text);
+        if (swapped) setOlder((words) => [...words.filter((entry) => entry !== typed), typed]);
+    };
     // A position chosen for one series means nothing in another, so a new series starts from its own default.
     const pickSeries = (value: string) => {
         if (saving) return;
@@ -634,6 +710,8 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                 </select>
             </label>
             <p className={styles.hint}>{caption}</p>
+            {move ? <p className={styles.hint}>{move}</p> : null}
+            {from ? <input type="hidden" name="moveFrom" value={from} /> : null}
             {again ? (
                 <button
                     type="button"
@@ -646,7 +724,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                     {...submitOff(saving)}
                 >
                     <Plus size={16} aria-hidden="true" />
-                    Put it in {again.label} too
+                    {movesFrom(detail, start, again.id) ? `Move it to ${again.label}` : `Put it in ${again.label} too`}
                 </button>
             ) : null}
             {evidence.length > 0 ? (
@@ -659,6 +737,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             {unknownSuggestion ? <p className={styles.hint}>The suggested series {unknownSuggestion} isn&apos;t in the working layer any more.</p> : null}
             {seriesProblem ? <p className={styles.hint}>{seriesProblem}</p> : null}
 
+            <OlderWords words={older} record="item" onUse={applyOlder} onDiscard={(text) => saving || dropOlder(text)} off={submitOff(saving)} />
             <label className={styles.label}>
                 Draft description
                 {/* Three lines at least, so it reads as a sentence to write, and it grows. A description can't hold a line
@@ -693,9 +772,10 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                 {descriptionHint(detail)}
             </p>
             <label className={styles.check}>
-                <input type="checkbox" checked={decorative} onChange={(event) => saving || setDecorative(event.target.checked)} onKeyDown={keepEnterOffChoices} />
+                <input type="checkbox" checked={decorative} onChange={(event) => saving || tickDecorative(event.target.checked)} onKeyDown={keepEnterOffChoices} />
                 Decorative: it needs no description
             </label>
+            {decorative && description.trim() !== '' ? <p className={styles.hint}>{kept ? 'It’s saved without the description above, which stays in this tab: untick this to have it back.' : 'It’s saved without the description above, which this browser can’t keep.'}</p> : null}
             {/* The box's state, sent every time, so unchecked means not decorative. */}
             <input type="hidden" name="decorative" value={decorative ? 'on' : 'off'} />
 
@@ -767,6 +847,9 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
     );
 }
 
+/** The actions that save none of the item's fields, so what's typed there stays the curator's. */
+const SAVES_NO_FIELDS: readonly unknown[] = ['defer', 'dismiss', 'reopen', 'retry'];
+
 /** 14-1's actions on the selected item, each a form the page's server actions take. */
 export default function ItemActions({ detail, order, open, activeRevisionId, series, seriesProblem, note }: ItemActionsProps) {
     const [answered, dispatch, pending] = useActionState(dispatchByIntent, IDLE);
@@ -779,6 +862,10 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
     const [seen] = useState(order);
     // The version an approval or Decide later was sent for. Once the page shows a newer one, the refresh after it has landed, and `open` is current.
     const sentVersion = useRef<number | null>(null);
+    /** The version a press that saves none of the fields was sent for, and the answer the page showed then. */
+    const carrying = useRef<{ version: number; state: InboxActionState } | null>(null);
+    /** What a save's answer keeps of the description under a ticked Decorative, or lets go. */
+    const underDecorativeSent = useRef<{ text: string | null } | null>(null);
     /** The series the last press sent, or null for none. */
     const sentSeries = useRef<string | null>(null);
     // Where the page was when a submit named this item in the URL, and what the page showed then. See the effect below.
@@ -795,6 +882,10 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         if (submitter instanceof HTMLButtonElement && submitter.name) form.set(submitter.name, submitter.value);
         const intent = form.get('intent');
         sentVersion.current = intent === 'approve' || intent === 'defer' ? detail.version : null;
+        carrying.current = SAVES_NO_FIELDS.includes(intent) ? { version: detail.version, state: answered } : null;
+        // The form leaves out a decorative photograph's description, so the page keeps it. Saving another lets it go.
+        const box = event.currentTarget.elements.namedItem('description');
+        underDecorativeSent.current = (intent === 'edit' || intent === 'approve') && box instanceof HTMLTextAreaElement ? { text: form.get('decorative') === 'on' ? box.value : null } : null;
         const into = form.get('series');
         sentSeries.current = typeof into === 'string' && into !== 'unassigned' ? into : null;
         setSentFor(detail.version);
@@ -820,17 +911,32 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         const panel = document.getElementById('item-details');
         if (panel) panel.scrollTop = pin.panelTop;
     }, [state, detail]);
-    // Saved, approved or dismissed: what was typed is in the draft, or done with.
-    useEffect(() => {
-        if (state.status === 'done' && state.eventId === detail.id && (state.action === 'edit' || state.action === 'approve' || state.action === 'dismiss')) forgetDraft(detail.id);
-    }, [state, detail.id]);
+    // Saved or approved: what was typed is in the draft. Once for each answer, so words typed since it stay. In a layout
+    // effect, as the one after it, so it's done before the fields, new for each version, look for what to put back.
+    useLayoutEffect(() => {
+        if (answered.status === 'done' && answered.eventId === detail.id && (answered.action === 'edit' || answered.action === 'approve')) {
+            if (underDecorativeSent.current) keepUnderDecorative(detail.id, underDecorativeSent.current.text);
+            underDecorativeSent.current = null;
+            forgetDraft(detail.id);
+        }
+        // Its reason or path went with it.
+        if (answered.status === 'done' && answered.eventId === detail.id && Object.hasOwn(KEPT_FIELD, answered.action)) forgetDraft(keptFieldKey(detail.id, answered.action as keyof typeof KEPT_FIELD));
+    }, [answered, detail.id]);
+    // Any other action leaves it typed, so it moves on to the version that action made, one on, and only to that one: a
+    // version someone else made since isn't what it was typed over.
+    useLayoutEffect(() => {
+        const sent = carrying.current;
+        if (sent !== null && answered !== sent.state && answered.status !== 'done') carrying.current = null;
+        else if (sent !== null && detail.version === sent.version + 1) {
+            carryDraft(detail.id, sent.version, detail.version);
+            carrying.current = null;
+        }
+    }, [answered, detail.id, detail.version]);
     // After an approval or Decide later, open the next item that needs a decision (owner, 2026-10-25). Reopen and the rest stay on the item.
     useEffect(() => {
         if (state.status !== 'done' || (state.action !== 'approve' && state.action !== 'defer') || state.eventId !== detail.id) return;
         if (sentVersion.current === null || detail.version === sentVersion.current) return;
-        // Decide later saves nothing that was typed, so it stays kept, for when the item is opened again.
         if (state.action === 'approve' && sentSeries.current) rememberSeries(sentSeries.current);
-        if (state.action === 'defer') carryDraft(detail.id, sentVersion.current, detail.version);
         sentVersion.current = null;
         const fromName = fileParts(detail.sourcePath).name;
         moveOn({ to: nextItemId(seen, detail.id, open), from: detail.id, fromName, message: arrivalMessage(state.action, fromName, state.message) });
@@ -862,11 +968,11 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
     const deferRefuses = can.defer && detail.type === 'replacement' && decideLaterRefuses(detail.replacement);
     const anyButton = unavailable || fields || (detail.type === 'new' && can.approve) || can.defer || can.confirm;
     const slot = slotOf(state, can, detail.release);
-    // #118: a confirm, bind or archive that went through takes its control away once the page refreshes. Then the
+    // #118: a confirm, bind, archive or retry that went through takes its control away once the page refreshes. Then the
     // answer under the buttons takes the focus, which would otherwise drop to the page's body.
     const answerRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        if (state.status !== 'done' || (state.action !== 'confirm' && state.action !== 'bind' && state.action !== 'archive' && state.action !== 'restore' && state.action !== 'release') || slot !== 'actions') return;
+        if (state.status !== 'done' || (state.action !== 'confirm' && state.action !== 'bind' && state.action !== 'archive' && state.action !== 'restore' && state.action !== 'release' && state.action !== 'retry') || slot !== 'actions') return;
         if (document.activeElement === null || document.activeElement === document.body) answerRef.current?.focus();
     }, [state, slot, detail]);
     return (
@@ -970,24 +1076,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
             {can.bind ? <BindForm key={`bind-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
             {can.archive ? <ArchiveForm key={`archive-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
 
-            {can.dismiss ? (
-                <details className={styles.more}>
-                    <summary>Dismiss with a reason</summary>
-                    <form method="post" onSubmit={submit} {...submitGate(ready)}>
-                        <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
-                        <label className={styles.label}>
-                            Reason
-                            <input className={styles.control} id="dismiss-reason" name="reason" required maxLength={500} autoComplete="off" />
-                        </label>
-                        <div className={styles.actions}>
-                            <button type="submit" name="intent" value="dismiss" className={styles.button} {...submitOff(pending)}>
-                                Dismiss
-                            </button>
-                        </div>
-                    </form>
-                    <AnswerRegion show={slot === 'dismiss'} state={state} detail={detail} />
-                </details>
-            ) : null}
+            {can.dismiss ? <DismissForm detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
         </>
     );
 }

@@ -329,6 +329,10 @@ export interface InboxDetail extends InboxItem {
      * description. Null for every other item.
      */
     restores: { name: string } | null;
+    /** The archived photograph a pressed Restore brings back once the watcher applies it, by file name, or null when none waits. */
+    restoreWaiting?: { name: string } | null;
+    /** When Retry processing was last pressed, while the watcher hasn't taken that try yet, or null. */
+    retryWaiting?: string | null;
     /** #17: a held missing item that `curation confirm-missing` would take, so the page offers Release. */
     release: boolean;
     /** For a replacement of a known photo and revision, what its draft holds and what Decide later does with it. Null otherwise. */
@@ -647,7 +651,9 @@ export type FormStartSource = 'edit' | 'placed' | 'approved' | 'suggestion' | 'n
  * still one of `seriesIds`. That's the series "No longer placed" says to
  * approve it into. The form sends the series it shows, so the approval goes
  * there only if the curator leaves it chosen; the CLI's bare approve still
- * leaves it unassigned, and says to pass --series.
+ * leaves it unassigned, and says to pass --series. A photograph a series holds
+ * already starts on it even before an approval is on record, while the CLI's
+ * bare first approve still takes the suggestion.
  */
 export function formStart(
     detail: Parameters<typeof defaultSeries>[0] & Pick<InboxDetail, 'lastApprovedSeries'>,
@@ -655,7 +661,8 @@ export function formStart(
 ): { series: string | null | undefined; from: FormStartSource } {
     if (detail.edits?.seriesId !== undefined) return { series: detail.edits.seriesId, from: 'edit' };
     const approvedBefore = detail.decisions?.some((decision) => decision.action === 'approve') ?? false;
-    if (approvedBefore && detail.placed) {
+    // A series can hold it with no approval on record, as when the last write of one failed: it starts there too.
+    if (detail.placed && (approvedBefore || detail.placed.seriesIds.length > 0)) {
         const now = detail.placed.seriesIds[0] ?? null;
         const last = detail.lastApprovedSeries;
         if (now === null && last !== null && seriesIds.includes(last)) return { series: last, from: 'approved' };
@@ -663,6 +670,27 @@ export function formStart(
     }
     if (detail.suggestions.series) return { series: detail.suggestions.series.value, from: 'suggestion' };
     return { series: undefined, from: 'none' };
+}
+
+/**
+ * The series an approval into `chosen` takes the photograph out of: the one the form says it's in now. A saved choice
+ * starts the form elsewhere, so then it's the one series that holds it. Null when nothing is left behind, or when
+ * several hold it and none was shown as its place, since the curator said nothing about which.
+ */
+export function movesFrom(detail: Pick<InboxDetail, 'placed'>, start: ReturnType<typeof formStart>, chosen: string | null): string | null {
+    if (chosen === null) return null;
+    if (start.from === 'placed' && start.series) return start.series === chosen ? null : start.series;
+    const held = detail.placed?.seriesIds ?? [];
+    // A suggestion is nobody's choice, so it never moves a photograph by itself.
+    return start.from === 'edit' && held.length === 1 && held[0] !== chosen ? held[0] : null;
+}
+
+/** What approving into `chosen` does to where the photograph is now, said before the press. Null when it only adds it, or keeps it. */
+export function moveText(detail: Pick<InboxDetail, 'placed'>, from: string | null, chosen: string | null, labelOf: (seriesId: string) => string): string | null {
+    if (chosen === null) return null;
+    const stays = (detail.placed?.seriesIds ?? []).filter((id) => id !== from && id !== chosen).map(labelOf);
+    const also = stays.length === 0 ? '' : `It stays in ${joined(stays)}.`;
+    return [from === null ? '' : `Approving moves it from ${labelOf(from)} to ${labelOf(chosen)}.`, also].filter(Boolean).join(' ') || null;
 }
 
 /** The series the page's form starts on (formStart() without its source). */
@@ -825,10 +853,12 @@ export function descriptionHint(detail: Pick<InboxDetail, 'edits' | 'placed'>): 
     return 'Nothing is suggested. What you type here is stored as reviewed, and publishing waits until the photograph has a description or is marked decorative.';
 }
 
-type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'replacement' | 'resolvedBy' | 'sourcePath'>>;
+type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'restoreWaiting' | 'replacement' | 'resolvedBy' | 'sourcePath'>>;
 
 /** The status beside the item's identity, from its status and where it sits now, so an approval nothing holds never reads approved. */
-export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references'>>): { text: string | null; tone: 'approved' | 'change' | null } {
+export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references' | 'restoreWaiting'>>): { text: string | null; tone: 'approved' | 'change' | null } {
+    // Restore records an approval, but nothing is in the draft until the watcher applies it.
+    if (item.restoreWaiting) return { text: 'Restore waiting', tone: 'change' };
     if (item.group === 'unplaced') return { text: 'Approved, no longer placed', tone: 'change' };
     // Only #17's archive approves a missing item.
     if (item.type === 'missing' && item.status === 'approved') return { text: 'Archived', tone: null };
@@ -849,6 +879,7 @@ function joined(names: string[]): string {
 
 /** What the system did with the item, from its status as well as its type. Never a claim about what a visitor sees changing. */
 export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => string): string {
+    if (item.restoreWaiting) return restoreAnswer(item.restoreWaiting.name);
     if (item.group === 'unplaced' && item.unplacedSeries) {
         return `It was approved into ${labelOf(item.unplacedSeries)}, but nothing holds its photo now, so it sits in the draft unassigned. Nothing publishes.`;
     }
@@ -904,7 +935,7 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
  * settled. The formats are lib/identity/scan.ts's SOURCE_EXTENSIONS.
  */
 export function failureNotice(
-    detail: Pick<InboxDetail, 'type' | 'failure' | 'failureCode' | 'status' | 'can' | 'sourcePath'> & Partial<Pick<InboxDetail, 'group'>>,
+    detail: Pick<InboxDetail, 'type' | 'failure' | 'failureCode' | 'status' | 'can' | 'sourcePath'> & Partial<Pick<InboxDetail, 'group' | 'retryWaiting'>>,
 ): { reason: string; next: string | null } | null {
     if (detail.type !== 'processing-failure') return null;
     // A settled item, dismissed or closed by the watcher (#17), has nothing to warn about: System response says what
@@ -915,6 +946,8 @@ export function failureNotice(
     const reason =
         detail.failureCode === 'unsupported-format' && extension ? `This is a ${extension.toUpperCase()} file, which the watcher doesn't read.` : (detail.failure ?? "The watcher couldn't process the file.");
     if (detail.status !== 'failed' && detail.status !== 'open' && detail.status !== 'deferred') return { reason, next: null };
+    // The page says when the try was asked for instead: there's nothing to do until the watcher has made it.
+    if (detail.retryWaiting) return { reason, next: null };
     const keep = detail.can.defer ? ' Decide later keeps it here meanwhile.' : '';
     switch (detail.failureCode) {
         case 'unsupported-format':
@@ -951,7 +984,8 @@ export function hasPublishedStatement(detail: Pick<InboxDetail, 'photoId' | 'ref
  * The hint under an approved item's Reopen: what reopening it is for. A replacement has no series or description to
  * change, and reopening an archived missing item undoes nothing.
  */
-export function reopenHint(item: Pick<InboxDetail, 'type' | 'replacement'> & Partial<Pick<InboxDetail, 'references'>>): string {
+export function reopenHint(item: Pick<InboxDetail, 'type' | 'replacement'> & Partial<Pick<InboxDetail, 'references' | 'restoreWaiting'>>): string {
+    if (item.restoreWaiting) return "Reopening doesn't undo the restore. The watcher still applies it on its next pass.";
     if (item.type === 'missing') {
         // #17's archive: the registry keeps the photograph archived, and the series removals stay. When the page can't
         // read what lists it, it claims nothing about series, as the status line says it can't tell.

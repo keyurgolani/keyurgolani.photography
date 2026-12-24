@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { restampable, STAMPED_FIELDS } from '../catalog/review';
-import { applySequenceOp, applySeriesOp, sequenceContext, type SeriesOp } from '../catalog/sequence';
+import { applySequenceOp, applySeriesOp, sequenceContext, type Consequence, type SeriesOp } from '../catalog/sequence';
 import type { AuthoredAlt, AuthoredPhoto, AuthoredSeries } from '../catalog/types';
 import { readActivePointer, readAuthoredRecord, readAuthoredSeries } from '../catalog/working-layer';
 import { AUTHORED_LEASE_MS, AUTHORED_LOCK, AUTHORED_WAIT_MS, AuthoredWriteError, writeAuthoredRecord } from '../catalog/working-layer-writer';
@@ -367,6 +367,20 @@ function suggestedPlacementNow(event: CurationEvent, series: AuthoredSeries, reg
     return typeof stored === 'object' && !members.includes(stored.after) ? 'end' : stored;
 }
 
+/** What taking a photograph out of a series changed besides, by ID. Archive's notes and a move's both say it. */
+export function consequenceText(consequence: Consequence): string {
+    switch (consequence.kind) {
+        case 'cover-cleared':
+            return `${consequence.seriesId} has no cover now. A published series needs one, so set another before publishing.`;
+        case 'focal-point-dropped':
+            return `${consequence.seriesId}'s cover focal point went with it.`;
+        case 'opening-cleared':
+            return `${consequence.seriesId} has no opening photograph now.`;
+        case 'chapter-anchor-moved':
+            return `${consequence.seriesId}'s chapter ${consequence.chapterId} starts at ${consequence.toPhotoId} now.`;
+    }
+}
+
 /** The refusal for "unassigned" while a series that might hold the photo can't be read. The page words it through lib/curation/inbox-form.ts. */
 function unreadableSeriesMessage(unreadable: readonly string[], photoId: string): string {
     return `The series ${unreadable.join(' and ')} can't be read, so nothing shows whether one holds ${photoId}. Fix the series first. Nothing was written.`;
@@ -380,6 +394,8 @@ function unreadableSeriesMessage(unreadable: readonly string[], photoId: string)
 export interface ApproveFaults {
     /** After the photo record is written, before the placement. A test can commit the series here as a writer past its lease would. */
     beforePlacement?(): void | Promise<void>;
+    /** After a move's new place is written, before the photograph leaves the old series. */
+    beforeLeaving?(): void | Promise<void>;
 }
 
 export function approveEvent(
@@ -405,6 +421,12 @@ export function approveEvent(
          * which a page loaded earlier offered Restore for, is stale and nothing is written.
          */
         restoreOnly?: boolean;
+        /**
+         * The series the photograph moves out of, as the inbox page showed it, when the approval puts it in another
+         * one. The page sets it; the CLI leaves it off, so its approve only ever adds. Every step is checked before
+         * anything is written, and the new place is written first. A series that no longer holds it has nothing to leave.
+         */
+        moveFrom?: string;
     },
 ): Promise<ActionOutcome> {
     return act(input, async (step) => {
@@ -450,6 +472,7 @@ export function approveEvent(
 
         const writes: WrittenRecord[] = [];
         const notes: string[] = [];
+        let moved: string[] = [];
         try {
             await withLock(AUTHORED_LOCK, { root, leaseMs: AUTHORED_LEASE_MS, waitMs: input.waitMs ?? AUTHORED_WAIT_MS }, async (authored) => {
                 // A publish may have moved the active revision while this waited for the hold.
@@ -478,6 +501,7 @@ export function approveEvent(
                 // Check the placement before writing anything, so a refused one leaves the working layer as it was.
                 let op: SeriesOp | null = null;
                 let series: AuthoredSeries | null = null;
+                let leaving: AuthoredSeries | null = null;
                 if (seriesId === null && input.keepPlaced) {
                     // Approving never takes a photograph out of a series, so the page can't record "unassigned" for one a series holds.
                     const all = await readAuthoredSeries(root);
@@ -498,6 +522,14 @@ export function approveEvent(
                         placement = suggestedPlacementNow(event, target, registry, placement as Placement, step.at);
                         resolved = { ...resolved, placement };
                     }
+                    if (input.moveFrom !== undefined && input.moveFrom !== seriesId) {
+                        const from = await readAuthored<AuthoredSeries>(root, 'series', input.moveFrom);
+                        leaving = from?.photoIds.includes(photoId) ? from : null;
+                    }
+                    if (leaving !== null) {
+                        const checked = applySeriesOp(leaving, { kind: 'remove', seriesId: leaving.id, photoId }, sequenceContext({ registry, series: [leaving] }));
+                        if (!checked.ok) fail('refused', `${photoId} can't leave ${leaving.id}: ${checked.error.message} (${checked.error.code}). Nothing was written.`);
+                    }
                     const member = target.photoIds.includes(photoId);
                     if (member && !picked) {
                         // Already placed, and nobody picked a position: it keeps its place.
@@ -505,7 +537,7 @@ export function approveEvent(
                     } else {
                         op = member ? { kind: 'move', seriesId, photoId, at: placement } : { kind: 'insert', seriesId, photoId, at: placement };
                         const all = await readAuthoredSeries(root);
-                        const context = sequenceContext({ registry, series: all.series, unreadable: all.problems.filter((problem) => problem.kind === 'series').map((problem) => problem.id) });
+                        const context = sequenceContext({ registry, series: all.series.filter((entry) => entry.id !== leaving?.id), unreadable: all.problems.filter((problem) => problem.kind === 'series').map((problem) => problem.id) });
                         const checked = applySeriesOp(target, op, context);
                         if (!checked.ok) fail('refused', `${checked.error.message} (${checked.error.code}). Nothing was written.`);
                         if (checked.ok && !checked.changed) op = null;
@@ -533,7 +565,7 @@ export function approveEvent(
 
                 if (op !== null && series !== null) {
                     await input.faults?.beforePlacement?.();
-                    const result = await applySequenceOp({ dataRoot: root }, op, { expectedVersion: series.version, actor: { kind: 'inbox-approval', ref: event.id }, lock: authored, review });
+                    const result = await applySequenceOp({ dataRoot: root }, op, { expectedVersion: series.version, actor: { kind: 'inbox-approval', ref: event.id }, lock: authored, review, ...(leaving ? { leaving: leaving.id } : {}) });
                     if (!result.ok) {
                         const code = result.error.code === 'version-conflict' || result.error.code === 'authored-locked' ? 'stale' : 'refused';
                         // The placement was checked before anything was written, so only a writer past its lease or a hand edit gets here.
@@ -543,6 +575,19 @@ export function approveEvent(
                         fail(code, landed, writes);
                     }
                     if (result.ok && result.changed) writes.push({ record: `series:${op.seriesId}`, version: result.version });
+                }
+                if (leaving !== null) {
+                    await input.faults?.beforeLeaving?.();
+                    const result = await applySequenceOp({ dataRoot: root }, { kind: 'remove', seriesId: leaving.id, photoId }, { expectedVersion: leaving.version, actor: { kind: 'inbox-approval', ref: event.id }, lock: authored, review });
+                    if (!result.ok) {
+                        // Checked before anything was written, so only a hand edit or a writer past its lease gets here.
+                        const landed = writes.length > 0 ? `${writes.map((entry) => `${entry.record} v${entry.version}`).join(', ')} landed, but ${leaving.id} still lists ${photoId}` : `${leaving.id} still lists ${photoId}`;
+                        fail(result.error.code === 'version-conflict' ? 'stale' : 'refused', `${landed}: ${result.error.message} (${result.error.code}). The event is unchanged. Approve again to finish it.`, writes);
+                    }
+                    if (result.ok) {
+                        writes.push({ record: `series:${leaving.id}`, version: result.version });
+                        moved = [`Moved from ${leaving.id} to ${seriesId}.`, ...result.consequences.map(consequenceText)];
+                    }
                 }
             });
         } catch (error) {
@@ -555,6 +600,7 @@ export function approveEvent(
         }
 
         const { seriesId, placement } = resolved;
+        notes.unshift(...moved);
         if (seriesId === null) notes.unshift('Approved and left unassigned: the photo record is in the draft, in no series.');
         else if (kept) notes.unshift(`Approved into ${seriesId}, where it kept its place, in the draft. Nothing is published until photos publish runs.`);
         else notes.unshift(`Approved into ${seriesId} at ${placementText(placement as Placement)}, in the draft. Nothing is published until photos publish runs.`);

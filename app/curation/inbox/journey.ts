@@ -10,8 +10,11 @@
  *   opens, so the page can say what happened once it's there;
  * - the series the last approval put a photograph in, so the next one can go
  *   there too on one press;
+ * - the rows ticked for a bulk action, each at the version it was ticked at,
+ *   until that action is done with them;
  * - what was typed on an item or a series and not saved yet, so opening
- *   another page loses none of it. It goes once it's saved, and at sign-out.
+ *   another page loses none of it. It goes once it's saved or approved, and at
+ *   sign-out; Decide later, Dismiss, Retry and Reopen keep it.
  * Nothing in it is sent anywhere. What's read back is checked before use,
  * since anything in the tab could have written it.
  */
@@ -20,6 +23,7 @@ const RETURN_KEY = 'curation-inbox:return';
 const ARRIVAL_KEY = 'curation-inbox:arrival';
 const LIST_PLACE_KEY = 'curation-inbox:list-place';
 const SERIES_KEY = 'curation-inbox:last-series';
+const PICKS_KEY = 'curation-inbox:picks';
 const DRAFT_PREFIX = 'curation-draft:';
 /** An arrival older than this is left over from an earlier visit, not the page that set it. */
 const ARRIVAL_MS = 30_000;
@@ -101,6 +105,31 @@ export function lastSeries(): string | null {
     return typeof value === 'string' ? value : null;
 }
 
+/** The rows ticked, each as its checkbox's value, `<item>:<version>`, so an item that changed since isn't ticked any more. */
+export function rememberedPicks(): string[] {
+    const value = read(PICKS_KEY);
+    return Array.isArray(value) ? value.filter((pick): pick is string => typeof pick === 'string') : [];
+}
+
+export function rememberPick(pick: string, ticked: boolean): void {
+    // An item is ticked at one version, so a tick at an older one goes too.
+    const id = pick.split(':')[0];
+    write(PICKS_KEY, [...rememberedPicks().filter((entry) => entry.split(':')[0] !== id), ...(ticked ? [pick] : [])]);
+}
+
+export function forgetPicks(picks: readonly string[]): void {
+    const left = rememberedPicks().filter((entry) => !picks.includes(entry));
+    if (left.length > 0) {
+        write(PICKS_KEY, left);
+        return;
+    }
+    try {
+        window.sessionStorage.removeItem(PICKS_KEY);
+    } catch {
+        // As write().
+    }
+}
+
 /** The list's filters and page in this tab's URL (#14, A8), so moving on keeps the list as the curator left it. */
 function listQuery(): string {
     if (typeof window === 'undefined') return '';
@@ -178,10 +207,63 @@ export function rememberedDraft(id: string, basis: string): Record<string, strin
     return Object.values(value.fields).every((field) => typeof field === 'string' && field.length <= DRAFT_MAX) ? (value.fields as Record<string, string>) : null;
 }
 
+/** The key starts as a draft's does, so sign-out clears it with them. */
+const olderKey = (id: string, name: string) => `${DRAFT_PREFIX}older:${name}:${id}`;
+
+/**
+ * Words typed in the field `name` of the record `id` before it changed, and never saved, oldest first: for the form to
+ * offer above the field, and never to put back by itself. setAside() puts them here.
+ */
+export function olderWords(id: string, name: string): string[] {
+    const value = read(olderKey(id, name));
+    return Array.isArray(value) ? value.filter((text): text is string => typeof text === 'string' && text !== '' && text.length <= DRAFT_MAX) : [];
+}
+
+/** False when the browser wouldn't keep them. */
+export function keepOlderWords(id: string, name: string, text: string): boolean {
+    const list = olderWords(id, name);
+    return list.includes(text) || write(olderKey(id, name), [...list, text]);
+}
+
+export function dropOlderWords(id: string, name: string, text: string): void {
+    const left = olderWords(id, name).filter((entry) => entry !== text);
+    if (left.length > 0) write(olderKey(id, name), left);
+    else forgetDraft(`older:${name}:${id}`);
+}
+
+/**
+ * A draft kept on another basis than the form opens on, moved to a list of its own for each of its text fields `names`,
+ * so typing something new there, or saving, takes none of it away.
+ */
+export function setAside(id: string, basis: string, names: readonly string[]): void {
+    const value = read(DRAFT_PREFIX + id);
+    if (!isObject(value) || typeof value.basis !== 'string' || value.basis === basis) return;
+    const fields = rememberedDraft(id, value.basis) ?? {};
+    const texts = names.map((name) => [name, fields[name]?.trim() ?? ''] as const).filter(([, text]) => text !== '');
+    // Forgotten only once the browser has all of them in their lists.
+    if (texts.every(([name, text]) => keepOlderWords(id, name, text))) forgetDraft(id);
+}
+
+/** Whether this tab holds something typed or chosen on an item and not saved, on whichever version. */
+export const holdsDraft = (id: string): boolean => read(DRAFT_PREFIX + id) !== null || olderWords(id, 'description').length > 0;
+
+const decorativeKey = (id: string) => `${DRAFT_PREFIX}decorative:${id}`;
+
+/** The description a photograph saved as decorative had, which nothing stores, or null to let it go: unticking the box puts it back. */
+export function keepUnderDecorative(id: string, text: string | null): void {
+    if (text === null) forgetDraft(`decorative:${id}`);
+    else if (text.trim() !== '') write(decorativeKey(id), text);
+}
+
+export function underDecorative(id: string): string {
+    const value = read(decorativeKey(id));
+    return typeof value === 'string' && value.length <= DRAFT_MAX ? value : '';
+}
+
 /** What an item's form opened on: its version, and the description stored for it, which can change on its own. */
 export const itemBasis = (version: number, saved: unknown): string => JSON.stringify([version, saved ?? null]);
 
-/** Decide later saves none of the item's fields, so its draft moves on to the version that answer made. */
+/** An action that saves none of the item's fields, as Decide later or Reopen, moves its draft on to the version it made. */
 export function carryDraft(id: string, from: number, to: number): void {
     const value = read(DRAFT_PREFIX + id);
     if (!isObject(value) || typeof value.basis !== 'string') return;
@@ -196,8 +278,9 @@ export function carryDraft(id: string, from: number, to: number): void {
     }
 }
 
-/** At sign-out, every draft this tab holds. */
+/** At sign-out, every draft this tab holds, and the rows ticked. */
 export function forgetDrafts(): void {
+    forgetPicks(rememberedPicks());
     try {
         for (const key of Object.keys(window.sessionStorage)) if (key.startsWith(DRAFT_PREFIX)) window.sessionStorage.removeItem(key);
     } catch {

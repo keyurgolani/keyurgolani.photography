@@ -4,7 +4,7 @@ import { isLibraryPath, PHOTO_ID_RE } from '../identity/ids';
 import { readRegistry } from '../identity/registry';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
 import { approveEvent, dismissEvent, editEvent, reopenEvent, retryEvent, type ActionInput, type ActionOutcome, type Choices } from './actions';
-import { pendingArchiveOf } from './binds';
+import { pendingArchiveOf, pendingBindOf, pendingMergeOf } from './binds';
 import { printable, scrub } from './commands';
 import { EVENT_ID_RE, type CurationEvent, type CuratorDescription } from './events';
 import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DONE_ANSWER, MOVED_ANSWER, fileParts, parsePlacementValue, RELEASED_ANSWER, restoreAnswer, type InboxActionKind, type InboxActionState } from './inbox-view';
@@ -124,6 +124,14 @@ export function choicesFrom(form: FormData, kind: 'approve' | 'edit'): Choices {
         invalid('Nothing changed, so there is nothing to save.');
     }
     return choices;
+}
+
+/** The series the page said the photograph moves out of, when another one is chosen (movesFrom()). */
+function moveFrom(form: FormData): { moveFrom?: string } {
+    const from = field(form, 'moveFrom');
+    if (from === null || from === '') return {};
+    if (!SERIES_ID_RE.test(from)) invalid('That series is not one the working layer holds. Refresh the inbox.');
+    return { moveFrom: from };
 }
 
 /** The reason field. `required` names the action that needs one, in the refusal's words. */
@@ -317,24 +325,49 @@ function staleWording(code: 'stale' | 'not-found', message: string): string {
     return 'This item changed since the page loaded, so nothing was written. Refresh and review it again.';
 }
 
-/**
- * #118: archive's notes about the series it left, in the page's words: each series by its title, never its ID, and
- * a chapter's new start as "the next photograph". Any note that would still name an ID is left out.
- */
-async function archiveNotes(root: string, notes: readonly string[]): Promise<string[]> {
-    let titles = new Map<string, string>();
+/** Each series' title by its ID, for words that name one. Empty when they can't be read, so nothing is named. */
+async function seriesTitles(root: string): Promise<Map<string, string>> {
     try {
-        titles = new Map((await readAuthoredSeries(root)).series.map((series) => [series.id, series.title.trim() || 'A series']));
+        return new Map((await readAuthoredSeries(root)).series.map((series) => [series.id, series.title.trim() || 'A series']));
     } catch {
-        // Without titles every note names an ID, so none shows. The series themselves say what changed.
+        return new Map();
     }
+}
+
+/**
+ * #118: an action's notes about the series it changed, in the page's words: each series by its title, never its ID,
+ * and a chapter's new start as "the next photograph". Any note that would still name an ID is left out: the series
+ * themselves say what changed.
+ */
+async function namedNotes(root: string, notes: readonly string[]): Promise<string[]> {
+    const titles = await seriesTitles(root);
     const named = (id: string) => titles.get(id) ?? id;
     return notes
-        .slice(1, -1)
         .map((note) => note
+            .replace(/^Moved from (ser_\S+) to (ser_\S+)\.$/, (_, from: string, to: string) => `Moved from ${named(from)} to ${named(to)}.`)
             .replace(/^(ser_\S+?)('s chapter \S+ starts at \S+ now\.)$/, (_, id: string) => `A chapter in ${named(id)} starts at the next photograph now.`)
             .replace(/^(ser_[^\s']+)/, (id) => named(id)))
         .filter((note) => !NOT_FOR_THE_PAGE.test(note));
+}
+
+/**
+ * An approval's refusals that turn on a series, naming it by its title, so the curator knows where to go. Null for any
+ * other refusal, or when the title can't be read: the plain wording says it then.
+ */
+const NAMED_REFUSAL: [RegExp, (names: string) => string][] = [
+    [/ can't leave (ser_\S+): .*\(chapter-would-be-empty\)/, (name) => `This photograph is the only one in a chapter of ${name}, so it can't move out yet. On the Series screen, put another photograph in that chapter or remove the chapter, then approve this again. Nothing was written.`],
+    [/ is already in the published series (ser_.+?)\. A photograph belongs/, (names) => `This photograph is already in ${names}, and a photograph belongs to one published series. Take it out of ${names} on the Series screen first. Nothing was written.`],
+    [/ is already in (ser_\S+(?: and ser_\S+)*), and an approval doesn't/, (names) => `This photograph is already in ${names}, and approving doesn't take it out. Choose ${names.includes(' and ') ? 'one of them' : names} to approve it, or another series to move it. Nothing was written.`],
+];
+
+async function namedRefusal(root: string, message: string): Promise<string | null> {
+    for (const [pattern, wording] of NAMED_REFUSAL) {
+        const ids = pattern.exec(message)?.[1].split(/, | and /);
+        if (ids === undefined) continue;
+        const titles = await seriesTitles(root);
+        return ids.every((id) => titles.has(id)) ? wording(ids.map((id) => titles.get(id)).join(' and ')) : null;
+    }
+    return null;
 }
 
 /** #118: the field a bind's refusal is about: the files to choose from when several are linked, the path otherwise. */
@@ -374,6 +407,51 @@ function partialArchive(before: ArchiveFootprint | null, after: ArchiveFootprint
         return "The archive stopped part way: this photograph is out of the draft's series, but it isn't archived, and the item hasn't changed. Refresh, then archive it again to finish it.";
     }
     return null;
+}
+
+/** What an approval has put in the draft so far: the photo record's version, and the series that list the photograph. */
+async function approvalFootprint(root: string, photoId: string) {
+    const { series } = await readAuthoredSeries(root);
+    return { record: (await readAuthoredRecord(root, 'photo', photoId))?.version ?? 0, series: series.filter((entry) => entry.photoIds.includes(photoId)) };
+}
+
+/**
+ * For an action whose last write is the item's own: a look at what's written now, and what to say if the action then
+ * stops after some of it landed. The answer is null when nothing did, or it can't be told, so the plain one stands.
+ */
+async function watchPartial(kind: InboxActionKind, root: string, eventId: string, form: FormData): Promise<() => Promise<string | null>> {
+    const quiet = async () => null;
+    if (kind === 'archive') {
+        const before = await archiveFootprint(root, eventId);
+        return async () => partialArchive(before, await archiveFootprint(root, eventId));
+    }
+    if (kind !== 'approve' && kind !== 'bind' && kind !== 'restore') return quiet;
+    try {
+        const photoId = (await readEvent(root, eventId))?.photoId ?? null;
+        if (photoId === null) return quiet;
+        if (kind === 'approve') {
+            const before = await approvalFootprint(root, photoId);
+            return async () => {
+                const after = await approvalFootprint(root, photoId).catch(() => null);
+                if (after === null) return null;
+                const again = 'but the item still waits. Press Approve into draft again to finish it.';
+                const joined = after.series.find((entry) => !before.series.some((had) => had.id === entry.id));
+                const old = after.series.find((entry) => entry.id === form.get('moveFrom') && entry.id !== form.get('series'));
+                const name = (entry: { title: string }) => entry.title.trim() || 'that series';
+                if (joined) return `The approval stopped part way: this photograph is in ${name(joined)} now${old ? ` and still in ${name(old)}` : ''}, ${again}`;
+                if (after.series.length < before.series.length) return `The approval stopped part way: this photograph has moved in the draft, ${again}`;
+                return after.record === before.record ? null : `The approval stopped part way: its details are saved in the draft, ${again}`;
+            };
+        }
+        const pending = async () => ((await (kind === 'bind' ? pendingBindOf(root, photoId) : pendingMergeOf(root, photoId)))?.decisionId ?? null);
+        const before = await pending();
+        return async () => {
+            if (before !== null || (await pending().catch(() => null)) === null) return null;
+            return `The ${kind} is recorded, and waiting for the watcher, but the item couldn't be updated to say so. There's nothing to press again: refresh after the watcher runs.`;
+        };
+    } catch {
+        return quiet;
+    }
 }
 
 /** #118: a bind's answer, by the path the event recorded and whether the file holds the photograph's own bytes. */
@@ -421,13 +499,12 @@ export async function runInboxAction(
         throw error;
     }
     let outcome: ActionOutcome;
-    // #118: what an archive has written before it runs, so a failure part way never answers that nothing was.
-    const footprint = kind === 'archive' ? await archiveFootprint(input.root, input.eventId) : null;
-    const partWritten = async () => (kind === 'archive' ? partialArchive(footprint, await archiveFootprint(input.root, input.eventId)) : null);
+    // #118: what an action has written before it runs, so a failure part way never answers that nothing was.
+    const partWritten = await watchPartial(kind, input.root, input.eventId, form);
     try {
         switch (kind) {
             case 'approve':
-                outcome = await approveEvent({ ...input, choices: choicesFrom(form, 'approve'), keepPlaced: true, ...(options.keepSavedSeries ? { keepSavedSeries: true } : {}) });
+                outcome = await approveEvent({ ...input, choices: choicesFrom(form, 'approve'), keepPlaced: true, ...moveFrom(form), ...(options.keepSavedSeries ? { keepSavedSeries: true } : {}) });
                 break;
             case 'edit':
                 outcome = await editEvent({ ...input, choices: choicesFrom(form, 'edit') });
@@ -478,9 +555,9 @@ export async function runInboxAction(
         if (kind === 'confirm') return answer('done', outcome.event.id, (outcome.event.decisions.at(-1)?.writes?.length ?? 0) > 0 ? DONE.confirm : DONE_ANSWER.confirmedAlready);
         if (kind === 'bind') return answer('done', outcome.event.id, bindDone(outcome.event, outcome.notes));
         if (kind === 'restore') return answer('done', outcome.event.id, await restoreDone(input.root, outcome.event));
-        if (kind === 'archive') return answer('done', outcome.event.id, [DONE.archive, ...(await archiveNotes(input.root, outcome.notes))].join(' '));
-        // An approval's later notes say what still holds publishing back, such as a missing or unreviewed description.
-        const extra = kind === 'approve' ? outcome.notes.slice(1) : [];
+        if (kind === 'archive') return answer('done', outcome.event.id, [DONE.archive, ...(await namedNotes(input.root, outcome.notes.slice(1, -1)))].join(' '));
+        // An approval's later notes say what a move changed, and what still holds publishing back, such as a missing or unreviewed description.
+        const extra = kind === 'approve' ? await namedNotes(input.root, outcome.notes.slice(1)) : [];
         // Decide later that put an earlier revision back changed the draft, so it can't say nothing did. One that kept a
         // replacement's new version in the draft says the next publish uses it, as the CLI's defer does.
         const head = kind === 'defer' && (outcome.event.decisions.at(-1)?.writes?.length ?? 0) > 0 ? DONE_ANSWER.putBack : ((await replacementAnswer(input.root, kind, outcome.event)) ?? DONE[kind]);
@@ -488,11 +565,11 @@ export async function runInboxAction(
     }
     // Refreshing doesn't change what the draft holds, so this refusal names what changed and what to do, with no refresh to offer.
     if (kind === 'defer' && outcome.code === 'stale' && MOVED_REFUSAL.test(outcome.message)) return answer('refused', input.eventId, MOVED_ANSWER);
-    // #118: an archive that stopped after a series or its decision landed wrote something, so none of the "nothing was
+    // #118: an action that stopped after a series, a record or its decision landed wrote something, so none of the "nothing was
     // written" answers fits, whatever the writer or the event's write said.
-    const partial = kind === 'archive' ? await partWritten() : null;
+    const partial = await partWritten();
     if (partial !== null) {
-        console.warn(`[curation] The inbox archive on ${input.eventId} stopped part way: ${scrub(outcome.message, [dataRootStatus().root, configuredLibraryRoot()])}`);
+        console.warn(`[curation] The inbox ${kind} on ${input.eventId} stopped part way: ${scrub(outcome.message, [dataRootStatus().root, configuredLibraryRoot()])}`);
         return answer('failed', input.eventId, partial);
     }
     // A set still building is the item waiting, not the data root failing.
@@ -502,5 +579,6 @@ export async function runInboxAction(
     const status = STATUS_FOR[outcome.code] as 'refused' | 'invalid' | 'failed';
     // 14-1's own words, IDs and all, stay in the server log.
     if (status === 'failed') console.warn(`[curation] The inbox ${kind} on ${input.eventId} failed: ${scrub(outcome.message, [dataRootStatus().root, configuredLibraryRoot()])}`);
-    return answer(status, input.eventId, pageWording(outcome.message, status), kind === 'bind' ? bindField(outcome.message) : undefined);
+    const named = kind === 'approve' && status === 'refused' ? await namedRefusal(input.root, outcome.message) : null;
+    return answer(status, input.eventId, named ?? pageWording(outcome.message, status), kind === 'bind' ? bindField(outcome.message) : undefined);
 }

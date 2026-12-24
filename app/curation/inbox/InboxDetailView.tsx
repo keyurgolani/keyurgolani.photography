@@ -223,6 +223,11 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
     const status = statusLabel(detail);
     const failure = failureNotice(detail);
     const response = systemResponse(detail, labelOf);
+    const retry = detail.retryWaiting ? (
+        <>
+            You asked for another try on <LocalTime at={detail.retryWaiting} />. The watcher does it on its next pass.
+        </>
+    ) : null;
     return (
         // `id="item"` is where every row's link lands; a phone shows only this then.
         <section className={styles.detail} id="item" aria-labelledby="item-heading">
@@ -266,7 +271,7 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                         <p>
                             <strong>{failure.reason}</strong>
                         </p>
-                        {failure.next ? <p>{failure.next}</p> : null}
+                        {failure.next || retry ? <p>{failure.next ?? retry}</p> : null}
                     </div>
                 ) : null}
                 <Facts
@@ -276,6 +281,8 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                         ...(detail.waiting ? [{ label: 'Waiting', value: `${sentence(detail.waiting)}. Act on it once the set is ready.` }] : []),
                         // #17: a new photograph's pending merge says so under its unavailable approve instead.
                         ...(detail.bindWaiting?.kind === 'bind' ? [{ label: 'Bind waiting', value: bindWaitingText(detail.bindWaiting) }] : []),
+                        // A processing failure says it in its strip above.
+                        ...(retry && !failure ? [{ label: 'Retry waiting', value: retry }] : []),
                         // As `curation show` says it, from the same placement lookup.
                         ...(detail.placedBy ? [{ label: 'Already placed', value: `${sentence(detail.placedBy)}, so it needs no judgment while it stays there.` }] : []),
                         ...(detail.unplacedSeries ? [{ label: 'No longer placed', value: `To put it back, reopen it and approve it into ${labelOf(detail.unplacedSeries)}.` }] : []),

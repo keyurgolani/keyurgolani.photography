@@ -1,11 +1,11 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useRef, type FormEvent } from 'react';
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
 import styles from '../curator.module.css';
 import { keepPage } from '../keepPage';
 import { bulkItems } from './actions';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
-import { carryDraft } from './journey';
+import { carryDraft, forgetPicks, holdsDraft, rememberedPicks, rememberPick } from './journey';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
 import { BULK_FORM_ID, BULK_IDLE, DEFER_LABEL } from '@/lib/curation/inbox-view';
 
@@ -27,6 +27,8 @@ interface BulkActionsProps {
 }
 
 const sendBulk = keepPage(bulkItems);
+/** Why Leave unassigned left a row alone: what's typed on it is in this tab only, which the server can't see. */
+const HELD_WORDS = "It has words you haven't saved. Open it first.";
 const BULK_HINT = 'For the rows you tick. Leave unassigned approves into the draft, with no series.';
 
 /**
@@ -47,12 +49,15 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
     useEffect(() => {
         if (state.status === 'idle') return;
         const done = new Set(state.results.filter((result) => result.status === 'done').map((result) => result.eventId));
+        forgetPicks(rememberedPicks().filter((pick) => done.has(pick.split(':')[0])));
         for (const entry of deferred.current) {
             const [id, version] = entry.split(':');
             if (done.has(id)) carryDraft(id, Number(version), Number(version) + 1);
         }
         deferred.current = [];
     }, [state]);
+    // The last press: the rows as they were then, since an approved one leaves the list, and the ones it left out.
+    const [press, setPress] = useState<{ rows: Record<string, BulkRow>; held: string[]; sent: boolean; serial: number }>({ rows: {}, held: [], sent: true, serial: 0 });
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         // As ItemActions: while the action is out, aria-disabled, never `disabled`, so a focused button keeps focus.
@@ -64,14 +69,27 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
         if (!(submitter instanceof HTMLButtonElement) || submitter.name !== 'intent' || (submitter.value !== 'defer' && submitter.value !== 'unassigned')) return;
         const form = new FormData(event.currentTarget);
         form.set(submitter.name, submitter.value);
+        // An approval saves only what the server holds, so a row with words typed here and not saved isn't sent.
+        const picked = form.getAll('items').map(String);
+        const held = submitter.value === 'unassigned' ? picked.filter((value) => holdsDraft(value.split(':')[0])) : [];
+        const sent = picked.length === 0 || held.length < picked.length;
+        if (held.length > 0) {
+            form.delete('items');
+            for (const value of picked) if (!held.includes(value)) form.append('items', value);
+        }
+        setPress({ rows, held: held.map((value) => value.split(':')[0]), sent, serial: press.serial + 1 });
+        if (!sent) return;
         deferred.current = submitter.value === 'defer' ? form.getAll('items').map(String) : [];
         startTransition(() => dispatch(form));
     };
     const off = submitOff(pending);
-    const answered = state.status === 'idle' ? null : state;
-    const left = answered?.results.filter((result) => result.status !== 'done') ?? [];
+    // A press that sent nothing has no answer from the server, and the one before it is about another press.
+    const answered = state.status === 'idle' || !press.sent ? null : state;
+    const held = pending ? [] : press.held.map((eventId) => ({ eventId, message: HELD_WORDS }));
+    const left = [...held, ...(answered?.results.filter((result) => result.status !== 'done') ?? [])];
+    const rowOf = (eventId: string): BulkRow => rows[eventId] ?? press.rows[eventId] ?? { label: 'An item no longer on this page', href: `/curation/inbox?item=${eventId}#item` };
     const leftTitle = left.length === 1 ? '1 item was left as it is' : `${left.length} items were left as they are`;
-    const entries: SummaryEntry[] = left.map((result) => ({ text: rows[result.eventId]?.label ?? 'An item no longer on this page', href: rows[result.eventId]?.href ?? `/curation/inbox?item=${result.eventId}#item`, note: result.message }));
+    const entries: SummaryEntry[] = left.map((result) => ({ text: rowOf(result.eventId).label, href: rowOf(result.eventId).href, note: result.message }));
     // A8 review S1: items that went through with an answer of their own, said with the headline, once.
     const noted = answered?.results.filter((result) => result.status === 'done' && result.note) ?? [];
     return (
@@ -104,7 +122,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
                             <ul className={styles.errorList}>
                                 {noted.map((result) => (
                                     <li key={result.eventId}>
-                                        <a href={rows[result.eventId]?.href ?? `/curation/inbox?item=${result.eventId}#item`}>{rows[result.eventId]?.label ?? 'An item no longer on this page'}</a>
+                                        <a href={rowOf(result.eventId).href}>{rowOf(result.eventId).label}</a>
                                         <span>: {result.message}</span>
                                     </li>
                                 ))}
@@ -115,8 +133,8 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
             </div>
             {answered?.status === 'invalid' ? (
                 <ErrorSummary id="bulk-summary" title={answered.message} focusKey={answered.serial} state="invalid" entries={firstPick ? [{ text: 'The items to select', href: `#${firstPick}`, target: firstPick }] : []} />
-            ) : answered && left.length > 0 ? (
-                <ErrorSummary id="bulk-summary" title={leftTitle} focusKey={answered.serial} state={answered.status} entries={entries} />
+            ) : left.length > 0 ? (
+                <ErrorSummary id="bulk-summary" title={leftTitle} focusKey={press.sent ? (answered?.serial ?? 0) : -press.serial} state={answered?.status ?? 'refused'} entries={entries} />
             ) : null}
         </form>
     );
@@ -125,8 +143,13 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
 /**
  * A row's checkbox for the bulk actions, which InboxList's Pick puts beside the row's link. It's this form's by its
  * `form` attribute, and its own client component so that it takes keepEnterOffChoices(): Enter on a ticked box would
- * otherwise send this form by its first button, Decide later on selected.
+ * otherwise send this form by its first button, Decide later on selected. The tab keeps its tick, so opening an item to
+ * look at it and coming back leaves the selection as it was. Only the rows on the page are ever sent.
  */
 export function PickBox({ id, value }: { id: string; value: string }) {
-    return <input className={styles.pickBox} type="checkbox" name="items" form={BULK_FORM_ID} id={id} value={value} onKeyDown={keepEnterOffChoices} />;
+    const ref = useRef<HTMLInputElement>(null);
+    useEffect(() => {
+        if (ref.current && rememberedPicks().includes(value)) ref.current.checked = true;
+    }, [value]);
+    return <input ref={ref} onChange={(event) => rememberPick(value, event.target.checked)} autoComplete="off" className={styles.pickBox} type="checkbox" name="items" form={BULK_FORM_ID} id={id} value={value} onKeyDown={keepEnterOffChoices} />;
 }

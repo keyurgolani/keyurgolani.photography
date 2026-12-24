@@ -463,7 +463,7 @@ describe('runInboxAction', () => {
         event = (await readEvent(f.root, ids[0]))!;
         expect(ready(await loadInbox(ids[0])).selected?.placed?.seriesIds).toEqual([DRAFT]);
         const state = await runInboxAction('approve', itemForm(event, null, { series: 'unassigned', decorative: 'off' }));
-        expect(state).toMatchObject({ status: 'refused', message: expect.stringMatching(/already in a series/) });
+        expect(state).toMatchObject({ status: 'refused', message: expect.stringContaining(`already in ${(await readAuthoredRecord(f.root, 'series', DRAFT))!.title}, and approving doesn't take it out`) });
         expect(state.status !== 'idle' && state.message).not.toMatch(/evt_|ph_|rev_|ser_|sha256-/);
         expect((await readEvent(f.root, ids[0]))?.version).toBe(event.version);
     });
