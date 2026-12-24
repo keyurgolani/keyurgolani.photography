@@ -462,15 +462,16 @@
 }
 
 /* No usable set, or its file failed: a reserved box on the dark ground with the
-   series page's missing-image copy and its hairline, in the photograph's shape
-   when the record has one, so it never reads as a photograph still loading,
+   series page's missing-image copy, fill and hairline, in the photograph's shape
+   when the record has one, so it never reads as a photograph still loading.
+   Its words say what it is, so it has no diagonal, which a wordless box needs,
    and Previous, Next, and the reading area stay where they are. */
 .missing {
   display: flex;
   align-items: flex-end;
   padding: 0.75rem 0.875rem;
   box-shadow: inset 0 0 0 1px var(--cc-rule);
-  background: linear-gradient(to top right, transparent calc(50% - 0.5px), var(--cc-rule) calc(50% - 0.5px), var(--cc-rule) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+  background: color-mix(in srgb, var(--cc-ink) 6%, transparent);
 }
 
 .missingLabel {
@@ -483,8 +484,7 @@
 
 /* A file that failed (#7): what happened, the alt, and Retry, stacked at the box's foot. The box keeps the
    photograph's shape, so a long alt or enlarged text scrolls inside it instead of moving Previous, Next, or the
-   reading area; Retry inside it keeps that scroll reachable by keyboard. The diagonal stays behind the words on a
-   solid ground, so the alt reads at its contrast. */
+   reading area; Retry inside it keeps that scroll reachable by keyboard. */
 .failed {
   flex-direction: column;
   align-items: flex-start;
@@ -505,12 +505,6 @@
   font-size: var(--gah-type-ui);
   font-weight: 500;
   line-height: 1.4;
-}
-
-.failedLabel,
-.failedAlt {
-  padding: 0.125rem 0.25rem;
-  background: var(--cc-chrome);
 }
 
 .failedAlt {
