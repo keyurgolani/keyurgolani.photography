@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { mediaListenerCounts, setPrefersReducedMotion } from '@/test/matchMedia';
 import { setDocumentVisibility } from '@/test/visibility';
 import HomeChromeController, { HomeChrome, HomeVignette } from '../HomeChromeController';
-import { HOME_CHROME_FADE_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from '../homeChromeConfig';
+import { HOME_CHROME_FADE_MS, HOME_CHROME_FIRST_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from '../homeChromeConfig';
 import { useHomeChrome, type HomeChromeApi } from '../useHomeChrome';
 
 const IDLE = HOME_CHROME_IDLE_MS;
@@ -739,7 +739,7 @@ describe('HomeChromeController', () => {
       expect(state()).toBe('immersive');
     });
 
-    it('a photograph shown ends loading at once and stays immersive, and the intro settling on its own report shows the chrome for one idle', () => {
+    it('a photograph shown ends loading at once and stays immersive, and a moment after the intro settles on its own report the chrome shows for one idle', () => {
       renderHome({ loading: true });
       act(() => api.reportPhoto('shown'));
       expect(main()).toHaveAttribute('data-home-loading', 'false');
@@ -750,6 +750,10 @@ describe('HomeChromeController', () => {
       expect(main()).toHaveAttribute('data-home-intro', 'revealing');
       act(() => api.reportIntro('settled'));
       expect(main()).toHaveAttribute('data-home-intro', 'settled');
+      // The photograph alone first.
+      advance(HOME_CHROME_FIRST_MS - 1);
+      expect(state()).toBe('immersive');
+      advance(1);
       expect(state()).toBe('interactive');
       expect(holds()).toBe('');
       advance(IDLE - 1);
@@ -761,7 +765,8 @@ describe('HomeChromeController', () => {
       expect(state()).toBe('immersive');
     });
 
-    it('with no intro to play, as under reduced motion, the chrome waits for the photograph', () => {
+    it('with no intro to play, as under reduced motion, the chrome waits for the photograph, and for nothing after it', () => {
+      setPrefersReducedMotion(true);
       renderHome({ loading: true });
       act(() => api.reportIntro('settled'));
       expect(state()).toBe('immersive');
@@ -777,6 +782,7 @@ describe('HomeChromeController', () => {
       advance(IDLE * 2);
       expect(state()).toBe('immersive');
       act(() => setDocumentVisibility('visible'));
+      advance(HOME_CHROME_FIRST_MS);
       expect(state()).toBe('interactive');
     });
 

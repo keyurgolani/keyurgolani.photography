@@ -62,7 +62,7 @@ vi.mock('framer-motion', async () => {
 });
 
 /** The minimum ripple time, then the lead before the mask opens. */
-const RIPPLES_MS = 2400;
+const RIPPLES_MS = 1200;
 const LEAD_MS = 300;
 /** The mask's duration. */
 const MASK_MS = 1200;

@@ -28,8 +28,8 @@ interface HeroRevealProps {
   brief?: boolean;
 }
 
-/** At least two ripple cycles play before the reveal. */
-const MIN_RIPPLE_MS = 2400;
+/** At least one ripple cycle plays before the reveal. A photograph that's ready isn't held back for more. */
+const MIN_RIPPLE_MS = 1200;
 /** The ripples fade this long before the mask starts to open. */
 const RIPPLE_FADE_LEAD_MS = 300;
 /** How long the mask takes to open from the portrait to the whole viewport. */
@@ -241,7 +241,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
     revealEndRef.current = setTimeout(settle, EXIT_MS);
   }, [clearIntroTimers, revealProgress, landing, settle]);
 
-  // Loading ending starts the exit once at least two ripple cycles have played, or at once when it's brief.
+  // Loading ending starts the exit once a ripple cycle has played, or at once when it's brief.
   useEffect(() => {
     if (isLoading || reducedMotion || revealInitiatedRef.current || settledRef.current) return;
     const waitForRipples = brief ? 0 : Math.max(0, MIN_RIPPLE_MS - (Date.now() - mountTimeRef.current));

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { V110_LANE } from '@/components/badgePlace';
 import type { HomeImage, HomePhoto, PublishedHome } from '@/lib/catalog/projections/home';
 import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
-import { HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from '../homeChromeConfig';
+import { HOME_CHROME_FIRST_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from '../homeChromeConfig';
 import { HOME_AUTO_ADVANCE_MS } from '../homePlayback';
 import { heroSizes } from '../heroSizes';
 import { setPrefersReducedMotion } from '@/test/matchMedia';
@@ -450,7 +450,7 @@ describe('CatalogHome', () => {
   });
 
   describe('loading and playback', () => {
-    it('stays loading until the opening photograph loads, then shows the chrome for one idle and advances a full interval later', async () => {
+    it('stays loading until the opening photograph loads, then clear for a moment, then under the chrome for one idle, and advances a full interval later', async () => {
       await renderHome();
       expect(loading()).toBe('true');
       expect(screen.getByTestId('hero-reveal')).toHaveAttribute('data-loading', 'true');
@@ -462,11 +462,14 @@ describe('CatalogHome', () => {
       load(3);
       expect(loading()).toBe('false');
       expect(main()).toHaveAttribute('data-home-intro', 'settled');
-      // The chrome up on its own holds nothing: the slideshow starts under it.
+      expect(main()).toHaveAttribute('data-interface-state', 'immersive');
+      expect(playback()).toBe('advancing');
+      advance(HOME_CHROME_FIRST_MS);
+      // The chrome up on its own holds nothing: the slideshow runs under it.
       expect(main()).toHaveAttribute('data-interface-state', 'interactive');
       expect(holds()).toBe('');
       expect(playback()).toBe('advancing');
-      advance(HOME_AUTO_ADVANCE_MS - 1);
+      advance(HOME_AUTO_ADVANCE_MS - HOME_CHROME_FIRST_MS - 1);
       expect(main()).toHaveAttribute('data-interface-state', 'immersive');
       expect(position()).toBe('03 / 04');
       advance(1);
@@ -1757,7 +1760,9 @@ describe('CatalogHome', () => {
       it('Home\'s own skipped failure brings nothing up', async () => {
         await renderHome();
         load(3);
-        tick();
+        // The controls' own first showing comes and goes.
+        advance(HOME_CHROME_FIRST_MS);
+        advance(HOME_AUTO_ADVANCE_MS - HOME_CHROME_FIRST_MS);
         fail(0);
         expect(main()).toHaveAttribute('data-interface-state', 'immersive');
         expect(holds()).toBe('');

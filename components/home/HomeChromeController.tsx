@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDocumentVisible } from '../motion/useDocumentVisible';
 import { usePrefersReducedMotion } from '../motion/usePrefersReducedMotion';
-import { HOME_CHROME_FADE_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from './homeChromeConfig';
+import { HOME_CHROME_FADE_MS, HOME_CHROME_FIRST_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from './homeChromeConfig';
 import { HOVER, initialChrome, KEYBOARD_FOCUS, MENU, PRESS, reduceChrome, type ChromeEvent, type ChromeState, type IntroPhase } from './homeChrome';
 import { ChromeContext, useChromeContext, type ChromeContextValue, type HomeChromeApi, type HomeState } from './useHomeChrome';
 import styles from './HomeChrome.module.css';
@@ -48,7 +48,7 @@ type HomeChromeControllerProps = {
  * The one owner of Home chrome visibility. A first visit starts immersive, with the
  * chrome invisible and untargetable but still in the document, and any intent
  * shows it: a mouse or pen that moves once the intro has settled, focus, a
- * key, a wheel or scroll, or a first tap, which only reveals. The end of the opening shows it once too, so a
+ * key, a wheel or scroll, or a first tap, which only reveals. It shows once too, a moment after the opening ends, so a
  * first-time visitor sees whose site it is and that there are controls, and coming back starts with it up. It recedes `idleMs` after the last activity
  * unless a hold stands. It renders Home's `<main>` with the state as data
  * attributes, and one setTimeout arms the idle, so mouse movement doesn't
@@ -114,15 +114,24 @@ export default function HomeChromeController({
     send({ type: 'activity' });
   }, [send]);
 
-  // Once per visit to Home, as its opening ends, or at once on coming back, which has none: a visitor who does nothing sees
-  // the name, the title and the controls for one idle, then the photograph alone. A hidden tab waits until it's looked at.
+  // Once per visit to Home, a moment after its opening ends, so the photograph is seen clear first, or at once with no
+  // opening, as on coming back or with reduced motion: a visitor who does nothing sees the name, the title and the controls
+  // for one idle, then the photograph alone. A hidden tab waits until it's looked at.
   const opening = state.loading || state.intro !== 'settled';
   const introduced = useRef(false);
   useEffect(() => {
     if (introduced.current || opening || !documentVisible) return;
-    introduced.current = true;
-    activity();
-  }, [opening, documentVisible, activity]);
+    const introduce = () => {
+      introduced.current = true;
+      activity();
+    };
+    if (reducedMotion || initialIntro === 'settled') {
+      introduce();
+      return;
+    }
+    const timer = setTimeout(introduce, HOME_CHROME_FIRST_MS);
+    return () => clearTimeout(timer);
+  }, [opening, documentVisible, reducedMotion, initialIntro, activity]);
 
   const setHeld = useCallback(
     (reason: string, held: boolean) => {
