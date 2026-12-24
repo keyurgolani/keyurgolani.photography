@@ -12,7 +12,7 @@ import { heroSizes } from '../heroSizes';
 import { setPrefersReducedMotion } from '@/test/matchMedia';
 import { setDocumentVisibility } from '@/test/visibility';
 
-// Like the real intro without its timers: loading while Home loads, revealing after, then settled.
+// Like the real intro without its timers: loading while Home loads, revealing after, then settled. Reduced motion has none.
 vi.mock('@/components/HeroReveal', async () => {
   const { useEffect, useState } = await import('react');
   return {
@@ -25,7 +25,7 @@ vi.mock('@/components/HeroReveal', async () => {
       onSettled: () => void;
       onPhaseChange?: (phase: 'loading' | 'revealing' | 'settled') => void;
     }) {
-      const [settled, setSettled] = useState(!isLoading);
+      const [settled, setSettled] = useState(() => !isLoading || globalThis.window?.matchMedia('(prefers-reduced-motion: reduce)').matches);
       useEffect(() => {
         if (!isLoading) setSettled(true);
       }, [isLoading]);
@@ -481,9 +481,12 @@ describe('CatalogHome', () => {
       expect(loading()).toBe('false');
       expect(screen.queryByTestId('hero-reveal')).toBeNull();
       expect(playback()).toBe('not-ready');
-      advance(HOME_AUTO_ADVANCE_MS * 2);
       expect(position()).toBe('03 / 04');
+      advance(HOME_AUTO_ADVANCE_MS * 2);
+      expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
+      expect(position()).toBe('Loading');
       load(3);
+      expect(position()).toBe('03 / 04');
       expect(playback()).toBe('advancing');
       second.unmount();
     });
@@ -525,13 +528,56 @@ describe('CatalogHome', () => {
       expect(holds()).toBe('');
     });
 
-    it('with reduced motion the wait is read and never drawn, so nothing covers the photograph already there', async () => {
+    it('with reduced motion the wait is said among the controls, so nothing covers the photograph already there', async () => {
       setPrefersReducedMotion(true);
       await renderHome();
       expect(loading()).toBe('true');
-      expect(screen.getByText('Loading').closest('.sr-only')).not.toBeNull();
+      expect(failure()).toBe('');
+      advance(1000);
+      expect(failure()).toBe('Loading');
+      expect(position()).toBe('Loading');
+      expect(screen.getByRole('status').closest('[data-home-chrome]')).not.toBeNull();
       load(3);
-      expect(screen.queryByText('Loading')).toBeNull();
+      expect(failure()).toBe('');
+      expect(position()).toBe('03 / 04');
+    });
+
+    it('says a first photograph is still loading once the opening is over, and only then', async () => {
+      await renderHome();
+      advance(HOME_LOADING_TIMEOUT_MS);
+      expect(failure()).toBe('');
+      advance(1000);
+      expect(failure()).toBe('Loading');
+      expect(position()).toBe('Loading');
+      load(3);
+      expect(failure()).toBe('');
+    });
+
+    it('a small copy stands in for a first photograph that takes over 1.5 s, over its blur, and for no later one', async () => {
+      const copies: HTMLImageElement[] = [];
+      const NativeImage = window.Image;
+      vi.stubGlobal('Image', function () {
+        const copy = new NativeImage();
+        copies.push(copy);
+        return copy;
+      });
+      const complete = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
+      const asked = () => copies.map((copy) => copy.getAttribute('src')).filter(Boolean);
+      await renderHome();
+      advance(1499);
+      expect(asked()).toEqual([]);
+      advance(1);
+      expect(asked()).toEqual([image(3).variants.w400.webp.url]);
+      act(() => {
+        copies.forEach((copy) => copy.onload?.(new Event('load')));
+      });
+      expect(slideImage(3)!.style.backgroundImage).toContain('w400.webp');
+      complete.mockRestore();
+      load(3);
+      click('Next photograph');
+      advance(3000);
+      expect(copies.filter((copy) => copy.getAttribute('src')?.includes(id(0)))).toEqual([]);
+      vi.unstubAllGlobals();
     });
 
     it('an opening AVIF that failed before hydration takes its WebP retry, not a failure, and the WebP load commits (#6)', async () => {

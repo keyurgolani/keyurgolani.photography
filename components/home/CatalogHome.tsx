@@ -5,10 +5,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { V110_LANE } from '@/components/badgePlace';
 import HeroReveal from '@/components/HeroReveal';
 import { useDocumentVisible } from '@/components/motion/useDocumentVisible';
-import { usePrefersReducedMotion } from '@/components/motion/usePrefersReducedMotion';
 import { padPosition } from '@/components/positionLabel';
 import LinkPending from '@/components/site/LinkPending';
-import LoadingState from '@/components/site/LoadingState';
 import SiteNav from '@/components/site/SiteNav';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import { stepForKey } from '@/components/viewer/viewerKeys';
@@ -105,6 +103,9 @@ const NONE: readonly HomeLoopSeries[] = [];
  */
 const OPENING_ATTEMPTS = 2;
 
+/** How long Home waits on its first photograph, once the opening is over, before it says so: a quick one never flashes the word. */
+const LOADING_NOTE_MS = 1000;
+
 /** Automatic failures in a row that suspend playback until the visitor moves it, or presses Play. */
 const SUSPEND_AFTER = 2;
 
@@ -145,7 +146,6 @@ interface FeaturedHomeProps {
 function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = null }: FeaturedHomeProps) {
   const { reportPhoto, reportIntro, reportHomeState, loading, hold, release } = useHomeChrome();
   const routes = useSiteRoutes();
-  const reducedMotion = usePrefersReducedMotion();
   const visible = useDocumentVisible();
   const [isSettled, setIsSettled] = useState(hasCompletedHomeHeroIntro);
   /** Something has committed: the opening walk is over. */
@@ -207,6 +207,18 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
   /** The opening walk's image requests that failed, toward OPENING_ATTEMPTS, and the photographs it has tried. */
   const walkRequests = useRef(0);
   const walkTried = useRef(0);
+
+  // Past the opening with nothing on screen but a stand-in, so Home says the photograph is still coming.
+  const awaitingFirst = isSettled && !shown && !unavailable;
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!awaitingFirst) return;
+    const timer = setTimeout(() => setLate(true), LOADING_NOTE_MS);
+    return () => {
+      clearTimeout(timer);
+      setLate(false);
+    };
+  }, [awaitingFirst]);
 
   const note = unavailable
     ? 'These photographs can’t be shown right now.'
@@ -465,14 +477,6 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
         />
       </div>
 
-      {/* Read, never drawn: the photograph, or its blur, has been on screen since the server's HTML, so anything over it
-          is a flash, and the setting asks for none. */}
-      {reducedMotion && loading && (
-        <div className="sr-only">
-          <LoadingState />
-        </div>
-      )}
-
       <HomeVignette />
       <HomeChrome
         nav={<SiteNav />}
@@ -502,6 +506,8 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
           <div className={styles.sequence}>
             <div role="status" className={styles.failure} data-failed={note !== null ? '' : undefined} data-glass={note !== null ? 'note' : undefined}>
               {note !== null && <p>{note}</p>}
+              {/* Shown where the position goes, so nothing moves for it. Read from here. */}
+              {late && <p className="sr-only">Loading</p>}
             </div>
             {(showActions || unavailable) && (
               <FailureActions onLeftWithFocus={handleActionsLeft}>
@@ -517,6 +523,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
             <HomeSequenceControls
               index={onScreen.position}
               count={onScreen.count}
+              loading={late}
               steps={photoIds.length}
               wantsPlay={playback.wantsPlay && !suspended}
               onPrev={prev}

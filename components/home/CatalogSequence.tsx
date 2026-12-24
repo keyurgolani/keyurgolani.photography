@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveMessage } from '@/components/liveMessage';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
+import { stopFetching } from '@/components/stopFetching';
 import type { HomePhoto as CatalogPhoto } from '@/lib/catalog/projections/home';
 import type { PlaybackState } from './homePlayback';
 import styles from './HomeSequence.module.css';
@@ -190,6 +191,7 @@ export default function CatalogSequence({ photoIds, photos, recordsFailed, faile
                 alt={record?.alt ?? ''}
                 priority={id === activeId}
                 lead={id === openingId}
+                first={on && !anyDecoded}
                 onDecoded={markDecoded}
                 onGone={markGone}
                 onFailed={onImageFailed}
@@ -232,6 +234,8 @@ interface SlideImageProps {
   priority: boolean;
   /** The opening photograph: preloaded from the head, with the srcset and sizes its <picture> has. */
   lead: boolean;
+  /** It's on screen with nothing decoded yet, so its blur, or nothing, is all there is to see. */
+  first: boolean;
   onDecoded: (photoId: string) => void;
   /** It unmounted, so its decode no longer counts. */
   onGone: (photoId: string) => void;
@@ -261,8 +265,11 @@ function decodeThen(element: HTMLImageElement, live: () => boolean, onDecoded: (
   );
 }
 
+/** How long the first photograph may take before a small copy of it stands in. */
+export const STAND_IN_MS = 1500;
+
 /** One attempt at a photograph's image. Retry remounts it with a new key, since a failed image's decode() doesn't fetch again. */
-function SlideImage({ id, image, crop, alt, priority, lead, onDecoded, onGone, onFailed }: SlideImageProps) {
+function SlideImage({ id, image, crop, alt, priority, lead, first, onDecoded, onGone, onFailed }: SlideImageProps) {
   const ref = useRef<HTMLImageElement>(null);
   const mounted = useRef(false);
   const settle = useCallback(() => {
@@ -282,6 +289,29 @@ function SlideImage({ id, image, crop, alt, priority, lead, onDecoded, onGone, o
     // Only the settled state at mount matters. Later loads and errors arrive as events.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // On a slow connection the smallest file stands in for the first photograph, over its 20 px blur, as the Viewer's does.
+  // Later photographs need none: the one before stays up.
+  const small = image.variants.w400.webp.url;
+  useEffect(() => {
+    if (!first) return;
+    const copy = new Image();
+    const timer = setTimeout(() => {
+      if (ref.current?.complete !== false) return;
+      copy.onload = () => {
+        const element = ref.current;
+        if (!element || element.complete) return;
+        element.style.backgroundImage = [`url("${small}")`, element.style.backgroundImage].filter(Boolean).join(', ');
+        element.style.backgroundSize = 'cover';
+        element.style.backgroundPosition = 'var(--photo-lqip-position, center)';
+      };
+      copy.src = small;
+    }, STAND_IN_MS);
+    return () => {
+      clearTimeout(timer);
+      copy.onload = null;
+      if (!copy.complete) stopFetching(copy);
+    };
+  }, [first, small]);
   return (
     <ResponsivePhoto
       ref={ref}

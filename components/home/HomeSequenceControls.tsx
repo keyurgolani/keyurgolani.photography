@@ -10,6 +10,8 @@ interface HomeSequenceControlsProps {
   /** The position shown, from 0, and what it's out of: the photograph's place in its own series. */
   index: number;
   count: number;
+  /** The first photograph is still on its way: the word stands where the position goes. The caller says it to a screen reader. */
+  loading?: boolean;
   /** How many photographs Previous and Next move through, when that isn't `count`: Home's loop of featured series. Under two, no controls. */
   steps?: number;
   /** From useHomePlayback. It alone picks the button's name, so holds and hidden tabs never change it. */
@@ -32,6 +34,7 @@ interface HomeSequenceControlsProps {
 const HomeSequenceControls: React.FC<HomeSequenceControlsProps> = ({
   index,
   count,
+  loading = false,
   steps = count,
   wantsPlay,
   onPrev,
@@ -61,7 +64,9 @@ const HomeSequenceControls: React.FC<HomeSequenceControlsProps> = ({
           <ChevronLeft size={24} aria-hidden="true" />
         </button>
         {/* Padded to the digits of the total, as the Viewer's is (#4, #7): 07 / 12, 007 / 115. */}
-        <span className={styles.position}>{positionLabel(index + 1, count)}</span>
+        <span className={styles.position} aria-hidden={loading || undefined}>
+          {loading ? 'Loading' : positionLabel(index + 1, count)}
+        </span>
         <button ref={nextRef} type="button" className={styles.button} aria-label="Next photograph" onClick={onNext}>
           <ChevronRight size={24} aria-hidden="true" />
         </button>
