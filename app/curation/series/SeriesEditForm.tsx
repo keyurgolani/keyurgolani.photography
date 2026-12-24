@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { Save } from 'lucide-react';
 import styles from '../curator.module.css';
+import PressButton from '../PressButton';
 import DraftNote from '../inbox/DraftNote';
 import { dropOlderWords, forgetDraft, keepOlderWords, olderWords, rememberDraft, rememberedDraft, setAside } from '../inbox/journey';
 import OlderWords from '../inbox/OlderWords';
@@ -21,9 +22,6 @@ const TEXTS = ['title', 'statement', 'shortStatement'] as const;
 type TextName = (typeof TEXTS)[number];
 /** The fields' names in a sentence. */
 const TEXT_LABEL: Record<TextName, string> = { title: 'title', statement: 'statement', shortStatement: 'short statement' };
-
-/** What the submit button says while an action is out: unavailable, but focusable still (#1's focus contract). */
-const offWhile = (pending: boolean) => ({ 'aria-disabled': pending || undefined, 'data-off': pending ? 'true' : undefined });
 
 type Refs = Record<TextName, RefObject<HTMLInputElement | HTMLTextAreaElement | null>> & { visibility: RefObject<HTMLFieldSetElement | null> };
 
@@ -334,10 +332,10 @@ export default function SeriesEditForm({ detail, activeRevisionId }: { detail: S
                 <Fields key={`${textOf(detail)}${detail.visibility}`} detail={detail} activeRevisionId={activeRevisionId} state={state} refs={refs} saving={pending} />
                 <p className={styles.hint}>Saving changes the draft only. {NOTHING_PUBLIC}</p>
                 <div className={styles.actions}>
-                    <button type="submit" className={`${styles.button} ${styles.primary}`} {...offWhile(pending)}>
+                    <PressButton className={`${styles.button} ${styles.primary}`} off={pending} working={pending ? 'Saving…' : null}>
                         <Save size={16} aria-hidden="true" />
                         Save
-                    </button>
+                    </PressButton>
                 </div>
             </form>
             <SeriesAnswer state={state} regionRef={answerRef} refreshHref={`/curation/series/${detail.id}`} />

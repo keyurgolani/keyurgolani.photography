@@ -57,6 +57,8 @@ describe('the public routes', () => {
             'app/api/curation/logout/route.ts',
             'app/api/curation/media/[photoId]/[assetRevision]/[profileId]/[variant]/route.ts',
             'app/curation/CuratorHeader.tsx',
+            // Round four: a submit button that says what its press is doing.
+            'app/curation/PressButton.tsx',
             'app/curation/PressLost.tsx',
             'app/curation/SignOut.tsx',
             'app/curation/inbox/ArrivalStrip.tsx',

@@ -124,8 +124,10 @@ async function pressWhileHeld(page: Page, button: Locator) {
     const held = await holdNextPost(page, '/curation/inbox');
     await page.keyboard.press('Enter');
     await held.sent;
-    await expect(button).toHaveAttribute('aria-disabled', 'true');
-    await expect(button).toBeFocused();
+    // By its focus, not its name, which says what it's doing meanwhile ("Approving…").
+    const pressed = page.locator('button:focus');
+    await expect(pressed).toHaveAttribute('aria-disabled', 'true');
+    await expect(pressed).toHaveText(/ing…$/);
     await held.release();
 }
 

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
 import { Save } from 'lucide-react';
 import styles from '../curator.module.css';
+import PressButton from '../PressButton';
 import DraftNote from '../inbox/DraftNote';
 import { dropOlderWords, keepOlderWords, underDecorative } from '../inbox/journey';
 import OlderWords from '../inbox/OlderWords';
 import { submitGate } from '../inbox/useHydrated';
 import series from './series.module.css';
-import { offWhile } from './useOrder';
 import { keepWords, keyOf, opening, sameWords, type Typed } from './wordsDraft';
 import { asStored, FIELD_LIMITS, lengthNote, oneLine } from '@/lib/catalog/plain-text';
 import type { PhotoWords, WordsActionState, WordsField } from '@/lib/curation/series-view';
@@ -148,10 +148,10 @@ export default function PhotoWordsForm({ photoId, name, words, state, saving, pe
             </p>
             {unsaved ? <DraftNote kept={kept} /> : null}
             <div className={styles.actions}>
-                <button type="submit" className={`${styles.button} ${styles.primary}`} aria-label={`Save words: ${name}`} {...offWhile(saving || pending)}>
+                <PressButton className={`${styles.button} ${styles.primary}`} aria-label={`${saving ? 'Saving…' : 'Save words'}: ${name}`} off={saving || pending} working={saving ? 'Saving…' : null}>
                     <Save size={16} aria-hidden="true" />
                     Save words
-                </button>
+                </PressButton>
                 <button type="button" className={styles.button} aria-label={`Close: ${name}`} onClick={onClose}>
                     Close
                 </button>

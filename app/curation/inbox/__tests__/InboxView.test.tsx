@@ -768,10 +768,12 @@ describe('the forms', () => {
             approve.focus();
             await press(approve);
             // aria-disabled, not disabled: a focused button that turns disabled drops focus to the page's body.
-            for (const name of ['Save edits', 'Decide later', 'Approve into draft', 'Dismiss']) {
+            // The one pressed says what it's doing; the others keep their names, dimmed.
+            for (const name of ['Save edits', 'Decide later', 'Approving…', 'Dismiss']) {
                 const button = screen.getByRole('button', { name });
                 expect(button).toBeEnabled();
                 expect(button).toHaveAttribute('aria-disabled', 'true');
+                expect(button.hasAttribute('data-off')).toBe(button !== approve);
             }
             expect(approve).toHaveFocus();
             await press(screen.getByRole('button', { name: 'Decide later' }));
@@ -783,6 +785,7 @@ describe('the forms', () => {
         }
         expect(await screen.findByText('Done.')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Save edits' })).not.toHaveAttribute('aria-disabled');
+        expect(screen.getByRole('button', { name: 'Approve into draft' })).toHaveFocus();
     });
 
     it('dismiss with a reason, and offer reopen and retry only where they can work', async () => {
@@ -1002,7 +1005,7 @@ describe('confirm, bind and archive (#118)', () => {
             const yes = screen.getByRole('button', { name: 'Yes, archive it' });
             yes.focus();
             await press(yes);
-            for (const name of ['Yes, archive it', 'Bind']) expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
+            for (const name of ['Archiving…', 'Bind']) expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
             expect(yes).toHaveFocus();
         } finally {
             await act(async () => release());

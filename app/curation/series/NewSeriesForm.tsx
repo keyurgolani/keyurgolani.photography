@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useEffect, useRef, type FormEvent } from 'react';
 import { Plus } from 'lucide-react';
 import styles from '../curator.module.css';
+import PressButton from '../PressButton';
 import DraftNote from '../inbox/DraftNote';
 import { forgetDraft, NEW_SERIES_KEY as KEY, rememberDraft, rememberedDraft } from '../inbox/journey';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
@@ -15,9 +16,6 @@ import series from './series.module.css';
 import { IDLE_SERIES, NOTHING_PUBLIC, SLUG_HINT } from '@/lib/curation/series-view';
 
 const create = keepPage(createSeries);
-
-/** What the submit button says while an action is out: unavailable, but focusable still (#1's focus contract). */
-const offWhile = (pending: boolean) => ({ 'aria-disabled': pending || undefined, 'data-off': pending ? 'true' : undefined });
 
 /** From getRandomValues, which a page not on https has too, unlike randomUUID. */
 const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -134,10 +132,10 @@ export default function NewSeriesForm({ activeRevisionId }: { activeRevisionId: 
                 </p>
                 {title.kept === null && slug.kept === null ? null : <DraftNote kept={title.kept !== false && slug.kept !== false} />}
                 <div className={styles.actions}>
-                    <button type="submit" className={`${styles.button} ${styles.primary}`} {...offWhile(pending)}>
+                    <PressButton className={`${styles.button} ${styles.primary}`} off={pending} working={pending ? 'Making…' : null}>
                         <Plus size={16} aria-hidden="true" />
                         Make series
-                    </button>
+                    </PressButton>
                 </div>
             </form>
             <SeriesAnswer state={old ? IDLE_SERIES : state} regionRef={answerRef} refreshHref="/curation/series" />

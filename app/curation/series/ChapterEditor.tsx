@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Plus, X } from 'lucide-react';
 import styles from '../curator.module.css';
+import PressButton from '../PressButton';
 import DraftNote from '../inbox/DraftNote';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { useKeptText } from '../inbox/useKeptText';
@@ -41,7 +42,7 @@ function StartSelect({ stored, photos, label, children }: { stored: string; phot
  * and chosen for it stays in this tab until it's added.
  */
 export default function ChapterEditor({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, send, submit, answerRef, away, offer, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, working, send, submit, answerRef, away, offer, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
     // Each chapter's Move start and Add a chapter submit by hand, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const addRef = useRef<HTMLFormElement>(null);
@@ -127,14 +128,14 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
                             <li key={chapter.id} className={series.chapter}>
                                 <p className={series.memberName}>{chapter.title}</p>
                                 <p className={styles.hint}>Starts at {placeOf.get(chapter.startPhotoId) ?? 'a photograph the series no longer holds'}</p>
-                                <form key={`${chapter.id}:${chapter.startPhotoId}`} method="post" onSubmit={submit('chapter-move', () => moveStart(chapter.id))} aria-label={`Move the start of ${named}`} {...submitGate(ready)}>
+                                <form key={`${chapter.id}:${chapter.startPhotoId}`} method="post" onSubmit={submit('chapter-move', () => moveStart(chapter.id), chapter.id)} aria-label={`Move the start of ${named}`} {...submitGate(ready)}>
                                     <StartSelect stored={chapter.startPhotoId} photos={photos} label={`Starts at: ${named}`}>
                                         {options}
                                     </StartSelect>
                                     <div className={styles.actions}>
-                                        <button type="submit" className={styles.button} aria-label={`Move start: ${named}`} {...offWhile(pending)}>
+                                        <PressButton className={styles.button} aria-label={`${working(chapter.id, 'Moving…') ?? 'Move start'}: ${named}`} off={pending} working={working(chapter.id, 'Moving…')}>
                                             Move start
-                                        </button>
+                                        </PressButton>
                                         <button type="button" className={styles.button} aria-label={`Remove chapter: ${named}`} onClick={() => send('chapter-remove', () => remove(chapter.id))} {...offWhile(pending)}>
                                             <X size={16} aria-hidden="true" />
                                             Remove chapter
@@ -174,10 +175,10 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
                     <PhotoStrip photos={photos} photoId={start} onChoose={setStart} />
                     {title || start ? <DraftNote kept={titleKept !== false && startKept !== false} /> : null}
                     <div className={styles.actions}>
-                        <button type="submit" className={styles.button} {...offWhile(pending)}>
+                        <PressButton className={styles.button} off={pending} working={working('chapter-add', 'Adding…')}>
                             <Plus size={16} aria-hidden="true" />
                             Add chapter
-                        </button>
+                        </PressButton>
                     </div>
                 </form>
             )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, useMemo, useRef, type FormEvent } from 'react';
+import { startTransition, useActionState, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { keepPage } from '../keepPage';
 import { UNSENT, useLatest, useTurn } from './useTurn';
@@ -96,9 +96,12 @@ export function useOrder(action: OrderAction, carried: Record<string, string>) {
     const answerRef = useRef<HTMLDivElement>(null);
     const latest = useLatest({ carried, shown });
     const router = useRouter();
-    const go = (form: FormData, op: string, sending: Sending, more = false) => {
+    /** The form the last press was in, or null for a row's button, which shows what it did by itself. */
+    const [pressed, setPressed] = useState<string | null>(null);
+    const go = (form: FormData, op: string, sending: Sending, more = false, of: string | null = null) => {
         // One of this section's own is out or waiting: a press sends nothing, but for more of the same move.
         if (busy && !more) return;
+        setPressed(of);
         take(() => {
             const press = typeof sending === 'function' ? sending(form) : sending;
             if (press === null) return false;
@@ -112,10 +115,10 @@ export function useOrder(action: OrderAction, carried: Record<string, string>) {
     const send = (op: string, sending: Sending = { fields: {} }) => go(new FormData(), op, sending);
     /** More of the move that's out: it goes once that one is answered, worked out then, however many presses there were. */
     const sendMore = (op: string, sending: () => Press | null) => go(new FormData(), op, sending, true);
-    /** A form's submit: the operation, its fields, and any the form doesn't hold. */
-    const submit = (op: string, sending: Sending = { fields: {} }) => (event: FormEvent<HTMLFormElement>) => {
+    /** A form's submit: the operation, its fields, and any the form doesn't hold. `of` tells the form from another with the same operation. */
+    const submit = (op: string, sending: Sending = { fields: {} }, of = op) => (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        go(new FormData(event.currentTarget), op, sending);
+        go(new FormData(event.currentTarget), op, sending, false, of);
     };
     const putBack = (undo: Undo) => send(undo.op, () => ({ fields: undo.fields(), undoes: undo }));
     /**
@@ -135,7 +138,9 @@ export function useOrder(action: OrderAction, carried: Record<string, string>) {
     // page has caught up with. `answered` is what the server said last, which focus follows.
     const past = old || (answered.status === 'stale' && last.shown !== shown);
     const state: OrderActionState = useMemo(() => (unsent ? { status: 'busy', action: 'move', message: UNSENT, serial: 0 } : past ? IDLE_ORDER : answered), [unsent, past, answered]);
-    return { state, answered, pending: busy, send, sendMore, submit, answerRef, away: () => answered.status === 'done' && away(answerRef.current?.closest('section')), undos: last.undos, offer, putBack, refresh };
+    /** What a form's button says while its own press is out, or waits its turn. */
+    const working = (of: string, word: string) => (busy && pressed === of ? word : null);
+    return { state, answered, pending: busy, working, send, sendMore, submit, answerRef, away: () => answered.status === 'done' && away(answerRef.current?.closest('section')), undos: last.undos, offer, putBack, refresh };
 }
 
 /** The answer's words when it's about `name`, shown by that field. */

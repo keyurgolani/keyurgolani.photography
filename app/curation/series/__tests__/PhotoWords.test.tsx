@@ -209,7 +209,7 @@ describe('a photograph’s words, in its row (m-282)', () => {
         await open('Photo 1');
         type('Title', 'Night ferry');
         await press(/^Save words/);
-        await press(/^Save words/);
+        await press('Saving…: 1. Photo 1');
         expect(server.forms).toHaveLength(1);
         expect(field('Title')).toHaveAttribute('readonly');
         expect(button('Move down: 1. Photo 1')).toHaveAttribute('aria-disabled', 'true');

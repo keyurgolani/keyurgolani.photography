@@ -216,8 +216,8 @@ describe('two presses in a row, in two sections of a page (m-432)', () => {
         await press('Set cover');
         expect(sent()).toEqual(['move@7']);
         // It waits as its own section's do: unavailable, and another press adds nothing.
-        expect(screen.getByRole('button', { name: 'Set cover' })).toHaveAttribute('aria-disabled', 'true');
-        await press('Set cover');
+        expect(screen.getByRole('button', { name: 'Setting…' })).toHaveAttribute('aria-disabled', 'true');
+        await press('Setting…');
         await answerNext();
         expect(sent()).toEqual(['move@7', 'cover@8']);
         expect(server.forms[1]).toMatchObject({ photoId: P(3) });

@@ -1,11 +1,12 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { startTransition, useActionState, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { ArchiveRestore, Check, Plus, Save } from 'lucide-react';
 import styles from '../curator.module.css';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
 import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, releaseItem, reopenItem, restoreItem, retryItem } from './actions';
 import { keepPage, pressUnanswered } from '../keepPage';
+import PressButton from '../PressButton';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import DraftNote from './DraftNote';
 import OlderWords from './OlderWords';
@@ -245,12 +246,33 @@ function AnswerRegion({ show, state, detail, regionRef, announce }: { show: bool
     );
 }
 
-/** What every submit button says while an action is out: unavailable, but focusable still (#1's focus contract). */
+/** What each action's button says while its own press is out. */
+const WORKING: Record<InboxActionKind, string> = {
+    approve: 'Approving…',
+    edit: 'Saving…',
+    defer: 'Leaving…',
+    dismiss: 'Dismissing…',
+    retry: 'Asking…',
+    reopen: 'Reopening…',
+    confirm: 'Confirming…',
+    bind: 'Binding…',
+    archive: 'Archiving…',
+    restore: 'Restoring…',
+    release: 'Releasing…',
+};
+
+/** An action's submit button. `out` is the action whose press is out, if one is. */
+function ActionButton({ action, out, ...rest }: Omit<ComponentProps<typeof PressButton>, 'working'> & { action: InboxActionKind; out: InboxActionKind | null }) {
+    return <PressButton name="intent" value={action} working={out === action ? WORKING[action] : null} {...rest} />;
+}
+
 interface ResolveProps {
     detail: InboxDetail;
     activeRevisionId: string | null;
     state: InboxActionState;
     pending: boolean;
+    /** The action whose press is out, whose button says so. */
+    out: InboxActionKind | null;
     /** The form has mounted, so it's ready at the submit gate (useHydrated). */
     ready: boolean;
     slot: AnswerSlot | null;
@@ -263,7 +285,7 @@ interface ResolveProps {
  * path can be typed, which the server checks is inside the library. The watcher applies the bind on its next pass,
  * so the item stays open until then, and the answer says it waits.
  */
-function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submit }: ResolveProps) {
+function BindForm({ detail, activeRevisionId, state, pending, out, ready, slot, submit }: ResolveProps) {
     const linked = detail.linkedFiles;
     // #17: the files the watcher suggests, after the linked ones. Never chosen for the curator: one is only a hint,
     // since another shoot's IMG_0001.JPG has the same name. Choosing one puts its path in Library path, which is what
@@ -378,9 +400,9 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
                 {kept === null ? null : <DraftNote kept={kept} />}
                 <p className={styles.hint}>The watcher applies a bind on its next pass, so this item stays open until then. Nothing a visitor sees changes.</p>
                 <div className={styles.actions}>
-                    <button type="submit" name="intent" value="bind" className={styles.button} {...submitOff(pending)}>
+                    <ActionButton action="bind" out={out} off={pending} className={styles.button}>
                         Bind
-                    </button>
+                    </ActionButton>
                 </div>
             </form>
             {/* A refused path or file shows by its field, with its summary here (#14, A8); every other answer to Bind shows here too, while Bind is still offered. */}
@@ -394,7 +416,7 @@ function BindForm({ detail, activeRevisionId, state, pending, ready, slot, submi
  * and archives it, which the next publish makes public. That is a takedown, so it needs a reason and a second,
  * explicit step that names the file, and only that step's button sends the form.
  */
-function ArchiveForm({ detail, activeRevisionId, series, state, pending, ready, slot, submit }: ResolveProps & Pick<ItemActionsProps, 'series'>) {
+function ArchiveForm({ detail, activeRevisionId, series, state, pending, out, ready, slot, submit }: ResolveProps & Pick<ItemActionsProps, 'series'>) {
     const more = useRef<HTMLDetailsElement>(null);
     const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'archive'), () => {
         if (more.current) more.current.open = true;
@@ -499,9 +521,9 @@ function ArchiveForm({ detail, activeRevisionId, series, state, pending, ready, 
                                 <button type="button" className={styles.button} onClick={cancel}>
                                     Cancel
                                 </button>
-                                <button type="submit" name="intent" value="archive" className={styles.button} {...submitOff(pending)}>
+                                <ActionButton action="archive" out={out} off={pending} className={styles.button}>
                                     Yes, archive it
-                                </button>
+                                </ActionButton>
                             </div>
                         </>
                     ) : null}
@@ -518,7 +540,7 @@ function ArchiveForm({ detail, activeRevisionId, series, state, pending, ready, 
  * then counts as missing, and Bind or Archive settles it. Releasing every held item at once stays the library item's
  * Dismiss.
  */
-function ReleaseForm({ detail, activeRevisionId, state, pending, ready, slot, submit }: ResolveProps) {
+function ReleaseForm({ detail, activeRevisionId, state, pending, out, ready, slot, submit }: ResolveProps) {
     const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'release'));
     return (
         <>
@@ -533,9 +555,9 @@ function ReleaseForm({ detail, activeRevisionId, state, pending, ready, slot, su
                 </label>
                 {kept === null ? null : <DraftNote kept={kept} />}
                 <div className={styles.actions}>
-                    <button type="submit" name="intent" value="release" className={styles.button} aria-describedby="release-hint" {...submitOff(pending)}>
+                    <ActionButton action="release" out={out} off={pending} className={styles.button} aria-describedby="release-hint">
                         Release
-                    </button>
+                    </ActionButton>
                 </div>
             </form>
             <AnswerRegion show={slot === 'release'} state={state} detail={detail} />
@@ -544,7 +566,7 @@ function ReleaseForm({ detail, activeRevisionId, state, pending, ready, slot, su
 }
 
 /** Dismiss, with the reason it needs. */
-function DismissForm({ detail, activeRevisionId, state, pending, ready, slot, submit }: ResolveProps) {
+function DismissForm({ detail, activeRevisionId, state, pending, out, ready, slot, submit }: ResolveProps) {
     const more = useRef<HTMLDetailsElement>(null);
     const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'dismiss'), () => {
         if (more.current) more.current.open = true;
@@ -560,9 +582,9 @@ function DismissForm({ detail, activeRevisionId, state, pending, ready, slot, su
                 </label>
                 {kept === null ? null : <DraftNote kept={kept} />}
                 <div className={styles.actions}>
-                    <button type="submit" name="intent" value="dismiss" className={styles.button} {...submitOff(pending)}>
+                    <ActionButton action="dismiss" out={out} off={pending} className={styles.button}>
                         Dismiss
-                    </button>
+                    </ActionButton>
                 </div>
             </form>
             <AnswerRegion show={slot === 'dismiss'} state={state} detail={detail} />
@@ -875,6 +897,8 @@ const MOVES_ON: readonly InboxActionKind[] = ['edit', 'approve', 'defer'];
 /** 14-1's actions on the selected item, each a form the page's server actions take. */
 export default function ItemActions({ detail, order, open, activeRevisionId, series, seriesProblem, note }: ItemActionsProps) {
     const [answered, dispatch, pending] = useActionState(dispatchByIntent, IDLE);
+    const [pressed, setPressed] = useState<InboxActionKind | null>(null);
+    const out = pending ? pressed : null;
     const ready = useHydrated();
     // A8 review S4: the version the last press was sent for. A stale answer stands only while the page still shows
     // that version: once a refresh shows a newer one, it's about a page that's gone.
@@ -911,6 +935,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         const into = form.get('series');
         sentSeries.current = typeof into === 'string' && into !== 'unassigned' ? into : null;
         setSentFor(detail.version);
+        setPressed(intent as InboxActionKind | null);
         // On the plain inbox URL a wide screen shows the first item that needs judgment, and the refresh after an action
         // would show the next one in its place, with no answer. Naming this item in the URL before the action is sent
         // keeps it on the page, so its answer shows and moving on runs. The data must not be Next's own history state, or
@@ -1018,9 +1043,9 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                             </span>
                         ) : null}
                         {fields ? (
-                            <button type="submit" name="intent" value="edit" className={styles.button} {...submitOff(pending)}>
+                            <ActionButton action="edit" out={out} off={pending} className={styles.button}>
                                 Save edits
-                            </button>
+                            </ActionButton>
                         ) : null}
                         {can.defer && deferRefuses ? (
                             <button type="button" className={`${styles.button} ${styles.unavailable}`} disabled aria-describedby="primary-unavailable">
@@ -1029,29 +1054,29 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                         ) : can.defer ? (
                             // On a replacement the hint says what Decide later does to the draft, and on a missing source what it keeps
                             // (#118), so it describes the button.
-                            <button type="submit" name="intent" value="defer" className={styles.button} {...submitOff(pending)} aria-describedby={(detail.type === 'replacement' || detail.type === 'missing') && detail.primaryUnavailable ? 'primary-unavailable' : undefined}>
+                            <ActionButton action="defer" out={out} off={pending} className={styles.button} aria-describedby={(detail.type === 'replacement' || detail.type === 'missing') && detail.primaryUnavailable ? 'primary-unavailable' : undefined}>
                                 {DEFER_LABEL}
-                            </button>
+                            </ActionButton>
                         ) : null}
                         {primary && detail.type === 'new' && can.approve && !restoring ? (
-                            <button type="submit" name="intent" value="approve" className={`${styles.button} ${styles.primary}`} {...submitOff(pending)}>
+                            <ActionButton action="approve" out={out} off={pending} className={`${styles.button} ${styles.primary}`}>
                                 <Save size={16} aria-hidden="true" />
                                 {primary}
-                            </button>
+                            </ActionButton>
                         ) : null}
                         {/* #17: in Approve's place. It writes the restore for the watcher's next pass, and no photo record. */}
                         {restoring ? (
-                            <button type="submit" name="intent" value="restore" className={`${styles.button} ${styles.primary}`} aria-describedby="restore-hint" {...submitOff(pending)}>
+                            <ActionButton action="restore" out={out} off={pending} className={`${styles.button} ${styles.primary}`} aria-describedby="restore-hint">
                                 <ArchiveRestore size={16} aria-hidden="true" />
                                 Restore
-                            </button>
+                            </ActionButton>
                         ) : null}
                         {/* #118: Confirm takes the primary place, as Approve does. It writes the draft only; a publish makes it public. */}
                         {primary && detail.type === 'replacement' && can.confirm ? (
-                            <button type="submit" name="intent" value="confirm" className={`${styles.button} ${styles.primary}`} {...submitOff(pending)}>
+                            <ActionButton action="confirm" out={out} off={pending} className={`${styles.button} ${styles.primary}`}>
                                 <Check size={16} aria-hidden="true" />
                                 {primary}
-                            </button>
+                            </ActionButton>
                         ) : null}
                     </div>
                 ) : null}
@@ -1071,18 +1096,18 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
             {can.retry ? (
                 <form method="post" onSubmit={submit} className={styles.actions} {...submitGate(ready)}>
                     <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
-                    <button type="submit" name="intent" value="retry" className={styles.button} {...submitOff(pending)}>
+                    <ActionButton action="retry" out={out} off={pending} className={styles.button}>
                         Retry processing
-                    </button>
+                    </ActionButton>
                 </form>
             ) : null}
 
             {can.reopen ? (
                 <form method="post" onSubmit={submit} className={styles.actions} {...submitGate(ready)}>
                     <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
-                    <button type="submit" name="intent" value="reopen" className={styles.button} {...submitOff(pending)}>
+                    <ActionButton action="reopen" out={out} off={pending} className={styles.button}>
                         Reopen
-                    </button>
+                    </ActionButton>
                 </form>
             ) : null}
 
@@ -1092,13 +1117,13 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
             {polledFor === detail.version && state.status !== 'stale' ? <StaleAlert message={pressUnanswered(detail.id, detail.version) ? POLLED_OWN : POLLED_STALE} detail={detail} /> : null}
 
             {/* #17: on a held missing item, before Bind and Archive, which settle it once it's released. */}
-            {detail.release ? <ReleaseForm key={`release-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
+            {detail.release ? <ReleaseForm key={`release-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} out={out} ready={ready} slot={slot} submit={submit} /> : null}
 
             {/* Keyed by the version the page showed, as the suggestion is, so a form left open across a refresh never reads as another state's. */}
-            {can.bind ? <BindForm key={`bind-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
-            {can.archive ? <ArchiveForm key={`archive-${detail.version}`} detail={detail} series={series} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
+            {can.bind ? <BindForm key={`bind-${detail.version}`} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} out={out} ready={ready} slot={slot} submit={submit} /> : null}
+            {can.archive ? <ArchiveForm key={`archive-${detail.version}`} detail={detail} series={series} activeRevisionId={activeRevisionId} state={state} pending={pending} out={out} ready={ready} slot={slot} submit={submit} /> : null}
 
-            {can.dismiss ? <DismissForm detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} ready={ready} slot={slot} submit={submit} /> : null}
+            {can.dismiss ? <DismissForm detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} out={out} ready={ready} slot={slot} submit={submit} /> : null}
         </>
     );
 }
