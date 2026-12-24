@@ -107,6 +107,8 @@ describe("a restore's reason (left-1)", () => {
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
         open(2);
         expect(reason()).toHaveValue('');
+        // It says so before the press, not after it.
+        expect(document.getElementById('restore-reason-hint')).toHaveTextContent('Needed. A few words, saved with this entry in History.');
         unmount();
         show();
         open(1);
