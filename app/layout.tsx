@@ -60,6 +60,8 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         {/* Drops a press on a form that opts in until that form has mounted (submitGateScript.ts); inert everywhere else. */}
         <script dangerouslySetInnerHTML={{ __html: SUBMIT_GATE_SCRIPT }} />
+        {/* Paper's own styles, which wait for no page and hold none up. */}
+        <link rel="stylesheet" href="/print.css" media="print" />
         <noscript>
           <style>{NO_SCRIPT_THEME_STYLE}</style>
         </noscript>

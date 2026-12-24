@@ -104,7 +104,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
             <article aria-labelledby="series-title" data-cover={cover && tallCover(cover.image) ? 'tall' : undefined} style={cover ? ({ '--cover-ratio': `${cover.image.width} / ${cover.image.height}` } as CSSProperties) : undefined}>
                 <header className={styles.header}>
                     {/* A paragraph, not a nav: SiteNav is the page's one navigation landmark. */}
-                    <p className={styles.back}>
+                    <p className={styles.back} data-no-print="">
                         <Link href={workHref} className={styles.allWork} aria-label={ALL_WORK_TOP_NAME}>
                             {ALL_WORK}
                         </Link>
@@ -180,7 +180,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                     focusPhotoId={page.focusPhotoId}
                 />
 
-                <div className={styles.end}>
+                <div className={styles.end} data-no-print="">
                     {page.next !== null && <NextSeries next={page.next} label={NEXT_SERIES} />}
                     <SeriesEndLinks workHref={workHref} allWork={ALL_WORK} />
                 </div>
