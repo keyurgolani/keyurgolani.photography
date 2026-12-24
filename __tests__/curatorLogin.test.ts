@@ -238,7 +238,7 @@ describe('the login page', () => {
         const text = notice(html);
         // The time left comes first.
         expect(text).toMatch(/^Sign-in is paused for about 15 more minutes, after five wrong passphrases\. Until then no passphrase is checked, the right one included\./);
-        expect(text).toContain('Restarting curator on the server also ends it.');
+        expect(text).toContain('Restarting curator on the server also ends it: reload this page after that.');
         expect(text).toContain("If those tries weren't yours, someone else can reach the curator.");
         expect(html).not.toContain('Check the passphrase');
         expect(html).not.toContain("didn't sign you in");

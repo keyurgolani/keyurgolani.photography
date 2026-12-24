@@ -91,7 +91,11 @@ describe('the public routes', () => {
             'app/curation/inbox/useKeptText.ts',
             // A press that got no answer: the page stays, and PressLost says so.
             'app/curation/keepPage.ts',
+            // Round four: the sign-in form's browser half, and how long a pause has left.
+            'app/curation/login/LockLine.tsx',
+            'app/curation/login/LoginForm.tsx',
             'app/curation/login/page.tsx',
+            'app/curation/login/useLock.ts',
             'app/curation/page.tsx',
             'app/curation/publish/HistoryContext.tsx',
             'app/curation/publish/HistorySection.tsx',
@@ -125,6 +129,8 @@ describe('the public routes', () => {
             'app/curation/series/usePhotoWords.ts',
             'app/curation/series/useTurn.ts',
             'app/curation/series/wordsDraft.ts',
+            // Round four: a required field left empty, said in the curator's own words.
+            'app/curation/useMissing.ts',
         ]);
     });
 });

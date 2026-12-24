@@ -36,7 +36,7 @@ describe("the curator's tab titles", () => {
         reads.series.mockResolvedValueOnce({ state: 'ready', detail: { title: 'Winter Lights' } });
         expect(await seriesMeta()).toEqual({ title: 'Winter Lights · Series', robots: { index: false, follow: false } });
         reads.series.mockResolvedValueOnce({ state: 'not-found' });
-        expect((await seriesMeta()).title).toBe('Curation series');
+        expect((await seriesMeta()).title).toBe('Page not found');
         reads.series.mockRejectedValueOnce(new Error('/a/host/path'));
         expect((await seriesMeta()).title).toBe('Curation series');
     });
