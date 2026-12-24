@@ -359,6 +359,10 @@ describe('what refers to a photograph', () => {
         expect(placedText(null, SERIES)).toBe('It is placed already, so it needs nothing.');
     });
 
+    it('says how to change a placed one that was reopened, rather than that it needs nothing', () => {
+        expect(placedText([{ kind: 'series', id: 'ser_harbor' }], SERIES, true)).toBe('It is in Harbor. Change what you want below and approve it again, or leave it as it is.');
+    });
+
     it('says who decided in words, and keeps a name the owner gave', () => {
         expect(['curator:web', 'curator:cli', 'watcher', 'Keyur', null].map(whoText)).toEqual(['from this screen', 'with the photos command', 'by the watcher', 'by Keyur', 'by unknown']);
     });

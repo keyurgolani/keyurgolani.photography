@@ -1086,10 +1086,11 @@ export function reopenHint(item: Pick<InboxDetail, 'type' | 'replacement'> & Par
 
 export const visibilityNote = (option: SeriesOption | undefined) => (option && option.visibility !== 'published' ? ` (${option.visibility})` : '');
 
-/** Why an item settled by placement needs nothing, by title: the series its photograph is in, or else the live site. */
-export function placedText(references: readonly HolderRef[] | null, series: readonly SeriesOption[]): string {
+/** Where an item settled by placement is, by title, and that it needs nothing, or, `reopened` to change it, how to. */
+export function placedText(references: readonly HolderRef[] | null, series: readonly SeriesOption[], reopened = false): string {
     const names = (references ?? []).filter((ref) => ref.kind === 'series').map((ref) => seriesName(series, ref.id));
-    return `It is ${names.length > 0 ? `in ${joined(names)}` : references?.length ? 'on the site already' : 'placed already'}, so it needs nothing.`;
+    const where = `It is ${names.length > 0 ? `in ${joined(names)}` : references?.length ? 'on the site already' : 'placed already'}`;
+    return reopened ? `${where}. Change what you want below and approve it again, or leave it as it is.` : `${where}, so it needs nothing.`;
 }
 
 /** Who did something to an item, after what was done or when, in the owner's words where the recorded name is one of ours. */
