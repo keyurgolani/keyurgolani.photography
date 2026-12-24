@@ -14,15 +14,23 @@ export interface ArtistPortraitProps {
 }
 
 /**
- * The photo's width in its frame. Wide, 41% of the layout inside its padding, which stops growing at 90rem. On a phone
- * held sideways, a column of up to 14rem. Stacked, the full width inside the page padding.
+ * The photo's width at each of about.module.css's layouts.
  */
-export const PORTRAIT_SIZES = '(min-width: 64rem) min(36.5vw, 502px), (min-width: 30rem) and (max-height: 30rem) min(206px, 35vw - 18px), 100vw';
+export const PORTRAIT_SIZES = [
+  // A very large screen: 41% of 110rem.
+  '(min-width: 120rem) and (min-height: 70rem) 683px',
+  // Wide: 41% of the layout inside its padding, which stops growing at 90rem.
+  '(min-width: 64rem) min(38.3vw, 552px, max(224px, 80vh - 166px))',
+  // Beside the words in a smaller window: a column of the layout.
+  '(min-width: 30rem) and (orientation: landscape) min(352px, 36vw, 51vh)',
+  // Stacked: the full width inside the page padding.
+  '100vw',
+].join(', ');
 
 /**
  * The portrait in its paper frame, with the name and alias in a caption band
  * below the photo, in flow, so enlarged text can't cover the face. With no
- * portrait, or once one fails to load, the same frame holds a lit paper
+ * portrait, or once one fails to load, the same frame holds a plain
  * panel with the name and alias set as text: no broken-image icon, and the
  * column keeps its size, so the page reads the same either way. The client
  * is needed only to notice a failed load. Nothing here tilts, scales, or transitions.

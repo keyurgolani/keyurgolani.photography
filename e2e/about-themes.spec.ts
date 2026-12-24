@@ -21,7 +21,7 @@ const alpha = (color: string) => {
     return color.startsWith('rgba(') ? Number(parts[3]) : 1;
 };
 const ABOUT_THEMES = {
-    dark: { paints: 'dark', ground: 'rgb(8, 10, 9)', frame: 'rgb(17, 20, 18)', lines: true },
+    dark: { paints: 'dark', ground: 'rgb(8, 10, 9)', frame: 'rgb(8, 10, 9)', lines: true },
     light: { paints: 'light', ground: 'rgb(235, 229, 217)', frame: FRAME, lines: true },
     bright: { paints: 'bright', ground: 'rgb(255, 255, 255)', frame: FRAME, lines: true },
     // Black: the screen's own black under the page and the print, and no line anywhere at rest.

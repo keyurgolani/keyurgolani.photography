@@ -273,12 +273,14 @@ async function expectFrameRatio(page: Page, layout: 'stacked' | 'side by side') 
     const { width, height, cap } = await portrait(page).locator(':scope > div').first().evaluate((el) => {
         const box = el.getBoundingClientRect();
         const probe = document.createElement('div');
-        probe.style.cssText = 'position:absolute;visibility:hidden;height:min(45svh, 28rem)';
+        probe.style.cssText = 'position:absolute;visibility:hidden;height:max(12rem, min(45svh, 28rem))';
         document.body.append(probe);
         const cap = probe.getBoundingClientRect().height;
         probe.remove();
         return { width: box.width, height: box.height, cap };
     });
+    const room = await portrait(page).evaluate((el) => el.clientWidth);
+    expect(Math.abs(width - room), 'the photo fills its frame from side to side').toBeLessThanOrEqual(1);
     if (layout === 'side by side') {
         expect(width / height, 'the frame is 4:5 side by side').toBeCloseTo(4 / 5, 2);
     } else if ((width * 3) / 4 <= cap + SLACK) {
@@ -404,6 +406,17 @@ test.describe('the statement and portrait', () => {
 test.describe('the statement and portrait at set sizes', () => {
     test.skip(({ isMobile }) => isMobile, 'Each test sets its own size. The checks above run on both projects.');
 
+    // The site's own gutter, up to the 90rem the layout stops at.
+    for (const [width, height] of [[390, 844], [768, 1024], [1280, 800], [1440, 900]] as const) {
+        test(`start on the menu's own left edge at ${width} by ${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await openAbout(page);
+            const edge = await primary(page).evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+            const start = await portrait(page).locator(':scope > div').first().evaluate((el) => el.getBoundingClientRect().left);
+            expect(Math.abs(start - edge), `the photo at ${start}, the menu at ${edge}`).toBeLessThanOrEqual(SLACK);
+        });
+    }
+
     // #12's matrix. At every size the heading starts inside the first viewport, under the portrait.
     for (const [width, height] of [[320, 568], [390, 844], [768, 1024]] as const) {
         test(`stack portrait, statement, then links at ${width} by ${height}`, async ({ page }) => {
@@ -415,13 +428,15 @@ test.describe('the statement and portrait at set sizes', () => {
             await expectClearOfPinned(page);
             await expectFrameRatio(page, 'stacked');
             expect((await boxOf(heading(page))).top, "the heading's top is inside the first viewport").toBeLessThan(height);
+            const [figure, last] = [await boxOf(portrait(page)), await boxOf(links(page).last())];
+            expect(Math.abs(last.right - figure.right), 'the links end where the portrait does').toBeLessThanOrEqual(12);
         });
     }
 
-    // A phone on its side, and 640 by 400, which is also 1280 by 800 at 200% zoom. Stacked, the photo was a strip that
+    // A phone on its side, 640 by 400, which is also 1280 by 800 at 200% zoom, and small windows wider than they are high. Stacked, the photo was a strip that
     // cropped the face at the eyes.
-    for (const [width, height] of [[844, 390], [667, 375], [640, 400]] as const) {
-        test(`sit side by side on a short window at ${width} by ${height}, with the photo 4:5`, async ({ page }) => {
+    for (const [width, height] of [[844, 390], [667, 375], [640, 400], [900, 600], [1000, 700], [1000, 800]] as const) {
+        test(`sit side by side in a window wider than it is high at ${width} by ${height}, with the photo 4:5`, async ({ page }) => {
             await page.setViewportSize({ width, height });
             await openAbout(page);
             await expectSideBySide(page);
@@ -430,6 +445,7 @@ test.describe('the statement and portrait at set sizes', () => {
             await expectClearOfPinned(page);
             await expectFrameRatio(page, 'side by side');
             expect((await boxOf(heading(page))).top, "the heading's top is inside the first viewport").toBeLessThan(height);
+            expect((await boxOf(portrait(page))).bottom, 'the portrait and its name end inside the window').toBeLessThanOrEqual(height);
         });
     }
 
@@ -443,16 +459,17 @@ test.describe('the statement and portrait at set sizes', () => {
         expect((await boxOf(heading(page))).top, "the heading's top is inside the first viewport").toBeLessThan(800);
     });
 
-    for (const [width, height] of [[1024, 768], [1440, 900]] as const) {
-        test(`frame the portrait 4:5 beside the statement at ${width} by ${height}`, async ({ page }) => {
+    for (const [width, height] of [[1024, 768], [1280, 640], [1366, 768], [1440, 900]] as const) {
+        test(`frame the portrait 4:5 beside the statement, whole with its name on the first screen, at ${width} by ${height}`, async ({ page }) => {
             await page.setViewportSize({ width, height });
             await openAbout(page);
             await expectSideBySide(page);
             await expectFrameRatio(page, 'side by side');
+            expect((await boxOf(portrait(page))).bottom, 'the portrait and its name end inside the window').toBeLessThanOrEqual(height);
         });
     }
 
-    test('keep the portrait as large on a wider screen as at 1440, centred under the nav on a tall one', async ({ page }) => {
+    test('keep the portrait as large on a wider screen as at 1440, larger on a very large one, centred under the nav on a tall one', async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await openAbout(page);
         const widthOf = ({ left, right }: Box) => right - left;
@@ -460,7 +477,8 @@ test.describe('the statement and portrait at set sizes', () => {
         for (const [width, height] of [[1920, 1080], [2560, 1440]] as const) {
             await page.setViewportSize({ width, height });
             const frame = await boxOf(portrait(page));
-            expect(Math.abs(widthOf(frame) - at1440), `the portrait's width at ${width}`).toBeLessThanOrEqual(1);
+            if (width < 2560) expect(Math.abs(widthOf(frame) - at1440), `the portrait's width at ${width}`).toBeLessThanOrEqual(1);
+            else expect(widthOf(frame) / at1440, `the portrait's width at ${width}`).toBeCloseTo(1664 / 1345, 1);
             const nav = await boxOf(primary(page));
             expect(Math.abs(frame.top - nav.bottom - (height - frame.bottom)), `the room above and below it at ${height}`).toBeLessThanOrEqual(2);
         }
@@ -477,6 +495,8 @@ test.describe('the statement and portrait at set sizes', () => {
     // nothing moves when the photo is missing or fails mid-load.
     for (const [width, height] of [[1440, 900], [390, 844]] as const) {
         test(`keep the photo frame's box, tone, and the statement's place when the photo fails mid-load at ${width} by ${height}`, async ({ page }) => {
+            // Light, which has a mat to read the tone of. Dark and Black have none.
+            await page.addInitScript(() => localStorage.setItem('theme', 'light'));
             await page.setViewportSize({ width, height });
             // The image request hangs, then fails, after the frame has painted.
             let fail: () => void = () => undefined;
