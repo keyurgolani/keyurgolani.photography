@@ -359,7 +359,11 @@ export async function rebaseWorkingLayer(options: RebaseOptions): Promise<Rebase
             const site = layer.site;
             const seriesIds = base.kind === 'known' && options.published !== true ? base.seriesIds : null;
             const returning = seriesIds === null ? [] : layer.series.filter((series) => targetSeries.has(series.id) && !seriesIds.includes(series.id) && (series.visibility === 'published' || series.baseRevisionId === site.baseRevisionId)).map((series) => series.id);
-            await write(site, mergeSite(site, base, target, snapshot?.site ?? null, returning));
+            const merged = mergeSite(site, base, target, snapshot?.site ?? null, returning);
+            // Home can't feature a series that stays deleted, which a publish would refuse with no screen to take it off.
+            const gone = new Set(layer.series.filter((series) => isDeletedSeries(series) && !returning.includes(series.id)).map((series) => series.id));
+            merged.record.featuredSeriesIds = merged.record.featuredSeriesIds.filter((id) => !gone.has(id));
+            await write(site, merged);
         }
         for (const series of layer.series) {
             if (series.baseRevisionId === target.revisionId) continue;

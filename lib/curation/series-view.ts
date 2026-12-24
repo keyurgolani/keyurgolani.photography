@@ -80,7 +80,7 @@ export function publishNeeds(series: Pick<SeriesDetail, 'title' | 'statement' | 
     ];
 }
 
-export type SeriesActionKind = 'create' | 'edit' | 'delete';
+export type SeriesActionKind = 'create' | 'edit' | 'delete' | 'undelete';
 
 /** The fields an answer can be about, as the forms name them. */
 export type SeriesField = 'title' | 'slug' | 'statement' | 'shortStatement' | 'visibility';
@@ -118,6 +118,15 @@ export function photoCountLabel(count: number): string {
 
 /** Every answer's last words: nothing on the site changes until a publish. */
 export const NOTHING_PUBLIC = 'Nothing is public until you publish.';
+
+/** Where a series put back after its delete is now. `newAddress`: another series took its own meanwhile. */
+export function backAnswer({ title, slug, onWork, onHome, newAddress }: { title: string; slug: string; onWork: boolean; onHome: boolean; newAddress: boolean }): string {
+    const places = [onWork ? 'on Work' : '', onHome ? 'featured on Home' : ''].filter(Boolean);
+    return `${seriesName(title)} is back in the draft${places.length > 0 ? `, ${places.join(' and ')}` : ", and isn't on Work or Home"}.${newAddress ? ` Its web address is /work/${slug} now, since another series has its old one.` : ''}`;
+}
+
+/** The address a delete gives a series that was never public, so its own is free for another (series-form.ts). */
+export const MADE_BY_DELETE_RE = /-deleted(?:-\d+)?$/;
 
 export const DONE_ANSWER = {
     create: ({ title, slug }: { title: string; slug: string }, /** Another series of the same title, if there is one. */ twin: { title: string; slug: string } | null, /** A deleted series that keeps the address this one's title makes. */ keeps: { title: string } | null = null) =>

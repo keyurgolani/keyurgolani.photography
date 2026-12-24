@@ -247,16 +247,18 @@ function rowsOf(input: LedgerInput, names: Names): Built {
         if (!change.visible && change.category !== 'missing') continue;
         const id = `chg-${change.id}`;
         const usePublished = publishedFixFor(change, input, names, published);
+        const deleted = change.category === 'visibility' ? input.layer.series.find((series) => series.id === change.record.id && isDeletedSeries(series)) : undefined;
         const group = change.category === 'missing' ? 'health' : change.category === 'derived' || change.category === 'asset' ? 'derived' : 'authored';
         built.rows.set(id, {
             id,
-            kind: change.category === 'visibility' && names.deleted(change.record.id) ? 'Removed' : kindOf(change),
+            kind: deleted ? 'Removed' : kindOf(change),
             review: reviewOf(change, input),
             summary: summaryOf(change, input, names),
             blocks: false,
             ...detailOf(change, input, names),
             ...compareOf(change, input, names),
             ...(usePublished ? { usePublished } : {}),
+            ...(deleted ? { putBack: { seriesId: deleted.id, version: deleted.version, name: names.series(deleted.id) } } : {}),
         });
         dismissedStill(built.rows.get(id)!, change, input, names);
         built.group.set(id, group);

@@ -1,15 +1,19 @@
 import { DELETED_BY, isDeletedSeries } from '../catalog/deleted-series';
 import { checkText, editable, newSeries } from '../catalog/edit-fields';
 import { listActivations, readRevisionFile } from '../catalog/repository';
-import { hashValue } from '../catalog/review';
+import { withReturning } from '../catalog/order';
+import { hashValue, noteHandMade, stampsOf } from '../catalog/review';
+import { readReviewBackfill } from '../catalog/review-backfill';
 import { titleKey } from '../catalog/rules';
-import { CARRY_OVER_SERIES_ID, MAX_SLUG_LENGTH, RESERVED_SLUGS, REVISION_ID_RE, SERIES_ID_RE, SLUG_RE } from '../catalog/schema';
-import type { AuthoredSeries, AuthoredSeriesInput, AuthoredSiteInput } from '../catalog/types';
-import { readActivePointer, readAuthoredRecord, readAuthoredSeries, RecordUnusableError } from '../catalog/working-layer';
+import { CARRY_OVER_SERIES_ID, MAX_SLUG_LENGTH, parseAuthoredRecord, RESERVED_SLUGS, REVISION_ID_RE, SERIES_ID_RE, SLUG_RE } from '../catalog/schema';
+import type { AuthoredKind } from '../catalog/schema';
+import type { AuthoredRecord, AuthoredSeries, AuthoredSeriesInput, AuthoredSite, AuthoredSiteInput, FieldReview, RevisionContent } from '../catalog/types';
+import { authoredRecordDir, readActivePointer, readAuthoredRecord, readAuthoredSeries, RecordUnusableError } from '../catalog/working-layer';
 import { AUTHORED_LEASE_MS, AUTHORED_LOCK, AUTHORED_WAIT_MS, AuthoredWriteError, writeAuthoredRecord } from '../catalog/working-layer-writer';
 import { readRegistry } from '../identity/registry';
 import { canonicalJson } from '../storage/canonical';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
+import { readDocumentVersion } from '../storage/document';
 import { LockLostError, LockTimeoutError, withLock, type LockContext } from '../storage/lock';
 import { scrub } from './commands';
 import { couldntFinish } from './failure';
@@ -19,9 +23,11 @@ import { madeBefore, noteMade, SERIES_KEY_RE } from './series-made';
 import { seriesOrderView, workOrderView } from './series-order';
 import { plainer } from './text';
 import {
+    backAnswer,
     BUSY_ANSWER,
     DONE_ANSWER,
     FIELD_LABEL,
+    MADE_BY_DELETE_RE,
     photoCountLabel, seriesName,
     STALE_ANSWER,
     VISIBILITIES,
@@ -67,7 +73,8 @@ import {
  * Delete, on a series' page, takes a series with no photographs out of the
  * draft (deletedSeries()): off Work and Home, then hidden, stamped as deleted
  * (lib/catalog/deleted-series.ts), so no screen shows it, while its record,
- * and every revision that published it, stays.
+ * and every revision that published it, stays. Until that's published, Put it
+ * back undoes it (undeleted()).
  *
  * New series also carries a random key the form keeps until it hears that a
  * series was made (series-made.ts), so pressing again after a lost answer
@@ -184,9 +191,6 @@ function firstFree(base: string, free: (candidate: string) => boolean): string {
     for (let n = 2; ; n++) if (free(`${base}-${n}`)) return `${base}-${n}`;
 }
 
-/** The address a delete gives a series that was never public, so its own is free (deletedSeries()). */
-const MADE_BY_DELETE_RE = /-deleted(?:-\d+)?$/;
-
 /** New series' slug: the one typed, which must be free, or one made from the title, made free. */
 function slugFrom(typed: string, title: string, used: Set<string>, deleted: Set<string>): string {
     if (typed !== '') {
@@ -256,6 +260,10 @@ async function edited(form: FormData, root: string, seriesId: string, expectedVe
 
 const GONE = 'This series was deleted, so nothing was written. Refresh to see it, with any words you typed here.';
 
+const NOT_THERE = 'The draft holds no such series, so nothing was written. Refresh the page.';
+
+const NOT_KEPT = "The delete was published, or a revision was restored since, so it can't be put back here. Nothing was written. Refresh to see it as it is now.";
+
 const MOVED = 'A publish or rollback happened since the page loaded, so nothing was written. Refresh the page and try again.';
 
 /** Whether any revision ever published the series. One that can't be read may have. */
@@ -322,6 +330,102 @@ async function deletedSeries(form: FormData, root: string, { seriesId, expectedV
     }
 }
 
+/** The version before the one stored, while the store keeps it and it can be read, or null. */
+async function versionBefore<R extends AuthoredRecord>(root: string, kind: AuthoredKind, id: string, now: R): Promise<R | null> {
+    if (now.version <= 1) return null;
+    const stored = await readDocumentVersion(authoredRecordDir(root, kind, id), now.version - 1).catch(() => null);
+    const parsed = stored && parseAuthoredRecord(kind, stored.value);
+    if (!stored || !parsed?.ok) return null;
+    noteHandMade(parsed.value, stored.handMade);
+    return parsed.value as R;
+}
+
+/**
+ * What Put it back has to go by, for a deleted series: its record as it was, which the store keeps until the next write
+ * to it, and the live revision where that has the series. Every publish and restore writes the record again, so once
+ * the delete is published neither is there, and it's History that brings one back.
+ */
+async function deletedFrom(root: string, gone: AuthoredSeries): Promise<{ was: AuthoredSeries | null; live: RevisionContent | null } | null> {
+    const earlier = await versionBefore(root, 'series', gone.id, gone);
+    const was = earlier && !isDeletedSeries(earlier) ? earlier : null;
+    const pointer = await readActivePointer(root);
+    const revision = pointer ? await readRevisionFile(root, pointer.revisionId).catch(() => null) : null;
+    const live = revision?.content.series.some((entry) => entry.id === gone.id) ? revision.content : null;
+    return was || live ? { was, live } : null;
+}
+
+/**
+ * Work order and Home's featured with a deleted series in its place again. The delete's own write of a list is told by
+ * its stamp, which has the delete's time: what it took off goes back where it was. A list that write left alone never
+ * had the series, unless it was written since, and then the live revision says.
+ */
+async function placesBack(root: string, site: AuthoredSite, seriesId: string, at: string | undefined, live: RevisionContent | null): Promise<Pick<AuthoredSite, 'seriesOrder' | 'featuredSeriesIds'>> {
+    const was = await versionBefore(root, 'site', 'site', site);
+    const back = (field: 'seriesOrder' | 'featuredSeriesIds', shown: readonly string[]): string[] => {
+        const stamp = site.review?.fields[field];
+        const list = site[field];
+        if (list.includes(seriesId)) return list;
+        // One from the upgrade is dated by the write that first kept it, so its time says nothing (review.ts's stampsOf()).
+        if (stamp?.origin === 'migration') return list;
+        if (stamp && at !== undefined && stamp.reviewedAt === at) {
+            const from = [was?.[field] ?? [], shown, field === 'seriesOrder' ? site.baseSeriesOrder ?? [] : []].find((ids) => ids.includes(seriesId));
+            return from ? withReturning(list, [seriesId], from) : [...list, seriesId];
+        }
+        // Taken off before the delete, or never on.
+        if (stamp && at !== undefined && stamp.reviewedAt < at) return list;
+        return withReturning(list, [seriesId], shown);
+    };
+    return { seriesOrder: back('seriesOrder', live?.series.map((entry) => entry.id) ?? []), featuredSeriesIds: back('featuredSeriesIds', live?.site.featuredSeriesIds ?? []) };
+}
+
+/**
+ * Put a deleted series back in the draft as it was before its delete, under the authored lock: its visibility, its web
+ * address where it's still free, its place on Work and Home, and what a restore had left to settle. The series goes
+ * first, so no list ever names a deleted one.
+ */
+async function undeleted(root: string, { seriesId, expectedVersion }: { seriesId: string; expectedVersion: number }, lock: LockContext, review: { baseRevisionId: string | null; origin: 'curator'; actor: string; reviewedAt: string }): Promise<{ record: AuthoredSeries; message: string }> {
+    const current = await readAuthoredRecord(root, 'series', seriesId);
+    if (current === null) throw new StaleSeries(NOT_THERE);
+    const answered = async (record: AuthoredSeries) => {
+        const site = await readAuthoredRecord(root, 'site', 'site');
+        return { record, message: backAnswer({ ...record, onWork: site?.seriesOrder.includes(seriesId) ?? false, onHome: site?.featuredSeriesIds.includes(seriesId) ?? false, newAddress: MADE_BY_DELETE_RE.test(record.slug) }) };
+    };
+    // The press before this one did it, and its answer was lost, or another tab did.
+    if (!isDeletedSeries(current)) return answered(current);
+    if (current.version !== expectedVersion) throw new StaleSeries(STALE_ANSWER);
+    const from = await deletedFrom(root, current);
+    if (from === null) throw new StaleSeries(NOT_KEPT);
+    const { was, live } = from;
+    const at = current.review?.fields.visibility?.reviewedAt;
+    const record: Record<string, unknown> = { ...editable(current), visibility: was?.visibility ?? 'published' };
+    let putBack: Record<string, FieldReview | null> | undefined;
+    if (was) {
+        const { series, problems } = await readAuthoredSeries(root);
+        const others = new Set(series.filter((entry) => entry.id !== seriesId).flatMap((entry) => [entry.slug, ...entry.slugAliases]));
+        // One that can't be read could have the address, so then it keeps the one the delete gave it.
+        const free = (slug: string) => slug === current.slug || (!others.has(slug) && !problems.some((problem) => problem.kind === 'series'));
+        if (free(was.slug)) record.slug = was.slug;
+        record.slugAliases = was.slugAliases.filter(free);
+        if (was.conflicts) record.conflicts = was.conflicts;
+        // Its reviews too: nothing here is a new decision.
+        const stamps = stampsOf(was, undefined, undefined, await readReviewBackfill(root));
+        const same = (name: string) => hashValue(record[name]) === hashValue((was as unknown as Record<string, unknown>)[name]);
+        putBack = Object.fromEntries([...new Set([...Object.keys(stamps), 'visibility', 'slug', 'slugAliases'])].filter(same).map((name) => [name, stamps[name] ?? null]));
+    }
+    const back = await writeAuthoredRecord(record as unknown as AuthoredSeriesInput, { expectedVersion, root, lock, review: { ...review, ...(putBack ? { putBack } : {}) } });
+    try {
+        const site = await readAuthoredRecord(root, 'site', 'site');
+        const places = site && (await placesBack(root, site, seriesId, at, live));
+        if (site && places && canonicalJson(places) !== canonicalJson({ seriesOrder: site.seriesOrder, featuredSeriesIds: site.featuredSeriesIds })) {
+            await writeAuthoredRecord({ ...site, ...places } as AuthoredSiteInput, { expectedVersion: site.version, root, lock, review });
+        }
+    } catch (error) {
+        // The series is back, which is what was asked, and the answer says where it isn't.
+        console.error(`[curation] ${seriesId} was put back, but not on Work and Home:`, error);
+    }
+    return answered(back);
+}
+
 let serial = 0;
 
 export interface SeriesActionOptions {
@@ -362,6 +466,14 @@ export async function runSeriesAction(kind: SeriesActionKind, form: unknown, opt
                 return deletedSeries(form, root, target, wasPublic, lock, review);
             });
             return answer('done', gone.id, DONE_ANSWER.delete(gone.title));
+        }
+        if (kind === 'undelete' && target) {
+            const { record, message } = await withLock(AUTHORED_LOCK, { root, leaseMs: AUTHORED_LEASE_MS, waitMs: options.waitMs ?? AUTHORED_WAIT_MS }, async (lock) => {
+                lock.signal.throwIfAborted();
+                if ((await liveRevision(root)) !== base) throw new StaleSeries(MOVED);
+                return undeleted(root, target, lock, review);
+            });
+            return answer('done', record.id, message);
         }
         const { made, twin, keeps, record: saved } = await withLock(AUTHORED_LOCK, { root, leaseMs: AUTHORED_LEASE_MS, waitMs: options.waitMs ?? AUTHORED_WAIT_MS }, async (lock) => {
             lock.signal.throwIfAborted();
@@ -492,14 +604,14 @@ async function homeOf(root: string, seriesId: string): Promise<{ onHome: boolean
 }
 
 /** One series for its page. Not found for an ID that can't name a series or one with no record. Throws when the record can't be read. */
-export async function loadSeriesDetail(seriesId: string): Promise<{ state: 'ready'; detail: SeriesDetail; order: SeriesOrderView; activeRevisionId: string | null } | { state: 'not-found' } | { state: 'deleted'; title: string; live: boolean } | { state: 'not-ready'; message: string }> {
+export async function loadSeriesDetail(seriesId: string): Promise<{ state: 'ready'; detail: SeriesDetail; order: SeriesOrderView; activeRevisionId: string | null } | { state: 'not-found' } | { state: 'deleted'; title: string; live: boolean; version: number; activeRevisionId: string | null; canPutBack: boolean } | { state: 'not-ready'; message: string }> {
     if (!SERIES_ID_RE.test(seriesId)) return { state: 'not-found' };
     const status = dataRootStatus();
     if (status.state !== 'ready' || status.root === null) return { state: 'not-ready', message: `The data root is ${status.state}, so the series can't be shown. Nothing was written.` };
     const activeRevisionId = await liveRevision(status.root);
     const record = await readAuthoredRecord(status.root, 'series', seriesId);
     if (record === null) return { state: 'not-found' };
-    if (isDeletedSeries(record)) return { state: 'deleted', title: seriesName(record.title), live: await publishedIn(status.root, activeRevisionId, seriesId) };
+    if (isDeletedSeries(record)) return { state: 'deleted', title: seriesName(record.title), live: await publishedIn(status.root, activeRevisionId, seriesId), version: record.version, activeRevisionId, canPutBack: (await deletedFrom(status.root, record)) !== null };
     const order = await workOrder(status.root);
     const { shared, ...shown } = await seriesOrderView(status.root, record);
     return {

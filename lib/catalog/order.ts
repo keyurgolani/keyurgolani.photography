@@ -105,7 +105,7 @@ export interface SeriesOrderRebaseInput {
 }
 
 /** `list` with each of `ids` it lacks after the series before it in `target`, or else before the one after it. */
-function withReturning(list: readonly string[], ids: readonly string[], target: readonly string[]): string[] {
+export function withReturning(list: readonly string[], ids: readonly string[], target: readonly string[]): string[] {
     const next = [...list];
     for (const [index, id] of target.entries()) {
         if (!ids.includes(id) || next.includes(id)) continue;

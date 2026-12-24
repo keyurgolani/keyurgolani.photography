@@ -1,11 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { Undo2 } from 'lucide-react';
 import styles from '../curator.module.css';
 import { dropOlderWords, forgetDraft, olderWords, setAside } from '../inbox/journey';
-import { wasDeletedHere } from './deletePressed';
-import { NOTHING_PUBLIC } from '@/lib/curation/series-view';
+import { submitGate, useHydrated } from '../inbox/useHydrated';
+import { useKeptAction } from '../keepPage';
+import PressButton from '../PressButton';
+import { putBackSeries } from './actions';
+import { rememberPutBack, wasDeletedHere, wasPutBackHere } from './deletePressed';
+import SeriesAnswer from './SeriesAnswer';
+import { IDLE_SERIES, NOTHING_PUBLIC } from '@/lib/curation/series-view';
 
 const TEXTS = { title: 'title', statement: 'statement', shortStatement: 'short statement' } as const;
 type TextName = keyof typeof TEXTS;
@@ -13,9 +19,21 @@ const NAMES = Object.keys(TEXTS) as TextName[];
 
 /**
  * A deleted series' page, in whichever tab still opens it. Words typed there and never saved are shown, since nothing
- * else on any screen would: to copy, or let go.
+ * else on any screen would: to copy, or let go. Until the delete is published, Put it back undoes it, and the series'
+ * own page follows.
  */
-export default function DeletedSeries({ seriesId, title, live }: { seriesId: string; title: string; live: boolean }) {
+export default function DeletedSeries({ seriesId, title, live, version, activeRevisionId, canPutBack }: { seriesId: string; title: string; live: boolean; version: number; activeRevisionId: string | null; canPutBack: boolean }) {
+    const [state, dispatch, out] = useActionState(useKeptAction(putBackSeries), IDLE_SERIES);
+    const ready = useHydrated();
+    const answerRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (state.status === 'idle' || state.status === 'done') return;
+        // Not put back, so no page follows to take the focus.
+        wasPutBackHere(seriesId);
+        answerRef.current?.focus();
+        // Only a new answer moves focus.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [state]);
     const headingRef = useRef<HTMLHeadingElement>(null);
     const [left, setLeft] = useState<[TextName, string][]>([]);
     useEffect(() => {
@@ -36,6 +54,18 @@ export default function DeletedSeries({ seriesId, title, live }: { seriesId: str
                 {title} was deleted
             </h1>
             <p>{live ? 'It leaves the site when you publish. Until then visitors still see it.' : `It's gone from the draft. ${NOTHING_PUBLIC}`} No photograph was deleted.</p>
+            {canPutBack ? (
+                <form action={dispatch} aria-label="Put this series back" onSubmit={(event) => (out ? event.preventDefault() : rememberPutBack(seriesId))} {...submitGate(ready)}>
+                    <input type="hidden" name="seriesId" value={seriesId} />
+                    <input type="hidden" name="version" value={version} />
+                    <input type="hidden" name="base" value={activeRevisionId ?? 'none'} />
+                    <PressButton className={styles.button} off={out} working={out ? 'Putting it back…' : null}>
+                        <Undo2 size={16} aria-hidden="true" />
+                        Put it back
+                    </PressButton>
+                </form>
+            ) : null}
+            <SeriesAnswer state={state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} />
             {left.map(([name, text]) => (
                 <div key={`${name} ${text}`} className={styles.notice} role="group" aria-label={`The ${TEXTS[name]} typed here and not saved`} data-tone="change">
                     <p>You typed this {TEXTS[name]} here and never saved it. Copy it if you want to keep it.</p>

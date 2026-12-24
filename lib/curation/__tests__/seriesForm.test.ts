@@ -72,7 +72,7 @@ function editForm(record: AuthoredSeries, change: Partial<Record<'title' | 'stat
     return form({ seriesId: record.id, version: String(record.version), base: 'none', title: record.title, statement: record.statement, shortStatement: record.shortStatement, visibility: record.visibility, ...change, ...extra });
 }
 
-const run = (kind: 'create' | 'edit' | 'delete', data: unknown, options: Parameters<typeof runSeriesAction>[2] = {}): Promise<SeriesActionState> => runSeriesAction(kind, data, options);
+const run = (kind: 'create' | 'edit' | 'delete' | 'undelete', data: unknown, options: Parameters<typeof runSeriesAction>[2] = {}): Promise<SeriesActionState> => runSeriesAction(kind, data, options);
 
 /** A series record made by another writer, as `photos edit` would make it. */
 const elsewhere = (id: string, slug: string) => ({ kind: 'series' as const, id, slug, title: 'Elsewhere', statement: '', shortStatement: '', photoIds: [], chapters: [], cover: null, visibility: 'draft' as const });
@@ -511,7 +511,7 @@ describe('Delete', { timeout: 30_000 }, () => {
         if (screen.state !== 'ready') throw new Error(screen.state);
         expect(screen.rows.map((row) => row.id)).not.toContain(HARBOR);
         expect([...screen.work!.all, ...screen.work!.offWork, ...screen.work!.order].map((entry) => entry.id)).not.toContain(HARBOR);
-        expect(await loadSeriesDetail(HARBOR)).toEqual({ state: 'deleted', title: 'Harbor', live: false });
+        expect(await loadSeriesDetail(HARBOR)).toMatchObject({ state: 'deleted', title: 'Harbor', live: false, canPutBack: true });
     });
 
     it('refuses while the series holds a photograph, and says so, on what is stored now and not on what the page showed', async () => {
@@ -608,6 +608,38 @@ describe('Delete', { timeout: 30_000 }, () => {
         const gone = await series(root, DRAFT);
         await writeAuthoredRecord({ ...gone, title: 'Salt' } as never, { expectedVersion: gone.version, root });
         expect(isDeletedSeries(await series(root, DRAFT))).toBe(true);
+    });
+
+    const undeleteForm = (record: AuthoredSeries) => form({ seriesId: record.id, version: String(record.version), base: 'none' });
+
+    it('is put back exactly as it was: its visibility, web addresses, reviews, and place on Work', async () => {
+        const { root } = await world();
+        const empty = await emptied(root, DRAFT);
+        const before = await lists(root);
+        expect(before.work.indexOf(DRAFT)).toBeGreaterThan(-1);
+        await run('delete', deleteForm(empty, { onWork: 'yes' }));
+        const gone = await series(root, DRAFT);
+        expect(gone.slug).toMatch(/-deleted$/);
+        expect(await run('undelete', undeleteForm(gone))).toMatchObject({ status: 'done', action: 'undelete', message: 'Salt roads is back in the draft, on Work.' });
+        const back = await series(root, DRAFT);
+        const { version, ...was } = empty;
+        expect(back).toEqual({ ...was, version: version + 2 });
+        expect(await lists(root)).toEqual(before);
+        expect(await loadSeriesDetail(DRAFT)).toMatchObject({ state: 'ready' });
+        // Pressed again, it writes nothing.
+        const stored = authored(root);
+        expect(await run('undelete', undeleteForm(gone))).toMatchObject({ status: 'done' });
+        expect(authored(root)).toEqual(stored);
+    });
+
+    it('is put back at the address the delete gave it when another series took its own since, and says so', async () => {
+        const { root } = await world();
+        const empty = await emptied(root, DRAFT);
+        await run('delete', deleteForm(empty, { onWork: 'yes' }));
+        expect(await run('create', createForm({ title: 'New roads', slug: empty.slug }))).toMatchObject({ status: 'done' });
+        const gone = await series(root, DRAFT);
+        expect(await run('undelete', undeleteForm(gone))).toMatchObject({ status: 'done', message: `Salt roads is back in the draft, on Work. Its web address is /work/${gone.slug} now, since another series has its old one.` });
+        expect(await series(root, DRAFT)).toMatchObject({ slug: gone.slug, slugAliases: ['old-roads'] });
     });
 });
 
