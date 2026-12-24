@@ -63,6 +63,16 @@ describe("Home's slide framing", () => {
   });
 });
 
+describe("Home's stage", () => {
+  it("is as tall as Home itself, so a phone's toolbars never cut the photograph's foot", () => {
+    expect(declarations('.carousel').height).toBe('var(--gah-stage-size, 100%)');
+    const chrome = postcss.parse(read('HomeChrome.module.css'));
+    const heights: string[] = [];
+    chrome.walkRules('.root', (rule: Rule) => rule.walkDecls('height', (decl) => void heights.push(decl.value)));
+    expect(heights).toEqual(['100dvh']);
+  });
+});
+
 describe("Home's change of photograph", () => {
   const THEMES = ":global(html:not([data-theme='black']))";
   const inMotion: Record<string, Record<string, string>> = {};
