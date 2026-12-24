@@ -627,7 +627,7 @@ describe('leave in draft after a confirm', { timeout: 60_000 }, () => {
         const done = await shown(w);
         expect(done.replacement).toEqual({ draft: 'new', live: false, decideLater: 'put-back' });
         expect(statusLabel(done)).toEqual({ text: CONFIRMED_LABEL, tone: 'approved' });
-        expect(systemResponse(done, labelOf)).toBe('The draft uses the new version. Visitors keep the current one until you publish.');
+        expect(systemResponse(done, labelOf)).toBe('The draft uses the new version. What visitors see stays the same until you publish.');
         // No Decide later on a confirmed item, so no hint to choose it, and Reopen's hint says what it's for.
         expect(done.can.defer).toBe(false);
         expect(done.primaryUnavailable).toBeNull();

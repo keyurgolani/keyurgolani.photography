@@ -342,7 +342,7 @@ describe('other bytes back', { timeout: 60_000 }, () => {
 
         const missing = await pageItem(w.missingId);
         expect(missing.detail).toMatchObject({ status: 'resolved', resolvedBy: { kind: 'bound' }, title: 'Bound to a new file', can: { reopen: false } });
-        expect(missing.response).toBe('Bound to the new file, so its replacement item shows the new version. Visitors keep the current one until you choose the new one and publish.');
+        expect(missing.response).toBe('Bound to the new file, so its replacement item shows the new version. What visitors see stays the same until you choose the new one and publish.');
         const merged = await pageItem(newItem.id);
         expect(merged.detail).toMatchObject({ status: 'resolved', resolvedBy: { kind: 'merged', into: P_PATH }, can: { reopen: false } });
         // The file replaced P's in place, so the sentence says "this path" rather than naming its own file as the other.

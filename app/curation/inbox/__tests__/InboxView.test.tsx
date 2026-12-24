@@ -399,7 +399,7 @@ describe('the detail', () => {
         renderInbox(view({ selected: detail({ type: 'replacement', status: 'approved', group: 'settled', references: live, replacement: { draft: 'new', live: false, decideLater: 'put-back' }, can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false }, primaryUnavailable: null }) }));
         expect(screen.getByText('New version chosen')).toBeInTheDocument();
         expect(screen.queryByText('Approved')).toBeNull();
-        expect(screen.getByText('What happened').nextElementSibling).toHaveTextContent('The draft uses the new version. Visitors keep the current one until you publish.');
+        expect(screen.getByText('What happened').nextElementSibling).toHaveTextContent('The draft uses the new version. What visitors see stays the same until you publish.');
         expect(screen.queryByText(/^Live on the site/)).toBeNull();
         expect(screen.queryByRole('button', { name: 'Use the new version' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Decide later' })).toBeNull();

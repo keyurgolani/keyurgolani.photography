@@ -815,7 +815,7 @@ test('says what a replacement\'s draft holds before and after Reopen and Decide 
     await openInbox(page, eventId);
     await expect(page.locator('header').getByText('New version chosen', { exact: true })).toBeVisible();
     await expect(page.locator('#item').getByText('Approved', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('The draft uses the new version. Visitors keep the current one until you publish.')).toBeVisible();
+    await expect(page.getByText('The draft uses the new version. What visitors see stays the same until you publish.')).toBeVisible();
     await expect(page.getByText(/^Live on the site/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Use the new version' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Decide later', exact: true })).toHaveCount(0);

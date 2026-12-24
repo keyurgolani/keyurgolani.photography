@@ -111,7 +111,7 @@ export const DONE_ANSWER = {
     /** Reopen on a confirmed replacement whose Decide later would put the earlier version back. */
     reopenedPutBack: 'Reopened. The draft still uses the new version until you decide.',
     /** #118: a confirm that pointed the photo record at the new bytes. */
-    confirm: 'The draft uses the new version now. Its series, position, title, description, and story stay as they were. Visitors keep the current one until you publish.',
+    confirm: 'The draft uses the new version now. Its series, position, title, description, and story stay as they were. What visitors see stays the same until you publish.',
     /** #118: a confirm on a photo record that already pinned the new bytes, which writes the item only. */
     confirmedAlready: "The draft already uses the new version, so nothing in it changed. Nothing is published until you publish.",
     /** #118: an archive, which is the next publish's takedown. Any notes about the series it left follow. */
@@ -132,7 +132,7 @@ export function bindAnswer(path: string | null, ownBytes: boolean | null): strin
     if (ownBytes === null) return waiting;
     return ownBytes
         ? `${waiting} That file is this photograph's own, so there's no new version to choose.`
-        : `${waiting} A replacement item then opens for the new version: choose it there once its web copies are made. Visitors keep the current photograph until you publish.`;
+        : `${waiting} A replacement item then opens for the new version: choose it there once its web copies are made. What visitors see stays the same until you publish.`;
 }
 
 /** #118: what Archive says before the reason field, plainly: it's the takedown, at the next publish. */
@@ -481,9 +481,9 @@ export function resolvedResponse(cause: ResolvedCause | null, type: CurationEven
         case 'same-file':
             return 'The same file came back, so nothing a visitor sees changed.';
         case 'other-bytes':
-            return 'The file came back changed, so its replacement item shows the new version. Visitors keep the current one until you choose the new one and publish.';
+            return 'The file came back changed, so its replacement item shows the new version. What visitors see stays the same until you choose the new one and publish.';
         case 'bound':
-            return 'Bound to the new file, so its replacement item shows the new version. Visitors keep the current one until you choose the new one and publish.';
+            return 'Bound to the new file, so its replacement item shows the new version. What visitors see stays the same until you choose the new one and publish.';
         case 'merged':
             return `A bind made this file the new version of ${mergedIntoText(cause.into, ownPath)}, so that photograph's replacement item shows it.`;
         case 'archived':
@@ -960,7 +960,7 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
     if (item.status === 'approved' && item.type === 'replacement') {
         // A confirm writes the draft only. Which version the draft and the live revision use is the item's own fact, not the photo ID's.
         const replacement = item.replacement ?? null;
-        if (replacement?.draft === 'new') return replacement.live ? 'The draft uses the new version, and so does the live site.' : 'The draft uses the new version. Visitors keep the current one until you publish.';
+        if (replacement?.draft === 'new') return replacement.live ? 'The draft uses the new version, and so does the live site.' : 'The draft uses the new version. What visitors see stays the same until you publish.';
         if (replacement) return 'You chose the new version earlier, but the draft uses another one now. Nothing is published until you publish.';
         return 'You put the new version in the draft. Nothing is published until you publish.';
     }

@@ -182,8 +182,8 @@ describe('the status and the system response', () => {
     it("words a resolved item by what closed it (#17), with no IDs and never a bare 'needs no judgment'", () => {
         const resolved = (type: Item['type'], resolvedBy: ResolvedCause | null) => systemResponse(item({ type, status: 'resolved', group: 'settled', resolvedBy }), labelOf);
         expect(resolved('missing', { kind: 'same-file' })).toBe('The same file came back, so nothing a visitor sees changed.');
-        expect(resolved('missing', { kind: 'other-bytes' })).toBe('The file came back changed, so its replacement item shows the new version. Visitors keep the current one until you choose the new one and publish.');
-        expect(resolved('missing', { kind: 'bound' })).toBe('Bound to the new file, so its replacement item shows the new version. Visitors keep the current one until you choose the new one and publish.');
+        expect(resolved('missing', { kind: 'other-bytes' })).toBe('The file came back changed, so its replacement item shows the new version. What visitors see stays the same until you choose the new one and publish.');
+        expect(resolved('missing', { kind: 'bound' })).toBe('Bound to the new file, so its replacement item shows the new version. What visitors see stays the same until you choose the new one and publish.');
         expect(resolved('new', { kind: 'merged', into: 'harbor/landscape.jpg' })).toBe("A bind made this file the new version of the photograph that was at harbor/landscape.jpg, so that photograph's replacement item shows it.");
         // A file replaced in place shares its path with the photograph it became, so the sentence never names its own file as the other.
         expect(systemResponse(item({ status: 'resolved', group: 'settled', resolvedBy: { kind: 'merged', into: 'harbor/landscape.jpg' }, sourcePath: 'harbor/landscape.jpg' }), labelOf)).toBe(
@@ -315,7 +315,7 @@ describe('a replacement, by what its draft holds (#17)', () => {
 
     it('says the confirmed version is in the draft, not live, while the live revision serves the earlier one', () => {
         // The active revision holds the photo ID, but its earlier bytes.
-        expect(systemResponse(confirmed(draft()), labelOf)).toBe('The draft uses the new version. Visitors keep the current one until you publish.');
+        expect(systemResponse(confirmed(draft()), labelOf)).toBe('The draft uses the new version. What visitors see stays the same until you publish.');
         expect(systemResponse(confirmed(draft({ live: true })), labelOf)).toBe('The draft uses the new version, and so does the live site.');
         expect(systemResponse(confirmed(draft({ draft: 'other', decideLater: 'refuses' })), labelOf)).toBe('You chose the new version earlier, but the draft uses another one now. Nothing is published until you publish.');
         expect(systemResponse(confirmed(null), labelOf)).toBe('You put the new version in the draft. Nothing is published until you publish.');
@@ -505,7 +505,7 @@ describe('confirm, bind and archive in the inbox (#118)', () => {
     });
 
     it('answers a confirm and an archive in page words', () => {
-        expect(DONE_ANSWER.confirm).toBe('The draft uses the new version now. Its series, position, title, description, and story stay as they were. Visitors keep the current one until you publish.');
+        expect(DONE_ANSWER.confirm).toBe('The draft uses the new version now. Its series, position, title, description, and story stay as they were. What visitors see stays the same until you publish.');
         expect(DONE_ANSWER.confirmedAlready).toBe("The draft already uses the new version, so nothing in it changed. Nothing is published until you publish.");
         expect(DONE_ANSWER.archive).toBe("Archived. It's out of every series in the draft, and the next publish takes it off the public site. Visitors see it until then. Nothing was deleted.");
     });
@@ -513,7 +513,7 @@ describe('confirm, bind and archive in the inbox (#118)', () => {
     it('answers a bind as waiting for the watcher, never as done, naming the file it binds', () => {
         const waiting = "Bind recorded, and waiting for the watcher. On its next pass, unless the file is still changing, it gives this photograph the file at harbor/landscape.jpg, and this item closes then. Refresh after it runs.";
         expect(bindAnswer('harbor/landscape.jpg', true)).toBe(`${waiting} That file is this photograph's own, so there's no new version to choose.`);
-        expect(bindAnswer('harbor/landscape.jpg', false)).toBe(`${waiting} A replacement item then opens for the new version: choose it there once its web copies are made. Visitors keep the current photograph until you publish.`);
+        expect(bindAnswer('harbor/landscape.jpg', false)).toBe(`${waiting} A replacement item then opens for the new version: choose it there once its web copies are made. What visitors see stays the same until you publish.`);
         expect(bindAnswer('harbor/landscape.jpg', null)).toBe(waiting);
         for (const own of [true, false, null]) expect(bindAnswer('harbor/landscape.jpg', own)).not.toMatch(/^(Done|Bound)|\b(ph|evt)_|curation show/);
     });
