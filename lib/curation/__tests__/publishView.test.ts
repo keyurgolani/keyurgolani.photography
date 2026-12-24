@@ -297,7 +297,7 @@ describe('facts by state', () => {
     });
 
     it('keeps the approved result lines word for word', () => {
-        expect(resultCopy({ kind: 'valid', stakes: 'x' }, view())).toEqual({ tone: 'done', heading: 'Ready to publish', body: ['Every check passed. Nothing is public yet.', 'x'] });
+        expect(resultCopy({ kind: 'valid', stakes: 'x' }, view())).toEqual({ tone: 'done', heading: 'Ready to publish', body: ['Every check passed. Validating made nothing public.', 'x'] });
         expect(resultCopy({ kind: 'published', live: live19, previous: was18 }, view())).toEqual({ tone: 'done', heading: 'Revision 19 is live', body: ['Visitors get it on their next page load.'] });
     });
 

@@ -658,7 +658,7 @@ export function resultCopy(answer: Answer, view: ScreenView, timeZone = 'UTC'): 
         case 'blocked-at-publish':
             return { tone: 'alert', heading: 'Nothing was published', body: [answer.lead, ...warningsLine(answer.warnings)] };
         case 'valid':
-            return { tone: 'done', heading: 'Ready to publish', body: ['Every check passed. Nothing is public yet.', answer.stakes, ...warningsLine(answer.warnings)] };
+            return { tone: 'done', heading: 'Ready to publish', body: ['Every check passed. Validating made nothing public.', answer.stakes, ...warningsLine(answer.warnings)] };
         case 'published':
             // The owner's words (v1.2.1), in place of the mockup's "published atomically" and its ETag line.
             return { tone: 'done', heading: `Revision ${answer.live.number} is live`, body: ['Visitors get it on their next page load.'] };
