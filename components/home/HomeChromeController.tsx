@@ -416,6 +416,7 @@ export default function HomeChromeController({
       visibility: state.visibility,
       loading: state.loading,
       isKeyboardHeld: state.holds.has(KEYBOARD_FOCUS),
+      isMenuOpen: state.holds.has(MENU),
       holds: state.holds,
       hold,
       release,

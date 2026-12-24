@@ -355,9 +355,10 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
     playback.next();
   }, [playback]);
   // Left and Right move as the arrows on screen do, by the Viewer's own rule, once the opening is over. The controller
-  // shows the controls for any key, so the position says what moved.
+  // shows the controls for any key, so the position says what moved. While the theme menu is open they're its keys.
+  const { isMenuOpen } = useHomeChrome();
   useEffect(() => {
-    if (!isSettled) return;
+    if (!isSettled || isMenuOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const step = stepForKey(event, false);
       if (step === null) return;
@@ -367,7 +368,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isSettled, prev, next]);
+  }, [isSettled, isMenuOpen, prev, next]);
   // A swipe across the photograph is Previous or Next, once the opening is over. The buttons stay, so nothing needs one.
   const insideRef = useRef<HTMLDivElement>(null);
   useHomeSwipe(insideRef, { enabled: isSettled, onStep: (step) => (step === 'previous' ? prev() : next()) });

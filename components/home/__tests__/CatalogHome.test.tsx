@@ -265,6 +265,27 @@ describe('CatalogHome', () => {
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
     });
 
+    it('leaves the arrow keys to the theme menu while it is open, wherever focus is', async () => {
+      await renderHome();
+      load(3);
+      // As the browser tells the chrome its popover opened or closed.
+      const toggle = (newState: string) =>
+        act(() => {
+          button('Open menu').dispatchEvent(Object.assign(new Event('toggle'), { newState }));
+        });
+      const right = () =>
+        act(() => {
+          fireEvent.keyDown(button('Open menu'), { key: 'ArrowRight' });
+        });
+      toggle('open');
+      right();
+      expect(mountedIds()).toEqual([id(3), id(0)]);
+      toggle('closed');
+      right();
+      load(0);
+      expect(position()).toBe('04 / 04');
+    });
+
     describe('a swipe', () => {
       const touch = (target: Element, type: string, clientX: number, clientY = 300, init: PointerEventInit = {}) =>
         act(() => {
