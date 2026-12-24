@@ -29,7 +29,7 @@ const PAGE = `
     <main>
         <h1 id="${SERIES_TITLE_ID}">Harbor</h1>
         <section aria-labelledby="series-sequence">
-            <h2 id="series-sequence">Sequence</h2>
+            <h2 id="series-sequence">Photographs</h2>
             <ol><li><a id="photo-${A}" href="/work/harbor/photo/${A}">1</a></li></ol>
         </section>
     </main>`;

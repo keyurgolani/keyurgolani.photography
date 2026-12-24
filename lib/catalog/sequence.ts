@@ -29,10 +29,11 @@ export type SeriesOp =
     | { kind: 'setSequence'; seriesId: string; photoIds: string[] }
     | { kind: 'insert' | 'move'; seriesId: string; photoId: string; at: Placement }
     | { kind: 'remove'; seriesId: string; photoId: string }
-    /** Omit `focalPoint` to keep the current cover's, or pass null to clear it. */
-    | { kind: 'setCover'; seriesId: string; photoId: string; focalPoint?: FocalPoint | null }
+    /** Omit `focalPoint` or `wide` to keep the current cover's, or pass null or false to clear it. Another photograph starts with neither. */
+    | { kind: 'setCover'; seriesId: string; photoId: string; focalPoint?: FocalPoint | null; wide?: boolean }
     | { kind: 'setOpeningPhoto'; seriesId: string; photoId: string | null }
-    | { kind: 'addChapter'; seriesId: string; title: string; startPhotoId: string }
+    /** `chapterId` is a removed chapter's, when it's put back, so it's the same chapter as before. */
+    | { kind: 'addChapter'; seriesId: string; title: string; startPhotoId: string; chapterId?: string }
     | { kind: 'moveChapterStart'; seriesId: string; chapterId: string; startPhotoId: string }
     | { kind: 'removeChapter'; seriesId: string; chapterId: string };
 
@@ -281,15 +282,15 @@ export function applySeriesOp(series: AuthoredSeries, op: SeriesOp, context: Seq
             if (!isMember(op.photoId)) return notMember(op.photoId);
             const current = series.cover;
             if (current?.photoId === op.photoId) {
-                if (op.focalPoint === undefined) return unchanged(series);
-                const focalPoint = op.focalPoint ?? undefined;
-                if (samePoint(current.focalPoint, focalPoint)) return unchanged(series);
-                return changedTo({ ...series, cover: { photoId: op.photoId, ...(focalPoint ? { focalPoint } : {}) } });
+                const focalPoint = op.focalPoint === undefined ? current.focalPoint : op.focalPoint ?? undefined;
+                const wide = op.wide ?? current.wide === true;
+                if (samePoint(current.focalPoint, focalPoint) && wide === (current.wide === true)) return unchanged(series);
+                return changedTo({ ...series, cover: { photoId: op.photoId, ...(focalPoint ? { focalPoint } : {}), ...(wide ? { wide } : {}) } });
             }
             const consequences: Consequence[] = current?.focalPoint
                 ? [{ kind: 'focal-point-dropped', seriesId: id, fromPhotoId: current.photoId, toPhotoId: op.photoId }]
                 : [];
-            return changedTo({ ...series, cover: { photoId: op.photoId, ...(op.focalPoint ? { focalPoint: op.focalPoint } : {}) } }, consequences);
+            return changedTo({ ...series, cover: { photoId: op.photoId, ...(op.focalPoint ? { focalPoint: op.focalPoint } : {}), ...(op.wide ? { wide: op.wide } : {}) } }, consequences);
         }
         case 'setOpeningPhoto': {
             if (op.photoId === null) {
@@ -311,7 +312,8 @@ export function applySeriesOp(series: AuthoredSeries, op: SeriesOp, context: Seq
             const at = series.photoIds.indexOf(op.startPhotoId);
             const before = series.chapters.filter((entry) => series.photoIds.indexOf(entry.startPhotoId) < at);
             const after = series.chapters.filter((entry) => series.photoIds.indexOf(entry.startPhotoId) >= at);
-            return changedTo({ ...series, chapters: [...before, { id: context.newChapterId(), title: op.title, startPhotoId: op.startPhotoId }, ...after] });
+            const chapterId = op.chapterId !== undefined && !series.chapters.some((entry) => entry.id === op.chapterId) ? op.chapterId : context.newChapterId();
+            return changedTo({ ...series, chapters: [...before, { id: chapterId, title: op.title, startPhotoId: op.startPhotoId }, ...after] });
         }
         case 'moveChapterStart': {
             const moving = series.chapters.find((entry) => entry.id === op.chapterId);
@@ -361,6 +363,11 @@ export interface ApplyOptions {
      * A `policy` actor's write is stamped as generated, since nobody chose it.
      */
     review?: ReviewInputs;
+    /**
+     * A series the photograph leaves next, under the same hold, as an inbox move does. An insert doesn't count it as
+     * holding the photograph, so the new place is written before the old one goes and no failure leaves it in neither.
+     */
+    leaving?: string;
 }
 
 export type ApplyResult =
@@ -387,7 +394,7 @@ async function applyUnderHold(root: string, op: SequenceOp, options: ApplyOption
 
     const [registry, { series, problems }] = await Promise.all([readRegistry(root), readAuthoredSeries(root)]);
     // Every series problem, misnamed entries included: sequenceContext decides which ones the Work order may name.
-    const context = sequenceContext({ registry, series, unreadable: problems.filter((problem) => problem.kind === 'series').map((problem) => problem.id) });
+    const context = sequenceContext({ registry, series: series.filter((entry) => isSiteOp(op) || entry.id !== options.leaving), unreadable: problems.filter((problem) => problem.kind === 'series').map((problem) => problem.id) });
     const result = isSiteOp(op)
         ? applySiteOp((current as AuthoredSite | null) ?? { schemaVersion: 1, version: 0, baseRevisionId: null, kind: 'site', featuredSeriesIds: [], seriesOrder: [], baseSeriesOrder: null }, op, context)
         : applySeriesOp(current as AuthoredSeries, op, context);

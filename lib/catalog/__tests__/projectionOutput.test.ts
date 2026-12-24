@@ -189,21 +189,28 @@ describe('every screen projection serializes byte for byte as pinned', () => {
         expect(Object.fromEntries(Object.entries(out).map(([screen, values]) => [screen, sha256(values)]))).toEqual({
             // v1.5.0: Home plays every featured series as a loop from the one it picks, so a refused first one is skipped.
             // v2.0.0: each record carries its photograph's crop (#4), here and in the loop's windows.
-            home: 'e541b0e04fd821f5ae28e4ceaa184b5a07184c20d6aa0cfdfba587a3bfdac032',
+            // Each featured series names its cover, so Home knows when the photograph on screen is it.
+            home: '1a395a5929da1b70918ba7e8d7998f645d573c89b8b90df28d801adcce2106fd',
             // v1.6.0 removed v1.4.0's records route, and its pin, homePhotos, with it.
             homeLoop: '5999cf58decb7068fd1c216d131a9fddb125ae81192d61dcf9477a96beb6f889',
             // A cover with no focal point of its own says so, `unfocused`; without that field the pin is what it was.
-            work: '04af71cc95d55489fcb37d22e9ad31ce30b13cf2cb6f0adadedcefcdbbaf6856',
+            // Round four: the first two covers carry their soft preview, `lqip`.
+            work: '081de7e721bc21f0546454af99aac6167630feed2ada54fd5c05aa7dccd4bbe0',
             // v2.0.0: the cover carries its photograph's title, and 'Pinned-Long' answers a 308, not a not-found.
             // v2.0.0: each page carries prevHref (null on the first) and focusPhotoId (null without ?photo=), and the walk
             // adds ?photo= pages for the second page, the first, another series' photograph and an unknown one.
+            // Each entry carries its photograph's `caption`, the owner's note, here and in the continuation.
             // The page names the next series, `next`, with its slug and its cover's public image; without those two the pin is what it was.
-            series: 'b77f4b820705298220f7a6e48b0176b5665eb8dbad33c7963554db62a7d3ead5',
+            // The share image is the cover's 1200 by 630 picture, no longer its 1200 px WebP.
+            // Round four: the series' places carry how many photographs name one (placedCount).
+            series: '788757d9043a64bede601a9601a36f623f47a765c53b91452b0a20aca918293e',
             // v2.0.0: each continuation page carries prevHref for Show earlier, and the walk follows it back from each ?photo= page.
-            continuation: 'c8f02ce9b90081531687a0ab60de26ac2c4f8da4850b8d7460675feea409b745',
+            continuation: 'a3be1f664237093278957ccc9b463140302fdc9da8fcae996f56c465458885fd',
             // v2.0.0: a letter-case variant, and a published photo under any other slug in shape, answer a 308 to its one home.
             // #178: each redirect says why, `case`, `alias` or `moved`, for the Viewer's intercepted route.
-            viewer: '4af51c5ea70b029aa5a5c6c7bde4d32f149256c39c5472b6c00a2aba548ba890',
+            // The share image is the photograph's 1200 by 630 picture, as on the series page.
+            // The last photograph names the next series.
+            viewer: 'd6a80874ea25121db6cf16badf359cfdf9ee2b121cfa50f22b84bda763d61a0e',
         });
     });
 
@@ -211,15 +218,15 @@ describe('every screen projection serializes byte for byte as pinned', () => {
         const out = await screens(previewRoutes);
         expect(Object.fromEntries(Object.entries(out).map(([screen, values]) => [screen, sha256(values)]))).toEqual({
             // v2.0.0: as on the public routes.
-            home: 'd7b92f5ffdc0789a3c442d623fb459065f87dd851adb40a58e710d3c324e8d12',
+            home: 'bd9bcb0783ba723bb73fc41a6cdab0398e83a88ff80089fecf815b851d8db544',
             homeLoop: '5999cf58decb7068fd1c216d131a9fddb125ae81192d61dcf9477a96beb6f889',
-            work: 'c41aff700e0986dba4d483d4bf8a51310a0c8556b147acb3cacb77cee2d7ee9f',
+            work: '39b282f1b5027d4899edc6a636d744e5b495b896e906e3704e86dc7964ce014e',
             // 16-2: a series page's continuation path comes from the route builder, so a preview's points at its own mirror.
             // v2.0.0: as on the public routes.
-            series: 'b27d1ae5a5f992580fffa3224c49616386bb35b413616d939cab8f6541e0455b',
-            continuation: '56d7d4843808b495898b1191075510f651fce889eefee7a265d2829e8d7e19a3',
+            series: 'de3799001e9b8a24224d3ac5f64e09d1a89be267234716b6e9b44b2ea0e7fd0a',
+            continuation: 'f703e4d9a93da81c077cb1ef639c8ce1f49e7e243a029bdd64444493dffa0f26',
             // #178: as on the public routes.
-            viewer: '4af51c5ea70b029aa5a5c6c7bde4d32f149256c39c5472b6c00a2aba548ba890',
+            viewer: 'd6a80874ea25121db6cf16badf359cfdf9ee2b121cfa50f22b84bda763d61a0e',
         });
     });
 

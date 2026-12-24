@@ -12,6 +12,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // Every temp folder the suite makes goes in one of the run's own, removed when it ends.
+    globalSetup: ['./test/helpers/runTemp.ts'],
     setupFiles: ['./vitest.setup.ts'],
     // e2e/ is Playwright's, and .next/ is Next's build output, which may hold copies of the sources.
     exclude: [...configDefaults.exclude, 'e2e/**', '.next/**'],

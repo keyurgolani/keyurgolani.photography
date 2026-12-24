@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,9 @@ import StoryViewer from '../StoryViewer';
 import SiteRoutesProvider from '@/components/site/SiteRoutes';
 import ViewerShell from '../ViewerShell';
 import type { ViewerMode } from '../viewerContext';
+
+// jsdom has no scrollIntoView, which a press on the technical toggle calls.
+Element.prototype.scrollIntoView = () => undefined;
 
 // jsdom has HTMLDialogElement but no showModal() or close(), so these stand in:
 // showModal() opens the dialog and focuses its first control, as the browser's
@@ -155,6 +158,34 @@ describe('ViewerShell, on a page', () => {
         expect(announcer()).toHaveTextContent('');
     });
 
+    it('closes with a link in its own place in the history, or with one Back when the series is right before it', () => {
+        renderShell('page', 2);
+        const link = screen.getByRole('link', { name: 'Close' });
+        expect(link).toHaveAttribute('data-replace', 'true');
+        const series = { url: 'http://localhost/work/fixture?photo=x', sameDocument: false };
+        const entries = [{ url: 'http://localhost/work/other', sameDocument: true }, series, { url: window.location.href, sameDocument: true }];
+        const navigation = { currentEntry: { index: 1 }, entries: () => entries };
+        vi.stubGlobal('navigation', navigation);
+        const click = (init = {}) => {
+            const event = createEvent.click(link, init);
+            // Stands in for next/link, which leaves a click someone else took, and keeps jsdom from navigating.
+            link.addEventListener('click', (e) => e.preventDefault(), { once: true });
+            fireEvent(link, event);
+        };
+        click();
+        expect(router.back).not.toHaveBeenCalled();
+        navigation.currentEntry.index = 2;
+        click();
+        expect(router.back, 'a page load away').not.toHaveBeenCalled();
+        series.sameDocument = true;
+        click({ metaKey: true });
+        expect(router.back).not.toHaveBeenCalled();
+        click();
+        click();
+        expect(router.back).toHaveBeenCalledOnce();
+        vi.unstubAllGlobals();
+    });
+
     it('moves through the router without scrolling, keeps focus on the same Next, and announces the new position', async () => {
         const { move } = renderShell('page', 1);
         const next = step('Next photograph');
@@ -164,7 +195,7 @@ describe('ViewerShell, on a page', () => {
         move(2);
         expect(step('Next photograph')).toBe(next);
         expect(document.activeElement).toBe(next);
-        expect(document.querySelector('header')).toHaveTextContent('02 / 03');
+        expect(document.querySelector('header')).toHaveTextContent('2 / 3');
         await announced();
         expect(announcer()).toHaveTextContent('Photograph 2 of 3');
         expect(router.back).not.toHaveBeenCalled();
@@ -207,7 +238,7 @@ describe('ViewerShell, on a page', () => {
 
     it('puts focus on the control for the direction moved when the photograph that held it leaves', () => {
         const { move } = renderShell('page', 1);
-        const toggle = screen.getByRole('button', { name: 'Show technical details' });
+        const toggle = screen.getByRole('button', { name: 'Camera details' });
         toggle.focus();
         fireEvent.keyDown(toggle, { key: 'ArrowRight' });
         expect(router.replace).toHaveBeenCalledOnce();
@@ -218,7 +249,7 @@ describe('ViewerShell, on a page', () => {
 
     it('puts focus on Previous when the move that lost it went back', () => {
         const { move } = renderShell('page', 2);
-        const toggle = screen.getByRole('button', { name: 'Show technical details' });
+        const toggle = screen.getByRole('button', { name: 'Camera details' });
         toggle.focus();
         fireEvent.keyDown(toggle, { key: 'ArrowLeft' });
         expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(1), { scroll: false });
@@ -229,21 +260,21 @@ describe('ViewerShell, on a page', () => {
 
     it('keeps the technical details open across moves within a visit, and a new visit starts with them closed (#7, decided)', () => {
         const { move, unmount } = renderShell('page', 1);
-        fireEvent.click(screen.getByRole('button', { name: 'Show technical details' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Camera details' }));
         move(2);
-        const toggle = screen.getByRole('button', { name: 'Hide technical details' });
+        const toggle = screen.getByRole('button', { name: 'Camera details' });
         expect(toggle).toHaveAttribute('aria-expanded', 'true');
         expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')).toBeVisible();
         move(3);
-        expect(screen.getByRole('button', { name: 'Hide technical details' })).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getByRole('button', { name: 'Camera details' })).toHaveAttribute('aria-expanded', 'true');
         // Closed on one photograph, closed on the next.
-        fireEvent.click(screen.getByRole('button', { name: 'Hide technical details' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Camera details' }));
         move(2);
-        expect(screen.getByRole('button', { name: 'Show technical details' })).toHaveAttribute('aria-expanded', 'false');
-        fireEvent.click(screen.getByRole('button', { name: 'Show technical details' }));
+        expect(screen.getByRole('button', { name: 'Camera details' })).toHaveAttribute('aria-expanded', 'false');
+        fireEvent.click(screen.getByRole('button', { name: 'Camera details' }));
         unmount();
         renderShell('page', 2);
-        expect(screen.getByRole('button', { name: 'Show technical details' })).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.getByRole('button', { name: 'Camera details' })).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('resets Zoom on a move, and Zoom on a photo with nothing to enlarge stays focusable and does nothing', () => {
@@ -256,6 +287,28 @@ describe('ViewerShell, on a page', () => {
         move(2);
         expect(screen.getByRole('button', { name: 'Zoom' })).toBe(zoom);
         expect(document.activeElement).toBe(zoom);
+    });
+
+    it('makes Zoom unavailable while the photograph\'s file has failed, drops a zoom it was in, and Retry shows it fitted', () => {
+        render(<ViewerShell mode="page">{photo(2, true)}</ViewerShell>);
+        const zoom = screen.getByRole('button', { name: 'Zoom' });
+        const image = () => document.querySelector('[data-viewer-stage] img') as HTMLElement;
+        fireEvent.click(zoom);
+        stage().focus();
+        fireEvent.error(image());
+        expect(zoom).toHaveAttribute('aria-pressed', 'false');
+        expect(zoom).toHaveAttribute('aria-disabled', 'true');
+        expect(stage()).not.toHaveAttribute('data-zoomed');
+        // The zoomed region had focus, and it's no region now.
+        expect(document.activeElement).toBe(zoom);
+        fireEvent.click(zoom);
+        expect(stage()).not.toHaveAttribute('data-zoomed');
+        // The arrows still move.
+        fireEvent.keyDown(document, { key: 'ArrowRight' });
+        expect(router.replace).toHaveBeenCalledWith(photoHref(3), { scroll: false });
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        expect(zoom).not.toHaveAttribute('aria-disabled');
+        expect(stage()).not.toHaveAttribute('data-zoomed');
     });
 
     it('drops Zoom when the photograph changes by any route, Back and Forward included, and when Next is pressed', () => {
@@ -278,11 +331,18 @@ describe('ViewerShell, on a page', () => {
         const html = renderToString(<ViewerShell mode="page">{photo(1)}</ViewerShell>);
         expect(html.match(/<header/g)).toHaveLength(1);
         expect(html).toMatch(/<h1[^>]*aria-label="Fixture series, photograph 1 of 3"[^>]*><span aria-hidden="true">Fixture series<\/span><\/h1>/);
-        expect(html).toContain('01 / 03');
+        expect(html).toContain('1 / 3');
         // Before hydration, a direction with a photograph is a link, so it works without the shell.
         expect(html).toMatch(new RegExp(`<a(?=[^>]*aria-label="Next photograph")(?=[^>]*href="${photoHref(2)}")`));
         expect(html).toMatch(/<button(?=[^>]*aria-label="Previous photograph")(?=[^>]*aria-disabled="true")/);
         expect(html).toContain('data-viewer-announcer');
+    });
+
+    it('marks Zoom asleep in the server HTML alone, where it has something to enlarge and nothing answers it yet', () => {
+        expect(renderToString(<ViewerShell mode="page">{photo(1, true)}</ViewerShell>)).toMatch(/<button(?=[^>]*data-viewer-zoom)(?=[^>]*data-asleep)/);
+        expect(renderToString(<ViewerShell mode="page">{photo(1)}</ViewerShell>)).not.toContain('data-asleep');
+        render(<ViewerShell mode="page">{photo(1, true)}</ViewerShell>);
+        expect(document.querySelector('[data-asleep]')).toBeNull();
     });
 });
 
@@ -409,6 +469,19 @@ describe('ViewerShell, as the modal', () => {
         expect(router.replace).toHaveBeenLastCalledWith(photoHref(2), { scroll: false });
     });
 
+    it('keeps the series page\'s scroll offset out of its history entry, which a reload would put on the photograph\'s own page', () => {
+        // jsdom has no scrollRestoration, so what's set is read back as a plain property.
+        const { unmount } = renderShell('modal', 2);
+        expect(window.history.scrollRestoration).toBe('manual');
+        unmount();
+        expect(window.history.scrollRestoration).toBe('auto');
+        // Reloaded, the entry is the page's: it keeps its own offset from when it's left.
+        window.history.scrollRestoration = 'manual';
+        renderShell('page', 2);
+        window.dispatchEvent(new Event('pagehide'));
+        expect(window.history.scrollRestoration).toBe('auto');
+    });
+
     it('closes the dialog when it unmounts without asking for a Back, and leaves no listener', () => {
         const { unmount } = renderShell('modal', 2);
         const element = dialog() as HTMLDialogElement;
@@ -517,7 +590,7 @@ describe('ViewerShell, swipes', () => {
         renderShell('page', 2);
         swipe(step('Next photograph'), -80);
         swipe(document.querySelector('header') as HTMLElement, -80);
-        swipe(screen.getByRole('button', { name: 'Show technical details' }), -80);
+        swipe(screen.getByRole('button', { name: 'Camera details' }), -80);
         expect(router.replace).not.toHaveBeenCalled();
     });
 
@@ -575,11 +648,14 @@ describe('ViewerShell, swipes', () => {
             down(stage(), 4);
             fireEvent.pointerCancel(stage(), { pointerId: 4 });
             expect(touchMove(stage(), -30)).toBe(false);
+            // jsdom lays nothing out, so the zoomed region is given more photograph than it shows.
+            const wide = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(780);
             const zoom = screen.getByRole('button', { name: 'Zoom' });
             fireEvent.click(zoom);
             down(stage(), 5);
             expect(touchMove(stage(), -30)).toBe(false);
             expect(router.replace).not.toHaveBeenCalled();
+            wide.mockRestore();
         });
 
         it('listens actively, since a passive listener can\'t cancel, on the root, and stops when it unmounts', () => {
@@ -589,10 +665,13 @@ describe('ViewerShell, swipes', () => {
                 const { unmount } = renderShell('page', 2);
                 // React adds its own passive touchmove listeners on the container, so only the root's count.
                 const added = add.mock.calls.filter(([type], index) => type === 'touchmove' && add.mock.contexts[index] === root());
-                expect(added).toHaveLength(1);
-                expect(added[0][2]).toEqual({ passive: false });
+                // The swipe's and the pinch's.
+                expect(added).toHaveLength(2);
                 unmount();
-                expect(remove.mock.calls.filter(([type, listener]) => type === 'touchmove' && listener === added[0][1])).toHaveLength(1);
+                for (const [, listener, options] of added) {
+                    expect(options).toEqual({ passive: false });
+                    expect(remove.mock.calls.filter(([type, removed]) => type === 'touchmove' && removed === listener)).toHaveLength(1);
+                }
             } finally {
                 add.mockRestore();
                 remove.mockRestore();
@@ -601,10 +680,13 @@ describe('ViewerShell, swipes', () => {
     });
 
     it('leaves a drag on the zoomed photograph to its scroll region, and drops a gesture when Zoom changes mid-way', () => {
+        // jsdom lays nothing out, so the region is given more photograph than it shows.
+        const wide = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(780);
         render(<ViewerShell mode="page">{photo(2, true)}</ViewerShell>);
         const zoom = screen.getByRole('button', { name: 'Zoom' });
         fireEvent.click(zoom);
         expect(zoom).toHaveAttribute('aria-pressed', 'true');
+        expect(stage()).not.toHaveAttribute('data-narrow');
         swipe(stage(), -120);
         expect(router.replace).not.toHaveBeenCalled();
         // Started unzoomed, then zoomed before the lift.
@@ -613,6 +695,18 @@ describe('ViewerShell, swipes', () => {
         fireEvent.click(zoom);
         fireEvent.pointerUp(stage(), { pointerId: 1, clientX: 20, clientY: 300 });
         expect(router.replace).not.toHaveBeenCalled();
+        wide.mockRestore();
+    });
+
+    it('moves on with a swipe across a zoomed photograph no wider than its stage, which has nothing to either side', () => {
+        render(<ViewerShell mode="page">{photo(2, true)}</ViewerShell>);
+        const zoom = screen.getByRole('button', { name: 'Zoom' });
+        fireEvent.click(zoom);
+        expect(stage()).toHaveAttribute('data-narrow');
+        swipe(stage(), -120);
+        expect(router.replace).toHaveBeenCalledOnce();
+        expect(zoom).toHaveAttribute('aria-pressed', 'false');
+        expect(stage()).not.toHaveAttribute('data-narrow');
     });
 
     describe('on a pinch-zoomed page', () => {
@@ -773,8 +867,8 @@ describe('ViewerShell, double-tap', () => {
         tap(step('Next photograph'), 5000);
         tap(step('Next photograph'), 5150);
         expect(zoom(), 'on Next').toHaveAttribute('aria-pressed', 'false');
-        tap(screen.getByRole('button', { name: 'Show technical details' }), 7000);
-        tap(screen.getByRole('button', { name: 'Show technical details' }), 7150);
+        tap(screen.getByRole('button', { name: 'Camera details' }), 7000);
+        tap(screen.getByRole('button', { name: 'Camera details' }), 7150);
         expect(zoom(), 'on the technical toggle').toHaveAttribute('aria-pressed', 'false');
     });
 
@@ -1113,7 +1207,7 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
         pointer(root() as HTMLElement, 'pointermove', { x: 150, t: 100 });
         pointer(root() as HTMLElement, 'pointerup', { x: 100, t: 400 });
         expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(3), { scroll: false });
-        expect(counter()).toBe('03 / 03');
+        expect(counter()).toBe('3 / 3');
         // The root carries the accent for both rules, the arriving photograph's from its peek.
         expect(root()?.style.getPropertyValue('--cc-accent')).toBe('#000003');
         expect(document.querySelector<HTMLElement>('[data-viewer-photo]')?.style.getPropertyValue('--cc-accent')).toBe('');
@@ -1128,7 +1222,7 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
         move(3);
         expect(router.replace).toHaveBeenCalledTimes(2);
         expect(router.replace).toHaveBeenLastCalledWith(photoHref(2), { scroll: false });
-        expect(counter()).toBe('02 / 03');
+        expect(counter()).toBe('2 / 3');
         // Once that one arrives there's nothing left to run, and the one announcement is for where the visitor stopped (#178).
         move(2);
         await announced();
@@ -1163,9 +1257,9 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
             expect(track()).not.toHaveAttribute('data-moving');
             pointer(root() as HTMLElement, 'pointerup', { x: 320, t: 120 });
             expect(router.replace).toHaveBeenCalledOnce();
-            expect(counter()).toBe('03 / 03');
+            expect(counter()).toBe('3 / 3');
             move(3);
-            expect(counter()).toBe('03 / 03');
+            expect(counter()).toBe('3 / 3');
             expect(track().style.transform).toBe('');
             expect(router.replace).toHaveBeenCalledOnce();
             move(2);
@@ -1186,7 +1280,7 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
         expect(track().style.transform).toBe('');
         pointer(root() as HTMLElement, 'pointerup', { x: 40, t: 220 });
         expect(router.replace).toHaveBeenCalledOnce();
-        expect(counter()).toBe('01 / 03');
+        expect(counter()).toBe('1 / 3');
     });
 
     it('slides the photograph back when a second finger lands mid-drag, and neither lift moves', () => {
@@ -1209,7 +1303,7 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
         second('pointerup', 300);
         pointer(root() as HTMLElement, 'pointerup', { x: 40, t: 220 });
         expect(router.replace).not.toHaveBeenCalled();
-        expect(counter()).toBe('02 / 03');
+        expect(counter()).toBe('2 / 3');
     });
 
     it('prefetches the neighbors\' pages in full once the Viewer is idle, and asks for no image or peek', async () => {
@@ -1315,12 +1409,12 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
         const next = () => step('Next photograph');
         expect(previous()).toHaveAttribute('aria-disabled', 'true');
         fireEvent.keyDown(document.body, { key: 'ArrowRight' });
-        expect(counter()).toBe('02 / 03');
+        expect(counter()).toBe('2 / 3');
         expect(previous()).not.toHaveAttribute('aria-disabled');
         expect(next()).not.toHaveAttribute('aria-disabled');
         move(2);
         fireEvent.click(next());
-        expect(counter()).toBe('03 / 03');
+        expect(counter()).toBe('3 / 3');
         expect(next()).toHaveAttribute('aria-disabled', 'true');
         expect(previous()).not.toHaveAttribute('aria-disabled');
         // A press of the end it shows is remembered like any other, and announces the end once the photograph is in.
@@ -1536,16 +1630,23 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
             expect(peeks()).toEqual([]);
         });
 
-        it('drops the one before when a remembered press slides the next one in mid-slide', () => {
+        it('keeps the one before, one place further out, when a remembered press slides the next one in mid-slide', () => {
             const { move } = renderWithImages('page', 1);
             fireEvent.keyDown(document.body, { key: 'ArrowRight' });
             fireEvent.keyDown(document.body, { key: 'ArrowRight' });
             move(2);
             expect(peeks()).toEqual(['previous']);
-            // Photograph 3 lands while 2 is still sliding in: 2 is now the one leaving, and 1 has no slot on the stage.
+            // Photograph 3 lands while 2 is still sliding in: 2 is now the one leaving, and 1, still on screen, goes on beyond it.
             move(3);
-            expect(peeks()).toEqual(['previous']);
+            expect(peeks()).toEqual(['previous', 'far']);
             expect(peekOf('previous')?.querySelector('img')?.getAttribute('src')).toContain(id(2));
+            const far = document.querySelector<HTMLElement>('[data-viewer-peek="far"]');
+            expect(far?.querySelector('img')?.getAttribute('src')).toContain(id(1));
+            expect(far?.style.getPropertyValue('--slot')).toBe('-2');
+            // Back the other way, 2 comes in where it was, and 1 has no place beyond the one leaving.
+            fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
+            move(2);
+            expect(peeks()).toEqual(['next']);
             act(() => slides.at(-1)!.animation.onfinish?.());
             expect(peeks()).toEqual([]);
         });
@@ -1581,7 +1682,7 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
             expect(root()?.style.getPropertyValue('--cc-accent')).toBe('#102033');
             // Back toward 2, which isn't beside the stage any more: the rules take its accent at the press, before it arrives.
             fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
-            expect(counter()).toBe('02 / 03');
+            expect(counter()).toBe('2 / 3');
             expect(root()?.style.getPropertyValue('--cc-accent')).toBe('#102032');
         });
     });
@@ -1596,9 +1697,9 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
         await settle();
         expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(3), { scroll: false });
         expect(fetchMock).not.toHaveBeenCalled();
-        expect(counter()).toBe('02 / 03');
+        expect(counter()).toBe('2 / 3');
         move(3);
-        expect(counter()).toBe('03 / 03');
+        expect(counter()).toBe('3 / 3');
         expect(peeks()).toEqual([]);
         expect(document.querySelectorAll('[data-moving]')).toHaveLength(0);
     });

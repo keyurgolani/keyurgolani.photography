@@ -6,8 +6,9 @@ import { listEvents, readEvent } from '../lib/curation/repository';
 import { createCurationSink } from '../lib/curation/sink';
 import { READY_TIMEOUT } from './support/catalogServer';
 import { signIn, startCuratorServer, type CuratorServer } from './support/curatorServer';
-import { createInboxFixture, fact, FAILED_SOURCE, FRESH, openInboxItems, type InboxFixture } from './support/curation-inbox';
+import { createInboxFixture, fact, FAILED_SOURCE, FRESH, INBOX_SERIES, openInboxItems, type InboxFixture } from './support/curation-inbox';
 import { waitForHydration } from './support/hydration';
+import { expectReflow } from './support/reflow';
 import { checkSurface } from './support/surface';
 import { expect, test } from './support/test';
 
@@ -80,6 +81,33 @@ async function openInbox(page: Page, query = '') {
  */
 const updatesRegion = (page: Page) => page.getByRole('status', { name: 'Inbox updates' });
 
+/** The filters, which a phone keeps behind the Filter button until one is on. */
+async function openFilters(page: Page) {
+    const filters = page.getByRole('search', { name: 'Filter the inbox', includeHidden: true });
+    if (!(await filters.isVisible())) await page.getByRole('button', { name: 'Filter', exact: true }).click();
+    await expect(filters).toBeVisible();
+    return filters;
+}
+
+test("at 320 px with 200% text, the header's and an item's controls stay inside the screen, clear of each other", async ({ page }) => {
+    await openInbox(page);
+    await expectReflow(page.locator('header').first().locator('a:visible, button:visible'));
+    await openInbox(page, `?item=${newItem(FRESH.approve)}#item`);
+    await expectReflow(page.locator('#item').getByRole('form', { name: 'Review' }).getByRole('button'));
+});
+
+for (const width of [320, 1280]) {
+    test(`at ${width} px with 200% text, an item's type and the enlarge sign on its photograph stay clear of each other`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await openInbox(page, `?item=${newItem(FRESH.approve)}#item`);
+        await page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%'));
+        const sign = page.locator('#item').getByRole('link', { name: /Open larger/ });
+        const type = await sign.locator('xpath=preceding-sibling::span').first().boundingBox();
+        const icon = await sign.locator('svg').boundingBox();
+        expect(type!.x + type!.width).toBeLessThanOrEqual(icon!.x);
+    });
+}
+
 const list = (page: Page) => page.locator('#inbox-list');
 const rows = (page: Page) => list(page).locator('a[data-row]');
 
@@ -94,7 +122,9 @@ for (const theme of ['light', 'dark'] as const) {
         await page.evaluate((stored) => localStorage.setItem('theme', stored), theme);
         await openInbox(page);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-        const filters = page.getByRole('search', { name: 'Filter the inbox' });
+        const filters = await openFilters(page);
+        // The bulk bar shows once a row is ticked. This page holds no new photograph, so its series is checked on its own below.
+        await list(page).getByRole('checkbox').first().check();
         await checkSurface(page, {
             entries: rows(page),
             controls: [
@@ -102,7 +132,7 @@ for (const theme of ['light', 'dark'] as const) {
                 filters.getByRole('button', { name: 'Apply filters' }),
                 list(page).getByRole('button', { name: 'Refresh inbox' }),
                 list(page).getByRole('checkbox'),
-                list(page).getByRole('button', { name: /on selected|selected unassigned/ }),
+                list(page).getByRole('form', { name: 'Bulk actions' }).getByRole('button'),
                 page.getByRole('navigation', { name: 'Inbox pages' }).getByRole('link'),
             ],
         });
@@ -117,9 +147,9 @@ for (const theme of ['light', 'dark'] as const) {
         // on "Leave unassigned". With no series there's nothing to place it in: the position select is disabled, by
         // design, saying "No position: left unassigned", and a disabled control takes no focus. It's held disabled here,
         // and checkSurface() gets every enabled select, so any other one, or this one once it's enabled, is still checked.
-        await expect(item.getByRole('combobox', { name: 'Suggested series' })).toHaveValue('unassigned');
-        await expect(item.getByRole('combobox', { name: 'Proposed sequence position' })).toBeDisabled();
-        await expect(item.getByRole('combobox', { name: 'Proposed sequence position' })).toContainText('No position: left unassigned');
+        await expect(item.getByRole('combobox', { name: 'Series', exact: true })).toHaveValue('unassigned');
+        await expect(item.getByRole('combobox', { name: 'Position in the series' })).toBeDisabled();
+        await expect(item.getByRole('combobox', { name: 'Position in the series' })).toContainText('No position: left unassigned');
         await checkSurface(page, {
             controls: [
                 item.getByRole('form', { name: 'Review' }).getByRole('button'),
@@ -141,7 +171,7 @@ test('pages 50 items at a time, each with its age, and the filters keep to their
     await expect(page).toHaveURL(/[?&]page=2/);
     await expect(rows(page).first()).toBeVisible();
     // Type: Processing failure, by keyboard, through the plain GET form.
-    const filters = page.getByRole('search', { name: 'Filter the inbox' });
+    const filters = await openFilters(page);
     await filters.getByRole('combobox', { name: 'Type' }).selectOption({ label: 'Processing failure' });
     await filters.getByRole('button', { name: 'Apply filters' }).press('Enter');
     await waitForHydration(page);
@@ -231,6 +261,31 @@ test('Decide later on two selected items sends one version each, and lists the o
     expect((await readEvent(data().root, kept))?.status).toBe('deferred');
 });
 
+test('ticking rows brings their actions to the bottom edge, and Put in series approves them into one series (m-247, m-250)', async ({ page }) => {
+    const picked = [newItem(FRESH.approve), newItem(FRESH.reopen)];
+    await openInbox(page, '?type=new');
+    const bulk = list(page).getByRole('form', { name: 'Bulk actions' });
+    await expect(bulk.getByRole('button', { name: 'Decide later on selected' })).toBeHidden();
+    for (const id of picked) await list(page).locator(`input[type="checkbox"][value^="${id}:"]`).check();
+    await expect(bulk.getByRole('status', { name: 'Rows selected' })).toHaveText('2 selected');
+    await expect(bulk.getByRole('button', { name: 'Decide later on selected' })).toBeInViewport();
+    // By keyboard, so checkSurface() sees the focus rings a keyboard shows.
+    await bulk.getByRole('button', { name: 'Put in series' }).press('Enter');
+    const series = bulk.getByRole('combobox', { name: 'Series for the selected rows' });
+    await checkSurface(page, { controls: [bulk.getByRole('button'), series] });
+    // The list keeps its label's space above it, so the two meet at the foot (fc-26).
+    const foot = async (part: typeof series) => (await part.boundingBox().then((box) => box!.y + box!.height));
+    expect(await foot(bulk.getByRole('button', { name: 'Approve selected into this series' }))).toBeCloseTo(await foot(series), 0);
+    await series.selectOption(INBOX_SERIES.draft.id);
+    await bulk.getByRole('button', { name: 'Approve selected into this series' }).click();
+    const answer = page.getByRole('status', { name: 'Bulk answer' });
+    await expect(answer).toContainText('Approved 2 new photographs into');
+    await expect(answer).toBeInViewport();
+    await expect(answer).toBeFocused();
+    await expect(series).toBeHidden();
+    for (const id of picked) expect((await readEvent(data().root, id))?.status).toBe('approved');
+});
+
 test('polls the summary every minute: says new items once, and raises a stale alert on the open item that keeps the typed text', async ({ page }) => {
     await page.clock.install();
     const open = newItem(FRESH.refused);
@@ -252,11 +307,11 @@ test('polls the summary every minute: says new items once, and raises a stale al
     const shown = (await readEvent(data().root, open))!;
     expect(await deferEvent({ root: data().root, eventId: open, expectedVersion: shown.version, actor: 'curator:cli' })).toMatchObject({ ok: true });
     await page.clock.fastForward(60_000);
-    await expect(updates).toHaveText(/1 new item needs judgment\. Refresh the inbox(?! to see)/);
+    await expect(updates).toHaveText(/1 new item needs a decision\. Refresh the inbox(?! to see)/);
     expect((await updates.textContent())?.match(/Refresh the inbox/g)).toHaveLength(1);
     const alert = page.locator('#item [role="alert"][data-state="stale"]');
     await expect(alert).toContainText('changed since the page loaded');
-    await expect(alert).toContainText('Your edits are still in the form');
+    await expect(alert).toContainText('Your words are kept in this tab');
     await expect(page.getByRole('textbox', { name: 'Draft description' })).toHaveValue('Typed while the poll ran.');
     await page.clock.fastForward(60_000);
     await page.waitForTimeout(500);
@@ -296,6 +351,13 @@ test('stops polling quietly once the session ends', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1, name: 'Curation inbox' })).toBeVisible();
 });
 
+test('under forced colours only the current tab has an edge', async ({ page }) => {
+    await openInbox(page);
+    await page.emulateMedia({ forcedColors: 'active' });
+    const edge = (name: string) => page.getByRole('navigation', { name: 'Curation' }).getByRole('link', { name }).evaluate((tab) => getComputedStyle(tab).borderTopWidth);
+    expect([await edge('Inbox'), await edge('Series'), await edge('Preview & publish')]).toEqual(['2px', '0px', '0px']);
+});
+
 test('answers the summary as no-store JSON with no path, and a bad query with a 400', async ({ page }) => {
     await openInbox(page);
     const ok = await page.request.get(`${origin()}/api/curation/inbox/summary`);
@@ -306,4 +368,11 @@ test('answers the summary as no-store JSON with no path, and a bad query with a 
     expect((await page.request.get(`${origin()}/api/curation/inbox/summary?item=../x`)).status()).toBe(400);
     expect((await page.request.post(`${origin()}/api/curation/inbox/summary`, { headers: { origin: origin() } })).status()).toBe(405);
     expect((await listEvents(data().root)).problems).toEqual([]);
+});
+
+test('the tab names the open item, and the list is the Inbox', async ({ page }) => {
+    await openInbox(page);
+    await expect(page).toHaveTitle(/^Curation inbox · /);
+    await openInbox(page, `?item=${newItem(FRESH.approve)}#item`);
+    await expect(page).toHaveTitle(/^[^·]+\.\w+ · Inbox · /);
 });

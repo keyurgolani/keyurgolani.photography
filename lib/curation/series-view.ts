@@ -14,7 +14,7 @@ export const VISIBILITY_LABEL: Record<SeriesVisibility, string> = { published: '
 
 /** What each visibility does at the next publish, beside its choice. */
 export const VISIBILITY_HINT: Record<SeriesVisibility, string> = {
-    published: 'On the site from the next publish, once it has photographs, a cover and a place in Work order.',
+    published: 'On the site from the next publish, once it has all it needs.',
     draft: 'Not on the site yet. Use it while the series is being written.',
     hidden: 'Kept off the site, and off Work, at the next publish.',
 };
@@ -47,9 +47,40 @@ export interface SeriesDetail {
     photoCount: number;
     carriedOver: boolean;
     inWorkOrder: boolean;
+    /** One of its own photographs is its cover. */
+    hasCover: boolean;
+    /** With no photographs, so it can be deleted: what that takes with it besides its words. Absent while it has any. */
+    goes?: { live: boolean; /** Whether any revision ever had it, so History can bring it back. */ wasPublic: boolean; onHome: boolean; onlyOnHome: boolean };
+    /** Its photographs with no description, which a publish stops on, and the first of them. Absent with none. */
+    undescribed?: { count: number; first: string };
+    /** Its photographs that another published series holds too, by that series, and the first of them. Absent with none. */
+    shared?: { title: string; count: number; first: string }[];
 }
 
-export type SeriesActionKind = 'create' | 'edit';
+/** The id of a photograph's row on its series' page. */
+export const rowId = (photoId: string) => `row-${photoId}`;
+
+/**
+ * What a published series still lacks, each with where it's given: what a publish would refuse it for
+ * (description.series-copy, order.empty-series, order.cover, description.required, refs.membership and refs.series-order in lib/catalog). Gallery, carried over
+ * at the launch, goes without both statements until one is written.
+ */
+export function publishNeeds(series: Pick<SeriesDetail, 'title' | 'statement' | 'shortStatement' | 'photoCount' | 'hasCover' | 'inWorkOrder' | 'carriedOver' | 'undescribed' | 'shared'>): { label: string; href: string }[] {
+    const blank = (text: string) => text.trim() === '';
+    const wordless = series.carriedOver && blank(series.statement) && blank(series.shortStatement);
+    return [
+        ...(blank(series.title) ? [{ label: 'A title', href: '#series-title' }] : []),
+        ...(blank(series.statement) && !wordless ? [{ label: 'A statement', href: '#series-statement' }] : []),
+        ...(blank(series.shortStatement) && !wordless ? [{ label: 'A short statement', href: '#series-short-statement' }] : []),
+        ...(series.photoCount === 0 ? [{ label: 'Photographs', href: '#sequence-heading' }] : []),
+        ...(series.undescribed ? [{ label: `A description for ${series.undescribed.count} ${series.undescribed.count === 1 ? 'photograph' : 'photographs'}`, href: `#${rowId(series.undescribed.first)}` }] : []),
+        ...(series.shared ?? []).map(({ title, count, first }) => ({ label: `${count} ${count === 1 ? 'photograph' : 'photographs'} taken out of here or ${title}, since both hold ${count === 1 ? 'it' : 'them'}`, href: `#${rowId(first)}` })),
+        ...(series.hasCover ? [] : [{ label: 'A cover', href: '#cover-heading' }]),
+        ...(series.inWorkOrder ? [] : [{ label: 'A place on Work', href: '/curation/series#put-on-work-heading' }]),
+    ];
+}
+
+export type SeriesActionKind = 'create' | 'edit' | 'delete' | 'undelete';
 
 /** The fields an answer can be about, as the forms name them. */
 export type SeriesField = 'title' | 'slug' | 'statement' | 'shortStatement' | 'visibility';
@@ -88,9 +119,24 @@ export function photoCountLabel(count: number): string {
 /** Every answer's last words: nothing on the site changes until a publish. */
 export const NOTHING_PUBLIC = 'Nothing is public until you publish.';
 
+/** Where a series put back after its delete is now. `newAddress`: another series took its own meanwhile. */
+export function backAnswer({ title, slug, onWork, onHome, newAddress }: { title: string; slug: string; onWork: boolean; onHome: boolean; newAddress: boolean }): string {
+    const places = [onWork ? 'on Work' : '', onHome ? 'featured on Home' : ''].filter(Boolean);
+    return `${seriesName(title)} is back in the draft${places.length > 0 ? `, ${places.join(' and ')}` : ", and isn't on Work or Home"}.${newAddress ? ` Its web address is /work/${slug} now, since another series has its old one.` : ''}`;
+}
+
+/** The address a delete gives a series that was never public, so its own is free for another (series-form.ts). */
+export const MADE_BY_DELETE_RE = /-deleted(?:-\d+)?$/;
+
 export const DONE_ANSWER = {
-    create: (title: string) => `Made ${seriesName(title)}, a draft. ${NOTHING_PUBLIC}`,
+    create: ({ title, slug }: { title: string; slug: string }, /** Another series of the same title, if there is one. */ twin: { title: string; slug: string } | null, /** A deleted series that keeps the address this one's title makes. */ keeps: { title: string } | null = null) =>
+        twin
+            ? `Made ${seriesName(title)}, a draft at /work/${slug}. There was already a series called ${seriesName(twin.title)}, at /work/${twin.slug}. ${NOTHING_PUBLIC}`
+            : `Made ${seriesName(title)}, a draft.${keeps ? ` Its web address is /work/${slug}, since the ${seriesName(keeps.title)} you deleted keeps the old one.` : ''} ${NOTHING_PUBLIC}`,
+    /** The press before this one made it, and its answer was lost. */
+    repeat: (title: string) => `${seriesName(title)} was already made by your earlier press, so no second one was made.`,
     edit: `Saved to the draft. ${NOTHING_PUBLIC}`,
+    delete: (title: string) => `Deleted ${seriesName(title)} from the draft. ${NOTHING_PUBLIC}`,
 } as const;
 
 export const STALE_ANSWER = 'This series changed since the page loaded, so nothing was written. Refresh to see what it holds now, and edit it again.';
@@ -109,6 +155,20 @@ export interface SequencePhoto {
     name: string;
     /** The curator-only route's w400 WebP of the set it pins, or null when no set is ready. */
     thumbnailUrl: string | null;
+    /** One of the series' own: the words its photo record holds, or null with no record to read. */
+    words?: PhotoWords | null;
+}
+
+/** A placed photograph's words, as the row's form opens on them, with the photo record's version that it carries. */
+export interface PhotoWords {
+    version: number;
+    title: string;
+    /** Empty with none yet, or for a decorative one. */
+    description: string;
+    decorative: boolean;
+    /** A suggested description nobody has marked ready yet. */
+    suggested: boolean;
+    caption: string;
 }
 
 /** A photograph the page offers to add: the draft holds its photo record and its source is in the library. */
@@ -129,7 +189,7 @@ export interface SeriesOrderView {
     published: boolean;
     photos: SequencePhoto[];
     /** A focal point from 0 to 1 across and down, as the record holds it. */
-    cover: { photoId: string; focalPoint: { x: number; y: number } | null } | null;
+    cover: { photoId: string; focalPoint: { x: number; y: number } | null; wide: boolean } | null;
     openingPhotoId: string | null;
     /** In the order they start. */
     chapters: SequenceChapter[];
@@ -153,7 +213,7 @@ export interface WorkOrderView {
     offWork: WorkSeries[];
     /** Every series the screen can show, in Work order and then by title, for the featured choice. */
     all: WorkSeries[];
-    /** The featured series' IDs, in their order: Home opens on the first one a publish holds. */
+    /** The featured series' IDs, in the order Home plays them, from whichever it starts on. */
     featured: string[];
 }
 
@@ -174,6 +234,24 @@ export type OrderActionState =
           field?: OrderField;
           serial: number;
       };
+
+/** A photograph's words from its row on the series' page: saved, or put back as they were before the save. */
+export type WordsActionKind = 'save' | 'back';
+export type WordsField = 'title' | 'description' | 'caption';
+
+export type WordsActionState =
+    | { status: 'idle' }
+    | {
+          /** As SeriesActionState's, of the photograph. */
+          status: 'done' | 'unchanged' | 'stale' | 'busy' | 'refused' | 'invalid' | 'failed';
+          action: WordsActionKind;
+          photoId: string | null;
+          message: string;
+          field?: WordsField;
+          serial: number;
+      };
+
+export const IDLE_WORDS: WordsActionState = { status: 'idle' };
 
 export const IDLE_ORDER: OrderActionState = { status: 'idle' };
 

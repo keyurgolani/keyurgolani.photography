@@ -7,7 +7,7 @@ import type { PublishedViewerPhoto, ViewerImage } from '@/lib/catalog/projection
 import StoryViewer, { type StoryViewerProps } from '../StoryViewer';
 import { fitSizes } from '../viewerSizes';
 import { preloadsIn, serverHtml } from '@/test/helpers/serverHtml';
-import { FAILED_LABEL, HIDE_TECHNICAL, RETRY_LABEL, SHOW_TECHNICAL, TECHNICAL_SOURCE, UNAVAILABLE_LABEL, accentValue, positionLabel, positionText, technicalFacts, viewerTitle } from '../viewerLabels';
+import { FAILED_LABEL, RETRY_LABEL, TECHNICAL_LABEL, UNAVAILABLE_LABEL, accentValue, positionLabel, positionText, technicalFacts, viewerTitle } from '../viewerLabels';
 
 // The props Link gets, as attributes, so a test can see a move replaces the history entry and nothing prefetches.
 vi.mock('next/link', () => ({
@@ -17,6 +17,9 @@ vi.mock('next/link', () => ({
         </a>
     ),
 }));
+
+// jsdom has no scrollIntoView, which a press on the technical toggle calls.
+Element.prototype.scrollIntoView = () => undefined;
 
 const PHOTO_ID = 'ph_00000000-0000-4000-8000-000000000003';
 const REF = { photoId: PHOTO_ID, assetRevision: `sha256-${'3'.repeat(64)}`, profileId: 'p_0123456789abcdef' };
@@ -72,6 +75,25 @@ function renderViewer(props: Partial<StoryViewerProps> = {}) {
     );
 }
 
+/** The larger files asked for beside the photograph on screen (useZoomFile), in order. jsdom loads none, so a test says how each went. */
+function zoomFiles() {
+    const asked: HTMLImageElement[] = [];
+    const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')!;
+    vi.spyOn(HTMLImageElement.prototype, 'src', 'set').mockImplementation(function (this: HTMLImageElement, value: string) {
+        src.set!.call(this, value);
+        if (!this.isConnected && this.parentElement?.tagName === 'PICTURE') asked.push(this);
+    });
+    const last = () => asked.at(-1)!;
+    return {
+        asked,
+        sources: () => [...last().parentElement!.querySelectorAll('source')].map((source) => [source.type, source.sizes]),
+        load: () => act(() => void last().dispatchEvent(new Event('load'))),
+        fail: () => act(() => void last().dispatchEvent(new Event('error'))),
+    };
+}
+
+afterEach(() => vi.restoreAllMocks());
+
 describe('StoryViewer', () => {
     it('names the series and the position in the header, with Close back to the series and Zoom', () => {
         const { container } = renderViewer();
@@ -79,10 +101,10 @@ describe('StoryViewer', () => {
         if (!header) throw new Error('No header');
         // The heading says the series and the place in it (#7): "{series title}, photograph 3 of 12".
         expect(within(header).getByRole('heading', { level: 1 })).toHaveAccessibleName('Fixture series, photograph 3 of 12');
-        expect(header).toHaveTextContent('03 / 12');
-        // The padded form is for the eye; a screen reader reads the heading's spelled-out position instead.
-        expect(within(header).getByText('03 / 12')).toHaveAttribute('aria-hidden', 'true');
-        expect(isInaccessible(within(header).getByText('03 / 12'))).toBe(true);
+        expect(header).toHaveTextContent('3 / 12');
+        // The numbers are for the eye; a screen reader reads the heading's spelled-out position instead.
+        expect(within(header).getByText('3 / 12')).toHaveAttribute('aria-hidden', 'true');
+        expect(isInaccessible(within(header).getByText('3 / 12'))).toBe(true);
         expect(within(header).getByRole('link', { name: 'Close' })).toHaveAttribute('href', '/work/fixture');
         expect(within(header).getByRole('button', { name: 'Zoom' })).toHaveAttribute('aria-pressed', 'false');
         // The Viewer is its own surface, with no SiteNav.
@@ -138,7 +160,7 @@ describe('StoryViewer', () => {
             expect(screen.getByRole('link', { name })).toHaveAttribute('data-replace', 'true');
             expect(screen.getByRole('link', { name })).toHaveAttribute('data-prefetch', 'false');
         }
-        expect(screen.getByRole('link', { name: 'Close' })).toHaveAttribute('data-replace', 'false');
+        expect(screen.getByRole('link', { name: 'Close' })).toHaveAttribute('data-replace', 'true');
         expect(screen.getByRole('link', { name: 'Close' })).toHaveAttribute('data-prefetch', 'false');
         unmount();
 
@@ -164,12 +186,11 @@ describe('StoryViewer', () => {
         // With a caption the reading area shows only the caption: the description is the image's alt (#7).
         expect(within(reading).queryByText('Description')).toBeNull();
         expect(within(reading).queryByText('A fixture description of the visible scene.')).toBeNull();
-        const toggle = within(reading).getByRole('button', { name: SHOW_TECHNICAL });
+        const toggle = within(reading).getByRole('button', { name: TECHNICAL_LABEL });
         expect(toggle).toHaveAttribute('aria-expanded', 'false');
         const panel = container.querySelector(`#${CSS.escape(toggle.getAttribute('aria-controls') ?? '')}`);
         expect(panel).not.toBeNull();
         expect(panel).not.toBeVisible();
-        expect(panel).toHaveTextContent(TECHNICAL_SOURCE);
         // Camera facts never stand in for authored copy.
         for (const fact of ['Fixture Model', 'f/2.8']) {
             expect(within(reading).getByText(fact).closest('[hidden]')).toBe(panel);
@@ -178,11 +199,11 @@ describe('StoryViewer', () => {
 
     it('shows and hides the technical details without moving focus off the toggle', () => {
         renderViewer();
-        const toggle = screen.getByRole('button', { name: SHOW_TECHNICAL });
+        const toggle = screen.getByRole('button', { name: TECHNICAL_LABEL });
         toggle.focus();
         fireEvent.click(toggle);
         expect(toggle).toHaveAttribute('aria-expanded', 'true');
-        expect(toggle).toHaveAccessibleName(HIDE_TECHNICAL);
+        expect(toggle).toHaveAccessibleName(TECHNICAL_LABEL);
         expect(document.activeElement).toBe(toggle);
         const facts = screen.getAllByRole('term')[0].closest('dl');
         expect(facts).toBeVisible();
@@ -194,19 +215,51 @@ describe('StoryViewer', () => {
         expect(document.activeElement).toBe(toggle);
     });
 
+    it('brings the technical details into view when a press opens them, not when one closes them', () => {
+        const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+        renderViewer();
+        const toggle = screen.getByRole('button', { name: TECHNICAL_LABEL });
+        expect(scrolled, 'at rest').not.toHaveBeenCalled();
+        fireEvent.click(toggle);
+        expect(scrolled.mock.contexts).toEqual([document.getElementById(toggle.getAttribute('aria-controls')!)]);
+        expect(scrolled).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' });
+        fireEvent.click(toggle);
+        expect(scrolled).toHaveBeenCalledTimes(1);
+        scrolled.mockRestore();
+    });
+
     it('toggles Zoom as a pressed state, and the zoomed photograph sits in a scroll region the keyboard can reach', () => {
+        const files = zoomFiles();
         const { container } = renderViewer();
         const zoom = screen.getByRole('button', { name: 'Zoom' });
+        // The glass's plus, then its minus: what the next press does.
+        const glass = () => zoom.querySelector('svg')?.classList.value;
+        expect(glass()).toMatch(/zoom-in/);
         zoom.focus();
         fireEvent.click(zoom);
         expect(zoom).toHaveAttribute('aria-pressed', 'true');
+        expect(glass()).toMatch(/zoom-out/);
         expect(document.activeElement).toBe(zoom);
         const region = screen.getByRole('region', { name: 'Zoomed photograph' });
         expect(region).toHaveAttribute('tabindex', '0');
+        files.load();
         expect(container.querySelector('source[type="image/webp"]')).toHaveAttribute('sizes', '1920px');
         fireEvent.click(zoom);
         expect(zoom).toHaveAttribute('aria-pressed', 'false');
         expect(screen.queryByRole('region', { name: 'Zoomed photograph' })).toBeNull();
+    });
+
+    it('ends the last photograph\'s words with the next series, and says nothing of it elsewhere', () => {
+        const { container, unmount } = renderViewer({ viewer: model({}, { nextPhotoId: null, nextSeries: { slug: 'fixture-b', title: 'Fixture series B' } }), nextHref: null });
+        const link = screen.getByRole('link', { name: 'Next series: Fixture series B' });
+        expect(link).toHaveAttribute('href', '/work/fixture-b');
+        // Only whose photographs these are comes after it.
+        const foot = container.querySelector('[data-viewer-reading]')?.lastElementChild;
+        expect(foot).toHaveTextContent('© Keyur Golani');
+        expect(foot?.previousElementSibling).toContainElement(link);
+        unmount();
+        renderViewer();
+        expect(screen.queryByRole('link', { name: /^Next series/ })).toBeNull();
     });
 
     it('drops what the photo lacks: no title heading text, caption, description, or technical toggle', () => {
@@ -227,7 +280,7 @@ describe('StoryViewer', () => {
         expect(screen.queryByRole('region', { name: 'Photograph 3 of 12' })).toBeNull();
         const header = container.querySelector('header')!;
         // The visible position stays, hidden from a screen reader, which hears the place on the image.
-        expect(within(header).getByText('03 / 12')).toHaveAttribute('aria-hidden', 'true');
+        expect(within(header).getByText('3 / 12')).toHaveAttribute('aria-hidden', 'true');
         expect(header.querySelector('.sr-only')).toBeNull();
         expect(within(header).getByRole('heading', { level: 1 })).toHaveAccessibleName('Fixture series');
         // The reading area keeps its title line, so the layout keeps its height.
@@ -261,7 +314,7 @@ describe('StoryViewer', () => {
         const missing = container.querySelector('[data-photo="unavailable"]');
         // It says what happened, keeps the alt for everyone, and offers Retry (#7).
         expect(missing).toHaveTextContent(FAILED_LABEL);
-        expect(FAILED_LABEL).toBe('This photograph could not be loaded.');
+        expect(FAILED_LABEL).toBe('This photograph didn’t load.');
         expect(within(missing as HTMLElement).getByText(FAILED_LABEL).className).toMatch(/failedLabel/);
         expect(within(missing as HTMLElement).getByText('A fixture description of the visible scene.')).toBeInTheDocument();
         expect(within(missing as HTMLElement).getByRole('button', { name: RETRY_LABEL })).toBeInTheDocument();
@@ -306,7 +359,7 @@ describe('StoryViewer', () => {
         // No image carries the alt, so the reading area keeps the description, caption or not, and a screen reader hears it.
         expect(within(reading).getByText('A fixture description of the visible scene.')).toBeInTheDocument();
         expect(isInaccessible(within(reading).getByText('A fixture description of the visible scene.'))).toBe(false);
-        expect(within(reading).getByRole('button', { name: SHOW_TECHNICAL })).toBeEnabled();
+        expect(within(reading).getByRole('button', { name: TECHNICAL_LABEL })).toBeEnabled();
         expect(container.innerHTML).not.toContain('/media/');
     });
 
@@ -428,6 +481,7 @@ describe('StoryViewer', () => {
             },
         );
         try {
+            const files = zoomFiles();
             const { container } = renderViewer();
             const figure = container.querySelector('figure')!;
             const resize = (width: number) =>
@@ -440,11 +494,80 @@ describe('StoryViewer', () => {
             resize(120);
             resize(500.4);
             fireEvent.click(screen.getByRole('button', { name: 'Zoom' }));
-            // clamp(fitted, 2 * fitted, 1920), rounded up, never under the fitted width.
-            expect(container.querySelector('source[type="image/webp"]')).toHaveAttribute('sizes', '1001px');
+            // Twice the fitted width, rounded up.
+            const sizes = () => container.querySelector('source[type="image/webp"]')?.getAttribute('sizes');
+            files.load();
+            expect(sizes()).toBe('1001px');
+            // Zoomed, the box follows the window, and the file with it.
+            resize(1601.2);
+            expect(sizes(), 'until that one is in').toBe('1001px');
+            files.load();
+            expect(sizes()).toBe('1602px');
         } finally {
             vi.unstubAllGlobals();
         }
+    });
+
+    it('keeps the file on screen while a larger one is on its way or can\'t come, and asks again once back online', () => {
+        const files = zoomFiles();
+        const { container } = renderViewer();
+        const fitted = fitSizes(2400, 1600);
+        const sizes = () => container.querySelector('source[type="image/webp"]')?.getAttribute('sizes');
+        const shown = screen.getByRole('img');
+        fireEvent.click(screen.getByRole('button', { name: 'Zoom' }));
+        expect(files.sources()).toEqual([['image/avif', '1920px'], ['image/webp', '1920px']]);
+        expect(sizes()).toBe(fitted);
+        // Its AVIF file fails, then its WebP one, as with no connection.
+        const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+        fireEvent(window, new Event('offline'));
+        files.fail();
+        expect(files.sources()).toEqual([['image/webp', '1920px']]);
+        const before = files.asked.length;
+        files.fail();
+        expect(files.asked, 'nothing left to ask for').toHaveLength(before);
+        expect(container.querySelector('[data-photo="unavailable"]')).toBeNull();
+        expect(screen.getByRole('img')).toBe(shown);
+        expect([sizes(), screen.getByRole('button', { name: 'Zoom' }).getAttribute('aria-pressed')]).toEqual([fitted, 'true']);
+        online.mockReturnValue(true);
+        fireEvent(window, new Event('online'));
+        expect(files.asked).toHaveLength(before + 1);
+        files.load();
+        expect(sizes()).toBe('1920px');
+        expect(screen.getByRole('img'), 'in the same element').toBe(shown);
+        online.mockRestore();
+    });
+
+    it('stops fetching the larger file once Zoom is off', () => {
+        const files = zoomFiles();
+        renderViewer();
+        const zoom = screen.getByRole('button', { name: 'Zoom' });
+        const complete = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
+        fireEvent.click(zoom);
+        const [larger] = files.asked;
+        fireEvent.click(zoom);
+        expect(larger).not.toHaveAttribute('src');
+        complete.mockRestore();
+    });
+
+    it('asks again when the connection returns, moving focus only from Retry, which goes', () => {
+        const { container } = renderViewer();
+        const fail = () => fireEvent.error(screen.getByRole('img'));
+        const zoom = screen.getByRole('button', { name: 'Zoom' });
+        fail();
+        zoom.focus();
+        fireEvent(window, new Event('online'));
+        expect(container.querySelector('[data-photo="unavailable"]')).toBeNull();
+        expect(document.activeElement).toBe(zoom);
+        fail();
+        screen.getByRole('button', { name: RETRY_LABEL }).focus();
+        fireEvent(window, new Event('online'));
+        expect(document.activeElement).toBe(container.querySelector('figure[data-viewer-current]'));
+        // It failed again: Retry takes focus back, and a later return leaves focus where the visitor has moved it.
+        fail();
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: RETRY_LABEL }));
+        zoom.focus();
+        fireEvent(window, new Event('online'));
+        expect(document.activeElement).toBe(zoom);
     });
 
     it('retries a failed AVIF file with WebP before it shows the failure (#6)', () => {
@@ -463,28 +586,31 @@ describe('StoryViewer', () => {
     });
 
     it.each([
-        // fitted, zoomed: clamp(fitted, 2 * fitted, the largest file's width).
+        // fitted, zoomed: twice, up to the largest file's width, and never less than 1.6 times.
         [600, 1200],
         [960, 1920],
         [1200, 1920],
-        // A very wide screen: Zoom never shrinks the photograph.
-        [2400, 2400],
+        // A very wide screen: Zoom still makes the photograph larger.
+        [2400, 3840],
     ])('zooms a photograph fitted at %i px to %i px', (fitted, zoomed) => {
         const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: fitted, height: fitted / 1.5, x: 0, y: 0, top: 0, left: 0, right: fitted, bottom: fitted / 1.5, toJSON: () => ({}) });
         try {
+            const files = zoomFiles();
             const { container } = renderViewer();
             fireEvent.click(screen.getByRole('button', { name: 'Zoom' }));
+            files.load();
             expect(container.querySelector('source[type="image/webp"]')).toHaveAttribute('sizes', `${zoomed}px`);
-            expect((container.querySelector('figure') as HTMLElement).style.getPropertyValue('--zoom-width')).toBe(`${zoomed}px`);
+            // The box works its own width out from the window, up to the file's (viewerSizes.test.ts).
+            expect((container.querySelector('figure') as HTMLElement).style.getPropertyValue('--zoom-file')).toBe('1920px');
         } finally {
             rect.mockRestore();
         }
     });
 
-    it('pads the header to the digits of the total', () => {
+    it('says the place plainly, whatever the total', () => {
         const { container } = renderViewer({ viewer: model({}, { position: 7, total: 120 }) });
         const header = container.querySelector('header')!;
-        expect(within(header).getByText('007 / 120')).toHaveAttribute('aria-hidden', 'true');
+        expect(within(header).getByText('7 / 120')).toHaveAttribute('aria-hidden', 'true');
         expect(within(header).getByRole('heading', { level: 1 })).toHaveAccessibleName('Fixture series, photograph 7 of 120');
     });
 
@@ -535,8 +661,8 @@ describe('StoryViewer', () => {
 });
 
 describe('viewerLabels', () => {
-    it('pads the visible position to the digits of the total, never under two, and spells it out for a screen reader', () => {
-        expect([positionLabel(3, 12), positionLabel(1, 1), positionLabel(12, 120), positionLabel(7, 120)]).toEqual(['03 / 12', '01 / 01', '012 / 120', '007 / 120']);
+    it('writes the visible position plainly, and spells it out for a screen reader', () => {
+        expect([positionLabel(3, 12), positionLabel(1, 1), positionLabel(12, 120), positionLabel(7, 120)]).toEqual(['3 / 12', '1 / 1', '12 / 120', '7 / 120']);
         expect(positionText(3, 12)).toBe('Photograph 3 of 12');
     });
 
@@ -544,12 +670,17 @@ describe('viewerLabels', () => {
         const rows = (technical: Parameters<typeof technicalFacts>[0]) => technicalFacts(technical).map(({ label, value }) => `${label}: ${value}`);
         expect(rows({ Make: 'Canon', Model: 'Canon EOS R5', LensModel: 'RF24-70mm F2.8 L IS USM', FocalLength: '35', FNumber: '1.8', ExposureTime: '1/200', ISO: '400' })).toEqual([
             'Camera: Canon EOS R5',
-            'Lens: RF24-70mm F2.8 L IS USM',
+            'Lens: RF24–70mm F2.8 L IS USM',
             'Focal length: 35 mm',
             'Aperture: f/1.8',
             'Exposure: 1/200 s',
             'ISO: 400',
         ]);
+        // A lens as a photographer writes it: no needless zeros, and a dash for a range. A real decimal stays.
+        expect(rows({ LensModel: '150.0-600.0 mm f/5.0-6.3' })).toEqual(['Lens: 150–600 mm f/5–6.3']);
+        expect(rows({ LensModel: '105.0 mm f/2.8' })).toEqual(['Lens: 105 mm f/2.8']);
+        expect(rows({ LensModel: 'AF-S Nikkor 24-120mm f/4G ED VR' })).toEqual(['Lens: AF-S Nikkor 24–120mm f/4G ED VR']);
+        expect(rows({ LensModel: '  ' })).toEqual([]);
         // A make the model doesn't start with leads; a corporate make the model shortens is said once.
         expect(rows({ Make: 'SONY', Model: 'ILCE-7M3' })).toEqual(['Camera: SONY ILCE-7M3']);
         expect(rows({ Make: 'NIKON CORPORATION', Model: 'NIKON Z 6' })).toEqual(['Camera: NIKON Z 6']);

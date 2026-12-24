@@ -112,7 +112,7 @@ describe('photos validate', { timeout: 120_000 }, () => {
 
 describe('a title two published series share', { timeout: 120_000 }, () => {
     it('is a warning on validate and publish, on each series by slug, that never blocks or changes the exit code, and the activation counts it', async () => {
-        // Left under os.tmpdir() for whoever clears it: this test deletes nothing.
+        // Removed with the test file's temp folder (test/helpers/runTemp.ts): this test deletes nothing.
         const catalog = await createTestCatalog({ seed: 131, photos: 3, series: [{ title: 'Fixture harbor' }, { title: 'FIXTURE HARBOR' }], variantBytes: VARIANT_BYTES });
         const warned = (output: string) => {
             for (const id of ['ser_fixture-01', 'ser_fixture-02']) {

@@ -1,7 +1,6 @@
-/* About on Light Takes Shape: warm paper ground, faint vertical ribs, and
-   dark ink, after Isamu Noguchi's Akari light sculptures, as the approved
-   mockup translates them. Only the paper, the ribs, and the ink come from the
-   reference. The --lts-* tokens live under [data-surface='about'] in
+/* About on Light Takes Shape: warm paper ground and dark ink, after Isamu
+   Noguchi's Akari light sculptures, as the approved mockup translates them.
+   Only the paper and the ink come from the reference. The --lts-* tokens live under [data-surface='about'] in
    styles/surfaces/light-takes-shape.css, which main and the Primary nav carry
    here, so nothing below reaches another route, even after a client-side move.
    Each theme paints its own paper, ink, and frame through those tokens, in
@@ -17,19 +16,20 @@
 }
 
 /* The About tokens, which #11's ExternalLinks.module.css reads for its ink,
-   ground, rule, and focus ring. The rule is about 4.2:1 on paper. */
+   ground and rule. A link's box is drawn in the theme's strong
+   rule, 3:1 or more on its paper, but in Black, which draws none at rest. */
 .root {
   --about-ground: var(--lts-paper);
   --about-ink: var(--lts-ink);
-  --about-rule: var(--lts-link-rule, #7d6e57);
+  --about-rule: var(--lts-link-rule, var(--lts-rule-strong));
   min-height: calc(100svh - var(--site-nav-height, 0px));
   padding-block-end: env(safe-area-inset-bottom, 0px);
-  background: var(--lts-ribs), var(--lts-paper);
+  background: var(--lts-paper);
   color: var(--lts-ink);
 }
 
 /* One column in DOM order below 64rem: portrait, statement, links, but for a
-   phone on its side (the short-window block below). The
+   window wider than it is high (the landscape block below). The
    mockup's 41% portrait column from 64rem, the article centered against it. */
 .layout {
   display: flex;
@@ -37,22 +37,23 @@
   gap: 1.5rem;
   max-width: 90rem;
   margin-inline: auto;
-  padding: 1.5rem 1.25rem 2rem;
+  padding: var(--page-top) var(--site-gutter) 2rem;
 }
 
 @media (min-width: 40rem) {
   .layout {
-    padding: 2.5rem 6% 3rem;
+    padding: var(--page-top) var(--site-gutter) 3rem;
   }
 }
 
 @media (min-width: 64rem) {
   .layout {
     display: grid;
-    grid-template-columns: 41% minmax(0, 1fr);
+    /* As tall as the window leaves room for under the nav, with the name below it: 13rem is the nav, --page-top at its
+       largest, the caption, the mat and the room under it. */
+    grid-template-columns: min(41%, max(14rem, (100svh - 13rem) * 0.8)) minmax(0, 1fr);
+    padding-block: var(--page-top) 2rem;
     gap: 0;
-    /* 6% of the 90rem the layout stops at. Left to grow with the window, the padding shrank the portrait on wider screens. */
-    padding: 6rem min(6%, 5.4rem) 4rem;
   }
 }
 
@@ -65,19 +66,29 @@
   }
 }
 
-/* The portrait sits on the mockup's near-black ground inside a 9 px paper
-   frame. Its caption is a band below the photo, in flow, so enlarged text
-   grows the frame instead of covering the face. The frame, the ground under
+/* On a very large screen the same page, a step up. */
+@media (min-width: 120rem) and (min-height: 70rem) {
+  .layout {
+    --lts-type-heading: 4rem;
+    --gah-type-statement: 1.375rem;
+    max-width: 110rem;
+  }
+}
+
+/* The portrait sits on the mockup's near-black ground inside the theme's
+   own mat (aboutThemes.ts). Its caption is a band below the photo, in
+   flow, so enlarged text grows the frame instead of covering the face. The frame, the ground under
    it, and the photo and caption boxes are shared with the name panel below,
    so both states are the same box in the same tone. */
 .portrait {
   /* A theme with no paper round the portrait sets 0, so the photo starts on the statement's own left edge. */
-  --about-frame: var(--lts-frame-width, 9px);
+  --about-frame: var(--lts-frame-width, 11px);
   /* Black sets its own, the screen's black, in About's inline sheet (aboutThemes.ts). */
   --about-frame-ground: var(--lts-frame-ground, #101311);
   display: flex;
   flex-direction: column;
-  margin: 0;
+  /* The mat hangs outside the column, as on Work, so the photo and the name start on the words' own edge. */
+  margin: 0 calc(-1 * var(--about-frame));
   border: var(--about-frame) solid var(--lts-frame);
   background: var(--about-frame-ground);
   box-shadow: var(--lts-shadow);
@@ -93,8 +104,11 @@
 .photo {
   position: relative;
   flex: 0 0 auto;
+  /* Named, or Safari and Firefox take the capped height back through the ratio and leave part of the frame bare. */
+  width: 100%;
   aspect-ratio: 4 / 3;
-  max-height: min(45svh, 28rem);
+  /* At 400% zoom the window is some 200px high, and 45% of that is a strip across the eyes. */
+  max-height: max(12rem, min(45svh, 28rem));
 }
 
 @media (min-width: 64rem) {
@@ -105,6 +119,19 @@
   .photo {
     aspect-ratio: 4 / 5;
     max-height: none;
+  }
+}
+
+/* The system paints a border in its text colour, a thick bar here. In the page's own, the mat is only room. */
+@media (forced-colors: active) {
+  .portrait {
+    --lts-plate-inset: 0;
+    border-color: Canvas;
+  }
+
+  /* The system draws every link's box, so Black's sit in line with the words, as the other themes' do. */
+  .links {
+    --lts-links-flush: 0;
   }
 }
 
@@ -122,37 +149,44 @@
   object-position: var(--portrait-focus, 50% 50%);
 }
 
+/* The same blur over the image until it's in, then off it. */
+.standIn {
+  position: absolute;
+  inset: 0;
+  background: var(--portrait-focus, 50% 50%) / cover;
+}
+
+.standIn[data-leaving] {
+  animation: stand-in-leaves var(--motion-slow) var(--ease-standard) both;
+}
+
+@keyframes stand-in-leaves {
+  to {
+    opacity: 0;
+  }
+}
+
 .caption {
   /* The name sits on the same mat as the photo, so it starts at the photo's edge, as a print's title does. */
   padding: 0.5rem 0;
   background: var(--lts-caption-bg, rgba(41, 42, 40, 0.86));
   color: var(--lts-caption-ink, var(--lts-paper));
   font-family: var(--font-sans), sans-serif;
-  font-size: 0.875rem;
+  font-size: var(--gah-type-ui);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
-/* No portrait, or one that failed to load: the same frame, tone, and outer
-   box as the photo with its caption band, lit from inside like a paper
-   shade, so nothing on the page moves either way. A soft pool of light sits
-   high in the panel over the shade's horizontal ribs, and the name is set in
-   the statement's serif at the foot, where the photo's caption band would
-   be. It reads as a deliberate name plate, never as a missing image. The
-   paper stops at the frame, which is the photo's own mat. Its height comes from an unseen copy
+/* No portrait, or one that failed to load: the same frame and outer box as
+   the photo with its caption band, on the theme's own surface, so nothing on
+   the page moves either way. The name is set in the statement's serif at the
+   foot, where the photo's caption band would be. It reads as a deliberate
+   name plate, never as a missing image. Its height comes from an unseen copy
    of the photo's box and caption band in the same grid cell, so a caption
-   that wraps, with enlarged text on a phone, grows both states alike. A
-   theme with light ink sets a plain --lts-plate instead: the name would
-   vanish on the lit paper. */
+   that wraps, with enlarged text on a phone, grows both states alike. */
 .fallback {
   display: grid;
-  background: var(
-    --lts-plate,
-    radial-gradient(ellipse 78% 58% at 50% 36%, rgba(255, 252, 240, 0.96) 0%, rgba(253, 246, 226, 0.7) 42%, rgba(244, 236, 215, 0) 78%) padding-box,
-    repeating-linear-gradient(180deg, rgba(93, 73, 42, 0.07) 0 1px, transparent 1px 2.125rem) padding-box,
-    linear-gradient(#ecdfbf, #ecdfbf) padding-box,
-    var(--about-frame-ground) border-box
-  );
+  background: var(--gah-surface);
 }
 
 .fallbackSizer {
@@ -175,7 +209,8 @@
   flex-direction: column;
   gap: 0.5rem;
   margin: 0;
-  padding: clamp(1.25rem, 1rem + 1.5vw, 2.25rem);
+  /* Black's panel has no edge to stand in from. */
+  padding: clamp(1.25rem, 1rem + 1.5vw, 2.25rem) var(--lts-plate-inset, clamp(1.25rem, 1rem + 1.5vw, 2.25rem));
   color: var(--lts-ink);
   overflow-wrap: break-word;
 }
@@ -183,17 +218,17 @@
 .fallbackFullName {
   max-width: 100%;
   font-family: var(--font-serif), serif;
-  font-size: var(--lts-type-plate);
+  font-size: var(--gah-type-title);
   font-weight: 400;
-  line-height: 1;
-  letter-spacing: -0.03em;
+  line-height: var(--gah-title-leading);
+  letter-spacing: var(--gah-title-tracking);
   text-wrap: balance;
 }
 
 .fallbackAlias {
   color: var(--lts-ink-soft);
   font-family: var(--font-sans), sans-serif;
-  font-size: 0.9375rem;
+  font-size: var(--gah-type-ui);
   line-height: 1.4;
 }
 
@@ -210,15 +245,16 @@
   }
 }
 
-/* A phone on its side is too short to stack: a full-width photo under the cap is a strip that crops the face at the
-   eyes. So the portrait stands beside the statement here too, at the 4:5 of the wide layout. The share keeps room for
-   the words when text is enlarged. */
-@media (min-width: 30rem) and (max-width: 63.99rem) and (max-height: 30rem) {
+/* A window wider than it is high is too short to stack, whether a phone on its side, a small window or a zoomed page:
+   a full-width photo under the cap is a strip that crops the face. So the portrait stands beside the statement here
+   too, at the 4:5 of the wide layout, and no taller than the window. The share keeps room for the words when text is
+   enlarged. */
+@media (min-width: 30rem) and (max-width: 63.99rem) and (orientation: landscape) {
   .layout {
     display: grid;
-    grid-template-columns: min(14rem, 38%) minmax(0, 1fr);
+    grid-template-columns: min(22rem, 38%, 51svh) minmax(0, 1fr);
     gap: 0 2rem;
-    padding-block: 1.25rem 2rem;
+    padding-block: min(var(--page-top), 6svh) 2rem;
   }
 
   .portrait {
@@ -242,14 +278,14 @@
   font-size: var(--lts-type-heading);
   font-weight: 400;
   line-height: 1.02;
-  letter-spacing: -0.04em;
+  letter-spacing: var(--gah-display-tracking);
   /* The tight tracking closes the word spaces too, so "A curious" nearly read as one word. */
   word-spacing: 0.08em;
   overflow-wrap: anywhere;
 }
 
 .paragraph {
-  max-width: 61ch;
+  max-width: var(--gah-measure);
   margin: 0 0 0.75rem;
   color: var(--lts-ink-soft);
   font-family: var(--font-serif), serif;
@@ -262,7 +298,7 @@
 /* The biography reads as a note under the statement. */
 .biography {
   margin-block-start: 0.5rem;
-  font-size: 1rem;
+  font-size: var(--gah-type-body);
 }
 
 /* A theme that draws no box round a link at rest sets --lts-links-flush to 1: the links move out by a tile's own
@@ -276,5 +312,83 @@
 @media (min-width: 40rem) {
   .links {
     --links-inset: calc(0.75rem + 1px);
+  }
+}
+
+/* Under a portrait that spans the page, the links span it too. */
+@media (max-width: 63.99rem) {
+  .links ul {
+    max-width: none;
+  }
+}
+
+/* The page's end (AboutFoot.tsx): on a phone the links, in the look of Work's. From 40rem up the nav is still in reach,
+   and only the line that says whose photographs these are stays. */
+.foot {
+  padding: 0 var(--site-gutter) 1.25rem;
+}
+
+@media (max-width: 39.99rem) {
+  /* The foot is the page's bottom now, close under the links. */
+  .root {
+    min-height: 0;
+  }
+}
+
+@media (min-width: 40rem) {
+  /* In the empty room under .layout, so the page grows by nothing and still fits a laptop's window whole. At the far
+     side from the portrait's name, which it would crowd. */
+  .foot {
+    position: relative;
+    margin-top: calc(-0.75rem - 1.6 * var(--gah-type-label));
+    padding-bottom: 0.75rem;
+    text-align: end;
+  }
+
+  .foot > ul {
+    display: none;
+  }
+
+  .foot > p {
+    margin: 0;
+  }
+}
+
+.footLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75rem;
+  margin: 0;
+  padding: 1.25rem 0 0;
+  border-top: 1px solid var(--gah-rule);
+  list-style: none;
+}
+
+.footLink {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--gah-ink);
+  font-family: var(--gah-font-sans);
+  font-size: var(--gah-type-ui);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: text-underline-offset var(--motion-fast) var(--ease-standard);
+}
+
+/* Pressed, and while its page is on the way: the menu's 2 px line, as Work's foot has. */
+.footLink:is(:active, :has([data-pending])) {
+  text-decoration-thickness: 2px;
+}
+
+.footLink:is(:focus-visible, :has([data-pending])) {
+  text-underline-offset: 0.4em;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .footLink:hover {
+    text-underline-offset: 0.4em;
   }
 }

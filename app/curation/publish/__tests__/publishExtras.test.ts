@@ -124,12 +124,36 @@ describe('Use the published value (A9)', () => {
     it("puts the live revision's order back, says so, and the page reads the ledger again", async () => {
         const screen = await view();
         const state = await publishAction(IDLE_STATE, publishedForm(screen, rowAbout(screen, MOVED)));
-        expect(state.answer).toEqual({ kind: 'reverted', text: 'The published order of Salt Roads is back in the draft. Validate again before you publish.' });
+        expect(state.answer).toMatchObject({ kind: 'reverted', text: 'The published order of Salt Roads is back in the draft. Check it again before you publish.' });
         expect(state.result).toBeNull();
         expect(revalidated).toEqual(['/curation/publish']);
         const after = await view();
         expect(rowsOf(after).some((row) => row.summary === MOVED)).toBe(false);
         expect(after.draftId).not.toBe(screen.draftId);
+    });
+
+    it('hands the page what puts the order back, and Put it back brings every row back as it was (left-3)', async () => {
+        const screen = await view();
+        const used = await publishAction(IDLE_STATE, publishedForm(screen, rowAbout(screen, MOVED)));
+        const undo = used.answer?.kind === 'reverted' ? used.answer.undo : undefined;
+        expect(undo).toMatchObject({ kind: 'series', id: SALT_ROADS, field: 'photoIds', active: screen.active.revisionId, text: 'The published order of Salt Roads took the place of yours.' });
+        const { kind, id, field, version, valueHash, active } = undo!;
+        const post = (overrides: Record<string, string | number> = {}) => publishAction(used, form({ intent: 'undo-published', kind, id, field, version, valueHash, active, ...overrides }));
+        const before = folderBytes(fixture.root);
+        const junks: Record<string, string>[] = [{ field: 'slug' }, { valueHash: 'no' }, { kind: 'activation' }];
+        for (const junk of junks) expect((await post(junk)).answer).toMatchObject({ kind: 'fix-refused', rowId: '' });
+        expect((await post({ version: version + 1 })).answer).toMatchObject({ kind: 'fix-refused', text: 'The order changed since the page loaded, so nothing was written.' });
+        session.anonymous = true;
+        await expect(post()).rejects.toBeInstanceOf(Refused);
+        session.anonymous = false;
+        expect(folderBytes(fixture.root)).toEqual(before);
+
+        const done = await post();
+        expect(done.answer).toEqual({ kind: 'reverted', text: 'Your order of Salt Roads is back in the draft, and needs your decision again before you publish.' });
+        const after = await view();
+        const plain = (from: ScreenView) => rowsOf(from).map(({ summary, review, blocks }) => ({ summary, review, blocks }));
+        expect(plain(after)).toEqual(plain(screen));
+        expect(after.draftId).toBe(screen.draftId);
     });
 
     it('refuses with nothing written when the record moved since the page loaded, or the live revision did', async () => {
@@ -162,7 +186,7 @@ describe('Use the published value (A9)', () => {
         const row = rowAbout(screen, MOVED);
         const record = await readAuthoredRecord(fixture.root, 'series', LOW_TIDE);
         const state = await publishAction(IDLE_STATE, publishedForm(screen, row, { id: LOW_TIDE, version: record?.version ?? 0, valueHash: hashValue(record?.kind === 'series' ? record.photoIds : null) }));
-        expect(state.answer).toMatchObject({ kind: 'fix-refused', text: 'Its Inbox item needs a decision again, so nothing was written. Decide it in the Inbox first.' });
+        expect(state.answer).toMatchObject({ kind: 'fix-refused', text: 'An Inbox item it rests on needs a decision again, so nothing was written. Decide it in the Inbox first.' });
     });
 
     it('runs requireCurator() first: an anonymous post is refused before a field is read, and writes nothing', async () => {

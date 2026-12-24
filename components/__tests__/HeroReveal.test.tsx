@@ -62,7 +62,7 @@ vi.mock('framer-motion', async () => {
 });
 
 /** The minimum ripple time, then the lead before the mask opens. */
-const RIPPLES_MS = 2400;
+const RIPPLES_MS = 1200;
 const LEAD_MS = 300;
 /** The mask's duration. */
 const MASK_MS = 1200;
@@ -83,15 +83,15 @@ const PORTRAIT: AboutPortraitView = {
 const AT_CENTER = 'translate(-50%, -50%) translate(calc(0 * var(--badge-dx)), calc(0 * var(--badge-dy))) scale(calc(1 - 0 * (1 - var(--badge-scale))))';
 const IN_PLACE = 'translate(-50%, -50%) translate(calc(1 * var(--badge-dx)), calc(1 * var(--badge-dy))) scale(calc(1 - 1 * (1 - var(--badge-scale))))';
 
-function renderReveal(isLoading: boolean, { portrait = null }: { portrait?: AboutPortraitView | null } = {}) {
+function renderReveal(isLoading: boolean, { portrait = null, brief }: { portrait?: AboutPortraitView | null; brief?: boolean } = {}) {
   const onSettled = vi.fn();
   const phases: HeroRevealPhase[] = [];
   const onPhaseChange = (phase: HeroRevealPhase) => {
     if (phases.at(-1) !== phase) phases.push(phase);
   };
-  const tree = (loading: boolean) => (
+  const tree = (loading: boolean, pressed = false) => (
     <StrictMode>
-      <HeroReveal isLoading={loading} onSettled={onSettled} onPhaseChange={onPhaseChange} portrait={portrait} />
+      <HeroReveal isLoading={loading} onSettled={onSettled} onPhaseChange={onPhaseChange} portrait={portrait} brief={brief} pressed={pressed} />
     </StrictMode>
   );
   const view = render(tree(isLoading));
@@ -100,12 +100,13 @@ function renderReveal(isLoading: boolean, { portrait = null }: { portrait?: Abou
   const overlay = () => view.container.querySelector('svg');
   const mask = () => view.container.querySelector<HTMLElement>('[class*="grainOverlay"]')?.style.maskImage ?? null;
   const setLoading = (next: boolean) => view.rerender(tree(next));
+  const press = () => view.rerender(tree(false, true));
   /** The portrait landing in its place, as framer-motion reports it. */
   const finishLanding = () =>
     act(() => {
       landingCall()?.[2].onComplete?.();
     });
-  return { ...view, onSettled, phases, portraitBox, badge, overlay, mask, setLoading, finishLanding };
+  return { ...view, onSettled, phases, portraitBox, badge, overlay, mask, setLoading, press, finishLanding };
 }
 
 /** The landing's animate call: the one on v1.1.0's EASE_OUT curve. */
@@ -144,6 +145,8 @@ describe('HeroReveal', () => {
     expect(overlay()).toBeNull();
     expect(portraitBox()).toBeNull();
     expect(badge()).not.toBeNull();
+    // About has the description; here it would be read before the photograph.
+    expect(badge()).toHaveAttribute('aria-hidden', 'true');
     expect(badge()!.style.transform).toBe(IN_PLACE);
     expect(badge()).toHaveAttribute('data-landed');
     expect(badge()).toHaveAttribute('data-lingering');
@@ -177,6 +180,7 @@ describe('HeroReveal', () => {
     expect(overlay()).not.toBeNull();
     const element = portraitBox()!;
     expect(element.style.transform).toBe(AT_CENTER);
+    expect(element).not.toHaveAttribute('aria-hidden');
     expect(badge()).toBeNull();
     // The hole starts at the portrait's radius, under the portrait.
     expect(mask()).toContain('circle 160px');
@@ -269,6 +273,28 @@ describe('HeroReveal', () => {
     setLoading(false);
     advance(LEAD_MS);
     expect(phases).toEqual(['loading', 'revealing']);
+  });
+
+  it('a press ends the ripples at once, and a second changes nothing', () => {
+    const { phases, setLoading, press } = renderReveal(true, { portrait: PORTRAIT });
+    setLoading(false);
+    advance(200);
+    press();
+    advance(LEAD_MS);
+    expect(phases).toEqual(['loading', 'revealing']);
+    press();
+    advance(RIPPLES_MS);
+    expect(framer.animate).toHaveBeenCalledTimes(2);
+  });
+
+  it('brief, it opens as soon as loading ends, with no minimum, and still glides', () => {
+    const { phases, setLoading } = renderReveal(true, { portrait: PORTRAIT, brief: true });
+    advance(100);
+    setLoading(false);
+    advance(LEAD_MS);
+    expect(phases).toEqual(['loading', 'revealing']);
+    advance(LAND_DELAY_MS);
+    expect(landingCall()).toBeDefined();
   });
 
   it('a load that outlasts the deadline still starts the exit by 4500 ms, so the intro ends by 6000 ms', () => {
@@ -513,22 +539,40 @@ describe('badgePlace', () => {
   const wide1440 = story(box(48, 566, 553, 700), box(48, 712, 467, 736), box(48, 756, 186, 800), true);
   const wide1366 = story(box(45, 439, 533, 568), box(45, 580, 465, 604), box(45, 624, 184, 668), true);
 
-  it("keeps v1.1.0's exact place where it clears the text and the panel, and otherwise lifts the badge only as far as they need, at 0.85", () => {
+  it("keeps v1.1.0's exact place where it clears the text and the panel, and otherwise moves right from it only as far as they need, at 0.85", () => {
     // 1440 x 900: v1.1.0's place clears the title, statement and link, so the text alone leaves it where it is.
     const text = wide1440.slice(0, 3);
     expect(badgePlace({ width: 1440, height: 900 }, 320, nav(1440), [...text])).toBeNull();
-    // Its panel reaches under the oval's left side, so the badge lifts until it's 16 px above the panel's top.
-    const lifted = badgePlace({ width: 1440, height: 900 }, 320, nav(1440), [...wide1440])!;
-    expect(lifted).toMatchObject({ kind: 'clear', dx: 0, scale: 0.85 });
-    expect(oval({ width: 1440, height: 900 }, 320, lifted).bottom).toBeCloseTo(566 - 48 - 16, 5);
     // A panel that ends 16 px short of the oval leaves v1.1.0's place alone.
     const short = { ...wide1440[3], right: 1440 / 2 - (0.85 * 324) / 2 - 4 - 16 };
     expect(badgePlace({ width: 1440, height: 900 }, 320, nav(1440), [...text, short])).toBeNull();
-    // 1366 x 768: just room above the panel at 0.85, under the nav's 16 px.
-    const tight = badgePlace({ width: 1366, height: 768 }, 320, nav(1366), [...wide1366])!;
-    expect(tight).toMatchObject({ kind: 'clear', dx: 0, scale: 0.85 });
-    expect(oval({ width: 1366, height: 768 }, 320, tight).bottom).toBeCloseTo(439 - 48 - 16, 5);
-    expect(oval({ width: 1366, height: 768 }, 320, tight).top).toBeGreaterThanOrEqual(56 + 16 - 0.01);
+    // Its panel reaches under the oval's left side, so the badge moves right until it's 16 px past the panel, no higher.
+    for (const [width, height, story] of [[1440, 900, wide1440], [1366, 768, wide1366]] as const) {
+      const place = badgePlace({ width, height }, 320, nav(width), [...story])!;
+      expect(place).toMatchObject({ kind: 'clear', dy: height / 2 - 280, scale: 0.85 });
+      expect(oval({ width, height }, 320, place).left).toBeCloseTo(story[3].right + 16, 5);
+    }
+  });
+
+  it('moves a little, not up the photograph, as a window passes 85rem and its title takes the whole width', () => {
+    // 1359 and 1360 x 900: under 85rem nothing caps the copy, so its panel reaches 107 px further.
+    const at = (title: Box) => story(title, box(45, title.bottom + 12, 426, title.bottom + 36), box(45, title.bottom + 56, 184, title.bottom + 100), true);
+    const capped = badgePlace({ width: 1360, height: 900 }, 320, nav(1360), at(box(45, 566, 426, 700)));
+    const free = badgePlace({ width: 1359, height: 900 }, 320, nav(1359), at(box(45, 566, 533, 700)))!;
+    expect(capped).toBeNull();
+    expect(free.dy).toBe(900 / 2 - 280);
+    expect(free.dx).toBeLessThan(120);
+  });
+
+  it('lifts above the story where a title leaves no room beside it, and takes at most 40% of a low window', () => {
+    const long = [box(48, 566, 1200, 700), box(48, 712, 467, 736), box(48, 756, 186, 800), { ...box(0, 518, 1296, 760), panel: true as const }];
+    const lifted = badgePlace({ width: 1440, height: 900 }, 320, nav(1440), long)!;
+    expect(lifted).toMatchObject({ kind: 'clear', dx: 0, scale: 0.85 });
+    expect(oval({ width: 1440, height: 900 }, 320, lifted).bottom).toBeCloseTo(518 - 16, 5);
+    const low = { width: 1366, height: 500 };
+    const painted = oval(low, 320, badgePlace(low, 320, nav(1366), story(box(45, 171, 429, 300), box(45, 312, 429, 336), box(45, 356, 184, 400), true)));
+    expect(painted.bottom - painted.top).toBeCloseTo(200, 5);
+    expect(painted.top).toBeGreaterThanOrEqual(72 - 0.01);
   });
 
   it("gives the story a lane that ends its panel exactly 16 px short of v1.1.0's badge on every screen from 85rem", () => {
@@ -548,18 +592,18 @@ describe('badgePlace', () => {
     }
   });
 
-  it('scales down toward 0.6 only when the room above the story is too short for 0.85', () => {
-    // 1024 x 640: the title's top at 333, so 245 px between the 16 px clearances, room for about 0.68.
+  it('scales down toward 0.6 only when the room above the story is too short for 0.85, under 64rem wide', () => {
+    // 1000 x 640: the title's top at 333, so 245 px between the 16 px clearances, room for about 0.68.
     const story = [box(34, 333, 441, 441), box(34, 453, 441, 476), box(34, 496, 172, 540)];
-    const place = badgePlace({ width: 1024, height: 640 }, 320, nav(1024), story)!;
+    const place = badgePlace({ width: 1000, height: 640 }, 320, nav(1000), story)!;
     expect(place.kind).toBe('clear');
     expect(place.scale).toBeLessThan(0.85);
     expect(place.scale).toBeGreaterThanOrEqual(0.6);
-    const painted = oval({ width: 1024, height: 640 }, 320, place);
+    const painted = oval({ width: 1000, height: 640 }, 320, place);
     expect(painted.top).toBeGreaterThanOrEqual(56 + 16 - 0.01);
     expect(painted.bottom).toBeLessThanOrEqual(333 - 16 + 0.01);
     // The largest scale that fits, to the hundredth.
-    expect(badgePlace({ width: 1024, height: 640 }, 320, nav(1024), story.map((b) => ({ ...b, top: b.top - 4, bottom: b.bottom - 4 })))!.scale).toBeLessThan(place.scale);
+    expect(badgePlace({ width: 1000, height: 640 }, 320, nav(1000), story.map((b) => ({ ...b, top: b.top - 4, bottom: b.bottom - 4 })))!.scale).toBeLessThan(place.scale);
   });
 
   it("moves down under a nav that v1.1.0's place reaches behind, with no story to clear, as Home before the cutover", () => {
@@ -694,6 +738,22 @@ describe('badgePlace', () => {
     for (const text of story.slice(0, 3)) expect(gap(painted, text)).toBeGreaterThanOrEqual(16 - 0.01);
   });
 
+  it("shrinks and lifts beside the story to stay 8 px above the slideshow's controls, and stays put where they don't reach it", () => {
+    const { view, card, story } = sidewaysStage(844, 340);
+    // The controls on the links' row at the right, as a phone held sideways inside its browser's bars has them.
+    const controls = box(616, 264, 816, 316);
+    const today = badgePlace(view, card, nav(844), [...story])!;
+    expect(oval(view, card, today).bottom).toBeGreaterThan(264);
+    const place = badgePlace(view, card, nav(844), [...story], controls)!;
+    const painted = oval(view, card, place);
+    expect(place).toMatchObject({ kind: 'side', dx: 844 / 4 });
+    expect(controls.top - painted.bottom).toBeCloseTo(8, 5);
+    expect(painted.top).toBeGreaterThanOrEqual(56 + 8 - 0.01);
+    expect(place.scale).toBeGreaterThan(0.5);
+    // Lower, or off to the right, they leave it where it is.
+    for (const clear of [box(616, 300, 816, 332), box(800, 264, 840, 316)]) expect(badgePlace(view, card, nav(844), [...story], clear)).toEqual(today);
+  });
+
   it("keeps the place beside the story near the nav and on the panel's fade, as today, and leaves it only where it meets the text", () => {
     // 863 x 360: the oval's top is 12.8 px under the nav, and at 640 x 360 it lies on the panel's fade. Both are today's.
     const pixel = sidewaysStage(863, 360);
@@ -738,12 +798,12 @@ describe("the badge with no clear place (HeroReveal.module.css)", () => {
     return found;
   };
 
-  it('stays out of sight at default text, so it never lies on the copy', () => {
-    expect(rules("main:not([data-text-enlarged]) .badge[data-badge-place='none']")).toEqual({ visibility: 'hidden' });
+  it('stays out of sight at every text size, so it never lies on the copy or off the screen', () => {
+    expect(rules(".badge[data-badge-place='none']")).toEqual({ visibility: 'hidden' });
   });
 
-  it('with the text enlarged, sits beside the story under the scrim, as beside the story does', () => {
-    expect(rules("main[data-text-enlarged] .badge:is([data-badge-place='side'], [data-badge-place='none'])")).toEqual({ 'z-index': '42' });
+  it('beside the story, sits under the scrim with the text enlarged', () => {
+    expect(rules("main[data-text-enlarged] .badge[data-badge-place='side']")).toEqual({ 'z-index': '42' });
   });
 });
 

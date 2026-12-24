@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { eventIdOf, eventKey, fingerprintOf, parseEvent } from '../events';
 import { filenameTokens, loadRules, placementFor, suggestForNew, type SuggestInput } from '../suggest';
-import { MAX_DESCRIPTION_LENGTH, MAX_REASON_LENGTH, ownerText } from '../text';
+import { MAX_DESCRIPTION_LENGTH, MAX_REASON_LENGTH, ownerText, plainer } from '../text';
 
 const AT = '2026-02-01T00:00:00.000Z';
 const known = new Set(['ser_harbor', 'ser_city', 'ser_winter']);
@@ -140,7 +140,8 @@ describe('event keys', () => {
     });
 
     it('refuse a record from a newer build', () => {
-        expect(parseEvent({ schemaVersion: 3 })).toMatchObject({ ok: false, reason: 'unknown-schema-version' });
+        expect(parseEvent({ schemaVersion: 4 })).toMatchObject({ ok: false, reason: 'unknown-schema-version' });
+        expect(parseEvent({ schemaVersion: 3 })).toMatchObject({ ok: false, reason: 'invalid' });
         expect(parseEvent({ schemaVersion: 2 })).toMatchObject({ ok: false, reason: 'invalid' });
         expect(parseEvent({ schemaVersion: 1 })).toMatchObject({ ok: false, reason: 'invalid' });
     });
@@ -158,6 +159,17 @@ describe('owner text', () => {
         expect(ownerText('A family \u{1F468}\u200d\u{1F469}\u200d\u{1F467} at the pier.', { field: 'd', max: 100 }).ok).toBe(true);
         expect(ownerText('ab\u202ecd', { field: '--reason', max: 100 })).toEqual({ ok: false, problem: "--reason can't hold a bidi embedding or override (U+202E at character 3)." });
         expect(ownerText('two\nlines', { field: '--reason', max: 100 })).toEqual({ ok: false, problem: "--reason can't hold a line break." });
+    });
+
+    it("says a refusal without the character's code on the page, by the words before it", () => {
+        const said = (value: string, max = 1000) => {
+            const checked = ownerText(value, { field: 'The description', max });
+            return checked.ok ? null : plainer(checked.problem, value);
+        };
+        expect(said('  Boats drawn up on the wet sa\u200bnd')).toBe("The description has a character that can't be kept, right after “the wet sa”. Delete it, or type that part again.");
+        expect(said('\u0001Boats')).toBe("The description has a character that can't be kept, at its start. Delete it, or type that part again.");
+        expect(said('x'.repeat(1020))).toBe('The description is 1,020 characters, and the most is 1,000. Take 20 out.');
+        expect(said('two\nlines')).toBe("The description can't hold a line break.");
     });
 
     it('keeps the inbox limits: a description takes alt\'s 1,000 characters, a reason 500', () => {

@@ -101,7 +101,7 @@ function seriesPage(entries: number[], focusPhotoId: string | null) {
                 ))}
             </ol>
             <a id="all-work" href="/work">
-                All work
+                All bodies of work
             </a>
             <SeriesReturn {...PROPS} focusPhotoId={focusPhotoId} />
         </main>

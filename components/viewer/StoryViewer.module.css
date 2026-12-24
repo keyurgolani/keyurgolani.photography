@@ -5,40 +5,22 @@
    and each theme sets its own below: Dark is today's Viewer. The accent, when the revision
    stores one, arrives as --cc-accent on the root and paints the two rules the
    mockup paints. Nothing sits on the photograph, so no text needs a scrim. */
-/* The body under the Viewer is its ground too, so a touch overscroll or the
-   strip past the root never shows the site's ground, and it doesn't fade in
-   from it. The body sits outside the surface, so this is --cc-ground's value. */
-:global(body):has(.viewer) {
-  background-color: var(--gah-viewer-ground, #111513);
-  transition: none;
-}
-
 /* The Viewer in each theme (spec §3 and §5, round 3's R2-P1-1). Dark sets nothing: it is today's Chromatic Chapters
-   (styles/surfaces/chromatic-chapters.css), its plain ground and translucent bars, and a bare print with today's hairline.
+   (styles/surfaces/chromatic-chapters.css), the site's ground, inks and rules, and a bare print with today's hairline.
    Black is the photograph alone on the screen's black: no bands, no hairline, and the header and reading area on the
    ground, divided by nothing; a series' stored accent still paints the two rules, Black's one colour, the content's.
    Light and Bright have no bands, a solid ground and bars, and a matted print: the lg surround, md on a phone (the md
    tokens are styles/themes.css's, the Work and series pages'). These tokens are the Viewer's alone, so they ride
    here and not on every route's first load. Each block outranks the surface's own [data-surface='viewer']. */
-/* Black's ground is #000000, so one rule gives all three their own. */
-:global(html[data-theme='black']):has(.viewer),
-:global(html[data-theme='light']):has(.viewer),
-:global(html[data-theme='bright']):has(.viewer) {
-  --gah-viewer-ground: var(--gah-ground);
-}
-
-/* What the three share: the theme's own ground, ink, label and strong rule, no bands, the caption in the soft ink, a
-   print that letterboxes a stale record ratio instead of stretching (P3-6), and a transparent hairline, not none:
-   forced colours drop a surround (box-shadow) and paint an outline in a system colour, so the print keeps an edge. */
+/* What the three share, past the surface's own tokens, which are already the theme's ground, inks, label, rules and bars:
+   the words in the caption ink, a print that letterboxes a stale record ratio instead of stretching (P3-6), and a
+   transparent hairline, not none: forced colours drop a surround (box-shadow) and paint an outline in a system colour,
+   so the print keeps an edge. */
 :global(html[data-theme='black']) .viewer,
 :global(html[data-theme='light']) .viewer,
 :global(html[data-theme='bright']) .viewer {
-  --cc-ground: var(--gah-ground);
-  --cc-bands: none;
-  --cc-ink: var(--gah-ink);
-  --cc-label: var(--gah-label);
+  --cc-ink-soft: var(--gah-caption-ink);
   --cc-caption-ink: var(--cc-ink-soft);
-  --cc-rule-strong: var(--gah-rule-strong);
   --gah-viewer-image-outline: 1px solid transparent;
   --gah-viewer-fit: contain;
 }
@@ -52,38 +34,29 @@
   --gah-viewer-clip-y: visible;
 }
 
-/* Black (OLED, the OLED spec's round 2): the print, square, on black. Every bar is the ground, so nothing frames the
-   photograph, and the bar rules are gone unless a series' accent paints them. The focus ring's dark band is
-   Black's own token (styles/themes.css). */
-:global(html[data-theme='black']) .viewer {
-  --cc-ink-soft: #fffc;
-  --cc-chrome: var(--gah-ground);
-  --cc-rule: transparent;
-}
-
-/* A missing photograph's box keeps an edge in Black, since its plain rule is transparent. */
+/* Black (OLED, the OLED spec's round 2): the print, square, on black. Every bar is the ground, as the surface has it, so
+   nothing frames the photograph, and the bar rules are gone unless a series' accent paints them. The focus ring's dark
+   band is Black's own token (styles/themes.css). A missing photograph's box keeps an edge in Black, since its plain rule is transparent. */
 :global(html[data-theme='black']) .missing {
   box-shadow: inset 0 0 0 1px var(--cc-rule-strong);
 }
 
 /* Paper: a toned sheet, the header and reading area on a lighter one, the print in Light's mat with a bevel. */
 :global(html[data-theme='light']) .viewer {
-  --cc-ink-soft: #3a3229;
-  --cc-chrome: #f2ede3;
-  --cc-rule: rgba(41, 35, 29, 0.16);
+  --cc-chrome: var(--gah-raised);
   --gah-surround-lg: var(--gah-print-edge), 0 0 0 15px var(--gah-mat-fill), 0 0 0 16px rgba(41, 35, 29, 0.08), 0 22px 40px -18px rgba(60, 42, 20, 0.45);
   --gah-room-lg: 16px;
 }
 
 /* A white wall: a 14 px white mat in a 3 px black frame. */
 :global(html[data-theme='bright']) .viewer {
-  --cc-ink-soft: #1a1a1a;
   --cc-chrome: #fff;
-  --cc-rule: rgba(0, 0, 0, 0.1);
-  --gah-surround-lg: 0 0 0 14px var(--gah-mat-fill), 0 0 0 17px #111;
+  --gah-surround-lg: 0 0 0 14px var(--gah-mat-fill), 0 0 0 17px var(--gah-ink);
   --gah-room-lg: 17px;
 }
 
+/* Headings, paragraphs, the figure and the facts have no margin of their own (Tailwind's base, app/globals.css), so no rule
+   here says so. */
 /* One grid for the whole Viewer (#9). The shell's controls and the
    photograph's pieces are all its items, whichever of the two renders the
    controls, so the layout doesn't change when the shell takes them over. */
@@ -94,16 +67,20 @@
   --viewer-stage-pad: clamp(0.75rem, 2vw, 1.5rem);
   /* The reading area's own sizes, shared with the lead it keeps in the first screen below. */
   --viewer-reading-pad: clamp(1rem, 2.5vw, 1.75rem);
-  --viewer-title-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem);
+  --viewer-title-size: var(--gah-type-subtitle);
   /* The reading area's share of the first screen, the same for every photograph whatever it holds (9a's fixed stage):
-     its accent rule and top padding (4 px over the pad), a title's line, the gap, the first line of a caption, and half a rem under it. */
-  --viewer-reading-allowance: calc(4px + var(--viewer-reading-pad) + 1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + 0.5rem);
+     its accent rule and top padding (4 px over the pad), a title's line, the gap, the first line of a caption, and half a rem under it.
+     A tall screen has room for the caption's second line too (below). */
+  --viewer-second-line: 0px;
+  --viewer-reading-allowance: calc(4px + var(--viewer-reading-pad) + 1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + var(--viewer-second-line) + 0.5rem);
   /* Room the first screen keeps under the photograph on a wide, tall enough screen (#9b), set below. Zero elsewhere. */
   --viewer-reading-lead: 0px;
   /* The fixed stage (9a) on a wide screen: the tallest box a photograph takes, whatever its shape, so the stage never
      resizes from one photograph to the next. A wide or a tall one is fitted and centered in it, and the reading area
-     under it stays put. The zoomed box keeps the same cap on a phone too. */
-  --viewer-stage-height: calc(100dvh - var(--viewer-header) - var(--viewer-stage-chrome) - var(--viewer-reading-lead));
+     under it stays put. The zoomed box keeps the same cap on a phone too. What it leaves is sized with the text, so
+     enlarged text would take the photograph's room: it never gets less than 60% of the screen, which ordinary text
+     never reaches. */
+  --viewer-stage-height: max(60dvh, 100dvh - var(--viewer-header) - var(--viewer-stage-chrome) - var(--viewer-reading-lead));
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   /* The reading area takes what the stage leaves, so its ground reaches the foot of the screen under a short one. */
@@ -115,12 +92,24 @@
     'previous viewport next'
     'reading reading reading';
   align-items: center;
-  column-gap: clamp(0.5rem, 2vw, 1.5rem);
+  --viewer-step-space: clamp(0.5rem, 2vw, 1.5rem);
+  column-gap: var(--viewer-step-space);
   min-height: 100dvh;
-  background: var(--cc-bands), var(--cc-ground);
+  /* A swipe starts on the words and between the arrows too: the browser keeps vertical scroll and pinch zoom. */
+  touch-action: pan-y pinch-zoom;
+  background: var(--cc-ground);
   color: var(--cc-ink);
   color-scheme: var(--gah-color-scheme, dark);
   font-family: var(--gah-font-sans);
+}
+
+/* On a very wide screen the arrows, the bar's buttons and the words come in to where the widest photograph ends: a
+   photograph takes at most 80vw (--fit-vw below), so the last 10vw each side, less an arrow and its gap, is never its.
+   No photograph gets smaller. Grows from the site's own 3rem at 1920 px, so nothing jumps. */
+@media (min-width: 120rem) {
+  .viewer {
+    --site-gutter: min(10vw - 5rem, 50vw - 57rem);
+  }
 }
 
 /* The photograph's own pieces join the Viewer's grid. The accent still inherits through it. */
@@ -145,7 +134,7 @@
 }
 
 .viewer::backdrop {
-  background: var(--gah-viewer-ground, #111513);
+  background: var(--gah-ground);
 }
 
 .header {
@@ -156,10 +145,12 @@
   --viewer-header-inset: max(calc(var(--focus-ring-width) + var(--focus-ring-offset)), calc(var(--site-gutter) - 0.75rem));
   grid-area: header;
   align-self: stretch;
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
+  /* Closer on a small phone, where the buttons' own padding keeps the title clear of them. */
+  gap: 0.5rem clamp(0.25rem, 5vw - 0.75rem, 1rem);
   min-height: var(--viewer-header);
   /* The accent rule is a hairline, so the photograph is the loudest thing on screen. The padding takes the rest of the
      4 px every height here counts for it. */
@@ -187,6 +178,17 @@
   }
 }
 
+/* A tap on the photograph clears the rest away, and the next brings it back (ViewerShell). It keeps its room, so nothing
+   moves, and stays in the page for a screen reader. */
+.viewer[data-bare] :is(.header, .step, .reading) {
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+
+.viewer[data-bare='true'] :is(.header, .step, .reading) {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* A small basis, so at 360 the heading shares the row with Close and Zoom and its title takes the ellipsis. */
 .heading {
   display: flex;
@@ -199,6 +201,20 @@
   text-align: center;
 }
 
+/* Enlarged text on a phone has no room for the three in a row. Close and Zoom keep the first, and the place takes a
+   whole row under them, centered. In em, so it follows the text: a 320 px phone at the ordinary size stays on one row. */
+@container (max-width: 16em) {
+  .heading {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  /* Their icons grow with the text, and stand closer to it, so the two keep that row at 320 px. */
+  .header .control {
+    gap: 0.125rem;
+  }
+}
+
 /* The serif and its weight come from the global heading rule. */
 /* One line, between Close and Zoom, so the header keeps its height and the stage under it never moves. A title too long
    for it ends in an ellipsis on screen only: the title is whole in the page, for find in page, and the heading's
@@ -207,7 +223,6 @@
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
-  margin: 0;
   overflow: hidden;
   font-size: clamp(1rem, 0.9rem + 0.5vw, 1.25rem);
   line-height: 1.2;
@@ -215,8 +230,16 @@
   white-space: nowrap;
 }
 
+/* Under 360 px a name that fits as set can still run out of room with a visitor's own letter spacing, so there it
+   wraps instead of being cut. */
+@media (max-width: 22.4rem) {
+  .series {
+    white-space: normal;
+  }
+}
+
 .position {
-  margin: 0;
+  min-width: calc((var(--digits) * 2 + 2.25) * 1ch);
   color: var(--cc-label);
   font-size: var(--gah-type-label);
   font-variant-numeric: tabular-nums;
@@ -232,7 +255,7 @@
   min-height: 44px;
   align-items: center;
   gap: 0.5rem;
-  padding: 0 0.75rem;
+  padding: 0 1rem;
   /* #1's rule 8: an outlined control's boundary keeps 3:1 on the ground, above the mockup's fainter rule (styles/__tests__/surfaces.test.ts). */
   border: 1px solid var(--cc-rule-strong);
   border-radius: var(--gah-radius);
@@ -240,31 +263,81 @@
   color: var(--cc-ink);
   font: inherit;
   font-size: var(--gah-type-ui);
+  font-weight: 500;
   text-align: start;
   text-decoration: none;
   cursor: pointer;
+  transition: var(--control-fade);
+}
+
+/* Pressed, it gives, as every button does. */
+@media (prefers-reduced-motion: no-preference) {
+  .control {
+    transition: var(--control-fade), scale var(--motion-base) var(--ease-spring);
+  }
+
+  .control:not([aria-disabled='true']):active {
+    scale: var(--press-scale);
+  }
+}
+
+/* Two quick taps on a button are two presses, never the browser's own zoom, as on the photograph. */
+.control,
+.step {
+  touch-action: manipulation;
 }
 
 .control > svg {
   flex: none;
 }
 
+/* Zoom needs the script. Its room stays, so the place keeps the middle of the bar. */
+@media (scripting: none) {
+  .zoom {
+    visibility: hidden;
+  }
+}
+
 .zoom {
   margin-left: auto;
 }
 
-/* With no usable set there's nothing to enlarge, so Zoom stays in place, unavailable but focusable, like Previous and Next at the ends. */
-.control[aria-disabled='true'] {
+/* With no usable set there's nothing to enlarge, so Zoom stays in place, unavailable but focusable, like Previous and Next at
+   the ends. Dimmed by its colors, not by opacity, which would dim its focus ring too, and no further than 3:1, where the
+   arrow still reads (components/viewer/__tests__/viewerThemes.test.ts). */
+.control[aria-disabled='true'],
+.step[aria-disabled='true'] {
   border-color: var(--cc-rule);
-  color: var(--cc-label);
-  opacity: 0.45;
+  color: color-mix(in srgb, var(--cc-label) 72%, transparent);
   cursor: default;
+}
+
+/* Forced colours drop those, so there it takes the system's own unavailable ink. */
+@media (forced-colors: active) {
+  .control[aria-disabled='true'],
+  .step[aria-disabled='true'] {
+    border-color: GrayText;
+    color: GrayText;
+  }
 }
 
 /* The header's Close and Zoom are borderless text buttons, as in the approved header. Their icon and label carry rule 8
    at about 17.9:1 on the bar. Hover still brings in a border, and focus the shared ring. Pressed Zoom fills, below. */
 .header .control {
+  padding-inline: 0.75rem;
   border-color: transparent;
+}
+
+/* On a slow connection Zoom shows before the script that answers it. Still waiting after a second, it's dimmed like any
+   control that can't be used yet. An ordinary load wakes well before that, so nothing flickers. */
+.zoom[data-asleep] {
+  animation: asleep 0s 1s forwards;
+}
+
+@keyframes asleep {
+  to {
+    opacity: 0.45;
+  }
 }
 
 /* The rest of the gutter, less the button's 1px border, which is transparent at rest but still takes its width. Both
@@ -274,10 +347,30 @@
   padding-inline: calc(var(--site-gutter) - var(--viewer-header-inset) - 1px);
 }
 
+/* The smallest phones at 200% text: the buttons give up their inner padding, so the two still share the first row. */
+@container (max-width: 10em) {
+  .header > .control:first-child {
+    padding-right: 0.25rem;
+  }
+
+  .header > .zoom {
+    padding-left: 0.25rem;
+  }
+}
+
 .zoom[aria-pressed='true'] {
   border-color: var(--cc-ink);
   background: var(--cc-ink);
   color: var(--cc-ground);
+}
+
+/* Forced colours drop the fill, the one sign that Zoom is on, so it takes the system's own selected pair. */
+@media (forced-colors: active) {
+  .zoom[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 
 .viewport {
@@ -288,16 +381,40 @@
   /* The fixed stage on a wide screen: the box and its padding, never the photograph's own height. A phone's is below. */
   height: calc(var(--viewer-stage-height) + 2 * var(--viewer-stage-pad));
   padding-block: var(--viewer-stage-pad);
+  /* It runs on under the arrows to the screen's edges, so a photograph on the move leaves the screen instead of being
+     cut at the arrows. The photograph keeps its place and size between them. A phone's stage has the whole width. */
+  --viewer-bleed: calc(var(--site-gutter) + 44px + var(--viewer-step-space));
+  margin-inline: calc(-1 * var(--viewer-bleed));
+  padding-inline: var(--viewer-bleed);
   /* The neighbors wait beside the photograph (9a), outside the stage, so the page never scrolls sideways to them.
      Dark clips both ways, as today; a theme lets its print's shadow fade out below the stage (--gah-viewer-clip-y). */
   overflow-x: clip;
   overflow-y: var(--gah-viewer-clip-y, clip);
   /* #9's swipe: the browser keeps vertical scroll and pinch zoom, and leaves a sideways drag to the Viewer. */
   touch-action: pan-y pinch-zoom;
+  /* The second press of a double-click lands here as the photograph opens, and would paint it in the selection's colour. */
+  user-select: none;
 }
 
-/* The strip the swipe moves (StageMotion): the photograph centered in the stage, and the neighbors one stage and the
-   16 px gap away each side (swipe.ts's PEEK_GAP), each fitted and centered in a slot of its own the stage's size. */
+/* The next photograph's page is slow: the one still here dims, so the press is seen to have been heard. An ordinary move
+   lands well before that. An animation and not a transition, whose wait reduced motion takes away. */
+.viewport[aria-busy='true'] [data-viewer-current] {
+  animation: waiting var(--motion-base) 400ms forwards;
+}
+
+/* It leaves as dim as it waited. */
+.viewer[data-waited] .peek {
+  opacity: 0.5;
+}
+
+@keyframes waiting {
+  to {
+    opacity: 0.5;
+  }
+}
+
+/* The strip the swipe moves (StageMotion): the photograph centered in the stage, and the neighbors past the screen's edge
+   by the 16 px gap each side (swipe.ts's PEEK_GAP), each fitted and centered in a slot of its own the stage's size. */
 .track {
   position: relative;
   display: grid;
@@ -315,17 +432,9 @@
   inset: 0;
   display: grid;
   place-items: center;
+  /* --slot is how many places over it waits: -1 before the photograph, 1 after it (StoryViewer's Peek). */
+  translate: calc(var(--slot) * (100% + 16px + var(--viewer-bleed)));
   pointer-events: none;
-}
-
-.peek[data-viewer-peek='previous'] {
-  right: calc(100% + 16px);
-  left: calc(-100% - 16px);
-}
-
-.peek[data-viewer-peek='next'] {
-  left: calc(100% + 16px);
-  right: calc(-100% - 16px);
 }
 
 /* Zoomed, the photograph is the stage's scroll content, as before 9a, and no neighbor shows. */
@@ -334,12 +443,14 @@
 }
 
 /* While the page is pinch-zoomed (useSwipe sets data-pinched on the root), a sideways drag pans the page, and swipe is off. */
+.viewer[data-pinched],
 .viewer[data-pinched] .viewport {
   touch-action: auto;
 }
 
 /* Zoomed, the photograph keeps the largest variant's width and the box scrolls, so a drag pans it both ways and never moves the Viewer. Pinch zoom is never turned off. */
 .viewport[data-zoomed] {
+  --viewer-bleed: 0px;
   height: auto;
   max-height: var(--viewer-stage-height);
   overflow: auto;
@@ -348,11 +459,34 @@
   touch-action: manipulation;
 }
 
+/* No wider than the stage, it leaves a sideways drag to the swipe (ViewerShell). */
+.viewport[data-narrow] {
+  touch-action: pan-y pinch-zoom;
+}
+
+/* Its focus ring is an overlay inside the stage's edges, above the photograph: outside them the header and the words cover
+   it, and a phone's screen ends. The stage itself scrolls, so the grid draws the ring in the stage's own cell. */
+.viewport[data-zoomed]:focus-visible {
+  outline: 0;
+  box-shadow: none !important;
+}
+
+.viewer:has(.viewport[data-zoomed]:focus-visible)::after {
+  content: '';
+  grid-area: viewport;
+  align-self: stretch;
+  z-index: 1;
+  outline: var(--focus-ring-width) solid var(--focus-ring-light);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  box-shadow: inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark);
+  pointer-events: none;
+}
+
 /* On a wide screen the zoomed stage keeps the fitted one's height, padding included, so Zoom never moves Previous, Next
-   or the words under the photograph. A phone's keeps its own (below). */
+   or the words under the photograph. A phone's keeps its own (below), and an upright tablet's its fixed stage. */
 @media (min-width: 48rem), (min-width: 30rem) and (max-height: 29.99rem) {
   .viewport[data-zoomed] {
-    height: calc(var(--viewer-stage-height) + 2 * var(--viewer-stage-pad));
+    height: var(--viewer-phone-stage, calc(var(--viewer-stage-height) + 2 * var(--viewer-stage-pad)));
     max-height: none;
   }
 }
@@ -368,7 +502,8 @@
      nothing clips it and it never meets the screen's edge. All 0 in Dark, today's box. */
   --viewer-surround: var(--gah-surround-lg, none);
   --viewer-room: calc(var(--gah-room-lg, 0px) + var(--gah-surround-clear, 0px));
-  width: min(100% - 2 * var(--viewer-room), var(--fit-vw) - 2 * var(--viewer-room), calc((var(--viewer-stage-height) - 2 * var(--viewer-room)) * var(--ratio, 3 / 2)));
+  --fit: min(100% - 2 * var(--viewer-room), var(--fit-vw) - 2 * var(--viewer-room), calc((var(--viewer-stage-height) - 2 * var(--viewer-room)) * var(--ratio, 3 / 2)));
+  width: var(--fit);
   aspect-ratio: var(--ratio, 3 / 2);
 }
 
@@ -388,12 +523,12 @@
   }
 }
 
-/* A wide screen under 40rem tall, mostly a phone held sideways: the photograph is what the visitor turned it for, so the
+/* A wide screen under 49rem tall, a phone held sideways or a small laptop's window: the photograph is what the visitor turned it for, so the
    header and the stage's padding give it all they can. A smaller phone held sideways, under 48rem wide and 30rem tall, is
    the same screen and takes the same layout, Previous and Next beside the photograph (the narrow block below leaves it). The header is its 44 px buttons and the accent rule with 2 px
    each side, 3.25rem, and the stage chrome is exactly the padding, so the reading area starts at the fold. fitSizes()
    in viewerSizes.ts counts both. */
-@media (min-width: 48rem) and (max-height: 39.99rem), (min-width: 30rem) and (max-height: 29.99rem) {
+@media (min-width: 48rem) and (max-height: 48.99rem), (min-width: 30rem) and (max-height: 29.99rem) {
   .viewer {
     --viewer-header: 3.25rem;
     --viewer-stage-chrome: 1.5rem;
@@ -402,6 +537,12 @@
 
   .header {
     padding-block: 0.125rem calc(0.125rem + 3px);
+  }
+
+  /* 2 px over the buttons can't hold the ring, so here it's drawn inside them and stays whole. */
+  .header .control:focus-visible {
+    outline-offset: calc(-1 * var(--focus-ring-width));
+    box-shadow: inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark) !important;
   }
 }
 
@@ -417,21 +558,19 @@
    the block is empty ground, under the stage. */
 @media (min-width: 48rem) and (min-height: 40rem) {
   .viewer {
+    /* Most captions run to two lines. The second comes in as the screen grows from 54.5rem, and is whole by 900 px. */
+    --viewer-second-line: clamp(0px, 100dvh - 54.5rem, 1.5 * var(--gah-type-statement));
     --viewer-reading-lead: calc(var(--viewer-reading-allowance) - (var(--viewer-stage-chrome) - 2 * var(--viewer-stage-pad)));
   }
 
   .lead {
-    min-height: calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement));
+    min-height: calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + var(--viewer-second-line));
   }
 
-  /* A title with no caption: the description takes the caption's place right under it, on the caption's line, so its
+  /* A title with no caption: the description takes the caption's place right under it, so its
      first line shows and the fold falls before its second, never through a line. */
   .lead:has(> .title):not(:has(> .caption)):has(+ .description > .descriptionText) {
     min-height: 0;
-  }
-
-  .lead:has(> .title):not(:has(> .caption)) + .description > .descriptionText {
-    line-height: calc(1.5 * var(--gah-type-statement));
   }
 
   /* With no title or caption the title line's block has nothing to show, so the first block after it takes its room,
@@ -443,13 +582,43 @@
 
   .lead:not(:has(> .title, > .caption)) + * {
     align-content: start;
-    min-height: calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement));
+    min-height: calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + var(--viewer-second-line));
+  }
+
+  /* A description in the caption's place keeps the same two lines' room. */
+  .lead:has(> .title):not(:has(> .caption)) + .description {
+    min-height: calc(1.5 * var(--gah-type-statement) + var(--viewer-second-line));
+  }
+}
+
+/* From 40 to 49rem tall, a small laptop's window, the title line's room comes in as the height grows: the photograph
+   holds its size and gives it only the height past 40rem, so one more pixel never shows a much smaller photograph.
+   After the block above, whose lead it replaces. */
+@media (min-width: 48rem) and (max-height: 48.99rem) {
+  .viewer {
+    --viewer-reading-lead: clamp(0px, 100dvh - 40rem, var(--viewer-reading-allowance));
+  }
+}
+
+/* Until the title fits whole in that room, the stage's ground takes it, so the first screen never cuts through the title. */
+@media (min-width: 48rem) and (min-height: 40rem) and (max-height: 44.59rem) {
+  .viewport,
+  .viewport[data-zoomed] {
+    height: calc(100dvh - var(--viewer-header));
   }
 }
 
 .frame {
-  margin: 0;
   box-shadow: var(--viewer-surround);
+}
+
+/* Reduced motion gives every change of size a 0.01 ms transition (app/globals.css), so Zoom's new size wasn't there yet
+   when the shell scrolled to the photograph's middle, or to the place tapped. These two take theirs at once. */
+@media (prefers-reduced-motion: reduce) {
+  .viewport,
+  .frame {
+    transition-property: none;
+  }
 }
 
 .image {
@@ -459,65 +628,87 @@
   object-fit: var(--gah-viewer-fit, fill);
   /* Today's hairline on the print's edge, which Dark keeps. */
   outline: var(--gah-viewer-image-outline, 1px solid var(--cc-rule));
+  /* An iPhone's long press, which offers to save the photograph (useMousePan). */
+  -webkit-touch-callout: none;
 }
 
 /* No usable set, or its file failed: a reserved box on the dark ground with the
-   series page's missing-image copy and its hairline, in the photograph's shape
-   when the record has one, so it never reads as a photograph still loading,
+   series page's missing-image copy, fill and hairline, in the photograph's shape
+   when the record has one, so it never reads as a photograph still loading.
+   Its words say what it is, so it has no diagonal, which a wordless box needs,
    and Previous, Next, and the reading area stay where they are. */
 .missing {
   display: flex;
   align-items: flex-end;
   padding: 0.75rem 0.875rem;
   box-shadow: inset 0 0 0 1px var(--cc-rule);
-  background: linear-gradient(to top right, transparent calc(50% - 0.5px), var(--cc-rule) calc(50% - 0.5px), var(--cc-rule) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+  background: color-mix(in srgb, var(--cc-ink) 6%, transparent);
+  /* Words, unlike a photograph, can be selected. */
+  user-select: text;
 }
 
 .missingLabel {
-  margin: 0;
   color: var(--cc-label);
   font-size: var(--gah-type-label);
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 /* A file that failed (#7): what happened, the alt, and Retry, stacked at the box's foot. The box keeps the
    photograph's shape, so a long alt or enlarged text scrolls inside it instead of moving Previous, Next, or the
-   reading area; Retry inside it keeps that scroll reachable by keyboard. The diagonal stays behind the words on a
-   solid ground, so the alt reads at its contrast. */
+   reading area; Retry inside it keeps that scroll reachable by keyboard. */
 .failed {
   flex-direction: column;
   align-items: flex-start;
-  justify-content: flex-end;
   gap: 0.5rem;
   overflow-y: auto;
   overscroll-behavior: contain;
+  container-type: size;
 }
 
 .failed > * {
   max-width: min(100%, 65ch);
 }
 
-/* The sentence says what happened, so it reads as written, in sentence case, not in the missing-image label's capitals. */
+/* At the box's foot by a margin, not by the box's alignment, which would put what overflows above where it can't be scrolled to. */
+.failed > :first-child {
+  margin-top: auto;
+}
+
 .failedLabel {
-  margin: 0;
   color: var(--cc-ink);
   font-size: var(--gah-type-ui);
   font-weight: 500;
   line-height: 1.4;
 }
 
-.failedLabel,
 .failedAlt {
-  padding: 0.125rem 0.25rem;
-  background: var(--cc-chrome);
-}
-
-.failedAlt {
-  margin: 0;
   color: var(--cc-ink-soft);
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+/* A low box, on a phone: the alt keeps to the lines there's room for, so what happened, the words and Retry all show. */
+@container (max-height: 18rem) {
+  .failedAlt {
+    display: -webkit-box;
+    flex: none;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+  }
+}
+
+@container (max-height: 13.5rem) {
+  .failedAlt {
+    -webkit-line-clamp: 3;
+  }
+}
+
+/* A panorama's box is lower still: what happened and Retry show, and the alt is a scroll away. */
+@container (max-height: 8rem) {
+  .failedAlt {
+    order: 1;
+  }
 }
 
 .failed > .control {
@@ -525,13 +716,17 @@
   background: var(--cc-chrome);
 }
 
+/* viewerSizes.ts's zoomWidth(), from the size the photograph has unzoomed in the window as it is now, so a window made
+   larger while zoomed never leaves it smaller than that. --zoom-file is its largest file's width. */
 .viewport[data-zoomed] .frame {
-  width: var(--zoom-width);
+  width: min(2 * var(--fit), max(1.6 * var(--fit), var(--zoom-file)));
   /* The scroller would clip a surround at its edges, so a zoomed print goes bare (P3-7). Dark has none to lose. */
   box-shadow: none;
 }
 
 .step {
+  /* Over a photograph passing under it. */
+  z-index: 1;
   display: grid;
   width: 44px;
   height: 44px;
@@ -545,12 +740,13 @@
   cursor: pointer;
 }
 
-/* The ends: the Viewer stops, and the control stays in place and focusable, so nothing shifts and focus stays on it. */
+/* The ends: the Viewer stops, and the control stays in place and focusable, so nothing shifts and focus stays on it. Its
+   colors are above, with Zoom's; here its glass goes too. */
 .step[aria-disabled='true'] {
-  border-color: var(--cc-rule);
-  color: var(--cc-label);
-  opacity: 0.45;
-  cursor: default;
+  --glass-edge: transparent;
+  --glass-filter: none;
+  background: none;
+  box-shadow: none;
 }
 
 .previous {
@@ -561,6 +757,33 @@
 .next {
   grid-area: next;
   margin-right: var(--site-gutter);
+}
+
+/* The arrow's word, for a mouse resting on it and nothing else: focus never shows it, a finger can't, and a press puts it
+   away. Centred under the arrow, it stays inside the gap the arrow keeps from the photograph. */
+.hint {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  display: none;
+  justify-self: center;
+  color: var(--cc-label);
+  /* Enlarged text stops where the longer word, 4.2em, would pass that gap. */
+  font-size: min(var(--gah-type-label), (44px + 2 * var(--viewer-step-space)) / 4.5);
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .step:not([aria-disabled='true'], :active, :focus):hover .hint {
+    display: block;
+    animation: hint var(--motion-fast) var(--motion-base) backwards;
+  }
+}
+
+@keyframes hint {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -589,7 +812,7 @@
   justify-self: center;
   position: relative;
   z-index: 2;
-  max-width: min(100% - 2 * var(--site-gutter), 40ch);
+  max-width: min(100% - 2 * var(--site-gutter), 46ch);
   margin: 0 0 var(--viewer-stage-pad);
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--cc-rule-strong);
@@ -599,6 +822,14 @@
   font-size: var(--gah-type-ui);
   line-height: 1.4;
   text-align: center;
+  text-wrap: balance;
+}
+
+/* Read by now, it leaves the photograph clear until the next press, and stays in the page for a screen reader. */
+.offline[data-faded] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-slow) var(--ease-standard);
 }
 
 /* A photograph unpublished or moved mid-visit (#178): it takes the whole Viewer, the controls for a photograph that
@@ -610,22 +841,37 @@
   justify-self: center;
   display: grid;
   justify-items: start;
-  gap: 0.75rem;
+  gap: 1.25rem;
   max-width: min(100% - 2 * var(--site-gutter), 40rem);
   padding: var(--viewer-reading-pad) 0;
 }
 
-.unavailableHeading {
-  margin: 0;
-  font-size: var(--viewer-title-size);
-  line-height: 1.2;
-  overflow-wrap: anywhere;
+/* It takes focus so a screen reader starts here, and can't be pressed, so it wears no ring. */
+.unavailable .unavailableHeading:focus-visible {
+  outline: 0;
+  box-shadow: none !important;
 }
 
 .unavailableText {
-  margin: 0;
   color: var(--cc-ink-soft);
+  font-size: var(--gah-type-body);
   line-height: 1.5;
+}
+
+/* The one way on, filled as the missing page's is (StatusPage.module.css). */
+.unavailable > .control {
+  margin-top: 0.75rem;
+  border-color: var(--gah-action-rule, var(--gah-action));
+  background: var(--gah-action);
+  color: var(--gah-action-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .unavailable > .control:hover {
+    border-color: var(--gah-action-hover);
+    background: var(--gah-action-hover);
+    color: var(--gah-action-hover-ink, var(--gah-action-ink));
+  }
 }
 
 /* The reading area: authored copy first, in the serif, then the derived facts behind their toggle. It never covers the photograph. */
@@ -663,15 +909,17 @@
   pointer-events: none;
 }
 
-.title {
-  margin: 0;
+.title,
+.unavailableHeading {
   font-size: var(--viewer-title-size);
-  line-height: 1.2;
+  line-height: var(--gah-subtitle-leading);
   overflow-wrap: anywhere;
 }
 
-.caption {
-  margin: 0;
+/* A description stands in for a caption that isn't there, so it takes the caption's voice: a visitor can't know there are two. */
+.caption,
+.descriptionText {
+  max-width: var(--gah-measure);
   font-family: var(--gah-font-serif);
   font-size: var(--gah-type-statement);
   line-height: 1.5;
@@ -681,32 +929,31 @@
 }
 
 .label {
-  margin: 0;
   color: var(--cc-label);
   font-size: var(--gah-type-label);
   font-weight: 500;
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
-}
-
-.descriptionText,
-.pending {
-  margin: 0;
-  color: var(--cc-ink-soft);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
 }
 
 .pending {
-  margin-top: 0.25rem;
+  margin: 0.25rem 0 0;
   color: var(--cc-label);
   font-style: italic;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .technical {
   display: grid;
   justify-items: start;
   gap: 0.75rem;
+}
+
+/* All six facts on one row, where there's room for them: a reading line's width suits sentences, not a table. */
+@media (min-width: 75rem) {
+  .reading > .technical {
+    max-width: 72rem;
+  }
 }
 
 .panel {
@@ -719,11 +966,21 @@
   display: none;
 }
 
+/* The button needs the script. Without it the facts just show. */
+@media (scripting: none) {
+  .panel[hidden] {
+    display: block;
+  }
+
+  .technical > .control {
+    display: none;
+  }
+}
+
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
   gap: 0.75rem 1.5rem;
-  margin: 0.5rem 0 0;
 }
 
 .fact dt {
@@ -732,16 +989,16 @@
 }
 
 .fact dd {
-  margin: 0;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
-/* Narrow screens, but not a phone held sideways (above): the photograph takes the width, and Previous and Next sit in a row under it, at the edges.
+/* Narrow screens, but not a phone held sideways (above), and a tablet held upright, whose height is to spare and whose
+   width isn't: the photograph takes the width, and Previous and Next sit in a row under it, at the edges.
    As in the approved mockup, the stage takes the height the screen has left and centers the photograph in it, so the
    arrows and the start of the reading area sit at the foot of the first screen, under the thumb (#9b). The reading area
    runs on from there to the foot of the page, and a long one scrolls. */
-@media (max-width: 29.99rem), (max-width: 47.99rem) and (min-height: 30rem) {
+@media (max-width: 29.99rem), (max-width: 47.99rem) and (min-height: 30rem), (max-width: 64rem) and (orientation: portrait) {
   .viewer {
     /* The arrows' row under the stage: the arrow, and its margins (below). */
     --viewer-step-gap: clamp(0.5rem, 2vw, 1.5rem);
@@ -768,22 +1025,31 @@
   }
 
   .viewport {
+    --viewer-bleed: 0px;
     height: var(--viewer-phone-stage);
     padding-block: var(--viewer-stage-pad) 0;
-    /* The photograph fits the stage (cqh), rather than the stage fitting the photograph. */
-    container-type: size;
   }
 
   /* Zoomed, the stage grows to the zoomed photograph up to its cap, as before 9a: the zoomed box sizes itself. It never
      shrinks below the fixed stage, so Zoom never pulls the arrows and the reading area up under a finger. */
   .viewport[data-zoomed] {
     min-height: var(--viewer-phone-stage);
-    container-type: normal;
   }
 
   .previous,
   .next {
     margin-block: var(--viewer-step-gap) var(--viewer-stage-pad);
+  }
+
+  /* The words are under the arrows here, and the photograph over them, so each hint goes beside its arrow. */
+  .hint {
+    top: auto;
+    left: calc(100% + 0.5rem);
+  }
+
+  .next .hint {
+    right: calc(100% + 0.5rem);
+    left: auto;
   }
 
   .previous {
@@ -794,9 +1060,10 @@
     justify-self: end;
   }
 
-  /* The box, not the image, takes the height cap, so it stays reserved from the record's shape (#6). */
+  /* The box, not the image, takes the height cap, so it stays reserved from the record's shape (#6). It's the stage's
+     height less its padding, whatever the stage holds: the photograph fits the stage, never the stage the photograph. */
   .frame,
   .missing {
-    width: min(100% - 2 * var(--viewer-room), (100cqh - 2 * var(--viewer-room)) * var(--ratio, 3 / 2));
+    --fit: min(100% - 2 * var(--viewer-room), (var(--viewer-phone-stage) - var(--viewer-stage-pad) - 2 * var(--viewer-room)) * var(--ratio, 3 / 2));
   }
 }

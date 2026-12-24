@@ -27,6 +27,7 @@ vi.mock('../actions', () => {
         archiveItem: make('archive'),
         restoreItem: make('restore'),
         releaseItem: make('release'),
+        resolveItem: make('resolve'),
         bulkItems: async () => ({ status: 'idle' }),
     };
 });
@@ -64,7 +65,7 @@ function detail(overrides: Partial<InboxDetail> = {}): InboxDetail {
         lastObservedAt: '2026-02-01T00:00:00.000Z',
         capturedDate: null,
         fromPath: null,
-        identity: 'Source present',
+        identity: 'In the library',
         derivatives: 'p_1 ready',
         previewUrl: null,
         facts: [],
@@ -87,6 +88,7 @@ function detail(overrides: Partial<InboxDetail> = {}): InboxDetail {
         resolvedBy: null,
         bindWaiting: null,
         suggestedFiles: [],
+        arrivalPaths: [],
         restores: null,
         release: false,
         ...overrides,
@@ -115,8 +117,8 @@ describe('Restore, in Approve\'s place (#17)', () => {
         expect(restore).toHaveAttribute('value', 'restore');
         expect(within(review).queryByRole('button', { name: 'Approve into draft' })).toBeNull();
         expect(within(review).queryByRole('button', { name: 'Save edits' })).toBeNull();
-        expect(within(review).queryByRole('combobox', { name: 'Suggested series' })).toBeNull();
-        expect(within(review).queryByRole('combobox', { name: 'Proposed sequence position' })).toBeNull();
+        expect(within(review).queryByRole('combobox', { name: 'Series' })).toBeNull();
+        expect(within(review).queryByRole('combobox', { name: 'Position in the series' })).toBeNull();
         expect(within(review).queryByRole('textbox', { name: 'Draft description' })).toBeNull();
         expect(within(review).queryByRole('checkbox', { name: /Decorative/ })).toBeNull();
         expect(within(review).getByRole('button', { name: 'Decide later' })).toBeInTheDocument();
@@ -138,7 +140,7 @@ describe('Restore, in Approve\'s place (#17)', () => {
     it('keeps Approve and the fields on a new photograph that restores nothing', () => {
         render(<InboxDetailView view={view({ selected: detail() })} />);
         expect(screen.getByRole('button', { name: 'Approve into draft' })).toBeInTheDocument();
-        expect(screen.getByRole('combobox', { name: 'Suggested series' })).toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: 'Series' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
         expect(screen.queryByText(/an archived photograph\. Restore brings it back/)).toBeNull();
     });
@@ -162,8 +164,8 @@ describe("Bind's suggested files (#17)", () => {
         render(<InboxDetailView view={view({ selected: missing({ linkedFiles: [{ id: EVT(30), path: 'harbor/landscape.jpg' }] }) })} />);
         expect(labels()).toEqual([
             'harbor/landscape.jpg, the new file at its last path',
-            'edits/landscape.jpg: same file name, different pixels',
-            'ed\\\\its/frame.jpg: taken at the same moment, different pixels',
+            'edits/landscape.jpg: same file name, but not identical',
+            'ed\\\\its/frame.jpg: taken at the same moment, but not identical',
             'Another file in the library',
         ]);
     });
@@ -208,7 +210,7 @@ describe('Release, on a held missing item (#17)', () => {
         const form = screen.getByRole('form', { name: 'Release' });
         expect(form).toHaveAttribute('data-submit-gate', 'ready');
         expect(within(form).getByText(RELEASE_HINT)).toBeInTheDocument();
-        const reason = within(form).getByRole('textbox', { name: 'Reason for releasing' });
+        const reason = within(form).getByRole('textbox', { name: 'Reason for releasing (optional)' });
         expect(reason).not.toBeRequired();
         const release = within(form).getByRole('button', { name: 'Release' });
         expect(release).toHaveAccessibleDescription(RELEASE_HINT);
@@ -219,7 +221,7 @@ describe('Release, on a held missing item (#17)', () => {
         render(<InboxDetailView view={view({ selected: held() })} />);
         const form = screen.getByRole('form', { name: 'Release' });
         await press(within(form).getByRole('button', { name: 'Release' }));
-        fireEvent.change(within(form).getByRole('textbox', { name: 'Reason for releasing' }), { target: { value: 'Deleted on purpose.' } });
+        fireEvent.change(within(form).getByRole('textbox', { name: 'Reason for releasing (optional)' }), { target: { value: 'Deleted on purpose.' } });
         await press(within(form).getByRole('button', { name: 'Release' }));
         expect(sent.forms.map((entry) => [entry.action, entry.fields.reason])).toEqual([
             ['release', ''],
@@ -236,10 +238,27 @@ describe('Release, on a held missing item (#17)', () => {
 });
 
 describe('the held count, the Held filter and the library banner (#17)', () => {
-    it('says the held items apart from the judgment count: "5 items require judgment, 3 held"', () => {
+    it('says the held items apart from the judgment count: "5 items need a decision, 3 held"', () => {
         const items = [1, 2, 3, 4, 5].map((n) => item(n));
         render(<InboxList view={view({ items, needsJudgment: 5, held: 3, selected: null })} />);
-        expect(screen.getByText('5 items require judgment, 3 held')).toBeInTheDocument();
+        expect(screen.getByText('5 items need a decision, 3 held')).toBeInTheDocument();
+    });
+
+    it('folds the held items under a heading of their own, open when one is open or nothing else is listed (m-249)', () => {
+        const items = [item(1), item(2, { type: 'missing', held: true }), item(3, { type: 'missing', held: true })];
+        const fold = () => document.querySelector('#inbox-list details') as HTMLDetailsElement;
+        const { unmount } = render(<InboxList view={view({ items, held: 2, selected: null })} />);
+        expect(fold()).not.toHaveAttribute('open');
+        expect(fold().querySelector('summary')).toHaveTextContent('On hold until the library is back (2)');
+        // Out of the list of what needs judgment, which they waited in before.
+        expect(document.querySelectorAll('ul[aria-label^="Needs a decision"] a[data-row]')).toHaveLength(1);
+        expect(fold().querySelectorAll('a[data-row]')).toHaveLength(2);
+        unmount();
+        const opened = render(<InboxList view={view({ items, held: 2, selected: detail({ ...items[1] }) })} />);
+        expect(fold()).toHaveAttribute('open');
+        opened.unmount();
+        render(<InboxList view={view({ items, held: 2, selected: null })} query={{ status: 'held', type: null, page: 1 }} />);
+        expect(fold()).toHaveAttribute('open');
     });
 
     it('lists Held last in the Status filter, as ?status=held', () => {
@@ -280,14 +299,13 @@ describe('the held count, the Held filter and the library banner (#17)', () => {
         expect(banner(20)).toBe("The library can't be reached (the library root is missing), so nothing changes until it's back. 20 missing items are on hold.");
     });
 
-    it("says in the library item's own box that each held item has Release, beside the command", () => {
+    it("says in the library item's own box what waits with it and how to release one", () => {
         const library = detail({ ...item(7, { type: 'library-unavailable', title: 'Library unavailable', photoId: null, shortId: 'no photo ID', sourcePath: '.' }), can: { ...NONE, edit: true, defer: true, dismiss: true }, facts: [{ label: 'Cause', value: 'The library root is missing' }] });
         render(<InboxDetailView view={view({ items: [library], selected: library })} />);
-        const box = screen.getByRole('region', { name: 'Library unavailable' });
+        const box = screen.getByRole('region', { name: 'On hold with it' });
         expect(box.querySelector('p')?.textContent).toBe(
-            "While the watcher can't see the library, or can't read its files, it changes nothing, and the missing items it found since the outage began wait here instead of counting as missing. A pass that reads the library again closes this item and releases them. Release each held item, or run curation confirm-missing, to release one that's really gone.",
+            "Missing items the watcher found since then wait here instead of counting as missing. Once it can read the library again, it releases them and closes this item. If a file is really gone, open its item and release it.",
         );
-        expect(within(box).getByText('curation confirm-missing').tagName).toBe('CODE');
     });
 
     it('shows no banner while the library is available', () => {

@@ -83,12 +83,13 @@ async function freshItem(): Promise<{ f: CurationFixture; event: CurationEvent }
 }
 
 describe('the curation event schema', () => {
-    it('is version 2, and still reads version 1 files', async () => {
-        expect(CURATION_SCHEMA_VERSION).toBe(2);
+    it('is version 3, and still reads version 1 and 2 files', async () => {
+        expect(CURATION_SCHEMA_VERSION).toBe(3);
         const { event } = await freshItem();
         expect(parseEvent({ ...event, schemaVersion: 1 })).toMatchObject({ ok: true });
         expect(parseEvent({ ...event, schemaVersion: 2 })).toMatchObject({ ok: true });
-        expect(parseEvent({ ...event, schemaVersion: 3 })).toMatchObject({ ok: false, reason: 'unknown-schema-version' });
+        expect(parseEvent({ ...event, schemaVersion: 3 })).toMatchObject({ ok: true });
+        expect(parseEvent({ ...event, schemaVersion: 4 })).toMatchObject({ ok: false, reason: 'unknown-schema-version' });
     });
 
     it('stamps version 1 on what v1.7.x reads, and version 2 on anything only v2 reads', async () => {
@@ -107,6 +108,12 @@ describe('the curation event schema', () => {
             const stamped = schemaVersionFor(sample);
             expect(stamped === 1, JSON.stringify(sample.decisions)).toBe(v1Reads(sample));
         }
+        // m-256: a saved title alone is version 3's, which v2.0 and v2.1 read as a newer build's.
+        const edits = { editedAt: event.observedAt, editedBy: ACTOR };
+        expect(schemaVersionFor({ ...event, edits })).toBe(1);
+        expect([{ title: 'Low tide' }, { title: null }].map((title) => schemaVersionFor({ ...event, edits: { ...edits, ...title } }))).toEqual([3, 3]);
+        // As is what the photograph held when words were saved over it.
+        expect(schemaVersionFor({ ...event, edits: { ...edits, description: { kind: 'decorative' }, over: { description: 'a'.repeat(64) } } })).toBe(3);
         expect(ACTIONS).toEqual(expect.arrayContaining([...V1.actions, 'resolve', 'confirm-missing']));
     });
 

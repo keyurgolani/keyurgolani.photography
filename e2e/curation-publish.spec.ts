@@ -82,7 +82,7 @@ async function open(page: Page): Promise<void> {
 }
 
 const bar = (page: Page) => page.locator('main form[data-sticky-bar]');
-// By value, not name: the name changes to "Validating…" or "Publishing revision 3…" while the press waits.
+// By value, not name: the name changes to "Checking…" or "Publishing…" while the press waits.
 const validate = (page: Page) => bar(page).locator('button[value="validate"]');
 const publishButton = (page: Page) => bar(page).locator('button[value="publish"]');
 const result = (page: Page) => page.locator('#result-heading');
@@ -192,7 +192,7 @@ test('opens on the draft: the count line, the badges, one empty live region, and
     await expect(page.locator('main > [role="status"]')).toHaveText('');
     await expect(page.locator('[role="status"]')).toHaveCount(1);
     await expect(page.getByText('Blocks publishing')).toHaveCount(2);
-    await expect(page.locator('#publish-reason')).toHaveText('2 changes block publishing. Fix them, then validate.');
+    await expect(page.locator('#publish-reason')).toHaveText('2 changes block publishing. Fix them, then check it.');
     await expect(publishButton(page)).toHaveAttribute('aria-disabled', 'true');
     // The frame opens on the new photograph's series page, inert and named, and loading it never scrolls the page
     // (curation-publish-frame.spec.ts waits for the frame to settle on the photograph).
@@ -208,19 +208,19 @@ test('opens on the draft: the count line, the badges, one empty live region, and
     await expect(result(page)).toHaveCount(0);
 });
 
-test('blocks with one link per blocker: five Tab stops before Validate, and each link lands on its fix', async ({ page }) => {
+test('blocks with one link per blocker: five Tab stops before Check it, and each link lands on its fix', async ({ page }) => {
     await open(page);
     await press(page, validate(page), 'Publication blocked');
     await expect(page.getByText('2 changes need you before revision 3 can publish. Revision 2 stays live.')).toBeVisible();
-    await expect(page.locator('#publish-reason')).toHaveText('Fix the changes above, then validate again.');
-    // Keyboard: from Open full preview to Validate, the row fixes (A9 gives the stale move a second, Use the published
+    await expect(page.locator('#publish-reason')).toHaveText('Fix the changes above, then check it again.');
+    // Keyboard: from Open full preview to Check it, the row fixes (A9 gives the stale move a second, Use the published
     // value), then the two blocker links.
     await page.getByRole('link', { name: /Open full preview/ }).focus();
     const stops: string[] = [];
     for (let i = 0; i < 8; i++) {
         await page.keyboard.press('Tab');
         const name = await focused(page);
-        if (name === 'Validate revision' || /^Validate revision/.test(name)) break;
+        if (name === 'Check it' || /^Check it/.test(name)) break;
         stops.push(name);
     }
     // The rows in ledger order (the series' move, then the new photograph), then the list in the same order.
@@ -251,7 +251,7 @@ test('fixes from the rows, validates, and publishes, with the live region speaki
     await validate(page).click();
     await expect(page.locator('main > [role="status"]')).toHaveText('Checking revision 3.');
     await expect(bar(page)).toHaveAttribute('aria-busy', 'true');
-    await expect(validate(page)).toHaveText('Validating…');
+    await expect(validate(page)).toHaveText('Checking…');
     await expect(result(page)).toHaveText('Ready to publish');
     await expect(result(page)).toBeFocused();
     await expect(page.locator('main > [role="status"]')).toHaveText('');
@@ -259,7 +259,7 @@ test('fixes from the rows, validates, and publishes, with the live region speaki
     await expect(publishButton(page)).not.toHaveAttribute('aria-disabled', 'true');
     await publishButton(page).click();
     await expect(page.locator('main > [role="status"]')).toHaveText('Publishing revision 3. Revision 2 stays live until the switch.');
-    await expect(publishButton(page)).toHaveText('Publishing revision 3…');
+    await expect(publishButton(page)).toHaveText('Publishing…');
     // A second press while it waits is ignored.
     await publishButton(page).click({ force: true });
     await expect(result(page)).toHaveText('Revision 3 is live');
@@ -276,13 +276,13 @@ test('fixes from the rows, validates, and publishes, with the live region speaki
     expect(await work.text()).toContain('Six mornings on the estuary before the water comes back.');
 });
 
-test('blocks at publish when a review goes stale after Validate, and the stale row says so with its Inbox fix', async ({ page }) => {
+test('blocks at publish when a review goes stale after Check it, and the stale row says so with its Inbox fix', async ({ page }) => {
     await fixBoth(fixture);
     await open(page);
     await press(page, validate(page), 'Ready to publish');
     await reopenBreakwater(fixture);
     await press(page, publishButton(page), 'Nothing was published');
-    await expect(page.getByText('1 change went stale since you validated. Revision 2 stays live.')).toBeVisible();
+    await expect(page.getByText('1 change went stale since you checked it. Revision 2 stays live.')).toBeVisible();
     const link = page.getByRole('link', { name: `Decide it in the Inbox: ${BREAKWATER_TITLE}` });
     await expect(link).toHaveAttribute('href', `/curation/inbox?item=${fixture.breakwaterEvent}#item`);
     await expect(page.getByText(`curation show ${fixture.breakwaterEvent}`).first()).toBeVisible();
@@ -301,7 +301,7 @@ test('stops when the working catalog changed after the page loaded, and offers t
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Preview your draft');
     await expect(page.getByText('What changes, out of date')).toBeVisible();
     await expect(page.locator('main [data-sticky-bar]').getByRole('link', { name: 'Load the latest changes' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Validate revision|Publish revision/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Check it|Publish revision/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /mark reviewed|Mark description ready/ })).toHaveCount(0);
     await expect(page.locator('iframe')).toHaveCount(0);
 });
@@ -362,7 +362,7 @@ test('answers failed when the publish stops before the switch, and Publish stays
 
 // #117: the line means the checks a restore runs pass and no `photos verify` has failed the live revision. A byte
 // flipped in a live derivative keeps its size, so only the digest check sees it: verify exits 1 and records the failure,
-// and after a reload a warning that names the fix takes the line's place, and the Validate stakes clause's.
+// and after a reload a warning that names the fix takes the line's place, and the Check it stakes clause's.
 test('replaces the rollback-ready line and the stakes clause with a warning once photos verify fails the live revision', async ({ page }) => {
     await fixBoth(fixture);
     await open(page);
@@ -405,7 +405,7 @@ test.describe('without JavaScript', () => {
         await expect(page.getByText(/Pier lamps moves from position 7 to 2 in Salt Roads/)).toBeVisible();
         await expect(page.locator('main > [role="status"]')).toHaveCount(1);
         // Playwright turns scripts off without telling the parser, which then keeps <noscript> as raw text, so this reads the line from it.
-        expect(await bar(page).locator('noscript').textContent()).toContain('Validate, Publish and the fixes need JavaScript. Nothing is written without it.');
+        expect(await bar(page).locator('noscript').textContent()).toContain('The check, Publish and the fixes need JavaScript. Nothing is written without it.');
         const before = (await readActivePointer(fixture.root))?.revisionId;
         const posted = page.waitForResponse((response) => response.request().method() === 'POST');
         await validate(page).click();

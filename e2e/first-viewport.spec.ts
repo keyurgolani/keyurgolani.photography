@@ -92,16 +92,16 @@ const pathOf = (screen: Screen) =>
  */
 type Policy = { api: number; lead: Record<Profile, number>; rest: Record<Profile, number> | null } & ({ images: number } | { reach: true });
 const POLICY: Record<Screen, Policy> = {
-    // heroSizes(): the slide covers the viewport, so 1280 px wide, or on the phone the photograph at 915 px tall (1,372 px
-    // wide for 3:2, 610 for 2:3) at 2.625. The opening, then the next once it shows: two at most.
-    home: { images: 2, api: 1, lead: { desktop: 1920, phone: 1920 }, rest: { desktop: 1920, phone: 1920 } },
+    // heroSizes(): the slide covers the viewport, so 1280 px wide, or on the upright phone, which
+    // shows it whole, 412 px at 2.625. The opening, then the next once it shows: two at most.
+    home: { images: 2, api: 1, lead: { desktop: 1920, phone: 1200 }, rest: { desktop: 1920, phone: 1200 } },
     // coverSizes(): 7/12 of the column at 4:3 for a wide entry, 5/12 at the same height for a narrow one above 768 px, the column at 4:3
     // below, each times what a cover crop overhangs. A 3:2 cover in a narrow box is 1.65 boxes wide, so 767 px. Under
     // 768 px, the rung under the rule's (rule 5): the phone's 1,122 device px ask for 748. Only covers near the first
     // viewport, never the hundred.
     work: { reach: true, api: 0, lead: { desktop: 800, phone: 800 }, rest: { desktop: 800, phone: 800 } },
-    // The cover at its 82vh-capped width, then thumbnails at 23vw or 50vw, only near the first viewport.
-    series: { reach: true, api: 0, lead: { desktop: 1200, phone: 1200 }, rest: { desktop: 400, phone: 800 } },
+    // The cover at its 82vh-capped width, then thumbnails at entrySizes(), the column on a phone, only near the first viewport.
+    series: { reach: true, api: 0, lead: { desktop: 1200, phone: 1200 }, rest: { desktop: 400, phone: 1200 } },
     // One photograph, at 80vw or 100vw capped by the screen's height. Nothing else.
     viewer: { images: 1, api: 0, lead: { desktop: 1200, phone: 1200 }, rest: null },
 };
@@ -272,7 +272,7 @@ for (const profile of Object.keys(PROFILES) as Profile[]) {
     for (const screen of SCREENS) {
         test(`${screen} on the ${profile}: the first viewport's requests, rungs, and reach stay inside the policy`, async ({ browser }) => {
             const policy = POLICY[screen];
-            const { page, document: doc, media, reads, refused, timing, api, portraits, other } = await measure(browser, profile, pathOf(screen), { toneControl: screen === 'home' });
+            const { page, document: doc, media, reads, refused, timing, api, portraits, other } = await measure(browser, profile, pathOf(screen), { toneControl: screen === 'home' && profile === 'desktop' });
             try {
                 const bytes = media.reduce((sum, request) => sum + request.bytes, 0);
                 // Every screen leads with the featured series' first photograph: Home's opening, Work's first cover, the series cover, the Viewer's photograph.
@@ -297,7 +297,8 @@ for (const profile of Object.keys(PROFILES) as Profile[]) {
                 expect(new Set(media.map((request) => request.url)).size, 'no image is asked for twice').toBe(media.length);
                 // Only Home's copy tone reads a file again: only a file its images already loaded, by pathname and query,
                 // at most MAX_TONE_REREADS_PER_IMAGE times each, and never over the network (transferSize 0).
-                if (screen !== 'home') expect([reads, refused, timing], 'fetch() of /media off Home').toEqual([[], [], []]);
+                // An upright phone's words stand under the photograph, so there it has nothing to read.
+                if (screen !== 'home' || profile === 'phone') expect([reads, refused, timing], "fetch() of /media off Home, or on a phone's").toEqual([[], [], []]);
                 const loaded = media.map((request) => request.href);
                 for (const url of [...reads, ...refused, ...timing.map((read) => read.url)]) expect(loaded, `${url} is read again, not fetched new`).toContain(url);
                 for (const read of timing) expect(read.transferSize, `${read.url} came from the cache`).toBe(0);
@@ -365,7 +366,7 @@ test('the viewer on the desktop: an AVIF file that fails takes one WebP retry at
             async (route) => {
                 const [, , rung, format] = MEDIA.exec(new URL(route.request().url()).pathname)!;
                 if (format === 'avif') return route.fulfill({ status: 404, body: '' });
-                const size = lead.variants[`w${rung}` as keyof typeof lead.variants].webp;
+                const size = lead.variants[`w${rung}` as 'w1920'].webp;
                 const body = await sharp({ create: { width: size.width, height: size.height, channels: 3, background: { r: 90, g: 110, b: 130 } } }).webp().toBuffer();
                 return route.fulfill({ status: 200, contentType: 'image/webp', headers: { 'content-length': String(body.length) }, body });
             },
@@ -389,12 +390,12 @@ test('the viewer on the desktop: an AVIF file that fails takes one WebP retry at
     }
 });
 
-// The copy tone with the browser's cache off (Home, on the phone): the sampler still runs, and its cache-only read is
+// The copy tone with the browser's cache off (Home, on the desktop, since a phone's words stand clear of the photograph): the sampler still runs, and its cache-only read is
 // refused, so nothing it fetches finishes with a response. The one in-browser kill of a sampler that drops its cache
 // option or uses force-cache, which would download the slide again here. No route, which would turn the cache off for
 // everything and hide the difference.
-test('home on the phone with the cache off: the copy tone reads nothing from the network', async ({ browser }) => {
-    const { page, reads, refused, timing } = await measure(browser, 'phone', pathOf('home'), {
+test('home on the desktop with the cache off: the copy tone reads nothing from the network', async ({ browser }) => {
+    const { page, reads, refused, timing } = await measure(browser, 'desktop', pathOf('home'), {
         prepare: async (page) => {
             const cdp = await page.context().newCDPSession(page);
             await cdp.send('Network.enable');
@@ -402,7 +403,7 @@ test('home on the phone with the cache off: the copy tone reads nothing from the
         },
     });
     try {
-        report['home/phone, cache off'] = { reads, refused, timing };
+        report['home/desktop, cache off'] = { reads, refused, timing };
         // A sampler that drops its cache option or uses force-cache downloads the slide here: caught first, as itself.
         expect(reads, 'no /media fetch() finished with a response').toEqual([]);
         expect(refused.length, 'the sampler ran: its cache-only read was refused').toBeGreaterThan(0);
@@ -448,8 +449,8 @@ test.describe('a failed derivative keeps its box and the way on', () => {
         await waitForHydration(page);
         // The opening and the next both fail, so the walk stops there (#4): two images asked for, not the whole loop.
         await expect(page.locator('[data-home-state]')).toHaveAttribute('data-home-state', 'image-unavailable');
-        await expect(page.getByRole('status').filter({ hasText: 'These photographs can’t be shown right now.' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+        await expect(page.getByRole('status').filter({ hasText: 'These photographs didn’t load.' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
         await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
         await page.getByRole('link', { name: 'Enter the series', exact: true }).click();
         await expect(page).toHaveURL(`${origin()}/work/${featured().slug}`);

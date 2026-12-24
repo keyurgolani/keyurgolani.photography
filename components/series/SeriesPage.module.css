@@ -9,21 +9,33 @@
   color: var(--gah-ink);
 }
 
-.header {
-  max-width: 44rem;
-  padding: clamp(3rem, 9vw, 7.5rem) 0 clamp(2rem, 4vw, 3.5rem);
+/* The page's words stop growing at about 1500 px and its photographs don't. From 1920 px the words grow with the window
+   again, by the steps Home's take (HomeChrome.module.css). The page's own title and the menu keep their size. */
+@media (min-width: 120rem) {
+  .page {
+    --gah-type-title: clamp(2.25rem, 1.875vw, 3rem);
+    --gah-type-statement: clamp(1.1875rem, 1vw, 1.5rem);
+    --gah-type-ui: clamp(0.875rem, 0.73vw, 1rem);
+    --gah-type-label: clamp(0.75rem, 0.625vw, 0.875rem);
+  }
 }
 
-/* On a wide screen the statement sits beside the title and the facts, so the cover starts on the first screen. The facts
-   follow the statement in the DOM and hold no control, so the Tab order is the same either way. */
+.header {
+  max-width: 44rem;
+  /* The All bodies of work link's box is taller than its words, so they start where the other pages' first words do. */
+  padding: calc(var(--page-top) - 0.75rem) 0 clamp(2rem, 4vw, 3.5rem);
+}
+
+/* On a wide screen the statement sits beside the title, so the cover starts on the first screen. */
 @media (min-width: 64rem) {
   .header {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    /* Never narrower than 7.5 times the title's size, so "Fourth on the Lake" keeps to one line. */
+    grid-template-columns: minmax(calc(7.5 * var(--gah-type-display)), 5fr) minmax(0, 7fr);
     grid-template-rows: auto auto 1fr;
     column-gap: clamp(2rem, 5vw, 5rem);
     max-width: none;
-    padding-top: clamp(2.5rem, 4vw, 4rem);
+    padding-bottom: 1.5rem;
   }
 
   .header > * {
@@ -32,14 +44,15 @@
 
   .header > .statement {
     grid-column: 2;
-    grid-row: 2 / span 2;
-    margin-top: 0;
+    /* Beside the All bodies of work link too, its first line level with it, so a long statement leaves more of the cover in view. */
+    grid-row: 1 / span 3;
+    margin-top: 0.75rem;
   }
 }
 
-/* The All work link above the title (#5), the same link as the one at the end. */
+/* The All bodies of work link above the title (#5), the same link as the one at the end. */
 .back {
-  margin: 0 0 clamp(1rem, 2.5vw, 1.75rem);
+  margin: 0 0 clamp(0.75rem, 2.5vw, 1.75rem);
 }
 
 /* The serif and its weight come from the global heading rule. */
@@ -49,13 +62,13 @@
   line-height: var(--gah-display-leading);
   letter-spacing: var(--gah-display-tracking);
   overflow-wrap: anywhere;
-  /* Back to top lands here, and shows the navigation above it too. */
+  /* Top lands here, and shows the navigation above it too. */
   scroll-margin-top: 50vh;
 }
 
 /* Authored: the statement, plain-text paragraphs in the serif. */
 .statement {
-  max-width: 62ch;
+  max-width: var(--gah-measure);
   margin-top: clamp(1.25rem, 2.5vw, 2rem);
   color: var(--gah-ink-soft);
   font-family: var(--gah-font-serif);
@@ -74,7 +87,6 @@
 
 /* Derived: set in the sans at label size, under a rule, so the facts never read as authored copy. */
 .facts {
-  max-width: 44rem;
   margin-top: clamp(1.75rem, 3vw, 2.5rem);
   padding-top: 1rem;
   border-top: 1px solid var(--gah-rule);
@@ -88,7 +100,6 @@
   font-size: var(--gah-type-label);
   font-weight: 500;
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 .factList {
@@ -102,7 +113,6 @@
   color: var(--gah-ink-muted);
   font-size: var(--gah-type-label);
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 .fact dd {
@@ -112,6 +122,23 @@
   overflow-wrap: anywhere;
 }
 
+/* Every place, one after another, since a place is often "Kerry Park, Seattle, Washington" and a line for each made a long
+   list. It takes the rest of the facts' row, or a row of its own on a phone. */
+.places {
+  flex: 1 1 14rem;
+}
+
+.places li {
+  display: inline;
+}
+
+/* The dot stays with the place before it, so no line starts with one, and it isn't read out. The first line is for a
+   browser that can't keep it quiet. */
+.places li + li::before {
+  content: '\A0\B7  ';
+  content: '\A0\B7  ' / ' ';
+}
+
 .source {
   display: block;
   margin-top: 0.125rem;
@@ -119,8 +146,8 @@
   font-size: var(--gah-type-label);
 }
 
-/* The cover at its own aspect ratio, no taller than 82svh, so a tall photograph
-   still leaves the sequence in reach. The cap is on the width (82svh times the
+/* The cover at its own aspect ratio, no taller than --cover-height, so a tall photograph
+   still leaves the sequence in reach. The cap is on the width (that height times the
    photograph's ratio, from SeriesPhoto's --ratio), not a max-height, which
    would shorten the box without narrowing it and crop the photograph. The
    fallback box keeps 3:2. */
@@ -131,7 +158,15 @@
   --series-cover-surround: var(--gah-surround-md, none);
   --series-cover-mark: var(--gah-surround-md, 0 0 0 1px var(--gah-rule-strong));
   --series-cover-room: var(--gah-room-md, 0px);
+  --cover-height: 82svh;
   margin: 0;
+}
+
+/* A little smaller on a laptop, so more of it shows on arrival. */
+@media (min-width: 64rem) and (max-height: 50rem) {
+  .stage {
+    --cover-height: 72svh;
+  }
 }
 
 @media (max-width: 39.99rem) {
@@ -147,11 +182,11 @@
   position: relative;
   display: block;
   overflow: hidden;
-  width: min(100%, calc(82svh * var(--ratio)));
+  width: min(100%, var(--cover-height) * (var(--ratio)));
   border-radius: var(--gah-photo-radius, var(--gah-radius));
   background: var(--gah-surface);
   box-shadow: var(--series-cover-surround);
-  transition: box-shadow var(--motion-fast) var(--ease-standard);
+  transition: box-shadow var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 
 /* The cover's link to its Viewer takes the same width cap, from the page's
@@ -162,14 +197,14 @@
   /* The focus ring clears the surround ([data-ring-room], globals.css). */
   --ring-room: var(--series-cover-room);
   display: block;
-  width: min(100%, calc(82svh * var(--ratio)));
-  border-radius: var(--gah-radius);
+  /* Never past the widest file there is (--file-width, from SeriesPage), so a small one isn't stretched soft. */
+  width: min(100%, var(--cover-height) * (var(--ratio)), var(--file-width, 100%));
   color: inherit;
   text-decoration: none;
 }
 
 /* Inside the link the frame takes the link's --ratio, so a cover whose image
-   fails keeps the photograph's shape, and with it the 82svh cap. */
+   fails keeps the photograph's shape, and with it the height cap. */
 .coverLink .coverFrame {
   --ratio: inherit;
   width: 100%;
@@ -230,19 +265,17 @@
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-label);
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 .sequence {
   margin-top: clamp(3rem, 7vw, 5.5rem);
 }
 
-.sequenceHeading,
-.chapterTitle {
+.sequenceHeading {
   margin: 0 0 1.25rem;
-  font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.25rem);
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+  font-size: var(--gah-type-title);
+  line-height: var(--gah-title-leading);
+  letter-spacing: var(--gah-title-tracking);
 }
 
 .chapter {
@@ -251,22 +284,26 @@
 
 /* It stays at the top of the screen while its chapter is on it, and the next chapter pushes it out. Its ground is solid
    and as wide as the prints' surrounds, so nothing shows beside or through it. Its padding comes out of its margins, so
-   the page is spaced as if it didn't stick, and html's scroll-padding-top keeps a focused entry clear of it. The margin
-   under it is more than the focus ring's reach, so it never covers the first row's ring either. */
+   the page is spaced as if it didn't stick, and html's scroll-padding-top keeps a focused entry clear of it. Its foot
+   fades, so photographs and words slip under it instead of being cut; at rest there's only the ground behind it. The
+   margin under it is the focus ring's reach, so it never covers the first row's ring either. */
 .chapterTitle {
   position: sticky;
   z-index: 1;
   top: 0;
-  margin: -0.75rem calc(-1 * var(--gah-room-sm, 0px)) 1rem;
-  padding: 0.75rem var(--gah-room-sm, 0px) 0.25rem;
+  margin: -0.75rem calc(-1 * var(--gah-room-sm, 0px)) 0.75rem;
+  padding: 0.75rem var(--gah-room-sm, 0px) 0.5rem;
   background: var(--gah-ground);
-  font-size: clamp(1.25rem, 1rem + 0.8vw, 1.75rem);
+  mask: linear-gradient(#000 calc(100% - 0.5rem), transparent);
+  font-size: var(--gah-type-subtitle);
+  line-height: var(--gah-subtitle-leading);
 }
 
-/* DOM order is the reading and Tab order: rows fill left to right, with no dense packing or CSS order. */
+/* One across on a phone held upright, so the photograph leads and its words take two or three lines, not seven. DOM order
+   is the reading and Tab order: rows fill left to right, with no dense packing or CSS order. */
 .entries {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   /* Each gap reserves the surrounds it meets: the next row's above, both neighbours' beside, so a caption stays its own
      print's and two mats never read as one double line. */
   gap: calc(clamp(1.25rem, 3vw, 2rem) + var(--gah-room-sm, 0px)) calc(clamp(0.75rem, 2vw, 1.25rem) + 2 * var(--gah-room-sm, 0px));
@@ -276,9 +313,16 @@
   list-style: none;
 }
 
+@media (min-width: 30rem) {
+  .entries {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Three across from here up, in every theme, so a wider window never shows fewer photographs across. */
 @media (min-width: 40rem) {
   .entries {
-    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -290,18 +334,19 @@
 }
 
 .item {
+  /* The slot's shape, which the window cut below sizes each print against: 3:2, as most of the photographs are. */
+  --slot-ratio: 3 / 2;
   position: relative;
   isolation: isolate;
   min-width: 0;
 }
 
-/* One link per entry: the thumbnail and its number. Its ::after makes the whole entry its target, the title and the
-   description too, as Work's entries are; the box itself stays the thumbnail's, for the focus ring. The ring clears the
-   thumbnail's sm surround ([data-ring-room], globals.css). */
+/* One link per entry: the thumbnail. Its ::after makes the whole entry its target, the number and the words
+   too, as Work's entries are; the box itself stays the thumbnail's, for the focus ring. The ring clears the thumbnail's
+   sm surround ([data-ring-room], globals.css). */
 .entry {
   --ring-room: var(--gah-room-sm, 0px);
   display: block;
-  border-radius: var(--gah-radius);
   color: inherit;
   text-decoration: none;
 }
@@ -317,8 +362,6 @@
 /* A fixed box, so rows line up while images load, fail, or are missing. The whole photograph shows, uncropped. It wears
    the theme's sm surround, and its hover and focus mark (below) keeps it. */
 .thumbFrame {
-  /* The slot's shape, which the window cut below sizes each print against: 3:2, as most of the photographs are. */
-  --slot-ratio: 3 / 2;
   --thumb-surround: var(--gah-surround-sm, none);
   --thumb-mark: var(--gah-surround-sm, 0 0 0 1px var(--gah-rule-strong));
   position: relative;
@@ -328,37 +371,56 @@
   border-radius: var(--gah-photo-radius, var(--gah-radius));
   background: var(--gah-surface);
   box-shadow: var(--thumb-surround);
-  transition: box-shadow var(--motion-fast) var(--ease-standard);
+  transition: box-shadow var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 
 /* A series of upright photographs alone gets upright frames (allUpright(), SeriesSequence.tsx), so each fills its own
    instead of standing in the middle half of a wide one. */
-.sequence[data-shape='tall'] .thumbFrame {
+.sequence[data-shape='tall'] .item {
   --slot-ratio: 4 / 5;
 }
 
+/* One across, there's no row to keep level, so each frame is its own photograph's shape. */
+@media (max-width: 29.99rem) {
+  .sequence .thumbFrame[data-photo='contain'] {
+    --slot-ratio: var(--photo-ratio, 3 / 2);
+  }
+}
+
 /* One frame size, a window cut to each print (spec §3). The slot is the mat: its fill and the outer layers (Bright's
-   frame, Light's hairline and shadow, Dark's shadow). The print is centred and, where the theme sets
-   --gah-slot-print to 1, sized to its own ratio (--photo-ratio, from SeriesPhoto) in the slot's, and carries the
-   inner layer on its own edge (Light's bevel, Dark's keyline), so a portrait, a landscape and a square in one row each
-   have an edge of their own. The slot lets that edge show past a full-width print. Dark sets none of it, so it's
-   today's letterbox on the surface. */
+   frame, Light's hairline and shadow). The print is sized to its own ratio (--photo-ratio, from SeriesPhoto) in the
+   slot's, and carries the inner layer on its own edge (Light's bevel), so a portrait, a landscape and a square in one
+   row each have an edge of their own. The slot lets that edge show past a full-width print. Light and Bright centre it
+   in their mat. Dark and Black have no mat, so nothing shows beside it, and it stands in the slot's lower left corner, on
+   its own number and title, with the link and its focus ring no larger than it is (below). Until it's in, its own box
+   holds its place, on the surface in Dark. */
 .thumbFrame[data-photo='contain'] {
   --thumb-surround: var(--gah-slot-surround-sm, none);
-  --thumb-mark: var(--gah-slot-surround-sm, 0 0 0 1px var(--gah-rule-strong));
-  overflow: var(--gah-slot-overflow, hidden);
-  background: var(--gah-mat-fill, var(--gah-surface));
+  --thumb-mark: var(--gah-slot-surround-sm, none);
+  overflow: visible;
+  background: var(--gah-mat-fill, none);
 }
 
 .thumbFrame[data-photo='contain'] .image {
-  /* 0 or 1: the print's width and height in the slot, each as a share of it, are 100% at 0 and the print's own at 1. */
-  --print: var(--gah-slot-print, 0);
-  width: calc(100% - var(--print) * (100% - min(100%, 100% * (var(--photo-ratio, 4 / 3)) / (var(--slot-ratio)))));
-  height: calc(100% - var(--print) * (100% - min(100%, 100% * (var(--slot-ratio)) / (var(--photo-ratio, 4 / 3)))));
-  margin: auto;
-  border-radius: var(--gah-photo-radius, 0px);
+  width: min(100%, 100% * (var(--photo-ratio, 4 / 3)) / (var(--slot-ratio)));
+  height: min(100%, 100% * (var(--slot-ratio)) / (var(--photo-ratio, 4 / 3)));
+  margin: var(--gah-print-margin, auto auto 0 0);
+  border-radius: var(--gah-photo-radius, var(--gah-radius));
+  background: var(--gah-mat-fill, var(--gah-surface));
   box-shadow: var(--gah-print-edge, none);
   object-fit: contain;
+  transition: box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+@media (min-width: 30rem) {
+  :global(html:not([data-theme='light'], [data-theme='bright'])) .entry:has([data-photo='contain']) {
+    width: min(100%, 100% * (var(--photo-ratio)) / (var(--slot-ratio)));
+    margin-top: max(0%, 100% / (var(--slot-ratio)) - 100% / (var(--photo-ratio)));
+  }
+
+  :global(html:not([data-theme='light'], [data-theme='bright'])) .entry [data-photo='contain'] {
+    --slot-ratio: var(--photo-ratio);
+  }
 }
 
 /* The missing-image mark: a hairline across the empty box, so it never reads as a photograph still loading. */
@@ -370,9 +432,9 @@
   box-shadow: inset 0 0 0 1px var(--gah-rule);
 }
 
+/* On the title's own line, so the title sits right under its photograph. */
 .position {
-  display: block;
-  margin-top: calc(0.5rem + var(--gah-room-sm, 0px));
+  margin-right: 0.375rem;
   color: var(--gah-label);
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-label);
@@ -380,10 +442,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Below the thumbnail's room too, so the focus ring, which clears the surround, never crosses the title's line box:
-   the ring reaches room + 2 + 3 px under the link, 1 px more than room + 0.25rem where there's a room (0 in Dark). */
+/* Below the thumbnail's room, and clear of the focus ring round it, which reaches room + 2 + 3 px. */
 .caption {
-  margin: calc(0.25rem + var(--gah-room-sm, 0px) + min(var(--gah-room-sm, 0px), 1px)) 0 0;
+  margin: calc(0.5rem + var(--gah-room-sm, 0px)) 0 0;
   /* Light's captions are in the serif (spec §3); the others, Dark included, keep the sans. */
   font-family: var(--gah-caption-font, var(--gah-font-sans));
   font-size: var(--gah-type-ui);
@@ -393,8 +454,6 @@
 
 /* Its underline is always there and has no colour at rest, so the mark below can ease it in. */
 .entryTitle {
-  display: block;
-  margin-bottom: 0.125rem;
   font-weight: 500;
   color: var(--gah-ink);
   text-decoration: underline 1px transparent;
@@ -404,21 +463,28 @@
 
 .description {
   display: block;
+  margin-top: 0.125rem;
   color: var(--gah-caption-ink, var(--gah-ink-soft));
   /* No last line of one stray word. */
   text-wrap: pretty;
 }
 
-/* Hover parity: focus marks the entry the same way a pointer does, on its frame and under its title. No scaling either way. In Dark, today's 1 px ring
-   on the frame's edge; where a theme has a surround, the surround stays and a 1 px outline rings it from outside its
-   room, never through its mat (R2-P3-2). */
-.entry:focus-visible .thumbFrame {
+/* Hover parity: focus marks an entry, and the next series, the same way a pointer does, on its frame and under its title.
+   No scaling
+   either way. In Dark and Black, a 1 px ring on the photograph's own edge; where a theme has a surround, the surround
+   stays and a 1 px outline rings it from outside its room, never through its mat (R2-P3-2). */
+:is(.entry, .nextLink):focus-visible .thumbFrame {
   box-shadow: var(--thumb-mark);
   outline: var(--gah-mark-outline, none);
   outline-offset: var(--gah-room-sm, 0px);
 }
 
-.entry:focus-visible + .caption .entryTitle {
+/* Dark and Black mark the print, since the slot doesn't show. */
+:is(.entry, .nextLink):focus-visible [data-photo='contain'] .image {
+  box-shadow: var(--gah-print-edge, 0 0 0 1px var(--gah-rule-strong));
+}
+
+.entry:is(:focus-visible, :has([data-pending])) + .caption .entryTitle {
   text-decoration-color: currentColor;
 }
 
@@ -429,10 +495,16 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .entry:hover .thumbFrame {
+  :is(.entry, .nextLink):hover .thumbFrame {
     box-shadow: var(--thumb-mark);
     outline: var(--gah-mark-outline, none);
     outline-offset: var(--gah-room-sm, 0px);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.entry, .nextLink):hover [data-photo='contain'] .image {
+    box-shadow: var(--gah-print-edge, 0 0 0 1px var(--gah-rule-strong));
   }
 }
 
@@ -442,15 +514,49 @@
   }
 }
 
+/* While a photograph closed by keyboard flies back to its place (openFrom.ts), the place is empty: the ring, and the
+   frame's own mark, wait until it lands. */
+.page a[data-landing]:focus-visible {
+  outline: 0;
+  box-shadow: none !important;
+}
+
+.page a[data-landing]:focus-visible [data-photo] {
+  outline: 0;
+}
+
+.page a[data-landing]:focus-visible [data-photo]::after {
+  display: none;
+}
+
+/* A press, the same one Work's covers give, which is a phone's only answer. */
+@media (prefers-reduced-motion: no-preference) {
+  .page a:is(:active, :has([data-pending])) [data-photo] {
+    transform: scale(0.98);
+  }
+}
+
+/* While the page it opens is on the way it stays pressed, and a wait the eye would notice dims it too. The picture,
+   since its frame's opacity follows the scroll (scroll-grow.css). */
+.page a:has([data-pending]) [data-photo] picture {
+  animation: waiting var(--motion-base) 400ms forwards;
+}
+
+@keyframes waiting {
+  to {
+    opacity: 0.5;
+  }
+}
+
 /* A missing thumbnail or cover wears no surround, so its mark is today's 1 px ring in every theme. */
-.entry:focus-visible .thumbFrame.fallback,
+:is(.entry, .nextLink):focus-visible .thumbFrame.fallback,
 .coverLink:focus-visible .coverFrame.fallback {
   box-shadow: 0 0 0 1px var(--gah-rule-strong);
   outline: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .entry:hover .thumbFrame.fallback {
+  :is(.entry, .nextLink):hover .thumbFrame.fallback {
     box-shadow: 0 0 0 1px var(--gah-rule-strong);
     outline: none;
   }
@@ -463,17 +569,13 @@
   }
 }
 
-/* #6's Show more: under the last loaded entry, above All work. The status line holds its height, so the control doesn't jump. */
+/* #6's Show more: under the last loaded entry, above All bodies of work. The status line holds its height, so the control doesn't jump. */
 .more {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1.5rem;
   margin-top: clamp(2rem, 5vw, 3rem);
-}
-
-.moreLoading {
-  flex-basis: 100%;
 }
 
 /* B5's Show earlier, after a deep entry (?photo=): above the first loaded entry, under the Sequence heading. */
@@ -506,9 +608,21 @@
   background: transparent;
   color: var(--gah-ink);
   font-family: var(--gah-font-sans);
+  font-weight: 500;
   font-size: var(--gah-type-ui);
-  letter-spacing: var(--gah-label-tracking);
   cursor: pointer;
+  transition: var(--control-fade);
+}
+
+/* Pressed, it gives, as every button does. */
+@media (prefers-reduced-motion: no-preference) {
+  .moreButton {
+    transition: var(--control-fade), scale var(--motion-base) var(--ease-spring);
+  }
+
+  .moreButton:not([aria-disabled='true']):active {
+    scale: var(--press-scale);
+  }
 }
 
 .moreButton[aria-disabled='true'] {
@@ -518,6 +632,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .moreButton:not([aria-disabled='true']):hover {
+    border-color: var(--gah-ink);
     background: var(--gah-surface);
   }
 }
@@ -530,14 +645,23 @@
   }
 }
 
+/* Skip the photographs, over the Sequence heading, and there only while it has the keyboard's focus. */
+.skip {
+  position: absolute;
+  z-index: 2;
+  background: var(--gah-raised);
+}
+
+.skip:not(:focus-visible) {
+  clip-path: inset(50%);
+}
+
 /* The sequence ends here, spaced as Work's end is: the next series in the owner's order, by its cover and its title, then the
-   links Work ends with and All work. Nothing wraps, so the last series has only those links. */
+   links Work ends with and All bodies of work. Nothing wraps, so the last series has only those links. */
 .end {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem 3rem;
+  gap: 1.25rem;
   margin: clamp(3rem, 8vw, 6rem) 0 0;
   padding-top: 1.25rem;
   border-top: 1px solid var(--gah-rule);
@@ -551,10 +675,18 @@
 .endLinks {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 1.75rem;
+  /* Closer on the narrowest phones, so the four keep to one row: at 320 px they have 288, and need 251 and three gaps. */
+  gap: 0 clamp(0.75rem, 3.75vw, 1.75rem);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* A row of their own under the next series, on the left under a rule, where Work has them. */
+.next + .endLinks {
+  flex-basis: 100%;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--gah-rule);
 }
 
 .nextLink {
@@ -565,11 +697,14 @@
   text-decoration: none;
 }
 
-/* The next cover, whole, at a size between the sequence's photographs and the cover it becomes. */
+/* The next cover, whole, at a size between the sequence's photographs and the cover it becomes, so it grows with them on a
+   large screen, though never past the smallest covers' own files (1,080 px). */
 .nextFrame {
   /* A missing photograph's box, which has no ratio of its own. */
   --ratio: 3 / 2;
-  width: min(100vw - 2 * var(--site-gutter), 26rem, 60svh * (var(--ratio)));
+  /* Its frame is its photograph's own shape, so a print sized to it fills it. */
+  --slot-ratio: var(--ratio);
+  width: min(100vw - 2 * var(--site-gutter), clamp(26rem, 33vw, 64rem), 60svh * (var(--ratio)));
   margin-block: calc(0.75rem + var(--gah-room-sm, 0px));
 }
 
@@ -586,16 +721,16 @@
   display: block;
   margin-top: 0.375rem;
   font-family: var(--gah-font-serif);
-  font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.25rem);
-  line-height: 1.15;
-  letter-spacing: -0.03em;
+  font-size: var(--gah-type-title);
+  line-height: var(--gah-title-leading);
+  letter-spacing: var(--gah-title-tracking);
   overflow-wrap: anywhere;
   text-decoration: underline 1px transparent;
   text-underline-offset: 0.2em;
-  transition: text-decoration-color var(--motion-base) var(--ease-standard);
+  transition: text-decoration-color var(--motion-fast) var(--ease-standard);
 }
 
-.nextLink:focus-visible .nextTitle {
+.nextLink:is(:focus-visible, :has([data-pending])) .nextTitle {
   text-decoration-color: currentColor;
 }
 
@@ -613,15 +748,19 @@
   color: var(--gah-ink);
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-ui);
-  letter-spacing: var(--gah-label-tracking);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
-  transition: text-underline-offset var(--motion-base) var(--ease-standard);
+  transition: text-underline-offset var(--motion-fast) var(--ease-standard);
 }
 
-.allWork:focus-visible {
+.allWork:is(:focus-visible, :has([data-pending])) {
   text-underline-offset: 0.4em;
+}
+
+/* Pressed, and while its page is on the way: the menu's 2 px line. */
+.allWork:is(:active, :has([data-pending])) {
+  text-decoration-thickness: 2px;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -677,12 +816,56 @@
   }
 }
 
-/* A phone held sideways: the cover stands beside the words, so a series opens on its photograph there too. In Black it
-   meets the screen's edge on the right alone. */
-@media (min-width: 40rem) and (max-height: 30rem) {
+/* The next series' cover meets both edges on a phone too, at the size of the cover it becomes, so it travels there without
+   a side step. Its words keep the gutter, and its ring is the same overlay, round the whole link. */
+@media (max-width: 27.99rem) {
+  :global(html[data-theme='black']) .next {
+    flex-basis: calc(100% + 2 * var(--site-gutter));
+    margin-inline: calc(-1 * var(--site-gutter));
+  }
+
+  :global(html[data-theme='black']) .nextLink {
+    position: relative;
+    display: block;
+    /* Room for the ring over and under its words, taken back outside. */
+    margin-block: -0.5rem;
+    padding-block: 0.5rem;
+  }
+
+  :global(html[data-theme='black']) .nextLink > :not(.nextFrame) {
+    padding-inline: var(--site-gutter);
+  }
+
+  :global(html[data-theme='black']) .nextFrame {
+    width: min(100%, 82svh * (var(--ratio)));
+  }
+
+  :global(html[data-theme='black']) .nextLink:focus-visible {
+    outline-color: transparent;
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
+  :global(html[data-theme='black']) .nextLink:focus-visible::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    box-shadow:
+      inset 0 0 0 var(--focus-ring-width) var(--focus-ring-light),
+      inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark);
+    outline: var(--focus-ring-width) solid transparent;
+    outline-offset: calc(-1 * var(--focus-ring-width));
+    pointer-events: none;
+  }
+}
+
+/* A phone held sideways, or a low window on a laptop: the cover stands beside the words, so a series opens on its
+   photograph there too. Its column is only as wide as the cover needs, and the words take the rest. In Black it meets the
+   screen's edge on the right alone. */
+@media (min-width: 35rem) and (max-height: 30rem), (min-width: 64rem) and (max-height: 44rem) {
   .page > article {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-columns: minmax(0, 1fr) min(56%, 82svh * (var(--cover-ratio, 3 / 2)));
     column-gap: 2rem;
     align-items: start;
   }
@@ -698,6 +881,7 @@
   }
 
   .page > article > .stage {
+    --cover-height: 82svh;
     grid-column: 2;
     margin: 1.25rem 0 0;
   }
@@ -706,12 +890,55 @@
     margin-right: calc(-1 * var(--site-gutter));
   }
 
+  :global(html[data-theme='black']) .page > article > .stage > .coverLink {
+    margin-left: auto;
+  }
+
   .header > .statement {
     margin-top: 1.25rem;
   }
 
+  /* Only as far from the title as large text needs: at the usual size the link's own box is room enough. */
   .back {
-    margin: 0;
+    margin: 0 0 max(0px, 0.75rem - 12px);
+  }
+}
+
+/* A cover taller than it's wide stands beside the words on every wide screen (data-cover, from SeriesPage): under them it
+   left most of the row empty. The same layout as above, with the page's own space over it. */
+@media (min-width: 64rem) and (min-height: 44.01rem) {
+  .page > article[data-cover='tall'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(56%, 82svh * (var(--cover-ratio)));
+    column-gap: clamp(2rem, 5vw, 5rem);
+    align-items: start;
+  }
+
+  .page > [data-cover='tall'] > * {
+    grid-column: 1 / -1;
+  }
+
+  .page > [data-cover='tall'] > .header {
+    display: block;
+    grid-column: 1;
+  }
+
+  .page > [data-cover='tall'] > .stage {
+    --cover-height: 82svh;
+    grid-column: 2;
+    margin: var(--page-top) 0 0;
+  }
+
+  :global(html[data-theme='black']) .page > [data-cover='tall'] > .stage {
+    margin-right: calc(-1 * var(--site-gutter));
+  }
+
+  :global(html[data-theme='black']) .page > [data-cover='tall'] > .stage > .coverLink {
+    margin-left: auto;
+  }
+
+  .page > [data-cover='tall'] > .header > .statement {
+    margin-top: clamp(1.25rem, 2.5vw, 2rem);
   }
 }
 

@@ -107,6 +107,9 @@ export default function InboxWatch({ watcher, needsJudgment, cursor, item, libra
         };
     }, []);
 
+    // The strip shows the offline words, so the live region only says them.
+    const spoken = line?.text === OFFLINE_TEXT;
+    const shown = arrival !== null || (line !== null && !spoken);
     return (
         <>
             <WatcherNotice watcher={current} />
@@ -121,9 +124,13 @@ export default function InboxWatch({ watcher, needsJudgment, cursor, item, libra
             {/* The one live region for the poll, there from the start, so what's put in it is read out once. A status is
                 atomic by default, so it says it isn't: a change to one line reads that line, never the whole region again.
                 data-watch says where the watch is (InboxWatchState), for nothing but tests that run the page's clock. */}
-            <div role="status" aria-atomic="false" aria-label="Inbox updates" data-watch={watchState ?? undefined} className={arrival || line ? `${styles.notice} ${styles.watcherNotice} ${styles.updates}` : styles.updatesEmpty}>
+            <div role="status" aria-atomic="false" aria-label="Inbox updates" data-watch={watchState ?? undefined} className={shown ? `${styles.notice} ${styles.watcherNotice} ${styles.updates}` : spoken ? styles.visuallyHidden : styles.updatesEmpty}>
                 {/* The other line first, so "Back online." is read before the new items that came with it. */}
-                {line ? <p key={`line-${line.serial}`}>{line.text}</p> : null}
+                {line ? (
+                    <p key={`line-${line.serial}`} className={spoken && shown ? styles.visuallyHidden : undefined}>
+                        {line.text}
+                    </p>
+                ) : null}
                 {arrival ? (
                     <p key={`arrival-${arrival.serial}`}>
                         {arrival.text}{' '}

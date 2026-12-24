@@ -13,8 +13,10 @@ import { jumpTo, openAncestors } from './jump';
 import {
     displayFacts,
     IDLE_STATE,
+    keptBackLine,
     orderRuns,
     resultCopy,
+    VALIDATE_AGAIN,
     type ActionState,
     type Answer,
     type Blocker,
@@ -29,7 +31,9 @@ import {
     type ReviewLabel,
     type RevisionFacts,
     type ScreenView,
+    type UndoPublished,
     type UsePublishedFix,
+    type Way,
     type WatchAnswer,
 } from '@/lib/curation/publish-facts';
 import { createWatch, watchNews } from '@/lib/curation/publish-watch';
@@ -94,6 +98,28 @@ function withHistoryLink(text: string): ReactNode {
             {text.slice(at + phrase.length)}
         </>
     );
+}
+
+/** "2 block publishing", in the count line and under the bar, as a link to the first of them, which can be screens away. */
+function withBlockLink(text: string | undefined, target: string | null): ReactNode {
+    const phrase = target ? /\d+ (?:changes? )?blocks? publishing/.exec(text ?? '') : null;
+    if (!text || !target || !phrase) return text;
+    return (
+        <>
+            {text.slice(0, phrase.index)}
+            <a className={styles.inlineLink} href={`#${target}`} onClick={(event) => jumpTo(event, target)}>
+                {phrase[0]}
+            </a>
+            {text.slice(phrase.index + phrase[0].length)}
+        </>
+    );
+}
+
+/** Where the first thing that blocks is: its row, or the list of what isn't one of the changes. */
+function firstBlock(facts: DisplayFacts): string | null {
+    if (facts.mode !== 'draft') return null;
+    const row = [...facts.ledger.authored, ...facts.ledger.derived].find((entry) => entry.blocks);
+    return row ? `${row.id}-summary` : facts.blockers.length > 0 ? 'others-heading' : null;
 }
 
 /** Spoken between the meta line's badges, so aria-describedby reads "Blocks publishing, Stale review, Moved". */
@@ -240,6 +266,14 @@ function Comparison({ compare, labels }: { compare: Compare; labels: Labels }) {
     );
 }
 
+/** `retry`: the same press may go through next time, so its button stays on. */
+interface Refusal {
+    rowId: string;
+    text: string;
+    intent: Intent | null;
+    retry: boolean;
+}
+
 interface FixContext {
     view: ScreenView;
     /** The browser's time zone once the page runs, UTC before: the ledger's days read in it, as History's do. */
@@ -249,7 +283,7 @@ interface FixContext {
     initialOpen: string | null;
     busy: boolean;
     /** `intent`: which fix was refused, so its own strip shows it (A9: a row can carry two). */
-    refusal: { rowId: string; text: string; intent: Intent | null } | null;
+    refusal: Refusal | null;
     dispatch: (form: FormData) => void;
     onOpen: (rowId: string, from: 'row' | 'list') => void;
     onClose: (rowId: string) => void;
@@ -257,18 +291,59 @@ interface FixContext {
     guard: (event: MouseEvent<HTMLButtonElement>, intent?: Intent) => void;
 }
 
-/** A refused fix: inside the fix, under its action, with focus on it (spec, Fixes on a row). */
-function RefusalStrip({ text }: { text: string }) {
+/** A refused fix: inside the fix, under its action, with focus on it (spec, Fixes on a row). One that may go through on a second press leaves that to its button. */
+function RefusalStrip({ refusal }: { refusal: Refusal }) {
     return (
         <div id="fix-refusal" tabIndex={-1} className={`${curator.notice} ${styles.refusal}`} data-tone="alert">
             <p>
                 <CircleAlert size={16} aria-hidden="true" />
-                {text}
+                {refusal.text}
             </p>
-            <a className={`${curator.linkButton} ${styles.primaryLink}`} href="/curation/publish">
-                Load the latest changes
-            </a>
+            {refusal.retry ? null : (
+                <a className={`${curator.linkButton} ${styles.primaryLink}`} href="/curation/publish">
+                    Load the latest changes
+                </a>
+            )}
         </div>
+    );
+}
+
+/**
+ * What Use the published value did, and Put it back for each value it took
+ * the place of while this page is open. Only the newest per record can go
+ * back, since a later write to the record moved its version. An offer stands
+ * through other answers, and one that was refused for good says why instead.
+ */
+function PublishedNotice({ text, offers, onUndo, ctx }: { text: string | null; offers: readonly UndoPublished[]; onUndo: (undo: UndoPublished) => void; ctx: FixContext }) {
+    const ready = useHydrated();
+    const refused = ctx.refusal?.intent === 'undo-published' ? ctx.refusal : null;
+    return (
+        <>
+            {text ? (
+                <p id="reverted-notice" tabIndex={-1} className={`${curator.notice} ${styles.reverted}`} data-tone="done">
+                    <Check size={16} aria-hidden="true" />
+                    {text}
+                </p>
+            ) : null}
+            {refused ? <RefusalStrip refusal={refused} /> : null}
+            {offers.map((offer) => (
+                <form key={`${offer.kind}:${offer.id}`} action={ctx.dispatch} onSubmit={() => onUndo(offer)} className={curator.notice} {...submitGate(ready)}>
+                    <input type="hidden" name="intent" value="undo-published" />
+                    <input type="hidden" name="kind" value={offer.kind} />
+                    <input type="hidden" name="id" value={offer.id} />
+                    <input type="hidden" name="field" value={offer.field} />
+                    <input type="hidden" name="version" value={offer.version} />
+                    <input type="hidden" name="valueHash" value={offer.valueHash} />
+                    <input type="hidden" name="active" value={offer.active} />
+                    <p>{offer.text}</p>
+                    <button type="submit" className={curator.button} aria-disabled={ctx.busy || undefined} onClick={(event) => ctx.guard(event, 'undo-published')}>
+                        <Undo2 size={16} aria-hidden="true" />
+                        Put it back
+                        <span className={curator.visuallyHidden}>: your {offer.record}</span>
+                    </button>
+                </form>
+            ))}
+        </>
     );
 }
 
@@ -276,7 +351,8 @@ function RefusalStrip({ text }: { text: string }) {
 function FixAction({ row, fix, ctx }: { row: LedgerRow; fix: Fix; ctx: FixContext }) {
     // Its forms post through the screen's action, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
-    const refused = ctx.refusal?.rowId === row.id && ctx.refusal.intent !== 'use-published' ? ctx.refusal.text : null;
+    const refused = ctx.refusal?.rowId === row.id && ctx.refusal.intent !== 'use-published' && ctx.refusal.intent !== 'put-back-series' ? ctx.refusal : null;
+    const off = refused !== null && !refused.retry;
     if (fix.type === 'description') {
         if (ctx.open === row.id) {
             return (
@@ -323,21 +399,21 @@ function FixAction({ row, fix, ctx }: { row: LedgerRow; fix: Fix; ctx: FixContex
                         >
                             Cancel
                         </a>
-                        {/* A refused review would only be refused again, so Load the latest changes is the one primary then. */}
+                        {/* A review refused because the change moved would only be refused again, so Load the latest changes is the one primary then. */}
                         <button
                             type="submit"
                             className={`${curator.button} ${curator.primary}`}
                             aria-describedby={refused ? 'fix-refusal' : undefined}
-                            aria-disabled={refused || ctx.busy ? true : undefined}
-                            data-off={refused ? 'true' : undefined}
-                            onClick={(event) => (refused ? event.preventDefault() : ctx.guard(event))}
+                            aria-disabled={off || ctx.busy ? true : undefined}
+                            data-off={off ? 'true' : undefined}
+                            onClick={(event) => (off ? event.preventDefault() : ctx.guard(event))}
                         >
                             <Check size={16} aria-hidden="true" />
                             Mark description ready
                             <span className={curator.visuallyHidden}>: {fix.record}</span>
                         </button>
                     </form>
-                    {refused ? <RefusalStrip text={refused} /> : null}
+                    {refused ? <RefusalStrip refusal={refused} /> : null}
                 </section>
             );
         }
@@ -373,16 +449,24 @@ function FixAction({ row, fix, ctx }: { row: LedgerRow; fix: Fix; ctx: FixContex
                         type="submit"
                         className={curator.button}
                         aria-describedby={refused ? 'fix-refusal' : undefined}
-                        aria-disabled={refused || ctx.busy ? true : undefined}
-                        data-off={refused ? 'true' : undefined}
-                        onClick={(event) => (refused ? event.preventDefault() : ctx.guard(event))}
+                        aria-disabled={off || ctx.busy ? true : undefined}
+                        data-off={off ? 'true' : undefined}
+                        onClick={(event) => (off ? event.preventDefault() : ctx.guard(event))}
                     >
                         {fix.label}
                         <span className={curator.visuallyHidden}>: {fix.record}</span>
                     </button>
                 </form>
-                {refused ? <RefusalStrip text={refused} /> : null}
+                {refused ? <RefusalStrip refusal={refused} /> : null}
             </div>
+        );
+    }
+    if (fix.type === 'describe') {
+        return (
+            <a className={curator.linkButton} href={itemUrl(fix.eventId)}>
+                Describe it
+                <span className={curator.visuallyHidden}>: {fix.record}</span>
+            </a>
         );
     }
     if (fix.type === 'inbox') {
@@ -409,10 +493,20 @@ function FixAction({ row, fix, ctx }: { row: LedgerRow; fix: Fix; ctx: FixContex
     );
 }
 
+/** The links to where a blocker is fixed, on another screen. */
+function Ways({ ways }: { ways: readonly Way[] | undefined }) {
+    return ways?.map((way) => (
+        <a key={`${way.label} ${way.name}`} className={curator.linkButton} href={way.href}>
+            {way.name ? `${way.label}: ${way.name}` : way.label}
+        </a>
+    ));
+}
+
 /** A9: Use the published value, a native submit in its own form, named for the record; the server action is the gate. */
 function UsePublishedAction({ row, fix, ctx }: { row: LedgerRow; fix: UsePublishedFix; ctx: FixContext }) {
     const ready = useHydrated();
-    const refused = ctx.refusal?.rowId === row.id && ctx.refusal.intent === 'use-published' ? ctx.refusal.text : null;
+    const refused = ctx.refusal?.rowId === row.id && ctx.refusal.intent === 'use-published' ? ctx.refusal : null;
+    const off = refused !== null && !refused.retry;
     return (
         <div className={styles.restamp}>
             <form action={ctx.dispatch} {...submitGate(ready)}>
@@ -428,9 +522,9 @@ function UsePublishedAction({ row, fix, ctx }: { row: LedgerRow; fix: UsePublish
                     type="submit"
                     className={curator.button}
                     aria-describedby={[fix.note ? `${row.id}-published-note` : '', refused ? 'fix-refusal' : ''].filter(Boolean).join(' ') || undefined}
-                    aria-disabled={refused || ctx.busy ? true : undefined}
-                    data-off={refused ? 'true' : undefined}
-                    onClick={(event) => (refused ? event.preventDefault() : ctx.guard(event, 'use-published'))}
+                    aria-disabled={off || ctx.busy ? true : undefined}
+                    data-off={off ? 'true' : undefined}
+                    onClick={(event) => (off ? event.preventDefault() : ctx.guard(event, 'use-published'))}
                 >
                     <Undo2 size={16} aria-hidden="true" />
                     Use the published value
@@ -442,7 +536,38 @@ function UsePublishedAction({ row, fix, ctx }: { row: LedgerRow; fix: UsePublish
                     {fix.note}
                 </p>
             ) : null}
-            {refused ? <RefusalStrip text={refused} /> : null}
+            {refused ? <RefusalStrip refusal={refused} /> : null}
+        </div>
+    );
+}
+
+/** On a deleted series' row: puts it back in the draft, whether or not the row blocks, until the delete is published. */
+function PutBackAction({ row, series, ctx }: { row: LedgerRow; series: NonNullable<LedgerRow['putBack']>; ctx: FixContext }) {
+    const ready = useHydrated();
+    const refused = ctx.refusal?.rowId === row.id && ctx.refusal.intent === 'put-back-series' ? ctx.refusal : null;
+    const off = refused !== null && !refused.retry;
+    return (
+        <div className={styles.restamp}>
+            <form action={ctx.dispatch} {...submitGate(ready)}>
+                <input type="hidden" name="intent" value="put-back-series" />
+                <input type="hidden" name="rowId" value={row.id} />
+                <input type="hidden" name="seriesId" value={series.seriesId} />
+                <input type="hidden" name="version" value={series.version} />
+                <input type="hidden" name="active" value={ctx.view.active.revisionId} />
+                <button
+                    type="submit"
+                    className={curator.button}
+                    aria-describedby={refused ? 'fix-refusal' : undefined}
+                    aria-disabled={off || ctx.busy ? true : undefined}
+                    data-off={off ? 'true' : undefined}
+                    onClick={(event) => (off ? event.preventDefault() : ctx.guard(event, 'put-back-series'))}
+                >
+                    <Undo2 size={16} aria-hidden="true" />
+                    Put it back
+                    <span className={curator.visuallyHidden}>: {series.name}</span>
+                </button>
+            </form>
+            {refused ? <RefusalStrip refusal={refused} /> : null}
         </div>
     );
 }
@@ -474,10 +599,20 @@ function Row({ row, facts, ctx }: { row: LedgerRow; facts: DisplayFacts; ctx: Fi
             {row.detail && facts.mode !== 'live' ? <p className={styles.detail}>{localize(row.detail, ctx.zone)}</p> : null}
             {/* While its fix is open, the fix shows the same values beside the photograph. */}
             {row.compare && !fixOpen ? <Comparison compare={row.compare} labels={facts.compareLabels} /> : null}
-            {(row.fix || row.usePublished) && facts.showFixes && blocks ? (
+            {(row.fix || row.ways || row.usePublished) && facts.showFixes && blocks ? (
                 <div className={styles.rowFix}>
                     {row.fix ? <FixAction row={row} fix={row.fix} ctx={ctx} /> : null}
+                    <Ways ways={row.ways} />
                     {row.usePublished ? <UsePublishedAction row={row} fix={row.usePublished} ctx={ctx} /> : null}
+                </div>
+            ) : row.ways && facts.showFixes && !row.blocks ? (
+                <div className={styles.rowFix}>
+                    <Ways ways={row.ways} />
+                </div>
+            ) : null}
+            {row.putBack && facts.showFixes ? (
+                <div className={styles.rowFix}>
+                    <PutBackAction row={row} series={row.putBack} ctx={ctx} />
                 </div>
             ) : null}
         </li>
@@ -541,6 +676,13 @@ function BlockerLink({ blocker, ctx }: { blocker: Blocker; ctx: FixContext }) {
         return (
             <a className={curator.linkButton} href={`#${rowId}-summary`} onClick={(event) => jumpTo(event, `${rowId}-summary`)}>
                 Review it: {link.name}
+            </a>
+        );
+    }
+    if (link.type === 'describe') {
+        return (
+            <a className={curator.linkButton} href={itemUrl(link.eventId)}>
+                Describe it: {link.record}
             </a>
         );
     }
@@ -634,6 +776,41 @@ function WarningLinkTo({ warning, ctx }: { warning: PublishWarning; ctx: FixCont
     return <BlockerLink blocker={blocker} ctx={ctx} />;
 }
 
+function BlockerList({ blockers, ctx }: { blockers: readonly Blocker[]; ctx: FixContext }) {
+    return (
+        <ol className={styles.errors}>
+            {blockers.map((blocker) => (
+                <li key={blocker.key}>
+                    <strong>
+                        {blocker.record} · {blocker.field}
+                    </strong>
+                    <span>{blocker.message}</span>
+                    <span className={styles.errorActions}>
+                        <BlockerLink blocker={blocker} ctx={ctx} />
+                        <Ways ways={blocker.ways} />
+                    </span>
+                </li>
+            ))}
+        </ol>
+    );
+}
+
+/** Before Validate: what stops a publish and isn't one of the changes above, which say so on their own rows. */
+function OtherBlockers({ answer, facts, ctx }: { answer: Answer | null; facts: DisplayFacts; ctx: FixContext }) {
+    if (answer?.kind === 'blocked' || answer?.kind === 'blocked-at-publish') return null;
+    const others = facts.blockers.filter((blocker) => blocker.rowId === null);
+    if (others.length === 0) return null;
+    return (
+        <section className={`${curator.notice} ${styles.result}`} data-tone="alert" aria-labelledby="others-heading">
+            <h2 id="others-heading" tabIndex={-1} className={styles.resultHeading}>
+                <CircleAlert size={18} aria-hidden="true" />
+                Also blocks publishing
+            </h2>
+            <BlockerList blockers={others} ctx={ctx} />
+        </section>
+    );
+}
+
 /** The one result slot, above the bar: every answer to Validate or Publish, its heading the focus target. */
 function ResultSlot({ answer, view, facts, ctx, zone }: { answer: Answer | null; view: ScreenView; facts: DisplayFacts; ctx: FixContext; zone: string }) {
     if (!answer) return null;
@@ -652,19 +829,7 @@ function ResultSlot({ answer, view, facts, ctx, zone }: { answer: Answer | null;
                 <p key={line}>{withCode(line)}</p>
             ))}
             {listed.length > 0 ? (
-                <ol className={styles.errors}>
-                    {listed.map((blocker) => (
-                        <li key={blocker.key}>
-                            <strong>
-                                {blocker.record} · {blocker.field}
-                            </strong>
-                            <span>{blocker.message}</span>
-                            <span className={styles.errorActions}>
-                                <BlockerLink blocker={blocker} ctx={ctx} />
-                            </span>
-                        </li>
-                    ))}
-                </ol>
+                <BlockerList blockers={listed} ctx={ctx} />
             ) : null}
             {answer.kind === 'published' || answer.kind === 'already-live' ? (
                 <p className={styles.resultLinks}>
@@ -675,7 +840,7 @@ function ResultSlot({ answer, view, facts, ctx, zone }: { answer: Answer | null;
                     </a>
                     {answer.kind === 'published' ? (
                         <a className={curator.linkButton} href="/curation/publish">
-                            Load the working catalog again
+                            See what is left to publish
                         </a>
                     ) : null}
                 </p>
@@ -731,17 +896,32 @@ function ActionBar({ view, facts, pending, sent, ctx, historyParams }: { view: S
             {historyParams?.shown ? <input type="hidden" name="historyShown" value={historyParams.shown} /> : null}
             {historyParams?.check ? <input type="hidden" name="historyCheck" value={historyParams.check} /> : null}
             <div className={styles.buttons}>
-                {button('validate', bar.validate, 'Validate revision', 'Validating…', FileCheck2, false, validating)}
-                {button('publish', bar.publish, `Publish revision ${n}`, `Publishing revision ${n}…`, UploadCloud, true, publishing)}
+                {button('validate', bar.validate, 'Check it', 'Checking…', FileCheck2, false, validating)}
+                {button('publish', bar.publish, `Publish revision ${n}`, 'Publishing…', UploadCloud, true, publishing)}
             </div>
             {bar.reason || publishing ? (
                 <p id="publish-reason" className={styles.reason}>
-                    {publishing ? `Revision ${view.active.number} stays live until the switch.` : bar.reason}
+                    {publishing ? `Revision ${view.active.number} stays live until the switch.` : withBlockLink(bar.reason, firstBlock(facts))}
                 </p>
             ) : null}
             <noscript>
-                <p className={styles.reason}>Validate, Publish and the fixes need JavaScript. Nothing is written without it.</p>
+                <p className={styles.reason}>The check, Publish and the fixes need JavaScript. Nothing is written without it.</p>
             </noscript>
+        </form>
+    );
+}
+
+/** Finish what a publish or restore left after visitors got its revision. */
+function FinishAction({ view, ctx, pending }: { view: ScreenView; ctx: FixContext; pending: boolean }) {
+    const ready = useHydrated();
+    return (
+        <form action={ctx.dispatch} className={styles.inboxLink} {...submitGate(ready)}>
+            <input type="hidden" name="intent" value="finish" />
+            <input type="hidden" name="active" value={view.active.revisionId} />
+            <button type="submit" className={`${curator.button} ${curator.primary}`} aria-disabled={pending || undefined} data-pending={pending ? 'true' : undefined} onClick={(event) => ctx.guard(event, 'finish')}>
+                <Check size={16} aria-hidden="true" />
+                {pending ? 'Finishing…' : view.unfinished === 'rollback' ? 'Finish restoring' : 'Finish publishing'}
+            </button>
         </form>
     );
 }
@@ -761,7 +941,7 @@ function PreviewPanel({ facts }: { facts: DisplayFacts }) {
                 ) : null}
             </header>
             {panel.frameSrc ? (
-                <PreviewFrame src={panel.frameSrc} height="22rem" focusable={false} marker={panel.marker} title={panel.frameTitle} embedded scrollToId={panel.scrollToId} />
+                <PreviewFrame src={panel.frameSrc} height="clamp(22rem, 32vw, 25rem)" focusable={false} marker={panel.marker} title={panel.frameTitle} embedded scrollToId={panel.scrollToId} />
             ) : (
                 <p className={styles.frameNote}>{panel.frameNote}</p>
             )}
@@ -816,6 +996,9 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
     pendingNow.current = pending;
     const answerKind = state.result?.kind;
     const pointerMoved = answerKind !== undefined && (POINTER_MOVED.has(answerKind) || (state.result?.kind === 'failed' && state.result.live !== null));
+    // What Use the published value replaced, to put back until another revision is live or this page is left.
+    const [undos, setUndos] = useState<readonly UndoPublished[]>([]);
+    const undoing = useRef<UndoPublished | null>(null);
     // The press that's waiting, for the live region and the pending label. Set on the click, before the post.
     const [sent, setSent] = useState<Intent | null>(null);
     const [open, setOpen] = useState<string | null>(openFix);
@@ -874,7 +1057,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
     useEffect(() => {
         if (!pending) pressed.current = false;
     }, [pending]);
-    const refusal = state.answer?.kind === 'fix-refused' ? { rowId: state.answer.rowId, text: state.answer.text, intent: state.intent } : null;
+    const refusal = state.answer?.kind === 'fix-refused' ? { rowId: state.answer.rowId, text: state.answer.text, intent: state.intent, retry: state.answer.retry === true } : null;
 
     const ctx: FixContext = {
         view,
@@ -937,8 +1120,12 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
         answered.current = state.serial;
         const answer = state.answer;
         if (!answer) return;
+        // Put back, or refused for good: that offer is over.
+        const over = state.intent === 'undo-published' && (answer.kind === 'reverted' || (answer.kind === 'fix-refused' && !answer.retry)) ? undoing.current : null;
+        const made = answer.kind === 'reverted' ? answer.undo : undefined;
+        if (over || made) setUndos((now) => [...now.filter((undo) => undo !== over && !(made && undo.kind === made.kind && undo.id === made.id)), ...(made ? [made] : [])]);
         if (answer.kind === 'fixed' || answer.kind === 'reverted') setOpen(null);
-        const id = answer.kind === 'fix-refused' ? 'fix-refusal' : answer.kind === 'fixed' ? `${answer.rowId}-summary` : answer.kind === 'reverted' ? 'reverted-notice' : 'result-heading';
+        const id = answer.kind === 'fix-refused' ? 'fix-refusal' : answer.kind === 'fixed' ? `${answer.rowId}-summary` : answer.kind === 'reverted' ? 'reverted-notice' : answer.kind === 'finished' || answer.kind === 'finish-refused' ? 'finish-notice' : 'result-heading';
         requestAnimationFrame(() => {
             const target = document.getElementById(id) ?? document.getElementById('ledger-heading');
             target?.focus({ preventScroll: true });
@@ -953,12 +1140,14 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
     }, [state]);
 
     const n = view.draftNumber;
-    const pressing = pending && sent === 'validate' ? `Checking revision ${n}.` : pending && sent === 'publish' ? `Publishing revision ${n}. Revision ${view.active.number} stays live until the switch.` : '';
+    const pressing = pending && sent === 'validate' ? `Checking revision ${n}.` : pending && sent === 'publish' ? `Publishing revision ${n}. Revision ${view.active.number} stays live until the switch.` : pending && sent === 'finish' ? `Finishing revision ${view.active.number}.` : '';
     // The one live region: a waiting press first, else what the watch found since the page loaded (A9).
     const live = pressing || (pointerMoved ? '' : watchLine);
     const reverted = state.answer?.kind === 'reverted' ? state.answer.text : null;
+    const finish = state.answer?.kind === 'finished' || state.answer?.kind === 'finish-refused' ? state.answer : null;
     const { ledger } = facts;
     const nothing = facts.mode === 'nothing';
+    const published = <PublishedNotice text={nothing ? reverted?.replace(VALIDATE_AGAIN, '') ?? null : reverted} offers={pointerMoved || baseMoved ? [] : undos.filter((undo) => undo.active === view.active.revisionId)} onUndo={(undo) => (undoing.current = undo)} ctx={ctx} />;
     return (
         <main className={styles.body} data-layout={nothing ? 'column' : 'columns'}>
             {/* The screen's one live region: there from the first paint and empty, so the text a press puts in it is read. */}
@@ -969,10 +1158,18 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                 <div>
                     <h1>{facts.heading}</h1>
                     {facts.lead ? <p className={styles.lead}>{facts.lead}</p> : null}
+                    {facts.keptBack?.map((series) => (
+                        <p key={`${series.name} ${series.href}`} className={styles.lead}>
+                            {keptBackLine(series)}{' '}
+                            <a className={styles.inlineLink} href={series.href}>
+                                {series.visibility === 'published' ? 'Put it on Work' : 'Change its visibility'}<span className={curator.visuallyHidden}>: {series.name}</span>
+                            </a>
+                        </p>
+                    ))}
                     {facts.countLine ? (
                         <p className={styles.countLine} data-tone={facts.countAlert ? 'alert' : undefined}>
                             {facts.countAlert ? <CircleAlert size={16} aria-hidden="true" /> : null}
-                            {facts.countLine}
+                            {withBlockLink(facts.countLine, answerKind === 'blocked' || answerKind === 'blocked-at-publish' ? 'result-heading' : firstBlock(facts))}
                         </p>
                     ) : null}
                 </div>
@@ -980,7 +1177,16 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                     <span>{facts.revision.current}</span>
                     <span>{facts.revision.hashes}</span>
                 </p>
-                {nothing ? (
+                {view.unfinished ? <FinishAction view={view} ctx={ctx} pending={pending} /> : null}
+                {finish ? (
+                    <p id="finish-notice" tabIndex={-1} className={`${curator.notice} ${styles.reverted}`} data-tone={finish.kind === 'finished' ? 'done' : 'alert'}>
+                        {finish.kind === 'finished' ? <Check size={16} aria-hidden="true" /> : <CircleAlert size={16} aria-hidden="true" />}
+                        {finish.text}
+                    </p>
+                ) : null}
+                {/* With nothing left to publish there's no ledger to say it in. */}
+                {nothing ? published : null}
+                {nothing && !view.unfinished ? (
                     <p className={styles.inboxLink}>
                         <a className={curator.linkButton} href="/curation/inbox">
                             Open the Inbox
@@ -996,15 +1202,11 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                             {facts.ledgerHeading}
                         </h2>
                         {facts.outOfDate ? <p className={styles.outOfDate}>{facts.outOfDate}</p> : null}
-                        {reverted ? (
-                            <p id="reverted-notice" tabIndex={-1} className={`${curator.notice} ${styles.reverted}`} data-tone="done">
-                                <Check size={16} aria-hidden="true" />
-                                {reverted}
-                            </p>
-                        ) : null}
+                        {published}
                         <Group heading={facts.groups.authored} rows={ledger.authored} tone="authored" facts={facts} ctx={ctx} />
                         <Group heading={facts.groups.derived} rows={ledger.derived} tone="derived" facts={facts} ctx={ctx} />
                         <Group heading="Source health" rows={ledger.health} tone="health" facts={facts} ctx={ctx} />
+                        <OtherBlockers answer={state.result} facts={facts} ctx={ctx} />
                         <WarningList warnings={facts.warnings} ctx={ctx} />
                         <ResultSlot answer={state.result} view={view} facts={facts} ctx={ctx} zone={zone} />
                         <ActionBar view={view} facts={facts} pending={pending} sent={sent} ctx={ctx} historyParams={historyParams} />

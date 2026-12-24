@@ -164,7 +164,7 @@ describe('Work\'s entry on keyboard focus', () => {
         expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
-    // B10's re-review, 1: the ring paints on the link's ::after, past the entry by max(--work-room, 6 px), so the
+    // B10's re-review, 1: the ring paints on the link's ::after, past the entry by --work-reach, so the
     // scroll takes the ring's edge to the screen's, not the entry's.
     it.each([
         ['up, by Light\'s 12 px ring room above the entry, rounded down', '-12px', '-12px', -50.4, 649.6, -63],

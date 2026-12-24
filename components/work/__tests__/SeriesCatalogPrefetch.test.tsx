@@ -17,6 +17,7 @@ const render = (ui: ReactElement) => renderInAppRouter(router, ui);
 const InAppRouter = withAppRouter(router);
 
 vi.mock('next/link', () => ({
+    useLinkStatus: () => ({ pending: false }),
     default: ({ href, prefetch, children, ...rest }: { href: string; prefetch?: boolean | null; children: ReactNode }) => (
         <a href={href} data-prefetch={String(prefetch)} {...rest}>
             {children}

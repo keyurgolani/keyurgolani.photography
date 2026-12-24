@@ -8,11 +8,14 @@ import { resetLoginForTests } from '../lib/curation/auth/login';
 import { resetSessionsForTests } from '../lib/curation/auth/sessions';
 import { createTestCatalog } from '../lib/catalog/testing';
 import { readAuthoredRecord } from '../lib/catalog/working-layer';
-import { IDLE_ORDER, IDLE_SERIES, type OrderActionState, type SeriesActionState } from '../lib/curation/series-view';
+import { writeAuthoredRecord } from '../lib/catalog/working-layer-writer';
+import { runSeriesAction } from '../lib/curation/series-form';
+import { IDLE_ORDER, IDLE_SERIES, IDLE_WORDS, type OrderActionState, type SeriesActionState, type WordsActionState } from '../lib/curation/series-view';
 import { proxy } from '../proxy';
 
 // #150's 2a: New series and a series' Save write the draft from the curator, and 2b's ordering forms do too, a
-// sequence operation (#8's move) and a site one (the Work order) among them, so each is held to the curator's two
+// sequence operation (#8's move) and a site one (the Work order) among them, and so does a photograph's row there, its
+// words, and Delete and its Put it back, so each is held to the curator's two
 // gates, as the Inbox's Confirm and Archive are (__tests__/inboxResolutionBoundary.test.ts): a live session, and an
 // Origin naming the curator's own host. Each is refused from a request with no session and from a cross-origin
 // Origin, by proxy() as the request arrives and by requireCurator() in the server action itself, with a real form for
@@ -25,7 +28,7 @@ let requestHeaders = new Headers();
 vi.mock('next/headers', () => ({ headers: async () => requestHeaders }));
 // A finished action refreshes the page, which needs a Next request; there is none here.
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
-const { createSeries, orderSeries, orderWork, saveSeries } = await import('../app/curation/series/actions');
+const { createSeries, deleteSeries, orderSeries, orderWork, putBackSeries, savePhotoWords, saveSeries } = await import('../app/curation/series/actions');
 
 const CURATOR_HOST = '127.0.0.1:3001';
 const CURATOR_ORIGIN = `http://${CURATOR_HOST}`;
@@ -70,10 +73,10 @@ function post(pathname: string, headers: Record<string, string>, form: FormData)
 }
 
 /** How a server action ended: its answer, or what it threw. */
-async function run(headers: Record<string, string>, action: ((previous: SeriesActionState, form: FormData) => Promise<SeriesActionState>) | ((previous: OrderActionState, form: FormData) => Promise<OrderActionState>), form: FormData): Promise<unknown> {
+async function run(headers: Record<string, string>, action: ((previous: SeriesActionState, form: FormData) => Promise<SeriesActionState>) | ((previous: OrderActionState, form: FormData) => Promise<OrderActionState>) | ((previous: WordsActionState, form: FormData) => Promise<WordsActionState>), form: FormData): Promise<unknown> {
     requestHeaders = new Headers(headers);
     try {
-        return await (action as (previous: unknown, form: FormData) => Promise<unknown>)(action === createSeries || action === saveSeries ? IDLE_SERIES : IDLE_ORDER, form);
+        return await (action as (previous: unknown, form: FormData) => Promise<unknown>)([createSeries, saveSeries, deleteSeries, putBackSeries].includes(action as typeof createSeries) ? IDLE_SERIES : action === savePhotoWords ? IDLE_WORDS : IDLE_ORDER, form);
     } catch (error) {
         return error;
     }
@@ -118,6 +121,15 @@ describe('New series, Save, and the ordering forms at the curator boundary (#150
         return { root: dataRoot, pathname: `/curation/series/${SERIES}`, form: () => formOf(fields), action: orderSeries, kind: 'move' };
     }
 
+    /** Round four: a placed photograph's words, from its row, at the photograph's own version. */
+    async function wordable() {
+        const dataRoot = await root();
+        const [photoId] = (await readAuthoredRecord(dataRoot, 'series', SERIES))!.photoIds;
+        const record = (await readAuthoredRecord(dataRoot, 'photo', photoId))!;
+        const fields = { op: 'save', photoId, version: String(record.version), base: 'none', title: 'Harbor at first light', description: 'Boats on sand.', decorative: 'off', caption: '' };
+        return { root: dataRoot, pathname: `/curation/series/${SERIES}`, form: () => formOf(fields), action: savePhotoWords, kind: 'save' };
+    }
+
     /** 2b: a site operation, the Work order, from the Series screen, at the site version it shows. */
     async function workable() {
         const dataRoot = await root();
@@ -126,7 +138,24 @@ describe('New series, Save, and the ordering forms at the curator boundary (#150
         return { root: dataRoot, pathname: '/curation/series', form: () => formOf(fields), action: orderWork, kind: 'work-order' };
     }
 
-    const FORMS = { 'New series': creatable, 'a series edit': editable, 'a sequence move': orderable, 'a Work order move': workable } as const;
+    /** Delete, for a series emptied first, and Put it back, for one deleted. */
+    async function deletable() {
+        const dataRoot = await root();
+        const record = (await readAuthoredRecord(dataRoot, 'series', SERIES))!;
+        const site = (await readAuthoredRecord(dataRoot, 'site', 'site'))!;
+        const emptied = await writeAuthoredRecord({ ...record, photoIds: [], chapters: [], cover: null, openingPhotoId: undefined } as never, { expectedVersion: record.version, root: dataRoot });
+        const fields = { seriesId: SERIES, version: String(emptied.version), base: 'none', onWork: 'yes', onHome: site.featuredSeriesIds.includes(SERIES) ? 'yes' : 'no' };
+        return { root: dataRoot, pathname: `/curation/series/${SERIES}`, form: () => formOf(fields), action: deleteSeries, kind: 'delete' };
+    }
+
+    async function returnable() {
+        const item = await deletable();
+        await runSeriesAction('delete', item.form());
+        const { version } = (await readAuthoredRecord(item.root, 'series', SERIES))!;
+        return { ...item, form: () => formOf({ seriesId: SERIES, version: String(version), base: 'none' }), action: putBackSeries, kind: 'undelete' };
+    }
+
+    const FORMS = { 'a delete': deletable, 'a delete put back': returnable,  'New series': creatable, 'a series edit': editable, 'a sequence move': orderable, 'a photograph’s words': wordable, 'a Work order move': workable } as const;
     const written = (dataRoot: string) => folderBytes(path.join(dataRoot, 'authored'));
 
     for (const [label, make] of Object.entries(FORMS)) {

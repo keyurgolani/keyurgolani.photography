@@ -40,16 +40,34 @@
   --grow-dim-to: 0.96;
 }
 
-/* On a pale ground a fade reads as a washed-out print, so the size carries the effect. */
+/* On a pale ground a fade reads as a washed-out print, so the size alone carries the effect. */
 html:is([data-theme='light'], [data-theme='bright']) [data-grow] {
-  --grow-dim-from: 0.94;
-  --grow-dim-to: 0.98;
+  --grow-dim-from: 1;
+  --grow-dim-to: 1;
 }
 
 /* Black's covers run to the edges of the screen with a hairline between them, so they hold their size. */
 html[data-theme='black'] [data-grow]:has([data-cover]) {
   --grow-from: 1;
   --grow-to: 1;
+}
+
+/* Work's first row is what a visitor lands on, so it starts whole, in line with the title, and only eases as it leaves:
+   one entry on a phone, two side by side. After Black's rule, whose weight it shares. */
+li:first-child > [data-grow]:has([data-cover]) {
+  --grow-from: 1;
+  --grow-dim-from: 1;
+  --grow-image: 1;
+  --grow-copy-from: 1;
+}
+
+@media (min-width: 48rem) {
+  li:nth-child(2) > [data-grow]:has([data-cover]) {
+    --grow-from: 1;
+    --grow-dim-from: 1;
+    --grow-image: 1;
+    --grow-copy-from: 1;
+  }
 }
 
 @keyframes grow-card {

@@ -1,0 +1,205 @@
+/* Paper, for every page and theme (linked with media="print" in app/layout.tsx, so it's never in a page's first load). Dark
+   ink on white, the photographs and their words, and nothing to press. It overrides the themes and the CSS modules, whose
+   class names change from build to build, so it names elements and data attributes, and everything is !important. */
+
+/* Light's inks. The grounds are white in case the visitor prints backgrounds. */
+html[data-theme],
+[data-surface] {
+  color-scheme: light !important;
+  --background-color: #fff !important;
+  --primary-color: #29231d !important;
+  --gah-ground: #fff !important;
+  --gah-about-ground: #fff !important;
+  --gah-viewer-ground: #fff !important;
+  --gah-surface: #fff !important;
+  --gah-ink: #29231d !important;
+  --gah-ink-soft: #4d443a !important;
+  --gah-ink-muted: #645a4e !important;
+  --gah-label: #645a4e !important;
+  --gah-caption-ink: #3a3229 !important;
+  --gah-rule: rgba(41, 35, 29, 0.14) !important;
+  --gah-rule-strong: #847767 !important;
+  --gah-action: transparent !important;
+  --gah-action-ink: #29231d !important;
+  --gah-action-rule: #847767 !important;
+  /* No mats, frames or shadows: the sheet is the mat. */
+  --gah-mat-fill: transparent !important;
+  --gah-surround-sm: none !important;
+  --gah-surround-md: none !important;
+  --gah-slot-surround-sm: none !important;
+  --gah-print-edge: none !important;
+  --gah-room-sm: 0px !important;
+  --gah-room-md: 0px !important;
+  --lts-paper: #fff !important;
+  --lts-ink: #29231d !important;
+  --lts-ink-soft: #4d443a !important;
+  --lts-rule-strong: #847767 !important;
+  --lts-frame-width: 0px !important;
+  --lts-frame-ground: transparent !important;
+  --lts-shadow: none !important;
+  --lts-caption-bg: transparent !important;
+  --lts-caption-ink: #29231d !important;
+  --cc-ground: #fff !important;
+  --cc-chrome: transparent !important;
+  --cc-ink: #29231d !important;
+  --cc-ink-soft: #4d443a !important;
+  --cc-caption-ink: #3a3229 !important;
+  --cc-label: #645a4e !important;
+  --cc-rule: transparent !important;
+  --cc-rule-strong: #847767 !important;
+  --gah-surround-lg: none !important;
+  --gah-room-lg: 0px !important;
+  --gah-surround-clear: 0px !important;
+}
+
+/* Nothing to press. */
+nav[aria-label='Primary'],
+footer > :not([data-copyright]),
+button,
+[data-no-print],
+[data-continuation],
+[data-continuation-earlier] {
+  display: none !important;
+}
+
+/* No photograph or line of its words is cut between two sheets, and no heading ends one. */
+img,
+figure,
+li {
+  break-inside: avoid;
+}
+
+h1,
+h2,
+h3 {
+  break-after: avoid;
+}
+
+/* Work: two series to a sheet, all from the heading's edge, Black's too. */
+ul[data-catalog-revision] {
+  margin-inline: 0 !important;
+}
+
+[data-grow] [data-cover] {
+  width: 50% !important;
+}
+
+ul[data-catalog-revision] [data-grow-copy] {
+  padding-inline: 0 !important;
+}
+
+/* A series: its cover on the first sheet, with its words and from their edge, Black's too. */
+figure:has(#series-cover) {
+  --cover-height: 48vh !important;
+  margin-inline: 0 !important;
+}
+
+figure:has(#series-cover) figcaption {
+  padding-inline: 0 !important;
+}
+
+/* Home: the photograph on screen, whole, then its title and statement, whether the opening or the chrome shows or not. */
+main[data-interface-state],
+[data-home-chrome],
+[data-chrome-region='story'],
+[data-chrome-region='story'] > *,
+[data-playback] > :has([data-home-carousel]),
+[data-home-carousel],
+[data-photo-id] {
+  position: static !important;
+  display: block !important;
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+
+[data-home-chrome],
+[data-home-chrome] *,
+[data-photo-id] {
+  opacity: 1 !important;
+  color: var(--gah-ink) !important;
+}
+
+[data-photo-id],
+[data-photo-id] img {
+  animation: none !important;
+  transform: none !important;
+}
+
+/* On screen the photograph's <picture> is laid over its slide (HomeSequence.module.css), which left the slide with no height
+   here and the title on top of the photograph. */
+[data-photo-id] > picture {
+  position: static !important;
+  display: block !important;
+}
+
+[data-photo-id] img {
+  position: static !important;
+  display: block !important;
+  /* As wide as the sheet whatever size the screen asked for, a phone's small file too, and a tall one whole. */
+  width: 100% !important;
+  height: auto !important;
+  max-height: 75vh !important;
+  object-fit: contain !important;
+  object-position: left top !important;
+  margin-bottom: 1.5rem !important;
+  opacity: 1 !important;
+  background: none !important;
+}
+
+[data-playback] > :not(:has([data-home-carousel]), [data-home-chrome]),
+[data-photo-id][aria-hidden='true'],
+[data-chrome-region]:not([data-chrome-region='story']),
+[data-chrome-region='story'] a,
+[data-chrome-panel] {
+  display: none !important;
+}
+
+/* A photograph opened from its series is the one thing printed: the page behind it would take a sheet for each of its own. */
+body:has(dialog[open]) :is(nav, main) {
+  display: none !important;
+}
+
+dialog[open] {
+  position: static !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+/* The Viewer: the photograph as large as the sheet allows, its words under it. */
+[data-surface='viewer'] {
+  display: block !important;
+  min-height: 0 !important;
+}
+
+[data-surface='viewer'] header {
+  position: static !important;
+}
+
+[data-surface='viewer'] header a,
+[data-viewer-step],
+[data-viewer-peek],
+[data-viewer-leaving],
+[data-viewer-offline],
+[data-viewer-reading] p:has(> a) {
+  display: none !important;
+}
+
+[data-viewer-stage] {
+  display: block !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  container-type: normal !important;
+}
+
+[data-viewer-current] {
+  width: min(100%, 70vh * (var(--ratio, 3 / 2))) !important;
+  margin-inline: auto !important;
+}

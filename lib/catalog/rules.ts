@@ -3,7 +3,7 @@ import path from 'node:path';
 import { foldName } from '../foldName';
 import { ASSET_REVISION_RE, canonicalJson, PHOTO_ID_RE, PROFILE_ID_RE } from '../identity/ids';
 import type { TechnicalKey } from '../identity/metadata';
-import { VARIANT_FORMATS, VARIANT_WIDTHS } from '../identity/variants';
+import { VARIANT_FORMATS, VARIANT_WIDTHS, WIDE_VARIANT } from '../identity/variants';
 import { cameraSettingsCaption } from './legacy-photos';
 import { ORDER_RULES } from './order-rules';
 import { CARRY_OVER_SERIES_ID, MAX_SLUG_LENGTH, RESERVED_SLUGS, SERIES_ID_RE, SLUG_RE } from './schema';
@@ -200,6 +200,9 @@ function nameMatcher(names: Iterable<string>): (text: string) => boolean {
 // Descriptions.
 
 const normalized = (text: string) => lowered(text).trim().replace(/\s+/g, ' ');
+
+/** What two series' titles share when Work's links would read the same (series.duplicate-title). */
+export const titleKey = (title: string) => foldName(normalized(title));
 const PLACEHOLDER_RE = /^(?:gallery image \d+|slide \d+|photograph \d+|open photograph)[.!]?$/;
 const MAX_DESCRIPTION = 250;
 
@@ -308,7 +311,7 @@ const DESCRIBE_HINT = 'Describe what the photograph shows.';
 
 const unanchored = (re: RegExp) => re.source.replace(/^\^/, '').replace(/\$$/, '');
 const MEDIA_URL_RE = new RegExp(
-    `^/media/${unanchored(PHOTO_ID_RE)}/${unanchored(ASSET_REVISION_RE)}/${unanchored(PROFILE_ID_RE)}/(?:${VARIANT_WIDTHS.join('|')})\\.(?:${VARIANT_FORMATS.join('|')})$`,
+    `^/media/${unanchored(PHOTO_ID_RE)}/${unanchored(ASSET_REVISION_RE)}/${unanchored(PROFILE_ID_RE)}/(?:${[...VARIANT_WIDTHS, WIDE_VARIANT].join('|')})\\.(?:${VARIANT_FORMATS.join('|')})$`,
 );
 const VARIANT_URL_FIELD_RE = /^variants\.w\d+\.[a-z]+\.url$/;
 const LQIP_RE = /^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/;
@@ -652,7 +655,7 @@ const SLICE_A_RULES: RuleDefinition[] = [
         check: (ctx) => {
             const byTitle = new Map<string, SeriesLike[]>();
             for (const series of publishedSeries(ctx)) {
-                const key = foldName(normalized(series.title));
+                const key = titleKey(series.title);
                 if (key !== '') byTitle.set(key, [...(byTitle.get(key) ?? []), series]);
             }
             return [...byTitle.values()].filter((group) => group.length > 1).flatMap((group) => {

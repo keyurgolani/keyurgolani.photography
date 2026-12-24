@@ -3,15 +3,23 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDocumentVisible } from '../motion/useDocumentVisible';
 import { usePrefersReducedMotion } from '../motion/usePrefersReducedMotion';
-import { HOME_CHROME_FADE_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from './homeChromeConfig';
+import { claimsTouch } from '../viewer/swipe';
+import { HOME_CHROME_FADE_MS, HOME_CHROME_FIRST_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from './homeChromeConfig';
 import { HOVER, initialChrome, KEYBOARD_FOCUS, MENU, PRESS, reduceChrome, type ChromeEvent, type ChromeState, type IntroPhase } from './homeChrome';
 import { ChromeContext, useChromeContext, type ChromeContextValue, type HomeChromeApi, type HomeState } from './useHomeChrome';
+import { stepsByKey, stepsByTouch, useHomeStep, type HomeStep } from './useHomeStep';
 import styles from './HomeChrome.module.css';
 
 /** The chrome's controls, for the hover and press holds. */
 const CONTROL = 'a[href], button, input, select, textarea';
+/** Home's navigation, by ID. */
+const NAV_ID = 'home-nav';
 /** Pressed alone, these only modify another key, so they aren't activity. */
 const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
+/** Where a second tap leaves the controls up: a near miss of a link in the navigation, or of a button on its glass. */
+const NOT_THE_PHOTOGRAPH = '[data-chrome-region="nav"], [data-glass]';
+/** A touch longer than this is a press, and one that went CLAIM_SLOP is a drag. */
+const TAP_MS = 500;
 /** The first gesture's click guard disarms this long after the gesture ends. */
 const GUARD_EXPIRY_MS = 500;
 
@@ -46,9 +54,12 @@ type HomeChromeControllerProps = {
  * The one owner of Home chrome visibility. A first visit starts immersive, with the
  * chrome invisible and untargetable but still in the document, and any intent
  * shows it: a mouse or pen that moves once the intro has settled, focus, a
- * key, a wheel or scroll, or a first tap, which only reveals. The end of the opening shows it once too, so a
+ * key, a wheel or scroll, or a first tap, which only reveals. An arrow key or a swipe on the clear photograph shows the
+ * slideshow's controls alone, for a moment, so the photographs stay in view while they're stepped through. While the
+ * opening plays over a photograph that's in, a
+ * press or a key other than Tab ends the opening instead. It shows once too, a moment after the opening ends, so a
  * first-time visitor sees whose site it is and that there are controls, and coming back starts with it up. It recedes `idleMs` after the last activity
- * unless a hold stands. It renders Home's `<main>` with the state as data
+ * unless a hold stands, or at once for a tap on the photograph while it's up. It renders Home's `<main>` with the state as data
  * attributes, and one setTimeout arms the idle, so mouse movement doesn't
  * re-render Home.
  */
@@ -64,6 +75,7 @@ export default function HomeChromeController({
   const documentVisible = useDocumentVisible();
   const [state, setState] = useState<ChromeState>(() => initialChrome({ loading: initialLoading, intro: initialIntro }));
   const [homeState, setHomeState] = useState<HomeState | undefined>(initialHomeState);
+  const [openingPressed, setOpeningPressed] = useState(false);
   const stateRef = useRef(state);
   const rootRef = useRef<HTMLElement>(null);
   const chromeRef = useRef<HTMLDivElement | null>(null);
@@ -112,15 +124,40 @@ export default function HomeChromeController({
     send({ type: 'activity' });
   }, [send]);
 
-  // Once per visit to Home, as its opening ends, or at once on coming back, which has none: a visitor who does nothing sees
-  // the name, the title and the controls for one idle, then the photograph alone. A hidden tab waits until it's looked at.
+  // Once per visit to Home, a moment after its opening ends, so the photograph is seen clear first, or at once with no
+  // opening, as on coming back or with reduced motion: a visitor who does nothing sees the name, the title and the controls
+  // for one idle, then the photograph alone. A hidden tab waits until it's looked at.
   const opening = state.loading || state.intro !== 'settled';
   const introduced = useRef(false);
   useEffect(() => {
     if (introduced.current || opening || !documentVisible) return;
-    introduced.current = true;
-    activity();
-  }, [opening, documentVisible, activity]);
+    const introduce = () => {
+      introduced.current = true;
+      activity();
+    };
+    if (reducedMotion || initialIntro === 'settled') {
+      introduce();
+      return;
+    }
+    const timer = setTimeout(introduce, HOME_CHROME_FIRST_MS);
+    return () => clearTimeout(timer);
+  }, [opening, documentVisible, reducedMotion, initialIntro, activity]);
+
+  // The portrait's first showing ends with the controls' own, or 'now', once the visitor does something: it's gone until
+  // the controls rest, and then comes and goes with them, but for an upright phone, where it was there to be met and
+  // leaves the middle of the photograph alone from here on (HeroReveal.module.css).
+  const [met, setMet] = useState<'now' | '' | undefined>();
+  useEffect(() => {
+    if (introduced.current && state.visibility === 'immersive') setMet('');
+  }, [state.visibility]);
+  const reportAct = useCallback(() => {
+    if (stateRef.current.intro === 'settled') setMet((before) => before ?? 'now');
+  }, []);
+
+  // A step on the clear photograph: the controls alone, then their fade. Whatever wakes the rest fades it in beside them.
+  const [step, setStep] = useState<HomeStep>(null);
+  const awake = state.visibility !== 'immersive';
+  useHomeStep(step, setStep, awake, reducedMotionRef);
 
   const setHeld = useCallback(
     (reason: string, held: boolean) => {
@@ -206,6 +243,8 @@ export default function HomeChromeController({
     const root = rootRef.current;
     if (!root) return;
     let gesturePointer: number | null = null;
+    /** Where a finger came down on the clear photograph: whether it's a tap or a swipe is known at the lift. */
+    let finger: { x: number; y: number } | null = null;
     let clickGuard: { expiry: ReturnType<typeof setTimeout> | null } | null = null;
     let keyGuard: string | null = null;
     let lastPoint: { x: number; y: number } | null = null;
@@ -239,6 +278,15 @@ export default function HomeChromeController({
       activity();
     };
 
+    // A press while the opening plays asks for the photograph. Once that's in, it ends the opening, and the controls stay
+    // out of its way. Until then, or with the controls already up, it does what it does on the rest of Home.
+    const endsOpening = () => {
+      const { intro, loading, visibility } = stateRef.current;
+      if (intro === 'settled' || loading || visibility !== 'immersive') return false;
+      setOpeningPressed(true);
+      return true;
+    };
+
     const onPointerDown = (event: PointerEvent) => {
       if (!event.isPrimary) return;
       disarmClickGuard();
@@ -250,11 +298,13 @@ export default function HomeChromeController({
           activity();
           return;
         }
+        if (endsOpening()) return;
         // The reveal gesture. Its click can't reach a control, now visible, under it.
         gesturePointer = event.pointerId;
         root.setAttribute('data-reveal-gesture', '');
         clickGuard = { expiry: null };
-        activity();
+        if (event.pointerType === 'touch') finger = { x: event.clientX, y: event.clientY };
+        else activity();
         return;
       }
       activity();
@@ -264,9 +314,38 @@ export default function HomeChromeController({
       }
     };
 
+    // A finger down on the photograph while the controls are up. A second finger or a drag ends it.
+    let tap: { pointerId: number; x: number; y: number; t: number } | null = null;
+    const onTapStart = (event: PointerEvent) => {
+      tap = null;
+      if (!event.isPrimary || event.pointerType !== 'touch' || stateRef.current.visibility !== 'interactive') return;
+      if (!(event.target instanceof Element) || controlIn(chromeRef.current, event.target) || event.target.closest(NOT_THE_PHOTOGRAPH)) return;
+      tap = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, t: event.timeStamp };
+    };
+    // The second tap puts the controls away, as photo apps do. Anything holding them up still does.
+    const onTapEnd = (event: PointerEvent) => {
+      const start = tap;
+      tap = null;
+      if (start === null || event.pointerId !== start.pointerId || event.timeStamp - start.t > TAP_MS) return;
+      if (claimsTouch(event.clientX - start.x, event.clientY - start.y) !== null || stateRef.current.holds.size > 0) return;
+      // Its click would count as the next activity.
+      disarmClickGuard();
+      clickGuard = { expiry: setTimeout(disarmClickGuard, GUARD_EXPIRY_MS) };
+      send({ type: 'idleElapsed', skipFade: reducedMotionRef.current });
+    };
+    const onTapCancel = () => {
+      tap = null;
+    };
+
     const onPointerEnd = (event: PointerEvent) => {
       if (gesturePointer !== null && event.pointerId === gesturePointer) {
         gesturePointer = null;
+        if (finger) {
+          const swiped = stepsByTouch(event, finger);
+          finger = null;
+          if (swiped && stateRef.current.visibility === 'immersive') setStep({ phase: 'shown' });
+          else activity();
+        }
         nextFrame(() => root.removeAttribute('data-reveal-gesture'));
         if (clickGuard) clickGuard.expiry = setTimeout(disarmClickGuard, GUARD_EXPIRY_MS);
       }
@@ -321,6 +400,14 @@ export default function HomeChromeController({
         event.preventDefault();
         keyGuard = event.key;
       }
+      // Tab is on its way to a control, which shows itself.
+      if (event.key !== 'Tab' && endsOpening()) return;
+      reportAct();
+      // A step from a clear screen, and the repeats of a key held down, which move nothing. Focus in the chrome shows it all.
+      if (stepsByKey(event) && stateRef.current.visibility === 'immersive' && stateRef.current.intro === 'settled' && !(chrome && active && chrome.contains(active))) {
+        setStep({ phase: 'shown' });
+        return;
+      }
       activity();
       recheckKeyboardFocus();
     };
@@ -332,8 +419,14 @@ export default function HomeChromeController({
       });
     };
 
-    const onWheel = () => activity();
+    const onWheel = () => {
+      if (!endsOpening()) activity();
+    };
 
+    // Before onPointerDown, which wakes the controls: the first tap only shows them.
+    root.addEventListener('pointerdown', onTapStart);
+    document.addEventListener('pointerup', onTapEnd);
+    document.addEventListener('pointercancel', onTapCancel);
     root.addEventListener('pointermove', onPointerMove);
     root.addEventListener('pointerdown', onPointerDown);
     root.addEventListener('click', onClick, true);
@@ -344,6 +437,9 @@ export default function HomeChromeController({
     document.addEventListener('keydown', onKeyDown, true);
     document.addEventListener('keyup', onKeyUp, true);
     return () => {
+      root.removeEventListener('pointerdown', onTapStart);
+      document.removeEventListener('pointerup', onTapEnd);
+      document.removeEventListener('pointercancel', onTapCancel);
       root.removeEventListener('pointermove', onPointerMove);
       root.removeEventListener('pointerdown', onPointerDown);
       root.removeEventListener('click', onClick, true);
@@ -357,7 +453,7 @@ export default function HomeChromeController({
       disarmClickGuard();
       root.removeAttribute('data-reveal-gesture');
     };
-  }, [activity, recheckKeyboardFocus, setHeld]);
+  }, [activity, recheckKeyboardFocus, reportAct, send, setHeld]);
 
   // Focus, hover, scroll, and the open theme menu inside the chrome.
   useEffect(() => {
@@ -415,20 +511,26 @@ export default function HomeChromeController({
     () => ({
       visibility: state.visibility,
       loading: state.loading,
+      openingPressed,
       isKeyboardHeld: state.holds.has(KEYBOARD_FOCUS),
+      isMenuOpen: state.holds.has(MENU),
       holds: state.holds,
       hold,
       release,
       reportPhoto,
       reportIntro,
       reportHomeState,
+      reportAct,
     }),
-    [state.visibility, state.loading, state.holds, hold, release, reportPhoto, reportIntro, reportHomeState],
+    [state.visibility, state.loading, openingPressed, state.holds, hold, release, reportPhoto, reportIntro, reportHomeState, reportAct],
   );
   const context = useMemo<ChromeContextValue>(() => ({ api, registerChrome }), [api, registerChrome]);
 
   return (
     <ChromeContext.Provider value={context}>
+      {/* The menu scrolls and fades with the rest of the chrome, so it's drawn inside main. A screen reader finds it here,
+          before main, where every other page has it. */}
+      <div aria-owns={NAV_ID} />
       <main
         ref={rootRef}
         className={styles.root}
@@ -437,6 +539,8 @@ export default function HomeChromeController({
         data-home-loading={String(state.loading)}
         data-home-intro={state.intro}
         data-home-state={homeState}
+        data-home-met={met}
+        data-home-step={step === null ? undefined : awake ? 'waking' : step.phase}
         {...dataAttributes}
       >
         {children}
@@ -462,7 +566,7 @@ export function HomeChrome({ nav, story, sequence }: HomeChromeProps) {
   const { registerChrome } = useChromeContext();
   return (
     <div ref={registerChrome} className={styles.chrome} data-home-chrome="">
-      <div data-chrome-region="nav" className={styles.nav}>
+      <div id={NAV_ID} data-chrome-region="nav" className={styles.nav}>
         {nav}
       </div>
       <div data-chrome-region="story" className={styles.story}>

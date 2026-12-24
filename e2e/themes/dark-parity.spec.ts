@@ -20,8 +20,8 @@ import { INBOX_HYDRATION_TIMEOUT, waitForInboxForms } from '../../test/helpers/i
 // Dark is the site as the base has it, exactly. This loads the same page states from two builds, the base
 // (PARITY_BASE_DIR) and the head, on the same fixtures, a dark device and reduced motion. The base was `next` before
 // the five themes (be35250a) until v2.1.0, whose three rounds of polish changed Dark on purpose, page by page, with the
-// owner's yes to each. It's `next` with all of them in now, so the gate holds Dark to the polished site, and the
-// departures it had named against the older base went with that base.
+// owner's yes to each, as the fourth round (#310) did after it. It's `next` with all four in now, so the gate holds Dark
+// to the polished site, and no departure is named against it.
 //
 // The gate is computed style (the lead's ruling, 2026-10-29; spec §10; test/helpers/parityWalk.ts). The base doesn't render
 // the same pixels twice: its own photographs, the intro's ripples and a focus ring's edge differ from one load to the
@@ -31,10 +31,9 @@ import { INBOX_HYDRATION_TIMEOUT, waitForInboxForms } from '../../test/helpers/i
 // 2. Elements: every element under body (and in the curator's preview frame), matched by a path of tag and
 //    nth-of-type, with its ::before, ::after, ::placeholder and ::marker: paint, backgrounds, borders and radii, type and
 //    its decoration, crop, clipping and stacking, compositing, SVG paint, visibility and display, all exact (parityWalk.ts
-//    lists them), and its box exact, every delta logged, with one named allowance (the Inbox's KG ring at 390). A
-//    missing or extra element fails, by path. The theme control is left out with its subtree, and the slot that holds
-//    only it is compared by style alone. A wait that times out fails the row, so a head
-//    that doesn't hydrate fails.
+//    lists them), and its box exact, every delta logged. A missing or extra element fails, by path. The theme control is
+//    left out with its subtree, and the slot that holds only it is compared by style alone. A wait that times out fails
+//    the row, so a head that doesn't hydrate fails.
 // At 1440, 1024 and 390, in all three of Dark's routes: System on a dark device and today's stored `dark`, each
 // against the base on its stored `dark`, and no JavaScript against the base without it. Home's intro has a fourth:
 // motion allowed, on a paused clock run to a fixed point in its loading phase, where the grain and the ripples are.
@@ -301,9 +300,9 @@ async function open(
         }
         timedOut.push(name);
     };
-    // The page and the curator's preview frame: every image that's going to load has (a lazy one far out of view won't),
-    // and its fonts are in. With JavaScript, every image is decoded too: loaded isn't painted, and a photo still
-    // decoding can draw a row short.
+    // The page and the curator's preview frame: every image that's going to load has (a lazy one far out of view, or not
+    // rendered, won't), and its fonts are in. With JavaScript, every image is decoded too: loaded isn't painted, and a
+    // photo still decoding can draw a row short.
     const settleImages = async () => {
         await until('images and fonts', () => page.evaluate(() => {
             const docs = [document, ...[...document.querySelectorAll('iframe')].flatMap((frame) => (frame.contentDocument ? [frame.contentDocument] : []))];
@@ -311,8 +310,9 @@ async function open(
                 if (image.complete) return true;
                 const box = image.getBoundingClientRect();
                 const view = doc.defaultView!;
-                // Chrome loads a lazy image within 1,250 px of the viewport; one further out never loads, in either build.
-                return image.loading === 'lazy' && (box.bottom < -1000 || box.top > view.innerHeight + 1000);
+                // Chrome loads a lazy image within 1,250 px of the viewport; one further out never loads, in either build. Nor
+                // does one that isn't rendered: the Inbox's small copy by the description, which only a phone shows.
+                return image.loading === 'lazy' && (image.getClientRects().length === 0 || box.bottom < -1000 || box.top > view.innerHeight + 1000);
             }));
         }), 20_000);
         if (js) await until('image decode', () => page.evaluate(async () => {
@@ -516,7 +516,7 @@ const focusInPlace = async (target: Locator) => {
     // The ring draws only on :focus-visible: a shot without it would compare nothing.
     expect(await target.evaluate((element) => element.matches(':focus-visible')), 'the focused element shows its ring').toBe(true);
 };
-const toSequence = (page: Page) => scrollToWhole(page.getByRole('heading', { name: 'Sequence' }));
+const toSequence = (page: Page) => scrollToWhole(page.locator('#series-sequence'));
 /** A primary nav link other than the current page's. */
 const navLink = (page: Page) => page.locator('nav[aria-label="Primary"] ul a:not([aria-current])').first();
 /** Hovers `target`, which must be there: a state act on nothing would compare nothing. */
@@ -543,7 +543,8 @@ const keyboardFocus = async (page: Page, target: Locator) => {
 };
 const homeNext = (page: Page) => page.getByRole('button', { name: 'Next photograph' });
 const homeEnter = (page: Page) => page.getByRole('link', { name: /^Enter the series/ });
-const homeRetry = (page: Page) => page.getByRole('button', { name: 'Retry', exact: true });
+/** The base may still call it Retry. */
+const homeRetry = (page: Page) => page.getByRole('button', { name: /^(Retry|Try again)$/ });
 /** Next from the keyboard onto the photograph failNext fails, which both builds answer with the notice, Retry and Skip. */
 const failNextFromKeyboard = async (page: Page) => {
     await revealChrome(page);
@@ -642,9 +643,10 @@ const VISITOR: Pair[] = [
         name: 'thumbnail-focus',
         url: series,
         act: async (page) => {
-            await toSequence(page);
-            // A key press first, so the focus that follows is :focus-visible, as a keyboard visitor's is.
+            // A key press first, so the focus that follows is :focus-visible, as a keyboard visitor's is. Before the scroll:
+            // it lands on the skip link, which takes the page back to its top until the phone's menu is off its place.
             await page.keyboard.press('Tab');
+            await toSequence(page);
             await focusInPlace(page.locator('section[aria-labelledby="series-sequence"] ol li a').first());
         },
     },
@@ -653,8 +655,8 @@ const VISITOR: Pair[] = [
         name: 'cover-focus',
         url: series,
         act: async (page) => {
-            await scrollToWhole(page.locator('main figure a').first());
             await page.keyboard.press('Tab');
+            await scrollToWhole(page.locator('main figure a').first());
             await focusInPlace(page.locator('main figure a').first());
         },
     },
@@ -672,8 +674,8 @@ const VISITOR: Pair[] = [
         url: series,
         act: async (page) => {
             await failCover(page);
-            await scrollToWhole(page.locator('main figure a').first());
             await page.keyboard.press('Tab');
+            await scrollToWhole(page.locator('main figure a').first());
             await focusInPlace(page.locator('main figure a').first());
         },
     },
@@ -1134,8 +1136,8 @@ const STYLE_DETAILS = path.join(OUT, 'dark-styles.details');
 /** A walk of `pair` in one build: every element's computed style and box, and the tokens, from a fresh settled load. */
 /**
  * The gate's named allowances (spec §10): a departure of Dark from the base, sanctioned by name, with why. None since the
- * base moved to `next` with v2.1.0's polish in. Name one here for a change that means to move Dark in a small way, and
- * move the base (PARITY_BASE in .github/workflows/ci.yml) for one that changes whole pages.
+ * base moved to `next` with the polish in, v2.1.0's and the fourth round's. Name one here for a change that means to
+ * move Dark in a small way, and move the base (PARITY_BASE in .github/workflows/ci.yml) for one that changes whole pages.
  */
 const ALLOWANCES: Allowance[] = [];
 /** A state's own allowances, and those of the page it's a state of. On one of the gate's routes, or on any when it's left out. */
@@ -1172,7 +1174,7 @@ interface Walked2 {
     timedOut: string[];
     /** What painted: `<html data-theme>` once the page settled. */
     theme: string | null;
-    /** Next's bare error shell: `<html id="__next_error__">` with nothing in its body but scripts and an empty hidden div. */
+    /** Next's error shell: `<html id="__next_error__">` with nothing in its body but scripts, an empty hidden div and the site's early copy. */
     shell: boolean;
     /** F12's note, read in the head's no-JavaScript Inbox loads (NOTE_PAGES), null where it's missing; left out of every other load. */
     note?: NoteRead | null;
@@ -1181,9 +1183,10 @@ interface Walked2 {
 /**
  * The gate's own check that the head painted Dark (the remap's review, L1): until Black's layer lands, Black computes
  * the same styles as Dark, so a route sent to `black` would otherwise pass every comparison. Its failing lines, or none.
- * One page carries no theme: the error page with no JavaScript, which is Next's own error shell, a bare
- * `<html id="__next_error__">` that never renders the root layout. A missing theme passes only when both builds serve
- * that shell, and the comparison with the base is the check there. Any other page with no theme fails.
+ * One page carries no theme: the error page with no JavaScript, which is Next's own error shell, an
+ * `<html id="__next_error__">` that never renders the root layout, holding the copy the site sends ahead (EarlyHtml). A
+ * missing theme passes only when both builds serve that shell, and the comparison with the base is the check there. Any
+ * other page with no theme fails.
  */
 const paintsDark = (walked: Walked2, base?: Walked2): string[] =>
     walked.theme === 'dark' || (walked.theme === null && walked.shell && base?.theme === null && base.shell) ? [] : [`painted ${walked.theme ?? 'nothing'}, not dark`];
@@ -1209,9 +1212,15 @@ async function styles(
             theme: document.documentElement.getAttribute('data-theme'),
             shell:
                 document.documentElement.id === '__next_error__' &&
-                // Next's shell holds its scripts, some inline, and one empty hidden div for its Suspense markers. Nothing
-                // else in it may carry text.
-                [...document.body.children].every((child) => child.localName === 'script' || (child.localName === 'div' && child.hasAttribute('hidden') && child.textContent?.trim() === '')) &&
+                // Next's shell holds its scripts, some inline, one empty hidden div for its Suspense markers, and the
+                // page the site sends ahead of the scripts (EarlyHtml), which brings its own styles. Nothing else in it
+                // may carry text.
+                [...document.body.children].every(
+                    (child) =>
+                        child.localName === 'script' ||
+                        (child.localName === 'div' && child.hasAttribute('hidden') && child.textContent?.trim() === '') ||
+                        child.matches('div[lang]:has(> style:first-child):has(> main:last-child)'),
+                ) &&
                 [...document.body.childNodes].every((node) => node.nodeType !== Node.TEXT_NODE || node.textContent?.trim() === ''),
         }));
         // Without JavaScript, React's late segments wait at the end of the body. Where they go is content no-JS never
@@ -1462,7 +1471,7 @@ test.describe('the visitor site', () => {
     const hoverNavLink = (page: Page) => page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Work', exact: true }).hover();
     for (const [name, url, headStyle, act, motion, ...rest] of [
         ["Home's scrim, +1 on one channel", '/', '[class*="vignette"]{background:linear-gradient(90deg,rgb(9 10 9/.9) 0%,rgb(9 10 9/.46) 38%,rgb(9 10 9/.08) 70%)!important}', revealChrome, undefined],
-        ['the glass blur at 13px', '/work', ':root{--gah-glass-blur:13px!important}', undefined, undefined],
+        ['the glass blur at 13px', '/', 'nav[data-glass]{backdrop-filter:blur(13px)!important}', revealChrome, undefined],
         ["a photograph's opacity at .96", '/work', 'main img{opacity:.96!important}', undefined, undefined],
         ['--gah-ink, +1 on one channel', '/work', ':root{--gah-ink:#f4f6f6!important}', undefined, undefined],
         // The radius is the frame's, the photo's material (spec §2), so the cover's frame on a series page.

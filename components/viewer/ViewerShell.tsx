@@ -2,27 +2,34 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { DURATION_MS } from '@/components/motion/tokens';
 import { useDocumentVisible } from '@/components/motion/useDocumentVisible';
 import { usePrefersReducedMotion } from '@/components/motion/usePrefersReducedMotion';
 import { useLiveMessage } from '@/components/liveMessage';
 import { savesData } from '@/components/savesData';
 import { useOnline } from '@/components/site/onlineStatus';
+import { holdPage } from '@/components/site/pageRequests';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 // Types only: the projection pulls the catalog schema and node:crypto in, which must stay out of the client bundle.
 import type { PeekPhotoState } from '@/lib/catalog/projections/viewer';
 import { StageMotion } from './stageMotion';
 import ViewerChrome, { type ViewerChromeActions } from './ViewerChrome';
+import { focusAfterPress } from './pressFocus';
 import { quietRouteAnnouncer } from './routeAnnouncer';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type ViewerPeek, type ViewerShellContext } from './viewerContext';
+import { isPinched } from './swipe';
 import { PAN_STEP, isViewerPath, panForKey, stepForKey, type ViewerStep } from './viewerKeys';
-import { useDoubleTap } from './useDoubleTap';
+import { CURRENT_SELECTOR, useDoubleTap } from './useDoubleTap';
 import { useMousePan } from './useMousePan';
 import { openFrom, returnTo, returnToPage } from './openFrom';
+import { usePinchZoom, type PinchShell } from './usePinchZoom';
+import { usePullClose, type PullShell } from './usePullClose';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
+import { useZoomPlace } from './useZoomPlace';
 import type { LinkOf } from './viewerShellLoader';
 import { whenIdle } from './whenIdle';
-import { growFrom, photographBox } from './zoomGrow';
-import { UNAVAILABLE_ANNOUNCEMENT, accentValue, boundaryText, moveText, offlineText } from './viewerLabels';
+import { growFrom, zoomStart, type ZoomStart } from './zoomGrow';
+import { UNAVAILABLE_ANNOUNCEMENT, accentValue, boundaryText, failedText, lateText, moveText, offlineText } from './viewerLabels';
 import styles from './StoryViewer.module.css';
 
 function sameChrome(a: ViewerChromeState | null, b: ViewerChromeState): boolean {
@@ -31,6 +38,13 @@ function sameChrome(a: ViewerChromeState | null, b: ViewerChromeState): boolean 
 }
 
 const NO_PEEKS: ReadonlyMap<string, ViewerPeek> = new Map();
+
+/** The photograph a move left, by peekKey, the way the move went, and the one left before it that is still sliding out beyond it, or null. */
+interface Leaving {
+    key: string;
+    step: ViewerStep;
+    before: string | null;
+}
 
 type PrefetchOptions = NonNullable<Parameters<ReturnType<typeof useRouter>['prefetch']>[1]>;
 /**
@@ -69,10 +83,26 @@ async function revisedOf(response: Response): Promise<Revised> {
  * none, so the bound is this check's (coordinator bug review, 11-04). One conditional GET per visible Viewer, mostly a 304.
  */
 export const REVISION_CHECK_MS = 30_000;
+/** A photograph that waited this long for the next one's page has dimmed (`waiting` in StoryViewer.module.css). */
+const WAITED_MS = 550;
+/** A move not here after this long gives the controls back, so a press can ask again. */
+export const MOVE_WAIT_MS = 10_000;
 /** A move's announcement waits this long after its photograph arrives, so rapid presses give one message (#178). */
 export const ANNOUNCE_SETTLE_MS = 250;
+/** How long the end's words stay by the controls after a press there. */
+export const END_NOTICE_MS = 2500;
+/** How long the offline words stay over the photograph after a press. */
+export const OFFLINE_NOTICE_MS = 6000;
+/** How far down its scroll Zoom opens an upright photograph: a portrait's face is in its top third. */
+const UPRIGHT_PLACE = 0.22;
 /** About how long the browser glides the zoomed photograph after an arrow press: a press inside it goes on from where that one was heading. */
 const PAN_SETTLE_MS = 400;
+
+/** Whether the zoomed photograph is wider than its stage, so a sideways drag or arrow moves it and not the Viewer. */
+function pansSideways(root: HTMLElement | null): boolean {
+    const stage = root?.querySelector(`${STAGE_SELECTOR}[data-zoomed]`);
+    return stage != null && stage.scrollWidth - stage.clientWidth > 1;
+}
 
 /** Whether the browser says it's offline at the press. Unknown counts as online. */
 function offlineNow(): boolean {
@@ -128,12 +158,15 @@ export interface ViewerShellProps {
  * In both, Left and Right move (see stepForKey), and so does a horizontal
  * swipe on the photograph's stage (see useSwipe), which on a phone takes the
  * ground above and below the photograph too. A double-tap there toggles
- * Zoom, as the Zoom button does (see useDoubleTap). Previous and
+ * Zoom, as the Zoom button does (see useDoubleTap), as do two fingers
+ * spreading or closing on it (see usePinchZoom), and one tap clears
+ * everything but the photograph away, until the next. In the modal, pulling
+ * the photograph down closes it (see usePullClose). Previous and
  * Next replace the history entry without scrolling, an end announces itself
  * and doesn't move, and each move is announced in a polite live region
  * that's empty at mount (#178): 250 ms after its photograph arrives, so rapid
  * presses give one message, with the position, the title and the
- * description. An end is announced at once, alone, and drops a move's
+ * description, and then that its file failed, if it did. An end is announced at once, alone, and drops a move's
  * message still settling; a repeat of the same message clears the region
  * first, so every press at an end is heard (bug 3). Each message leaves the
  * region once it's been heard (useLiveMessage), so reading on never meets it
@@ -141,7 +174,7 @@ export interface ViewerShellProps {
  * quiet (quietRouteAnnouncer), so its line is a move's one announcement (#247).
  * Keys ignore auto-repeat, composition and a key already taken; Escape while
  * zoomed only resets the zoom, and focus that was in the zoomed region goes
- * to Zoom. Offline, a move says so by the controls and doesn't navigate. One
+ * to Zoom. Offline, a move says so by the controls and waits for the connection. One
  * move runs at a time in every mode, the stage `aria-busy` until it lands.
  * Zoom resets on every move. The technical details stay as the visitor left
  * them, open or closed, for the whole visit.
@@ -178,15 +211,35 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const { catalogApiHref, photoHref } = useSiteRoutes();
     const [chrome, setChrome] = useState<ViewerChromeState | null>(null);
     const [zoomed, setZoomed] = useState(false);
+    /** Whether a tap cleared the bar, the arrows and the words away, leaving the photograph alone. Null until the first. */
+    const [bare, setBare] = useState<boolean | null>(null);
+    const showAround = useCallback(() => setBare((value) => (value === null ? null : false)), []);
     /** The technical details, open or not, for the whole visit: a move keeps them as they are (#7, decided). */
     const [technicalOpen, setTechnicalOpen] = useState(false);
     const { message, say, drop } = useLiveMessage();
     /** The direction a move was asked for offline, which the notice by the controls names, or null (#178). */
     const [offline, setOffline] = useState<ViewerStep | null>(null);
+    /** Whether that notice has faded off the photograph, still there for a screen reader, until the next press. */
+    const [offlineFaded, setOfflineFaded] = useState(false);
+    const offlineTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    useEffect(() => () => clearTimeout(offlineTimer.current), []);
+    /** The end a press just met, which the notice by the controls names for a moment, or null. */
+    const [end, setEnd] = useState<ViewerStep | null>(null);
+    const endTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const clearEnd = useCallback(() => {
+        if (endTimer.current !== null) clearTimeout(endTimer.current);
+        endTimer.current = null;
+        setEnd(null);
+    }, []);
+    useEffect(() => clearEnd, [clearEnd]);
+    /** The direction of a move given up on after MOVE_WAIT_MS, named in the same place, or null. */
+    const [late, setLate] = useState<ViewerStep | null>(null);
     /** Whether ViewerUnavailable is the child: the photograph isn't there, so neither are its controls (#178). */
     const [unavailable, setUnavailable] = useState(false);
     const unavailableRef = useRef(false);
     const announceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    /** A move's message still settling, which a failure that comes meanwhile adds to, or null. */
+    const settling = useRef<string | null>(null);
     /** Whether any move has navigated, so a page still shows the route it loaded with (see revised). */
     const movedOnce = useRef(false);
     /** The revision a page asked to be shown again for, once per publish. */
@@ -201,6 +254,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     /** The move decided and on its way, from the photograph it leaves, so the counter and accents show it at once. */
     const [pending, setPending] = useState<{ from: string; direction: ViewerStep } | null>(null);
     const pendingRef = useRef<typeof pending>(null);
+    /** When the move on its way was asked for. */
+    const askedAt = useRef(0);
     /** The latest press of a control or a key while a move was on its way, which runs once its photograph arrives. */
     const queued = useRef<ViewerStep | null>(null);
     /** The peeks the shell has, by peekKey (revision and photo ID): every photograph it has shown, and the neighbors it asked the endpoint for. */
@@ -216,7 +271,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
      * been on the photograph it's the only peek beside the stage, and it goes once the slide lands, so a photograph
      * passed stops loading (#6 gap 30): a visitor who never drags has no use for it there.
      */
-    const [leaving, setLeaving] = useState<string | null>(null);
+    const [leaving, setLeaving] = useState<Leaving | null>(null);
     /** Counts the arrivals' slides, so a slide stopped by the next one doesn't clear that one's `leaving`. */
     const slides = useRef(0);
     const requested = useRef(new Set<string>());
@@ -238,6 +293,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const clearAnnouncement = useCallback(() => {
         if (announceTimer.current !== null) clearTimeout(announceTimer.current);
         announceTimer.current = null;
+        settling.current = null;
         drop();
     }, [drop]);
     /**
@@ -248,14 +304,28 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         (text: string, { settle = false }: { settle?: boolean } = {}) => {
             clearAnnouncement();
             if (!settle) return say(text);
+            settling.current = text;
             announceTimer.current = setTimeout(() => {
                 announceTimer.current = null;
+                settling.current = null;
                 say(text);
             }, ANNOUNCE_SETTLE_MS);
         },
         [clearAnnouncement, say],
     );
     useEffect(() => clearAnnouncement, [clearAnnouncement]);
+
+    /** Says a move can't come offline, by the controls for a few seconds and in the region. */
+    const sayOffline = useCallback(
+        (direction: ViewerStep) => {
+            setOffline(direction);
+            setOfflineFaded(false);
+            clearTimeout(offlineTimer.current);
+            offlineTimer.current = setTimeout(() => setOfflineFaded(true), OFFLINE_NOTICE_MS);
+            announce(offlineText(direction));
+        },
+        [announce],
+    );
 
     const close = useCallback(() => {
         // One close, one Back: a quick second Escape fires close as well as cancel, and two Backs would leave the site.
@@ -264,18 +334,31 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         router.back();
     }, [router]);
 
-    const swipeShell = useRef<SwipeShell>({ zoomed, motion: false, previous: false, next: false, online: () => true, pending: () => false, step: () => undefined, engage: () => undefined });
+    const swipeShell = useRef<SwipeShell>({ zoomed: () => false, motion: false, previous: false, next: false, online: () => true, pending: () => false, step: () => undefined, engage: () => undefined });
     const { pinched, drop: dropGesture } = useSwipe(rootRef, { zoomed, shellRef: swipeShell, motionRef, photoId: chrome?.photoId ?? null });
 
+    /** Where the photograph was when Zoom was pressed, or a move ended the zoom, for it to grow or shrink from. */
+    const zoomedFrom = useRef<ZoomStart | null>(null);
+    /** The same for the photograph a move leaves zoomed, and when, so it goes on shrinking as it slides out. */
+    const leftZoomed = useRef<{ from: ZoomStart; at: number } | null>(null);
     const step = useCallback(
         (direction: ViewerStep, settling = false) => {
             if (chrome === null || unavailableRef.current) return;
+            showAround();
             const motion = reduced ? null : motionRef.current;
             // A move already on its way is the one the visitor sees settling, or, under reduced motion, the one whose
             // photograph is coming. A press or a key now is remembered, the latest one, and runs once that photograph
             // arrives (the arrival effect below), so one move runs at a time in every mode (#178).
             if (pendingRef.current !== null) {
-                if (!settling) queued.current = direction;
+                // Offline, that photograph is still to come, and the notice by the controls says so.
+                if (offlineNow()) sayOffline(pendingRef.current.direction);
+                // Back online, it was only waiting for the zoom to end, which this press does.
+                else if (zoomed && offline !== null) {
+                    if (motion !== null) zoomedFrom.current = zoomStart(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
+                    setZoomed(false);
+                    if (direction !== pendingRef.current.direction) queued.current = direction;
+                }
+                else if (!settling) queued.current = direction;
                 return;
             }
             const href = direction === 'previous' ? chrome.previousHref : chrome.nextHref;
@@ -283,16 +366,24 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
                 // The end alone, at once (#178). A move's message still settling is dropped: the end says where the
                 // visitor is, and the photograph they're on is never said again after it.
                 announce(boundaryText(direction, chrome.seriesTitle));
+                setOffline(null);
+                setLate(null);
+                setEnd(direction);
+                if (endTimer.current !== null) clearTimeout(endTimer.current);
+                endTimer.current = setTimeout(clearEnd, END_NOTICE_MS);
                 return;
             }
+            clearEnd();
             // Offline, the next page can't come (#178): say so by the controls and in the region, and stay.
             if (offlineNow()) {
-                setOffline(direction);
-                announce(offlineText(direction));
+                sayOffline(direction);
                 return;
             }
             clearAnnouncement();
             setOffline(null);
+            if (zoomed && motion !== null) zoomedFrom.current = zoomStart(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
+            leftZoomed.current = zoomedFrom.current && { from: zoomedFrom.current, at: performance.now() };
+            setLate(null);
             setZoomed(false);
             movedOnce.current = true;
             movedWith.current = { direction, held: document.activeElement };
@@ -307,10 +398,11 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             }
             const next = { from: chrome.photoId, direction };
             pendingRef.current = next;
+            askedAt.current = performance.now();
             setPending(next);
             router.replace(href, { scroll: false });
         },
-        [chrome, router, reduced, dropGesture, announce, clearAnnouncement],
+        [chrome, router, reduced, zoomed, offline, dropGesture, announce, sayOffline, clearAnnouncement, clearEnd, showAround],
     );
 
     /**
@@ -364,6 +456,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         if (first) return;
         setZoomed(false);
         setOffline(null);
+        setLate(null);
         announce(moveText(chrome.position, chrome.total, chrome.title, chrome.description), { settle: true });
         const root = rootRef.current;
         const moved = movedWith.current;
@@ -375,18 +468,35 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         if (motion !== null && !reduced) {
             // The photograph left slides out beside this one, and is beside the stage until the slide lands.
             const slide = ++slides.current;
-            setLeaving(left);
-            motion.arrive(moved?.direction ?? null, () => {
-                if (slides.current === slide) setLeaving(null);
+            // Pressed on before the last one had left the screen: that one goes on beyond it, so the stage is never bare.
+            const step = moved?.direction ?? null;
+            setLeaving((last) => (left === null || step === null ? null : { key: left, step, before: last?.step === step ? last.key : null }));
+            root?.toggleAttribute('data-waited', performance.now() - askedAt.current > WAITED_MS);
+            motion.arrive(step, () => {
+                if (slides.current !== slide) return;
+                setLeaving(null);
+                root?.removeAttribute('data-waited');
             });
             motion.wordsIn();
+        }
+        // Read past the photograph's top, the next would come in part hidden under the bar: the page goes back up to it.
+        // Not with the technical details open, where the visitor is comparing them from one photograph to the next.
+        const [top, bar] = [STAGE_SELECTOR, 'header'].map((selector) => root?.querySelector(selector)?.getBoundingClientRect());
+        if (root && top && bar && !technicalOpen && top.top < bar.bottom - 1) {
+            (root instanceof HTMLDialogElement ? root : window).scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' });
         }
         const active = document.activeElement;
         const lost = moved?.held != null && !moved.held.isConnected;
         if (root && lost && (active === null || active === document.body)) {
             root.querySelector<HTMLElement>(`[data-viewer-step="${moved.direction}"]`)?.focus();
         }
-    }, [chrome, reduced, announce]);
+    }, [chrome, reduced, announce, technicalOpen]);
+
+    // A photograph whose file fails says so here too, as its box does for the eye. After the move's words, never in their place.
+    const failed = chrome?.failed ?? false;
+    useEffect(() => {
+        if (failed) announce(failedText(settling.current), { settle: settling.current !== null });
+    }, [failed, chrome?.photoId, announce]);
 
     // Once engaged, each photograph shown asks for its neighbors, so the next swipe has them peeking in.
     useEffect(() => {
@@ -429,6 +539,21 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         flight.current = { reduced, linkOf };
     }, [reduced, linkOf]);
     const linkShown = (closing = false) => (shownPhoto.current === null ? null : (flight.current.linkOf?.(shownPhoto.current, closing) ?? null));
+    // The modal's history entry keeps no scroll offset: the browser's would be the series page's under it, and a reload
+    // shows the photograph's own page, which starts at its top. That page's own offset is kept again from when it's left.
+    // Each entry has its own setting, but a new one starts with the last one's, so the page that follows is put right.
+    useEffect(() => {
+        const keep = () => {
+            window.history.scrollRestoration = 'auto';
+        };
+        if (mode === 'modal') window.history.scrollRestoration = 'manual';
+        else window.addEventListener('pagehide', keep);
+        return () => {
+            window.removeEventListener('pagehide', keep);
+            keep();
+        };
+    }, [mode]);
+
     // Before the stage's motion and the open dialog, whose own cleanups put the photograph to rest and close the dialog: it's
     // still where the visitor saw it, part way through a move included.
     useLayoutEffect(
@@ -449,7 +574,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         const motion = new StageMotion(root);
         motionRef.current = motion;
         return () => {
-            motion.reset();
+            motion.dispose();
             if (motionRef.current === motion) motionRef.current = null;
         };
     }, []);
@@ -473,17 +598,28 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         const stage = rootRef.current?.querySelector(STAGE_SELECTOR);
         zoomFocus.current = zoomedRef.current && stage != null && stage.contains(document.activeElement);
     }, []);
-    /** Where the photograph was when Zoom was pressed, for it to grow or shrink from. Unset when a move ends the zoom. */
-    const zoomedFrom = useRef<DOMRect | null>(null);
+    // Reads the motion setting as it is at the press, so it stays the same function when the setting changes: the open
+    // dialog's effect hangs on it (unzoom), and would close the modal and open it again.
     const noteZoomBox = useCallback(() => {
-        zoomedFrom.current = reduced ? null : photographBox(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
-    }, [reduced]);
+        zoomedFrom.current = flight.current.reduced ? null : zoomStart(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
+    }, []);
     const unzoom = useCallback(() => {
         noteZoomFocus();
         if (zoomedRef.current) noteZoomBox();
         zoomedRef.current = false;
         setZoomed(false);
     }, [noteZoomFocus, noteZoomBox]);
+
+    // A photograph whose file fails while zoomed has nothing left to enlarge, and Retry shows it fitted, as it opens.
+    // Nor is there anything left to look at alone, so what a tap cleared away comes back with the failure.
+    const nothingToZoom = chrome !== null && !chrome.hasImage;
+    useLayoutEffect(() => {
+        if (!nothingToZoom) return;
+        noteZoomFocus();
+        zoomedRef.current = false;
+        setZoomed(false);
+        showAround();
+    }, [nothingToZoom, noteZoomFocus, showAround]);
 
     // The modal: open it once the shell holds the controls (or the unavailable state), so showModal() moves focus inside.
     const ready = chrome !== null || unavailable;
@@ -503,6 +639,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         dialog.addEventListener('close', close);
         if (!dialog.open) {
             dialog.showModal();
+            if (dialog.contains(document.activeElement)) focusAfterPress(document.activeElement as HTMLElement, { preventScroll: true });
             if (!flight.current.reduced) openFrom(dialog, linkShown());
         }
         return () => {
@@ -512,14 +649,24 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         };
     }, [mode, ready, close, unzoom]);
 
-    // Zoom opens on the photograph's middle, where its subject usually is, not its top left corner. A double-tap runs this
-    // too (flushSync), before it measures and scrolls on to the place tapped, so the finger's place still wins.
+    // Zoom opens on the photograph's middle, where its subject usually is, and high on an upright one, where a portrait's
+    // face is. A double-tap runs this too (flushSync), before it measures and scrolls on to the place tapped, so the
+    // finger's place still wins.
     useLayoutEffect(() => {
         const stage = zoomed ? rootRef.current?.querySelector<HTMLElement>(`${STAGE_SELECTOR}[data-zoomed]`) : null;
         if (!stage) return;
+        // Chromium scrolls no box that clips, as the stage does under two fingers and while the photograph shrinks (zoomGrow).
+        stage.style.overflowY = '';
         stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
-        stage.scrollTop = (stage.scrollHeight - stage.clientHeight) / 2;
+        const photograph = stage.querySelector<HTMLElement>(CURRENT_SELECTOR);
+        const upright = photograph !== null && photograph.offsetHeight > photograph.offsetWidth;
+        stage.scrollTop = (stage.scrollHeight - stage.clientHeight) * (upright ? UPRIGHT_PLACE : 0.5);
+        // With nothing to either side, a sideways drag is a swipe, as it is unzoomed (StoryViewer.module.css).
+        stage.toggleAttribute('data-narrow', !pansSideways(rootRef.current));
+        return () => stage.removeAttribute('data-narrow');
     }, [zoomed]);
+
+    useZoomPlace(rootRef, zoomed, chrome);
 
     // The photograph grows into its new size from the one it had. After this task and before the paint, since a double-tap
     // scrolls on to its place once this effect has run.
@@ -532,6 +679,16 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             if (stage) growFrom(stage, from);
         });
     }, [zoomed]);
+
+    // Its page came before it had shrunk: it goes on on its way out, once it's beside the stage.
+    useLayoutEffect(() => {
+        const left = leftZoomed.current;
+        const stage = rootRef.current?.querySelector<HTMLElement>(STAGE_SELECTOR);
+        if (left === null || leaving === null || !stage) return;
+        leftZoomed.current = null;
+        const elapsed = performance.now() - left.at;
+        if (elapsed < DURATION_MS.base) growFrom(stage, left.from, `[data-viewer-peek='${leaving.step === 'next' ? 'previous' : 'next'}']`, elapsed);
+    }, [leaving]);
 
     // When the zoomed region resets with focus in it, its tabIndex goes and focus would drop to the body: put it on Zoom.
     const wasZoomed = useRef(false);
@@ -560,8 +717,9 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         zoomedRef.current = zoomed;
         stepRef.current = step;
         swipeShell.current = {
-            zoomed,
-            motion: !reduced,
+            zoomed: () => pansSideways(rootRef.current),
+            // Zoomed, there's no strip to follow the finger: the move comes at the lift.
+            motion: !reduced && !zoomed,
             previous: chrome?.previousHref != null,
             next: chrome?.nextHref != null,
             online: () => !offlineNow(),
@@ -691,11 +849,43 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         };
     }, [visible, unavailable, catalogApiHref]);
 
-    // Offline notices go once the browser is back online: the next press moves.
+    // Back online, the notice goes and the move it named is made, the last one asked for. One cut off on its way goes on
+    // by itself (pageRequests). Neither while the visitor is zoomed in, perhaps long after the press: once the zoom ends.
     const online = useOnline();
     useEffect(() => {
-        if (online) setOffline(null);
-    }, [online]);
+        if (!online || offline === null || zoomed) return;
+        setOffline(null);
+        if (pendingRef.current === null) step(offline);
+    }, [online, offline, zoomed, step]);
+    // The page of one cut off is held with it: it comes by itself as soon as the connection is back.
+    useEffect(() => {
+        const state = chromeRef.current;
+        const href = pending?.direction === 'previous' ? state?.previousHref : state?.nextHref;
+        if (zoomed && pending !== null && href != null) return holdPage(href);
+    }, [zoomed, pending]);
+
+    // The connection went while a move was on its way: its page waits for it (pageRequests), and meanwhile the photograph
+    // that is here stands in its place with its own number, and the notice says why.
+    useEffect(() => {
+        if (online || pending === null) return;
+        queued.current = null;
+        motionRef.current?.reset();
+        sayOffline(pending.direction);
+    }, [online, pending, sayOffline]);
+
+    // Or the connection says nothing and the page doesn't come: the controls answer again. If it does come, it shows.
+    useEffect(() => {
+        if (!online || pending === null || (zoomed && offline !== null)) return;
+        const timer = setTimeout(() => {
+            pendingRef.current = null;
+            queued.current = null;
+            setPending(null);
+            motionRef.current?.reset();
+            setLate(pending.direction);
+            announce(lateText(pending.direction));
+        }, MOVE_WAIT_MS);
+        return () => clearTimeout(timer);
+    }, [online, pending, zoomed, offline, announce]);
 
     // ViewerUnavailable in place of a photograph (#178): nothing is on its way any more, the controls for a photograph
     // that isn't there go, focus moves to its heading (after showModal() in the modal), and the region says what happened.
@@ -715,6 +905,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         motionRef.current?.reset();
         unzoom();
         setOffline(null);
+        setLate(null);
         rootRef.current?.querySelector<HTMLElement>('[data-viewer-unavailable-heading]')?.focus({ preventScroll: true });
         announce(UNAVAILABLE_ANNOUNCEMENT, { settle: true });
     }, [unavailable, announce, unzoom, mode, router]);
@@ -799,7 +990,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             }
             if (zoomedRef.current) {
                 if (panZoomed(event)) event.preventDefault();
-                return;
+                // With nothing to either side, Left and Right move on, as they do unzoomed.
+                if (event.defaultPrevented || pansSideways(rootRef.current)) return;
             }
             const direction = stepForKey(event, false);
             if (direction === null) return;
@@ -810,7 +1002,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         return () => document.removeEventListener('keydown', onKey);
     }, [mode, unzoom, panZoomed]);
 
-    // A double-tap on the photograph is Zoom, and does nothing where Zoom does nothing (no usable set), so it can't leave
+    // A double-tap on the photograph is Zoom, and does nothing where Zoom does nothing (no usable set, or a file that failed), so it can't leave
     // the shell zoomed with nothing on screen to show it, which would stop the swipe.
     const hasImage = chrome?.hasImage ?? false;
     const toggleZoom = useCallback(() => {
@@ -822,9 +1014,54 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     useEffect(() => {
         doubleTapRef.current = hasImage ? toggleZoom : () => undefined;
     }, [hasImage, toggleZoom]);
-    useDoubleTap(rootRef, { toggleRef: doubleTapRef, photoId: chrome?.photoId ?? null });
+    const tapRef = useRef<() => void>(() => undefined);
+    useEffect(() => {
+        tapRef.current = hasImage ? () => setBare((value) => !value) : () => undefined;
+    }, [hasImage]);
+    useDoubleTap(rootRef, { toggleRef: doubleTapRef, tapRef, photoId: chrome?.photoId ?? null });
+    // What a tap cleared away comes back with the next tap, a move (step), a key, a mouse, or a scroll of the page. Never on
+    // a timer. It takes no touch meanwhile, so a tap where Close was only brings it back; a screen reader still presses it.
+    useEffect(() => {
+        const root = rootRef.current;
+        if (!bare || root === null) return;
+        const onStage = (event: Event) => event.target instanceof Element && event.target.closest(STAGE_SELECTOR) !== null;
+        const unlessOnStage = (event: Event) => {
+            if (!onStage(event)) showAround();
+        };
+        const onPointer = (event: PointerEvent) => {
+            if (event.pointerType === 'mouse') showAround();
+        };
+        document.addEventListener('keydown', showAround, true);
+        document.addEventListener('scroll', unlessOnStage, true);
+        root.addEventListener('click', unlessOnStage);
+        root.addEventListener('pointermove', onPointer);
+        return () => {
+            document.removeEventListener('keydown', showAround, true);
+            document.removeEventListener('scroll', unlessOnStage, true);
+            root.removeEventListener('click', unlessOnStage);
+            root.removeEventListener('pointermove', onPointer);
+        };
+    }, [bare, showAround]);
     // A mouse's double-click is the same Zoom, and it drags the zoomed photograph.
     useMousePan(rootRef, doubleTapRef);
+
+    // Two fingers spreading on the photograph are Zoom as well.
+    const pinchShell = useRef<PinchShell>({ ready: () => false, motion: false, toggle: () => undefined });
+    useEffect(() => {
+        pinchShell.current = { ready: () => hasImage && !unavailableRef.current && pendingRef.current === null, motion: !reduced, toggle: toggleZoom };
+    }, [hasImage, reduced, toggleZoom]);
+    usePinchZoom(rootRef, pinchShell);
+
+    // On a phone, pulling the photograph down closes the modal too. The page keeps the browser's own pull to reload.
+    const pullShell = useRef<PullShell>({ ready: () => false, motion: false, close });
+    useEffect(() => {
+        pullShell.current = {
+            ready: () => !zoomedRef.current && !unavailableRef.current && pendingRef.current === null && !closing.current && !isPinched(window.visualViewport?.scale),
+            motion: !reduced,
+            close,
+        };
+    }, [reduced, close]);
+    usePullClose(rootRef, pullShell, mode === 'modal');
 
     const actions = useMemo<ViewerChromeActions>(() => ({ step: (direction) => step(direction), close }), [step, close]);
     const busy = pending !== null;
@@ -832,9 +1069,14 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const besideStage = useMemo<ReadonlyMap<string, ViewerPeek>>(() => {
         if (reduced) return NO_PEEKS;
         if (touched) return peeks;
-        const peek = leaving === null ? undefined : peeks.get(leaving);
-        return leaving === null || peek === undefined ? NO_PEEKS : new Map([[leaving, peek]]);
+        const peek = leaving === null ? undefined : peeks.get(leaving.key);
+        return leaving === null || peek === undefined ? NO_PEEKS : new Map([[leaving.key, peek]]);
     }, [reduced, touched, peeks, leaving]);
+    /** The photograph left before the last one, while it is still on its way out. */
+    const farther = useMemo(() => {
+        const peek = leaving === null || leaving.before === null ? undefined : peeks.get(leaving.before);
+        return leaving === null || peek === undefined ? null : { side: leaving.step === 'next' ? ('previous' as const) : ('next' as const), peek };
+    }, [peeks, leaving]);
     const context = useMemo<ViewerShellContext>(
         () => ({
             mode,
@@ -845,17 +1087,18 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             technicalOpen,
             setTechnicalOpen,
             peeks: besideStage,
+            farther,
             busy,
             reportUnavailable,
             close,
         }),
-        [mode, chrome, zoomed, headingId, report, technicalOpen, besideStage, busy, reportUnavailable, close],
+        [mode, chrome, zoomed, headingId, report, technicalOpen, besideStage, farther, busy, reportUnavailable, close],
     );
     // The counter, the accents and the arrows' ends show a move once it's decided, before its photograph arrives, the
     // accent from every peek the shell has, beside the stage or not. Under reduced motion nothing slides, so they
     // change when it arrives, as before 9a.
     const shown = useMemo<ViewerChromeState | null>(() => {
-        if (chrome === null || pending === null || reduced || pending.from !== chrome.photoId) return chrome;
+        if (chrome === null || pending === null || offline !== null || reduced || pending.from !== chrome.photoId) return chrome;
         const to = pending.direction === 'next' ? chrome.nextPhotoId : chrome.previousPhotoId;
         const peek = to === null ? undefined : peeks.get(peekKey(chrome.revisionId, to));
         const position = chrome.position + (pending.direction === 'next' ? 1 : -1);
@@ -869,7 +1112,9 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             previousHref: position > 1 ? toward : null,
             nextHref: position < chrome.total ? toward : null,
         };
-    }, [chrome, pending, peeks, reduced]);
+    }, [chrome, pending, offline, peeks, reduced]);
+    /** The notice's direction: back online it's no longer so, though the move may still wait for the zoom to end. */
+    const offlineNote = online ? null : offline;
     const surface = (shown?.accent ? { '--cc-accent': shown.accent } : undefined) as CSSProperties | undefined;
 
     const body = (
@@ -879,9 +1124,15 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             )}
             {children}
             {/* By the controls (#178): the stage's foot, between Previous and Next. Named in the region too. */}
-            {offline !== null && !unavailable && (
-                <p className={styles.offline} data-viewer-offline="">
-                    {offlineText(offline)}
+            {(offlineNote ?? late) !== null && !unavailable && (
+                <p className={styles.offline} data-viewer-offline="" data-faded={offlineNote !== null && offlineFaded ? '' : undefined}>
+                    {offlineNote !== null ? offlineText(offlineNote) : late !== null && lateText(late)}
+                </p>
+            )}
+            {/* The same place says a press met an end, for the eye: the region has said it. */}
+            {end !== null && shown !== null && !unavailable && (
+                <p className={styles.offline} data-viewer-end="" aria-hidden="true">
+                    {boundaryText(end, shown.seriesTitle)}
                 </p>
             )}
             {/* The leaving photograph's words, over the new ones for the 70 ms of their fade out (StageMotion.wordsIn). Empty otherwise. */}
@@ -901,6 +1152,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
                 data-surface="viewer"
                 data-viewer-mode="modal"
                 data-pinched={pinched ? '' : undefined}
+                data-bare={bare ?? undefined}
                 aria-labelledby={headingId}
                 className={styles.viewer}
                 style={surface}
@@ -917,6 +1169,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             data-surface="viewer"
             data-viewer-mode="page"
             data-pinched={pinched ? '' : undefined}
+            data-bare={bare ?? undefined}
             className={styles.viewer}
             style={surface}
         >

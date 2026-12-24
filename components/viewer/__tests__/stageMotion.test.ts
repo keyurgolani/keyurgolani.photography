@@ -57,10 +57,22 @@ describe('StageMotion: a swipe\'s settle across its page\'s arrival', () => {
     const trackIn = (root: HTMLElement) => {
         const track = document.createElement('div');
         track.setAttribute('data-viewer-track', '');
-        Object.defineProperty(track, 'clientWidth', { value: WIDTH });
+        Object.defineProperty(track, 'clientWidth', { value: WIDTH, configurable: true });
         root.replaceChildren(track);
         return track;
     };
+
+    it('slides in from two places over at most, where the farthest photograph kept is, however many presses pile up', () => {
+        const root = document.createElement('div');
+        document.body.append(root);
+        const motion = new StageMotion(root);
+        // No frame between them: each slide is still at its start when the next page arrives.
+        for (let press = 0; press < 4; press += 1) {
+            trackIn(root);
+            motion.arrive('next');
+        }
+        expect(made.map(({ keyframes }) => keyframes[0].transform)).toEqual([PITCH, 2 * PITCH, 2 * PITCH, 2 * PITCH].map((x) => `translate3d(${x}px, 0, 0)`));
+    });
 
     it('goes on on the new track with the same animation, on its own clock, moved one stage over: never a fresh one from a copy of its time', () => {
         const root = document.createElement('div');
@@ -116,5 +128,42 @@ describe('StageMotion: a swipe\'s settle across its page\'s arrival', () => {
         expect(landed).toHaveBeenCalledOnce();
         expect(arriving.style.transform).toBe('');
         expect(motion.settling()).toBe(false);
+    });
+
+    it('centers the photograph settled into again when the stage changes size before its page arrives, sliding or landed', () => {
+        let resize = () => {};
+        const disconnect = vi.fn();
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                constructor(callback: () => void) {
+                    resize = callback;
+                }
+                observe = vi.fn();
+                disconnect = disconnect;
+            },
+        );
+        const root = document.createElement('div');
+        document.body.append(root);
+        const track = trackIn(root);
+        let width = WIDTH;
+        Object.defineProperty(track, 'clientWidth', { get: () => width });
+        const motion = new StageMotion(root);
+        motion.hold(-120);
+        motion.release('next', 0);
+        // Turned mid-slide: the slide is left alone, and lands in the turned stage's middle.
+        width = 700;
+        resize();
+        expect(made).toHaveLength(1);
+        made[0].animation.onfinish?.();
+        expect(track.style.transform).toBe(`translate3d(${-700 - PEEK_GAP}px, 0, 0)`);
+        // Turned back once it has landed.
+        width = WIDTH;
+        resize();
+        expect(track.style.transform).toBe(`translate3d(${-PITCH}px, 0, 0)`);
+        expect(motion.pendingStep()).toBe('next');
+        motion.dispose();
+        expect(disconnect).toHaveBeenCalled();
+        vi.unstubAllGlobals();
     });
 });

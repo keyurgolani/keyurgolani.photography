@@ -42,7 +42,7 @@ const FORMS = [
     'the form of Still right, mark reviewed: Pier lamps position in Salt Roads',
     "the form of Use the published value: the order of Salt Roads, from Pier lamps' move",
     `the form of Mark description ready: ${BREAKWATER_TITLE}`,
-    'the form of Validate revision',
+    'the form of Check it',
 ];
 
 describe("the Publish screen's forms at the submit gate", () => {

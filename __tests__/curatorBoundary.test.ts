@@ -9,6 +9,7 @@ import nextConfig from '../next.config.mjs';
 import { makeCuratorSecrets, type TestCuratorSecrets } from '../test/helpers/curatorSecrets';
 import { resetLoginForTests } from '../lib/curation/auth/login';
 import { CURATOR_FRAME_POLICY, CURATOR_RESPONSE_HEADERS } from '../lib/curation/auth/policy';
+import { SIGNED_OUT_ANSWER } from '../lib/curation/auth/answers';
 import { deleteSession, resetSessionsForTests, SESSION_COOKIE, signSessionId, createSession } from '../lib/curation/auth/sessions';
 import { SUBMIT_GATE_SCRIPT } from '../components/site/submitGateScript';
 import { THEME_INIT_SCRIPT } from '../components/site/themeScript';
@@ -190,7 +191,7 @@ describe('proxy.ts and the curator session', () => {
     it.each(anonymous)('sends a page request with %s to the login page, with the curator headers', async (_, headers) => {
         // Only a cookie that was sent and no longer counts gets ?ended=1, so the page can say the session ended.
         const login = headers.cookie && headers.cookie !== `${SESSION_COOKIE}=` ? '/curation/login?ended=1' : '/curation/login';
-        for (const pathname of ['/curation', '/curation/inbox', '/Curation', '/curation/login/', '/curation/Login', '/curation/%6cogin']) {
+        for (const pathname of ['/curation', '/Curation', '/curation/login/', '/curation/Login', '/curation/%6cogin']) {
             for (const method of ['GET', 'HEAD']) {
                 const response = await send(pathname, { method, headers });
                 expect(response.status, `${method} ${pathname}`).toBe(307);
@@ -206,10 +207,25 @@ describe('proxy.ts and the curator session', () => {
         deleteSession(id);
         expect((await send('/curation', { headers: { cookie } })).headers.get('location')).toBe(`http://${CURATOR_HOST}/curation/login?ended=1`);
         const old = secrets.cookie(Date.now() - 12 * 3600_000 - 1);
-        expect((await send('/curation/inbox', { headers: { cookie: old } })).headers.get('location')).toBe(`http://${CURATOR_HOST}/curation/login?ended=1`);
+        expect((await send('/curation/inbox', { headers: { cookie: old } })).headers.get('location')).toBe(`http://${CURATOR_HOST}/curation/login?ended=1&to=inbox`);
         expect((await send('/curation', { headers: { cookie: 'theme=dark' } })).headers.get('location')).toBe(`http://${CURATOR_HOST}/curation/login`);
         // A handler still gets its bare 401.
         expect((await send('/api/curation/events', { headers: { cookie } })).status).toBe(401);
+    });
+
+    it('names the page asked for, when a sign-in can go back to it, and never repeats anything else of the address', async () => {
+        const item = `evt_${'0a'.repeat(12)}`;
+        const to = async (path: string) => (await send(path)).headers.get('location')!.replace(`http://${CURATOR_HOST}/curation/login`, '');
+        expect(await to('/curation/inbox')).toBe('?to=inbox');
+        expect(await to(`/curation/inbox?state=waiting&item=${item}`)).toBe(`?to=${item}`);
+        expect(await to('/curation/inbox?item=my+words&q=secret')).toBe('?to=inbox');
+        expect(await to('/curation/series')).toBe('?to=series');
+        expect(await to('/curation/series/ser_winter-lights?words=typed')).toBe('?to=ser_winter-lights');
+        expect(await to('/curation/publish')).toBe('?to=publish');
+        for (const path of [
+            '/curation?to=inbox', '/curation?to=https://attacker.example', '/curation/series/', '/curation/series/other', '/curation/series/ser_a%0d%0aX', '/curation/series/ser_abc/more',
+            '/curation/series/ser_abc&to=x', '/curation/Inbox', '/curation/inbox/', '/curation//attacker.example', '/curation/preview/draft', '/curation/login/?to=publish',
+        ]) expect(await to(path), path).toBe('');
     });
 
     it.each(anonymous)('401s a route handler, /api/curation/media and a server action with %s', async (_, headers) => {
@@ -232,6 +248,14 @@ describe('proxy.ts and the curator session', () => {
             expect(response.status, `${method} ${pathname} ${JSON.stringify(extra)}`).toBe(401);
             expectCuratorHeaders(response);
         }
+    });
+
+    it("tells a server action's page that the press never ran, in words Next's client passes on", async () => {
+        // Next hands the page an error's words only for exactly `text/plain`; keepPage.ts reads them.
+        const response = await send('/curation/inbox', { method: 'POST', headers: { origin: CURATOR_ORIGIN, 'next-action': ACTION_ID } });
+        expect(response.headers.get('content-type')).toBe('text/plain');
+        expect(await response.text()).toBe(SIGNED_OUT_ANSWER);
+        expect((await send('/api/curation/events')).headers.get('content-type')).toBe('text/plain; charset=utf-8');
     });
 
     it('builds the login redirect on the allowed Host it came in on', async () => {

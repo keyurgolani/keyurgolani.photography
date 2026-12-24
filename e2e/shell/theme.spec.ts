@@ -5,7 +5,7 @@ import { waitForHydration } from '../support/hydration';
 import { expect, test } from '../support/test';
 
 // The theme control: System is the default, and on a dark device it paints Dark, which is today's site exactly; a
-// visitor without JavaScript gets Dark too, and no control. These pin what the server sends, what the inline script
+// visitor without JavaScript gets their device's Light or Dark too, and no control. These pin what the server sends, what the inline script
 // resolves before any Next.js script, that Dark keeps today's grounds, that today's stored `dark` stays Dark and the
 // preview's `charcoal` reads as Dark, Black as its own choice, a choice in another tab, and the control under forced
 // colours.
@@ -17,6 +17,18 @@ test.skip(({ isMobile }) => isMobile, 'The desktop project covers it. SiteNav ru
 test.use({ baseURL: CATALOG_ORIGIN });
 
 const control = (page: Page) => page.getByRole('button', { name: /^Theme:/ });
+
+/**
+ * Presses a choice in the open menu at its place on the screen, as a visitor does. click() asks Chromium to scroll the
+ * radio into view first, and about once in a hundred it scrolls the page under the fixed menu, which closes the menu.
+ */
+async function pick(page: Page, name: RegExp) {
+    const row = page.getByRole('radio', { name });
+    await expect(row).toBeVisible();
+    await page.waitForFunction(() => document.querySelector('.theme-menu-popover')?.getAnimations({ subtree: true }).every((a) => a.playState === 'finished'));
+    const box = (await row.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
 /** The body's background, or '' while the parser hasn't reached the body yet. */
 const bodyBackground = (page: Page) => page.evaluate(() => (document.body ? getComputedStyle(document.body).backgroundColor : ''));
 /** Dark's ground, on every page: the shell's Gallery After Hours. */
@@ -136,7 +148,7 @@ test("today's stored dark stays Dark, the preview's charcoal reads as Dark, and 
 
     await control(page).click();
     // A pointer's choice applies in the view transition's callback, a frame later.
-    await page.getByRole('radio', { name: /^Black/ }).click();
+    await pick(page, /^Black/);
     await expect(page.getByRole('radio', { name: /^Black/ })).toBeChecked();
     await expect(html).toHaveAttribute('data-theme', 'black');
     await expect(html).toHaveAttribute('data-theme-choice', 'black');
@@ -160,6 +172,23 @@ test("today's stored dark stays Dark, the preview's charcoal reads as Dark, and 
     await expect(html).toHaveAttribute('data-theme', 'dark');
     await expect(html).toHaveAttribute('data-theme-choice', 'dark');
     expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('charcoal');
+});
+
+test("Arrow Down on the open menu's button goes to the checked choice, and the page stays where it is", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 640 });
+    await page.goto('/work');
+    await waitForHydration(page);
+    await control(page).focus();
+    await expect(control(page)).toHaveAttribute('popovertarget', /.+/);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('radio', { name: /^System/ })).toBeFocused();
+    await expect(page.locator('html')).toHaveAttribute('data-theme-choice', 'system');
+    // From there the arrows choose.
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('html')).toHaveAttribute('data-theme-choice', 'light');
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page.locator('.theme-menu-popover')).toBeVisible();
 });
 
 test('a choice made in another tab applies here too', async ({ context, page }) => {
@@ -195,7 +224,7 @@ test('a choice in the control applies at once, is stored, and a reload keeps it 
 
     await control(page).click();
     // A pointer's choice applies in the view transition's callback, a frame later.
-    await page.getByRole('radio', { name: /^Light/ }).click();
+    await pick(page, /^Light/);
     await expect(page.getByRole('radio', { name: /^Light/ })).toBeChecked();
     await expect(html).toHaveAttribute('data-theme', 'light');
     expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('light');
@@ -245,19 +274,58 @@ test("a press before the menu's styles land waits, marked busy, and opens the me
 test.describe('with JavaScript disabled', () => {
     test.use({ javaScriptEnabled: false });
 
-    for (const [path, heading, ground, groundName] of [
-        ['/work', 'Bodies of work', SHELL_GROUND, "today's dark ground"],
-        ['/about', artist.profile.statementHeading, SHELL_GROUND, "the shell's dark ground"],
-    ] as const) {
-        test(`${path} shows its heading and SiteNav on ${groundName}, in Dark, with no theme control`, async ({ page }) => {
-            await page.emulateMedia({ colorScheme: 'light' });
+    for (const [scheme, shell] of [['dark', SHELL_GROUND], ['light', LIGHT_SHELL]] as const) {
+        for (const [path, heading] of [
+            ['/work', 'Bodies of work'],
+            ['/about', artist.profile.statementHeading],
+        ] as const) {
+            test(`${path} shows its heading and SiteNav in ${scheme} on a ${scheme} device, with no theme control`, async ({ page }) => {
+                await page.emulateMedia({ colorScheme: scheme });
+                await page.goto(path);
+                // The attribute is the server's either way: Light comes from its own stylesheet (scripts/noScriptLight.mjs).
+                await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+                await expect(page.locator('html')).toHaveCSS('color-scheme', scheme);
+                await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+                await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
+                // Nothing in the menu could work without JavaScript, so it isn't offered (R2-P2-6).
+                await expect(page.getByRole('button', { name: /^Theme:/ })).toHaveCount(0);
+                expect(await bodyBackground(page)).toBe(shell);
+            });
+        }
+    }
+
+    test('a page that does not exist is Light on a light device too', async ({ page }) => {
+        await page.emulateMedia({ colorScheme: 'light' });
+        for (const path of ['/does-not-exist', '/work/does-not-exist']) {
             await page.goto(path);
-            await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-            await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-            await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
-            // Nothing in the menu could work without JavaScript, so it isn't offered (R2-P2-6).
-            await expect(page.getByRole('button', { name: /^Theme:/ })).toHaveCount(0);
-            expect(await bodyBackground(page)).toBe(ground);
+            await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+            expect(await bodyBackground(page), path).toBe(LIGHT_SHELL);
+        }
+    });
+
+    // The sheet is gathered from the stylesheets at build time, so this holds it to what a visitor with scripts gets.
+    for (const width of [390, 1280]) {
+        test(`Light without scripts is Light with them, at ${width} px`, async ({ page, browser }) => {
+            const scripted = await browser.newContext({ javaScriptEnabled: true, baseURL: CATALOG_ORIGIN, colorScheme: 'light', reducedMotion: 'reduce', viewport: { width, height: 800 } });
+            await page.setViewportSize({ width, height: 800 });
+            await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+            const other = await scripted.newPage();
+            const looks = (target: Page) =>
+                target.locator('body, nav[aria-label="Primary"], main, main :is(h1, h2, p, a, figure, figcaption, img, picture, li, span)').evaluateAll((els) =>
+                    els
+                        .filter((el) => el.getClientRects().length > 0)
+                        .map((el) => {
+                            const s = getComputedStyle(el);
+                            return `${el.tagName} ${[s.color, s.backgroundColor, s.borderTopColor, s.borderRadius, s.boxShadow, s.fontFamily, s.width, s.marginTop].join(' | ')}`;
+                        }),
+                );
+            for (const path of ['/work', `/work/${HOME_SERIES.slug}`, '/about']) {
+                await Promise.all([page.goto(path), other.goto(path)]);
+                await waitForHydration(other);
+                await expect(other.locator('html')).toHaveAttribute('data-theme', 'light');
+                expect(await looks(page), path).toEqual(await looks(other));
+            }
+            await scripted.close();
         });
     }
 });

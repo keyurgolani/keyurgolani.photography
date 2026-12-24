@@ -1,3 +1,4 @@
+import { curly } from '../../site/curly';
 import { MAX_SLUG_LENGTH, SLUG_RE } from '../schema';
 import type { FocalPoint, SeriesRecord } from '../types';
 
@@ -14,6 +15,12 @@ export const CENTER: FocalPoint = Object.freeze({ x: 0.5, y: 0.5 });
 /** Authored text only when it holds something. */
 export function text(value: unknown): string | null {
     return typeof value === 'string' && /\S/.test(value) ? value : null;
+}
+
+/** The owner's words for a visitor, when there are any: text(), with its marks curled (lib/site/curly.ts). */
+export function words(value: unknown): string | null {
+    const typed = text(value);
+    return typed === null ? null : curly(typed);
 }
 
 /** An authored focal point when both coordinates fall in 0 to 1, else null. */
@@ -85,6 +92,15 @@ export function openableSeries(source: OpenableSource, series: SeriesRecord): bo
     if (!dimension(series.derived?.photoCount)) return false;
     // order.duplicate-photo blocks a repeated member at render, so no preview or revision holds one.
     return source.photosOf(series.id).length > 0;
+}
+
+/**
+ * The next series Work lists that its own link opens, in Work's order. Null
+ * after the last. The end of a series page and its last photograph both name it.
+ */
+export function nextOpenSeries(source: OpenableSource & { seriesBySlug(slug: string): { series: SeriesRecord } | null }, series: SeriesRecord): SeriesRecord | null {
+    const all = source.listSeries();
+    return all.slice(all.indexOf(series) + 1).find((record) => openableSeries(source, record) && seriesParams(record.slug) !== null && source.seriesBySlug(record.slug)?.series === record) ?? null;
 }
 
 /**

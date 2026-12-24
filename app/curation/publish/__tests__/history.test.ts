@@ -113,7 +113,7 @@ describe('the page read', () => {
         expect(history.entries[0].from).toBe('Replaced revision 1: 1 series changed.');
         const plan = history.plans[1];
         expect(plan).toMatchObject({ revision: 1, active: 2, impact: [{ text: 'Changes 1 series: Salt Roads' }] });
-        expect(plan.draftNote).toMatch(/^Your draft stays, and this screen then compares it against revision 1\./);
+        expect(plan.draftNote).toBe("Your draft goes back to revision 1 as well. Changes you haven't published stay on top of it. Restoring revision 2 brings the rest back. If one of your changes clashes with revision 1, Publish stays locked until you settle it.");
     });
 });
 
@@ -197,6 +197,23 @@ describe('the answers', () => {
         expect(after.history.done?.jump).toEqual({ label: `${conflicted.length > 1 ? 'Go to the first change' : 'Go to the change'}: Salt Roads`, target: `${conflicted[0].id}-summary` });
     });
 
+    it('does to the draft what the dialog says: back to the restored revision, unpublished words on top, and the rest back with the later one', async () => {
+        await onRoot(() => createHistoryFixture());
+        const { editBehindThePage, BREAKWATER, LOW_TIDE } = await import('@/test/helpers/publishFixture');
+        await editBehindThePage(fixture, 'Not published yet.');
+        const before = await page();
+        const lowTide = async () => {
+            const series = await readAuthoredRecord(fixture.root, 'series', LOW_TIDE);
+            return { photograph: series?.photoIds.includes(BREAKWATER), statement: series?.statement };
+        };
+        expect(await lowTide()).toEqual({ photograph: true, statement: 'Not published yet.' });
+        await restore(before.history, 2);
+        expect(await lowTide()).toEqual({ photograph: false, statement: 'Not published yet.' });
+        await restore((await page()).history, 3);
+        expect(await lowTide()).toEqual({ photograph: true, statement: 'Not published yet.' });
+        expect((await page()).view.draftId).toBe(before.view.draftId);
+    });
+
     it('answers lock held at once, with what stays live, and writes nothing', async () => {
         await onRoot(() => createHistoryFixture());
         const { history } = await page();
@@ -234,7 +251,10 @@ describe('the answers', () => {
         const { history } = await page();
         expect((await restore(history, 2)).answer?.kind).toBe('restored');
         const result = resultOf(await restore(history, 2));
-        expect(result).toMatchObject({ tone: 'done', heading: 'Revision 2 is already live', actions: ['reload'], moved: { impact: 'hide' } });
+        expect(result).toMatchObject({ tone: 'done', heading: 'Revision 2 is already live', actions: ['reload'], moved: { impact: 'hide' }, reason: 'saved' });
+        // The first press saved the reason, as a press whose answer was lost does. Another one typed since saved nothing.
+        expect(resultOf(await restore(history, 2, 'Other words.')).reason).toBe('unused');
+        expect((await page()).history.entries[0].reason?.text).not.toBe('Other words.');
     });
 });
 
@@ -255,7 +275,8 @@ describe("16-3's answer carries History", () => {
             ['Revision 1', null, 'restore'],
         ]);
         expect(localize(history?.entries[0].when ?? '')).toMatch(/ by you, from this screen\.$/);
-        expect(history?.plans[2]?.draftNote).toBeUndefined();
+        // Nothing is left in the draft to clash, but a restore still moves it, so the dialog still says so.
+        expect(history?.plans[2]?.draftNote).toBe("Your draft goes back to revision 2 as well. Changes you haven't published stay on top of it. Restoring revision 3 brings the rest back.");
     });
 
     it('not after Changed meanwhile, which moved only the candidate', async () => {
@@ -291,7 +312,7 @@ describe('History follows every 16-3 answer that moved the pointer, and only tho
         expect(answer.kind).toBe('someone-published');
         const history = historyOf(answer);
         expect(history?.entries[0]).toMatchObject({ title: 'Revision 3', badge: { text: 'Live now' } });
-        expect(history?.plans[2]?.draftNote).toMatch(/^Your draft stays/);
+        expect(history?.plans[2]?.draftNote).toMatch(/^Your draft goes back to revision 2 as well\..* If one of your changes clashes with revision 2,/);
     });
 
     it('already live: History read again, the candidate live', async () => {
@@ -364,10 +385,31 @@ describe('an interrupted restore, through the action (high review M5)', () => {
         expect((await readActivePointer(fixture.root))?.revisionId).toBe(r2);
         // Finish restoring posts the same form: the restore settles under the lock and reads as already live.
         const finished = resultOf(await restore(history, 2));
-        expect(finished).toMatchObject({ tone: 'done', heading: 'Revision 2 is already live' });
+        expect(finished).toMatchObject({ tone: 'done', heading: 'Revision 2 is already live', reason: 'saved' });
         expect(finished.body).toContain('History now records the restore that was interrupted.');
         const restores = (await listActivations(fixture.root)).filter((entry) => entry.kind === 'rollback' && entry.status === 'committed');
         expect(restores).toHaveLength(1);
+    });
+});
+
+describe('a restore that stopped halfway, on the page loaded again', () => {
+    it('shows no change the owner never made, and finishing it leaves only their own', async () => {
+        await onRoot(() => createHistoryFixture());
+        const { editBehindThePage } = await import('@/test/helpers/publishFixture');
+        await editBehindThePage(fixture, 'Not published yet.');
+        const { history } = await page();
+        const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.mocked(rollback).mockImplementationOnce((options) => actualRollback({ ...options, hooks: { afterStep: (at) => { if (at === 11) throw new Error('Test: the restore stops after step 11.'); } } }));
+        await restore(history, 2);
+        quiet.mockRestore();
+        const half = await page();
+        expect(half.view).toMatchObject({ unfinished: 'rollback', kind: 'nothing', active: { number: 2 } });
+        const finished = await publishAction(IDLE_STATE, form({ intent: 'finish', active: half.view.active.revisionId }));
+        expect(finished.answer?.kind).toBe('finished');
+        const { view } = await page();
+        expect(view.unfinished).toBeUndefined();
+        expect(view.kind).toBe('ledger');
+        expect(view.ledger.authored.map((row) => row.summary)).toEqual(['Low Tide Hours: the statement changes']);
     });
 });
 

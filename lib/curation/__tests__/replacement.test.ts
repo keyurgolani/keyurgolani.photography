@@ -620,14 +620,18 @@ describe('leave in draft after a confirm', { timeout: 60_000 }, () => {
         const ready = await shown(w);
         expect(ready.replacement).toEqual({ draft: 'other', live: false, decideLater: 'keeps' });
         expect(ready.primaryUnavailable).toBe(REPLACEMENT_HINT.keeps);
+        // Both pictures, each its own version's (fc-27), until the new one is live.
+        const both = { live: expect.stringContaining(`/${w.a}/`), next: expect.stringContaining(`/${w.b}/`) };
+        expect(ready.versions).toEqual(both);
 
         // Confirmed (curation confirm): in the draft only, while the live revision serves A.
         const confirmed = await confirm(w, await w.event());
         expect(confirmed).toMatchObject({ ok: true });
         const done = await shown(w);
         expect(done.replacement).toEqual({ draft: 'new', live: false, decideLater: 'put-back' });
+        expect(done.versions).toEqual(both);
         expect(statusLabel(done)).toEqual({ text: CONFIRMED_LABEL, tone: 'approved' });
-        expect(systemResponse(done, labelOf)).toBe('The draft uses the new version. Visitors keep the current one until you publish.');
+        expect(systemResponse(done, labelOf)).toBe('The draft uses the new version. What visitors see stays the same until you publish.');
         // No Decide later on a confirmed item, so no hint to choose it, and Reopen's hint says what it's for.
         expect(done.can.defer).toBe(false);
         expect(done.primaryUnavailable).toBeNull();
@@ -651,7 +655,8 @@ describe('leave in draft after a confirm', { timeout: 60_000 }, () => {
         w.revisionId = live.revisionId as string;
         const published = await shown(w);
         expect(published.replacement).toMatchObject({ draft: 'new', live: true });
-        expect(systemResponse(published, labelOf)).toBe('The draft uses the new version, and so does the live revision.');
+        expect(published.versions).toBeNull();
+        expect(systemResponse(published, labelOf)).toBe('The draft uses the new version, and so does the live site.');
     });
 
     it('refuses Decide later on the page in its own words once the photo record moved since the confirm, and says the same after a refresh', async () => {
@@ -706,7 +711,7 @@ describe('leave in draft after a confirm', { timeout: 60_000 }, () => {
         fs.writeFileSync(file, Buffer.from('not the committed bytes'));
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         const damaged = await deferItem({ status: 'idle' }, pageForm(w, await w.event()));
-        expect(damaged).toMatchObject({ status: 'failed', action: 'defer', message: "The earlier version of this photograph has derivatives that don't check out, so Decide later can't put it back. The draft keeps the new version. Nothing was written. The server log names the problem." });
+        expect(damaged).toMatchObject({ status: 'failed', action: 'defer', message: "The earlier version of this photograph has web copies that don't check out, so Decide later can't put it back. The draft keeps the new version. Nothing was saved. The server log names the problem." });
         expect(warn).toHaveBeenCalledTimes(1);
         fs.writeFileSync(file, bytes);
         // A's set isn't ready in the registry.
@@ -721,7 +726,7 @@ describe('leave in draft after a confirm', { timeout: 60_000 }, () => {
         expect(REPLACEMENT_HINT.blocked).toBe("The earlier version of this photograph isn't ready to show on the site, so Decide later can't put it back. The draft keeps the new version. Dismiss this item to keep the new version, or leave it open until the earlier version is ready, then choose Decide later to put that one back.");
         expect(before.primaryUnavailable).not.toMatch(/puts the earlier version back/);
         const notReady = await deferItem({ status: 'idle' }, pageForm(w, await w.event()));
-        expect(notReady).toMatchObject({ status: 'refused', action: 'defer', message: "The earlier version of this photograph isn't ready to show on the site, so Decide later can't put it back. The draft keeps the new version. Nothing was written. Dismiss this item to keep the new version, or leave it open until the earlier version is ready, then choose Decide later to put that one back." });
+        expect(notReady).toMatchObject({ status: 'refused', action: 'defer', message: "The earlier version of this photograph isn't ready to show on the site, so Decide later can't put it back. The draft keeps the new version. Nothing was saved. Dismiss this item to keep the new version, or leave it open until the earlier version is ready, then choose Decide later to put that one back." });
         expect(layers(w).authored).toEqual(written.authored);
         expect(layers(w).curation).toEqual(written.curation);
         expect((await photoRecord(w)).assetRevision).toBe(w.b);
@@ -1339,7 +1344,7 @@ describe('a replacement superseded by newer bytes (#17)', { timeout: 60_000 }, (
         expect(settled).toMatchObject({ status: 'resolved', candidate: { state: 'failed', failure: 'superseded' } });
         expect(settled.decisions.at(-1)).toMatchObject({ action: 'close', by: 'watcher', reason: CLOSE_REASONS.superseded });
         expect(closeCauseOf(CLOSE_REASONS.superseded)).toBe('superseded');
-        expect(resolvedResponse({ kind: 'superseded' }, 'replacement')).toBe('The file changed again before this version was built, so the newer replacement item reviews it instead.');
+        expect(resolvedResponse({ kind: 'superseded' }, 'replacement')).toBe('The file changed again before this version was ready, so the newer replacement item shows it instead.');
     });
 
     it('opens again, without the refused set, when its bytes come back, and the newer item closes', async () => {

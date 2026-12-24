@@ -154,6 +154,31 @@ describe('rebaseWorkingLayer', { timeout: 30_000 }, () => {
         ]);
     });
 
+    it('puts a series a rollback brings back on Work where that revision had it, and going forward again gives the later revision back', async () => {
+        const { catalog, root, run, edit, record, rollBack } = await setup({ seed: 105, photos: 6, series: 3 });
+        const [a, b, c] = catalog.series.map((series) => series.id);
+        const first = await run();
+        // Off Work and hidden, published.
+        await edit<AuthoredSeries>('series', b, (series) => {
+            series.visibility = 'hidden';
+        });
+        await edit<AuthoredSite>('site', 'site', (site) => {
+            site.seriesOrder = [a, c];
+        });
+        const second = await run();
+
+        const report = await rollBack(ids(first), ids(second));
+        expect(report.conflicts).toEqual([]);
+        expect(await record<AuthoredSeries>('series', b)).toMatchObject({ visibility: 'published' });
+        expect((await record<AuthoredSite>('site', 'site')).seriesOrder).toEqual([a, b, c]);
+        // The draft is the restored revision: nothing is set to take the series down again.
+        expect(await publish({ dataRoot: root, actor: 'test', logger: quiet })).toMatchObject({ outcome: 'NO_CHANGES', candidateId: first.revisionId });
+
+        await rollBack(ids(second), ids(first));
+        expect(await record<AuthoredSeries>('series', b)).toMatchObject({ visibility: 'hidden' });
+        expect(await publish({ dataRoot: root, actor: 'test', logger: quiet })).toMatchObject({ outcome: 'NO_CHANGES', candidateId: second.revisionId });
+    });
+
     it('keeps the owner\'s move of a series the base revision hid through a rollback, with a conflict that blocks publish until a roll forward settles it', async () => {
         // #8's review, P3: as #15 will call it, through publish(), activateRevision() and rebaseWorkingLayer().
         const { catalog, root, run, edit, record, rollBack } = await setup({ seed: 104, photos: 6, series: 3 });

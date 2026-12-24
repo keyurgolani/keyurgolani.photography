@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Answer } from '@/lib/curation/publish-facts';
 import { HISTORY_LEAD, RESTORE_IDLE, type EntryView, type HistoryView, type PlanView, type RestoreState } from '@/lib/curation/publish-history';
 import { PublishAnswerContext, type PublishAnswerState } from '../HistoryContext';
+import { forgetDrafts } from '../../inbox/journey';
 import HistorySection from '../HistorySection';
 
 // #15's 15-4: the History section on 16-3's answers, without a server. An
@@ -42,6 +43,9 @@ function section(state: Partial<PublishAnswerState>) {
 
 const liveTitle = () => within(screen.getByText('Live now').closest('li') as HTMLElement).getByRole('heading').textContent;
 
+// A typed reason stays in the tab, so one test's isn't there for the next.
+afterEach(() => window.sessionStorage.clear());
+
 describe('HistorySection', () => {
     it('keeps History read again with the last answer that carried it, when a later answer carries none', () => {
         const { rerender } = render(section({}));
@@ -61,6 +65,71 @@ describe('HistorySection', () => {
         expect(restore).toHaveAttribute('aria-disabled', 'true');
         expect(restore).toHaveAttribute('data-off', 'true');
         expect(screen.getByText('You can restore again once this publish finishes.')).toHaveAttribute('id', 'history-paused');
+    });
+});
+
+describe("a restore's reason (left-1)", () => {
+    const NOTE = 'Not saved yet. Kept in this tab.';
+    const planOf = (revision: number): PlanView => ({ revisionId: `rev_${String(revision).repeat(64)}`, revision, hash: String(revision).repeat(8), activeRevisionId: `rev_${'3'.repeat(64)}`, active: 3, activeHash: '33333333', impact: [{ text: 'Changes 1 series: Salt Roads' }] });
+    const view: HistoryView = { ...historyOf([entry(3, 3, true), entry(2, 2, false), entry(1, 1, false)]), plans: { 1: planOf(1), 2: planOf(2) } };
+    const show = (post: () => Promise<RestoreState> = action) => render(<HistorySection view={view} action={post} openRestore={null} />);
+    const open = (revision: number) => fireEvent.click(screen.getByRole('button', { name: `Restore revision ${revision}` }));
+    const reason = () => document.getElementById('restore-reason') as HTMLTextAreaElement;
+    const assign = vi.fn();
+
+    beforeEach(() => {
+        assign.mockClear();
+        // jsdom has no showModal(), close() or scrollIntoView(), so these stand in.
+        Object.assign(HTMLDialogElement.prototype, {
+            showModal(this: HTMLDialogElement) {
+                this.setAttribute('open', '');
+            },
+            close(this: HTMLDialogElement) {
+                this.removeAttribute('open');
+            },
+        });
+        Element.prototype.scrollIntoView = () => undefined;
+        vi.stubGlobal('location', { ...window.location, hash: '', assign });
+    });
+    afterEach(() => {
+        const prototype = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
+        delete prototype.showModal;
+        delete prototype.close;
+        delete (Element.prototype as Partial<Element>).scrollIntoView;
+        vi.unstubAllGlobals();
+    });
+
+    it('is there again after Cancel, and after leaving the page, for the revision it was typed for only', () => {
+        const { unmount } = show();
+        open(1);
+        fireEvent.change(reason(), { target: { value: 'The new order reads wrong.' } });
+        expect(screen.getByText(NOTE)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        open(2);
+        expect(reason()).toHaveValue('');
+        // It says so before the press, not after it.
+        expect(document.getElementById('restore-reason-hint')).toHaveTextContent('Needed. A few words, saved with this entry in History.');
+        unmount();
+        show();
+        open(1);
+        expect(reason()).toHaveValue('The new order reads wrong.');
+        expect(screen.getByText(NOTE)).toBeInTheDocument();
+        forgetDrafts();
+        expect(window.sessionStorage).toHaveLength(0);
+    });
+
+    it.each([
+        ['goes with the restore', { kind: 'restored', sequence: 4 }, 0],
+        ['goes when an earlier press had saved it', { kind: 'result', result: { tone: 'done', heading: 'Revision 1 is already live', body: [], actions: ['reload'], reason: 'saved' } }, 0],
+        ['stays when nothing was restored', { kind: 'result', result: { tone: 'alert', heading: 'Another revision went live', body: [], actions: ['reload'] } }, 1],
+    ] as const)('%s', async (_what, answer, left) => {
+        show(async () => ({ serial: 1, answer }) as unknown as RestoreState);
+        open(1);
+        fireEvent.change(reason(), { target: { value: 'The new order reads wrong.' } });
+        fireEvent.submit(reason().closest('form')!);
+        await waitFor(() => expect(screen.queryByText(NOTE)).toBeNull());
+        expect(window.sessionStorage).toHaveLength(left);
+        expect(reason()).toHaveValue('The new order reads wrong.');
     });
 });
 
@@ -186,5 +255,25 @@ describe('the restore dialog with editorial errors', () => {
         expect(format).toHaveFocus();
         expect(within(dialog).getByLabelText('Why are you restoring it?')).toHaveAttribute('aria-invalid', 'true');
         expect(post).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['saved', 'Saved with this entry in History.'],
+        ['unused', 'Not saved: it was already live.'],
+        [undefined, 'Not saved: nothing was restored.'],
+    ] as const)('says under the reason what became of it once nothing is left to restore (%s)', async (reason, hint) => {
+        // jsdom lays nothing out, so it has no scrollIntoView.
+        vi.spyOn(document, 'getElementById').mockImplementation((id) => {
+            const found = document.querySelector<HTMLElement>(`[id="${id}"]`);
+            if (found) found.scrollIntoView = () => undefined;
+            return found;
+        });
+        const post = vi.fn(async (): Promise<RestoreState> => ({ serial: 1, answer: { kind: 'result', result: { tone: 'done', heading: 'Revision 4 is already live', body: [], actions: ['reload'], ...(reason ? { reason } : {}) } } }));
+        const dialog = openDialog(post);
+        for (const box of within(dialog).getAllByRole('checkbox')) fireEvent.click(box);
+        fireEvent.change(within(dialog).getByLabelText('Why are you restoring it?'), { target: { value: 'Again.' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Restore revision 4' }));
+        await within(dialog).findByRole('heading', { name: 'Revision 4 is already live' });
+        expect(document.getElementById('restore-reason-hint')).toHaveTextContent(hint);
     });
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { framedBy } from './framedBy';
 
 interface SameOriginPostFormProps {
   /** The same-origin URL the form posts to. */
@@ -15,6 +16,14 @@ interface SameOriginPostFormProps {
   alertClassName?: string;
   /** Puts that line after the fields, ahead of the button, where a form shows its refusals under the field. It follows the button otherwise. */
   alertBeforeButton?: boolean;
+  /** Where the answer leads when it went through as meant. In a frame, the page around it then loads again instead. */
+  doneAt?: string;
+  /** In a frame, takes any other answer, a refusal, instead of the whole window: the frame can move there without a page load, which it may not make. */
+  refusedInFrame?: (url: string) => void;
+  /** Sends nothing for now, and the button says so. It stays focusable, as it does while a post is on its way. */
+  closed?: boolean;
+  /** Asked before each post; false sends nothing. */
+  confirm?: () => boolean;
   /** Runs once the post went through, before the page goes on. */
   onDone?: () => void;
   /** The fields before the button, if any. */
@@ -22,7 +31,9 @@ interface SameOriginPostFormProps {
 }
 
 /**
- * A form that posts with fetch, then goes where the answer led.
+ * A form that posts with fetch, then goes where the answer led. In the
+ * preview's frame the whole window goes: the page the answer names may not
+ * be framed, so the frame would be left blank.
  *
  * The curator's pages send `Referrer-Policy: no-referrer`, and under that
  * policy a browser sends `Origin: null` on a plain form post, which the
@@ -48,6 +59,10 @@ export default function SameOriginPostForm({
   buttonClassName,
   alertClassName,
   alertBeforeButton = false,
+  doneAt,
+  refusedInFrame,
+  closed = false,
+  confirm,
   onDone,
   children,
 }: SameOriginPostFormProps) {
@@ -68,16 +83,26 @@ export default function SameOriginPostForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending) return;
+    if (sending || closed || confirm?.() === false) return;
+    const form = event.currentTarget;
     setSending(true);
     setFailed(false);
     try {
       const body = new URLSearchParams();
-      for (const [name, value] of new FormData(event.currentTarget)) if (typeof value === 'string') body.append(name, value);
+      for (const [name, value] of new FormData(form)) if (typeof value === 'string') body.append(name, value);
       const response = await fetch(action, { method: 'POST', body, credentials: 'same-origin', cache: 'no-store' });
       if (response.redirected && new URL(response.url).origin === window.location.origin) {
         onDone?.();
-        window.location.assign(response.url);
+        const around = framedBy();
+        if (around === null) window.location.assign(response.url);
+        // Signed in: the page around the frame opens again at its own address, and its frame with it. Not a reload, in
+        // which Firefox opens the frame where it last was: here, which no frame may load.
+        else if (doneAt !== undefined && response.url === new URL(doneAt, window.location.href).href) around.location.replace(around.location.pathname + around.location.search);
+        else if (refusedInFrame) {
+          form.reset();
+          refusedInFrame(response.url);
+          setSending(false);
+        } else around.location.assign(response.url);
         return;
       }
       setFailed(true);
@@ -97,7 +122,7 @@ export default function SameOriginPostForm({
     <form className={className} method="post" action={action} onSubmit={submit} aria-busy={sending || undefined} data-settled={settled || undefined}>
       {children}
       {alertBeforeButton ? alert : null}
-      <button ref={button} className={buttonClassName} type="submit" disabled={!ready} aria-disabled={sending || undefined}>
+      <button ref={button} className={buttonClassName} type="submit" disabled={!ready} aria-disabled={sending || closed || undefined}>
         {sending && pendingLabel ? pendingLabel : submitLabel}
       </button>
       {alertBeforeButton ? null : alert}

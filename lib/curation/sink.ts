@@ -1,3 +1,4 @@
+import { isDeletedSeries } from '../catalog/deleted-series';
 import { readActivePointer, readAuthoredRecord, readAuthoredSeries, RecordUnusableError } from '../catalog/working-layer';
 import { ASSET_REVISION_RE, PHOTO_ID_RE } from '../identity/ids';
 import { massMissing } from '../identity/library';
@@ -143,7 +144,7 @@ async function suggestContext(root: string, logger: Logger, registry: Registry |
         rules = { state: 'invalid', reason: error.message };
     }
     if (rules.state === 'invalid') logger.warn(`[curation] curation/rules.json is not valid (${rules.reason}), so no series is suggested.`);
-    const { series } = await readAuthoredSeries(root);
+    const series = (await readAuthoredSeries(root)).series.filter((entry) => !isDeletedSeries(entry));
     return {
         rules,
         knownSeries: new Set(series.map((entry) => entry.id)),

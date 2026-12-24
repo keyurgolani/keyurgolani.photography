@@ -11,7 +11,7 @@ import { encodeLqip, encodeVariant } from '../../identity/profile';
 import { VARIANT_FORMATS, VARIANT_WIDTHS } from '../../identity/variants';
 import { readAboutPortrait, resetAboutPortraitReader } from '../aboutPortrait';
 import { SITE_CONFIG_ENV } from '../dir';
-import { aboutPortraitView, createPortraitHandler, ENCODE_RETRY, portraitUrl, portraitVariant, PRIVATE_NO_STORE, resetPortraitVariants } from '../portraitVariants';
+import { aboutPortraitView, createPortraitHandler, ENCODE_RETRY, portraitShareImage, portraitUrl, portraitVariant, PRIVATE_NO_STORE, resetPortraitVariants } from '../portraitVariants';
 
 // The real encoder, wrapped, so a test can make one encode fail or return something else.
 vi.mock('../../identity/profile', async (importOriginal) => {
@@ -82,6 +82,32 @@ afterEach(async () => {
     encode.mockReset();
     vi.mocked(encodeLqip).mockReset();
     fs.rmSync(root, { recursive: true, force: true });
+});
+
+describe("the portrait's share picture", () => {
+    it('is a 1200 by 630 JPEG at the URL About names, with nothing of the source file in it', async () => {
+        put('portrait.jpg', (await leakyJpeg()).jpeg);
+        const share = await portraitShareImage('Pat Artist');
+        expect(share).toMatchObject({ width: 1200, height: 630, alt: 'Portrait of Pat Artist' });
+        const response = await get(share!.url);
+        expect([response.status, response.headers.get('content-type'), response.headers.get('cache-control')]).toEqual([200, 'image/jpeg', 'public, max-age=31536000, immutable']);
+        const data = Buffer.from(await response.arrayBuffer());
+        const { width, height, exif, xmp, iptc, icc } = await sharp(data).metadata();
+        expect({ width, height, exif, xmp, iptc, icc }).toEqual({ width: 1200, height: 630, exif: undefined, xmp: undefined, iptc: undefined, icc: undefined });
+        for (const value of [...Object.values(PRIVATE_VALUES), ...Object.values(KEPT_VALUES), 'GPS', 'Exif']) expect(data.toString('latin1')).not.toContain(value);
+    });
+
+    it("follows portrait.json's focal point, refuses any other crop, and goes with the portrait", async () => {
+        put('portrait.jpg', await jpeg());
+        put('portrait.json', JSON.stringify({ focalPoint: { x: 50, y: 20 } }));
+        const { url } = (await portraitShareImage('Pat Artist'))!;
+        expect(url).toMatch(/\/share1-50-20\.jpg$/);
+        expect((await get(url)).status).toBe(200);
+        expect((await get(url.replace('50-20', 'whole'))).status).toBe(404);
+        fs.rmSync(about('portrait.jpg'));
+        expect(await portraitShareImage('Pat Artist')).toBeNull();
+        expect((await get(url)).status).toBe(404);
+    });
 });
 
 describe('the portrait derivatives', () => {

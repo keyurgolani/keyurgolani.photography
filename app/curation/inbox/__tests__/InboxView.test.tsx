@@ -6,6 +6,7 @@ import { eventIdOf, eventKey } from '@/lib/curation/events';
 import { loadInbox } from '@/lib/curation/inbox';
 import {
     ARCHIVE_TAKEDOWN,
+    ARCHIVE_UNSEEN,
     archiveQuestion,
     bindAnswer,
     CONFIRM_UNAVAILABLE,
@@ -19,6 +20,7 @@ import {
     type InboxView,
     type SeriesOption,
 } from '@/lib/curation/inbox-view';
+import { ITEM_CHANGED_EVENT } from '@/lib/curation/inbox-watch';
 import { createCurationSink } from '@/lib/curation/sink';
 import { setDataDir } from '@/test/helpers/tempDataRoot';
 
@@ -50,6 +52,7 @@ vi.mock('../actions', () => {
         archiveItem: make('archive'),
         restoreItem: make('restore'),
         releaseItem: make('release'),
+        resolveItem: make('resolve'),
         // #14's A8: the list's bulk form. InboxScreen.test.tsx checks what it sends.
         bulkItems: async () => ({ status: 'idle' }),
     };
@@ -57,6 +60,7 @@ vi.mock('../actions', () => {
 
 const { default: InboxList } = await import('../InboxList');
 const { default: InboxDetailView } = await import('../InboxDetailView');
+const { keepPage } = await import('../../keepPage');
 const { default: WatcherNotice } = await import('../WatcherNotice');
 const { navigation, rememberedRow, rememberRow } = await import('../journey');
 
@@ -99,7 +103,7 @@ function detail(overrides: Partial<InboxDetail> = {}): InboxDetail {
         lastObservedAt: '2026-02-01T00:00:00.000Z',
         capturedDate: '2024-06-01',
         fromPath: null,
-        identity: 'Source present',
+        identity: 'In the library',
         derivatives: 'p_1 ready',
         previewUrl: `/api/curation/media/${P(9)}/${REV}/p_${'c'.repeat(16)}/w800.webp`,
         facts: [{ label: 'Capture date', value: '1 June 2024', dateTime: '2024-06-01' }],
@@ -125,6 +129,7 @@ function detail(overrides: Partial<InboxDetail> = {}): InboxDetail {
         resolvedBy: null,
         bindWaiting: null,
         suggestedFiles: [],
+        arrivalPaths: [],
         restores: null,
         release: false,
         ...overrides,
@@ -147,7 +152,7 @@ describe('the list', () => {
     it('says how many items need judgment, links each, and marks the open one', () => {
         renderInbox(view({ items: [item(), item({ id: EVT(2), type: 'replacement', group: 'waiting', title: 'Replacement building', waiting: 'its new derivatives are still building' })], waiting: 1 }));
         expect(screen.getByRole('heading', { level: 1, name: 'Curation inbox' })).toBeInTheDocument();
-        expect(screen.getByText('1 of 2 items requires judgment, 1 waiting')).toBeInTheDocument();
+        expect(screen.getByText('1 of 2 items needs a decision, 1 waiting')).toBeInTheDocument();
         // A phone's way back lands on the open item's row.
         expect(screen.getByRole('link', { name: 'Back to inbox' })).toHaveAttribute('href', `/curation/inbox#row-${EVT(1)}`);
         const links = screen.getAllByRole('link', { name: /photograph|Replacement/ });
@@ -195,19 +200,23 @@ describe('the list', () => {
         }
     });
 
-    it('leads each row with its file name, then the type, the folder and the ID head and tail', () => {
-        renderInbox(view({ items: [item(), item({ id: EVT(2), photoId: P(10), shortId: SHORT(10), sourcePath: 'trips/harbor-2.jpg' }), item({ id: EVT(3), photoId: P(11), shortId: SHORT(11), sourcePath: 'top.jpg' })] }));
+    it('leads each row with its file name, and says the folder its rows share once, above them (m-252)', () => {
+        renderInbox(view({ items: [item(), item({ id: EVT(2), photoId: P(10), shortId: SHORT(10), sourcePath: 'trips/harbor-2.jpg' }), item({ id: EVT(3), photoId: P(11), shortId: SHORT(11), sourcePath: 'top.jpg' }), item({ id: EVT(4), photoId: P(12), shortId: SHORT(12), sourcePath: 'returned/one.jpg' })] }));
         const links = screen.getAllByRole('link', { name: /New photograph/ });
         // The bold slot is what tells the rows apart. The type's title would only say the badge again, so it isn't there.
-        expect(links.map((link) => link.querySelector('strong')?.textContent)).toEqual(['harbor-1.jpg', 'harbor-2.jpg', 'top.jpg']);
+        expect(links.map((link) => link.querySelector('strong')?.textContent)).toEqual(['harbor-1.jpg', 'harbor-2.jpg', 'top.jpg', 'one.jpg']);
         expect(within(links[0]).queryByText('Uncurated photograph')).toBeNull();
-        expect(within(links[0]).getByText('trips/')).toBeInTheDocument();
-        expect(within(links[0]).getByText('ph_0000…0009')).toBeInTheDocument();
-        expect(within(links[1]).getByText('ph_0000…0010')).toBeInTheDocument();
-        // A file at the top of the library has no folder to show.
-        expect(within(links[2]).queryByText(/\/$/)).toBeNull();
-        // The name, then the badge: what a screen reader hears first is which photograph it is. jsdom runs the parts together, as it lays nothing out.
-        expect(links[0]).toHaveAccessibleName(/^harbor-1\.jpg\s*New photograph\s*trips\//);
+        const shared = within(screen.getByRole('region', { name: 'Curation inbox' })).getByText('trips/');
+        expect(links.some((link) => link.contains(shared))).toBe(false);
+        expect(within(screen.getByRole('list', { name: 'Needs a decision, trips' })).getAllByRole('link')).toEqual(links.slice(0, 2));
+        // A row on its own says its folder itself, and so does a file at the top of the library, which no heading above is about.
+        expect(within(links[2]).getByText('Top folder')).toBeInTheDocument();
+        expect(within(links[3]).getByText('returned/')).toBeInTheDocument();
+        // An ID tells nobody which photograph it is: the item shows it in full.
+        expect(links.map((link) => link.textContent).join()).not.toContain('ph_');
+        // The name, then the type, which only shows where it isn't a new photograph: a screen reader still hears both.
+        expect(links[0]).toHaveAccessibleName(/^harbor-1\.jpg\s*New photograph/);
+        expect(links[0].querySelector('[data-tone]')).toBeNull();
     });
 
     it("keeps a row's title where it says more than the type", () => {
@@ -219,7 +228,7 @@ describe('the list', () => {
 
     it('says an empty inbox is empty once, in one wording, with where photographs go in', () => {
         renderInbox(view({ items: [], needsJudgment: 0, selected: null }));
-        expect(screen.getByRole('heading', { name: 'Nothing requires judgment' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Nothing needs a decision' })).toBeInTheDocument();
         // No count above it, and nothing on the detail side, so "nothing" is said once.
         expect(screen.queryByText(/items? requires? judgment/)).toBeNull();
         expect(screen.queryByRole('region', { name: 'Item' })).toBeNull();
@@ -227,18 +236,20 @@ describe('the list', () => {
         expect(screen.getAllByText(/library folder/)).toHaveLength(1);
         expect(screen.queryByText(/its suggestion shows here/)).toBeNull();
         expect(screen.queryByRole('form')).toBeNull();
-        expect(screen.getAllByText(/Nothing requires judgment/)).toHaveLength(1);
+        expect(screen.getAllByText(/Nothing needs a decision/)).toHaveLength(1);
+        // What's next, once the last photograph is decided (m-255).
+        expect(screen.getByRole('link', { name: 'Preview & publish' })).toHaveAttribute('href', '/curation/publish');
     });
 
     it('keeps the count and the quiet line on the detail side once items are listed but none needs judgment', () => {
         renderInbox(view({ items: [item({ status: 'approved', group: 'settled' })], needsJudgment: 0, selected: null }));
-        expect(screen.getByText('0 of 1 item requires judgment')).toBeInTheDocument();
+        expect(screen.getByText('0 of 1 item needs a decision')).toBeInTheDocument();
         expect(screen.getByRole('region', { name: 'Item' })).toHaveTextContent('Nothing left to decide. Pick an item from the list to look at it again.');
     });
 
     it('names the total beside the count needing judgment once settled items are listed too', () => {
         renderInbox(view({ items: [item(), item({ id: EVT(2), status: 'approved', group: 'settled' }), item({ id: EVT(3), status: 'dismissed', group: 'settled' })] }));
-        expect(screen.getByText('1 of 3 items requires judgment')).toBeInTheDocument();
+        expect(screen.getByText('1 of 3 items needs a decision')).toBeInTheDocument();
     });
 
     it('shows a source name with control, bidi, and zero-width characters escaped, in its row and its heading', async () => {
@@ -279,31 +290,35 @@ describe('the detail', () => {
     it('leads with the file name, its folder and capture date, and the photograph, then the form; the photo ID and the revision are in Source facts, each once in full', () => {
         renderInbox();
         expect(screen.getByRole('img', { name: 'Candidate photograph harbor-1.jpg' })).toHaveAttribute('src', expect.stringMatching(/^\/api\/curation\/media\//));
+        // A larger copy of the same set, from the same curator-only route.
+        expect(screen.getByRole('link', { name: 'Open larger' })).toHaveAttribute('href', `/api/curation/media/${P(9)}/${REV}/p_${'c'.repeat(16)}/w1920.webp`);
         expect(screen.getByRole('heading', { level: 2, name: 'harbor-1.jpg' })).toBeInTheDocument();
         expect(screen.getByText('In trips, captured 1 June 2024')).toBeInTheDocument();
         // A new photograph's form comes straight after its name: nothing the curator has to read past.
         const form = screen.getByRole('heading', { level: 2, name: 'harbor-1.jpg' }).closest('header')!.nextElementSibling as HTMLElement;
         expect(within(form).getByLabelText('Draft description')).toBeInTheDocument();
-        expect(screen.queryByText('System response')).toBeNull();
+        expect(screen.queryByText('What happened')).toBeNull();
         const facts = screen.getByRole('region', { name: 'Source facts' });
         // The whole value is one text node, so a copy takes it whole, with no line break inside.
-        for (const [label, full] of [['Photo ID', P(9)], ['Asset revision', REV]] as const) {
+        for (const [label, full] of [['Photo ID', P(9)], ['File version', REV]] as const) {
             const cell = within(facts).getByText(label).nextElementSibling as HTMLElement;
             expect(cell.childNodes).toHaveLength(1);
             expect(cell.firstChild?.nodeType).toBe(Node.TEXT_NODE);
             expect(cell.textContent).toBe(full);
             expect(cell).not.toHaveAttribute('title');
         }
-        expect(screen.getByText('Draft only')).toBeInTheDocument();
-        // A new photograph has no published statement to keep.
-        expect(screen.queryByText('Published statement remains unchanged.')).toBeNull();
+        expect(screen.getByText('Not placed yet')).toBeInTheDocument();
         // The top keeps to human facts: no ID or hash there. Source facts sit apart from the suggestion.
         expect(form).not.toHaveTextContent(REV);
         expect(form).not.toHaveTextContent(P(9));
-        expect(within(facts).getByText('Source file').parentElement!.nextElementSibling).toHaveTextContent(/^Photo ID/);
-        expect(within(facts).getByText('Photo ID').parentElement!.nextElementSibling).toHaveTextContent(/^Asset revision/);
-        expect(within(facts).getByText('Identity status').nextElementSibling).toHaveTextContent('Source present');
-        expect(within(facts).getByText('Referenced by').nextElementSibling).toHaveTextContent('Nothing');
+        // Which file it is shows at once, and the IDs and the rest open on a press.
+        const more = within(facts).getByText('More about this file').closest('details')!;
+        expect(more).not.toHaveAttribute('open');
+        expect([...facts.querySelectorAll('dt')].filter((term) => !more.contains(term)).map((term) => term.textContent)).toEqual(['Source file', 'Capture date']);
+        expect(more.querySelector('dt')).toHaveTextContent('Photo ID');
+        expect(within(facts).getByText('Photo ID').parentElement!.nextElementSibling).toHaveTextContent(/^File version/);
+        expect(within(facts).getByText('File status').nextElementSibling).toHaveTextContent('In the library');
+        expect(within(facts).getByText('Used in').nextElementSibling).toHaveTextContent('Nothing');
         // One date format: the capture date and the observed time in words, each with its stored value in <time>.
         expect(within(facts).getByText('Capture date').nextElementSibling!.querySelector('time')).toHaveAttribute('dateTime', '2024-06-01');
         expect(within(facts).getByText('Capture date').nextElementSibling).toHaveTextContent('1 June 2024');
@@ -314,8 +329,8 @@ describe('the detail', () => {
         expect(observed).toHaveAttribute('dateTime', '2026-02-01T00:00:00.000Z');
         expect(observed).not.toHaveAttribute('title');
         expect(screen.queryByText(/\d{4}-\d{2}-\d{2}T/)).toBeNull();
-        expect(screen.getByRole('heading', { name: 'Reviewable suggestion' })).toBeInTheDocument();
-        expect(screen.getByText(/high confidence, by rules@abc/)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Place it' })).toBeInTheDocument();
+        expect(screen.getByText(/high confidence/)).toBeInTheDocument();
         // On a phone, a way back to the list from the top of the detail, to this item's row.
         expect(screen.getByRole('link', { name: 'Back to inbox' })).toHaveAttribute('href', `/curation/inbox#row-${EVT(1)}`);
         expect(screen.getByRole('link', { name: 'Back to inbox' }).compareDocumentPosition(screen.getByRole('img', { name: /^Candidate photograph/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -354,49 +369,55 @@ describe('the detail', () => {
         const facts = screen.getByRole('region', { name: 'Source facts' });
         expect(within(facts).queryByText('Failure')).toBeNull();
         expect(screen.getAllByText(/watcher doesn't read|not a format the watcher reads/)).toHaveLength(1);
+        expect(screen.queryByText('What happened')).toBeNull();
         // "No photo ID", as a value, in the detail.
         expect(screen.getByText('Photo ID').nextElementSibling).toHaveTextContent(/^No photo ID$/);
-        // No photograph, so no published statement to keep.
-        expect(screen.queryByText('Published statement remains unchanged.')).toBeNull();
-    });
-
-    it('says the published statement remains unchanged only where the active revision holds the photograph', () => {
-        renderInbox(view({ selected: detail({ type: 'missing', references: [{ kind: 'revision', id: ACTIVE }], can: { approve: false, edit: true, defer: true, dismiss: false, retry: false, reopen: false, confirm: false, bind: false, archive: false }, primaryUnavailable: MISSING_HINT.open }) }));
-        expect(screen.getByText('Published statement remains unchanged.')).toBeInTheDocument();
-        expect(screen.queryByText(/not a format the watcher reads/)).toBeNull();
     });
 
     it('names series by title and keeps the live revision apart, for a replacement and in Source facts', () => {
         renderInbox(view({ selected: detail({ type: 'replacement', photoId: P(2), shortId: SHORT(2), references: [{ kind: 'revision', id: ACTIVE }, { kind: 'series', id: 'ser_harbor' }, { kind: 'series', id: 'ser_draft' }], can: { approve: false, edit: true, defer: true, dismiss: false, retry: false, reopen: false, confirm: false, bind: false, archive: false }, primaryUnavailable: 'Not yet.' }) }));
-        expect(screen.getByText('Series membership').nextElementSibling).toHaveTextContent('Harbor, position 02; Draft series');
-        expect(screen.getByText('Title, description, and story stay attached to ph_0000…0002')).toBeInTheDocument();
-        expect(screen.getByText('Referenced by').nextElementSibling).toHaveTextContent('The live revision; series Harbor and Draft series (draft)');
+        expect(screen.getByText('Series', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Harbor, position 02; Draft series');
+        expect(screen.getByText('Its title, description and story stay with it')).toBeInTheDocument();
+        expect(screen.getByText('Used in').nextElementSibling).toHaveTextContent('The live site; series Harbor and Draft series (draft)');
         expect(screen.queryByText(/ser_harbor/)).toBeNull();
+    });
+
+    it('names a series deleted since, never by its ID, in what happened, what to do and what the rules suggest', () => {
+        const gone = [{ id: 'ser_monsoon', label: 'Monsoon' }];
+        const { unmount } = renderInbox(view({ gone, selected: detail({ status: 'approved', group: 'unplaced', unplacedSeries: 'ser_monsoon', lastApprovedSeries: 'ser_monsoon', placed: { alt: null, seriesIds: [] }, can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false } }) }));
+        expect(screen.getByText('What happened').nextElementSibling).toHaveTextContent('It was in Monsoon, which you deleted. No series holds it now, so it sits in the draft unassigned.');
+        expect(screen.getByText('No longer placed').nextElementSibling).toHaveTextContent('Reopen it to put it in another series.');
+        expect(document.body.innerHTML).not.toContain('ser_monsoon');
+        unmount();
+        renderInbox(view({ gone, selected: detail({ suggestions: { ...detail().suggestions, series: { value: 'ser_monsoon', confidence: 'high', evidence: [], producedBy: 'rules@1' } } as never }) }));
+        expect(screen.getByText('The rules suggested Monsoon, which you deleted. Choose another.')).toBeInTheDocument();
+        expect(screen.queryByText(/in the draft any more/)).toBeNull();
+        expect(document.body.innerHTML).not.toContain('ser_monsoon');
     });
 
     it('never calls an approval no longer placed approved', () => {
         renderInbox(view({ selected: detail({ status: 'approved', group: 'unplaced', unplacedSeries: 'ser_draft', lastApprovedSeries: 'ser_draft', placed: { alt: null, seriesIds: [] }, can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false } }) }));
-        expect(screen.queryByText('Suggestion approved')).toBeNull();
+        expect(screen.queryByText('Approved')).toBeNull();
         expect(screen.getByText('Approved, no longer placed')).toBeInTheDocument();
-        expect(screen.getByText('System response').nextElementSibling).toHaveTextContent(/approved into Draft series, but nothing holds its photo now/);
+        expect(screen.getByText('What happened').nextElementSibling).toHaveTextContent(/approved into Draft series, but no series holds it now/);
         expect(screen.queryByText(/waits here as a draft suggestion/)).toBeNull();
     });
 
     it('says once that an approval is in the draft, and where', () => {
         renderInbox(view({ selected: detail({ status: 'approved', group: 'settled', placed: { alt: null, seriesIds: ['ser_draft'] }, lastApprovedSeries: 'ser_draft', can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false } }) }));
-        expect(screen.getByText('Suggestion approved')).toBeInTheDocument();
-        expect(screen.getByText('System response').nextElementSibling).toHaveTextContent('In the draft, in Draft series. Nothing publishes until you publish.');
+        expect(screen.getByText('Approved')).toBeInTheDocument();
+        expect(screen.getByText('What happened').nextElementSibling).toHaveTextContent('In the draft, in Draft series. Nothing publishes until you publish.');
         expect(screen.queryAllByText(/Approved into the draft/)).toHaveLength(0);
     });
 
     it('says what a confirmed replacement holds, with no Decide later hint and no series or description to change (#17)', () => {
         const live = [{ kind: 'revision' as const, id: ACTIVE }, { kind: 'series' as const, id: 'ser_harbor' }];
         renderInbox(view({ selected: detail({ type: 'replacement', status: 'approved', group: 'settled', references: live, replacement: { draft: 'new', live: false, decideLater: 'put-back' }, can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false }, primaryUnavailable: null }) }));
-        expect(screen.getByText('New version confirmed')).toBeInTheDocument();
-        expect(screen.queryByText('Suggestion approved')).toBeNull();
-        expect(screen.getByText('System response').nextElementSibling).toHaveTextContent('The draft uses the new version. Visitors keep the current one until you publish.');
-        expect(screen.queryByText(/^Live in the active revision/)).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Confirm new asset revision' })).toBeNull();
+        expect(screen.getByText('New version chosen')).toBeInTheDocument();
+        expect(screen.queryByText('Approved')).toBeNull();
+        expect(screen.getByText('What happened').nextElementSibling).toHaveTextContent('The draft uses the new version. What visitors see stays the same until you publish.');
+        expect(screen.queryByText(/^Live on the site/)).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Use the new version' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Decide later' })).toBeNull();
         expect(screen.queryByText(/choose Decide later/)).toBeNull();
         expect(screen.queryByText(/series or description/)).toBeNull();
@@ -406,10 +427,10 @@ describe('the detail', () => {
 
     it('offers the suggested series, Leave unassigned, and the positions in that series', () => {
         renderInbox();
-        const series = screen.getByRole('combobox', { name: 'Suggested series' });
+        const series = screen.getByRole('combobox', { name: 'Series' });
         expect(series).toHaveValue('ser_harbor');
         expect(within(series).getAllByRole('option').map((option) => option.textContent)).toEqual(['Harbor', 'Draft series (draft)', 'Leave unassigned']);
-        const position = screen.getByRole('combobox', { name: 'Proposed sequence position' });
+        const position = screen.getByRole('combobox', { name: 'Position in the series' });
         expect(position).toHaveValue(`after:${P(1)}`);
         expect(within(position).getAllByRole('option').map((option) => option.textContent)).toEqual([
             'At the start',
@@ -420,29 +441,36 @@ describe('the detail', () => {
         ]);
     });
 
+    it('says on the page why a replacement\'s new version can\'t be used', () => {
+        renderInbox(view({ selected: detail({ type: 'replacement', title: 'Replacement', can: { approve: false, edit: true, defer: true, dismiss: true, retry: false, reopen: false, confirm: false, bind: false, archive: false }, confirmUnavailable: CONFIRM_UNAVAILABLE.failed }) }));
+        expect(screen.getByText('New version').nextElementSibling).toHaveTextContent(CONFIRM_UNAVAILABLE.failed);
+    });
+
     it('shows a replacement with Confirm in the primary place, and a missing source with Bind and Archive (#118)', () => {
         const open = { approve: false, edit: true, defer: true, dismiss: true, retry: false, reopen: false };
         const { unmount } = renderInbox(view({ selected: detail({ type: 'replacement', title: 'Replacement ready', can: { ...open, confirm: true, bind: false, archive: false }, primaryUnavailable: REPLACEMENT_HINT.keeps }) }));
-        expect(screen.getByRole('heading', { name: 'Identity-preserving replacement' })).toBeInTheDocument();
-        expect(screen.getByText('Use the new bytes only after all derivatives succeed')).toBeInTheDocument();
-        const confirm = screen.getByRole('button', { name: 'Confirm new asset revision' });
+        expect(screen.getByRole('heading', { name: 'Same photograph, new file' })).toBeInTheDocument();
+        // Ready, so there's nothing to say about it.
+        expect(screen.queryByText('New version')).toBeNull();
+        const confirm = screen.getByRole('button', { name: 'Use the new version' });
         expect(confirm).toBeEnabled();
         expect(confirm).toHaveAttribute('type', 'submit');
         // The live primary action comes last, after Decide later, as Approve does.
         const row = screen.getByRole('button', { name: 'Decide later' }).parentElement!;
-        expect(within(row).getAllByRole('button').map((button) => button.textContent)).toEqual(['Decide later', 'Confirm new asset revision']);
+        expect(within(row).getAllByRole('button').map((button) => button.textContent)).toEqual(['Decide later', 'Use the new version']);
         expect(screen.getByText(REPLACEMENT_HINT.keeps)).toBeInTheDocument();
-        expect(screen.queryByRole('combobox', { name: 'Suggested series' })).toBeNull();
+        expect(screen.queryByRole('combobox', { name: 'Series' })).toBeNull();
         expect(screen.queryByText(/inbox yet/)).toBeNull();
         unmount();
-        renderInbox(view({ selected: detail({ type: 'missing', can: { ...open, confirm: false, bind: true, archive: true }, primaryUnavailable: MISSING_HINT.open }) }));
-        expect(screen.getByRole('heading', { name: 'Published output protected' })).toBeInTheDocument();
-        expect(screen.getByText('Archive after removing series references')).toBeInTheDocument();
+        renderInbox(view({ selected: detail({ type: 'missing', references: [{ kind: 'revision', id: ACTIVE }], can: { ...open, confirm: false, bind: true, archive: true }, primaryUnavailable: MISSING_HINT.open }) }));
+        expect(screen.getByRole('heading', { name: 'Still on the site' })).toBeInTheDocument();
+        // Each way to settle it is a control or the hint by Decide later, never a list that only looks like one.
+        expect(within(screen.getByRole('region', { name: 'Still on the site' })).queryByRole('list')).toBeNull();
         expect(screen.getByText('Bind to the file that replaces it')).toBeInTheDocument();
         expect(screen.getByText('Archive and take it down')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Bind' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Archive' })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Confirm new asset revision' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Use the new version' })).toBeNull();
         expect(screen.queryByText(/inbox yet/)).toBeNull();
     });
 
@@ -457,41 +485,39 @@ describe('the detail', () => {
             // Said once: no refusal can stack under it, since the button can't be pressed.
             expect(screen.getAllByText(hint)).toHaveLength(1);
             // Confirm can still work, so it's live, and the hint about Decide later doesn't describe it.
-            expect(screen.getByRole('button', { name: 'Confirm new asset revision' })).toBeEnabled();
-            expect(screen.getByRole('button', { name: 'Confirm new asset revision' })).not.toHaveAccessibleDescription(hint);
+            expect(screen.getByRole('button', { name: 'Use the new version' })).toBeEnabled();
+            expect(screen.getByRole('button', { name: 'Use the new version' })).not.toHaveAccessibleDescription(hint);
             unmount();
         }
         // While the new derivatives build, Confirm is there, disabled before the live actions, and says why.
         renderInbox(view({ selected: detail({ type: 'replacement', title: 'Replacement building', group: 'waiting', waiting: 'its new derivatives are still building', replacement: { draft: 'other', live: false, decideLater: 'keeps' }, can: { ...open, confirm: false }, primaryUnavailable: REPLACEMENT_HINT.keeps, confirmUnavailable: CONFIRM_UNAVAILABLE.building }) }));
-        const confirm = screen.getByRole('button', { name: 'Confirm new asset revision' });
+        const confirm = screen.getByRole('button', { name: 'Use the new version' });
         expect(confirm).toBeDisabled();
         expect(confirm).toHaveAccessibleDescription(CONFIRM_UNAVAILABLE.building);
         expect(screen.getByRole('button', { name: 'Decide later' })).toBeEnabled();
         // The live one is described by the hint too, so a keyboard or screen reader hears what it does to the draft.
         expect(screen.getByRole('button', { name: 'Decide later' })).toHaveAccessibleDescription(REPLACEMENT_HINT.keeps);
         const row = confirm.parentElement!;
-        expect(within(row).getAllByRole('button').map((button) => button.textContent)).toEqual(['Confirm new asset revision', 'Decide later']);
+        expect(within(row).getAllByRole('button').map((button) => button.textContent)).toEqual(['Use the new version', 'Decide later']);
     });
 
     it("drops a settled missing item's recovery box, which #17's resolved or archived item no longer needs", () => {
         renderInbox(view({ selected: detail({ type: 'missing', status: 'resolved', group: 'settled', can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false }, primaryUnavailable: null }) }));
-        expect(screen.queryByRole('heading', { name: 'Published output protected' })).toBeNull();
+        expect(screen.queryByRole('heading', { name: 'Still on the site' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Bind' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
         expect(screen.getByRole('button', { name: 'Reopen' })).toBeInTheDocument();
     });
 
-    it('asks the identity question only while an ambiguous item is open, and says the next pass closes it (#14)', () => {
+    it('asks which photograph it is only while an ambiguous item is open, with no command to run (m-257)', () => {
         const none = { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: false, confirm: false, bind: false, archive: false };
-        const { unmount } = renderInbox(view({ selected: detail({ type: 'ambiguous', can: { ...none, dismiss: true }, primaryUnavailable: null }) }));
-        expect(screen.getByRole('heading', { name: 'Identity question' })).toBeInTheDocument();
-        const question = screen.getByRole('heading', { name: 'Identity question' }).closest('section') as HTMLElement;
-        // A5's commands for an ambiguous item (#14, A8).
-        expect(question).toHaveTextContent(/curation bind --to or curation resolve --as new records the decision, and the watcher's next pass applies it and closes this item\./);
-        expect(question).toHaveTextContent(/It stays open while the same bytes are still in doubt at another path\./);
+        const { unmount } = renderInbox(view({ selected: detail({ type: 'ambiguous', can: { ...none, dismiss: true }, primaryUnavailable: null, match: { candidates: [], open: true, note: null } }) }));
+        const question = screen.getByRole('heading', { name: 'Which photograph is this?' }).closest('section') as HTMLElement;
+        expect(within(question).getByRole('button', { name: 'It is a new photograph' })).toBeEnabled();
+        expect(question).not.toHaveTextContent(/curation (bind|resolve)/);
         unmount();
         renderInbox(view({ selected: detail({ type: 'ambiguous', status: 'resolved', group: 'settled', resolvedBy: { kind: 'identified' }, can: none, primaryUnavailable: null }) }));
-        expect(screen.queryByRole('heading', { name: 'Identity question' })).toBeNull();
+        expect(screen.queryByRole('heading', { name: 'Which photograph is this?' })).toBeNull();
         expect(screen.getByText("The watcher now knows whose file this is, so there's nothing left to decide here.")).toBeInTheDocument();
     });
 
@@ -499,10 +525,17 @@ describe('the detail', () => {
         renderInbox(view({ selected: detail({ type: 'missing', status: 'approved', group: 'settled', references: [], can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false }, primaryUnavailable: null }) }));
         expect(screen.getAllByText('Archived').length).toBeGreaterThan(0);
         expect(screen.getByText('Archived, and nothing shows it any more.')).toBeInTheDocument();
-        expect(screen.queryByText('Reopen it to change its series or description.')).toBeNull();
-        expect(screen.queryByRole('heading', { name: 'Published output protected' })).toBeNull();
+        expect(screen.queryByText('Reopen it to change its series, title or description.')).toBeNull();
+        expect(screen.queryByRole('heading', { name: 'Still on the site' })).toBeNull();
         // Its Reopen says what it doesn't do (#17).
         expect(screen.getByText("Reopening doesn't undo the archive. The photograph stays archived and out of every series.")).toBeInTheDocument();
+    });
+
+    it("never says an archived item's photograph stays archived once its file is back", () => {
+        renderInbox(view({ selected: detail({ type: 'missing', status: 'approved', group: 'settled', references: [], fileBack: true, can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: false, confirm: false, bind: false, archive: false }, primaryUnavailable: null }) }));
+        expect(screen.getByText('Back in the library')).toBeInTheDocument();
+        expect(screen.queryByText(/stays archived/)).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Reopen' })).toBeNull();
     });
 
     it('words a resolved missing item by its cause, with no Reopen, and quiets its badge in the settled list', () => {
@@ -526,6 +559,19 @@ describe('the detail', () => {
         renderInbox(view({ selected: missing(null) }));
         expect(screen.queryByText('Still live')).toBeNull();
         expect(screen.queryByText('Draft only')).toBeNull();
+    });
+
+    it("never calls a missing photograph published where the live site doesn't show it", () => {
+        const can = { approve: false, edit: true, defer: true, dismiss: false, retry: false, reopen: false, confirm: false, bind: true, archive: true };
+        renderInbox(view({ selected: detail({ type: 'missing', references: [{ kind: 'series', id: 'ser_draft' }], can, primaryUnavailable: MISSING_HINT.unseen }) }));
+        expect(screen.getByText("Its file is missing from the library. Visitors don't see this photograph.")).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Still on the site' })).toBeNull();
+        expect(screen.getByText('Archive it')).toBeInTheDocument();
+        expect(screen.getByText(ARCHIVE_UNSEEN)).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText('Reason for archiving'), { target: { value: 'Gone.' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+        expect(screen.getByText('Archive harbor-1.jpg? It leaves every series in the draft.')).toHaveFocus();
+        expect(document.querySelector('#item')!.textContent).not.toMatch(/keeps? serving|published photograph|off the public site/);
     });
 
     it('offers no approve while a pending bind merges the photograph, and says why before any click', () => {
@@ -561,22 +607,22 @@ describe('the forms', () => {
     it('send the item, its version, the active revision, and the shown series, and leave an untouched position out', async () => {
         renderInbox();
         await press(screen.getByRole('button', { name: 'Approve into draft' }));
-        expect(sent.forms).toEqual([{ action: 'approve', fields: { eventId: EVT(1), version: '3', base: ACTIVE, series: 'ser_harbor', description: '', decorative: 'off', intent: 'approve' } }]);
+        expect(sent.forms).toEqual([{ action: 'approve', fields: { eventId: EVT(1), version: '3', base: ACTIVE, series: 'ser_harbor', title: '', titleWas: '', descriptionWasText: '', description: '', decorative: 'off', intent: 'approve' } }]);
         expect(await screen.findByText('Done.')).toBeInTheDocument();
     });
 
     it('send only what the curator changed, and a typed description', async () => {
         renderInbox();
-        fireEvent.change(screen.getByRole('combobox', { name: 'Suggested series' }), { target: { value: 'ser_draft' } });
+        fireEvent.change(screen.getByRole('combobox', { name: 'Series' }), { target: { value: 'ser_draft' } });
         fireEvent.change(screen.getByRole('textbox', { name: 'Draft description' }), { target: { value: 'Typed by me.' } });
         await press(screen.getByRole('button', { name: 'Save edits' }));
-        expect(sent.forms[0]).toEqual({ action: 'edit', fields: { eventId: EVT(1), version: '3', base: ACTIVE, series: 'ser_draft', seriesTouched: '1', description: 'Typed by me.', decorative: 'off', intent: 'edit' } });
+        expect(sent.forms[0]).toEqual({ action: 'edit', fields: { eventId: EVT(1), version: '3', base: ACTIVE, series: 'ser_draft', seriesTouched: '1', title: '', titleWas: '', descriptionWasText: '', description: 'Typed by me.', decorative: 'off', intent: 'edit' } });
     });
 
     it('name the photographs around each position, and show them, instead of their IDs', () => {
         const named = SERIES.map((option) => ({ ...option, members: option.members.map((member, index) => ({ ...member, name: ['Pier lamps', 'coast-road.jpg'][index], thumbnailUrl: index === 0 ? THUMB(1) : null })) }));
         renderInbox(view({ series: named }));
-        const position = screen.getByRole('combobox', { name: 'Proposed sequence position' });
+        const position = screen.getByRole('combobox', { name: 'Position in the series' });
         expect(within(position).getAllByRole('option').map((option) => option.textContent)).toEqual(['At the start', 'At the end', 'After 01, Pier lamps', 'After 02, coast-road.jpg', 'Choose in sequence editor']);
         // Mid-sentence, only the first letter is lowered: the name stays as written.
         expect(screen.getByText(/^Suggested after 01, Pier lamps,/)).toBeInTheDocument();
@@ -589,7 +635,7 @@ describe('the forms', () => {
 
     it('send a position picked in the sequence editor', async () => {
         renderInbox();
-        fireEvent.change(screen.getByRole('combobox', { name: 'Proposed sequence position' }), { target: { value: 'editor' } });
+        fireEvent.change(screen.getByRole('combobox', { name: 'Position in the series' }), { target: { value: 'editor' } });
         const editor = screen.getByRole('group', { name: 'Place it in Harbor' });
         fireEvent.click(within(editor).getByRole('radio', { name: 'At the start' }));
         await press(screen.getByRole('button', { name: 'Approve into draft' }));
@@ -618,7 +664,7 @@ describe('the forms', () => {
     it('keep the shown series and the sent series the same after a refused answer', async () => {
         sent.answer = { status: 'invalid', action: 'approve', eventId: EVT(1), message: 'The description is plain text, so it can’t hold markup.', serial: 1 };
         renderInbox();
-        const series = () => screen.getByRole('combobox', { name: 'Suggested series' }) as HTMLSelectElement;
+        const series = () => screen.getByRole('combobox', { name: 'Series' }) as HTMLSelectElement;
         fireEvent.change(series(), { target: { value: 'ser_draft' } });
         fireEvent.change(screen.getByRole('textbox', { name: 'Draft description' }), { target: { value: '<b>x</b>' } });
         await press(screen.getByRole('button', { name: 'Approve into draft' }));
@@ -632,7 +678,7 @@ describe('the forms', () => {
 
     it('send "Leave unassigned" when it is the shown default, as it is with no rules file', async () => {
         renderInbox(view({ selected: detail({ suggestions: { series: { value: null, confidence: 'low', producedBy: 'rules@none', producedAt: '2026-02-01T00:00:00.000Z', evidence: [] }, placement: null } }) }));
-        expect(screen.getByRole('combobox', { name: 'Suggested series' })).toHaveValue('unassigned');
+        expect(screen.getByRole('combobox', { name: 'Series' })).toHaveValue('unassigned');
         await press(screen.getByRole('button', { name: 'Approve into draft' }));
         expect(sent.forms[0].fields).toMatchObject({ series: 'unassigned', intent: 'approve' });
         expect(sent.forms[0].fields.seriesTouched).toBeUndefined();
@@ -640,7 +686,7 @@ describe('the forms', () => {
 
     it('hold the position select disabled with no rules file, saying the photo is left unassigned', () => {
         renderInbox(view({ selected: detail({ suggestions: { series: { value: null, confidence: 'low', producedBy: 'rules@none', producedAt: '2026-02-01T00:00:00.000Z', evidence: [] }, placement: null } }) }));
-        const position = screen.getByRole('combobox', { name: 'Proposed sequence position' });
+        const position = screen.getByRole('combobox', { name: 'Position in the series' });
         expect(position).toBeDisabled();
         expect(position).toHaveTextContent('No position: left unassigned');
         expect(position).not.toHaveTextContent('Choose a series first');
@@ -650,7 +696,7 @@ describe('the forms', () => {
         const noRules = { series: { value: null, confidence: 'low' as const, producedBy: 'rules@none', producedAt: '2026-02-01T00:00:00.000Z', evidence: [] }, placement: null };
         const approved = [{ action: 'approve', at: '2026-02-01T00:00:00.000Z', by: 'curator:web', detail: '' }, { action: 'reopen', at: '2026-02-01T00:01:00.000Z', by: 'curator:web', detail: '' }];
         renderInbox(view({ selected: detail({ suggestions: noRules, decisions: approved, placed: { alt: { kind: 'decorative' }, seriesIds: ['ser_harbor'] } }) }));
-        expect(screen.getByRole('combobox', { name: 'Suggested series' })).toHaveValue('ser_harbor');
+        expect(screen.getByRole('combobox', { name: 'Series' })).toHaveValue('ser_harbor');
         const box = screen.getByRole('checkbox', { name: /Decorative/ });
         expect(box).toBeChecked();
         fireEvent.click(box);
@@ -662,20 +708,20 @@ describe('the forms', () => {
         const noRules = { series: { value: null, confidence: 'low' as const, producedBy: 'rules@none', producedAt: '2026-02-01T00:00:00.000Z', evidence: [] }, placement: null };
         const approved = [{ action: 'approve', at: '2026-02-01T00:00:00.000Z', by: 'curator:web', detail: '' }, { action: 'reopen', at: '2026-02-01T00:01:00.000Z', by: 'curator:web', detail: '' }];
         renderInbox(view({ selected: detail({ suggestions: noRules, decisions: approved, placed: { alt: { kind: 'described', text: 'Harbor wall at dusk.' }, seriesIds: [] }, lastApprovedSeries: 'ser_harbor' }) }));
-        expect(screen.getByRole('combobox', { name: 'Suggested series' })).toHaveValue('ser_harbor');
+        expect(screen.getByRole('combobox', { name: 'Series' })).toHaveValue('ser_harbor');
         // The captions say what the form starts from, not the suggestion it no longer shows.
-        expect(screen.getByText('Starts on Harbor, where it was approved. No series rule is set up (curation/rules.json), so nothing is suggested.')).toBeInTheDocument();
+        expect(screen.getByText('Starts on Harbor, where it was approved.')).toBeInTheDocument();
         expect(screen.queryByText(/Suggested leaving it unassigned/)).toBeNull();
-        expect(screen.getByRole('textbox', { name: 'Draft description' })).toHaveAccessibleDescription('The description it was approved with, stored as reviewed. Clear it to withdraw it.');
+        expect(screen.getByRole('textbox', { name: 'Draft description' })).toHaveAccessibleDescription('The description the photograph has now. Clear it to withdraw it.');
         expect(screen.queryByText(/^Nothing is suggested/)).toBeNull();
         await press(screen.getByRole('button', { name: 'Approve into draft' }));
         expect(sent.forms[0].fields).toMatchObject({ series: 'ser_harbor', intent: 'approve' });
         expect(sent.forms[0].fields.seriesTouched).toBeUndefined();
     });
 
-    it('say once that no series rule is set up, without the internal producer name', () => {
+    it('say nothing of a suggestion where no series rule is set up', () => {
         renderInbox(view({ selected: detail({ suggestions: { series: { value: null, confidence: 'low', producedBy: 'rules@none', producedAt: '2026-02-01T00:00:00.000Z', evidence: ['There is no curation/rules.json, so no series is suggested.'] }, placement: null } }) }));
-        expect(screen.getByText('No series rule is set up (curation/rules.json), so nothing is suggested.')).toBeInTheDocument();
+        expect(screen.queryByText(/series rule|suggested/i)).toBeNull();
         expect(screen.queryByText(/rules@none/)).toBeNull();
         expect(screen.queryByText(/There is no curation\/rules.json/)).toBeNull();
     });
@@ -697,7 +743,7 @@ describe('the forms', () => {
     });
 
     it('put an answer right under the buttons that produced it, above Dismiss', async () => {
-        sent.answer = { status: 'stale', action: 'approve', eventId: EVT(1), message: 'This item changed since the page loaded, so nothing was written.', serial: 1 };
+        sent.answer = { status: 'stale', action: 'approve', eventId: EVT(1), message: 'This item changed since the page loaded, so nothing was saved.', serial: 1 };
         renderInbox();
         await press(screen.getByRole('button', { name: 'Approve into draft' }));
         const notice = await screen.findByText(/changed since the page loaded/);
@@ -741,7 +787,7 @@ describe('the forms', () => {
     });
 
     it('show a stale answer with a way to refresh, and keep what the curator typed', async () => {
-        sent.answer = { status: 'stale', action: 'approve', eventId: EVT(1), message: 'This item changed since the page loaded, so nothing was written.', serial: 1 };
+        sent.answer = { status: 'stale', action: 'approve', eventId: EVT(1), message: 'This item changed since the page loaded, so nothing was saved.', serial: 1 };
         renderInbox();
         fireEvent.change(screen.getByRole('textbox', { name: 'Draft description' }), { target: { value: 'Still here.' } });
         await press(screen.getByRole('button', { name: 'Approve into draft' }));
@@ -759,10 +805,12 @@ describe('the forms', () => {
             approve.focus();
             await press(approve);
             // aria-disabled, not disabled: a focused button that turns disabled drops focus to the page's body.
-            for (const name of ['Save edits', 'Decide later', 'Approve into draft', 'Dismiss']) {
+            // The one pressed says what it's doing; the others keep their names, dimmed.
+            for (const name of ['Save edits', 'Decide later', 'Approving…', 'Dismiss']) {
                 const button = screen.getByRole('button', { name });
                 expect(button).toBeEnabled();
                 expect(button).toHaveAttribute('aria-disabled', 'true');
+                expect(button.hasAttribute('data-off')).toBe(button !== approve);
             }
             expect(approve).toHaveFocus();
             await press(screen.getByRole('button', { name: 'Decide later' }));
@@ -774,6 +822,7 @@ describe('the forms', () => {
         }
         expect(await screen.findByText('Done.')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Save edits' })).not.toHaveAttribute('aria-disabled');
+        expect(screen.getByRole('button', { name: 'Approve into draft' })).toHaveFocus();
     });
 
     it('dismiss with a reason, and offer reopen and retry only where they can work', async () => {
@@ -785,7 +834,7 @@ describe('the forms', () => {
         expect(sent.forms[0].fields).toMatchObject({ intent: 'dismiss', reason: 'A duplicate.', eventId: EVT(1) });
         unmount();
         renderInbox(view({ selected: detail({ status: 'approved', can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false } }) }));
-        expect(screen.getByText('Suggestion approved')).toBeInTheDocument();
+        expect(screen.getByText('Approved')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Approve into draft' })).toBeNull();
         await press(screen.getByRole('button', { name: 'Reopen' }));
         expect(sent.forms[1].fields).toMatchObject({ intent: 'reopen', version: '3' });
@@ -801,7 +850,7 @@ describe('confirm, bind and archive (#118)', () => {
 
     it('confirms a replacement from its primary button, with the item, its version and the active revision', async () => {
         renderInbox(view({ selected: replacementItem() }));
-        await press(screen.getByRole('button', { name: 'Confirm new asset revision' }));
+        await press(screen.getByRole('button', { name: 'Use the new version' }));
         expect(sent.forms).toEqual([{ action: 'confirm', fields: { eventId: EVT(1), version: '3', base: ACTIVE, intent: 'confirm' } }]);
         expect(await screen.findByText('Done.')).toBeInTheDocument();
     });
@@ -809,12 +858,12 @@ describe('confirm, bind and archive (#118)', () => {
     it("moves focus to the answer once the refresh takes away the control that was pressed, so it isn't lost", async () => {
         sent.answer = { status: 'done', action: 'confirm', eventId: EVT(1), message: 'Confirmed the new version into the draft.', serial: 1 };
         const { rerender } = renderInbox(view({ selected: replacementItem() }));
-        const confirm = screen.getByRole('button', { name: 'Confirm new asset revision' });
+        const confirm = screen.getByRole('button', { name: 'Use the new version' });
         confirm.focus();
         await press(confirm);
         // The refresh: the item is confirmed now, so it offers Reopen alone.
         rerender(tree(view({ selected: replacementItem({ version: 4, status: 'approved', group: 'settled', can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false }, primaryUnavailable: null }) })));
-        expect(screen.queryByRole('button', { name: 'Confirm new asset revision' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Use the new version' })).toBeNull();
         const notice = screen.getByText('Confirmed the new version into the draft.');
         expect(notice.closest('[role="status"]')).toHaveFocus();
     });
@@ -859,23 +908,23 @@ describe('confirm, bind and archive (#118)', () => {
     });
 
     it('shows a refused path by the path field, marks it, and moves focus there', async () => {
-        sent.answer = { status: 'invalid', action: 'bind', eventId: EVT(1), message: "That isn't a path inside the library. Nothing was written.", field: 'path', serial: 1 };
+        sent.answer = { status: 'invalid', action: 'bind', eventId: EVT(1), message: "That isn't a path inside the library. Nothing was saved.", field: 'path', serial: 1 };
         renderInbox(view({ selected: missingItem() }));
         const field = screen.getByRole('textbox', { name: 'Library path' });
         fireEvent.change(field, { target: { value: '../outside.jpg' } });
         await press(screen.getByRole('button', { name: 'Bind' }));
-        const error = await screen.findByText("That isn't a path inside the library. Nothing was written.");
+        const error = await screen.findByText("That isn't a path inside the library. Nothing was saved.");
         expect(field).toHaveAttribute('aria-invalid', 'true');
-        expect(field).toHaveAccessibleDescription(`That isn't a path inside the library. Nothing was written. ${LIBRARY_PATH_HINT}`);
+        expect(field).toHaveAccessibleDescription(`That isn't a path inside the library. Nothing was saved. ${LIBRARY_PATH_HINT}`);
         expect(field).toHaveFocus();
         expect(error.closest('details')).not.toBeNull();
         // Said once, by the field.
-        expect(screen.getAllByText("That isn't a path inside the library. Nothing was written.")).toHaveLength(1);
+        expect(screen.getAllByText("That isn't a path inside the library. Nothing was saved.")).toHaveLength(1);
         expect(field).toHaveValue('../outside.jpg');
     });
 
     it('shows a refusal about the linked files by the files, and moves focus to the first one, not the path field', async () => {
-        const message = 'More than one file is linked to this photograph. Choose the one that replaces it. Nothing was written.';
+        const message = 'More than one file is linked to this photograph. Choose the one that replaces it. Nothing was saved.';
         sent.answer = { status: 'invalid', action: 'bind', eventId: EVT(1), message, field: 'bindTo', serial: 1 };
         renderInbox(view({ selected: missingItem({ linkedFiles: [{ id: EVT(7), path: 'harbor/a.jpg' }, { id: EVT(8), path: 'harbor/b.jpg' }] }) }));
         await press(screen.getByRole('button', { name: 'Bind' }));
@@ -993,7 +1042,7 @@ describe('confirm, bind and archive (#118)', () => {
             const yes = screen.getByRole('button', { name: 'Yes, archive it' });
             yes.focus();
             await press(yes);
-            for (const name of ['Yes, archive it', 'Bind']) expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
+            for (const name of ['Archiving…', 'Bind']) expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
             expect(yes).toHaveFocus();
         } finally {
             await act(async () => release());
@@ -1235,7 +1284,7 @@ describe('moving on after a decision', () => {
             await press(screen.getByRole('button', { name: 'Save edits' }));
             await act(async () => rerender(tree(view({ items: three(), needsJudgment: 3, selected: detail({ version: 4 }) }))));
             unmount();
-            sent.answer = { status: 'stale', action: 'approve', eventId: EVT(1), message: 'This item changed since the page loaded, so nothing was written.', serial: 1 };
+            sent.answer = { status: 'stale', action: 'approve', eventId: EVT(1), message: 'This item changed since the page loaded, so nothing was saved.', serial: 1 };
             const stale = renderInbox(view({ items: three(), needsJudgment: 3 }));
             await press(screen.getByRole('button', { name: 'Approve into draft' }));
             await act(async () => stale.rerender(tree(view({ items: three(), needsJudgment: 3, selected: detail({ version: 5, status: 'deferred' }) }))));
@@ -1332,7 +1381,7 @@ describe('moving on after a decision', () => {
         expect(screen.getAllByRole('status').find((region) => !region.hasAttribute('aria-label'))).toHaveTextContent(/^Left harbor-1\.jpg for later\. Nothing in the draft changed\.Open harbor-1\.jpg again$/);
         expect(screen.getByRole('status', { name: 'Bulk answer' })).toBeEmptyDOMElement();
         expect(screen.getByRole('link', { name: 'Open harbor-1.jpg again' })).toHaveAttribute('href', `/curation/inbox?item=${EVT(1)}#item`);
-        expect(screen.getByText('Nothing requires judgment right now.')).toHaveFocus();
+        expect(screen.getByText('Nothing needs a decision right now.')).toHaveFocus();
         // The wide screen's detail side says it quietly too, rather than opening an item nobody needs to decide.
         expect(screen.getByRole('region', { name: 'Item' })).toHaveTextContent('Nothing left to decide. Pick an item from the list to look at it again.');
         expect(screen.getByRole('heading', { name: 'Left for later' })).toBeInTheDocument();
@@ -1418,7 +1467,7 @@ describe('acting from the plain inbox URL', () => {
     it('leaves the scroll alone after an answer that wrote nothing, which refreshes nothing', async () => {
         at('/curation/inbox');
         const scrolledTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
-        sent.answer = { status: 'stale', action: 'approve', eventId: EVT(1), message: 'This item changed since the page loaded, so nothing was written.', serial: 1 };
+        sent.answer = { status: 'stale', action: 'approve', eventId: EVT(1), message: 'This item changed since the page loaded, so nothing was saved.', serial: 1 };
         try {
             const { rerender } = renderInbox(view({ items: three(), needsJudgment: 3 }), true);
             await press(screen.getByRole('button', { name: 'Approve into draft' }));
@@ -1520,6 +1569,8 @@ describe('the two scrolling panels', () => {
         expect(form).toHaveAttribute('tabindex', '0');
         expect(within(form).getByRole('heading', { level: 2 })).toBeInTheDocument();
         expect(within(form).queryByRole('img', { name: /^Candidate photograph / })).toBeNull();
+        // The phone's small copy by the description says nothing of its own.
+        expect(within(form).getByLabelText('Draft description').closest('label')!.previousElementSibling).toHaveAttribute('alt', '');
     });
 
     it('names each region once, so neither repeats the other', () => {
@@ -1574,5 +1625,26 @@ describe('the watcher notice (#14)', () => {
     it('says nothing about the watcher inside the item while it checks in', () => {
         render(<InboxDetailView view={view()} />);
         expect(within(document.getElementById('item')!).queryByRole('link', { name: /watcher/ })).toBeNull();
+    });
+});
+
+describe("the poll's word that the open item changed", () => {
+    it('blames another tab or the command line, unless a press here got no answer: then it may be that one (m-424)', async () => {
+        const changed = (id: string) => act(async () => void window.dispatchEvent(new CustomEvent(ITEM_CHANGED_EVENT, { detail: { id, version: 3 } })));
+        const mine = view({ items: [item({ id: EVT(77) })], selected: detail({ id: EVT(77) }) });
+        const first = renderInbox(mine);
+        await changed(EVT(77));
+        expect(screen.getByText(/somewhere else or by the watcher/)).toBeInTheDocument();
+        first.unmount();
+        vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
+        const form = new FormData();
+        form.set('eventId', EVT(77));
+        form.set('version', '3');
+        await keepPage<null, FormData>(async () => Promise.reject(new TypeError('Failed to fetch')))(null, form);
+        vi.unstubAllGlobals();
+        renderInbox(mine);
+        await changed(EVT(77));
+        expect(screen.getByText(/Your earlier press, the one that got no answer, may have been saved/)).toBeInTheDocument();
+        expect(screen.queryByText(/from the command line/)).toBeNull();
     });
 });

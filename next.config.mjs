@@ -10,6 +10,10 @@ const SITE_HEADERS = [
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
 ];
 
+// The tab and home-screen icons. Every page links them with their own content's hash in the query, so a changed icon is
+// a new address and arrives at once, and a day's cache only spares the visitor asking again.
+const ICON_SOURCE = '/:icon(favicon\\.ico|icon\\.svg|apple-icon\\.png)';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -28,6 +32,7 @@ const nextConfig = {
       // allow the submit gate (components/site/submitGateScript.ts) by the same nonce or hash as THEME_INIT_SCRIPT, or
       // the Inbox's early presses post again (__tests__/curatorBoundary.test.ts checks both hashes).
       { source: '/:path*', headers: [{ key: 'Content-Security-Policy', value: "frame-ancestors 'self'" }] },
+      { source: ICON_SOURCE, headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }] },
       ...CURATOR_SOURCES.map((source) => ({
         source,
         headers: [

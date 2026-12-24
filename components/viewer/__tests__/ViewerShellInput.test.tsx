@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +9,9 @@ import { VARIANT_FORMATS, VARIANT_WIDTHS } from '@/lib/identity/variants';
 import { mediaUrl } from '@/lib/media/url';
 import { setPrefersReducedMotion } from '@/test/matchMedia';
 import StoryViewer from '../StoryViewer';
-import ViewerShell from '../ViewerShell';
+import ViewerShell, { MOVE_WAIT_MS, OFFLINE_NOTICE_MS } from '../ViewerShell';
+import * as pageRequests from '@/components/site/pageRequests';
+import { lateText, offlineText } from '../viewerLabels';
 import ViewerUnavailable from '../ViewerUnavailable';
 import type { ViewerMode } from '../viewerContext';
 
@@ -239,6 +243,390 @@ describe('bug 3: every press at an end is announced', () => {
     });
 });
 
+describe('a press at an end shows the words too', () => {
+    const notice = () => document.querySelector('[data-viewer-end]');
+
+    it('by the controls for a moment, for the eye alone, a repeat keeping them longer', () => {
+        vi.useFakeTimers();
+        renderShell('page', 3);
+        fireEvent.click(step('Next photograph'));
+        expect(notice()).toHaveTextContent('Last photograph in Fixture series.');
+        expect(notice()).toHaveAttribute('aria-hidden', 'true');
+        advance(2000);
+        fireEvent.click(step('Next photograph'));
+        advance(2000);
+        expect(notice()).not.toBeNull();
+        advance(600);
+        expect(notice()).toBeNull();
+    });
+
+    it('and they go at once when a move starts', () => {
+        renderShell('page', 3);
+        fireEvent.click(step('Next photograph'));
+        fireEvent.click(step('Previous photograph'));
+        expect(notice()).toBeNull();
+    });
+});
+
+describe('a move after reading on', () => {
+    /** The page as scrolled by `by`: the stage's top is that far under the bar's foot, at 60. */
+    const scrolled = (by: number) => {
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+            if (this.matches('header')) return new DOMRect(0, 0, 390, 60);
+            return new DOMRect(0, 60 - by, 390, 600);
+        });
+        return vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    };
+
+    it('goes back up to the photograph that arrives when its top would be under the bar', () => {
+        const { move } = renderShell('page', 1);
+        const scrollTo = scrolled(120);
+        fireEvent.click(step('Next photograph'));
+        move(2);
+        expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: 'smooth' });
+    });
+
+    it('stays where it is at the top, and with the technical details open', () => {
+        const top = renderShell('page', 1);
+        const scrollTo = scrolled(0);
+        fireEvent.click(step('Next photograph'));
+        top.move(2);
+        top.unmount();
+        const open = renderShell('page', 1, { technical: true });
+        scrolled(120);
+        Object.assign(Element.prototype, { scrollIntoView: vi.fn() });
+        fireEvent.click(screen.getByRole('button', { name: 'Camera details' }));
+        fireEvent.click(step('Next photograph'));
+        open.move(2);
+        expect(scrollTo).not.toHaveBeenCalled();
+        delete (Element.prototype as Partial<Element>).scrollIntoView;
+    });
+});
+
+describe('a slow page (StoryViewer.module.css dims the photograph that waits)', () => {
+    // The slide has to be seen under way, so the browser's animation is stood in for by one that never ends.
+    beforeEach(() => {
+        Object.assign(Element.prototype, { animate: () => ({ currentTime: 0, onfinish: null, cancel: vi.fn(), effect: null }) });
+    });
+    afterEach(() => {
+        delete (Element.prototype as Partial<Element>).animate;
+    });
+
+    it('the photograph leaves as dim as it waited, and one that never waited leaves as it was', () => {
+        vi.useFakeTimers();
+        const { move } = renderShell('page', 1);
+        fireEvent.click(step('Next photograph'));
+        advance(2000);
+        expect(root()).not.toHaveAttribute('data-waited');
+        move(2);
+        expect(root()).toHaveAttribute('data-waited');
+        fireEvent.click(step('Next photograph'));
+        advance(100);
+        move(3);
+        expect(root()).not.toHaveAttribute('data-waited');
+    });
+});
+
+describe('pulling the photograph down', () => {
+    const current = () => document.querySelector<HTMLElement>('[data-viewer-current]') as HTMLElement;
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number, more: object[] = []) => {
+        const finger = { identifier: 1, clientX: x, clientY: y, target: stage() };
+        return fireEvent[type](stage(), { touches: type === 'touchEnd' ? [] : [finger, ...more], changedTouches: [finger] });
+    };
+    /** Down the way `points` go from 200, 300. Each move says whether the browser may still scroll with it. */
+    const pull = (points: [number, number][]) => {
+        touch('touchStart', 200, 300);
+        return points.map(([x, y]) => touch('touchMove', x, y));
+    };
+
+    it('takes the photograph along, closes the modal past 120 px, once, and leaves the scroll to nobody', () => {
+        renderShell('modal', 2, { withImage: true });
+        expect(pull([[200, 306], [203, 312], [210, 440]])).toEqual([false, false, false]);
+        expect(current().style.transform).toBe('translate(7px, 128px)');
+        expect(Number(document.querySelector('header')?.style.opacity)).toBeLessThan(0.5);
+        touch('touchEnd', 210, 440);
+        expect(router.back).toHaveBeenCalledOnce();
+        // It stays there, for the closing movement to start from.
+        expect(current().style.transform).toBe('translate(7px, 128px)');
+        fireEvent(window, new Event('blur'));
+        expect(current().style.transform).toBe('translate(7px, 128px)');
+    });
+
+    it('goes back when let go sooner, or when a second finger lands', () => {
+        const nowhere = () => {
+            expect(router.back).not.toHaveBeenCalled();
+            expect(current().style.transform).toBe('');
+            expect(document.querySelector('header')?.style.opacity).toBe('');
+            expect(stage().style.overflowY).toBe('');
+        };
+        vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => performance.now());
+        renderShell('modal', 2, { withImage: true });
+        const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+        pull([[200, 312]]);
+        now.mockReturnValue(500);
+        touch('touchMove', 200, 380);
+        touch('touchEnd', 200, 380);
+        nowhere();
+        pull([[200, 312], [200, 460]]);
+        touch('touchStart', 200, 460, [{ identifier: 2, clientX: 100, clientY: 100, target: stage() }]);
+        nowhere();
+    });
+
+    it('leaves a drag up or across alone, one on a page, and one with the modal scrolled or zoomed', () => {
+        const view = renderShell('modal', 2, { withImage: true });
+        expect(pull([[200, 280], [200, 500]])).toEqual([true, true]);
+        touch('touchEnd', 200, 500);
+        expect(pull([[230, 305], [230, 500]])).toEqual([true, true]);
+        touch('touchEnd', 230, 500);
+        root().scrollTop = 40;
+        expect(pull([[200, 500]])).toEqual([true]);
+        touch('touchEnd', 200, 500);
+        root().scrollTop = 0;
+        fireEvent.click(zoom());
+        expect(pull([[200, 500]])).toEqual([true]);
+        touch('touchEnd', 200, 500);
+        view.unmount();
+        renderShell('page', 2, { withImage: true });
+        expect(pull([[200, 500]])).toEqual([true]);
+        touch('touchEnd', 200, 500);
+        expect(router.back).not.toHaveBeenCalled();
+    });
+
+    it('leaves a drag on a button, or on words that scroll inside the photograph\'s box, to them', () => {
+        renderShell('modal', 2, { withImage: true });
+        const words = current().appendChild(document.createElement('div'));
+        const line = words.appendChild(document.createElement('p'));
+        const button = current().appendChild(document.createElement('button'));
+        const dragOn = (target: Element) => {
+            const at = (y: number) => ({ touches: [{ identifier: 1, clientX: 200, clientY: y, target }], changedTouches: [{ identifier: 1, clientX: 200, clientY: y, target }] });
+            fireEvent.touchStart(target, at(300));
+            const free = fireEvent.touchMove(target, at(460));
+            fireEvent.touchEnd(target, { ...at(460), touches: [] });
+            return free;
+        };
+        words.style.overflowY = 'auto';
+        vi.spyOn(words, 'clientHeight', 'get').mockReturnValue(200);
+        const height = vi.spyOn(words, 'scrollHeight', 'get').mockReturnValue(320);
+        expect(dragOn(line)).toBe(true);
+        expect(dragOn(button)).toBe(true);
+        expect(router.back).not.toHaveBeenCalled();
+        // Words that fit have nothing to scroll, so there the pull is the photograph's.
+        height.mockReturnValue(200);
+        expect(dragOn(line)).toBe(false);
+        expect(router.back).toHaveBeenCalledOnce();
+    });
+
+    it('closes under reduced motion too, with the photograph still under the finger', () => {
+        setPrefersReducedMotion(true);
+        renderShell('modal', 2, { withImage: true });
+        pull([[200, 320], [200, 450]]);
+        expect(current().style.transform).toBe('');
+        touch('touchEnd', 200, 450);
+        expect(router.back).toHaveBeenCalledOnce();
+        setPrefersReducedMotion(false);
+    });
+});
+
+describe('one drag, one owner: its first clear direction moves or closes, never both', () => {
+    /** One slow finger, as a browser sends it: each pointer event, then its touch event. Along `points`, from 200, 300. */
+    const finger = (points: [number, number][]) => {
+        let now = 0;
+        vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => now);
+        const at = ([x, y]: [number, number]) => ({ identifier: 1, clientX: x, clientY: y, target: stage() });
+        const last = points[points.length - 1];
+        pointer(stage(), 'pointerdown', { x: 200, y: 300 });
+        fireEvent.touchStart(stage(), { touches: [at([200, 300])], changedTouches: [at([200, 300])] });
+        for (const [x, y] of points) {
+            now += 100;
+            pointer(stage(), 'pointermove', { x, y });
+            fireEvent.touchMove(stage(), { touches: [at([x, y])], changedTouches: [at([x, y])] });
+        }
+        now += 100;
+        pointer(stage(), 'pointerup', { x: last[0], y: last[1] });
+        fireEvent.touchEnd(stage(), { touches: [], changedTouches: [at(last)] });
+    };
+    const current = () => document.querySelector<HTMLElement>('[data-viewer-current]') as HTMLElement;
+
+    it('a pull that drifts sideways settles back', () => {
+        renderShell('modal', 2, { withImage: true });
+        finger([[200, 315], [200, 330], [120, 360], [60, 385]]);
+        expect(router.replace).not.toHaveBeenCalled();
+        expect(router.back).not.toHaveBeenCalled();
+        expect(current().style.transform).toBe('');
+    });
+
+    it('a swipe that drifts down never closes, though its first moves came in one', () => {
+        renderShell('modal', 2, { withImage: true });
+        // The browser hands over a frame's moves together: across first, then further down than across.
+        const coalesced = [[212, 302], [214, 320]].map(([x, y]) => ({ clientX: x, clientY: y, timeStamp: 0 }));
+        const event = new Event('pointermove', { bubbles: true });
+        Object.assign(event, { pointerId: 1, clientX: 214, clientY: 320, isPrimary: true, pointerType: 'touch', getCoalescedEvents: () => coalesced });
+        const at = (x: number, y: number) => ({ identifier: 1, clientX: x, clientY: y, target: stage() });
+        pointer(stage(), 'pointerdown', { x: 200, y: 300 });
+        fireEvent.touchStart(stage(), { touches: [at(200, 300)] });
+        fireEvent(stage(), event);
+        expect(root()).toHaveAttribute('data-gesture', 'swiping');
+        fireEvent.touchMove(stage(), { touches: [at(214, 320)] });
+        fireEvent.touchMove(stage(), { touches: [at(214, 450)] });
+        fireEvent.touchEnd(stage(), { touches: [], changedTouches: [at(214, 450)] });
+        expect(router.back).not.toHaveBeenCalled();
+        expect(current().style.transform).toBe('');
+    });
+});
+
+describe('two fingers on the photograph', () => {
+    const image = () => screen.getByRole('img');
+    const zoomed = () => stage().hasAttribute('data-zoomed');
+    /** Two fingers either side of 200, 300, landing `from` px apart, then as far apart as each of `to`. Each move says whether the browser may still take it. */
+    const pinch = (from: number, to: number[], { second = stage(), cancelable = true }: { second?: Element; cancelable?: boolean } = {}) => {
+        const touches = (gap: number) => [
+            { identifier: 1, clientX: 200 - gap / 2, clientY: 300, target: stage() },
+            { identifier: 2, clientX: 200 + gap / 2, clientY: 300, target: second },
+        ];
+        fireEvent.touchStart(stage(), { touches: touches(from).slice(0, 1) });
+        fireEvent.touchStart(stage(), { touches: touches(from) });
+        return to.map((gap) => fireEvent.touchMove(stage(), { touches: touches(gap), cancelable }));
+    };
+    const lift = () => fireEvent.touchEnd(stage(), { touches: [{ identifier: 1, clientX: 100, clientY: 300, target: stage() }] });
+
+    it('spread, take it along and zoom in when they lift; closed, they zoom out', () => {
+        renderShell('page', 2, { withImage: true });
+        expect(pinch(100, [110, 150])).toEqual([false, false]);
+        expect(image().style.transform).toBe('translate(0px, 0px) scale(1.5)');
+        expect(stage().style.overflowY).toBe('clip');
+        expect(zoomed()).toBe(false);
+        lift();
+        expect(zoomed()).toBe(true);
+        expect(image().style.transform).toBe('');
+        expect(pinch(200, [190, 120])).toEqual([false, false]);
+        expect(image().style.transform).toBe('translate(0px, 0px) scale(0.6)');
+        lift();
+        expect(zoomed()).toBe(false);
+        expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it('let it go back when they spread too little, or a third lands', () => {
+        renderShell('page', 2, { withImage: true });
+        const back = () => {
+            expect(zoomed()).toBe(false);
+            expect(image().style.transform).toBe('');
+            expect(stage().style.overflowY).toBe('');
+        };
+        pinch(100, [110]);
+        lift();
+        back();
+        pinch(100, [180]);
+        fireEvent.touchStart(stage(), { touches: [1, 2, 3].map((identifier) => ({ identifier, clientX: 100, clientY: 300, target: stage() })) });
+        lift();
+        back();
+    });
+
+    it('are the browser\'s off the photograph, on the zoomed one spreading, once it has them, and with nothing to zoom', () => {
+        const view = renderShell('page', 2, { withImage: true });
+        expect(pinch(100, [200], { second: root() })).toEqual([true]);
+        lift();
+        pinch(100, [200], { cancelable: false });
+        lift();
+        expect(zoomed()).toBe(false);
+        fireEvent.click(zoom());
+        expect(pinch(100, [200, 50])).toEqual([true, true]);
+        lift();
+        expect(zoomed()).toBe(true);
+        view.unmount();
+        renderShell('page', 2);
+        expect(pinch(100, [200])).toEqual([true]);
+    });
+
+    it('zoom under reduced motion too, with nothing following them', () => {
+        setPrefersReducedMotion(true);
+        renderShell('page', 2, { withImage: true });
+        pinch(100, [150]);
+        expect(image().style.transform).toBe('');
+        lift();
+        expect(zoomed()).toBe(true);
+    });
+});
+
+describe('one tap on the photograph', () => {
+    const tap = (target: Element = stage()) => {
+        pointer(target, 'pointerdown');
+        pointer(target, 'pointerup');
+    };
+    const bare = () => root().getAttribute('data-bare') === 'true';
+
+    beforeEach(() => vi.useFakeTimers());
+
+    it('clears the rest away once no second tap can come, and the next tap brings it back', () => {
+        renderShell('modal', 2, { withImage: true });
+        tap();
+        advance(200);
+        expect(bare()).toBe(false);
+        advance(150);
+        expect(bare()).toBe(true);
+        expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+        tap();
+        advance(350);
+        expect(bare()).toBe(false);
+    });
+
+    it('is not a double-tap, a swipe, a mouse, or a tap on a photograph that isn\'t there', () => {
+        const view = renderShell('page', 2, { withImage: true });
+        tap();
+        tap();
+        advance(1000);
+        expect(zoom()).toHaveAttribute('aria-pressed', 'true');
+        expect(bare()).toBe(false);
+        pointer(stage(), 'pointerdown', { pointerType: 'mouse' });
+        pointer(stage(), 'pointerup', { pointerType: 'mouse' });
+        advance(1000);
+        expect(bare()).toBe(false);
+        view.unmount();
+        renderShell('page', 2);
+        tap();
+        advance(1000);
+        expect(bare()).toBe(false);
+    });
+
+    const fail = () => fireEvent.error(screen.getByRole('img'));
+
+    it('is the button\'s own on Try again, which leaves the controls where they are when the photograph arrives', () => {
+        renderShell('page', 2, { withImage: true });
+        fail();
+        const retry = screen.getByRole('button', { name: 'Try again' });
+        tap(retry);
+        fireEvent.click(retry);
+        expect(screen.getByRole('img')).toBeInTheDocument();
+        advance(1000);
+        expect(bare()).toBe(false);
+    });
+
+    it('never leaves a photograph that fails without its controls', () => {
+        renderShell('page', 2, { withImage: true });
+        tap();
+        advance(350);
+        expect(bare()).toBe(true);
+        fail();
+        expect(bare()).toBe(false);
+        tap();
+        advance(1000);
+        expect(bare()).toBe(false);
+    });
+
+    it.each([
+        ['a key', () => fireEvent.keyDown(document.body, { key: 'Tab' })],
+        ['a tap beside the photograph', () => fireEvent.click(root())],
+        ['a move', () => drag(-150)],
+        ['the page scrolling', () => fireEvent.scroll(document)],
+    ])('brings the rest back with %s', (_, act) => {
+        renderShell('page', 2, { withImage: true });
+        tap();
+        advance(350);
+        expect(bare()).toBe(true);
+        act();
+        expect(bare()).toBe(false);
+    });
+});
+
 describe('announcements settle (#178)', () => {
     it('gives a move\'s position, title and description 250 ms after the photograph arrives', () => {
         vi.useFakeTimers();
@@ -265,6 +653,26 @@ describe('announcements settle (#178)', () => {
         expect(ears.heard()).toEqual(['Photograph 3 of 3. Fixture title 3. A described photograph, number 3.']);
         ears.stop();
     });
+
+    it('says a photograph couldn\'t be loaded, after the move\'s words, whether its file fails before they land or after', () => {
+        vi.useFakeTimers();
+        const { move } = renderShell('page', 1, { withImage: true });
+        const fail = () => fireEvent.error(stage().querySelector('[data-viewer-current] img') as HTMLElement);
+        const words = 'Photograph 2 of 3. Fixture title 2. A described photograph, number 2.';
+        fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+        move(2);
+        advance(100);
+        fail();
+        advance(249);
+        expect(announcer()).toHaveTextContent('');
+        advance(1);
+        expect(announcer().textContent).toBe(`${words} This photograph didn’t load.`);
+        // A Retry that fails too is said again, alone.
+        advance(LIVE_HOLD_MS);
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        fail();
+        expect(announcer().textContent).toBe('This photograph didn’t load.');
+    });
 });
 
 describe('bug 4 and the swipe\'s rules: touch and pen only, the edges, the resets, data-gesture', () => {
@@ -283,6 +691,34 @@ describe('bug 4 and the swipe\'s rules: touch and pen only, the edges, the reset
         await flush();
         expect(fetchMock).not.toHaveBeenCalled();
         drag(150, { pointerType: 'touch' });
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(1), { scroll: false });
+    });
+
+    it('moves on a swipe across the words or the ground between the arrows, and asks for no neighbour before it is one', async () => {
+        renderShell('page', 2);
+        const swipeFrom = (target: Element, dx: number) => {
+            pointer(target, 'pointerdown');
+            pointer(target, 'pointermove', { x: 200 + dx / 2 });
+            pointer(target, 'pointerup', { x: 200 + dx });
+        };
+        const words = document.querySelector('[data-viewer-reading] p, [data-viewer-reading] h2') as Element;
+        pointer(words, 'pointerdown');
+        pointer(words, 'pointermove', { y: 200 });
+        pointer(words, 'pointerup', { y: 150 });
+        await flush();
+        expect(fetchMock).not.toHaveBeenCalled();
+        swipeFrom(step('Next photograph'), -150);
+        expect(router.replace).not.toHaveBeenCalled();
+        swipeFrom(words, -150);
+        await flush();
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(3), { scroll: false });
+        expect(fetchMock).toHaveBeenCalled();
+    });
+
+    it('and on one between the arrows', () => {
+        renderShell('modal', 2);
+        pointer(root(), 'pointerdown');
+        pointer(root(), 'pointerup', { x: 350 });
         expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(1), { scroll: false });
     });
 
@@ -357,6 +793,16 @@ describe('keys (#178)', () => {
     });
 });
 
+describe('the device\'s motion setting changing with the modal open', () => {
+    it('leaves it open, either way', () => {
+        renderShell('modal', 2, { withImage: true });
+        for (const reduced of [true, false]) act(() => setPrefersReducedMotion(reduced));
+        expect(showModal).toHaveBeenCalledOnce();
+        expect(closeDialog).not.toHaveBeenCalled();
+        expect(router.back).not.toHaveBeenCalled();
+    });
+});
+
 describe('Zoom opens on the middle of the photograph', () => {
     it('centers the zoomed region both ways, each time it zooms in', () => {
         // jsdom lays nothing out, so the region's sizes are set here.
@@ -372,6 +818,76 @@ describe('Zoom opens on the middle of the photograph', () => {
             fireEvent.click(zoom());
             expect([stage().scrollLeft, stage().scrollTop], 'zooming out scrolls nothing').toEqual([0, 0]);
         }
+    });
+
+    it('takes off the clip two fingers or a shrink left on the stage first, since Chromium scrolls no box that clips', () => {
+        for (const [name, size] of [['scrollWidth', 1920], ['clientWidth', 1200], ['scrollHeight', 1320], ['clientHeight', 680]] as const) {
+            vi.spyOn(HTMLElement.prototype, name, 'get').mockReturnValue(size);
+        }
+        renderShell('page', 2, { withImage: true });
+        let top = 0;
+        Object.defineProperty(stage(), 'scrollTop', { configurable: true, get: () => top, set: (to: number) => (stage().style.overflowY === 'clip' ? undefined : (top = to)) });
+        stage().style.overflowY = 'clip';
+        fireEvent.click(zoom());
+        expect(top).toBe(320);
+    });
+
+    it('opens an upright photograph higher, where a portrait\'s face is, still centered across', () => {
+        for (const [name, size] of [['scrollWidth', 1240], ['clientWidth', 1200], ['scrollHeight', 1680], ['clientHeight', 680], ['offsetWidth', 1080], ['offsetHeight', 1620]] as const) {
+            vi.spyOn(HTMLElement.prototype, name, 'get').mockReturnValue(size);
+        }
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        expect([stage().scrollLeft, stage().scrollTop]).toEqual([20, 220]);
+    });
+});
+
+describe('a zoomed stage that changes size, as when a phone turns', () => {
+    /** The stage and the photograph as laid out, which jsdom doesn't do: each scroll clamps to its range and moves the photograph. */
+    let [wide, tall, photograph] = [390, 600, [780, 520]];
+    let resized: () => void = () => undefined;
+    const range = () => ({ left: Math.max(0, photograph[0] - wide), top: Math.max(0, photograph[1] - tall) });
+
+    it('keeps the place in the middle there, and turning back finds it again, though an edge stopped it short', () => {
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback: () => void) {
+                resized = callback;
+            }
+            observe() {}
+            disconnect() {}
+        });
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => wide);
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => tall);
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => Math.max(wide, photograph[0]));
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => photograph[0]);
+        const at = { left: 0, top: 0 };
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            if (!this.matches('figure')) return new DOMRect(0, 0, wide, tall);
+            return new DOMRect(Math.max(0, (wide - photograph[0]) / 2) - at.left, Math.max(0, (tall - photograph[1]) / 2) - at.top, photograph[0], photograph[1]);
+        });
+        renderShell('page', 2, { withImage: true });
+        for (const [name, side] of [['scrollLeft', 'left'], ['scrollTop', 'top']] as const) {
+            Object.defineProperty(stage(), name, { get: () => at[side], set: (value: number) => (at[side] = Math.min(Math.max(value, 0), range()[side])) });
+        }
+        fireEvent.click(zoom());
+        stage().scrollLeft = 390;
+        fireEvent.scroll(stage());
+        const turn = (to: [number, number], size: number[]) => {
+            [wide, tall] = to;
+            photograph = size;
+            // The browser clamps the scroll first, and says so.
+            stage().scrollLeft += 0;
+            fireEvent.scroll(stage());
+            act(() => resized());
+            fireEvent.scroll(stage());
+        };
+        turn([700, 300], [900, 600]);
+        // Three quarters across is 675 of 900, and the photograph's edge stops it at 200.
+        expect(at).toEqual({ left: 200, top: 150 });
+        turn([390, 600], [780, 520]);
+        expect(at).toEqual({ left: 390, top: 0 });
+        turn([800, 300], [700, 467]);
+        expect(stage()).toHaveAttribute('data-narrow');
     });
 });
 
@@ -404,6 +920,51 @@ describe('Zoom grows the photograph into its new size', () => {
         expect(stage().style.overflowY).toBe('clip');
         animate.mock.results.at(-1)?.value.onfinish?.();
         expect(stage().style.overflowY).toBe('');
+    });
+
+    it('takes the mat along, as thick as it was to start with, and the box keeps its own back while it does', async () => {
+        const box = vi.fn(() => ({ cancel: vi.fn(), onfinish: null }));
+        Object.assign(HTMLElement.prototype, { animate: box });
+        const computed = window.getComputedStyle.bind(window);
+        vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+            const style = computed(element, pseudo);
+            const mat = element.matches('figure') && element.closest('[data-zoomed]') === null ? 'rgb(255, 255, 255) 0px 0px 0px 14px' : 'none';
+            return new Proxy(style, { get: (target, name) => (name === 'boxShadow' ? mat : Reflect.get(target, name, target)) });
+        });
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        await act(async () => undefined);
+        const mats = () => (animate.mock.calls.at(-1)?.[0] as Keyframe[]).map(({ boxShadow }) => boxShadow);
+        // It fades at its own size: from nothing, Safari's engine would show it only once the photograph is in (fs-1).
+        expect(mats()).toEqual(['rgb(255, 255, 255) 0px 0px 0px 28px', 'transparent 0px 0px 0px 28px']);
+        expect(box).not.toHaveBeenCalled();
+        fireEvent.click(zoom());
+        await act(async () => undefined);
+        expect(mats()).toEqual(['transparent 0px 0px 0px 14px', 'rgb(255, 255, 255) 0px 0px 0px 14px']);
+        expect(box.mock.contexts).toEqual([document.querySelector('figure')]);
+        Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    });
+
+    it('shrinks when a move leaves it zoomed, and goes on shrinking as it slides out', async () => {
+        // The strip slides too, so the photograph left is beside the stage while it does.
+        Object.assign(HTMLElement.prototype, { animate: () => ({ cancel: vi.fn(), onfinish: null }) });
+        const { move } = renderShell('page', 1, { withImage: true });
+        fireEvent.click(zoom());
+        await act(async () => undefined);
+        animate.mockClear();
+        fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+        await act(async () => undefined);
+        expect(from()).toBe('translate(-300px, -200px) scale(2, 2)');
+        animate.mockClear();
+        move(2, { withImage: true });
+        expect(animate.mock.contexts).toEqual([document.querySelector('[data-viewer-peek="previous"] img')]);
+        expect(from()).toBe('translate(-300px, -200px) scale(2, 2)');
+        // The one before last, and any left unzoomed, slide out as they are.
+        animate.mockClear();
+        fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+        move(3, { withImage: true });
+        expect(animate).not.toHaveBeenCalled();
+        Reflect.deleteProperty(HTMLElement.prototype, 'animate');
     });
 
     it('changes size at once under reduced motion', async () => {
@@ -445,10 +1006,22 @@ describe('arrow keys while zoomed, with focus outside the photograph', () => {
         expect(scrollTo).toHaveBeenCalledTimes(2);
     });
 
+    it('move the Viewer when the photograph has nothing to either side, wherever focus is, and Up and Down never do', () => {
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1200);
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        stage().focus();
+        expect(fireEvent.keyDown(stage(), { key: 'ArrowDown' })).toBe(true);
+        expect(router.replace).not.toHaveBeenCalled();
+        expect(fireEvent.keyDown(stage(), { key: 'ArrowRight' })).toBe(false);
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(3), { scroll: false });
+        expect(zoom()).toHaveAttribute('aria-pressed', 'false');
+    });
+
     it('are left to the photograph once it has focus, and to the page from the reading area', () => {
         renderShell('page', 2, { withImage: true, technical: true });
         fireEvent.click(zoom());
-        for (const place of [stage(), screen.getByRole('button', { name: /technical details$/ })]) {
+        for (const place of [stage(), screen.getByRole('button', { name: 'Camera details' })]) {
             place.focus();
             expect(fireEvent.keyDown(place, { key: 'ArrowRight' })).toBe(true);
         }
@@ -512,6 +1085,31 @@ describe('a mouse on the photograph: double-click zooms, a drag moves the zoomed
             mouse('pointerup', 300, 400, init);
         }
         expect(stage().scrollLeft).toBe(0);
+    });
+
+    it('opens no menu on the photograph and lets nobody drag it out, and leaves both alone everywhere else', () => {
+        renderShell('page', 2, { withImage: true });
+        // fireEvent says false for one that was prevented.
+        for (const event of [fireEvent.contextMenu, fireEvent.dragStart]) {
+            expect(event(picture())).toBe(false);
+            for (const other of [stage(), step('Next photograph'), document.querySelector('[data-viewer-reading]')!, document.querySelector('header')!]) expect(event(other)).toBe(true);
+        }
+    });
+});
+
+describe('the arrows\' hints', () => {
+    it('are for the eye: the arrow keeps the one name', () => {
+        renderShell('page', 2);
+        expect(step('Previous photograph').querySelector('[aria-hidden="true"]:not(svg)')).toHaveTextContent('Previous');
+        expect(step('Next photograph').querySelector('[aria-hidden="true"]:not(svg)')).toHaveTextContent('Next');
+        expect(step('Next photograph')).not.toHaveAttribute('title');
+    });
+
+    it('show for a resting mouse alone: never on focus, a press or at an end', () => {
+        const css = fs.readFileSync(path.join(process.cwd(), 'components/viewer/StoryViewer.module.css'), 'utf8');
+        expect(css).toMatch(/\.hint \{[^}]*display: none;/);
+        expect(css).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\s*\.step:not\(\[aria-disabled='true'\], :active, :focus\):hover \.hint \{\s*display: block;/);
+        expect(css.match(/\.hint \{\s*display: block/g)).toHaveLength(1);
     });
 });
 
@@ -588,7 +1186,7 @@ describe('a move is busy, one at a time (#178)', () => {
         expect(router.replace).toHaveBeenCalledTimes(2);
         expect(router.replace).toHaveBeenLastCalledWith(photoHref(3), { scroll: false });
         // Nothing slides under reduced motion: the counter still changes only when the photograph arrives.
-        expect(document.querySelector('header p > span[aria-hidden="true"]')?.textContent).toBe('02 / 03');
+        expect(document.querySelector('header p > span[aria-hidden="true"]')?.textContent).toBe('2 / 3');
     });
 });
 
@@ -608,20 +1206,26 @@ describe('offline (#178)', () => {
         fireEvent.click(step('Next photograph'));
         expect(router.replace).not.toHaveBeenCalled();
         const notice = document.querySelector('[data-viewer-offline]');
-        expect(notice).toHaveTextContent("You're offline. The next photograph couldn't load.");
+        expect(notice).toHaveTextContent("You’re offline. The next photograph will load once you’re back online.");
         expect(notice?.parentElement).toBe(root());
-        expect(announcer()).toHaveTextContent("You're offline. The next photograph couldn't load.");
+        expect(announcer()).toHaveTextContent("You’re offline. The next photograph will load once you’re back online.");
         fireEvent.keyDown(mode === 'modal' ? root() : document.body, { key: 'ArrowLeft' });
         expect(router.replace).not.toHaveBeenCalled();
-        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You're offline. The previous photograph couldn't load.");
-        // Back online, the notice goes, and a press moves.
+        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You’re offline. The previous photograph will load once you’re back online.");
+        // Back online, the notice goes, and the last move asked for is made, once.
         online = true;
         act(() => {
             window.dispatchEvent(new Event('online'));
         });
         expect(document.querySelector('[data-viewer-offline]')).toBeNull();
-        fireEvent.click(step('Next photograph'));
-        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(3), { scroll: false });
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(1), { scroll: false });
+    });
+
+    it('a connection lost and back with nothing asked for moves nothing', () => {
+        renderShell('page', 2);
+        go(false);
+        go(true);
+        expect(router.replace).not.toHaveBeenCalled();
     });
 
     it('a swipe offline says the same, and the photograph stays', () => {
@@ -629,7 +1233,119 @@ describe('offline (#178)', () => {
         online = false;
         drag(-150);
         expect(router.replace).not.toHaveBeenCalled();
-        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You're offline. The next photograph couldn't load.");
+        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You’re offline. The next photograph will load once you’re back online.");
+    });
+
+    const place = () => document.querySelector('header p')?.textContent;
+    const go = (connected: boolean) => {
+        online = connected;
+        act(() => {
+            window.dispatchEvent(new Event(connected ? 'online' : 'offline'));
+        });
+    };
+
+    it.each(['page', 'modal'] as const)('in the %s, a connection lost while a move is on its way says so, keeps the photograph and its number, and the move goes on when it returns', (mode) => {
+        const view = renderShell(mode, 2);
+        const here = place();
+        fireEvent.click(step('Next photograph'));
+        expect(place()).not.toBe(here);
+        go(false);
+        expect(place()).toBe(here);
+        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent(offlineText('next'));
+        expect(announcer()).toHaveTextContent(offlineText('next'));
+        // Its page still waits (pageRequests), so a press asks for nothing more.
+        fireEvent.click(step('Next photograph'));
+        go(true);
+        expect(document.querySelector('[data-viewer-offline]')).toBeNull();
+        view.move(3);
+        expect(router.replace).toHaveBeenCalledTimes(1);
+        fireEvent.click(step('Previous photograph'));
+        expect(router.replace).toHaveBeenLastCalledWith(photoHref(2), { scroll: false });
+    });
+
+    it('a move asked for offline waits for the zoom to end, whenever the connection returns', () => {
+        renderShell('page', 2, { withImage: true });
+        go(false);
+        fireEvent.click(step('Next photograph'));
+        fireEvent.click(zoom());
+        go(true);
+        expect(router.replace).not.toHaveBeenCalled();
+        expect(zoom()).toHaveAttribute('aria-pressed', 'true');
+        expect(document.querySelector('[data-viewer-offline]'), 'no longer offline').toBeNull();
+        fireEvent.click(zoom());
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(3), { scroll: false });
+    });
+
+    it('and a press meanwhile is the move made', () => {
+        renderShell('page', 2, { withImage: true });
+        go(false);
+        fireEvent.click(step('Previous photograph'));
+        fireEvent.click(zoom());
+        go(true);
+        fireEvent.click(step('Next photograph'));
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(3), { scroll: false });
+        expect(zoom()).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('a move cut off on its way is held while the visitor is zoomed in, with no word that it is late', () => {
+        vi.useFakeTimers();
+        const release = vi.fn();
+        const hold = vi.spyOn(pageRequests, 'holdPage').mockReturnValue(release);
+        const view = renderShell('page', 2, { withImage: true });
+        fireEvent.click(step('Next photograph'));
+        go(false);
+        fireEvent.click(zoom());
+        expect(hold).toHaveBeenCalledExactlyOnceWith(photoHref(3));
+        go(true);
+        advance(MOVE_WAIT_MS * 2);
+        expect(document.querySelector('[data-viewer-offline]')).toBeNull();
+        expect(release).not.toHaveBeenCalled();
+        // A press there ends the zoom, which lets the same move go on, and asks for no other.
+        fireEvent.click(step('Next photograph'));
+        expect(zoom()).toHaveAttribute('aria-pressed', 'false');
+        expect(release).toHaveBeenCalledOnce();
+        view.move(3);
+        expect(router.replace).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives the controls back when a move never comes, so a press asks again', () => {
+        vi.useFakeTimers();
+        renderShell('page', 2);
+        const here = place();
+        fireEvent.click(step('Next photograph'));
+        advance(MOVE_WAIT_MS - 1);
+        expect(document.querySelector('[data-viewer-offline]')).toBeNull();
+        advance(1);
+        expect(place()).toBe(here);
+        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent(lateText('next'));
+        // In the words of the buttons (RETRY_LABEL).
+        expect(lateText('next')).toBe('The next photograph is taking a long time. Try again.');
+        fireEvent.click(step('Next photograph'));
+        expect(document.querySelector('[data-viewer-offline]')).toBeNull();
+        expect(router.replace).toHaveBeenCalledTimes(2);
+    });
+
+    it('the notice fades after a few seconds, stays for a screen reader, and returns on the next press', () => {
+        vi.useFakeTimers();
+        renderShell('page', 2);
+        go(false);
+        const notice = () => document.querySelector('[data-viewer-offline]')!;
+        fireEvent.click(step('Next photograph'));
+        advance(OFFLINE_NOTICE_MS - 1);
+        expect(notice()).not.toHaveAttribute('data-faded');
+        advance(1);
+        expect(notice()).toHaveAttribute('data-faded');
+        expect(notice()).toHaveTextContent(offlineText('next'));
+        expect(notice()).not.toHaveAttribute('aria-hidden');
+        // The same press again: its whole time again.
+        fireEvent.click(step('Next photograph'));
+        expect(notice()).not.toHaveAttribute('data-faded');
+        advance(OFFLINE_NOTICE_MS - 1);
+        fireEvent.click(step('Next photograph'));
+        advance(OFFLINE_NOTICE_MS - 1);
+        expect(notice()).not.toHaveAttribute('data-faded');
+        advance(1);
+        expect(notice()).toHaveAttribute('data-faded');
     });
 
     it('an end offline is still the end', () => {
@@ -741,7 +1457,7 @@ describe('bug 5: the revision check, for every visitor', () => {
     it('on a page no move has left, a 409 under a renamed series asks for the page again, and focus and the zoomed scroll come back on the remounted photograph', async () => {
         vi.useFakeTimers();
         const { move } = renderShell('page', 2, { technical: true });
-        const toggle = () => screen.getByRole('button', { name: /technical details$/ });
+        const toggle = () => screen.getByRole('button', { name: 'Camera details' });
         toggle().focus();
         revised409('renamed');
         advance(30_000);
@@ -1101,7 +1817,7 @@ describe('#246: the status is empty again once its message has been heard', () =
         vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => false);
         renderShell('page', 2);
         fireEvent.click(step('Next photograph'));
-        const offline = "You're offline. The next photograph couldn't load.";
+        const offline = "You’re offline. The next photograph will load once you’re back online.";
         expect(announcer().textContent).toBe(offline);
         advance(1000);
         expect(announcer().textContent).toBe(offline);

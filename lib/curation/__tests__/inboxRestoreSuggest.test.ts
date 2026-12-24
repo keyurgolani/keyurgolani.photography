@@ -7,6 +7,7 @@ import { identityPaths } from '../../identity/registry';
 import { printable, runCurationCli } from '../commands';
 import type { CurationEvent } from '../events';
 import { loadInbox } from '../inbox';
+import { runInboxBulk } from '../inbox-bulk';
 import { runInboxAction } from '../inbox-form';
 import { restoreAnswer, restoreHint, resolvedResponse, suggestedFileLabel, type InboxView } from '../inbox-view';
 import { listEvents } from '../repository';
@@ -85,6 +86,16 @@ describe('Restore on the Inbox (#17)', { timeout: 60_000 }, () => {
         return { w, item: await newItemAt(w, 'returned/landscape.jpg') };
     }
 
+    it('says what a bulk approval of it needs, and writes nothing (m-251)', async () => {
+        const { w, item } = await archivedBack();
+        const form = new FormData();
+        form.set('base', w.revisionId);
+        form.append('items', `${item.id}:${item.version}`);
+        const state = await runInboxBulk('unassigned', form);
+        expect(state).toMatchObject({ status: 'refused', results: [{ message: 'It matches an archived photograph, so it can only be restored or dismissed. Open it to decide. Nothing was saved.' }] });
+        expect((await w.event(item.id)).version).toBe(item.version);
+    });
+
     it('names the archived photograph a new one restores, and restores it with no series, position or description, answering that the restore waits for the watcher', async () => {
         const { w, item } = await archivedBack();
         const detail = await shown(item.id);
@@ -115,7 +126,7 @@ describe('Restore on the Inbox (#17)', { timeout: 60_000 }, () => {
         expect((await shown(item.id)).restores).toBeNull();
         const before = written(w.root);
         const state = await runInboxAction('restore', itemForm(item, w.revisionId));
-        expect(state).toMatchObject({ status: 'stale', action: 'restore', message: 'This item changed since the page loaded, so nothing was written. Refresh and review it again.' });
+        expect(state).toMatchObject({ status: 'stale', action: 'restore', message: 'This item changed since the page loaded, so nothing was saved. Refresh and review it again.' });
         expect(written(w.root)).toEqual(before);
         expect(await w.event(item.id)).toMatchObject({ status: 'open', version: item.version });
     });
@@ -139,13 +150,21 @@ describe("Bind's suggested files on the Inbox (#17)", { timeout: 60_000 }, () =>
         const detail = await shown(w.missingId);
         expect(detail.linkedFiles).toEqual([]);
         expect(detail.suggestedFiles).toEqual([{ id: item.id, path: 'edits/landscape.jpg', libraryPath: 'edits/landscape.jpg', by: 'basename' }]);
-        expect(suggestedFileLabel('edits/landscape.jpg', 'basename')).toBe('edits/landscape.jpg: same file name, different pixels');
-        expect(suggestedFileLabel('edits/landscape.jpg', 'capture-time')).toBe('edits/landscape.jpg: taken at the same moment, different pixels');
+        expect(suggestedFileLabel('edits/landscape.jpg', 'basename')).toBe('edits/landscape.jpg: same file name, but not identical');
+        expect(suggestedFileLabel('edits/landscape.jpg', 'capture-time')).toBe('edits/landscape.jpg: taken at the same moment, but not identical');
         const show = (await runCurationCli(['show', w.missingId], { dataRoot: w.root, libraryRoot: w.lib.root }, {})).output;
         expect(show).toContain('Suggested: edits/landscape.jpg has its file name');
         const state = await runInboxAction('bind', itemForm(missing, w.revisionId, { bindTo: 'typed', path: 'edits/landscape.jpg' }));
         expect(state).toMatchObject({ status: 'done', action: 'bind' });
         expect(pending(w.root)).toEqual([expect.objectContaining({ type: 'bind', path: 'edits/landscape.jpg', photoId: w.p, merge: item.photoId })]);
+    });
+
+    it('offers the path of every other new file nothing has placed, but none it lists already, and on no other item', async () => {
+        const { w, item } = await suggested('edits/landscape.jpg');
+        fs.writeFileSync(w.lib.file('harbor/other.jpg'), images.third);
+        await w.pass();
+        expect((await shown(w.missingId)).arrivalPaths).toEqual(['harbor/other.jpg']);
+        expect((await shown(item.id)).arrivalPaths).toEqual([]);
     });
 
     it('sends the path itself for a name the page shows escaped, so a backslash in it binds that file', async () => {

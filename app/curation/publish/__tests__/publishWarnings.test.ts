@@ -14,7 +14,7 @@ import { setDataDir } from '@/test/helpers/tempDataRoot';
 
 // The Publish screen's warnings on a real data root: the three warning rules at once, listed after Validate and on
 // every load, counted as `photos validate` and the activation count them, and never in the way of Publish. Each
-// catalog is left under os.tmpdir(): this test deletes nothing. Test values only.
+// catalog goes with the test file's temp folder: this test deletes nothing. Test values only.
 
 vi.mock('@/lib/curation/auth', async (importOriginal) => ({ ...(await importOriginal<object>()), requireCurator: async () => ({}) }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
@@ -117,7 +117,7 @@ describe('the Publish screen with warnings', () => {
         const restore = setDataDir(root);
         try {
             const loaded = await view();
-            const missing = /^The source file of .+ is missing\./;
+            const missing = /^The source file is missing from the library\./;
             expect((await validate(loaded)).answer).toMatchObject({ kind: 'valid', warnings: [] });
             expect(codes(await view())).toEqual([]);
             // The owner's file goes missing after the dry run: the next load says so.
@@ -156,7 +156,7 @@ describe('the Publish screen with warnings', () => {
             expect(page.view.warnings).toEqual([]);
             expect(page.history.entries.length).toBeGreaterThanOrEqual(2);
             expect(Object.keys(page.history.plans)).toContain('1');
-            expect(logged).toHaveBeenCalledWith('[curation] The Publish screen could not check the draft for warnings:', stand.check);
+            expect(logged).toHaveBeenCalledWith('[curation] The Publish screen could not check the draft:', stand.check);
         } finally {
             stand.check = null;
             logged.mockRestore();

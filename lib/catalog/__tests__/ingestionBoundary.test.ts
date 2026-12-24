@@ -30,7 +30,7 @@ async function restrictedImports(relativePath: string, source: string): Promise<
 const importing = (specifier: string) => `import * as probe from '${specifier}';\nexport { probe };\n`;
 
 /** What the watcher process must never load: the operations, the writer, and the curation modules that use them. */
-const FORBIDDEN = /^lib\/catalog\/(?:sequence[^/]*|working-layer-writer)\.ts$|^lib\/curation\/(?:actions|policy|resolutions|series-form|series-order)\.ts$/;
+const FORBIDDEN = /^lib\/catalog\/(?:sequence[^/]*|working-layer-writer)\.ts$|^lib\/curation\/(?:actions|photo-words|policy|resolutions|series-form|series-order)\.ts$/;
 const forbidden = (files: string[]) => files.filter((file) => FORBIDDEN.test(file));
 
 describe('the ingestion lint rule', { timeout: 60_000 }, () => {

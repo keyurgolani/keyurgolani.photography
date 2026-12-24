@@ -75,7 +75,7 @@ const pressNext = (page: Page) => press(page, next(page));
  * The colour just outside the shown slide's print, 3 px from its edge, beside it when the box is wider than the print and
  * above it otherwise, with Home's chrome, vignette and badge hidden so only the slide stack paints there. The slow zoom
  * is off, so the box is measured and shot at one scale: Playwright's `animations: 'disabled'` finishes a paused
- * animation, which would shoot the slide at 1.05 after measuring it nearer 1.02. Every device pixel of that CSS pixel
+ * animation, which would shoot the slide at 1.1 after measuring it nearer 1.02. Every device pixel of that CSS pixel
  * is returned.
  */
 async function besidePrint(page: Page): Promise<number[][]> {
@@ -115,9 +115,12 @@ test('the server HTML draws the contain opening over its LQIP until it decodes',
 });
 
 for (const theme of Object.keys(MATS) as (keyof typeof MATS)[]) {
-    test(`in ${theme}, a contain photograph sits whole on the mat, and a cover one is cut on its focal point`, async ({ page }) => {
+    test(`in ${theme}, a contain photograph sits whole on the mat, and a cover one is cut on its focal point`, async ({ page }, testInfo) => {
+        // A phone held upright shows both whole, on the page's own ground, with Light's and Bright's mat on the photograph itself.
+        const upright = testInfo.project.name === 'mobile';
         await openHome(page, theme);
-        await expect(page.locator('[data-home-carousel]')).toHaveCSS('background-color', MATS[theme]);
+        const around = upright && theme === 'dark' ? await style(page.locator('main'), 'background-color').then((css) => css['background-color']) : MATS[theme];
+        await expect(page.locator('[data-home-carousel]')).toHaveCSS('background-color', upright ? 'rgba(0, 0, 0, 0)' : around);
         // Paused, so Home's own interval never moves the slide under the checks below.
         await press(page, page.getByRole('button', { name: 'Pause slideshow', exact: true }));
         await expect(page.locator('[data-playback]')).toHaveAttribute('data-playback', 'paused');
@@ -138,22 +141,24 @@ for (const theme of Object.keys(MATS) as (keyof typeof MATS)[]) {
         });
         // So the mat, and nothing of the LQIP, shows just outside the print. The framing fixture's opening is 1500 by 2400
         // and its LQIP 13 by 20 px, a little wider than the print (0.65 against 0.625): pillarboxed, as at 1280 by 800, its
-        // LQIP would show either side of the print, so this pixel catches it. On Pixel 7 the print fills the width and
-        // that LQIP sits inside it, so there the background-image check above carries it.
-        const mat = rgbOf(MATS[theme]);
+        // LQIP would show either side of the print, so this pixel catches it. On Pixel 7 its box is the print's own
+        // shape, so there the background-image check above carries it.
+        const mat = rgbOf(around);
         for (const pixel of await besidePrint(page)) for (const [channel, value] of pixel.entries()) expect(Math.abs(value - mat[channel]), `${pixel} against the mat ${mat}`).toBeLessThanOrEqual(3);
 
         await pressNext(page);
         await expectShown(page, HOME_FRAMING.focal.photoId);
         await expect(shownSlide(page)).toHaveAttribute('data-crop', 'cover');
         const { x, y } = HOME_FRAMING.focal.focalPoint;
-        expect(await style(shownSlide(page).locator('img'), 'object-fit', 'object-position')).toEqual({ 'object-fit': 'cover', 'object-position': `${x * 100}% ${y * 100}%` });
+        expect(await style(shownSlide(page).locator('img'), 'object-fit', 'object-position')).toEqual(
+            upright ? { 'object-fit': 'contain', 'object-position': '50% 50%' } : { 'object-fit': 'cover', 'object-position': `${x * 100}% ${y * 100}%` },
+        );
 
         // One with no focal point of its own is cut on the centre, as before.
         await pressNext(page);
         const plain = HOME_ORDER[(HOME_ORDER.indexOf(HOME_FRAMING.focal.photoId) + 1) % HOME_ORDER.length];
         await expectShown(page, plain);
-        expect(await style(shownSlide(page).locator('img'), 'object-fit', 'object-position')).toEqual({ 'object-fit': 'cover', 'object-position': '50% 50%' });
+        expect(await style(shownSlide(page).locator('img'), 'object-fit', 'object-position')).toEqual({ 'object-fit': upright ? 'contain' : 'cover', 'object-position': '50% 50%' });
     });
 }
 
@@ -182,11 +187,29 @@ async function pointAt(page: Page, x: number, y: number) {
     return { x: red / count / 255, y: green / count / 255 };
 }
 
-// #4's phone portrait crop: on a phone held upright, a cover photograph wider than the screen's shape loses its sides,
+test('on a phone held upright, every photograph is shown whole, above the words', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'A phone held upright: Pixel 7.');
+    await openHome(page, 'dark');
+    await press(page, page.getByRole('button', { name: 'Pause slideshow', exact: true }));
+    await pressNext(page);
+    await expectShown(page, HOME_FRAMING.focal.photoId);
+    await expect(shownSlide(page)).toHaveAttribute('data-crop', 'cover');
+    const image = shownSlide(page).locator('img');
+    await expect(image).toHaveCSS('object-fit', 'contain');
+    const [photo, title, nav] = [await image.boundingBox(), await page.locator('h1').boundingBox(), await page.getByRole('navigation', { name: 'Primary' }).boundingBox()];
+    expect(photo!.y, 'under the menu').toBeGreaterThanOrEqual(nav!.y + nav!.height - 1);
+    expect(photo!.x, 'inside the screen').toBeGreaterThanOrEqual(0);
+    expect(photo!.y + photo!.height, 'above the title').toBeLessThanOrEqual(title!.y + 1);
+    const shape = await image.evaluate((el) => Number(el.getAttribute('width')) / Number(el.getAttribute('height')));
+    expect(photo!.width / photo!.height, "in a box of its own shape, which the theme's mat hangs on").toBeCloseTo(shape, 2);
+});
+
+// #4's upright crop: on a tablet held upright, a cover photograph wider than the screen's shape loses its sides,
 // and the focal point decides which. The CSS check above reads object-position; this one reads the screen, so the
 // part of the photograph a visitor sees is the part around its focal point, not the centre.
-test('on a phone held upright, a cover photograph is cut on its focal point: the screen shows the part around it, not the centre', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'mobile', 'A phone held upright: Pixel 7.');
+test('on a tablet held upright, a cover photograph is cut on its focal point: the screen shows the part around it, not the centre', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'The touch project, as wide as a tablet and taller than the photograph, since a phone shows it whole.');
+    await page.setViewportSize({ width: 700, height: 1400 });
     await page.route(`**/media/${HOME_FRAMING.focal.photoId}/**`, async (route) => {
         const format = new URL(route.request().url()).pathname.endsWith('.avif') ? 'avif' : 'webp';
         await route.fulfill({ status: 200, contentType: `image/${format}`, body: await coordinateMap(format) });
@@ -216,7 +239,7 @@ test('on a phone held upright, a cover photograph is cut on its focal point: the
                 natural: { width: img.naturalWidth, height: img.naturalHeight },
             };
         });
-        expect(box.height, 'the phone is held upright').toBeGreaterThan(box.width);
+        expect(box.height, 'the tablet is held upright').toBeGreaterThan(box.width);
         expect(box.left + box.width, 'the slide sits inside the screen').toBeLessThanOrEqual(page.viewportSize()!.width + 0.5);
         // The image's own box is the slide's, so cover cuts the photograph to the frame the visitor sees. The colours
         // read below are the proof; this names a box that has drifted off the slide before they're read.

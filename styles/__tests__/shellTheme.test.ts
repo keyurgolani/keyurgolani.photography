@@ -30,18 +30,23 @@ const LEGACY_VARIABLES = (() => {
 const SHELL_CSS = ['components/site/SiteNav.module.css', 'styles/theme-menu-popover.css'];
 const SHELL_TSX = ['components/site/SiteNav.tsx', 'components/ThemeMenu.tsx'];
 
-/** The rules whose selector names a theme. */
+/** The rules whose selector names a theme. data-theme-swap names none: it marks the frames any theme lands in. */
 function themedRules(file: string): Rule[] {
   const found: Rule[] = [];
   parse(file).walkRules((rule) => {
-    if (rule.selector.includes('data-theme')) found.push(rule);
+    if (/data-theme(?!-swap)/.test(rule.selector)) found.push(rule);
   });
   return found;
 }
 
 describe('the legacy theme variables', () => {
-  it('are found, so the checks below have something to look for', () => {
-    expect(LEGACY_VARIABLES).toEqual(expect.arrayContaining(['--background-color', '--primary-color', '--secondary-color']));
+  it('are found, so the checks below have something to look for, and name no colour: the tokens have those', () => {
+    expect(LEGACY_VARIABLES).toEqual(['--transition-duration', '--transition-ease']);
+  });
+
+  it('left no colour behind in any stylesheet or component', () => {
+    const files = ['app/globals.css', 'styles/themes.css', 'components/HeroReveal.module.css', 'components/HeroReveal.tsx', 'components/ProfilePicture.module.css', 'tailwind.config.ts'];
+    expect(files.filter((file) => /--(background|primary|secondary)-color/.test(source(file)))).toEqual([]);
   });
 });
 

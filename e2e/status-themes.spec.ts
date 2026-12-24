@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
-import { ERROR_HEADING } from '../components/site/onlineStatus';
+import { ERROR_HEADING, ERROR_TITLE } from '../components/site/errorWords';
 import { READY_TIMEOUT, startCatalogServer, type CatalogServer } from './support/catalogServer';
 import { waitForHydration } from './support/hydration';
 import { expect, test } from './support/test';
@@ -156,6 +156,7 @@ test.describe('the error page', () => {
                 await expect(page.locator('html')).toHaveAttribute('data-theme', want.paints);
                 const seen = await paint(page);
                 expect(seen.heading.text).toBe(ERROR_HEADING);
+                await expect(page).toHaveTitle(ERROR_TITLE);
                 // Try again, in the action's fill. (The root layout's own error page, global-error.tsx, adds a way home
                 // edged in the strong rule. A browser test can't reach it.)
                 expectReads(seen, want.ground, 1);
@@ -185,6 +186,23 @@ test.describe('the error page', () => {
             expect(status, "the document's own 500").toHaveLength(1);
             expect(caught.length, "Next's report of the Server Components error app/error.tsx caught, at most once").toBeLessThanOrEqual(1);
             expect(errors.filter((text) => !status.includes(text) && !caught.includes(text)), 'any other console error').toEqual([]);
+        });
+    }
+
+    for (const [choice, want] of Object.entries(THEMES)) {
+        test(`in ${choice}, it shows before any script is in, on the theme's ground, and Try again loads the page again`, async ({ page }) => {
+            if (!server) throw new Error('The failing server did not start');
+            await page.addInitScript((value) => localStorage.setItem('theme', value), choice);
+            await page.route('**/_next/static/**/*.js', (route) => route.abort());
+            for (const path of ['/', '/work', '/work/any', '/work/any/photo/ph_00000000-0000-4000-8000-000000000001']) {
+                const url = `${server.origin}${path}`;
+                expect((await page.goto(url))?.status(), path).toBe(500);
+                await expect(page.getByRole('heading', { level: 1, name: ERROR_HEADING }), path).toBeVisible();
+                await expect(page.locator('body'), path).toHaveCSS('background-color', want.ground);
+                const again = page.waitForResponse(url);
+                await page.getByRole('link', { name: 'Try again' }).click();
+                expect((await again).status(), path).toBe(500);
+            }
         });
     }
 

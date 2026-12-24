@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { mediaListenerCounts, setPrefersReducedMotion } from '@/test/matchMedia';
 import { setDocumentVisibility } from '@/test/visibility';
 import HomeChromeController, { HomeChrome, HomeVignette } from '../HomeChromeController';
-import { HOME_CHROME_FADE_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from '../homeChromeConfig';
+import { HOME_CHROME_FADE_MS, HOME_CHROME_FIRST_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from '../homeChromeConfig';
+import { HOME_CHROME_STEP_MS } from '../useHomeStep';
 import { useHomeChrome, type HomeChromeApi } from '../useHomeChrome';
 
 const IDLE = HOME_CHROME_IDLE_MS;
@@ -268,11 +269,11 @@ describe('HomeChromeController', () => {
   });
 
   describe('the keyboard', () => {
-    it('any key but a lone modifier reveals the chrome', () => {
+    it('any key but a lone modifier, or an arrow that steps, reveals the chrome', () => {
       renderHome();
       for (const modifier of ['Shift', 'Control', 'Alt', 'Meta']) key('keydown', modifier, document.body);
       expect(state()).toBe('immersive');
-      key('keydown', 'ArrowRight', document.body);
+      key('keydown', 'ArrowDown', document.body);
       expect(state()).toBe('interactive');
     });
 
@@ -395,6 +396,73 @@ describe('HomeChromeController', () => {
     });
   });
 
+  describe('a step on the clear photograph', () => {
+    const step = () => main().dataset.homeStep;
+    const swipe = (photo: Element, to: number) => {
+      pointer(photo, 'pointerdown', { clientX: 300, clientY: 300 });
+      pointer(photo, 'pointerup', { clientX: to, clientY: 300 });
+    };
+
+    it('shows the slideshow controls alone for a moment, from each arrow key or swipe', () => {
+      const { photo } = renderHome();
+      key('keydown', 'ArrowRight', document.body);
+      expect([state(), step()]).toEqual(['immersive', 'shown']);
+      advance(HOME_CHROME_STEP_MS - 1);
+      swipe(photo, 180);
+      expect([state(), step()]).toEqual(['immersive', 'shown']);
+      // From the last step on.
+      advance(HOME_CHROME_STEP_MS - 1);
+      expect(step()).toBe('shown');
+      advance(1);
+      expect(step()).toBe('going');
+      advance(FADE);
+      expect([state(), step()]).toEqual(['immersive', undefined]);
+    });
+
+    it('goes without a fade with reduced motion', () => {
+      setPrefersReducedMotion(true);
+      renderHome();
+      key('keydown', 'ArrowLeft', document.body);
+      advance(HOME_CHROME_STEP_MS);
+      expect(step()).toBeUndefined();
+    });
+
+    it('leaves the rest to wake as ever: a tap, a mouse, any other key, and an arrow with the controls up', () => {
+      const { photo } = renderHome();
+      const wakes: (() => void)[] = [() => swipe(photo, 303), () => move(), () => key('keydown', 'Escape', document.body)];
+      for (const wake of wakes) {
+        key('keydown', 'ArrowRight', document.body);
+        wake();
+        expect([state(), step()]).toEqual(['interactive', 'waking']);
+        advance(FADE);
+        expect(step()).toBeUndefined();
+        key('keydown', 'ArrowRight', document.body);
+        expect([state(), step()]).toEqual(['interactive', undefined]);
+        recede();
+      }
+    });
+
+    it('shows everything for an arrow while focus is in the chrome, whose ring has to be seen', () => {
+      const { next } = renderHome();
+      focusVisible = false;
+      act(() => next.focus());
+      recede();
+      focusVisible = true;
+      key('keydown', 'ArrowRight', next);
+      expect([state(), step()]).toEqual(['interactive', undefined]);
+    });
+
+    it('a control it shows takes a tap', () => {
+      const { next, onNext } = renderHome();
+      key('keydown', 'ArrowRight', document.body);
+      pointer(next, 'pointerdown');
+      pointer(next, 'pointerup');
+      click(next);
+      expect(onNext).toHaveBeenCalledTimes(1);
+      expect(state()).toBe('interactive');
+    });
+  });
+
   describe('hydration', () => {
     /** Server HTML for Home in the document, with `focus` run on it before React hydrates. */
     function hydrateHome(focus: (container: HTMLElement) => void) {
@@ -448,10 +516,12 @@ describe('HomeChromeController', () => {
       const { main, photo, next, onNext } = renderHome();
       const down = pointer(photo, 'pointerdown');
       expect(down.defaultPrevented).toBe(false);
-      expect(state()).toBe('interactive');
+      // It may yet be a swipe.
+      expect(state()).toBe('immersive');
       expect(main).toHaveAttribute('data-reveal-gesture');
 
       pointer(photo, 'pointerup');
+      expect(state()).toBe('interactive');
       expect(main).toHaveAttribute('data-reveal-gesture');
       advance(FRAME);
       expect(main).not.toHaveAttribute('data-reveal-gesture');
@@ -573,6 +643,74 @@ describe('HomeChromeController', () => {
       const activation = click(next, { detail: 0 });
       expect(activation.defaultPrevented).toBe(false);
       expect(onNext).toHaveBeenCalledTimes(1);
+      expect(state()).toBe('interactive');
+    });
+  });
+
+  describe('a second tap on the photograph', () => {
+    /** The first tap, which only shows the controls, and its click. */
+    const reveal = (photo: Element) => {
+      pointer(photo, 'pointerdown');
+      pointer(photo, 'pointerup');
+      click(photo);
+      expect(state()).toBe('interactive');
+    };
+
+    it('puts the controls away, and its click does not bring them back', () => {
+      const { photo, chrome } = renderHome();
+      reveal(photo);
+      advance(1000);
+      // Up, the chrome's own layer covers the photograph.
+      pointer(chrome, 'pointerdown');
+      expect(state()).toBe('interactive');
+      pointer(chrome, 'pointerup');
+      expect(state()).toBe('receding');
+      advance(FADE);
+      click(chrome);
+      expect(state()).toBe('immersive');
+      reveal(photo);
+    });
+
+    it('goes at once with reduced motion', () => {
+      setPrefersReducedMotion(true);
+      const { photo, chrome } = renderHome();
+      reveal(photo);
+      pointer(chrome, 'pointerdown');
+      pointer(chrome, 'pointerup');
+      click(chrome);
+      expect(state()).toBe('immersive');
+    });
+
+    it('leaves them for a drag, a long press, a mouse, a cancelled touch, a control, and a miss in the navigation', () => {
+      const { photo, chrome, next } = renderHome();
+      reveal(photo);
+      pointer(chrome, 'pointerdown', { clientX: 200 });
+      pointer(chrome, 'pointerup', { clientX: 140 });
+      expect(state()).toBe('interactive');
+      pointer(chrome, 'pointerdown');
+      advance(501);
+      pointer(chrome, 'pointerup');
+      expect(state()).toBe('interactive');
+      pointer(chrome, 'pointerdown', { pointerType: 'mouse' });
+      pointer(chrome, 'pointerup', { pointerType: 'mouse' });
+      expect(state()).toBe('interactive');
+      pointer(chrome, 'pointerdown');
+      pointer(chrome, 'pointercancel');
+      pointer(chrome, 'pointerup');
+      expect(state()).toBe('interactive');
+      for (const target of [next, chrome.querySelector('[data-chrome-region="nav"]')!]) {
+        pointer(target, 'pointerdown');
+        pointer(target, 'pointerup');
+        expect(state()).toBe('interactive');
+      }
+    });
+
+    it('leaves them while anything holds them up', () => {
+      const { photo, chrome } = renderHome();
+      reveal(photo);
+      act(() => api.hold('dialog'));
+      pointer(chrome, 'pointerdown');
+      pointer(chrome, 'pointerup');
       expect(state()).toBe('interactive');
     });
   });
@@ -739,7 +877,7 @@ describe('HomeChromeController', () => {
       expect(state()).toBe('immersive');
     });
 
-    it('a photograph shown ends loading at once and stays immersive, and the intro settling on its own report shows the chrome for one idle', () => {
+    it('a photograph shown ends loading at once and stays immersive, and a moment after the intro settles on its own report the chrome shows for one idle', () => {
       renderHome({ loading: true });
       act(() => api.reportPhoto('shown'));
       expect(main()).toHaveAttribute('data-home-loading', 'false');
@@ -750,6 +888,10 @@ describe('HomeChromeController', () => {
       expect(main()).toHaveAttribute('data-home-intro', 'revealing');
       act(() => api.reportIntro('settled'));
       expect(main()).toHaveAttribute('data-home-intro', 'settled');
+      // The photograph alone first.
+      advance(HOME_CHROME_FIRST_MS - 1);
+      expect(state()).toBe('immersive');
+      advance(1);
       expect(state()).toBe('interactive');
       expect(holds()).toBe('');
       advance(IDLE - 1);
@@ -761,7 +903,51 @@ describe('HomeChromeController', () => {
       expect(state()).toBe('immersive');
     });
 
-    it('with no intro to play, as under reduced motion, the chrome waits for the photograph', () => {
+    it('says once the first showing is over, for the portrait on a phone, and not while the opening plays', () => {
+      renderHome({ loading: true });
+      act(() => api.reportPhoto('shown'));
+      act(() => api.reportIntro('settled'));
+      advance(HOME_CHROME_FIRST_MS);
+      advance(IDLE);
+      expect(state()).toBe('receding');
+      expect(main()).not.toHaveAttribute('data-home-met');
+      advance(FADE);
+      expect(main()).toHaveAttribute('data-home-met');
+      move();
+      expect(state()).toBe('interactive');
+      expect(main()).toHaveAttribute('data-home-met');
+    });
+
+    it("ends the portrait's first showing as soon as the visitor acts, until the controls next rest", () => {
+      for (const visitorActs of [() => act(() => api.reportAct()), () => key('keydown', 'ArrowRight'), () => key('keydown', 'Tab')]) {
+        const { unmount } = renderHome({ fresh: true });
+        expect(state()).toBe('interactive');
+        expect(main()).not.toHaveAttribute('data-home-met');
+        key('keydown', 'Shift');
+        expect(main()).not.toHaveAttribute('data-home-met');
+        visitorActs();
+        expect(main()).toHaveAttribute('data-home-met', 'now');
+        advance(IDLE);
+        advance(FADE);
+        expect(state()).toBe('immersive');
+        expect(main()).toHaveAttribute('data-home-met', '');
+        // Later acts leave it as it is: it comes and goes with the controls.
+        visitorActs();
+        expect(main()).toHaveAttribute('data-home-met', '');
+        unmount();
+      }
+    });
+
+    it('keeps the portrait for the end of an opening the visitor cut short', () => {
+      renderHome({ loading: true });
+      act(() => api.reportPhoto('shown'));
+      key('keydown', 'ArrowRight');
+      act(() => api.reportAct());
+      expect(main()).not.toHaveAttribute('data-home-met');
+    });
+
+    it('with no intro to play, as under reduced motion, the chrome waits for the photograph, and for nothing after it', () => {
+      setPrefersReducedMotion(true);
       renderHome({ loading: true });
       act(() => api.reportIntro('settled'));
       expect(state()).toBe('immersive');
@@ -777,6 +963,7 @@ describe('HomeChromeController', () => {
       advance(IDLE * 2);
       expect(state()).toBe('immersive');
       act(() => setDocumentVisibility('visible'));
+      advance(HOME_CHROME_FIRST_MS);
       expect(state()).toBe('interactive');
     });
 
@@ -818,6 +1005,32 @@ describe('HomeChromeController', () => {
       // Once the intro settles, a move wakes it.
       act(() => api.reportIntro('settled'));
       move();
+      expect(state()).toBe('interactive');
+    });
+
+    const PRESSES: [string, () => void][] = [
+      ['a tap', () => void [pointer(main(), 'pointerdown'), pointer(main(), 'pointerup')]],
+      ['a click', () => void pointer(main(), 'pointerdown', { pointerType: 'mouse', pointerId: 1 })],
+      ['a key', () => void key('keydown', 'Enter')],
+      ['a wheel', () => act(() => void main().dispatchEvent(new WheelEvent('wheel', { bubbles: true })))],
+    ];
+    it.each(PRESSES)('%s during the opening ends it, with no controls over it, once the photograph is in', (_name, press) => {
+      renderHome({ loading: true });
+      act(() => api.reportPhoto('shown'));
+      expect(api.openingPressed).toBe(false);
+      press();
+      expect(api.openingPressed).toBe(true);
+      expect(state()).toBe('immersive');
+      act(() => api.reportIntro('settled'));
+      expect(state()).toBe('immersive');
+      press();
+      expect(state()).toBe('interactive');
+    });
+
+    it.each(PRESSES)('%s while the photograph is still on its way shows the controls, as anywhere on Home', (_name, press) => {
+      renderHome({ loading: true });
+      press();
+      expect(api.openingPressed).toBe(false);
       expect(state()).toBe('interactive');
     });
 

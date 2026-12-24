@@ -28,6 +28,7 @@ vi.mock('../actions', () => {
         archiveItem: make('archive'),
         restoreItem: make('restore'),
         releaseItem: make('release'),
+        resolveItem: make('resolve'),
         bulkItems: async (_previous: InboxBulkState, form: FormData): Promise<InboxBulkState> => {
             sent.forms.push({ action: 'bulk', fields: Object.fromEntries([...form.entries()].map(([name, value]) => [name, String(value)])) });
             return BULK_IDLE;
@@ -69,7 +70,7 @@ function detail(overrides: Partial<InboxDetail> = {}): InboxDetail {
         lastObservedAt: '2026-02-01T00:00:00.000Z',
         capturedDate: null,
         fromPath: null,
-        identity: 'Source present',
+        identity: 'In the library',
         derivatives: 'p_1 ready',
         previewUrl: null,
         facts: [],
@@ -92,6 +93,7 @@ function detail(overrides: Partial<InboxDetail> = {}): InboxDetail {
         resolvedBy: null,
         bindWaiting: null,
         suggestedFiles: [],
+        arrivalPaths: [],
         restores: null,
         release: false,
         ...overrides,
@@ -157,20 +159,20 @@ describe('Enter on a choice in an Inbox form', () => {
         render(<InboxDetailView view={view()} />);
         const review = screen.getByRole('form', { name: 'Review' });
         const decorative = within(review).getByRole('checkbox', { name: /Decorative/ }) as HTMLInputElement;
-        const series = within(review).getByRole('combobox', { name: 'Suggested series' });
+        const series = within(review).getByRole('combobox', { name: 'Series' });
         expect(stopped(decorative, 'Enter'), 'Enter on Decorative').toBe(true);
         expect(decorative.checked).toBe(false);
-        expect(stopped(series, 'Enter'), 'Enter on Suggested series').toBe(true);
+        expect(stopped(series, 'Enter'), 'Enter on Series').toBe(true);
         fireEvent.change(series, { target: { value: 'ser_harbor' } });
-        const position = within(review).getByRole('combobox', { name: 'Proposed sequence position' });
-        expect(stopped(position, 'Enter'), 'Enter on Proposed sequence position').toBe(true);
+        const position = within(review).getByRole('combobox', { name: 'Position in the series' });
+        expect(stopped(position, 'Enter'), 'Enter on Position in the series').toBe(true);
         fireEvent.change(position, { target: { value: 'editor' } });
         const start = within(within(review).getByRole('group', { name: 'Place it in Harbor' })).getByRole('radio', { name: 'At the start' });
         expect(stopped(start, 'Enter'), 'Enter on a sequence radio').toBe(true);
         // Space ticks Decorative, the arrows move a radio and a select, and Tab moves on, as before.
         expect(stopped(decorative, ' '), 'Space on Decorative').toBe(false);
         for (const key of ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Tab']) expect(stopped(start, key), `${key} on a sequence radio`).toBe(false);
-        for (const key of ['ArrowDown', ' ', 'Tab']) expect(stopped(series, key), `${key} on Suggested series`).toBe(false);
+        for (const key of ['ArrowDown', ' ', 'Tab']) expect(stopped(series, key), `${key} on Series`).toBe(false);
         expect(review).toHaveAttribute('data-submit-gate', 'ready');
         expect(sent.forms).toEqual([]);
         // Enter on a button still presses it, and the press still sends what the form shows.
@@ -186,8 +188,8 @@ describe('Enter on a choice in an Inbox form', () => {
         const members = [P(7), P(8), P(9)].map((photoId, index) => ({ photoId, shortId: `ph_0000…000${index + 7}` }));
         render(<InboxDetailView view={view({ series: [{ ...SERIES[0], members }] })} />);
         const review = screen.getByRole('form', { name: 'Review' });
-        fireEvent.change(within(review).getByRole('combobox', { name: 'Suggested series' }), { target: { value: 'ser_harbor' } });
-        fireEvent.change(within(review).getByRole('combobox', { name: 'Proposed sequence position' }), { target: { value: 'editor' } });
+        fireEvent.change(within(review).getByRole('combobox', { name: 'Series' }), { target: { value: 'ser_harbor' } });
+        fireEvent.change(within(review).getByRole('combobox', { name: 'Position in the series' }), { target: { value: 'editor' } });
         const slots = within(within(review).getByRole('group', { name: 'Place it in Harbor' })).getAllByRole('radio');
         expect(slots.map((slot) => slot.closest('label')?.textContent)).toEqual(['At the start', 'After photograph 01', 'After photograph 02', 'At the end']);
         for (const slot of slots) expect(stopped(slot, 'Enter'), `Enter on ${slot.closest('label')?.textContent}`).toBe(true);
@@ -207,7 +209,7 @@ describe('Enter on a choice in an Inbox form', () => {
         render(<InboxDetailView view={view({ selected: missing() })} />);
         const bind = screen.getByRole('form', { name: 'Bind' });
         const radios = within(within(bind).getByRole('group', { name: 'File to bind' })).getAllByRole('radio') as HTMLInputElement[];
-        expect(radios.map((radio) => radio.closest('label')?.textContent)).toEqual(['harbor/landscape.jpg, the new file at its last path', 'edits/landscape.jpg: same file name, different pixels', 'Another file in the library']);
+        expect(radios.map((radio) => radio.closest('label')?.textContent)).toEqual(['harbor/landscape.jpg, the new file at its last path', 'edits/landscape.jpg: same file name, but not identical', 'Another file in the library']);
         for (const radio of radios) expect(stopped(radio, 'Enter'), `Enter on ${radio.closest('label')?.textContent}`).toBe(true);
         for (const radio of radios) for (const key of ['ArrowDown', 'ArrowUp', ' ', 'Tab']) expect(stopped(radio, key), `${key} on ${radio.closest('label')?.textContent}`).toBe(false);
         expect(radios[0].checked).toBe(true);
@@ -230,7 +232,7 @@ describe('Enter on a choice in an Inbox form', () => {
     it("leaves Enter in the text fields that send their form alone: Release's and Dismiss's reasons", () => {
         render(<InboxDetailView view={view({ selected: missing({ held: true, release: true }) })} />);
         const release = screen.getByRole('form', { name: 'Release' });
-        expect(stopped(within(release).getByRole('textbox', { name: 'Reason for releasing' }), 'Enter'), "Enter in Release's reason").toBe(false);
+        expect(stopped(within(release).getByRole('textbox', { name: 'Reason for releasing (optional)' }), 'Enter'), "Enter in Release's reason").toBe(false);
         expect(stopped(within(release).getByRole('button', { name: 'Release' }), 'Enter'), 'Enter on Release').toBe(false);
         expect(stopped(screen.getByRole('textbox', { name: 'Reason' }), 'Enter'), "Enter in Dismiss's reason").toBe(false);
     });

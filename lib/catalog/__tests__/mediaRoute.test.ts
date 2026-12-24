@@ -1,4 +1,5 @@
 // @vitest-environment node
+import sharp from 'sharp';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import type { AssetRef } from '../../media/url';
 import { publish } from '../publish';
@@ -104,6 +105,50 @@ describe('/media under the catalog', { timeout: 60_000 }, () => {
         const gone = await get(d);
         expect(gone.status).toBe(410);
         expect(gone.headers.get('cache-control')).toBe('no-store');
+    });
+
+    // Link previews: drawn from the published 1920 px file on request, so nothing new is written or published.
+    it('draws the share picture a page names, as a 1200 by 630 JPEG with no metadata, and refuses any other crop', async () => {
+        const catalog = await createTestCatalog({
+            withAssets: true,
+            seed: 33,
+            photos: [{ width: 1600, height: 2000 }, { width: 2400, height: 1600, focalPoint: { x: 0.2, y: 0.3 } }],
+            series: [{ photos: 2 }],
+        });
+        cleanups.push(() => catalog.cleanup());
+        vi.stubEnv('PHOTOGRAPHY_DATA_DIR', catalog.root);
+        const [upright, wide] = catalog.series[0].photoIds.map((id) => catalog.content.photos.find((photo) => photo.id === id)!);
+        const share = (photo: typeof upright, variant: string, headers = {}) =>
+            GET(new Request(`http://localhost/media/${photo.id}/${photo.assetRevision}/${photo.profileId}/${variant}`, { headers }), { params: Promise.resolve({ photoId: photo.id, assetRevision: photo.assetRevision, profileId: photo.profileId, variant }) });
+
+        // As closed as the set itself before the first activation.
+        expect((await share(upright, 'share1-whole.jpg')).status).toBe(404);
+        expect((await publish({ dataRoot: catalog.root, actor: 'test', confirmLaunch: true, logger: { log: () => undefined } })).outcome).toBe('PUBLISHED');
+
+        for (const [photo, name] of [[upright, 'share1-whole.jpg'], [wide, 'share1-20-30.jpg']] as const) {
+            const response = await share(photo, name);
+            expect(response.status, name).toBe(200);
+            expect(response.headers.get('content-type')).toBe('image/jpeg');
+            expect(response.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+            const picture = await sharp(Buffer.from(await response.arrayBuffer())).metadata();
+            expect([picture.format, picture.width, picture.height]).toEqual(['jpeg', 1200, 630]);
+            expect([picture.exif, picture.xmp, picture.iptc, picture.icc]).toEqual([undefined, undefined, undefined, undefined]);
+            expect((await share(photo, name, { 'if-none-match': response.headers.get('etag')! })).status).toBe(304);
+        }
+        for (const name of ['share1-50-50.jpg', 'share1-20-30.jpg', 'share2-whole.jpg', 'share1-whole.webp', 'share1-101-0.jpg']) {
+            const refused = await share(upright, name);
+            expect([refused.status, refused.headers.get('cache-control')], name).toEqual([404, 'no-store']);
+        }
+    });
+
+    it('answers 410 for the share picture of a purged set', async () => {
+        const built = await purgeFixture(410);
+        cleanups.push(async () => built.cleanup());
+        vi.stubEnv('PHOTOGRAPHY_DATA_DIR', built.root);
+        await runPurge({ dataRoot: built.root, photoId: built.d, reason: 'x', actor: 'owner', yes: true, logger: quiet });
+        const segments = { photoId: built.d, assetRevision: built.first[built.d], profileId: built.profileId, variant: 'share1-whole.jpg' };
+        const gone = await GET(new Request('http://localhost/media/x'), { params: Promise.resolve(segments) });
+        expect([gone.status, gone.headers.get('cache-control')]).toEqual([410, 'no-store']);
     });
 
     it('still 404s a malformed ref before it reads any tombstone', async () => {

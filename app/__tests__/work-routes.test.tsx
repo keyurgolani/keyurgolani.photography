@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { ResolvingMetadata } from 'next';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActiveCatalog } from '@/lib/catalog/public-reader';
@@ -13,6 +14,8 @@ const state = vi.hoisted(() => ({ catalog: null as unknown, origin: null as URL 
 
 vi.mock('next/navigation', () => ({
     usePathname: () => '/work',
+    // Only Next's own render collects it (e2e/status-themes.spec.ts).
+    useServerInsertedHTML: () => undefined,
 }));
 
 vi.mock('@/lib/catalog/public-reader', async (importOriginal) => {
@@ -194,22 +197,27 @@ describe('Work on a served revision', () => {
 });
 
 describe('the /work metadata', () => {
+    // The layout's share image, which Next hands a page as its parent's.
+    const SITE_IMAGES = [{ url: 'https://photos.example.test/opengraph-image' }];
+    const metadataOf = () => generateMetadata({}, Promise.resolve({ openGraph: { images: SITE_IMAGES } }) as unknown as ResolvingMetadata);
+
     beforeEach(() => {
         state.origin = null;
         state.catalog = served('ok');
     });
 
-    it('with SITE_URL set gives the title, the description, and the canonical path /work', async () => {
+    it('with SITE_URL set gives the title, the description, the address /work twice, and its first cover', async () => {
         state.origin = new URL('https://photos.example.test');
-        expect(await generateMetadata()).toEqual({
+        expect(await metadataOf()).toEqual({
             title: 'Work',
             description: 'Photographic series by Keyur Golani.',
             alternates: { canonical: '/work' },
+            openGraph: { siteName: 'Keyur Golani Photography', type: 'website', url: '/work', images: [{ url: expect.stringMatching(/^\/media\/.+\/share1-(whole|50-50)\.jpg$/), width: 1200, height: 630, alt: expect.stringMatching(/\S/) }] },
         });
     });
 
     it('leaves the canonical link out without a valid SITE_URL, instead of pointing it at localhost', async () => {
-        const metadata = await generateMetadata();
+        const metadata = await metadataOf();
         expect(metadata).toEqual({ title: 'Work', description: 'Photographic series by Keyur Golani.' });
         expect(JSON.stringify(metadata)).not.toMatch(/localhost|https?:/);
     });
@@ -218,7 +226,7 @@ describe('the /work metadata', () => {
     it.each(['not-published', 'catalog-unreadable', 'active-unreadable', 'revision-unreadable'] as const)('is empty while the catalog is unavailable (%s)', async (reason) => {
         state.catalog = unavailable(reason);
         state.origin = new URL('https://photos.example.test');
-        expect(await generateMetadata()).toEqual({});
+        expect(await metadataOf()).toEqual({});
     });
 
     // When the page throws, Next renders the error page's head in a second render of the same request, after the
@@ -227,14 +235,14 @@ describe('the /work metadata', () => {
     it("reads the catalog once per request, for the page, its metadata, and the error page's head after a throw", async () => {
         state.catalog = unavailable('active-unreadable');
         expect(await answer(WorkPage)).toEqual({ thrown: expect.any(CatalogUnavailableError) });
-        expect(await generateMetadata()).toEqual({});
+        expect(await metadataOf()).toEqual({});
         // The error page's render, with the catalog readable by then: it still answers for this request's read.
         state.catalog = served('ok');
-        expect(await generateMetadata()).toEqual({});
+        expect(await metadataOf()).toEqual({});
         expect(state.reads).toBe(1);
 
         state.request = {};
-        expect(await generateMetadata()).toEqual({ title: 'Work', description: 'Photographic series by Keyur Golani.' });
+        expect(await metadataOf()).toEqual({ title: 'Work', description: 'Photographic series by Keyur Golani.' });
         expect(state.reads).toBe(2);
     });
 });

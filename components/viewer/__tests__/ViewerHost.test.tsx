@@ -133,6 +133,25 @@ describe('ViewerHost', () => {
         expect(document.activeElement).toBe(entry);
     });
 
+    it('asks for no ring on the entry when a finger or a mouse closed the modal, and leaves a key\'s to the browser', () => {
+        const view = render(host());
+        const entry = screen.getByText('Entry a');
+        const focus = vi.spyOn(entry, 'focus');
+        const visit = (press: () => void) => {
+            fireEvent.click(entry);
+            openModal('a');
+            view.rerender(host());
+            press();
+            closeModal();
+            view.rerender(host());
+        };
+        visit(() => fireEvent.pointerDown(document.body));
+        expect(focus).toHaveBeenLastCalledWith({ preventScroll: false, focusVisible: false });
+        visit(() => fireEvent.keyDown(document.body, { key: 'Escape' }));
+        expect(focus).toHaveBeenLastCalledWith({ preventScroll: false });
+        expect(document.activeElement).toBe(entry);
+    });
+
     it('puts focus on the entry of the photograph it was closed on, after moves', () => {
         const view = render(host());
         fireEvent.click(screen.getByText('Entry a'));
@@ -288,6 +307,27 @@ describe('ViewerHost', () => {
         view.rerender(host());
         expect(document.activeElement).toBe(document.body);
     });
+    it('goes to the series heading when nothing opened the modal and its photograph is gone, unless focus is somewhere', () => {
+        const series = (
+            <main>
+                <h1 id="series-title">Fixture</h1>
+                <button type="button">Elsewhere</button>
+            </main>
+        );
+        const view = render(host(series));
+        const visit = () => {
+            openModal('gone');
+            view.rerender(host(series));
+            closeModal();
+            view.rerender(host(series));
+        };
+        visit();
+        expect(document.activeElement).toBe(document.getElementById('series-title'));
+        screen.getByText('Elsewhere').focus();
+        visit();
+        expect(document.activeElement).toBe(screen.getByText('Elsewhere'));
+    });
+
     it("loads the shell and its styles ahead of an open, on a photo link's intent and once the browser is idle", () => {
         const idle: (() => void)[] = [];
         vi.stubGlobal('requestIdleCallback', (task: () => void) => idle.push(task));

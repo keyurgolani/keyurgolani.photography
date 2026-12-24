@@ -1,5 +1,6 @@
 import { checkChapterTitle, isFocalPoint, placementAt } from '../catalog/edit-fields';
 import { codePointName } from '../catalog/plain-text';
+import { isDeletedSeries } from '../catalog/deleted-series';
 import { REVISION_ID_RE, SERIES_ID_RE } from '../catalog/schema';
 import { applySequenceOp, type Actor, type Consequence, type OrderError, type SequenceOp, type SeriesOp } from '../catalog/sequence';
 import type { AuthoredSeries, AuthoredSite } from '../catalog/types';
@@ -11,8 +12,11 @@ import type { Registry } from '../identity/types';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
 import { LockLostError, LockTimeoutError, withLock, type LockContext } from '../storage/lock';
 import { scrub } from './commands';
+import { couldntFinish } from './failure';
 import { photoName, photoThumbnail } from './inbox';
+import { photoWords } from './photo-words';
 import { WEB_ACTOR } from './inbox-form';
+import { plainer } from './text';
 import {
     BUSY_ANSWER,
     NOTHING_PUBLIC,
@@ -22,6 +26,7 @@ import {
     type OrderActionKind,
     type OrderActionState,
     type OrderField,
+    type SeriesDetail,
     type SeriesOrderKind,
     type SeriesOrderView,
     type SequencePhoto,
@@ -101,7 +106,7 @@ function baseFrom(form: FormData): string | null {
 const SERIES_KINDS: readonly SeriesOrderKind[] = ['insert', 'move', 'remove', 'cover', 'opening', 'chapter-add', 'chapter-move', 'chapter-remove'];
 const WORK_KINDS: readonly WorkOrderKind[] = ['work-order', 'featured'];
 
-const GONE = "This series isn't in the working layer any more, so nothing was written. Refresh the list.";
+const GONE = "This series was deleted, so nothing was written. Refresh the list.";
 const MOVED = 'A publish or rollback happened since the page loaded, so nothing was written. Refresh the page and try again.';
 const WORK_STALE = 'Work order or the featured series changed since the page loaded, so nothing was written. Refresh to see them as they are now, and try again.';
 /** What a refusal says when its own words would name an ID, a field key, or a file. */
@@ -115,10 +120,10 @@ function photoFrom(form: FormData, name: string, missing: { message: string; fie
     return photoId;
 }
 
-/** A 1-based position the page offered. */
-function positionFrom(form: FormData): number {
+/** A 1-based position the page offered. Work order has no field for one, so its answer is about none. */
+function positionFrom(form: FormData, about: OrderField | null = 'position'): number {
     const position = field(form, 'position') ?? '';
-    if (!/^[1-9]\d{0,5}$/.test(position)) invalid(`Choose a position from 1. ${NOTHING}`, 'position');
+    if (!/^[1-9]\d{0,5}$/.test(position)) invalid(`Choose a position from 1. ${NOTHING}`, about ?? undefined);
     return Number(position);
 }
 
@@ -141,14 +146,14 @@ function chapterTitle(form: FormData): string {
     if (checked.ok) return checked.text;
     const { problem } = checked;
     if (problem.kind === 'empty') return invalid(`A chapter needs a title. ${NOTHING}`, 'chapterTitle');
-    if (problem.kind === 'character') return invalid(`The chapter title has ${codePointName(problem.codePoint)}, ${problem.why}, at character ${problem.index}. ${NOTHING}`, 'chapterTitle');
+    if (problem.kind === 'character') return invalid(`The chapter title${plainer(` has ${codePointName(problem.codePoint)}, ${problem.why}, at character ${problem.index}.`, field(form, 'title') ?? '')} ${NOTHING}`, 'chapterTitle');
     if (problem.kind === 'line-break') return invalid(`The chapter title has a line break, which it can't hold. ${NOTHING}`, 'chapterTitle');
     return invalid(`The chapter title is ${problem.length} characters long, over its limit of ${problem.limit}. ${NOTHING}`, 'chapterTitle');
 }
 
-/** Put it back, after Remove: what the photograph was to the series, each made again only while nothing else has taken its place. */
+/** Put it back, after a change: what it cleared or moved besides, each made again only while nothing else has taken its place. */
 interface PutBack {
-    cover: { focalPoint: { x: number; y: number } | null } | null;
+    cover: { focalPoint: { x: number; y: number } | null; wide: boolean } | null;
     opening: boolean;
     chapterId: string | null;
 }
@@ -159,7 +164,7 @@ function putBackFrom(form: FormData): PutBack | null {
     const [x, y] = (cover ?? '').split(',').map(Number);
     if (cover !== null && cover !== 'none' && !isFocalPoint({ x, y })) invalid("The form's focal point isn't one. Refresh the page.");
     return {
-        cover: cover === null ? null : { focalPoint: cover === 'none' ? null : { x, y } },
+        cover: cover === null ? null : { focalPoint: cover === 'none' ? null : { x, y }, wide: field(form, 'wasWide') === 'yes' },
         opening: field(form, 'wasOpening') === 'yes',
         chapterId: field(form, 'wasChapter') === null ? null : chapterFrom(form, 'wasChapter'),
     };
@@ -168,11 +173,11 @@ function putBackFrom(form: FormData): PutBack | null {
 /** What a series form asks for, read and checked before any record is: positions are turned into anchors later, against the record. */
 type Request =
     | { kind: 'insert'; photoId: string; position: number; back: PutBack | null }
-    | { kind: 'move'; photoId: string; position: number }
+    | { kind: 'move'; photoId: string; position: number; back: PutBack | null }
     | { kind: 'remove'; photoId: string }
-    | { kind: 'cover'; photoId: string; focalPoint: { x: number; y: number } | null }
+    | { kind: 'cover'; photoId: string; focalPoint: { x: number; y: number } | null; wide: boolean }
     | { kind: 'opening'; photoId: string | null }
-    | { kind: 'chapter-add'; title: string; startPhotoId: string }
+    | { kind: 'chapter-add'; title: string; startPhotoId: string; back: PutBack | null }
     | { kind: 'chapter-move'; chapterId: string; startPhotoId: string }
     | { kind: 'chapter-remove'; chapterId: string };
 
@@ -183,25 +188,29 @@ function requested(kind: SeriesOrderKind, form: FormData): Request {
         case 'insert':
             return { kind, photoId: photoFrom(form, 'photoId', { message: `Choose a photograph to add. ${NOTHING}`, field: 'addPhoto' }), position: positionFrom(form), back: putBackFrom(form) };
         case 'move':
-            return { kind, photoId: photoFrom(form, 'photoId', null), position: positionFrom(form) };
+            return { kind, photoId: photoFrom(form, 'photoId', null), position: positionFrom(form), back: putBackFrom(form) };
         case 'remove':
             return { kind, photoId: photoFrom(form, 'photoId', null) };
         case 'cover': {
             const photoId = photoFrom(form, 'photoId', { message: `Choose the cover. ${NOTHING}`, field: 'cover' });
+            // The cover before, with its point as the record held it, finer than the page's percentages.
+            const back = putBackFrom(form)?.cover;
+            if (back) return { kind, photoId, ...back };
+            const wide = field(form, 'wide') === 'yes';
             const focal = field(form, 'focal');
             if (focal !== 'none' && focal !== 'set') return invalid('The form is missing a field. Refresh the page.');
-            if (focal === 'none') return { kind, photoId, focalPoint: null };
+            if (focal === 'none') return { kind, photoId, focalPoint: null, wide };
             const point = { x: percent(field(form, 'focalX')), y: percent(field(form, 'focalY')) };
             // As `--focal x,y` takes it, each from 0 to 1, which the page shows as a percentage.
             if (!isFocalPoint(point)) invalid(`A focal point is two numbers from 0 to 100: how far across the photograph, and how far down. ${NOTHING}`, 'focal');
-            return { kind, photoId, focalPoint: point };
+            return { kind, photoId, focalPoint: point, wide };
         }
         case 'opening': {
             const value = field(form, 'photoId') ?? '';
             return { kind, photoId: value === 'none' ? null : photoFrom(form, 'photoId', null) };
         }
         case 'chapter-add':
-            return { kind, title: chapterTitle(form), startPhotoId: photoFrom(form, 'startPhotoId', START) };
+            return { kind, title: chapterTitle(form), startPhotoId: photoFrom(form, 'startPhotoId', START), back: putBackFrom(form) };
         case 'chapter-move':
             return { kind, chapterId: chapterFrom(form), startPhotoId: photoFrom(form, 'startPhotoId', START) };
         case 'chapter-remove':
@@ -227,11 +236,11 @@ function toOp(request: Request, record: AuthoredSeries): SeriesOp {
         case 'remove':
             return { kind: 'remove', seriesId, photoId: request.photoId };
         case 'cover':
-            return { kind: 'setCover', seriesId, photoId: request.photoId, focalPoint: request.focalPoint };
+            return { kind: 'setCover', seriesId, photoId: request.photoId, focalPoint: request.focalPoint, wide: request.wide };
         case 'opening':
             return { kind: 'setOpeningPhoto', seriesId, photoId: request.photoId };
         case 'chapter-add':
-            return { kind: 'addChapter', seriesId, title: request.title, startPhotoId: request.startPhotoId };
+            return { kind: 'addChapter', seriesId, title: request.title, startPhotoId: request.startPhotoId, ...(request.back?.chapterId ? { chapterId: request.back.chapterId } : {}) };
         case 'chapter-move':
             return { kind: 'moveChapterStart', seriesId, chapterId: request.chapterId, startPhotoId: request.startPhotoId };
         case 'chapter-remove':
@@ -265,16 +274,18 @@ async function doneText(request: Request, before: AuthoredSeries, name: Namer): 
             if (request.back) return `Put ${await name(request.photoId)} back at position ${request.position} of ${before.photoIds.length + 1}.`;
             return `Added ${await name(request.photoId)} at position ${request.position} of ${before.photoIds.length + 1}.`;
         case 'move':
+            if (request.back) return `Put ${await name(request.photoId)} back at position ${request.position} of ${before.photoIds.length}.`;
             return `Moved ${await name(request.photoId)} to position ${request.position} of ${before.photoIds.length}.`;
         case 'remove':
             return `Took ${await name(request.photoId)} out of the series.`;
         case 'cover': {
             const point = request.focalPoint;
-            return `${await name(request.photoId)} is the cover now${point ? `, with its focal point ${percentText(point.x)} across and ${percentText(point.y)} down` : ', with no focal point'}.`;
+            return `${await name(request.photoId)} is the cover now${point ? `, with its focal point ${percentText(point.x)} across and ${percentText(point.y)} down` : ', with no focal point'}${request.wide ? ', and asks for the wide place on Work' : ''}.`;
         }
         case 'opening':
             return request.photoId === null ? 'The series has no opening photograph now, so it opens on its first photograph.' : `${await name(request.photoId)} is the opening photograph now.`;
         case 'chapter-add':
+            if (request.back) return `Put the chapter ${request.title} back, starting at ${await name(request.startPhotoId)}.`;
             return `Added the chapter ${request.title}, starting at ${await name(request.startPhotoId)}.`;
         case 'chapter-move':
             return `The chapter ${chapterName(before, request.chapterId)} starts at ${await name(request.startPhotoId)} now.`;
@@ -405,14 +416,14 @@ function underLock<T>(root: string, base: string | null, options: OrderActionOpt
 }
 
 /**
- * After Put it back's insert, under the same hold: the photograph is the cover, the opening photograph or its chapter's
- * start again, where Remove cleared or moved that and nothing was chosen since. Says what it made again.
+ * After Put it back's insert or move, under the same hold: the photograph is the cover, the opening photograph or its
+ * chapter's start again, where Remove, or the move, cleared or moved that and nothing was chosen since. Says what it made again.
  */
 async function madeAgain(root: string, lock: LockContext, base: string | null, photoId: string, position: number, back: PutBack, before: AuthoredSeries, from: number): Promise<string> {
     const seriesId = before.id;
-    const chapter = before.chapters.find((entry) => entry.id === back.chapterId && entry.startPhotoId === before.photoIds[position - 1]);
+    const chapter = before.chapters.find((entry) => entry.id === back.chapterId && entry.startPhotoId === before.photoIds.filter((id) => id !== photoId)[position - 1]);
     const steps: { op: SeriesOp; what: string }[] = [
-        ...(back.cover && before.cover === null ? [{ op: { kind: 'setCover' as const, seriesId, photoId, focalPoint: back.cover.focalPoint }, what: 'the cover' }] : []),
+        ...(back.cover && before.cover === null ? [{ op: { kind: 'setCover' as const, seriesId, photoId, ...back.cover }, what: 'the cover' }] : []),
         ...(back.opening && before.openingPhotoId === undefined ? [{ op: { kind: 'setOpeningPhoto' as const, seriesId, photoId }, what: 'the opening photograph' }] : []),
         ...(chapter ? [{ op: { kind: 'moveChapterStart' as const, seriesId, chapterId: chapter.id, startPhotoId: photoId }, what: `the start of the chapter ${chapter.title.trim()}` }] : []),
     ];
@@ -439,7 +450,7 @@ async function runSeriesOp(kind: SeriesOrderKind, form: FormData, root: string, 
     // The early check: a form that's plainly behind answers refresh without the lock, and its positions are anchored
     // against this read. applySequenceOp() checks the version again under the lock, so the anchors stand or it's stale.
     const before = await readAuthoredRecord(root, 'series', seriesId);
-    if (before === null) throw new StaleOrder(GONE);
+    if (before === null || isDeletedSeries(before)) throw new StaleOrder(GONE);
     if (before.version !== expectedVersion) throw new StaleOrder(STALE_ANSWER);
     const op = toOp(request, before);
     await options.afterCheck?.();
@@ -449,8 +460,11 @@ async function runSeriesOp(kind: SeriesOrderKind, form: FormData, root: string, 
         if (op.kind === 'insert') await checkAddable(root, registry, op.photoId, name);
         const result = await applySequenceOp({ dataRoot: root }, op, { expectedVersion, actor: EDITOR, lock, review: reviewOf(base) });
         if (!result.ok) throw await seriesRefusal(result.error, request, op, before, name, root);
-        if (!result.changed) throw new UnchangedOrder(UNCHANGED[kind]);
-        const again = request.kind === 'insert' && request.back ? await madeAgain(root, lock, base, request.photoId, request.position, request.back, before, result.version) : '';
+        const back = request.kind === 'insert' || request.kind === 'move' ? request.back : null;
+        // Moved up and down again, a photograph is where it was, but the chapter it started isn't.
+        if (!result.changed && !back) throw new UnchangedOrder(UNCHANGED[kind]);
+        const again = back && (request.kind === 'insert' || request.kind === 'move') ? await madeAgain(root, lock, base, request.photoId, request.position, back, before, result.version) : '';
+        if (!result.changed && !again) throw new UnchangedOrder(UNCHANGED[kind]);
         const notes = await Promise.all(result.consequences.map((consequence) => consequenceText(consequence, before, name)));
         return [await doneText(request, before, name), ...(again ? [again] : []), ...notes, NOTHING_PUBLIC].join(' ');
     });
@@ -463,7 +477,7 @@ async function runSeriesOp(kind: SeriesOrderKind, form: FormData, root: string, 
  */
 async function knownSeries(root: string): Promise<{ readable: Map<string, AuthoredSeries>; kept: (id: string) => boolean }> {
     const { series, problems } = await readAuthoredSeries(root);
-    const readable = new Map(series.map((entry) => [entry.id, entry]));
+    const readable = new Map(series.filter((entry) => !isDeletedSeries(entry)).map((entry) => [entry.id, entry]));
     // As sequenceContext() counts them: a misnamed folder entry is a problem but names no series.
     const unreadable = new Set(problems.filter((problem) => problem.kind === 'series' && SERIES_ID_RE.test(problem.id)).map((problem) => problem.id));
     return { readable, kept: (id) => readable.has(id) || unreadable.has(id) };
@@ -486,13 +500,16 @@ function moved(order: readonly string[], seriesId: string, move: 'up' | 'down', 
 type SiteChange = { seriesIds: string[]; done: string } | { unchanged: string };
 
 /** What a site form asks for, read before the lock. The change itself is worked out under it, from the records as the write finds them. */
-type WorkRequest = { seriesId: string; move: 'up' | 'down' | 'off' | 'on' };
+type WorkRequest = { seriesId: string; move: 'up' | 'down' | 'off' } | { seriesId: string; move: 'on'; position: number | null } | { seriesId: string; move: 'to'; position: number };
 
 function workRequest(form: FormData): WorkRequest {
     const seriesId = field(form, 'seriesId') ?? '';
     if (!SERIES_ID_RE.test(seriesId)) invalid('The form names no series. Refresh the page.');
     const move = field(form, 'move');
-    if (move !== 'up' && move !== 'down' && move !== 'off' && move !== 'on') return invalid('The form is missing a field. Refresh the page.');
+    if (move === 'to') return { seriesId, move, position: positionFrom(form, null) };
+    // Put it back after Take off Work carries the place it had. Put on Work has none, and goes last.
+    if (move === 'on') return { seriesId, move, position: field(form, 'position') === null ? null : positionFrom(form, null) };
+    if (move !== 'up' && move !== 'down' && move !== 'off') return invalid('The form is missing a field. Refresh the page.');
     return { seriesId, move };
 }
 
@@ -513,10 +530,12 @@ function droppedNote(count: number, list: 'Work order' | 'The featured series'):
 }
 
 /**
- * A Work order change: a series up or down past the next one shown, off Work, or on it, last. Entries for series the
+ * A Work order change: a series up or down past the next one shown, to a place among those shown, off Work, or on it,
+ * last or back at the place it had. Entries for series the
  * draft no longer holds are left out, since `photos series order`'s rules refuse the whole list while any is there.
  */
-function workChange({ seriesId, move }: WorkRequest, site: AuthoredSite | null, { readable, kept }: Known): SiteChange {
+function workChange(request: WorkRequest, site: AuthoredSite | null, { readable, kept }: Known): SiteChange {
+    const { seriesId, move } = request;
     const entry = readable.get(seriesId);
     // A series the screen can't read isn't one it offers, so it isn't one it moves.
     if (!entry) throw new StaleOrder(WORK_STALE);
@@ -529,7 +548,13 @@ function workChange({ seriesId, move }: WorkRequest, site: AuthoredSite | null, 
     const listed = order.includes(seriesId);
     if (move === 'on') {
         if (listed) return only(`${title} is in Work order already, so nothing changed.`);
-        return { seriesIds: [...order, seriesId], done: `Put ${title} on Work, last.${note}` };
+        const at = request.move === 'on' ? request.position : null;
+        if (at === null) return { seriesIds: [...order, seriesId], done: `Put ${title} on Work, last.${note}` };
+        // Before the series that has its place now, or last, once the list is shorter than that.
+        const shown = order.filter((id) => readable.has(id));
+        const place = Math.min(at, shown.length + 1);
+        const next = place > shown.length ? order.length : order.indexOf(shown[place - 1]);
+        return { seriesIds: [...order.slice(0, next), seriesId, ...order.slice(next)], done: `Put ${title} back on Work, at place ${place} of ${shown.length + 1}.${note}` };
     }
     if (!listed) throw new StaleOrder(WORK_STALE);
     if (move === 'off') {
@@ -539,7 +564,19 @@ function workChange({ seriesId, move }: WorkRequest, site: AuthoredSite | null, 
         const needed = entry.visibility === 'published' ? ' A published series needs a place in Work order, so a publish waits until it has one again, or is a draft.' : '';
         return { seriesIds: rest, done: `Took ${title} off Work.${needed}${note}` };
     }
-    const next = moved(order, seriesId, move, (id) => readable.has(id));
+    const isShown = (id: string) => readable.has(id);
+    if (request.move === 'to') {
+        const to = request.position;
+        const count = order.filter(isShown).length;
+        if (to > count) return invalid(`There's no place ${to} in Work order, which lists ${count} series. ${NOTHING}`);
+        const place = (list: readonly string[]) => list.filter(isShown).indexOf(seriesId) + 1;
+        if (place(order) === to) return only(`${title} is there in Work order already, so nothing changed.`);
+        // A step at a time, as the buttons go, so a series the screen can't show keeps its place.
+        let seriesIds = order;
+        while (place(seriesIds) !== to) seriesIds = moved(seriesIds, seriesId, place(seriesIds) > to ? 'up' : 'down', isShown)!;
+        return { seriesIds, done: `Moved ${title} to place ${to} of ${count} in Work order.${note}` };
+    }
+    const next = moved(order, seriesId, request.move as 'up' | 'down', isShown);
     if (next === null) return only(`${title} is ${move === 'up' ? 'first' : 'last'} in Work order already, so nothing changed.`);
     const shown = next.filter((id) => readable.has(id));
     return { seriesIds: next, done: `Moved ${title} to place ${shown.indexOf(seriesId) + 1} of ${shown.length} in Work order.${note}` };
@@ -566,7 +603,7 @@ function featuredChange(ticked: readonly string[], site: AuthoredSite | null, { 
         return entry && entry.visibility !== 'published' ? [seriesName(entry.title)] : [];
     });
     const waits = unpublished.length > 0 ? ` Only a published series can be featured, so a publish waits until ${unpublished.join(' and ')} ${unpublished.length === 1 ? 'is' : 'are'} published or not featured.` : '';
-    const lead = titles.length === 1 ? `${titles[0]} is featured now, so Home opens on it.` : `Featured now: ${titles.join(', then ')}. Home opens on the first of them a publish holds.`;
+    const lead = titles.length === 1 ? `${titles[0]} is featured now, so Home opens on it.` : `Featured now: ${titles.join(', then ')}. Home starts on one of them at random each visit.`;
     return { seriesIds, done: `${lead}${waits}${note}` };
 }
 
@@ -639,9 +676,9 @@ export async function runOrderAction(scope: 'series' | 'work', form: unknown, op
             console.warn(`[curation] The series screen's ${kind} was refused by the writer: ${scrub(`${error.message} ${issues}`, roots())}`);
             return answer('refused', REFUSED);
         }
-        // Storage errors can name a host path, so only the kind of failure shows here. The server log keeps the rest.
+        // The server log keeps what the answer leaves out (failure.ts).
         console.error(`[curation] The series screen's ${kind} failed:`, error);
-        return answer('failed', `The curator couldn't finish that (${error instanceof Error ? error.name : 'an error'}). Refresh and check the series before trying again.`);
+        return answer('failed', couldntFinish('curator', 'series', error));
     }
 }
 
@@ -649,7 +686,7 @@ export async function runOrderAction(scope: 'series' | 'work', form: unknown, op
  * A series' order for its page: its photographs in sequence, its cover, opening photograph and chapters, and the
  * photographs it can take. Two photographs the page would name alike are named by their library paths instead.
  */
-export async function seriesOrderView(root: string, record: AuthoredSeries): Promise<SeriesOrderView> {
+export async function seriesOrderView(root: string, record: AuthoredSeries): Promise<SeriesOrderView & Pick<SeriesDetail, 'shared'>> {
     const [layer, registry] = await Promise.all([readWorkingLayer(root), readRegistry(root).catch((error: unknown) => {
         console.warn(`[curation] The registry can't be read for a series' page, so its photographs are named without their files: ${scrub((error as Error).message, [root, configuredLibraryRoot()])}`);
         return null;
@@ -658,8 +695,13 @@ export async function seriesOrderView(root: string, record: AuthoredSeries): Pro
     const holders = new Map<string, AuthoredSeries[]>();
     for (const entry of layer.series) for (const photoId of entry.photoIds) holders.set(photoId, [...(holders.get(photoId) ?? []), entry]);
     const shown = (photoId: string): SequencePhoto => ({ id: photoId, name: photoName(photos.get(photoId), registry, photoId), thumbnailUrl: photoThumbnail(registry, photoId, photos.get(photoId)?.assetRevision) });
-    const members = record.photoIds.map(shown);
+    const members = record.photoIds.map((photoId) => ({ ...shown(photoId), words: photoWords(photos.get(photoId)) }));
     const published = record.visibility === 'published';
+    // What refs.membership refuses once this one is published too: a draft may share a photograph with a published series (gc-9).
+    const shared = layer.series.flatMap((entry) => {
+        const both = entry.id === record.id || entry.visibility !== 'published' ? [] : record.photoIds.filter((photoId) => entry.photoIds.includes(photoId));
+        return both.length > 0 ? [{ title: seriesName(entry.title), count: both.length, first: both[0] }] : [];
+    });
     const addable: AddablePhoto[] = layer.photos
         .filter((photo) => !record.photoIds.includes(photo.id))
         .filter((photo) => {
@@ -681,10 +723,11 @@ export async function seriesOrderView(root: string, record: AuthoredSeries): Pro
         version: record.version,
         published,
         photos: members,
-        cover: record.cover ? { photoId: record.cover.photoId, focalPoint: record.cover.focalPoint ?? null } : null,
+        cover: record.cover ? { photoId: record.cover.photoId, focalPoint: record.cover.focalPoint ?? null, wide: record.cover.wide === true } : null,
         openingPhotoId: record.openingPhotoId ?? null,
         chapters: record.chapters.map((chapter) => ({ id: chapter.id, title: chapter.title, startPhotoId: chapter.startPhotoId })),
         addable,
+        ...(shared.length > 0 ? { shared } : {}),
     };
 }
 

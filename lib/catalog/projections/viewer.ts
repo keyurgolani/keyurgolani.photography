@@ -4,13 +4,14 @@ import 'server-only';
 import { photoImageAlt } from '../../a11y/photoName';
 import { PHOTO_ID_RE } from '../../identity/ids';
 import { TECHNICAL_KEYS, type TechnicalKey } from '../../identity/metadata';
-import type { VariantFormat, VariantWidth } from '../../identity/variants';
 import { sequencePosition } from '../order';
 import type { CatalogContent, CatalogReader } from '../reader';
 import { REVISION_ID_RE } from '../schema';
 import type { SeriesRecord } from '../types';
+import { curly } from '../../site/curly';
 import { imageOf, type Ladder } from './ladder';
-import { foldLetterCase, openableSeries, routeSlug, seriesParams, text, type ScreenCatalog } from './shared';
+import { shareImageOf, type ShareImage } from './share';
+import { foldLetterCase, nextOpenSeries, openableSeries, routeSlug, seriesParams, text, words, type ScreenCatalog } from './shared';
 
 /**
  * #7's Viewer read model: one photograph in one series, from one compiled
@@ -85,11 +86,10 @@ export interface PublishedViewerPhoto {
          */
         image: ViewerImage | null;
         /**
-         * The share image, the 1200 px WebP, with the file's own height from the
-         * record, since the shipped ladder carries only `url` and `width`. Null
+         * The photograph as a link preview shows it (shareImageOf()). Null
          * exactly when `image` is.
          */
-        shareImage: { url: string; width: number; height: number } | null;
+        shareImage: ShareImage | null;
         /** The photo's stored `#rrggbb` accent, or null. */
         accent: string | null;
         /** Derived camera facts: only #10's allowlisted keys, in allowlist order. */
@@ -102,6 +102,8 @@ export interface PublishedViewerPhoto {
     previousPhotoId: string | null;
     /** Null at the last photograph. */
     nextPhotoId: string | null;
+    /** On the last photograph only: the series Work lists after this one, as the series page's end names it. Absent when there is none. */
+    nextSeries?: { slug: string; title: string };
 }
 
 export type ViewerRedirectReason = 'case' | 'alias' | 'moved';
@@ -187,7 +189,7 @@ function described(alt: Photo['alt'], position: number, total: number): Pick<Pub
     if (alt.kind === 'decorative') return { description: null, alt: '', descriptionPending: false, namedByPlace: false };
     // Carried over with no description yet: named by its place, once, as the legacy Gallery named it. Nothing is pending.
     if (alt.kind === 'position') return { description: null, alt: photoImageAlt({ position, total }), descriptionPending: false, namedByPlace: true };
-    const description = alt.kind === 'described' ? text(alt.text) : null;
+    const description = alt.kind === 'described' ? words(alt.text) : null;
     if (description === null) return { description: null, alt: '', descriptionPending: true, namedByPlace: false };
     return { description, alt: description, descriptionPending: false, namedByPlace: false };
 }
@@ -208,21 +210,11 @@ function technical(facts: Photo['technical']): Partial<Record<TechnicalKey, stri
  * the cached revision through it.
  */
 function viewerImageOf(photo: Photo): ViewerImage | null {
-    const image = imageOf(photo, true);
+    const image = imageOf(photo, true, true);
     if (image === null) return null;
     // The asset revision goes right after the size, where the Viewer has always shipped it.
     const { width, height, ...rest } = image;
     return { width, height, assetRevision: photo.assetRevision, ...rest };
-}
-
-/** The share image: the 1200 px WebP, a published `/media` variant whose path carries the asset revision. */
-const SHARE_WIDTH: VariantWidth = 'w1200';
-const SHARE_FORMAT: VariantFormat = 'webp';
-
-/** The share file, field by field, for a photo whose set viewerImageOf() accepted, so every field is already checked. */
-function shareOf(photo: Photo): NonNullable<PublishedViewerPhoto['photo']['shareImage']> {
-    const file = photo.variants[SHARE_WIDTH][SHARE_FORMAT];
-    return { url: file.url, width: file.width, height: file.height };
 }
 
 /**
@@ -284,19 +276,20 @@ export function viewerPhotoOf(source: ViewerSource, slug: unknown, photoId: unkn
     const position = sequencePosition({ photoIds: source.photosOf(series.id).map((member) => member.id) }, record.id);
     if (position === null) return NOT_FOUND;
     const image = viewerImageOf(record);
+    const nextSeries = position.nextPhotoId === null ? nextOpenSeries(source, series) : null;
     return {
         kind: 'ok',
         viewer: {
             catalogRevision: source.revisionId,
-            series: { id: series.id, slug: series.slug, title: series.title, accent: accent(series.accent) },
+            series: { id: series.id, slug: series.slug, title: curly(series.title), accent: accent(series.accent) },
             photo: {
                 id: record.id,
-                title: text(record.title),
+                title: words(record.title),
                 ...described(record.alt, position.index + 1, position.total),
-                caption: text(record.caption),
+                caption: words(record.caption),
                 // Compile never writes a bad set; a hand-written revision can. The Viewer never points outside the revision's derivatives.
                 image,
-                shareImage: image === null ? null : shareOf(record),
+                shareImage: image === null ? null : shareImageOf(record),
                 accent: accent(record.accent),
                 technical: technical(record.technical),
             },
@@ -304,6 +297,7 @@ export function viewerPhotoOf(source: ViewerSource, slug: unknown, photoId: unkn
             total: position.total,
             previousPhotoId: position.previousPhotoId,
             nextPhotoId: position.nextPhotoId,
+            ...(nextSeries && { nextSeries: { slug: nextSeries.slug, title: curly(nextSeries.title) } }),
         },
     };
 }

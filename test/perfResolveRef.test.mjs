@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 // ci/perf/resolve-ref.sh, which Perf A/B runs before it checks out the head: a full or short SHA, a branch or a tag
 // becomes the full SHA of one commit, and a ref that names none or more than one fails, saying which. Against a bare
 // repository this test makes under os.tmpdir(), and a blob:none clone of it, as the workflow's tool checkout is, both
-// left there: it deletes nothing.
+// removed with the test file's temp folder (test/helpers/runTemp.ts): it deletes nothing.
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SCRIPT = path.join(REPO_ROOT, 'ci', 'perf', 'resolve-ref.sh');

@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { NextRequest } from 'next/server';
-import { isValidElement, type ReactElement } from 'react';
+import { createElement, isValidElement, type ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VARIANT_BYTES } from '@/lib/catalog/__tests__/catalogFixtures';
 import { encodeSeriesCursor } from '@/lib/catalog/cursor';
@@ -109,6 +110,8 @@ afterEach(() => {
 });
 
 const { default: AboutPage } = await import('@/app/about/AboutPage');
+
+const { default: DraftChanged } = await import('../[draftId]/site/DraftChanged');
 
 const pages = {
     frame: await import('../[draftId]/page'),
@@ -340,9 +343,14 @@ describe('signed in', () => {
         expect(((await surfaces(draftId)['series metadata']()) as { title: string }).title).toBe(`Preview · ${DRAFT_TITLE}`);
     });
 
-    it('answers a draft that is not the current one with the not-found page, a 409 from the mirrors, and a 404 for its images', async () => {
+    it('answers a draft that is not the current one with one way to the current preview, a 409 from the mirrors, and a 404 for its images', async () => {
         const unknown = surfaces(UNKNOWN);
-        for (const name of ['frame page', 'home', 'work', 'series', 'viewer']) expect(await outcome(unknown[name]), name).toEqual({ kind: 'thrown', digest: NOT_FOUND });
+        expect(await outcome(unknown['frame page'])).toEqual({ kind: 'thrown', digest: NOT_FOUND });
+        // Not "Page not found", which said the work was no longer published and led only to more of itself.
+        for (const name of ['home', 'work', 'series', 'viewer']) expect((await element(unknown[name])).type, name).toBe(DraftChanged);
+        const markup = renderToStaticMarkup(createElement(DraftChanged));
+        expect(markup).toContain('It changed since you opened this preview');
+        expect(markup.match(/<a [^>]*>[^<]*<\/a>/g)).toEqual(['<a href="/curation/preview" target="_top">Open the current preview</a>']);
         for (const name of ['load-more', 'home series records', 'peek']) expect(await outcome(unknown[name]), name).toMatchObject({ kind: 'response', status: 409 });
         expect(await outcome(unknown.image)).toMatchObject({ kind: 'response', status: 404 });
     });

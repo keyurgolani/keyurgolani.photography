@@ -14,7 +14,7 @@ export const ACCEPTANCE = [
   { name: 'Home, one double-tap with VoiceOver', area: 'Home', title: [/double-tap/i, /VoiceOver on iOS Safari/], body: [/Next photograph/, /Work/] },
   { name: 'Home, one double-tap with TalkBack', area: 'Home', title: [/double-tap/i, /TalkBack on Android Chrome/], body: [/Next photograph/] },
   { name: 'Home, Enter in macOS Safari with a mouse', area: 'Home', title: [/Enter/, /macOS Safari, with a mouse/], body: [/does nothing|activates nothing/i, /controls come back/] },
-  { name: 'Home, All bodies of work and All work', area: 'Home', title: [/link/i], body: [/All bodies of work/, /All work/] },
+  { name: 'All bodies of work, on Home and a series', area: 'Home', title: [/link/i], body: [/All bodies of work/, /back to the series list/] },
   { name: 'the navigation and the current page', area: 'Site navigation and the theme menu', title: [/navigation/i, /current page/i, /iOS and macOS Safari/], body: [/Primary/, /current page/] },
   { name: 'the theme menu', area: 'Site navigation and the theme menu', title: [/theme menu/i, /iOS and macOS Safari/], body: [/five/, /radio/, /Escape/, /focus/] },
   { name: "Work's statement and count read twice", area: 'Site navigation and the theme menu', title: [/Work/], body: [/statement and the count/, /again/] },
@@ -44,7 +44,7 @@ export const ACCEPTANCE = [
       /once/,
       /politely/,
       /second press/,
-      /Validate revision/,
+      /Check it/,
       /Restore revision/,
       /Series/,
       /submitGateScript\.ts/,
@@ -56,8 +56,8 @@ export const ACCEPTANCE = [
   },
   // #17's three Inbox pieces, ruled for the release candidate: the owner confirms each one's copy and behaviour, and may change any for the final.
   { name: 'Restore on an archived photograph', area: 'The Inbox', title: [/Restore/, /owner to confirm the copy and behaviour/], body: [/This file matches <file>, an archived photograph\. Restore brings it back with its original details, outside any series\. Add it to a series from the Series screen afterwards\./, /Approve/, /Dismiss/, /Restore recorded, and waiting for the watcher\. On its next pass, <file> comes back with its original details, outside any series\./] },
-  { name: "Bind's suggested files", area: 'The Inbox', title: [/suggested files/i, /owner to confirm the copy and behaviour/], body: [/<path>: same file name, different pixels/, /<path>: taken at the same moment, different pixels/, /Another file in the library/, /No suggestion is checked/] },
-  { name: 'held items, Release and the library banner', area: 'The Inbox', title: [/Held/, /Release/, /banner/i, /owner to confirm the copy and behaviour/], body: [/The library can't be reached \(<cause>\), so nothing changes until it's back\. <N> missing items are on hold\./, /This item is on hold because the library can't be reached\. Release it only if its file is really gone: it then counts as missing, and Bind or Archive settles it\./, /items require judgment, 20 held/, /Dismiss/, /With nothing held, it reads "The library can't be reached \(<cause>\), so nothing changes until it's back\.", with no second sentence\./, /Release each held item, or run curation confirm-missing, to release one that's really gone\./] },
+  { name: "Bind's suggested files", area: 'The Inbox', title: [/suggested files/i, /owner to confirm the copy and behaviour/], body: [/<path>: same file name, but not identical/, /<path>: taken at the same moment, but not identical/, /Another file in the library/, /No suggestion is checked/] },
+  { name: 'held items, Release and the library banner', area: 'The Inbox', title: [/Held/, /Release/, /banner/i, /owner to confirm the copy and behaviour/], body: [/The library can't be reached \(<cause>\), so nothing changes until it's back\. <N> missing items are on hold\./, /This item is on hold because the library can't be reached\. Release it only if its file is really gone: it then counts as missing, and Bind or Archive settles it\./, /items need a decision, 20 held/, /Dismiss/, /With nothing held, it reads "The library can't be reached \(<cause>\), so nothing changes until it's back\.", with no second sentence\./, /If a file is really gone, open its item and release it\./] },
   // The Inbox without JavaScript, ruled for the release candidate in the same way: the owner confirms its note's copy and behaviour.
   { name: 'the Inbox without JavaScript', area: 'The Inbox', title: [/without JavaScript/, /owner to confirm the copy and behaviour/], body: [/Loading the inbox/, /The Inbox and its header, with Sign out, need JavaScript\. Nothing is written without it\./, /outside/, /app\/curation\/inbox\/loading\.tsx/, /curation-inbox-gate-nojs\.spec\.ts/] },
 ];

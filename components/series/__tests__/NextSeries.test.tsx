@@ -29,7 +29,7 @@ describe('NextSeries', () => {
         expect((photos.props[0] as SeriesPhotoProps).alt).toBe('');
     });
 
-    it("takes the cover's shared name only once it's pressed, so All work never moves it", () => {
+    it("takes the cover's shared name only once it's pressed, so All bodies of work never moves it", () => {
         render(<NextSeries next={next} label="Next series" />);
         expect(nameOf()).toBeNull();
         const link = screen.getByRole('link');

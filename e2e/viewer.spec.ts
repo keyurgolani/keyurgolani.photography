@@ -1,4 +1,5 @@
 import type { Locator, Page, Request, Route } from '@playwright/test';
+import { expectFocusRingVisible } from './support/focus';
 import { expectHoverRulesGated } from './support/hover';
 import { waitForHydration } from './support/hydration';
 import { expectReflow } from './support/reflow';
@@ -6,7 +7,7 @@ import { checkSurface } from './support/surface';
 import { expect, test } from './support/test';
 import { fitSizes } from '../components/viewer/viewerSizes';
 import { expectSingleTapActivates } from './support/touch';
-import { FACTS_ONLY, HARBOR, P, SENTINELS, SITE_URL, href, id, useViewerCatalog } from './support/viewerCatalog';
+import { FACTS_ONLY, HARBOR, P, SENTINELS, SHAPES_TITLE, SITE_URL, href, id, useViewerCatalog } from './support/viewerCatalog';
 
 // The Viewer (#7) on a published catalog, on both #1 projects: a direct load,
 // the series and position, Previous and Next inside the series that stop at
@@ -29,7 +30,7 @@ const zoom = (page: Page) => header(page).getByRole('button', { name: 'Zoom' });
 // Buttons that outlive every move (#9), so focus stays on them.
 const previous = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Previous photograph' });
 const next = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Next photograph' });
-const technical = (page: Page) => page.getByRole('main').getByRole('button', { name: /^(Show|Hide) technical details$/ });
+const technical = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Camera details', exact: true });
 const photograph = (page: Page) => page.getByRole('main').locator('picture img');
 
 /** The header's heading as a screen reader hears it (#7), its aria-label: "{series title}, photograph N of T". */
@@ -76,12 +77,12 @@ test('a direct load renders the whole Viewer: series, position, photograph, auth
     expect(response.status()).toBe(200);
     const html = await response.text();
     expect(html).toMatch(/<h1[^>]*aria-label="Fixture harbor, photograph 1 of 3"[^>]*><span aria-hidden="true">Fixture harbor<\/span><\/h1>/);
-    expect(html).toContain('01 / 03');
+    expect(html).toContain('1 / 3');
     expect(html).toContain('Fixture authored caption.');
 
     const images = imageRequests(page);
     await openViewer(page, P[0]);
-    await expect(header(page)).toContainText('01 / 03');
+    await expect(header(page)).toContainText('1 / 3');
     // Close names this photograph, so the series focuses its entry (B5).
     await expect(close(page)).toHaveAttribute('href', `/work/harbor?photo=${P[0]}`);
     await expect(page.getByRole('heading', { level: 2 })).toHaveText('Fixture harbor at dusk');
@@ -109,10 +110,12 @@ test('a former series slug answers 308 to the canonical URL, and nothing it can\
         const response = await request.get(`${origin()}${path}`, { maxRedirects: 0 });
         expect(response.status(), path).toBe(404);
         const html = await response.text();
-        // A notFound() inside a nested segment sends Next's error shell, with the not-found title, and the page in its payload.
+        // A notFound() inside a nested segment sends Next's error shell, with the not-found title, a plain copy for no scripts, and the page in its payload.
         expect(html, path).toContain('<title>Page not found · Keyur Golani Photography</title>');
         // The payload echoes the requested path, so a segment the visitor sent isn't a leak.
-        const leaks = ['Fixture harbor', 'Fixture ridge', 'data-surface="viewer"', ...SENTINELS].filter((text) => !path.includes(text));
+        // A dead photograph of a published series offers that series (e2e/missing-page.spec.ts), and no other case names one.
+        if (path.startsWith('/work/harbor/')) expect(html, path).toContain('Go to Fixture harbor');
+        const leaks = [...(path.startsWith('/work/harbor/') ? [] : ['Fixture harbor']), 'Fixture ridge', 'data-surface="viewer"', ...SENTINELS].filter((text) => !path.includes(text));
         for (const text of leaks) expect(html, `${path}: ${text}`).not.toContain(text);
     }
 });
@@ -196,23 +199,44 @@ test('Previous and Next stay inside the series and stop at the ends', async ({ p
     await expect(previous(page)).not.toHaveAttribute('disabled');
     await next(page).click();
     await expect(page).toHaveURL(`${origin()}${href(P[1])}`);
-    await expect(header(page)).toContainText('02 / 03');
+    await expect(header(page)).toContainText('2 / 3');
     await expect(previous(page)).not.toHaveAttribute('aria-disabled');
     await next(page).click();
     await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
-    await expect(header(page)).toContainText('03 / 03');
+    await expect(header(page)).toContainText('3 / 3');
     await expect(next(page)).toHaveAttribute('aria-disabled', 'true');
     // Pressing an end changes neither the photograph nor the URL. Playwright won't click an aria-disabled
     // control, so the press comes from the keyboard, as it would for anyone who can't reach it otherwise.
     await next(page).press('Enter');
     await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
-    await expect(header(page)).toContainText('03 / 03');
-    // The one-photo series has neither, and nothing but Close links anywhere.
+    await expect(header(page)).toContainText('3 / 3');
+    // The one-photo series has neither, and nothing but Close and the next series links anywhere.
     await page.goto(`${origin()}${href(P[3], 'ridge')}`);
     await waitForHydration(page);
     await expect(previous(page)).toHaveAttribute('aria-disabled', 'true');
     await expect(next(page)).toHaveAttribute('aria-disabled', 'true');
-    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Close']);
+    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Close', `Next series: ${SHAPES_TITLE}`]);
+});
+
+test('the last photograph\'s words end with the next series, from its page and from the Viewer over the series, and Back returns', async ({ page }) => {
+    const onward = page.locator('[data-viewer-reading]').getByRole('link', { name: 'Next series: Fixture ridge' });
+    await openViewer(page, P[1]);
+    await expect(onward).toHaveCount(0);
+    for (const over of [false, true]) {
+        if (over) {
+            await page.goto(`${origin()}/work/harbor`);
+            await waitForHydration(page);
+            await page.locator(`[id="photo-${P[2]}"]`).click();
+            await expect(page.locator('dialog[open]')).toHaveCount(1);
+        } else await openViewer(page, P[2]);
+        await onward.click();
+        await expect(page).toHaveURL(`${origin()}/work/ridge`);
+        await expect(page.getByRole('heading', { level: 1, name: 'Fixture ridge' })).toBeVisible();
+        await expect(page.locator('[data-surface="viewer"]')).toHaveCount(0);
+        await page.goBack();
+        await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
+        await expect(header(page)).toContainText('3 / 3');
+    }
 });
 
 test('moves replace the history entry, so one Back leaves the Viewer for the page that opened it', async ({ page }) => {
@@ -232,7 +256,7 @@ test('moves replace the history entry, so one Back leaves the Viewer for the pag
     // And Forward comes back to where the visitor left it.
     await page.goForward();
     await expect(page).toHaveURL(`${origin()}${href(P[1])}`);
-    await expect(header(page)).toContainText('02 / 03');
+    await expect(header(page)).toContainText('2 / 3');
 });
 
 // #6 gap 30: a photograph the visitor moves past before it finished stops loading (stopFetching.ts). Its /media
@@ -256,7 +280,7 @@ test('a photograph passed before it finished loading stops loading', async ({ pa
 
     await next(page).click();
     await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
-    await expect(header(page)).toContainText('03 / 03');
+    await expect(header(page)).toContainText('3 / 3');
     await expect
         .poll(() => failed.filter((request) => asked.includes(request.pathname)).map((request) => request.error), 'the passed photograph was stopped')
         .toContainEqual(expect.stringMatching(/ERR_ABORTED/));
@@ -285,7 +309,7 @@ test('with motion on, a photograph passed before it finished loading stops loadi
 
     await next(page).click();
     await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
-    await expect(header(page)).toContainText('03 / 03');
+    await expect(header(page)).toContainText('3 / 3');
     // Its slide out over, the passed photograph isn't beside the stage any more.
     await expect(page.locator('[data-viewer-peek]'), 'no peek once the slide has landed').toHaveCount(0);
     await expect
@@ -401,7 +425,7 @@ test('on a wide screen, the first screen ends on whole elements for every mix of
                 expect(shown[0].top, `${at}: "${shown[0].text}" shows`).toBeLessThan(line.innerHeight);
                 for (const piece of shown) if (!piece.running) expect(piece.bottom, `${at}: "${piece.text}" shows whole`).toBeLessThanOrEqual(line.innerHeight);
                 if (mix.photoId === FACTS_ONLY) {
-                    expect(shown.map((piece) => piece.text), at).toEqual(['Show technical details']);
+                    expect(shown.map((piece) => piece.text), at).toEqual(['Camera details']);
                     // The block takes the title line's height, and the button in it doesn't stretch to it.
                     expect(shown[0].bottom - shown[0].top, `${at}: the toggle keeps its height`).toBeCloseTo(44, 0);
                 } else {
@@ -437,7 +461,23 @@ test('on a wide screen under 40rem tall, a phone held sideways or a laptop at 15
     }
 });
 
-test('Zoom opens on the middle of the photograph', async ({ page }) => {
+test('a wide window that grows past 40rem tall never shows a much smaller photograph', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The wide layout.');
+    await openViewer(page, P[0]);
+    let last = 0;
+    for (const height of [600, 639, 640, 641, 680, 700, 713, 714, 767, 768, 783, 784, 785, 860]) {
+        await page.setViewportSize({ width: 1366, height });
+        const { frame, title } = await titleLine(page);
+        expect(title!.top < height && title!.bottom > height, `at ${height} px tall, the fold cuts the title`).toBe(false);
+        const tall = frame!.bottom - frame!.top;
+        // The bar and the padding grow by 28 px at 49rem, the one step left. It was 190 at 40rem.
+        expect(tall, `at ${height} px tall`).toBeGreaterThan(last - 30);
+        last = Math.max(last, tall);
+    }
+});
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) test(`Zoom opens on the middle of the photograph, with motion: ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
     // Small enough a window that the fixture's 900 px photograph has more to show zoomed.
     if (page.viewportSize()!.width > 800) await page.setViewportSize({ width: 800, height: 600 });
     await openViewer(page, P[0]);
@@ -453,6 +493,24 @@ test('Zoom opens on the middle of the photograph', async ({ page }) => {
     expect(Math.abs(off.down), 'centered down').toBeLessThanOrEqual(12);
 });
 
+test('the zoomed photograph\'s focus ring is whole, inside the stage and above the photograph', async ({ page }) => {
+    await openViewer(page, P[0]);
+    await zoom(page).focus();
+    await page.keyboard.press('Enter');
+    // Zoom, then the arrow that isn't at an end, then the photograph.
+    const region = page.getByRole('region', { name: 'Zoomed photograph' });
+    for (let tab = 0; tab < 4 && !(await region.evaluate((stage) => stage === document.activeElement)); tab++) await page.keyboard.press('Tab');
+    await expect(region).toBeFocused();
+    const ring = await region.evaluate((stage) => {
+        const root = stage.closest('[data-surface="viewer"]')!;
+        const style = getComputedStyle(root, '::after');
+        return { area: style.gridArea, outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset}`, band: style.boxShadow, own: getComputedStyle(stage).outlineStyle, size: [parseFloat(style.width), parseFloat(style.height)], stage: [stage.getBoundingClientRect().width, stage.getBoundingClientRect().height] };
+    });
+    expect(ring).toMatchObject({ area: 'viewport', outline: 'solid 3px -3px', own: 'none' });
+    expect(ring.band, 'the dark band, inside the light line').toMatch(/inset/);
+    for (const side of [0, 1]) expect(ring.size[side]).toBeCloseTo(ring.stage[side], 0);
+});
+
 test('on a wide screen, Zoom keeps the stage, Previous and Next, and the reading area where they are', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'The wide layout.');
     for (const size of [
@@ -462,14 +520,23 @@ test('on a wide screen, Zoom keeps the stage, Previous and Next, and the reading
         await page.setViewportSize(size);
         await openViewer(page, P[0]);
         const places = async () => ({
-            stage: await page.locator('[data-viewer-stage]').boundingBox(),
+            // The room the photograph has: unzoomed, the stage runs on under the arrows to the screen's edges, as padding.
+            stage: await page.locator('[data-viewer-stage]').evaluate((element) => {
+                const [box, style] = [element.getBoundingClientRect(), getComputedStyle(element)];
+                const [left, right] = [parseFloat(style.paddingLeft), parseFloat(style.paddingRight)];
+                return { x: box.x + left, y: box.y, width: box.width - left - right, height: box.height };
+            }),
             next: await next(page).boundingBox(),
             reading: await page.locator('[data-viewer-reading]').boundingBox(),
         });
         const before = await places();
         await zoom(page).click();
         await expect(page.locator('[data-zoomed]')).toHaveCount(1);
-        expect(await places(), `${size.width} by ${size.height}`).toEqual(before);
+        const { stage: room, ...after } = await places();
+        const { stage: roomBefore, ...rest } = before;
+        expect(after, `${size.width} by ${size.height}`).toEqual(rest);
+        // Computed padding comes rounded to a hundredth of a pixel.
+        for (const side of ['x', 'y', 'width', 'height'] as const) expect(room[side], `the stage's ${side} at ${size.width} by ${size.height}`).toBeCloseTo(roomBefore[side], 1);
     }
 });
 
@@ -521,6 +588,19 @@ test('on a phone, the stage takes the screen less a fixed reading allowance, wit
     expect(layouts[1].reading?.top).toBeCloseTo(layouts[0].reading?.top ?? NaN, 1);
 });
 
+test('with the text at 200% and 400% on a laptop, the photograph keeps over half the screen\'s height', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The wide layout.');
+    for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }]) {
+        await page.setViewportSize(size);
+        for (const text of ['200%', '400%']) {
+            await openViewer(page, P[0]);
+            await page.evaluate((value) => document.documentElement.style.setProperty('font-size', value), text);
+            const { stage } = await titleLine(page);
+            expect(stage!.bottom - stage!.top, `${size.width} by ${size.height}, text at ${text}`).toBeGreaterThanOrEqual(size.height * 0.6);
+        }
+    }
+});
+
 test('the header\'s Close icon and Zoom label sit on the gutter Previous and Next line up on, with room for the focus ring', async ({ page }, testInfo) => {
     // As in the approved header, whose buttons have no inline padding: the icon and the label carry the edge, not the box.
     const size = testInfo.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 };
@@ -550,6 +630,41 @@ test('the header\'s Close icon and Zoom label sit on the gutter Previous and Nex
     expect(edges.innerWidth - edges.zoomBox, 'Zoom\'s ring stays on screen').toBeGreaterThanOrEqual(edges.ring);
 });
 
+test('on a short wide screen, the ring round Close and Zoom stays whole on screen', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The wide layout.');
+    for (const size of [{ width: 844, height: 390 }, { width: 1280, height: 600 }]) {
+        await page.setViewportSize(size);
+        await openViewer(page, P[1]);
+        // A key first, so focus shows its ring.
+        await page.keyboard.press('Tab');
+        for (const control of [close(page), zoom(page)]) {
+            await expectFocusRingVisible(control);
+            const top = await control.evaluate((element) => {
+                const style = getComputedStyle(element);
+                return element.getBoundingClientRect().top - parseFloat(style.outlineOffset) - parseFloat(style.outlineWidth);
+            });
+            expect(top, `${size.width} by ${size.height}: the ring's top edge`).toBeGreaterThanOrEqual(0);
+        }
+    }
+});
+
+test.describe('with scripts off', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('there is no Zoom, which nothing would answer, and Close and Next are links', async ({ page }) => {
+        await page.goto(`${origin()}${href(P[0])}`);
+        await expect(page.getByRole('link', { name: 'Close', exact: true })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Next photograph' })).toBeVisible();
+        await expect(page.locator('[data-viewer-zoom]')).toBeHidden();
+    });
+
+    test('the technical details show, with no button that can\'t open them', async ({ page }) => {
+        await page.goto(`${origin()}${href(P[0])}`);
+        await expect(technical(page)).toHaveCount(0);
+        await expect(page.getByText('f/2.8')).toBeVisible();
+    });
+});
+
 test('the Viewer passes the #1 checks with its fixed chrome, at both scroll ends and at 320 px with 200% text, and its controls reflow', async ({ page }) => {
     await openViewer(page, P[1]);
     const controls = [close(page), zoom(page), previous(page), next(page), technical(page)];
@@ -574,6 +689,23 @@ test('the Viewer passes the #1 checks with its fixed chrome, at both scroll ends
     }
 });
 
+test('at 200% text on a phone, Close and Zoom share the first row and the series name sits centered under them', async ({ page }) => {
+    for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        await openViewer(page, P[1]);
+        await page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%'));
+        const [closeBox, zoomBox, name] = await Promise.all([close(page).boundingBox(), zoom(page).boundingBox(), header(page).getByRole('heading', { level: 1 }).boundingBox()]);
+        expect(zoomBox!.y, 'one row').toBeCloseTo(closeBox!.y, 0);
+        expect(name!.y, 'the name under them').toBeGreaterThanOrEqual(closeBox!.y + closeBox!.height);
+        // The name and the place wrap or share the row, so the two together are what's centered.
+        const middle = await header(page).locator(':scope > div').evaluate((heading) => {
+            const boxes = [...heading.children].map((child) => child.getBoundingClientRect());
+            return (Math.min(...boxes.map((box) => box.left)) + Math.max(...boxes.map((box) => box.right))) / 2;
+        });
+        expect(Math.abs(middle - width / 2), 'centered').toBeLessThanOrEqual(1);
+    }
+});
+
 test('a screen reader hears the description once, from the image, on a direct load with and without a caption (bug 9)', async ({ page }) => {
     // P[0] has a caption, so the reading area shows only the caption. P[1] has none, so the reading area shows the
     // description too, hidden from a screen reader, and neither shows a "Description" label.
@@ -591,6 +723,16 @@ test('a screen reader hears the description once, from the image, on a direct lo
     }
 });
 
+test('at 320 px the series name is whole on its one row, and stays whole with WCAG\'s text spacing', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openViewer(page, P[1]);
+    const cut = () => header(page).getByRole('heading', { level: 1 }).evaluate((title) => title.scrollWidth - title.clientWidth);
+    expect(await cut()).toBeLessThanOrEqual(0);
+    expect((await header(page).boundingBox())!.height, 'one row').toBeLessThanOrEqual(60.5);
+    await page.addStyleTag({ content: '* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; line-height: 1.5 !important; }' });
+    expect(await cut(), 'spaced').toBeLessThanOrEqual(0);
+});
+
 test('Tab runs Close, Zoom, Previous, Next, and the technical toggle, and Enter and Space work on each', async ({ page }) => {
     await openViewer(page, P[1]);
     const names: string[] = [];
@@ -601,7 +743,7 @@ test('Tab runs Close, Zoom, Previous, Next, and the technical toggle, and Enter 
             return active?.getAttribute('aria-label') ?? active?.textContent?.trim() ?? '';
         }));
     }
-    expect(names).toEqual(['Close', 'Zoom', 'Previous photograph', 'Next photograph', 'Show technical details']);
+    expect(names).toEqual(['Close', 'Zoom', 'Previous photograph', 'Next photograph', 'Camera details']);
 
     // The toggle keeps focus and opens with Enter, closes with Space.
     const toggle = technical(page);
@@ -658,6 +800,23 @@ test('the technical details open apart from the photograph, and the first photog
     expect(overlap, 'the panel never covers the photograph').toBeLessThanOrEqual(0);
 });
 
+test('a press that opens the technical details brings them into view, and a move that keeps them open doesn\'t go to them', async ({ page }) => {
+    // At once, so the scroll is over when it's read. The unit test covers the smooth one.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openViewer(page, P[0]);
+    const toggle = technical(page);
+    await toggle.click();
+    const panel = page.locator(`[id="${await toggle.getAttribute('aria-controls')}"]`);
+    await expect.poll(() => panel.evaluate((element) => innerHeight - element.getBoundingClientRect().bottom), 'the facts are on screen').toBeGreaterThanOrEqual(0);
+    const shown = await page.evaluate(() => scrollY);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL(`${origin()}${href(P[1])}`);
+    await expect(technical(page)).toHaveAttribute('aria-expanded', 'true');
+    // Not 0: focus was on the toggle, which leaves with its photograph, and lands on Next, which scrolls in with its own room.
+    expect(await page.evaluate(() => scrollY)).toBeLessThan(shown);
+});
+
 test('Close, the position and Zoom stay on screen at the foot of the page, over the reading area', async ({ page }) => {
     await page.setViewportSize({ width: page.viewportSize()!.width, height: 480 });
     await openViewer(page, P[1]);
@@ -678,7 +837,7 @@ test('one tap moves to the next photograph, and one tap opens the technical deta
     test.skip(!testInfo.project.use.hasTouch, 'Touch runs on the mobile project.');
     await openViewer(page, P[0]);
     await expectSingleTapActivates(next(page), () => expect(page).toHaveURL(`${origin()}${href(P[1])}`));
-    await expect(header(page)).toContainText('02 / 03');
+    await expect(header(page)).toContainText('2 / 3');
     await waitForHydration(page);
     await expectSingleTapActivates(technical(page), () => expect(technical(page)).toHaveAttribute('aria-expanded', 'true'));
 });
@@ -691,7 +850,7 @@ test('share metadata names the photo and its series, on SITE_URL, with a /media 
     expect(await meta('og:url')).toBe(`${SITE_URL}${href(P[0])}`);
     expect(await meta('og:title')).toBe('Fixture harbor at dusk, Fixture harbor · Keyur Golani Photography');
     expect(await page.locator('meta[name="description"]').getAttribute('content')).toBe('Fixture authored caption.');
-    expect(await meta('og:image')).toMatch(new RegExp(`^${SITE_URL}/media/${P[0]}/sha256-[0-9a-f]{64}/p_[0-9a-f]+/w1200\\.webp$`));
+    expect(await meta('og:image')).toMatch(new RegExp(`^${SITE_URL}/media/${P[0]}/sha256-[0-9a-f]{64}/p_[0-9a-f]+/share1-(?:whole|\\d+-\\d+)\\.jpg$`));
     expect(await meta('og:image:alt')).toBe('Fixture description of the harbor.');
     // The revision the page came from, neither seen nor heard, for #12's freshness checks.
     await expect(page.locator('meta[name="catalog-revision"]')).toHaveCount(1);
@@ -725,7 +884,7 @@ test('a failed photograph says so, keeps its alt, and Retry loads the same varia
     });
     await openViewer(page, P[1]);
     const missing = page.locator('[data-surface="viewer"] [data-photo="unavailable"]');
-    await expect(missing).toContainText('This photograph could not be loaded.');
+    await expect(missing).toContainText('This photograph didn’t load.');
     await expect(missing).toContainText('Fixture description of photograph 0002.');
     // The failed box carries the alt, so the reading area's copy stays hidden: heard once (bug 9).
     const tree = await page.locator('body').ariaSnapshot();
@@ -734,7 +893,7 @@ test('a failed photograph says so, keeps its alt, and Retry loads the same varia
     const rung = (path: string) => /\/(w\d+)\.(?:avif|webp)$/.exec(path)?.[1];
     const failedRung = rung(asked[asked.length - 1]);
     failing = false;
-    const retry = missing.getByRole('button', { name: 'Retry' });
+    const retry = missing.getByRole('button', { name: 'Try again' });
     await retry.focus();
     await retry.press('Enter');
     await expect.poll(() => photograph(page).evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
@@ -744,10 +903,26 @@ test('a failed photograph says so, keeps its alt, and Retry loads the same varia
     expect(await page.evaluate(() => document.activeElement?.hasAttribute('data-viewer-current') ?? false)).toBe(true);
 });
 
+test('on a phone held sideways, a failed photograph says what happened, with Retry, inside its box', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The sideways layout.');
+    await page.route(`**/media/${P[1]}/**`, (route) => route.fulfill({ status: 404, body: '' }));
+    for (const size of [{ width: 844, height: 390 }, { width: 568, height: 320 }]) {
+        await page.setViewportSize(size);
+        await openViewer(page, P[1]);
+        const missing = page.locator('[data-surface="viewer"] [data-photo="unavailable"]');
+        await expect(missing).toContainText('This photograph didn’t load.');
+        // A long description, as a real one is.
+        await missing.locator('p').nth(1).evaluate((alt) => (alt.textContent = 'An old brick clock tower rises above trees beside a calm channel of the river. '.repeat(4)));
+        const [box, said, retry] = await Promise.all([missing, missing.locator('p').first(), missing.getByRole('button', { name: 'Try again' })].map((part) => part.boundingBox()));
+        expect(said!.y, `${size.width} by ${size.height}: the first line`).toBeGreaterThanOrEqual(box!.y);
+        expect(retry!.y + retry!.height, `${size.width} by ${size.height}: Retry`).toBeLessThanOrEqual(box!.y + box!.height);
+    }
+});
+
 /** Each theme's Viewer (spec §3 and §5, R2-P1-1): its ground and ink, and whether its print keeps today's hairline. No theme has bands. */
 const VIEWER_THEMES = {
     // Dark is today's Viewer without its bands; Black the print alone on black (the OLED spec), with no bands and no surround.
-    dark: { paints: 'dark', ground: 'rgb(17, 21, 19)', ink: 'rgb(246, 244, 238)', hairline: true, surround: false },
+    dark: { paints: 'dark', ground: 'rgb(8, 10, 9)', ink: 'rgb(244, 246, 245)', hairline: true, surround: false },
     light: { paints: 'light', ground: 'rgb(235, 229, 217)', ink: 'rgb(41, 35, 29)', hairline: false, surround: true },
     bright: { paints: 'bright', ground: 'rgb(255, 255, 255)', ink: 'rgb(11, 11, 11)', hairline: false, surround: true },
     black: { paints: 'black', ground: 'rgb(0, 0, 0)', ink: 'rgb(245, 245, 245)', hairline: false, surround: false },

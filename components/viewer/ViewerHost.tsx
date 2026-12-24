@@ -2,7 +2,8 @@
 
 import { usePathname, useSelectedLayoutSegments } from 'next/navigation';
 import { use, useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { entryId, focusHeading, revealOnBack } from '@/components/series/returnPosition';
+import { entryId, focusHeading, noteViewer, revealOnBack } from '@/components/series/returnPosition';
+import { focusAfterPress, watchPresses } from './pressFocus';
 import { useLandingHold } from './routeAnnouncer';
 import type { ViewerMode } from './viewerContext';
 import { cancelViewerShellLoad, loadViewerShell, preloadViewerShell, viewerShellLoaded, type LinkOf } from './viewerShellLoader';
@@ -81,6 +82,13 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
     const busy = useRef<HTMLElement | null>(null);
     const holdLanding = useLandingHold();
 
+    // After the effects of a page this commit mounted, which read what was shown before it (SeriesReturn).
+    useEffect(() => noteViewer(isViewerPath(pathname) ? pathname : null), [pathname]);
+    useEffect(() => () => noteViewer(null), []);
+
+    // Before a press can open or close the modal, so the focus either one moves knows what pressed it.
+    useEffect(() => watchPresses(), []);
+
     useEffect(() => {
         const onClick = (event: MouseEvent) => {
             if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -140,8 +148,11 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
             if (recorded !== null) {
                 const moved = shown.current === recorded.photoId ? null : document.getElementById(entryId(shown.current));
                 const entry = moved ?? (recorded.element.isConnected ? recorded.element : document.getElementById(entryId(recorded.photoId)));
-                if (entry !== null) entry.focus({ preventScroll: moved !== null });
+                if (entry !== null) focusAfterPress(entry, { preventScroll: moved !== null });
                 else if (focusHeading() !== null) holdLanding();
+            } else if (document.getElementById(entryId(shown.current)) === null && (document.activeElement ?? document.body) === document.body) {
+                // Come to by Forward, with nothing pressed, and the photograph is gone: the heading here too.
+                if (focusHeading() !== null) holdLanding();
             }
         }
         wasOpen.current = modalOpen;
@@ -150,7 +161,11 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
     /** The photograph's place on the series page, for the modal's opening and closing (viewerShellLoader's LinkOf). */
     const linkOf = useCallback<LinkOf>((photoId, closing = false) => {
         const pressed = opener.current;
-        if (pressed?.photoId === photoId && pressed.element.isConnected) return pressed.element;
+        if (pressed?.photoId === photoId && pressed.element.isConnected) {
+            // Asked for before the closing movement measures, so the photograph flies to where the page ends up.
+            if (closing) revealOnBack(pressed.element, true);
+            return pressed.element;
+        }
         const entry = document.getElementById(entryId(photoId));
         if (closing && entry !== null) revealOnBack(entry);
         return entry;

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { sizeHeaders } from '../http/contentLength';
 import { ASSET_REVISION_RE, PHOTO_ID_RE, PROFILE_ID_RE } from '../identity/ids';
 import type { AssetManifest } from '../identity/types';
 import { dataRootStatus } from '../storage/config';
@@ -75,7 +76,9 @@ export function createMediaHandler(options: MediaHandlerOptions = {}): (request:
             if (manifests.size > cacheSize) manifests.delete(manifests.keys().next().value as string);
         }
 
-        const listed = manifest.variants[file.variant][file.format];
+        const listed = manifest.variants[file.variant]?.[file.format];
+        // The fifth width of a set that hasn't one.
+        if (listed === undefined) return refused(404);
         const etag = `"${listed.sha256}"`;
         const headers = { 'Cache-Control': CACHE_CONTROL[decision], ETag: etag, 'X-Content-Type-Options': 'nosniff' };
         const name = `${photoId}/${assetRevision}/${profileId}/${variant}`;
@@ -111,7 +114,7 @@ export function createMediaHandler(options: MediaHandlerOptions = {}): (request:
         // readFile() fills a plain ArrayBuffer, never a shared one.
         return new Response(data as Uint8Array<ArrayBuffer>, {
             status: 200,
-            headers: { ...headers, 'Content-Type': `image/${file.format}`, 'Content-Length': String(data.length) },
+            headers: { ...headers, 'Content-Type': `image/${file.format}`, ...sizeHeaders(data.length) },
         });
     };
 }

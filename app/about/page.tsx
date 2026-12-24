@@ -1,7 +1,9 @@
-import type { Metadata } from 'next';
+import type { Metadata, ResolvingMetadata } from 'next';
 import React from 'react';
 import { artist } from '../../data/artist';
-import { getSiteOrigin } from '../../lib/site/config';
+import { curly } from '../../lib/site/curly';
+import { pageMetadata } from '../../lib/site/metadata';
+import { portraitShareImage } from '../../lib/siteConfig/portraitVariants';
 import { assertPublishableCopy } from '../../utils/artistProfile';
 import AboutPage from './AboutPage';
 
@@ -12,16 +14,16 @@ assertPublishableCopy(artist.profile);
 
 /**
  * About's title, the approved statement heading as its description (#12,
- * "A curious soul"), and its canonical path, through the root layout's title
+ * "A curious soul"), its own address, and the portrait to share, through the root layout's title
  * template and metadataBase. Per request, since SITE_URL is: without a valid
- * one the base is localhost, so the canonical link is left out, as on the
- * series and Viewer pages.
+ * one the base is localhost, so the canonical link and og:url are left out,
+ * as on the series and Viewer pages.
  */
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
   return {
     title: 'About',
-    description: artist.profile.statementHeading,
-    ...(getSiteOrigin() !== null && { alternates: { canonical: '/about' } }),
+    description: curly(artist.profile.statementHeading),
+    ...(await pageMetadata('/about', parent, await portraitShareImage(artist.profile.name))),
   };
 }
 

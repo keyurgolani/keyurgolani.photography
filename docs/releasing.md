@@ -11,7 +11,7 @@ Every pull request runs `.github/workflows/ci.yml`, whether it targets `main` or
 | `Lint, unit tests, build` | Checks that `.nvmrc` holds a bare Node major and the `Dockerfile` base image matches it, then runs `npm ci`, `npm run lint`, `npm test -- --run`, a check that `scripts/host/legacy-move-aside.sh` refuses a library on a read-only bind mount, `npm run test:prod`, `ci/check-standalone.sh`, `npm run check:prerender`, and `npm run smoke:media`. `npm run test:prod` runs `npm run build`, serves a copy of `.next/standalone` on a temp data root, publishes twice and rolls back once, and checks that `/api/ready`, #6's Home records endpoint (`/api/catalog/home/series/<seriesId>/photos/<photoId>`), and `/media` follow each activation without a restart, and that the endpoint's ETag gets 304 only while the same revision and build are served, through a restart, and not after a new build ID. Before the first publish, it checks that the site serves nothing: `/api/ready` and the endpoint answer 503 with `not-published`, Home and Work answer 500, `/api/photos` and v1.4.0's Home records route, `/api/catalog/home/photos/<photoId>`, 404, `/gallery` 308 to `/work`, and a photo's seven legacy derivatives, planted on disk as a v1.6 watcher left them, 404 directly and 400 through `/_next/image`, as they do throughout. It also checks that no public JSON response or page names a legacy derivative or an original source path, that `/media` sets are `immutable`, and that `/api/image`, `/api/photos` and v1.4.0's Home records route are 404. A second server then keeps serving the revision it loaded, as `degraded` and with the same ETag, once its active pointer is damaged and then removed. A third, whose only request after its publish is `/api/ready`, reports that revision as `degraded`, never `not-published`, once `catalog/` is moved out of its data root. A fourth serves #17's replacement: a published photo gets other pixels, the curator confirms them, and a publish serves the new set while the old URLs answer 404; a rollback to the first revision then serves the old URLs again, with the same bytes, and the new ones answer 404, with no restart. Two more files serve copies of their own and read the raw HTML as a browser and as Twitterbot: `test/prod/pageFreshness.test.ts` checks that Home's and Work's revision markers and the series page's `catalog-revision` meta tag and `main` marker follow publishes, a rollback from the test process, a restart, and a `photos rollback`, with `/api/ready`, and that all four pages, the Viewer by its `catalog-revision` meta tag, still show that rollback after another restart; that on a copy of the data root, served by its own server, the Viewer's meta tag follows a caption publish and a rollback while the original root stays byte-identical; that the series and Viewer heads stay inside `<head>`, and the Viewer's raw HTML holds its heading, counter, caption, alt and AVIF and WebP sources; that the series and Viewer pages' 200, 308 and 404 answers and their `Cache-Control` match for both agents; and that the series and Viewer pages answer `/work`'s bare 500 error shell, naming no revision, before the launch and with a damaged pointer, and `test/prod/publishBurst.test.ts` fetches a series page 50 times during 20 publishes and checks that each answer is one whole revision the fetch could have met. Plain `npm test` skips them unless `RUN_PROD_TESTS=1`, and the checks after it run on its build. `ci/check-standalone.sh` fails if the build copied project sources, the default data root, or the library into `.next/standalone`. `npm run check:prerender` fails if the build prerendered a route that reads the data root per request, `/`, `/api/ready`, or another path `ci/check-prerender.mjs` lists. `npm run smoke:media` publishes a small test catalog into a temp data root with `ci/publish-fixture.ts`, and checks that the build's `/media` route serves a set the active revision holds, 404s one whose files exist but which no revision holds, and that `/api/ready` names the revision. |
 | `Browser tests` | Runs `npm run test:e2e`, which builds and serves the site against an empty temp photo library and runs `e2e/` in Chromium on a desktop and a Pixel 7 project, and `e2e/home-immersive.spec.ts` in WebKit on an iPhone 13 project, `mobile-webkit`. A second server serves a published Home fixture from the same build, for Home and the pages that need a catalog. A failed run uploads `playwright-report/` and `test-results/`. |
 | `Image smoke test` | Runs `ci/check-compose.sh`, builds the image, checks that it runs the Node major in `.nvmrc`, and runs `ci/smoke-image.sh` against it. Then it runs `ci/smoke-watcher-once.sh`, which checks that the image ships the bundled scripts and no dev dependencies or tsx, has the image's node generate a fixture library from the checkout's `test/fixtures`, migrates a data root, runs the image's watcher with `--once` with the library read-only at `/data/library`, checks that it builds a set and `manifest.json` for each photo, writes nothing in the library, deletes nothing after a photo is removed, says `legacyDerivatives: false`, exits 1 on a missing library and on an unset `PHOTOGRAPHY_LIBRARY_DIR`, and 2 on `--force`, and checks the web server on an empty data root and with no data root at all: `/api/ready` and a #6 endpoint answer 503 with `not-published`, `/api/photos` and the other removed endpoints 404, `/gallery` 308s to `/work`, and the legacy derivatives and originals, planted under its `public/` folder as a v1.6 host's library holds them, 404, and 400 through `/_next/image`. Then it runs `ci/smoke-ingest.sh`, which takes a migrated fixture library through the launch publish, the inbox's `new` item, and a replacement of `landscape.jpg` and then its removal, checking the sets, the pointer and `photos status --check`. Last, it runs `npm ci` and `ci/smoke-catalog.sh`, which checks the catalog routes in the image on a migrated fixture library and on a published test catalog, then `photos verify`, `photos history` and `photos rollback --to 1` in the image, then `photos purge` and a dry-run `photos gc`. |
-| `Themes, CSS budget and Black parity` | Builds the head and the parity base (`PARITY_BASE`, `next` with v2.1.0's polish in) and runs `e2e/themes/parity.config.ts`: `e2e/themes/dark-parity.spec.ts` compares Dark's computed style, page by page and at each size, against the base, with any allowance it names. A change that moves Dark on purpose across whole pages moves the base instead, in a pull request of its own. Then `ci/themes-budget.mjs` checks each visitor route's first-load CSS against the base, at most +2,500 B gzipped. It also fails when any visitor route's first-load CSS carries a stylesheet from `app/curation/`, naming the route and the module (`ci/curator-css.mjs`). A failed run uploads `test-results/parity/`. |
+| `Themes, CSS budget and Black parity` | Builds the head and the parity base (`PARITY_BASE`, `next` with the fourth round of polish, #310, in) and runs `e2e/themes/parity.config.ts`: `e2e/themes/dark-parity.spec.ts` compares Dark's computed style, page by page and at each size, against the base, with any allowance it names. A change that moves Dark on purpose across whole pages moves the base instead, in a pull request of its own. Then `ci/themes-budget.mjs` checks each visitor route's first-load CSS against the base, at most +2,500 B gzipped. It also fails when any visitor route's first-load CSS carries a stylesheet from `app/curation/`, naming the route and the module (`ci/curator-css.mjs`). A failed run uploads `test-results/parity/`. |
 | `Production audit` | Runs `ci/audit-gate.mjs`, which runs `npm audit --omit=dev` and fails on a high or critical advisory that `.github/audit-allowlist.json` doesn't list. It reads only the lockfile, so it skips `npm ci`. |
 | `CI result` | Fails unless all five jobs above succeeded. |
 
@@ -64,9 +64,9 @@ All four fields are required. `id` is the advisory's GHSA ID, or `npm:<number>` 
 
 Dependabot opens grouped weekly version updates against `next`, as `.github/dependabot.yml` sets up, and they go through the same CI and promotion as any other PR. Security updates, once they're turned on in Code security settings, always open against `main`, and the groups and ignores in `dependabot.yml` don't apply to them. Since `main` only moves by promotion, land a security PR's change through a PR into `next` and close it, and if one does get merged on `main`, merge `main` back into `next` before the next promotion.
 
-### The no-JavaScript 404 on each Next.js bump
+### The 404 before JavaScript on each Next.js bump
 
-With JavaScript off, a series or Viewer address that doesn't resolve answers 404 with the not-found title and `noindex`, but an empty page ([#177](https://github.com/keyurgolani/keyurgolani.photography/issues/177)). The page throws `notFound()`, which Next catches only in a client error boundary, and React's server renderer never runs error boundaries. So Next sends its fixed error shell, `<html id="__next_error__">` with an empty `<body>`, and the not-found page arrives only in its payload, for the browser's JavaScript to draw. An address no route matches, such as `/no-such-page`, renders in full, since nothing throws. Next 16.4.2, which `v2.0.0` ships, 16.4.5 and 16.5.0-canary.44 all still do this, so it's a known limit. `proxy.ts` can't work around it: it reads nothing from the data root, so it can't tell which addresses exist, and Next hides the RSC headers from it, so it can't tell a page load from a soft navigation.
+A series or Viewer address that doesn't resolve answers 404 with the not-found title and `noindex`, and a plain copy of the not-found page, which shows until the browser's JavaScript has drawn the real one, and for good with JavaScript off ([#177](https://github.com/keyurgolani/keyurgolani.photography/issues/177)). The page throws `notFound()`, which Next catches only in a client error boundary, and React's server renderer never runs error boundaries. So Next sends its fixed error shell, `<html id="__next_error__">` with an empty `<body>`, and the not-found page arrives only in its payload, for the browser's JavaScript to draw. An address no route matches, such as `/no-such-page`, renders in full, since nothing throws. Next 16.4.2, which `v2.0.0` ships, 16.4.5 and 16.5.0-canary.44 all still do this. What a client component gives `useServerInsertedHTML` before the throw still goes out with the shell, so the two pages send the plain copy that way (`components/site/Missing.tsx`, `lib/site/earlyPage.ts`), and React clears it from the body as it draws the page, and `e2e/missing-page.spec.ts` fails if a Next upgrade stops it. `proxy.ts` can't work around it: it reads nothing from the data root, so it can't tell which addresses exist, and Next hides the RSC headers from it, so it can't tell a page load from a soft navigation.
 
 Recheck it on every PR that bumps `next`, which Dependabot opens in its `next-react` group. On the PR's branch, after `npm ci`:
 
@@ -118,13 +118,13 @@ With `V=16.4.2`, the version `v2.0.0` ships, this prints:
 2315-    )
 ```
 
-If either answer changes, Next may now render the not-found page on the server. Then the bump goes in a PR of its own, through the full gate, and that PR shows the fix. On a server for `e2e/series.spec.ts`'s catalog, whose `sentinel-draft` series is a draft, this prints `0` today and `1` once it's fixed:
+If either answer changes, Next may now render the not-found page on the server. Then the bump goes in a PR of its own, through the full gate, and that PR shows the fix. On a server for `e2e/series.spec.ts`'s catalog, whose `sentinel-draft` series is a draft, this prints `0` today, since the plain copy's `<main>` has no class, and `1` once it's fixed:
 
 ```bash
-curl -s http://127.0.0.1:<port>/work/sentinel-draft | grep -c '>Browse the work<'
+curl -s http://127.0.0.1:<port>/work/sentinel-draft | grep -c '<main class'
 ```
 
-In the same PR, `e2e/series.spec.ts`'s "every not-found case answers the same status, title, and page" and `e2e/viewer.spec.ts`'s "a former series slug answers 308 to the canonical URL…", which today check only the title in the raw HTML, switch to asserting the not-found page there: its `<main>`, its heading and its "Browse the work" link. The known limit then comes out of the release notes.
+In the same PR, `e2e/series.spec.ts`'s "every not-found case answers the same status, title, and page" and `e2e/viewer.spec.ts`'s "a former series slug answers 308 to the canonical URL…", which today check only the title in the raw HTML, switch to asserting the not-found page there: its `<main>`, its heading and its "All bodies of work" link. `Missing` goes back to a plain `notFound()`, and the known limit comes out of the release notes.
 
 ## Rulesets
 
@@ -646,6 +646,142 @@ The site keeps serving, and the library isn't touched. Step 2's `chown` needs no
 
 Rolling forward again is steps 1 to 4: `v1.7.x` wrote the data root meanwhile, and a restore brings back the owners its backup had before step 2's `chown`.
 
+### v2.2.0: the 2560 px files
+
+`v2.2.0` is the fourth round of polish ([#310](https://github.com/keyurgolani/keyurgolani.photography/pull/310)). For the host, three things matter:
+
+- **A fifth size.** The watcher builds each new photo wider than 1920 px at 2560 px too, for Home and the photograph page on a tablet, a laptop, or a larger screen. Phones, Work and the series pages keep the four widths. A photo published before keeps its files, and its address, until you move it (steps 5 and 7). Nothing has to be moved: a library with both kinds serves both.
+- **No new setting.** `docker-compose.prod.yml` doesn't change at all since `v2.1.0`, and neither does `.env` but for the tag. A file from before `v2.0.0` differs by the comment [v2.0.0](#v200-one-owner-for-the-data-root) names, and runs as it is.
+- **The way back needs steps first**, once a publish holds a 2560 px file or a cover that takes the wide place on Work. Changing the tag alone then takes the site down. Read [Rolling back to v2.1.0](#rolling-back-to-v210) before step 6.
+
+Run these from the folder with `docker-compose.prod.yml`. With an override, add `-f <override>` after each `-f docker-compose.prod.yml`. `photos` below is this shell function:
+
+```bash
+photos() { docker compose -f docker-compose.prod.yml run --rm --no-deps image-watcher node dist/scripts/photos.mjs "$@"; }
+```
+
+1. **Note what runs now.** Keep all three answers: the tag, the exact image, and the live revision. If `.env` says `latest`, the tag alone won't bring `v2.1.0` back once `latest` moves, so also keep the digest the second line prints, as `PHOTOGRAPHY_IMAGE_TAG=v2.1.0@sha256:<digest>`:
+
+   ```bash
+   grep '^PHOTOGRAPHY_IMAGE_TAG=' .env
+   docker image inspect --format '{{index .RepoDigests 0}}' "$(docker inspect --format '{{.Image}}' "$(docker compose -f docker-compose.prod.yml ps -q web)")"
+   photos status --check
+   ```
+
+2. **Back up the data root and `./site-config`**, with the watcher stopped, and the curator if it runs. `web` keeps serving. This release writes nothing in the library, so the library's own backup is enough for it. The block in [Backing up](data-root.md#backing-up) archives the library too, and stops at its first check on a host whose override mounts the library from somewhere other than `./public/assets/photos`. This one runs on both:
+
+   ```bash
+   (
+     mkdir -m 700 -p ~/photography-backups
+     curator="$(docker compose -f docker-compose.prod.yml --profile curator ps -q --status running curator)"
+     docker compose -f docker-compose.prod.yml --profile curator stop image-watcher curator
+     (umask 077 && sudo tar -czf - portfolio-data site-config >~/photography-backups/photography-before-v2.2.0-$(date -u +%Y%m%dT%H%M%SZ).tar.gz) || echo "tar failed: delete that archive and run this again" >&2
+     docker compose -f docker-compose.prod.yml start image-watcher
+     [ -z "$curator" ] || docker compose -f docker-compose.prod.yml --profile curator start curator
+   )
+   ```
+
+3. **Change the image.** Set `PHOTOGRAPHY_IMAGE_TAG=v2.2.0@sha256:<digest>` in `.env`, with the digest from the release's job summary. A host that keeps `latest` there leaves the line alone, and after the pull checks that the image's revision label, as [What's running](#whats-running) says, is the commit the release tags. Then pull, and only once that worked, restart. Visitors get no answer for about 3 seconds while `web` is replaced:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml pull web image-watcher
+   docker compose -f docker-compose.prod.yml up -d --no-deps web image-watcher
+   ```
+
+   Add `curator` to both lines, and `--profile curator` before `pull` and `up`, if it runs. If it's off, don't start its old container with `docker start` later: that one still holds the old version, which can't read what this one writes. Start it with `--profile curator up -d --no-deps curator`, which makes a new one.
+
+4. **Check it.** Both containers are healthy, `/api/ready` names the revision from step 1 with `"state":"ok"`, and `status --check` ends `Check: passed.` The site shows the same photographs as before. Going back from here needs only the old tag:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml ps
+   curl -s http://127.0.0.1:3000/api/ready
+   photos status --check
+   ```
+
+5. **Have the 2560 px files built.** The watcher builds them one at a time, in 5 to 20 seconds each, and the site serves the old files meanwhile. The old sets stay beside the new, so the data root grows: 295 photographs took half an hour and 330 MB, 115 of them wide enough for the new size. Nothing changes for visitors yet, and going back still needs only the old tag:
+
+   ```bash
+   photos identity reprofile --all --reason "2560 px files"
+   photos identity status
+   ```
+
+   Run `photos identity status` until `Pending jobs` is 0. Settle any failure with `photos identity retry <photoId>`.
+
+6. **Make any changes to the draft**, such as covers and focal points, before the publish in step 7. A publish writes a new version of the records it publishes, so a script that checks each record's version has to run before it.
+
+7. **Read the changes, then publish.** `photos diff` lists the draft's changes, but not the move to the new files: only `publish --reprofile` makes that, and without the flag every photo stays on its old files. The dry run needs `--actor` too. This publishes whatever else the draft holds:
+
+   ```bash
+   photos diff
+   photos publish --reprofile --dry-run --actor <name>
+   photos publish --reprofile --actor <name> --reason "2560 px files"
+   ```
+
+   It names any photo it kept as it was, one whose original the watcher can't find. No restart is needed, and no page stops answering. A page left open from before asks for a file or two that are gone, and fetches the new ones itself.
+
+8. **Check it again** as in step 4, `/api/ready` now with the new revision, and run `photos verify`, which reads every file. To undo the publish and stay on `v2.2.0`, `photos rollback --to <revisionId> --reason <text> --actor <name>` goes back to the revision noted in step 1.
+
+#### Rolling back to v2.1.0
+
+`v2.1.0` and older can't read four things `v2.2.0` writes. Everything else, `curation/series-made/` included, they read or never look at.
+
+- **A published revision with a 2560 px file, or with a cover that takes the wide place on Work.** If it's the live one, every page of the site that reads the catalog fails.
+- **A series in the draft with Take the wide place on Work ticked.** The site stays up, but the series reads as invalid and nothing can be published.
+- **An Inbox item with a title saved on it, or with words saved over ones the photograph already had, not yet approved.** The Inbox lists it as one that can't be read, by a newer build. Nothing on it is lost.
+- **A photograph's files with a 2560 px one among them.** `/media` refuses the whole set. Once the live revision holds none, only photographs approved and not yet published are left with one, and they can't be published there.
+
+So clear the first two while this release still runs, before you change the tag:
+
+1. **Note the running tag and the live revision, and back up the data root.** `grep PHOTOGRAPHY_IMAGE_TAG .env` prints the first, and `photos status` names the second, with `photos` as above. The line to go back to is the one [v2.2.0](#v220-the-2560-px-files)'s step 1 had you keep, with its digest, not `latest`, which is `v2.2.0` by now. Then [back up](data-root.md#backing-up).
+2. **List what `v2.1.0` can't read**, from the folder with `docker-compose.prod.yml`. It only reads, and needs `sudo` because the data root is private to the app:
+
+   ```bash
+   sudo bash -c '
+   cd portfolio-data || exit 1
+   newest() { ls "$1" | grep -E "^v[0-9]+\.json$" | sort -V | tail -n 1; }
+   echo "Revisions:"; grep -lE "\"w2560\"|\"wide\": ?true" catalog/revisions/*.json
+   echo "Series in the draft:"; for d in authored/series/*/; do grep -lE "\"wide\": ?true" "$d$(newest "$d")"; done
+   echo "Inbox items:"; for d in curation/events/*/; do grep -lE "\"schemaVersion\": ?3" "$d$(newest "$d")"; done
+   echo "Photographs with a 2560 px file:"; grep -rl --include=manifest.json w2560 assets | cut -d/ -f2 | sort -u
+   '
+   ```
+
+3. **Settle the Inbox items, or leave them.** Open each at `/curation/inbox?item=<eventId>`, with the folder's name for `<eventId>`, and approve it. Its words are then in the draft, which `v2.1.0` reads. One you leave opens again once you roll forward.
+4. **Untick Take the wide place on Work** on the page of each series listed, and press **Set cover**. If step 5 rolls back, do step 5 first and run step 2 again: a rollback puts a published cover back as it was, so there may be nothing left to untick, and the curator isn't needed. This counts for a series that was never published too.
+5. **Move the live revision, if it's listed.** When a wide cover is all it holds, and no photograph is listed, publish the draft, which takes nothing off the site. It publishes whatever else the draft holds, so read the dry run:
+
+   ```bash
+   photos publish --dry-run --actor <name>
+   photos publish --actor <name> --reason "no wide covers, for v2.1.0"
+   ```
+
+   When it holds a 2560 px file, go back to the newest revision that step 2 didn't list. A photograph added since is off the site until you roll forward, and so is every other change published since, such as covers and focal points:
+
+   ```bash
+   photos history --revisions
+   photos rollback --to <revisionId> --reason "back to v2.1.0" --actor <name>
+   ```
+
+6. **Run step 2 again.** The live revision `photos status` names must not be listed, and neither must any series. A rollback keeps draft edits never published, so a wide place can still be there: untick it as in step 4. Older revisions stay listed. The site is fine while none of them is live; don't roll back to one on `v2.1.0`. While one is listed, `v2.1.0`'s Inbox can't tell which photographs are placed, so it counts those placed without its approval, by a script at the launch say, as needing a decision, and says a revision can't be read. Leave those items alone: nothing in them changed, and they read as placed again once you roll forward. Editing and publishing work.
+7. **Change the tag.** Set `PHOTOGRAPHY_IMAGE_TAG` in `.env` to the `v2.1.0` line, and run the scoped commands, with `-f <override>` as above. Leave `curator` out of both if it doesn't run:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml --profile curator pull web image-watcher curator
+   docker compose -f docker-compose.prod.yml --profile curator up -d --no-deps web image-watcher curator
+   ```
+
+   Check that `/api/ready` answers 200 and names the revision from step 5.
+8. **To publish, on `v2.1.0`, a photograph that has a 2560 px file**, build its files again there first, for each ID step 2 listed that you need:
+
+   ```bash
+   photos identity reprofile <photoId> --reason "files v2.1.0 reads"
+   photos identity status
+   ```
+
+If the tag was changed first and the site is failing, set this release's tag back, which reads everything again, and start at step 1.
+
+Rolling forward needs only the tag. The Inbox items read again, and `photos rollback --to` the revision noted in step 1 brings back what step 5 took off, if you published nothing on `v2.1.0` meanwhile; otherwise publish from the draft. Tick the wide places again.
+
 ## About's portrait
 
 About reads its portrait from the host. It's one file in `./site-config`, next to `docker-compose.prod.yml`, which `web` mounts read-only at `/config/site` (`PHOTOGRAPHY_SITE_CONFIG_DIR`). From `v1.2.1`, `curator` mounts it the same way, so the draft preview's About shows the same portrait ([curator.md](curator.md#preview-and-publish)):
@@ -759,6 +895,8 @@ Rolling back past the first release with slice C of #13 lists `/api/photos` from
 An image older than the first release with slice A of #10 serves photos the way that release replaced, without its privacy protections. After the catalog launch, roll the image back that far only as a last resort, and prefer `photos rollback` or a data-root restore, as [After the catalog launch](#after-the-catalog-launch) describes.
 
 Rolling the image back past the first release with #16's review stamps keeps the site serving, since the active revision and `/media` don't read the authored records, and `photos rollback` still works. The older image can't read an authored record this release has written, which is every record after its first publish or rollback. So its `validate`, `publish`, `edit`, `sequence`, `series`, `describe --import`, `curation` decisions, and `gc` refuse until you roll forward again. To edit or publish from the older image, restore `authored/` from the data-root backup taken before the upgrade. Edits made since are lost.
+
+Rolling the image back to `v2.1.0` from a later release needs steps taken before the tag changes, or the public site can fail, as [Rolling back to v2.1.0](#rolling-back-to-v210) lists.
 
 Rolling the image back from `v2.0.0` to `v1.7.x` keeps the site serving and the library untouched, and needs no compose file put back. `v1.7.x` reads some Inbox items `v2.0.0` wrote as unreadable, enforces no takedown, and checks neither `photos verify`'s record nor who runs a command, as [Rolling back from v2.0.0](#rolling-back-from-v200) lists.
 

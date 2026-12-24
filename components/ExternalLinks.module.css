@@ -3,9 +3,6 @@
    The only other colors are each brand's own light: a glow behind the mark
    and the underline's color while a link is lit. Text stays in the ink. */
 .nav {
-  /* #1's two-color ring, drawn in About's ink over its ground. */
-  --focus-ring-light: var(--about-ink, #f0f0f0);
-  --focus-ring-dark: var(--about-ground, #000);
   width: 100%;
 }
 
@@ -19,13 +16,6 @@
   padding: 0;
   list-style: none;
 }
-
-/* Each link's place in the first light, which passes along the list once. */
-.list > li:nth-child(2) { --order: 1; }
-.list > li:nth-child(3) { --order: 2; }
-.list > li:nth-child(4) { --order: 3; }
-.list > li:nth-child(5) { --order: 4; }
-.list > li:nth-child(6) { --order: 5; }
 
 /* The brand's light behind the mark, and the underline's lit color. */
 .link[data-brand='instagram'] {
@@ -66,10 +56,10 @@
   padding: 0.5rem;
   border: 1px solid;
   border-color: color-mix(in srgb, var(--brand-line, var(--about-ink, #f0f0f0)) calc(var(--lit) * 55%), var(--about-rule, #808080));
-  border-radius: 3px;
+  border-radius: var(--gah-radius, 3px);
   background-color: color-mix(in srgb, var(--about-ink, #f0f0f0) calc(var(--lit) * 6%), var(--about-ground, #000));
   color: var(--about-ink, #f0f0f0);
-  font-size: 1rem;
+  font-size: var(--gah-type-body, 1rem);
   line-height: 1.5;
   text-decoration: none;
   transition-property: border-color, background-color;
@@ -88,12 +78,10 @@
   }
 }
 
-/* A fixed slot keeps the labels in one column. The brand's light rests as a
-   faint glow behind the mark and rises when the link is lit, as the mark
-   brightens to the full ink. */
+/* A fixed slot keeps the labels in one column. The brand's light rises behind
+   the mark when the link is lit, as the mark brightens to the full ink. At
+   rest there is none, so the portrait holds the page's only color. */
 .mark {
-  /* About's Black rests at 0 (aboutThemes.ts), so a link there is no box at all until it lights. */
-  --glow-rest: var(--about-glow-rest, 0.22);
   /* In a row the label starts 8px after the mark, so the pool stays centered
      on the mark and off the label, which keeps a lit label at 4.5:1. */
   --glow-inset: -12px;
@@ -110,8 +98,6 @@
 }
 
 .mark::before {
-  /* The light's opacity now: the rest glow, or 0.8 when lit. */
-  --glow: calc(var(--glow-rest) + var(--lit) * (0.8 - var(--glow-rest)));
   content: '';
   position: absolute;
   inset: var(--glow-inset);
@@ -119,25 +105,9 @@
   border-radius: 50%;
   background: var(--brand-glow, none);
   filter: blur(var(--glow-blur));
-  opacity: var(--glow);
+  opacity: calc(var(--lit) * 0.8);
   pointer-events: none;
   transition: opacity var(--motion-base) var(--ease-standard, ease-out);
-  animation: first-light 800ms var(--ease-standard, ease-out) backwards;
-  animation-delay: calc(200ms + var(--order, 0) * 110ms);
-}
-
-/* The first light rises from the glow and settles back. Its keyframes read
-   --glow too, so a link lit during the pass, or during its delay, shows its
-   full lit light, which is already brighter than the pass's peak. */
-@keyframes first-light {
-  0%,
-  100% {
-    opacity: var(--glow);
-  }
-
-  40% {
-    opacity: max(var(--glow), 0.62);
-  }
 }
 
 .icon {
@@ -145,10 +115,9 @@
   height: 22px;
 }
 
-/* 500px's mark is its wordmark, so it gets the slot's full width. */
+/* 500px's mark is its wordmark. Beside its label it reads as the label said twice, so a row has the square one. */
 .icon[data-icon='500px'] {
-  width: 32px;
-  height: auto;
+  display: none;
 }
 
 /* The underline is the cue that doesn't rely on color. Lit, it thickens and
@@ -211,7 +180,8 @@
     align-self: start;
     justify-self: start;
     width: auto;
-    height: auto;
+    /* As tall as the round marks, so 500px's low wordmark sits on their middle line. */
+    height: 28px;
   }
 
   .icon {
@@ -220,8 +190,13 @@
   }
 
   .icon[data-icon='500px'] {
+    display: block;
     width: 44px;
     height: auto;
+  }
+
+  .icon[data-icon='500px-square'] {
+    display: none;
   }
 
   .label {
@@ -243,13 +218,9 @@
   }
 }
 
-/* Under reduced motion nothing moves: no first light, and the arrow stays
-   put. The light still shows when a link is lit, at once. */
+/* Under reduced motion nothing moves, so the arrow stays put. The light still
+   shows when a link is lit, at once. */
 @media (prefers-reduced-motion: reduce) {
-  .mark::before {
-    animation: none;
-  }
-
   .arrow {
     translate: none;
   }

@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ResolvingMetadata } from 'next';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VARIANT_BYTES } from '@/lib/catalog/__tests__/catalogFixtures';
 import { publishedHomeOf, type PublishedHome } from '@/lib/catalog/projections/home';
 import type { ActiveCatalog } from '@/lib/catalog/public-reader';
@@ -36,7 +38,7 @@ vi.mock('@/components/home/CatalogHome', () => ({
     ),
 }));
 
-const { default: HomePage, dynamic } = await import('../page');
+const { default: HomePage, dynamic, generateMetadata } = await import('../page');
 const { resetHomeStartPickForTests } = await import('@/lib/catalog/homePick');
 const { CatalogUnavailableError } = await import('@/lib/catalog/public-reader');
 
@@ -73,6 +75,39 @@ function served(state: 'ok' | 'degraded', content = structuredClone(catalog.cont
 }
 
 const renderedHome = () => JSON.parse(screen.getByTestId('catalog-home').getAttribute('data-home')!) as PublishedHome;
+
+describe("Home's metadata", () => {
+    // The layout's share image, which Next hands a page as its parent's.
+    const SITE_IMAGES = [{ url: 'https://photos.example.test/opengraph-image' }];
+    const metadataOf = () => generateMetadata({}, Promise.resolve({ openGraph: { images: SITE_IMAGES } }) as unknown as ResolvingMetadata);
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("states its address and shares Work's first cover", async () => {
+        vi.stubEnv('SITE_URL', 'https://photos.example.test');
+        active.catalog = served('ok');
+        expect(await metadataOf()).toEqual({
+            alternates: { canonical: '/' },
+            openGraph: { siteName: 'Keyur Golani Photography', type: 'website', url: '/', images: [{ url: expect.stringMatching(/^\/media\/.+\/share1-(whole|50-50)\.jpg$/), width: 1200, height: 630, alt: expect.stringMatching(/\S/) }] },
+        });
+    });
+
+    it("keeps the site's share image when no cover can be shown", async () => {
+        vi.stubEnv('SITE_URL', 'https://photos.example.test');
+        const content = structuredClone(catalog.content) as RevisionContent;
+        for (const series of content.series) series.cover = { photoId: 'ph_none' };
+        active.catalog = served('ok', content);
+        expect(await metadataOf()).toMatchObject({ openGraph: { images: SITE_IMAGES } });
+    });
+
+    it('is empty without a valid SITE_URL, and while the catalog is unavailable', async () => {
+        vi.stubEnv('SITE_URL', '');
+        active.catalog = served('ok');
+        expect(await metadataOf()).toEqual({});
+        vi.stubEnv('SITE_URL', 'https://photos.example.test');
+        active.catalog = { state: 'unavailable', reason: 'not-published' } satisfies ActiveCatalog;
+        expect(await metadataOf()).toEqual({});
+    });
+});
 
 describe('app/page', () => {
     it('renders per request', () => {
@@ -138,9 +173,12 @@ describe('app/page', () => {
         expect(portraitSource.names).toEqual(Array(2).fill(artist.profile.name));
     });
 
+    /** The error is thrown as the page renders, after the copy of the error page sent ahead of it (Failed). */
+    const rendered = async () => renderToStaticMarkup(await HomePage());
+
     it("reads no portrait for an unavailable catalog, which throws first", async () => {
         active.catalog = { state: 'unavailable', reason: 'catalog-unreadable' } satisfies ActiveCatalog;
-        await expect(HomePage()).rejects.toBeInstanceOf(CatalogUnavailableError);
+        await expect(rendered()).rejects.toBeInstanceOf(CatalogUnavailableError);
         expect(portraitSource.names).toEqual([]);
     });
 
@@ -148,7 +186,7 @@ describe('app/page', () => {
     for (const reason of ['not-published', 'catalog-unreadable', 'active-unreadable', 'revision-unreadable'] as const) {
         it(`throws CatalogUnavailableError for app/error.tsx when the catalog is unavailable (${reason}), never a photo list`, async () => {
             active.catalog = { state: 'unavailable', reason } satisfies ActiveCatalog;
-            const page = HomePage();
+            const page = rendered();
             await expect(page).rejects.toBeInstanceOf(CatalogUnavailableError);
             await expect(page).rejects.toMatchObject({ reason });
         });

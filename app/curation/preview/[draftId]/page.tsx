@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import PreviewFrame from '@/components/curation/PreviewFrame';
 import { requireCurator } from '@/lib/curation/auth';
 import { previewBasePath } from '@/lib/catalog/preview-reader';
@@ -23,7 +24,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function PreviewFramePage({ params }: FrameProps) {
     await requireCurator({ read: true });
-    const { draftId } = await openPreview((await params).draftId);
+    const preview = await openPreview((await params).draftId);
+    if (preview === null) notFound();
+    const { draftId } = preview;
     return (
         <main>
             <PreviewFrame src={previewBasePath(draftId)} presets draftHash={draftId.slice(4, 12)} backHref="/curation/publish" />

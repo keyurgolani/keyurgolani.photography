@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { DOUBLE_TAP_IDLE, placeOnPhoto, reduceDoubleTap, zoomScrollBy, type DoubleTapInput, type DoubleTapState } from './doubleTap';
+import { DOUBLE_TAP_IDLE, DOUBLE_TAP_INTERVAL, placeOnPhoto, reduceDoubleTap, zoomScrollBy, type DoubleTapInput, type DoubleTapState } from './doubleTap';
+import { ownTouch } from './ownTouch';
 import { isPinched } from './swipe';
 import { STAGE_SELECTOR } from './useSwipe';
 
@@ -10,15 +11,15 @@ import { STAGE_SELECTOR } from './useSwipe';
 export const CURRENT_SELECTOR = '[data-viewer-current]';
 
 /**
- * Toggles Zoom at `at`: zooming in, the zoomed photograph scrolls so the place there stays there. Returns the zoomed
- * region it scrolled, or null when it scrolled none.
+ * Toggles Zoom at `at`: zooming in, the zoomed photograph scrolls so the place there stays there, or the place that was
+ * at `from`, which two fingers have carried to `at`. Returns the zoomed region it scrolled, or null when it scrolled none.
  */
-export function zoomAt(root: HTMLElement, toggle: () => void, at: { x: number; y: number }): HTMLElement | null {
+export function zoomAt(root: HTMLElement, toggle: () => void, at: { x: number; y: number }, from = at): HTMLElement | null {
     const stage = root.querySelector<HTMLElement>(STAGE_SELECTOR);
     const zoomingIn = stage !== null && !stage.hasAttribute('data-zoomed');
     const fitted = zoomingIn ? stage.querySelector(CURRENT_SELECTOR)?.getBoundingClientRect() : undefined;
     flushSync(toggle);
-    const place = fitted ? placeOnPhoto(fitted, at) : null;
+    const place = fitted ? placeOnPhoto(fitted, from) : null;
     if (stage === null || place === null || !stage.hasAttribute('data-zoomed')) return null;
     const zoomed = stage.querySelector(CURRENT_SELECTOR)?.getBoundingClientRect();
     if (!zoomed) return null;
@@ -45,10 +46,15 @@ export function zoomAt(root: HTMLElement, toggle: () => void, at: { x: number; y
  * `touchend` makes no click, so the second tap can't press what the new layout put under it. The browser fires each
  * pointer event before its touch event, so the lift that fires comes first.
  *
- * `toggleRef` is the shell's, kept current by it; `photoId` is there for the reset.
+ * One tap alone, once no second can come (DOUBLE_TAP_INTERVAL), is `tapRef`'s. A tap on a control there, Try again on a
+ * photograph that failed, is only the control's (ownTouch).
+ *
+ * `toggleRef` and `tapRef` are the shell's, kept current by it; `photoId` is there for the reset.
  */
-export function useDoubleTap(rootRef: RefObject<HTMLElement | null>, { toggleRef, photoId }: { toggleRef: RefObject<() => void>; photoId: string | null }): void {
+export function useDoubleTap(rootRef: RefObject<HTMLElement | null>, { toggleRef, tapRef, photoId }: { toggleRef: RefObject<() => void>; tapRef: RefObject<() => void>; photoId: string | null }): void {
     const state = useRef<DoubleTapState>(DOUBLE_TAP_IDLE);
+    /** A tap waiting to be the only one. */
+    const alone = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
     useEffect(() => {
         const root = rootRef.current;
@@ -62,8 +68,11 @@ export function useDoubleTap(rootRef: RefObject<HTMLElement | null>, { toggleRef
         let ownScroll: { target: Element; left: number; top: number } | null = null;
 
         const apply = (input: DoubleTapInput) => {
+            const { first } = state.current;
             const result = reduceDoubleTap(state.current, input);
             state.current = result.state;
+            if (input.type !== 'move') clearTimeout(alone.current);
+            if (input.type === 'up' && result.state.first !== null && result.state.first !== first) alone.current = setTimeout(() => tapRef.current(), DOUBLE_TAP_INTERVAL);
             if (!result.fire || input.type !== 'up') return;
             fired = true;
             ownScroll = null;
@@ -73,7 +82,7 @@ export function useDoubleTap(rootRef: RefObject<HTMLElement | null>, { toggleRef
         const onDown = (event: PointerEvent) => {
             fired = false;
             const target = event.target instanceof Element ? event.target : null;
-            const onStage = target !== null && target.closest(STAGE_SELECTOR) !== null;
+            const onStage = target !== null && target.closest(STAGE_SELECTOR) !== null && !ownTouch(target);
             const eligible = event.pointerType === 'touch' && onStage && !isPinched(window.visualViewport?.scale);
             apply({ type: 'down', pointerId: event.pointerId, x: event.clientX, y: event.clientY, t: event.timeStamp, primary: event.isPrimary, eligible });
         };
@@ -106,11 +115,13 @@ export function useDoubleTap(rootRef: RefObject<HTMLElement | null>, { toggleRef
             root.removeEventListener('touchend', onTouchEnd);
             document.removeEventListener('scroll', onScroll, { capture: true });
             state.current = DOUBLE_TAP_IDLE;
+            clearTimeout(alone.current);
         };
-    }, [rootRef, toggleRef]);
+    }, [rootRef, toggleRef, tapRef]);
 
     // A move by any route drops a first tap, so a tap on the last photograph and one on the next never pair.
     useEffect(() => {
         state.current = reduceDoubleTap(state.current, { type: 'reset' }).state;
+        clearTimeout(alone.current);
     }, [photoId]);
 }

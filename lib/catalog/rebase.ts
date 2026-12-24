@@ -4,6 +4,7 @@ import { readRegistry } from '../identity/registry';
 import type { Registry } from '../identity/types';
 import { withLock, type LockContext } from '../storage/lock';
 import { candidateAlt } from './compile';
+import { isDeletedSeries } from './deleted-series';
 import { rebaseSeriesOrder } from './order';
 import { assertRevisionId, readRevisionFile } from './repository';
 import type { AuthoredPhoto, AuthoredSeries, AuthoredSite, Conflict, PublicPhotoRecord, RevisionFile, SeriesRecord, WorkingLayer } from './types';
@@ -220,6 +221,22 @@ function mergeSeries(series: AuthoredSeries, base: SeriesView | typeof UNREADABL
     return { record: next, conflicts, compared };
 }
 
+/**
+ * A series deleted in the curator (deleted-series.ts). It stays deleted, with nothing left to disagree about, unless the
+ * target publishes it again where its base didn't, as a restore of an older revision does: then it comes back whole, as
+ * that revision has it, since its own record was emptied before it was deleted.
+ */
+function mergeDeleted(series: AuthoredSeries, base: SeriesView | typeof UNREADABLE, target: SeriesView): Merged<AuthoredSeries> {
+    const compared = ['visibility', ...SERIES_FIELDS];
+    if (base === UNREADABLE || base.published || target.values === null) return { record: series, conflicts: [], compared };
+    const next: Record<string, unknown> = { ...series, visibility: 'published' };
+    for (const field of SERIES_FIELDS) {
+        if (target.values[field] === undefined) delete next[field];
+        else next[field] = target.values[field];
+    }
+    return { record: next as unknown as AuthoredSeries, conflicts: [], compared };
+}
+
 // The site.
 
 /**
@@ -246,8 +263,11 @@ type SiteBase =
  * unreadable one it compares against an empty base, so an order that differs
  * from the target's keeps the owner's and raises a conflict. Conflicts only
  * fire when a base should exist and can't be read.
+ *
+ * `returning`: the series a restore publishes again, which take their place
+ * on Work from the target when the order lacks them.
  */
-function mergeSite(site: AuthoredSite, base: SiteBase, target: RevisionFile, snapshot: AuthoredSite | null): Merged<AuthoredSite> {
+function mergeSite(site: AuthoredSite, base: SiteBase, target: RevisionFile, snapshot: AuthoredSite | null, returning: readonly string[]): Merged<AuthoredSite> {
     const next: AuthoredSite = { ...site };
     const conflicts: Conflict[] = [];
     const compared: string[] = [];
@@ -263,6 +283,7 @@ function mergeSite(site: AuthoredSite, base: SiteBase, target: RevisionFile, sna
         baseAuthored: snapshot ? snapshot.seriesOrder : site.baseSeriesOrder,
         base: base.kind === 'known' ? base.seriesIds : base.kind === 'none' ? targetIds : [],
         target: targetIds,
+        returning,
     };
     // With a repeated entry rebaseSeriesOrder() leaves the order as it is and decides nothing, so a stored conflict
     // stays. Otherwise it compares the order, and returns no conflict once the owner's order and the target's agree.
@@ -333,7 +354,16 @@ export async function rebaseWorkingLayer(options: RebaseOptions): Promise<Rebase
                     ? { kind: 'known', featuredSeriesIds: revision.content.site.featuredSeriesIds, seriesIds: revision.content.series.map((series) => series.id) }
                     : { kind: 'unreadable' };
             }
-            await write(layer.site, mergeSite(layer.site, base, target, snapshot?.site ?? null));
+            // A publish compiled its series from this order, so only a restore brings one back. Its record has to be on the
+            // site's own base, or already published: any other keeps the visibility it has below.
+            const site = layer.site;
+            const seriesIds = base.kind === 'known' && options.published !== true ? base.seriesIds : null;
+            const returning = seriesIds === null ? [] : layer.series.filter((series) => targetSeries.has(series.id) && !seriesIds.includes(series.id) && (series.visibility === 'published' || series.baseRevisionId === site.baseRevisionId)).map((series) => series.id);
+            const merged = mergeSite(site, base, target, snapshot?.site ?? null, returning);
+            // Home can't feature a series that stays deleted, which a publish would refuse with no screen to take it off.
+            const gone = new Set(layer.series.filter((series) => isDeletedSeries(series) && !returning.includes(series.id)).map((series) => series.id));
+            merged.record.featuredSeriesIds = merged.record.featuredSeriesIds.filter((id) => !gone.has(id));
+            await write(site, merged);
         }
         for (const series of layer.series) {
             if (series.baseRevisionId === target.revisionId) continue;
@@ -349,7 +379,8 @@ export async function rebaseWorkingLayer(options: RebaseOptions): Promise<Rebase
                 const revision = await baseOf(series.baseRevisionId);
                 base = revision === UNREADABLE ? UNREADABLE : publishedSeriesView(revision.content.series.find((entry) => entry.id === series.id));
             }
-            await write(series, mergeSeries(series, base, publishedSeriesView(targetSeries.get(series.id))));
+            const merge = isDeletedSeries(series) ? mergeDeleted : mergeSeries;
+            await write(series, merge(series, base, publishedSeriesView(targetSeries.get(series.id))));
         }
         for (const photo of layer.photos) {
             if (photo.baseRevisionId === target.revisionId) continue;

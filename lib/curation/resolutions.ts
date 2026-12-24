@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { applySeriesOp, applySequenceOp, sequenceContext, type Consequence } from '../catalog/sequence';
+import { applySeriesOp, applySequenceOp, sequenceContext } from '../catalog/sequence';
 import { stampsOf } from '../catalog/review';
 import type { AuthoredPhoto } from '../catalog/types';
 import { readActivePointer, readAuthoredSeries } from '../catalog/working-layer';
@@ -13,7 +13,7 @@ import { assetDir } from '../media/path';
 import type { AssetRef } from '../media/url';
 import { LockTimeoutError, withLock, type LockContext } from '../storage/lock';
 import { verifyDirectory } from '../storage/publish';
-import { act, decided, fail, readAuthored, requireStatus, type ActionInput, type ActionOutcome, type Change, type Step, type WrittenRecord } from './actions';
+import { act, ActionFailure, consequenceText, decided, fail, readAuthored, requireStatus, type ActionInput, type ActionOutcome, type Change, type Step, type WrittenRecord } from './actions';
 import { candidateOf } from './candidates';
 import type { CandidateFailure, CurationEvent } from './events';
 import { decisionState, pendingArchiveOf, pendingBindOf, pendingMergeOf } from './binds';
@@ -569,19 +569,6 @@ export function bindReplacement(input: ActionInput & { path?: string; reason?: s
     });
 }
 
-function consequenceText(consequence: Consequence): string {
-    switch (consequence.kind) {
-        case 'cover-cleared':
-            return `${consequence.seriesId} has no cover now. A published series needs one, so set another before publishing.`;
-        case 'focal-point-dropped':
-            return `${consequence.seriesId}'s cover focal point went with it.`;
-        case 'opening-cleared':
-            return `${consequence.seriesId} has no opening photograph now.`;
-        case 'chapter-anchor-moved':
-            return `${consequence.seriesId}'s chapter ${consequence.chapterId} starts at ${consequence.toPhotoId} now.`;
-    }
-}
-
 /**
  * Archive after removing series references: take the missing photo out of
  * every series that lists it, any visibility, with #8's `remove`, then write
@@ -776,6 +763,21 @@ export function resolveItem(input: ActionInput & { as: 'new' | 'replacement-of';
             ],
         };
     });
+}
+
+/**
+ * m-257: why bindAmbiguous() would refuse to give the file at `at` to `photoId` now, in its own words, or null when it
+ * wouldn't, by the same checks. It writes nothing.
+ */
+export async function matchRefusal(root: string, registry: Registry, photoId: string, at: string): Promise<string | null> {
+    try {
+        await refuseWhileWaiting(root, photoId);
+        await bindPlan(root, registry, answerTarget(registry, photoId, at), at, { answersHold: true });
+        return null;
+    } catch (error) {
+        if (error instanceof ActionFailure) return error.message;
+        throw error;
+    }
 }
 
 /**

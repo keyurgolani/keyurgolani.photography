@@ -26,7 +26,7 @@ const play = (page: Page) => page.getByRole('button', { name: 'Play slideshow', 
 const enter = (page: Page) => page.getByRole('link', { name: 'Enter the series', exact: true });
 /** #4's secondary link in the story (v2.0.0 B7). */
 const allWork = (page: Page) => page.getByRole('link', { name: 'All bodies of work', exact: true });
-const position = (page: Page) => page.getByRole('group', { name: 'Slideshow' }).getByText(/^\d{2,} \/ \d{2,}$/);
+const position = (page: Page) => page.getByRole('group', { name: 'Slideshow' }).getByText(/^\d+ \/ \d+$/);
 /** The slide on screen: the one not hidden from assistive technology. */
 const shownSlide = (page: Page) => page.locator('[data-photo-id][aria-hidden="false"]');
 const shownImage = (page: Page) => shownSlide(page).locator('img');
@@ -36,7 +36,9 @@ const runsOn = (testInfo: TestInfo, ...projects: string[]) =>
     test.skip(!projects.includes(testInfo.project.name), `Runs on ${projects.join(' and ')}.`);
 
 /** The authored position of a photograph, as Home shows it. */
-const at = (photoId: string) => `${String(HOME_ORDER.indexOf(photoId as (typeof HOME_ORDER)[number]) + 1).padStart(2, '0')} / ${String(HOME_ORDER.length).padStart(2, '0')}`;
+const at = (photoId: string) => `${HOME_ORDER.indexOf(photoId as (typeof HOME_ORDER)[number]) + 1} / ${HOME_ORDER.length}`;
+/** The same position in a sentence. */
+const inWords = (photoId: string) => `${HOME_ORDER.indexOf(photoId as (typeof HOME_ORDER)[number]) + 1} of ${HOME_ORDER.length}`;
 
 /** Expects `photoId` on screen, loaded, at its authored position. */
 async function expectShown(page: Page, photoId: string) {
@@ -155,7 +157,7 @@ const after = (steps: number) => HOME_ORDER[(HOME_ORDER.indexOf(HOME_OPENING) + 
 const status = (page: Page) => page.locator('[data-chrome-region="sequence"] [role="status"]');
 const homeState = (page: Page) => page.locator('[data-home-state]');
 const skip = (page: Page) => page.getByRole('button', { name: 'Skip', exact: true });
-const retry = (page: Page) => page.getByRole('button', { name: 'Retry', exact: true });
+const retry = (page: Page) => page.getByRole('button', { name: 'Try again', exact: true });
 
 /** Shift+Tab from where focus is until `target` has it, so it's keyboard focus. */
 async function shiftTabTo(page: Page, target: Locator, limit = 4) {
@@ -170,7 +172,7 @@ test('a failed next image keeps the photograph on screen, and a focused Skip tha
     await expectShown(page, HOME_OPENING);
     await tabTo(page, next(page));
     await page.keyboard.press('Enter');
-    await expect(status(page)).toHaveText(`Couldn’t load photograph ${at(after(1)).replace(' / ', ' of ')}`);
+    await expect(status(page)).toHaveText(`Photograph ${inWords(after(1))} didn’t load.`);
     await expectShown(page, HOME_OPENING);
     // The position stays on the photograph on screen.
     await expect(position(page)).toHaveText(at(HOME_OPENING));
@@ -191,7 +193,7 @@ test('two automatic failures in a row suspend playback with a polite note, and P
     await openHome(page);
     await expectShown(page, HOME_OPENING);
     // The first tick finds after(1) failed and skips to after(2) at once, which fails too: playback suspends.
-    await expect(status(page)).toHaveText('Some photographs couldn’t load.', { timeout: 20_000 });
+    await expect(status(page)).toHaveText('Some photographs didn’t load.', { timeout: 20_000 });
     // A polite notice: the status region, never an alert. The app router mounts Next's route announcer on every page
     // once it hydrates, an assertive role="alert" div in <next-route-announcer>'s shadow root that speaks only a route
     // change's title. So: no alert but that one, and nothing in any alert, which says nothing on Home is assertive.
@@ -219,7 +221,7 @@ test('with every photograph failing, Home says so with Retry, and a focused Retr
     await page.goto('/');
     await waitForHydration(page);
     await expect(homeState(page)).toHaveAttribute('data-home-state', 'image-unavailable');
-    await expect(status(page)).toHaveText('These photographs can’t be shown right now.');
+    await expect(status(page)).toHaveText('These photographs didn’t load.');
     await expect(page.locator('main')).toHaveAttribute('data-home-loading', 'false');
     await expect(page.locator('main')).toHaveAttribute('data-chrome-holds', /\bno-photo\b/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(HOME_SERIES.title);
@@ -232,6 +234,33 @@ test('with every photograph failing, Home says so with Retry, and a focused Retr
     await expect(homeState(page)).toHaveAttribute('data-home-state', 'ready');
     await expect(retry(page)).toHaveCount(0);
     await expect(enter(page)).toBeFocused();
+});
+
+for (const [width, height] of [[568, 320], [667, 375], [844, 390]]) {
+    test(`on a phone held sideways at ${width} by ${height}, a failed photograph leaves Retry, Skip and the controls whole on the screen`, async ({ page }, testInfo) => {
+        runsOn(testInfo, 'mobile');
+        await page.setViewportSize({ width, height });
+        await page.route(`**/media/${after(1)}/**`, (route) => route.abort());
+        await openHome(page);
+        await tabTo(page, next(page));
+        await page.keyboard.press('Enter');
+        await expect(status(page)).toHaveText(/didn’t load\.$/);
+        for (const target of [status(page), retry(page), skip(page), previous(page), next(page), pause(page), enter(page)]) await expect(target).toBeInViewport({ ratio: 1 });
+    });
+}
+
+test('when the connection returns, a slideshow that failures had stopped plays on by itself', async ({ page, context }, testInfo) => {
+    runsOn(testInfo, 'desktop', 'mobile');
+    test.setTimeout(90_000);
+    for (const steps of [1, 2]) await page.route(`**/media/${after(steps)}/**`, (route) => route.abort());
+    await openHome(page);
+    await expect(status(page)).toHaveText('Some photographs didn’t load.', { timeout: 20_000 });
+    await context.setOffline(true);
+    await page.unrouteAll();
+    await context.setOffline(false);
+    await expectShown(page, after(2));
+    await expect(status(page)).toHaveText('');
+    await expect(page.locator('[data-playback]')).toHaveAttribute('data-playback', 'advancing');
 });
 
 test('a failed opening walks on to the next photograph, which plays from its own position', async ({ page }, testInfo) => {
@@ -409,8 +438,8 @@ for (const { name: where, project, viewport, ...rest } of WHITE_CASES) {
             expect(await worstTextContrast(page, target), `the ${name}'s worst contrast over the white photograph`).toBeGreaterThanOrEqual(AA);
         }
         // Below 360 px the link stays under Enter the series (CatalogHome.module.css), so only the contrast applies.
-        if (project !== 'mobile' || (viewport && viewport.width < 360)) return;
-        // On a phone the link rides Enter's row, inside the print, and adds no height: the title sits where it does with
+        if (viewport && viewport.width < 360) return;
+        // Everywhere else the link rides Enter's row, inside the print, and adds no height: the title sits where it does with
         // the link taken out of the layout, which is next's story. Dark's phone wash is today's, so the title needs that.
         const [enterBox, workBox] = await Promise.all([enter(page).boundingBox(), allWork(page).boundingBox()]);
         const contentRight = await page.locator('[data-chrome-region="story"] > div').evaluate((el) => el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight));
@@ -442,9 +471,13 @@ for (const viewport of [
             runsOn(testInfo, 'mobile');
             await page.setViewportSize(viewport);
             await page.addInitScript((stored) => localStorage.setItem('theme', stored), theme);
-            await openHome(page);
+            // In the controls' own first showing: once they've gone, or the visitor presses anything, a phone leaves the
+            // badge out (home-loader.spec.ts).
+            await page.goto('/');
+            await waitForHydration(page);
+            await expect(page.locator('main')).toHaveAttribute('data-home-intro', 'settled', { timeout: 20_000 });
             await expectShown(page, HOME_OPENING);
-            await revealByKeyboard(page);
+            await expect(page.locator('main')).toHaveAttribute('data-interface-state', 'interactive');
             const badge = page.locator('[data-home-badge]');
             await expect(badge).toHaveAttribute('data-landed', '');
             await expect(badge).toHaveCSS('opacity', '1');
@@ -559,8 +592,30 @@ async function darkStage(page: Page, testInfo: TestInfo, { viewport, follows, re
     if (failNext) {
         await tabTo(page, next(page));
         await page.keyboard.press('Enter');
-        await expect(status(page)).toHaveText(`Couldn’t load photograph ${at(after(1)).replace(' / ', ' of ')}`);
+        await expect(status(page)).toHaveText(`Photograph ${inWords(after(1))} didn’t load.`);
         await expectShown(page, HOME_OPENING);
+        // The notice lifts the copy, and what's behind it follows a frame or two later: measured once it has.
+        await expect
+            .poll(() =>
+                page.evaluate(() => {
+                    const scrim = document.querySelector<HTMLElement>('[data-home-vignette]')!;
+                    const stage = scrim.getBoundingClientRect();
+                    const top = ((document.querySelector('[data-chrome-region="story"] h1')!.getBoundingClientRect().top - stage.top) / stage.height) * 100;
+                    return Math.abs(top - parseFloat(scrim.style.getPropertyValue('--home-copy-top')));
+                }),
+            )
+            .toBeLessThan(0.1);
+        // And has stopped: the two agree for a frame part way there as well, and a title still moving is then measured
+        // over the statement's letters.
+        await page.evaluate(async () => {
+            const title = document.querySelector('[data-chrome-region="story"] h1')!;
+            for (let still = 0, last = NaN; still < 10; ) {
+                const { top } = title.getBoundingClientRect();
+                still = top === last ? still + 1 : 0;
+                last = top;
+                await new Promise((resolve) => requestAnimationFrame(resolve));
+            }
+        });
     }
     const title = page.getByRole('heading', { level: 1 });
     const statement = page.locator('[data-chrome-region="story"] p');
@@ -590,7 +645,12 @@ async function darkStage(page: Page, testInfo: TestInfo, { viewport, follows, re
         expect.soft(Number(tops.title), "the title's top, at or under the title's line").toBeGreaterThanOrEqual(65.5);
         expect.soft(Number(tops.statement), "the statement's top, above the statement's line").toBeLessThan(74.75);
     }
-    if (follows === false) await expect.soft(scrim).toHaveCSS('background-image', TODAYS_DARK_PHONE_WASH);
+    // Upright, the words stand on Dark's own ground, solid, not on a wash of it.
+    if (viewport.width < viewport.height) {
+        await expect.soft(scrim).toHaveCSS('background-image', /rgb\(8, 10, 9\)/);
+        await expect.soft(scrim).not.toHaveCSS('background-image', /rgba\(8, 10, 9/);
+    }
+    else if (follows === false) await expect.soft(scrim).toHaveCSS('background-image', TODAYS_DARK_PHONE_WASH);
     return lines;
 }
 
@@ -638,12 +698,13 @@ test.describe('Dark on a phone, with a one-line title', () => {
 });
 
 for (const theme of ['light', 'bright'] as const) {
-    test(`in ${theme}, the copy takes a dark scrim over a dark opening photograph and keeps 4.5:1`, async ({ page }) => {
+    test(`in ${theme}, the copy takes a dark scrim over a dark opening photograph and keeps 4.5:1, or stands clear of it on an upright phone`, async ({ page, isMobile }) => {
         await page.addInitScript((stored) => localStorage.setItem('theme', stored), theme);
         await openingAs(page, '#0a1018');
         await openHome(page);
         await expectShown(page, HOME_OPENING);
-        await expect(page.locator('main')).toHaveAttribute('data-copy-tone', 'dark');
+        if (isMobile) await expect(page.locator('main')).not.toHaveAttribute('data-copy-tone');
+        else await expect(page.locator('main')).toHaveAttribute('data-copy-tone', 'dark');
         await revealByKeyboard(page);
         const title = page.getByRole('heading', { level: 1 });
         const statement = page.locator('[data-chrome-region="story"] p');
@@ -653,7 +714,8 @@ for (const theme of ['light', 'bright'] as const) {
     });
 }
 
-test('in Light, the copy keeps its paper scrim over a light opening photograph', async ({ page }) => {
+test('in Light, the copy keeps its paper scrim over a light opening photograph', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'An upright phone shows the words under the photograph.');
     await page.addInitScript(() => localStorage.setItem('theme', 'light'));
     await openingAs(page, '#f4f1ea');
     await openHome(page);
@@ -691,7 +753,7 @@ for (const theme of ['dark', 'black'] as const) {
     });
 }
 
-test("Dark on a phone is today's at default text, and follows the copy only when the text is enlarged", async ({ page }, testInfo) => {
+test('Dark on an upright phone puts the words on its own ground, which comes up with them when the text is enlarged', async ({ page }, testInfo) => {
     runsOn(testInfo, 'mobile');
     await page.addInitScript(() => localStorage.setItem('theme', 'dark'));
     await openHome(page);
@@ -699,13 +761,14 @@ test("Dark on a phone is today's at default text, and follows the copy only when
     const root = page.locator('main');
     const scrim = page.locator('[data-home-vignette]');
     await expect(root).not.toHaveAttribute('data-text-enlarged');
-    // Pixel 7's stage is tall enough for the copy to sit under the fixed wash's line (copyAboveDarkWash()).
-    await expect(root).not.toHaveAttribute('data-copy-high');
-    // v1.2.0's phone wash, `linear-gradient(0deg, … .92 0%, … .28 66%, … .12 100%)`, as Chrome serializes it.
-    await expect(scrim).toHaveCSS('background-image', 'linear-gradient(rgba(8, 10, 9, 0.12) 0%, rgba(8, 10, 9, 0.28) 34%, rgba(8, 10, 9, 0.92) 100%)');
+    // The ground up to the copy's top and nothing over the photograph above it: no wash.
+    const ground = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await expect(scrim).toHaveCSS('background-image', new RegExp(`^linear-gradient\\(0deg, ${ground.replace(/[()]/g, '\\$&')} calc\\([^,]+\\), rgba\\(0, 0, 0, 0\\) calc\\([^,]+\\)\\)$`));
+    const copyTop = () => scrim.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--home-copy-top')));
+    const before = await copyTop();
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     await expect(root).toHaveAttribute('data-text-enlarged', '');
-    await expect(scrim).not.toHaveCSS('background-image', /0\.28\) 34%/);
+    await expect.poll(copyTop, 'the ground follows the copy up').toBeLessThan(before);
 });
 
 /**
@@ -724,6 +787,7 @@ const twoTone = (top: string, bottom: string) => async (format: 'avif' | 'webp')
 // context, at its own pixel density.
 for (const [size, viewport, scale] of [
     ['390 at DPR 3', { width: 390, height: 844 }, 3],
+    ['700 at DPR 3', { width: 700, height: 900 }, 3],
     ['1440 at DPR 2', { width: 1440, height: 900 }, 2],
 ] as const) {
     for (const theme of ['light', 'bright'] as const) {
@@ -731,7 +795,7 @@ for (const [size, viewport, scale] of [
             ['dark', 'dark'],
             ['light', 'light'],
         ] as const) {
-            test(`in ${theme} at ${size}, the tone reads the photograph under the copy: a ${bottom} bottom half is ${expected}`, async ({ browser }, testInfo) => {
+            test(`in ${theme} at ${size}, the tone reads the photograph under the copy: a ${bottom} bottom half is ${viewport.width === 390 ? 'clear of it' : expected}`, async ({ browser }, testInfo) => {
                 runsOn(testInfo, 'desktop');
                 const context = await browser.newContext({ baseURL: CATALOG_ORIGIN, viewport, deviceScaleFactor: scale, colorScheme: 'dark' });
                 try {
@@ -747,7 +811,9 @@ for (const [size, viewport, scale] of [
                     await expectShown(page, HOME_OPENING);
                     // The candidate the browser took is a scaled one, so this case is the one H1 is about.
                     expect(await shownImage(page).evaluate((image: HTMLImageElement) => image.naturalWidth), 'a natural size other than the intrinsic one').not.toBe(TWO_TONE_WIDTH);
-                    await expect(page.locator('main')).toHaveAttribute('data-copy-tone', expected);
+                    // An upright phone's words stand on the ground under the photograph, so there's no tone to read.
+                    if (viewport.width === 390) await expect(page.locator('main')).not.toHaveAttribute('data-copy-tone');
+                    else await expect(page.locator('main')).toHaveAttribute('data-copy-tone', expected);
                     await revealByKeyboard(page);
                     for (const target of [page.getByRole('heading', { level: 1 }), page.locator('[data-chrome-region="story"] p')]) {
                         expect(await worstTextContrast(page, target), `${theme} at ${size} over a ${bottom} bottom half`).toBeGreaterThanOrEqual(4.5);

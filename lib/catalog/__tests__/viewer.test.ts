@@ -169,8 +169,8 @@ describe('viewerPhotoOf on a revision', () => {
                         lqip: content.photos.find((photo) => photo.id === P[1])?.lqip,
                         variants: shippedLadder(content.photos.find((photo) => photo.id === P[1])?.variants ?? missing()),
                     },
-                    // The share file keeps its own height, from the record.
-                    shareImage: (({ url, width, height }) => ({ url, width, height }))(content.photos.find((photo) => photo.id === P[1])?.variants.w1200.webp ?? missing()),
+                    // Upright, with no focal point, so it's shown whole.
+                    shareImage: { url: (content.photos.find((photo) => photo.id === P[1])?.variants.w1200.webp ?? missing()).url.replace('w1200.webp', 'share1-whole.jpg'), width: 1200, height: 630 },
                     accent: null,
                     technical: { Make: 'Fixture Make', Model: 'Fixture Model', FocalLength: '35', FNumber: '2.8', ExposureTime: '1/250', ISO: '200' },
                 },
@@ -189,6 +189,12 @@ describe('viewerPhotoOf on a revision', () => {
         expect([last.position, last.total, last.previousPhotoId, last.nextPhotoId]).toEqual([5, 5, P[3], null]);
         const only = viewer(reader.getViewerPhoto('fixture-b', P[5]));
         expect([only.position, only.total, only.previousPhotoId, only.nextPhotoId]).toEqual([1, 1, null, null]);
+    });
+
+    it('names the next series on the last photograph alone, and none after the last series', () => {
+        expect(viewer(reader.getViewerPhoto('fixture-a', P[4])).nextSeries).toEqual({ slug: 'fixture-b', title: content.series.find((series) => series.slug === 'fixture-b')?.title });
+        for (const photoId of P.slice(0, 4)) expect(viewer(reader.getViewerPhoto('fixture-a', photoId)), photoId).not.toHaveProperty('nextSeries');
+        expect(viewer(reader.getViewerPhoto('fixture-b', P[5]))).not.toHaveProperty('nextSeries');
     });
 
     it('follows the authored order, not ID order', () => {

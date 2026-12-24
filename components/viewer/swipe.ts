@@ -74,11 +74,11 @@ export function isPinched(scale: number | undefined): boolean {
  * finger's speed across as it lifts (`velocity`, CSS px per ms, signed as
  * `dx` is): at least SWIPE_DISTANCE across, or a flick of at least
  * FLICK_DISTANCE still going FLICK_SPEED or faster the same way, and either
- * way SWIPE_RATIO times as far across as down. The path doesn't count, so a
- * drag out and back short of the rule doesn't move. A finger flicked back
- * the other way at FLICK_SPEED or faster cancels, however far it went, as a
- * paging view does on iOS and Android. Toward the left is Next, as a page
- * turns.
+ * way SWIPE_RATIO times as far across as down. Past its first direction
+ * (reduceSwipe), the path doesn't count, so a drag out and back short of the
+ * rule doesn't move. A finger flicked back the other way at FLICK_SPEED or
+ * faster cancels, however far it went, as a paging view does on iOS and
+ * Android. Toward the left is Next, as a page turns.
  */
 export function swipeStep(dx: number, dy: number, velocity = 0): ViewerStep | null {
     const across = Math.abs(dx);
@@ -339,7 +339,8 @@ export function reduceSwipe(state: SwipeState, input: SwipeInput): { state: Swip
             const dx = input.x - start.x;
             const dy = input.y - start.y;
             const velocity = input.t === undefined ? 0 : liftVelocity(start, { x: input.x, t: input.t });
-            const step = swipeStep(dx, dy, velocity);
+            // One that set off down the page is the browser's scroll or the pull that closes (usePullClose), wherever it goes next.
+            const step = start.vertical ? null : swipeStep(dx, dy, velocity);
             return { state: { down, start: null }, step, release: { step, dx, dy, velocity, followed: start.claimedAt !== null } };
         }
         case 'cancel': {

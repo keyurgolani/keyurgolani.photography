@@ -598,6 +598,7 @@ export const RAIL_EXCLUSIONS: readonly { pattern: RegExp; reason: string }[] = [
             'test/helpers/noHardLinks.ts',
             'test/helpers/parityWalk.ts',
             'test/helpers/publishFixture.ts',
+            'test/helpers/runTemp.ts',
             'test/helpers/runTsx.ts',
             'test/helpers/standaloneServer.ts',
             'test/helpers/tempDataRoot.ts',

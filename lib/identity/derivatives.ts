@@ -9,10 +9,10 @@ import { LockTimeoutError, withLock } from '../storage/lock';
 import { IntegrityError, MANIFEST_FILE, manifestFiles, publishDirectory, readDirectoryManifest, verifyDirectory, type DirectoryManifest } from '../storage/publish';
 import { classifyDecodeFailure, failureCodeOf } from './failures';
 import { assetRevisionOf, sha256, type Hasher } from './ids';
-import { encodeLqip, encodeVariant, lqipDataUri, MAX_SOURCE_PIXELS, PROFILE_1, variantWidthFor } from './profile';
+import { encodeLqip, encodeVariant, lqipDataUri, MAX_SOURCE_PIXELS, PROFILE_1, setWidthsFor, variantWidthFor } from './profile';
 import { readRegistry, writeRegistry } from './registry';
 import type { AssetManifest, DerivativeJob, ProfileEntry, Registry, VariantFile } from './types';
-import { VARIANT_FORMATS, VARIANT_WIDTHS, type VariantFormat, type VariantWidth } from './variants';
+import { VARIANT_FORMATS, type ByWidth, type VariantFormat } from './variants';
 
 /**
  * The derivative writer: one set per (photoId, assetRevision, profileId),
@@ -234,16 +234,14 @@ async function clearStagingEntry(dir: string, name: string, staging: fs.Stats): 
     return true;
 }
 
-/** The files a build writes, by name. */
-const VARIANT_FILES = VARIANT_WIDTHS.flatMap((width) => VARIANT_FORMATS.map((format) => `${width}.${format}`));
-
-/** How a set's file list differs from what a build writes. Empty when they match. */
-function variantDifferences(manifest: DirectoryManifest | null): string[] {
+/** How a set's file list differs from what a build from an upright `width` x `height` source writes. Empty when they match. */
+function variantDifferences(manifest: DirectoryManifest | null, width: number, height: number): string[] {
     if (!manifest) return ['no manifest'];
+    const built = setWidthsFor(width, height).flatMap((each) => VARIANT_FORMATS.map((format) => `${each}.${format}`));
     const listed = new Set(manifestFiles(manifest).map((file) => file.name));
     return [
-        ...VARIANT_FILES.filter((name) => !listed.has(name)).map((name) => `lists no ${name}, which the profile builds`),
-        ...[...listed].filter((name) => !VARIANT_FILES.includes(name)).sort().map((name) => `lists ${name}, which the profile doesn't build`),
+        ...built.filter((name) => !listed.has(name)).map((name) => `lists no ${name}, which the profile builds`),
+        ...[...listed].filter((name) => !built.includes(name)).sort().map((name) => `lists ${name}, which the profile doesn't build`),
     ];
 }
 
@@ -368,7 +366,7 @@ export async function buildDerivativeSet(job: DerivativeJob, options: BuildOptio
     if (fs.existsSync(finalDir)) {
         const problems = await verifyDirectory(finalDir, job);
         // Checking out against its own manifest isn't enough: it has to list what this profile builds.
-        if (problems.length === 0) problems.push(...variantDifferences(await readDirectoryManifest(finalDir)));
+        if (problems.length === 0) problems.push(...variantDifferences(await readDirectoryManifest(finalDir), revision.width ?? 0, revision.height ?? 0));
         if (problems.length === 0) return recordReady(true);
         const integrity = new IntegrityError(finalDir, problems);
         return recordFailed(`integrity: ${problems.join('; ')}`, integrity);
@@ -411,16 +409,17 @@ export async function buildDerivativeSet(job: DerivativeJob, options: BuildOptio
             return withLock(stagingLockName(id), { root, waitMs: 0, leaseMs: options.lock?.leaseMs }, async ({ signal }): Promise<BuildOutcome | null> => {
                 try {
                     await fs.promises.mkdir(staging, { recursive: true, mode: PRIVATE_DIR_MODE });
-                    const variants = {} as Record<VariantWidth, Record<VariantFormat, VariantFile>>;
-                    for (const width of VARIANT_WIDTHS) {
-                        variants[width] = {} as Record<VariantFormat, VariantFile>;
+                    const variants = {} as ByWidth<Record<VariantFormat, VariantFile>>;
+                    for (const width of setWidthsFor(orientedWidth, orientedHeight)) {
+                        const files = {} as Record<VariantFormat, VariantFile>;
+                        variants[width] = files;
                         for (const format of VARIANT_FORMATS) {
                             const name = `${width}.${format}`;
                             const encoded = await decoding(() => encodeVariant(source, width, format, { limitInputPixels: maxPixels }));
                             const data = (await faults.afterEncode?.(name, encoded)) ?? encoded;
                             const size = await validated(name, data, format, variantWidthFor(orientedWidth, orientedHeight, PROFILE_1.variants[width].width));
                             await writeFile(path.join(staging, name), data);
-                            variants[width][format] = { ...size, bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') };
+                            files[format] = { ...size, bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') };
                             await faults.afterVariant?.(name);
                         }
                     }

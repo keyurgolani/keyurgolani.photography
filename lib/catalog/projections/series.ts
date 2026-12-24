@@ -1,13 +1,14 @@
 // A client bundle that reaches this fails the build. Client code takes only types from it (#3, #5).
 import 'server-only';
-import type { VariantFormat, VariantWidth } from '../../identity/variants';
 import { decodeSeriesCursor, encodeSeriesCursor } from '../cursor';
 import type { CatalogContent, CatalogReader, RouteBuilder } from '../reader';
 import { photoParamOf } from '../routes';
 import { SERIES_PAGE_SIZE, sequenceSections, type SequenceSection } from '../series-sections';
 import type { Crop, FocalPoint, SeriesRecord } from '../types';
+import { curly } from '../../site/curly';
 import { imageOf, type Ladder } from './ladder';
-import { CENTER, focal, openableSeries, routeSlug, seriesParams, text, type ScreenCatalog } from './shared';
+import { shareImageOf } from './share';
+import { CENTER, focal, nextOpenSeries, openableSeries, routeSlug, seriesParams, text, words, type ScreenCatalog } from './shared';
 
 export { seriesParams } from './shared';
 
@@ -18,8 +19,8 @@ export { seriesParams } from './shared';
  * hidden, or removed series and its former slugs are absent and resolve like
  * an unknown slug: one not-found, so the route can't tell a visitor which one
  * it was. Only the fields the page shows leave here: no `accent` (Chromatic
- * Chapters stays in the Viewer), `openingPhotoId`, `slugAliases`, caption,
- * credit, capture date per photo, camera facts, profile, or source path.
+ * Chapters stays in the Viewer), `openingPhotoId`, `slugAliases`, credit,
+ * capture date per photo, camera facts, profile, or source path.
  * Every prop the page hands a client component ships to visitors, so this
  * allowlist bounds those props too.
  *
@@ -62,6 +63,8 @@ export interface SeriesEntry {
     title: string | null;
     /** The described text, or null for a decorative photo or one whose description is pending (a draft only). */
     description: string | null;
+    /** The owner's own note, or null. The page shows it in the description's place, as the Viewer's reading area does. */
+    caption: string | null;
     /** #7's canonical Viewer link, from the route builder: `/work/<slug>/photo/<photoId>`. */
     href: string;
     /**
@@ -125,8 +128,8 @@ export interface SeriesFacts {
      * when none is dated.
      */
     captured: { fromYear: number; toYear: number; datedCount: number; source: 'capture-dates' } | null;
-    /** Distinct authored `location` values in sequence order. Null when no member has one. Never from GPS. */
-    locations: { values: string[]; source: 'photograph-records' } | null;
+    /** Distinct authored `location` values in sequence order, and how many entries carry one. Null when no member has one. Never from GPS. */
+    locations: { values: string[]; placedCount: number; source: 'photograph-records' } | null;
 }
 
 /** What `generateMetadata` needs, with paths only: the page makes them absolute on the site origin, or leaves them out. */
@@ -137,7 +140,7 @@ export interface SeriesMetadataInputs {
     title: string;
     /** The authored short statement, or null when blank. */
     description: string | null;
-    /** The cover's 1200 px WebP, or null when there's no usable cover. */
+    /** The cover as a link preview shows it (shareImageOf()), or null when there's no usable cover. */
     shareImage: { path: string; width: number; height: number; alt: string } | null;
 }
 
@@ -151,7 +154,7 @@ export interface PublishedSeriesPage {
     slug: string;
     /** The stable series link, from the route builder. */
     href: string;
-    /** The All work link at the end of the sequence. */
+    /** The All bodies of work link at the end of the sequence. */
     workHref: string;
     /** The series after this one in Work's order, for the link at the end, or null after the last: nothing wraps. */
     next: SeriesNext | null;
@@ -232,19 +235,16 @@ export interface SeriesSource {
 const NOT_FOUND = Object.freeze({ kind: 'not-found' as const });
 /** The shape the revision schema's dates take. Checked whole, though only the year leaves here. */
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-/** The share image variant: wide enough for link previews, and a format every current one reads. */
-const SHARE_WIDTH: VariantWidth = 'w1200';
-const SHARE_FORMAT: VariantFormat = 'webp';
 
 /** The described text, from the alt union alone. Decorative, pending, or blank gives null. */
 function descriptionOf(alt: Photo['alt'] | undefined): string | null {
-    return alt?.kind === 'described' ? text(alt.text) : null;
+    return alt?.kind === 'described' ? words(alt.text) : null;
 }
 
 /** Paragraphs split on blank lines, each trimmed, blanks dropped. */
 function paragraphs(value: unknown): string[] {
     if (typeof value !== 'string') return [];
-    return value.split(/\r?\n[ \t]*(?:\r?\n[ \t]*)+/).map((paragraph) => paragraph.trim()).filter((paragraph) => paragraph !== '');
+    return value.split(/\r?\n[ \t]*(?:\r?\n[ \t]*)+/).map((paragraph) => curly(paragraph.trim())).filter((paragraph) => paragraph !== '');
 }
 
 /**
@@ -262,7 +262,7 @@ function chaptersOf(series: SeriesRecord, members: readonly Photo[]): SeriesChap
     let previous = 0;
     for (const chapter of Array.isArray(series.chapters) ? series.chapters : []) {
         const id = text(chapter?.id);
-        const title = text(chapter?.title);
+        const title = words(chapter?.title);
         const at = typeof chapter?.startPhotoId === 'string' ? position.get(chapter.startPhotoId) : undefined;
         if (id === null || title === null || at === undefined || at <= previous || seen.has(id)) continue;
         seen.add(id);
@@ -280,14 +280,17 @@ function factsOf(series: SeriesRecord, members: readonly Photo[], photoCount: nu
         ? { fromYear: Number(from.slice(0, 4)), toYear: Number(to.slice(0, 4)), datedCount, source: 'capture-dates' as const }
         : null;
     const values: string[] = [];
+    let placedCount = 0;
     for (const photo of members) {
-        const location = text(photo.location)?.trim();
-        if (location && !values.includes(location)) values.push(location);
+        const location = words(photo.location)?.trim();
+        if (!location) continue;
+        placedCount++;
+        if (!values.includes(location)) values.push(location);
     }
     return {
         photoCount: { value: photoCount, source: 'published-sequence' },
         captured,
-        locations: values.length ? { values, source: 'photograph-records' } : null,
+        locations: values.length ? { values, placedCount, source: 'photograph-records' } : null,
     };
 }
 
@@ -307,13 +310,12 @@ const framingOf = (series: SeriesRecord, photo: Photo): Pick<SeriesCover, 'focal
     crop: photo.crop === 'contain' ? 'contain' : 'cover',
 });
 
-/** The next series Work lists that its own link opens, in Work's order. Null after the last. */
+/** nextOpenSeries(), with its link and the cover its page opens with. */
 function nextOf(source: SeriesSource, series: SeriesRecord, routes: Routes): PublishedSeriesPage['next'] {
-    const all = source.listSeries();
-    const next = all.slice(all.indexOf(series) + 1).find((record) => openableSeries(source, record) && seriesParams(record.slug) !== null && source.seriesBySlug(record.slug)?.series === record);
-    if (next === undefined) return null;
+    const next = nextOpenSeries(source, series);
+    if (next === null) return null;
     const { photo, image } = coverPhotoOf(next, source.photosOf(next.id), false);
-    return { slug: next.slug, title: next.title, href: routes.seriesHref(next.slug), cover: photo && image ? { image, ...framingOf(next, photo) } : null };
+    return { slug: next.slug, title: curly(next.title), href: routes.seriesHref(next.slug), cover: photo && image ? { image, ...framingOf(next, photo) } : null };
 }
 
 type Resolved =
@@ -345,8 +347,9 @@ function pageOf(series: SeriesRecord, members: readonly Photo[], offset: number,
     return members.slice(offset, offset + SERIES_PAGE_SIZE).map((photo, index) => ({
         photoId: photo.id,
         position: offset + index + 1,
-        title: text(photo.title),
+        title: words(photo.title),
         description: descriptionOf(photo.alt),
+        caption: words(photo.caption),
         href: routes.photoHref(series.slug, photo.id),
         image: imageOf(photo, false),
     }));
@@ -416,15 +419,14 @@ export function seriesPageOf(source: SeriesSource, slug: unknown, routes: Routes
         ? {
             photoId: coverPhoto.id,
             position: coverIndex + 1,
-            title: text(coverPhoto.title),
+            title: words(coverPhoto.title),
             href: routes.photoHref(series.slug, coverPhoto.id),
             image: coverImage,
             ...framingOf(series, coverPhoto),
             description: descriptionOf(coverPhoto.alt),
         }
         : null;
-    // The shipped ladder drops each file's height, so the share image's comes from the record ladderOf() checked.
-    const share = cover && coverPhoto ? coverPhoto.variants[SHARE_WIDTH][SHARE_FORMAT] : undefined;
+    const share = cover && coverPhoto ? shareImageOf(coverPhoto, series.cover) : null;
     const href = routes.seriesHref(series.slug);
 
     return {
@@ -436,7 +438,7 @@ export function seriesPageOf(source: SeriesSource, slug: unknown, routes: Routes
             href,
             workHref: routes.workHref(),
             next: nextOf(source, series, routes),
-            authored: { title: series.title, statement: paragraphs(series.statement) },
+            authored: { title: curly(series.title), statement: paragraphs(series.statement) },
             facts: factsOf(series, members, photoCount),
             cover,
             entries,
@@ -447,10 +449,10 @@ export function seriesPageOf(source: SeriesSource, slug: unknown, routes: Routes
             chapters: chaptersOf(series, members),
             metadata: {
                 canonicalPath: href,
-                title: series.title,
-                description: text(series.shortStatement),
-                shareImage: cover && share && coverPhoto
-                    ? { path: share.url, width: share.width, height: share.height, alt: cover.description ?? `${series.title}, cover photograph` }
+                title: curly(series.title),
+                description: words(series.shortStatement),
+                shareImage: cover && share
+                    ? { path: share.url, width: share.width, height: share.height, alt: cover.description ?? `${curly(series.title)}, cover photograph` }
                     : null,
             },
         },

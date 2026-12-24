@@ -143,6 +143,13 @@ export function focusInView(target: HTMLElement): HTMLElement {
     return target;
 }
 
+/** Whether `target`'s middle is off the screen: the page was laid out again under it, as when the phone was turned. */
+function lost(target: Element): boolean {
+    const box = target.getBoundingClientRect();
+    const middle = box.top + box.height / 2;
+    return middle < 0 || middle > window.innerHeight;
+}
+
 /** Brings `target` to the middle of the view, unless all of it is in view already. */
 export function reveal(target: Element): void {
     const box = target.getBoundingClientRect();
@@ -152,12 +159,16 @@ export function reveal(target: Element): void {
 /**
  * reveal() during a Back. The browser puts the entry's old offset back a frame after the page renders, whatever
  * `history.scrollRestoration` says by then, so this looks again in the next two frames, before each is painted.
+ * With `onlyLost`, for the photograph that was pressed, one partly in view stays where the visitor had it.
  */
-export function revealOnBack(target: Element): void {
-    reveal(target);
+export function revealOnBack(target: Element, onlyLost = false): void {
+    const look = () => {
+        if (!onlyLost || lost(target)) reveal(target);
+    };
+    look();
     requestAnimationFrame(() => {
-        reveal(target);
-        requestAnimationFrame(() => reveal(target));
+        look();
+        requestAnimationFrame(look);
     });
 }
 
@@ -236,6 +247,32 @@ export function takeViewerClose(path: string, photoId: string | null, now: numbe
     const close = viewerClose;
     viewerClose = null;
     return close !== null && photoId !== null && close.path === path.replace(/\/$/, '') && close.photoId === photoId && now - close.at <= RESTORE_WAIT_MS;
+}
+
+/**
+ * Whether the history entry before this one is the page at `href`, whatever its query: for a photograph reloaded over its
+ * series, the series it was opened from. Only one of this same document's, which a Back shows with no page load. False
+ * where the browser doesn't say (no Navigation API).
+ */
+export function isBefore(href: string): boolean {
+    const { navigation } = window as { navigation?: { currentEntry: { index: number } | null; entries(): { url: string | null; sameDocument: boolean }[] } };
+    const before = navigation?.entries()[(navigation.currentEntry?.index ?? 0) - 1];
+    return before?.url != null && before.sameDocument && new URL(before.url).pathname === new URL(href, window.location.href).pathname;
+}
+
+/** The Viewer URL this series' layout shows, so a series page that mounts in its place knows which photograph was left. */
+let viewerShown: string | null = null;
+
+/** Records the path the layout shows (ViewerHost), after the page under it has mounted. Null once it's no Viewer's. */
+export function noteViewer(pathname: string | null): void {
+    viewerShown = pathname;
+}
+
+/** The photograph whose own page the series page at `path` just replaced, or null. */
+export function viewerLeft(path: string): string | null {
+    const prefix = `${path.replace(/\/$/, '')}/photo/`;
+    const photoId = viewerShown?.startsWith(prefix) ? viewerShown.slice(prefix.length).replace(/\/$/, '') : '';
+    return PHOTO_ID.test(photoId) ? photoId : null;
 }
 
 /** Takes the record out of the series' entry with the same spread, so it's used once: a later Back that isn't from the Viewer moves nothing. */

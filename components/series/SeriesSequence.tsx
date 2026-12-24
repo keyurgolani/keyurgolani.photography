@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import LoadingState from '@/components/site/LoadingState';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { keepRoads } from '@/components/keepRoads';
+import LinkPending from '@/components/site/LinkPending';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
+import { skip } from '@/components/site/skip';
 import { photoEntryName } from '@/lib/a11y/photoName';
 import type { SeriesChapter, SeriesEntry } from '@/lib/catalog/projections/series';
 import { SERIES_PAGE_SIZE, sequenceSections } from '@/lib/catalog/series-sections';
@@ -12,7 +14,7 @@ import { fetchSeriesPage, readSeriesPages, SERIES_RESTORED_EVENT, writeSeriesPag
 import {
     addedLabel,
     END_OF_SERIES,
-    ENTRY_SIZES,
+    entrySizes,
     failedLabel,
     loadingLabel,
     OFFLINE,
@@ -22,13 +24,18 @@ import {
     SHOW_EARLIER,
     SHOW_MORE,
     showingLabel,
+    SKIP_PHOTOGRAPHS,
+    SLOT_RATIO,
     START_OF_SERIES,
+    TALL_SLOT_RATIO,
     tryAgainLabel,
 } from './seriesCopy';
 import { altOf } from './seriesLabels';
 import styles from './SeriesPage.module.css';
 
 const RELOAD_ID = 'series-reload';
+/** Right after the last photograph loaded: before Show more, or what follows the sequence. */
+const AFTER_ID = 'series-after';
 
 const subscribeNever = () => () => undefined;
 
@@ -103,36 +110,39 @@ const failureText = (from: number, to: number) => (typeof navigator !== 'undefin
 /**
  * One run of the sequence as an ordered list that starts at its first
  * position, so numbering runs across chapters. Each entry is one link to its
- * Viewer URL, named by photoEntryName(), with the thumbnail and its visible
- * number inside it, and the title and description beside it, visible without
- * hover. `id="photo-<photoId>"` is what #5's Back and #9's Close return to.
+ * Viewer URL, named by photoEntryName(), with the thumbnail inside it, and
+ * its number, title and note or description under it, visible without hover.
+ * `id="photo-<photoId>"` is what #5's Back and #9's Close return to.
  */
-function EntryList({ entries, total }: { entries: SeriesEntry[]; total: number }) {
+function EntryList({ entries, total, slotRatio }: { entries: SeriesEntry[]; total: number; slotRatio: number }) {
     return (
-        <ol className={styles.entries} start={entries[0]?.position ?? 1}>
+        // The role keeps it a list in Safari, which drops one whose markers are hidden.
+        <ol role="list" className={styles.entries} start={entries[0]?.position ?? 1}>
             {entries.map((entry) => (
                 <li key={entry.photoId} className={styles.item} data-grow="">
                     <Link
                         id={`photo-${entry.photoId}`}
                         href={entry.href}
                         prefetch={false}
-                        aria-label={photoEntryName({ title: entry.title, alt: altOf(entry.description), position: entry.position, total })}
+                        // Where the words right after the link are the description, a titled entry's name leaves it out (rule 2).
+                        aria-label={photoEntryName({ title: entry.title, alt: altOf(entry.title === null || entry.caption !== null ? entry.description : null), position: entry.position, total })}
                         className={styles.entry}
                         // The focus ring clears the thumbnail's surround (--ring-room, SeriesPage.module.css).
                         data-ring-room=""
+                        // In Dark and Black, which show no mat, the link is the photograph's own shape, so the ring fits it.
+                        style={entry.image ? ({ '--photo-ratio': `${entry.image.width} / ${entry.image.height}` } as CSSProperties) : undefined}
                     >
-                        <SeriesPhoto image={entry.image} alt="" sizes={ENTRY_SIZES} frameClassName={styles.thumbFrame} crop="contain" />
-                        {/* Unpadded, so the visible number is part of the link's name (WCAG 2.5.3). */}
-                        <span className={styles.position} data-position="" data-grow-copy="">
-                            {entry.position}
-                        </span>
+                        <SeriesPhoto image={entry.image} alt="" sizes={entrySizes(entry.image, slotRatio)} frameClassName={styles.thumbFrame} crop="contain" />
+                        <LinkPending />
                     </Link>
-                    {(entry.title !== null || entry.description !== null) && (
-                        <p className={styles.caption} data-grow-copy="">
-                            {entry.title !== null && <span className={styles.entryTitle}>{entry.title}</span>}
-                            {entry.description !== null && <span className={styles.description}>{entry.description}</span>}
-                        </p>
-                    )}
+                    <p className={styles.caption} data-grow-copy="">
+                        <span className={styles.position} data-position="">
+                            {entry.position}
+                        </span>{' '}
+                        {entry.title !== null && <span className={styles.entryTitle}>{keepRoads(entry.title)}</span>}
+                        {/* The owner's note where there is one, else the description. */}
+                        {(entry.caption ?? entry.description) !== null && <span className={styles.description}>{keepRoads(entry.caption ?? entry.description ?? '')}</span>}
+                    </p>
                 </li>
             ))}
         </ol>
@@ -160,11 +170,15 @@ function EntryList({ entries, total }: { entries: SeriesEntry[]; total: number }
  *   went. When the series changed, it moves to the reload link.
  * - States, in the one polite status line under the sequence: what's shown,
  *   each added range and whether it reached the start or the end, loading
- *   (the control `aria-disabled`, with LoadingState naming the range), error
+ *   (the control `aria-disabled`, the line naming the range), error
  *   with "Try again: photographs N to M" (what's loaded stays usable, and
  *   it says so when the browser is offline), and revision changed (409, or
  *   a 400 or 404 only a new revision explains), which stops loading and
  *   links to the current series. One request at a time, from either control.
+ *   Show earlier, a page's length above that line, has one of its own for
+ *   the eye, hidden from assistive technology, since the status says it: what's
+ *   shown, loading, and why it failed. Each line is there from the
+ *   start, so a press moves nothing.
  * - Cancellation: every request aborts on unmount, which covers leaving the
  *   series and the key change when its revision, slug, or server page
  *   changes. A load in flight while #9's modal Viewer is open keeps going,
@@ -189,7 +203,7 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
     const loaded = useRef<Loaded>(view);
     const busy = useRef(false);
     const focusAfter = useRef<string | null>(null);
-    /** The old first entry and its top in the view before something above it changed: Show earlier's loading line, its Try again, the page before. */
+    /** The old first entry and its top in the view before something above it changed: Show earlier's line or its Try again taking another row, the page before. */
     const anchor = useRef<{ id: string; top: number } | null>(null);
     const controllers = useRef(new Set<AbortController>());
     // The continuation endpoint as this site serves it: the public one, or a preview's mirror (#16).
@@ -227,11 +241,9 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
     /**
      * Hold the first loaded entry where it is in the view through the next
      * commit, which the layout effect below makes up by scrolling. Called
-     * before every state change that can change what sits above the entries.
-     * Show earlier's loading line, which keeps its line box while its label
-     * is hidden, goes in above them on the press and out when the answer
-     * comes. Measured each time, so a scroll by the visitor while the page
-     * loads stands.
+     * before every state change that can change what sits above the entries:
+     * Show earlier's line and its Try again can wrap on a phone. Measured each
+     * time, so a scroll by the visitor while the page loads stands.
      */
     const holdFirstEntry = useCallback(() => {
         if (anchor.current !== null) return;
@@ -364,7 +376,7 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
         if (restoresEnded > 0) section.current?.dispatchEvent(new CustomEvent(SERIES_RESTORED_EVENT, { bubbles: true }));
     }, [restoresEnded]);
 
-    // Something above changed (a page, the loading line, Try again): put the old first entry back where it was in the view, before the browser paints.
+    // Something above changed (a page, a longer line, Try again): put the old first entry back where it was in the view, before the browser paints.
     // After every commit, so no hold outlives the commit it was taken for.
     useLayoutEffect(() => {
         const held = anchor.current;
@@ -385,28 +397,34 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
 
     const { entries } = view;
     const sections = sequenceSections(entries, chapters);
+    const tall = allUpright(serverPage, total);
+    const slotRatio = tall ? TALL_SLOT_RATIO : SLOT_RATIO;
     const waiting = loading !== null || restoring !== null;
     const more = rangeOf('more', entries, total);
     const earlier = rangeOf('earlier', entries, total);
     const hasMore = view.nextHref !== null && !stale;
     const hasEarlier = view.prevHref !== null && !stale;
     const moreState = stale ? 'stale' : restoring ? 'restoring' : loading === 'more' ? 'loading' : failed === 'more' ? 'error' : hasMore ? 'idle' : 'end';
+    // The loading words replace the line's own from the press on, in the same place.
+    const loadingText = restoring ? loadingLabel(restoring.first, restoring.last) : loading === 'more' ? loadingLabel(more.from, more.to) : loading === 'earlier' ? loadingLabel(earlier.from, earlier.to) : null;
     const earlierState = restoring ? 'restoring' : loading === 'earlier' ? 'loading' : failed === 'earlier' ? 'error' : 'idle';
 
     return (
-        <section ref={section} className={styles.sequence} data-shape={allUpright(serverPage, total) ? 'tall' : undefined} aria-labelledby="series-sequence" aria-busy={restoring ? true : undefined}>
-            <h2 id="series-sequence" className={styles.sequenceHeading}>
+        <section ref={section} className={styles.sequence} data-shape={tall ? 'tall' : undefined} aria-labelledby="series-sequence" aria-busy={restoring ? true : undefined}>
+            {/* A Tab stop for each photograph is a long way to the links at the end. Seen only while it has the keyboard's focus. */}
+            <a href={`#${AFTER_ID}`} className={`${styles.moreButton} ${styles.skip}`} onClick={skip}>
+                {SKIP_PHOTOGRAPHS}
+            </a>
+            <h2 id="series-sequence" className={sections[0]?.chapter ? 'sr-only' : styles.sequenceHeading}>
                 {SEQUENCE_HEADING}
             </h2>
 
             {/* Only after a deep entry (B5) does the sequence start past position 1. */}
             {hasEarlier && (
                 <div className={styles.earlier} data-continuation-earlier={earlierState}>
-                    {loading === 'earlier' && (
-                        <div className={styles.moreLoading}>
-                            <LoadingState label={loadingLabel(earlier.from, earlier.to)} />
-                        </div>
-                    )}
+                    <p aria-hidden="true" className={styles.moreStatus}>
+                        {loading === 'earlier' ? loadingText : failed === 'earlier' ? message : showingLabel(firstOf(entries), lastOf(entries), total)}
+                    </p>
                     {scripted ? (
                         <button
                             ref={(node) => {
@@ -430,28 +448,26 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
             )}
 
             {sections.map((part, index) => {
-                if (part.chapter === null) return <EntryList key="lead" entries={part.entries} total={total} />;
+                if (part.chapter === null) return <EntryList key="lead" entries={part.entries} total={total} slotRatio={slotRatio} />;
                 const headingId = `series-chapter-${index}`;
                 return (
                     <section key={part.chapter.id} className={styles.chapter} aria-labelledby={headingId}>
                         <h3 id={headingId} className={styles.chapterTitle}>
-                            {part.chapter.title}
+                            {keepRoads(part.chapter.title)}
                         </h3>
-                        <EntryList entries={part.entries} total={total} />
+                        <EntryList entries={part.entries} total={total} slotRatio={slotRatio} />
                     </section>
                 );
             })}
 
+            {/* The margin brings what follows into view with it, where a browser scrolls by the least. */}
+            <span id={AFTER_ID} tabIndex={-1} className="sr-only" style={{ scrollMarginBottom: '50vh' }} />
+
             {/* Only a series longer than one page has the controls. */}
             {(nextHref !== null || prevHref !== null) && (
                 <div className={styles.more} data-continuation={moreState}>
-                    {(loading === 'more' || restoring !== null) && (
-                        <div className={styles.moreLoading}>
-                            <LoadingState label={restoring ? loadingLabel(restoring.first, restoring.last) : loadingLabel(more.from, more.to)} />
-                        </div>
-                    )}
                     <p role="status" className={styles.moreStatus}>
-                        {message}
+                        {loadingText ?? message}
                     </p>
                     {hasMore && (
                         <button

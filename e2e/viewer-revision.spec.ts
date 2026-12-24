@@ -104,7 +104,7 @@ test('the 30 s check learns of Revision B without touching the open photograph: 
     await page.clock.install();
     await page.goto(`${origin()}${href(R[2])}`);
     await waitForHydration(page);
-    await expect(header(page)).toContainText('03 / 05');
+    await expect(header(page)).toContainText('3 / 5');
     // Let the idle prefetch take both neighbours' pages in Revision A, as a visitor resting here would have them.
     await page.clock.fastForward(3000);
     const next = viewer(page).getByRole('button', { name: 'Next photograph', exact: true });
@@ -113,22 +113,22 @@ test('the 30 s check learns of Revision B without touching the open photograph: 
     await publishWithout(R[3]);
     // The check, at 30 s: B drops R[3], not the open photograph, so it's a refresh, which remounts nothing.
     await page.clock.fastForward(30_000);
-    await expect(header(page)).toContainText('03 / 04');
+    await expect(header(page)).toContainText('3 / 4');
     await expect(next).toBeFocused();
-    // Previous lands on R[1], whose page was prefetched in A as "02 / 05": B's own answer shows, never A's.
+    // Previous lands on R[1], whose page was prefetched in A as "2 / 5": B's own answer shows, never A's.
     await viewer(page).getByRole('button', { name: 'Previous photograph', exact: true }).click();
     await expect(page).toHaveURL(`${origin()}${href(R[1])}`);
-    await expect(header(page)).toContainText('02 / 04');
+    await expect(header(page)).toContainText('2 / 4');
     // On to the end: R[2], then R[4], never the dropped R[3].
     await next.click();
-    await expect(header(page)).toContainText('03 / 04');
+    await expect(header(page)).toContainText('3 / 4');
     await next.click();
     await expect(page).toHaveURL(`${origin()}${href(R[4])}`);
-    await expect(header(page)).toContainText('04 / 04');
+    await expect(header(page)).toContainText('4 / 4');
     await expect(viewer(page).locator('[data-viewer-reading]')).toContainText(LONG_CAPTION.slice(0, 40));
     await page.clock.fastForward(1000);
     const text = await seen();
-    expect(text).not.toContain('02 / 05');
+    expect(text).not.toContain('2 / 5');
     for (const words of Object.values(DROPPED)) expect(text, words).not.toContain(words);
 });
 
@@ -161,7 +161,7 @@ test('a move onto a neighbour a publish dropped, before any check, shows ViewerU
     });
     await page.goto(`${origin()}${href(R[0])}`);
     await waitForHydration(page);
-    await expect(header(page)).toContainText('01 / 03');
+    await expect(header(page)).toContainText('1 / 3');
     await publishWithout(R[2]);
     const next = viewer(page).getByRole('button', { name: 'Next photograph', exact: true });
     await next.focus();

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
 function subscribe(onChange: () => void) {
   window.addEventListener('online', onChange);
@@ -14,9 +14,21 @@ export function useOnline(): boolean {
   return useSyncExternalStore(subscribe, () => navigator.onLine, () => true);
 }
 
-export const ERROR_HEADING = 'Something went wrong';
-
-/** The error pages' one sentence, offline or not. */
-export function errorCopy(online: boolean): string {
-  return online ? "This page didn't load. Try again in a moment." : "You're offline. Reconnect, then try again.";
+/**
+ * While `failed`, runs `again` when the connection returns: once each time, so a file that is truly gone is asked for
+ * once more and then left alone. Nothing listens while nothing has failed.
+ */
+export function useWhenBackOnline(failed: boolean, again: () => void): void {
+  // The latest one, by a ref: the same event can render its component first (useOnline), and a listener swapped for a
+  // new one part way through the event is never called.
+  const latest = useRef(again);
+  useLayoutEffect(() => {
+    latest.current = again;
+  });
+  useEffect(() => {
+    if (!failed) return;
+    const onOnline = () => latest.current();
+    window.addEventListener('online', onOnline, { once: true });
+    return () => window.removeEventListener('online', onOnline);
+  }, [failed]);
 }

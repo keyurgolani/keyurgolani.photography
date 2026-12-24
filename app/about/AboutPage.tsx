@@ -2,6 +2,7 @@ import React from 'react';
 import SiteNav from '../../components/site/SiteNav';
 import { artist } from '../../data/artist';
 import { aboutPortraitView } from '../../lib/siteConfig/portraitVariants';
+import AboutFoot from './AboutFoot';
 import AboutView from './AboutView';
 import { ABOUT_THEMES_CSS } from './aboutThemes';
 
@@ -20,8 +21,9 @@ export default async function AboutPage({ portraitBasePath = '' }: AboutPageProp
       <style href="about-themes" precedence="default">
         {ABOUT_THEMES_CSS}
       </style>
-      <SiteNav surface="about" />
+      <SiteNav />
       <AboutView profile={profile} portrait={portrait} destinations={destinations} />
+      <AboutFoot />
     </>
   );
 }

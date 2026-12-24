@@ -1,10 +1,11 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { startTransition } from 'react';
+import { useTransition } from 'react';
 import SiteNav from '@/components/site/SiteNav';
 import StatusPage from '@/components/site/StatusPage';
-import { ERROR_HEADING, errorCopy, useOnline } from '@/components/site/onlineStatus';
+import { ERROR_HEADING, errorCopy } from '@/components/site/errorWords';
+import { useOnline } from '@/components/site/onlineStatus';
 
 /**
  * #21's error page content, for an error boundary to render: the site
@@ -15,6 +16,7 @@ import { ERROR_HEADING, errorCopy, useOnline } from '@/components/site/onlineSta
 export default function SiteError({ reset }: { reset: () => void }) {
   const router = useRouter();
   const online = useOnline();
+  const [trying, startTransition] = useTransition();
   // reset() alone only clears client state, so refresh refetches the server part in the same transition.
   const tryAgain = () =>
     startTransition(() => {
@@ -25,9 +27,10 @@ export default function SiteError({ reset }: { reset: () => void }) {
     <>
       <SiteNav />
       <StatusPage
+        arrives
         heading={ERROR_HEADING}
         actions={
-          <button type="button" onClick={tryAgain}>
+          <button type="button" onClick={tryAgain} aria-busy={trying || undefined}>
             Try again
           </button>
         }

@@ -32,7 +32,9 @@ const SLACK = 0.5;
 const external = (page: Page) => page.getByRole('navigation', { name: /^External profiles( and contact)?$/ });
 const links = (page: Page) => external(page).getByRole('link');
 /** The span with the link's text. The mark's span holds only its svg. */
-const labelOf = (link: Locator) => link.locator('span').filter({ hasText: /\S/ });
+const labelOf = (link: Locator) => link.locator('span').filter({ hasText: /\S/ }).first();
+/** A link's name: its label, then where it opens, which only a screen reader hears. */
+const nameOf = ({ label, kind }: { label: string; kind: string }) => (kind === 'contact' ? label : `${label} (opens in a new tab)`);
 const toggle = (page: Page) => page.getByRole('button', { name: /^Theme:/ });
 const primaryLinks = (page: Page) => page.getByRole('navigation', { name: 'Primary' }).getByRole('link');
 /** The site nav bar: every navigation landmark but the external links' own, which since #21 is SiteNav. */
@@ -150,7 +152,7 @@ async function expectFocusedLinkClear(page: Page, index: number) {
     await expectNotObscured(link, chrome(page));
 }
 
-/** Waits for the first light and any lit transition to finish. */
+/** Waits for any lit transition to finish. */
 const settled = (page: Page) => page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== 'running'));
 
 /**
@@ -219,15 +221,18 @@ test.describe('the #1 checks', () => {
         await checkSurface(page, { entries: links(page), controls: [toggle(page), primaryLinks(page)], chrome: chrome(page) });
     });
 
-    for (const { label, href } of ENABLED) {
-        test(`Enter on ${label} opens ${href} in the same tab`, async ({ page, context }) => {
+    for (const { label, href, kind } of ENABLED.filter((destination) => destination.kind !== 'contact')) {
+        test(`Enter on ${label} opens ${href} in a new tab, and About stays`, async ({ page, context }) => {
             // The external host gets a stub, so the test never leaves the machine.
-            await page.route(`${new URL(href).origin}/**`, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Stub</title>' }));
+            await context.route(`${new URL(href).origin}/**`, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Stub</title>' }));
             await openAbout(page);
-            await external(page).getByRole('link', { name: label, exact: true }).focus();
+            await external(page).getByRole('link', { name: nameOf({ label, kind }), exact: true }).focus();
+            const opened = context.waitForEvent('page');
             await page.keyboard.press('Enter');
-            await expect(page).toHaveURL(href);
-            expect(context.pages()).toHaveLength(1);
+            const tab = await opened;
+            await expect(tab).toHaveURL(href);
+            expect(await tab.evaluate(() => window.opener), 'the new tab has no hold on this one').toBeNull();
+            await expect(page).toHaveURL('/about');
         });
     }
 
@@ -263,10 +268,10 @@ test.describe('on the desktop project', () => {
 
             test('each link shows once, in order, at 44 px or more with 8 px between, clear of the portrait, the heading, and each other', async ({ page }) => {
                 await openAbout(page);
-                await expect(links(page)).toHaveText(ENABLED.map((destination) => destination.label));
+                await expect(links(page)).toHaveText(ENABLED.map(nameOf));
                 for (const [index, link] of (await links(page).all()).entries()) {
                     await expect(link).toBeVisible();
-                    await expect(link).toHaveAccessibleName(ENABLED[index].label);
+                    await expect(link).toHaveAccessibleName(nameOf(ENABLED[index]));
                 }
                 await expectMinTargetSize(links(page), 44);
 
@@ -313,6 +318,9 @@ test.describe('on the desktop project', () => {
 
                 await openAbout(page);
                 await scrollToEnd(page);
+                // A phone's foot comes after the links.
+                const footLinks = await page.getByRole('contentinfo').getByRole('link').count();
+                for (let press = 0; press < footLinks; press++) await page.keyboard.press('Shift+Tab');
                 const back: number[] = [];
                 for (let press = 0; press < ENABLED.length; press++) {
                     await page.keyboard.press('Shift+Tab');
@@ -485,20 +493,17 @@ test.describe('on the desktop project', () => {
         }
     });
 
-    test('without reduced motion the first light passes once in order, only the arrow moves when lit, and no link moves or fades its ring', async ({ page }) => {
+    test('without reduced motion no light plays by itself, only the arrow moves when lit, and no link moves or fades its ring', async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await openAbout(page);
-        const passes = await links(page).evaluateAll((elements) =>
+        const lights = await links(page).evaluateAll((elements) =>
             elements.map((el) => {
                 const mark = el.querySelector('svg[data-icon]')?.parentElement;
                 const style = mark ? getComputedStyle(mark, '::before') : null;
-                return style ? { name: style.animationName, delay: parseFloat(style.animationDelay), count: style.animationIterationCount } : null;
+                return { animation: style?.animationName, light: style?.opacity };
             }),
         );
-        for (const pass of passes) expect(pass).toMatchObject({ name: expect.stringMatching(/first-light/), count: '1' });
-        const delays = passes.map((pass) => pass?.delay ?? 0);
-        expect(delays, 'the light passes along the list in DOM order').toEqual([...delays].sort((a, b) => a - b));
-        expect(new Set(delays).size, 'one link at a time').toBe(delays.length);
+        expect(lights, 'the light waits for the visitor').toEqual(ENABLED.map(() => ({ animation: 'none', light: '0' })));
 
         await settled(page);
         /** The link's own movement and transitions, and its arrow's translate. */
@@ -527,86 +532,56 @@ test.describe('on the desktop project', () => {
         }
     });
 
-    test('a link focused while the first light passes shows its full lit light, from the delay to the end of the pass', async ({ page }) => {
-        await page.emulateMedia({ reducedMotion: 'no-preference' });
-        await openAbout(page);
-        await settled(page);
-        for (const [index, link] of (await links(page).all()).entries()) {
-            const name = ENABLED[index].label;
-            await focusFromKeyboard(page, link, name);
-            await settled(page);
-            const lit = (await litState(link)).light;
-            expect(lit, `${name} is lit on focus`).toBeGreaterThan(0.5);
-            await link.blur();
-            await settled(page);
+    test.describe("500px's mark", () => {
+        /** What's drawn, by its mark: the box of its first path, or nothing where the stylesheet hides it. */
+        const drawn = (page: Page) =>
+            external(page)
+                .locator('svg[data-icon]')
+                .evaluateAll((elements) =>
+                    elements
+                        .filter((el) => getComputedStyle(el).display !== 'none')
+                        .map((el) => {
+                            const { width, height } = el.querySelector('path')?.getBoundingClientRect() ?? { width: 0, height: 0 };
+                            return { icon: el.getAttribute('data-icon'), width, height };
+                        }),
+                );
 
-            // Replays the link's first light from the start, as on load, and holds it in its delay.
-            const pass = await link.evaluateHandle((el) => {
-                const mark = el.querySelector('svg[data-icon]')?.parentElement;
-                if (!mark) return null;
-                const off = document.createElement('style');
-                off.textContent = 'nav[aria-label^="External profiles"] span::before { animation-name: none !important; }';
-                // Each read of the name applies the change, so the pass ends and starts over.
-                document.head.append(off);
-                const stopped = getComputedStyle(mark, '::before').animationName;
-                off.remove();
-                if (stopped !== 'none' || getComputedStyle(mark, '::before').animationName === 'none') return null;
-                const found = document
-                    .getAnimations()
-                    .find((animation) => animation instanceof CSSAnimation && /first-light/.test(animation.animationName) && animation.effect instanceof KeyframeEffect && animation.effect.target === mark);
-                if (!found) return null;
-                found.pause();
-                found.currentTime = 0;
-                return found;
-            });
-            expect(await pass.evaluate((found) => found !== null), `${name}'s first light replays`).toBe(true);
+        test('is the wordmark on a tile, wide enough to read, wider than the square marks', async ({ page }) => {
+            test.skip(!ENABLED.some((destination) => destination.icon === '500px'), '500px is off.');
+            await page.setViewportSize({ width: 1280, height: 800 });
+            await openAbout(page);
+            const marks = await drawn(page);
+            const wordmark = marks.find((mark) => mark.icon === '500px');
+            expect(wordmark?.width ?? 0).toBeGreaterThanOrEqual(30);
+            expect((wordmark?.width ?? 0) / (wordmark?.height ?? 1)).toBeGreaterThan(3);
+            for (const mark of marks.filter(({ icon }) => icon !== '500px')) expect(wordmark?.width ?? 0, `wider than ${mark.icon}`).toBeGreaterThan(mark.width);
+            expect(marks).toHaveLength(ENABLED.length);
+        });
 
-            // Focus arrives mid-pass, and the light is read in the delay, at the pass's start, its peak, and near its end.
-            await focusFromKeyboard(page, link, name);
-            const during = await pass.evaluate((found) => {
-                const effect = found?.effect;
-                if (!found || !(effect instanceof KeyframeEffect) || !effect.target) return [];
-                const timing = effect.getComputedTiming();
-                const delay = Number(timing.delay ?? 0);
-                const duration = Number(timing.duration ?? 0);
-                const target = effect.target;
-                const opacities = [delay / 2, delay, delay + 0.4 * duration, delay + 0.9 * duration].map((time) => {
-                    found.currentTime = time;
-                    return Number(getComputedStyle(target, '::before').opacity);
-                });
-                found.cancel();
-                return opacities;
-            });
-            expect(during, `${name}'s light is read four times during the pass`).toHaveLength(4);
-            for (const opacity of during) expect(opacity, `${name} keeps its lit light through the first light`).toBeCloseTo(lit, 2);
-            await pass.dispose();
-            await link.blur();
-        }
+        test("is square in a phone's row, the size of the marks around it, so the name shows once", async ({ page }) => {
+            test.skip(!ENABLED.some((destination) => destination.icon === '500px'), '500px is off.');
+            await page.setViewportSize({ width: 393, height: 659 });
+            await openAbout(page);
+            const marks = await drawn(page);
+            const square = marks.find((mark) => mark.icon === '500px-square');
+            expect(square?.width ?? 0).toBeGreaterThan(18);
+            expect(square?.width ?? 0).toBeCloseTo(square?.height ?? 0, 0);
+            expect(marks).toHaveLength(ENABLED.length);
+        });
     });
 
-    for (const [width, height] of [[393, 659], [1280, 800]] as const) {
-        test.describe(`at ${width} by ${height}`, () => {
-            test.use({ viewport: { width, height } });
-
-            test('the 500px wordmark renders wide enough to read, wider than the square marks', async ({ page }) => {
-                test.skip(!ENABLED.some((destination) => destination.icon === '500px'), '500px is off.');
-                await openAbout(page);
-                // What's drawn, so the path's box, not the svg's.
-                const marks = await external(page)
-                    .locator('svg[data-icon]')
-                    .evaluateAll((elements) =>
-                        elements.map((el) => {
-                            const { width: w, height: h } = el.querySelector('path')?.getBoundingClientRect() ?? { width: 0, height: 0 };
-                            return { icon: el.getAttribute('data-icon'), width: w, height: h };
-                        }),
-                    );
-                const wordmark = marks.find((mark) => mark.icon === '500px');
-                expect(wordmark?.width ?? 0).toBeGreaterThanOrEqual(30);
-                expect((wordmark?.width ?? 0) / (wordmark?.height ?? 1)).toBeGreaterThan(3);
-                for (const mark of marks.filter(({ icon }) => icon !== '500px')) expect(wordmark?.width ?? 0, `wider than ${mark.icon}`).toBeGreaterThan(mark.width);
-            });
-        });
-    }
+    test('the marks share one middle line in a row of tiles', async ({ page }) => {
+        await openAbout(page);
+        const rows = await external(page)
+            .locator('svg[data-icon]')
+            .evaluateAll((elements) =>
+                elements.filter((el) => getComputedStyle(el).display !== 'none').map((el) => {
+                    const mark = el.getBoundingClientRect();
+                    return { row: el.closest('a')!.getBoundingClientRect().top, middle: mark.top + mark.height / 2 };
+                }),
+            );
+        for (const { row, middle } of rows) expect(middle - row, 'the same distance down its tile as the first').toBeCloseTo(rows[0].middle - rows[0].row, 0);
+    });
 
     /** Moves the pointer corner to corner across the target, the way a tilt or parallax effect would start. */
     async function sweep(page: Page, target: Locator) {
@@ -714,7 +689,7 @@ test.describe('on the desktop project', () => {
 
         test('/about holds every enabled link', async ({ page }) => {
             await page.goto('/about');
-            await expect(links(page)).toHaveText(ENABLED.map((destination) => destination.label));
+            await expect(links(page)).toHaveText(ENABLED.map(nameOf));
             for (const [index, { href }] of ENABLED.entries()) await expect(links(page).nth(index)).toHaveAttribute('href', href);
         });
     });

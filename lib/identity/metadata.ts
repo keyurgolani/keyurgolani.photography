@@ -1,7 +1,7 @@
 import exifReader from 'exif-reader';
 import { mediaUrl } from '../media/url';
 import type { AssetManifest, PhotoRecord } from './types';
-import { VARIANT_FORMATS, VARIANT_WIDTHS, type VariantFormat, type VariantWidth } from './variants';
+import { VARIANT_FORMATS, widthsOf, type ByWidth, type VariantFormat } from './variants';
 
 export { VARIANT_FORMATS, VARIANT_WIDTHS, type VariantFormat, type VariantWidth } from './variants';
 
@@ -69,7 +69,7 @@ export interface PublicAssetProjection {
     width: number;
     height: number;
     lqip: string;
-    variants: Record<VariantWidth, Record<VariantFormat, PublicVariant>>;
+    variants: ByWidth<Record<VariantFormat, PublicVariant>>;
     technical: Partial<Record<TechnicalKey, string>>;
     capturedDate: string | null;
 }
@@ -280,11 +280,11 @@ export function toPublicAsset(photo: PhotoRecord, assetRevision: string, profile
     if (revision.width === null || revision.height === null) throw new Error(`${photo.photoId}/${assetRevision} has no decoded dimensions`);
 
     const ref = { photoId: photo.photoId, assetRevision, profileId };
-    const variants = {} as Record<VariantWidth, Record<VariantFormat, PublicVariant>>;
-    for (const width of VARIANT_WIDTHS) {
+    const variants = {} as ByWidth<Record<VariantFormat, PublicVariant>>;
+    for (const width of widthsOf(manifest.variants)) {
         const formats = {} as Record<VariantFormat, PublicVariant>;
         for (const format of VARIANT_FORMATS) {
-            const file = manifest.variants[width][format];
+            const file = manifest.variants[width]![format];
             formats[format] = { url: mediaUrl(ref, width, format), width: file.width, height: file.height, bytes: file.bytes };
         }
         variants[width] = formats;

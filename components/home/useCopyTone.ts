@@ -10,12 +10,42 @@ export const TONE_SETTLE_MS = 150;
 const measured = new Map<string, string>();
 
 /**
+ * Sets the tone, or none, all at once. Enter the series fades for a pointer (CatalogHome.module.css), and through that
+ * fade its ground and its words crossed at the same grey, so the words went for a moment. The title never fades.
+ */
+function turn(root: HTMLElement, tone: string | null) {
+  if (root.getAttribute('data-copy-tone') === tone) return;
+  const links = [...root.querySelectorAll<HTMLElement>('[data-chrome-region="story"] a')];
+  for (const link of links) link.style.transition = 'none';
+  if (tone === null) root.removeAttribute('data-copy-tone');
+  else root.setAttribute('data-copy-tone', tone);
+  // Read, so the new colours are in place before the fade is back.
+  for (const link of links) void getComputedStyle(link).backgroundColor;
+  for (const link of links) link.style.transition = '';
+}
+
+/** Where the words take the photograph's tone: an upright phone's stand on the ground (HomeChrome.module.css). */
+const TONED = '(min-width: 40rem), (orientation: landscape)';
+
+/**
+ * Ends the wait for the first measure (`data-copy-wait` on Home's root). Words already due, and held back by the
+ * stylesheet, fade in now; otherwise they come with the rest of the chrome.
+ */
+function showWords(root: HTMLElement) {
+  if (root.getAttribute('data-copy-wait') !== 'on') return;
+  if (root.dataset.interfaceState === 'interactive') root.setAttribute('data-copy-wait', 'over');
+  else root.removeAttribute('data-copy-wait');
+}
+
+/**
  * The tone of the photograph under Home's copy, on Home's root as `data-copy-tone`: measured once the photograph on
  * screen (`photoId`, in the slide stack under `carousel`) has loaded, at each slide change, and again whenever its
  * image loads a new source (a rotation or a wider window picks a larger srcset candidate, M5) or the copy or the
  * window changes size, settled for TONE_SETTLE_MS. Light's and Bright's copy takes a dark scrim over a dark photograph
  * (HomeChrome.module.css; spec §5). Before it's measured, with no copy on the page, or over a contain photograph (#4),
  * there's no tone, which is the theme's own scrim. A measure that can't read the image now keeps the tone it has.
+ * Until the first measure the words are held back, for 1.2 s at most from when they're due, so a slow device doesn't show
+ * them in one shade and then the other. Later slides change under words that are already up.
  * A newer measure aborts the one before it, and a slide change or Home's going aborts the one in flight, so a stale
  * measure stops fetching and decoding (#209).
  */
@@ -25,8 +55,28 @@ export function useCopyTone(carousel: RefObject<HTMLElement | null>, photoId: st
   useLayoutEffect(() => {
     const tone = photoId === undefined ? undefined : measured.get(photoId);
     const root = carousel.current?.closest('main');
-    if (tone && root && !root.hasAttribute('data-copy-tone')) root.setAttribute('data-copy-tone', tone);
+    if (tone && root && !root.hasAttribute('data-copy-tone')) {
+      turn(root, tone);
+      showWords(root);
+    }
   }, [carousel, photoId]);
+
+  // Before the first paint, so words never go once they're up. The stylesheet's own animation ends the wait, whatever
+  // happens to the photograph.
+  useLayoutEffect(() => {
+    const root = carousel.current?.closest('main');
+    const story = root?.querySelector('[data-chrome-region="story"]');
+    if (!root || !story || root.hasAttribute('data-copy-tone') || !window.matchMedia?.(TONED).matches) return;
+    root.setAttribute('data-copy-wait', 'on');
+    const ended = (event: Event) => {
+      if (event.target === story) root.removeAttribute('data-copy-wait');
+    };
+    story.addEventListener('animationend', ended);
+    return () => {
+      story.removeEventListener('animationend', ended);
+      root.removeAttribute('data-copy-wait');
+    };
+  }, [carousel]);
 
   useEffect(() => {
     const root = carousel.current?.closest('main');
@@ -37,7 +87,8 @@ export function useCopyTone(carousel: RefObject<HTMLElement | null>, photoId: st
     // A contain photograph leaves the mat under part of the copy, and copyTone samples as if the photograph covered its
     // box, so it isn't measured: the theme's own scrim applies, with no tone from a photograph before it.
     if (image.closest('[data-crop="contain"]')) {
-      root.removeAttribute('data-copy-tone');
+      turn(root, null);
+      showWords(root);
       return;
     }
     let current = true;
@@ -54,7 +105,8 @@ export function useCopyTone(carousel: RefObject<HTMLElement | null>, photoId: st
       pending = new AbortController();
       void copyTone(image, copy, { position: positionOf(getComputedStyle(image).objectPosition), signal: pending.signal }).then((tone) => {
         if (!current || run !== latest || tone === null) return;
-        root.setAttribute('data-copy-tone', tone);
+        turn(root, tone);
+        showWords(root);
         if (photoId !== undefined) measured.set(photoId, tone);
       });
     };

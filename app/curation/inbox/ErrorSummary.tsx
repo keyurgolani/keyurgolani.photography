@@ -19,8 +19,9 @@ export interface SummaryEntry {
  * link to each record and field it's about. A link to something on this page moves focus there, as a fragment link
  * alone doesn't for a form field. `focusKey`, when set, takes focus to the summary each time it changes, so a
  * screen reader reads it once from there; a summary that doesn't take focus sits in the polite region it's placed in.
+ * `tone` is `change` for what may be no error at all.
  */
-export default function ErrorSummary({ id, title, entries, focusKey, state }: { id: string; title: string; entries: SummaryEntry[]; focusKey?: number; state?: string }) {
+export default function ErrorSummary({ id, title, entries, focusKey, state, tone = 'alert' }: { id: string; title: string; entries: SummaryEntry[]; focusKey?: number; state?: string; tone?: 'alert' | 'change' }) {
     const ref = useRef<HTMLElement>(null);
     useEffect(() => {
         if (focusKey !== undefined) ref.current?.focus();
@@ -33,7 +34,7 @@ export default function ErrorSummary({ id, title, entries, focusKey, state }: { 
         element.scrollIntoView?.({ block: 'center' });
     };
     return (
-        <section ref={ref} className={`${styles.notice} ${styles.errorSummary}`} data-tone="alert" data-state={state} aria-labelledby={`${id}-title`} tabIndex={focusKey === undefined ? undefined : -1}>
+        <section ref={ref} className={`${styles.notice} ${styles.errorSummary}`} data-tone={tone} data-state={state} aria-labelledby={`${id}-title`} tabIndex={focusKey === undefined ? undefined : -1}>
             <h3 className={styles.errorTitle} id={`${id}-title`}>
                 <CircleAlert size={17} aria-hidden="true" />
                 <span>{title}</span>

@@ -3,66 +3,107 @@
    that competes with the photograph. HomeChrome alone decides whether any of
    it shows. */
 
-/* Fills the chrome's story region and sits the copy at its bottom left, above the sequence controls. */
+/* Fills the chrome's story region and sits the copy at its bottom left, above the sequence controls. Everything takes a
+   whole row but the two links, which share the last one (.work, below). They stay the grid's own children, since each
+   fades alone (HomeChrome.module.css). */
 .story {
-  display: flex;
+  display: grid;
   min-height: 100%;
-  flex-direction: column;
-  justify-content: flex-end;
+  grid-template-columns: auto minmax(0, 1fr);
+  /* The first row takes the spare height, and its words stand at its foot. */
+  grid-template-rows: 1fr;
+  justify-items: start;
   /* --home-print-inline (HomeChrome.module.css) keeps the copy inside the print in every theme (P2-2). */
   padding: 1.5rem var(--home-print-inline, var(--site-gutter)) 1rem;
   color: var(--gah-scrim-ink, var(--gah-ink));
 }
 
 /* The title and statement, as wide as their longest line. --panel-fade is
-   how far the panel's fade reaches past them. */
+   how far the panel's box reaches past them. This box runs up to the menu, over the story's 1.5rem, and cuts the shade
+   there: large text lifts the title, and the shade lay over the menu's words. */
 .copy {
   --panel-fade: 6rem;
   position: relative;
+  display: grid;
+  align-self: stretch;
+  align-content: end;
   isolation: isolate;
-  align-self: flex-start;
   max-width: 100%;
+  clip-path: inset(-1.5rem -100vmax -100vmax);
+}
+
+.story > :not(.enter) {
+  grid-column: 1 / -1;
 }
 
 /* From 85rem the story yields the badge's lane: the copy ends where the
    panel, fade included, stops 16 px short of v1.1.0's badge, so the badge
    lands in v1.1.0's exact place beside a two-line title. --badge-lane comes
    from components/badgePlace.ts (V110_LANE), set only where Home has the
-   badge. Below 85rem the title would need a third line, so the badge lifts
-   above the story instead (badgePlace()), as it does for a title that still
-   reaches the lane. */
+   badge. Below 85rem the title would need a third line, so the badge moves
+   right of the story instead (badgePlace()), as it does for a title that still
+   reaches the lane. One that fits a line at its own width keeps it
+   (useOneLineTitle.ts), and only the statement yields. */
 @media (min-width: 85rem) {
   .copy[data-badge-lane] {
-    max-width: calc(50vw - var(--badge-lane) - var(--panel-fade) - var(--home-print-inline, var(--site-gutter)));
+    --copy-lane: calc(50vw - var(--badge-lane) - var(--panel-fade) - var(--home-print-inline, var(--site-gutter)));
+  }
+
+  .copy[data-badge-lane]:not([data-one-line]) {
+    max-width: var(--copy-lane);
+  }
+
+  .copy[data-one-line] .statement {
+    max-width: min(39ch, var(--copy-lane, 39ch));
   }
 }
 
-/* On a wide screen #18's vignette weighs left and fades to 0.46 at 38% of the
-   width, too little behind this text over a white photograph (rule 8). This
-   scrim sits behind the title and statement alone and fades out past their
-   edges, so the vignette stays as tuned. It's in the chrome, so it shows and
-   hides with it. A narrow screen's vignette is bottom-weighted and enough.
+/* On a wide screen this shade, behind the title and statement alone, is all
+   that carries them over a white photograph (rule 8), and it fades out past
+   their edges, so the rest of the photograph stays as it is. It's in the
+   chrome, so it shows and hides with it. An upright phone has the vignette.
    It's an element of its own, not a pseudo-element, so the badge can measure
    its box and keep clear of it (components/badgePlace.ts). */
 .panel {
   display: none;
 }
 
-@media (min-width: 40rem) {
+@media (min-width: 40rem), (min-width: 30rem) and (orientation: landscape) {
   .panel {
     display: block;
     position: absolute;
     z-index: -1;
-    /* It starts at the print's edge, not the screen's, so it never washes a theme's margin or frame, and its strength
-       is the theme's: Light and Bright lean on it alone (P1-1). */
+    /* From the title, not from the top of the box round it. */
+    grid-row-start: 1;
+    /* It starts at the print's edge, not the screen's, so it never washes a theme's margin or frame. This box is what the
+       portrait keeps 16 px clear of, and the shade may spill into that much. */
     inset: -3rem calc(-1 * var(--panel-fade)) -1.5rem calc(var(--gah-stage-inset, 0px) - var(--home-print-inline, var(--site-gutter)));
-    background: linear-gradient(90deg, rgb(var(--gah-scrim-rgb, 8 10 9) / var(--gah-panel-alpha, 0.6)) calc(100% - var(--panel-fade)), rgb(var(--gah-scrim-rgb, 8 10 9) / 0) 100%);
-    mask-image: linear-gradient(0deg, transparent 0, #000 1.5rem, #000 calc(100% - 3rem), transparent 100%);
+    clip-path: inset(-8rem -1rem -8rem 0);
     pointer-events: none;
+  }
+
+  /* A blurred sheet, whole behind the words: a gradient showed its edges and its corner on an open sky. Its strength is
+     the theme's (HomeChrome.module.css), or this. */
+  .panel::before {
+    content: '';
+    position: absolute;
+    inset: -0.75rem 3.25rem -2rem -8rem;
+    border-radius: 0 8rem 4rem 0;
+    background: rgb(var(--gah-scrim-rgb, 8 10 9) / var(--gah-panel-alpha, 0.78));
+    filter: blur(2.5rem);
+  }
+}
+
+/* Tighter on a low window, to be gone by the story's foot, where it's cut (HomeChrome.module.css). */
+@media (max-height: 30rem) {
+  .panel::before {
+    bottom: -0.25rem;
+    filter: blur(1.5rem);
   }
 }
 
 .title {
+  align-self: end;
   max-width: 12ch;
   margin: 0;
   font-family: var(--gah-font-serif);
@@ -76,16 +117,23 @@
 .statement {
   max-width: 39ch;
   margin: 0.75rem 0 0;
-  color: var(--gah-scrim-ink-soft, var(--gah-ink-soft));
+  color: var(--gah-scrim-ink-soft, var(--gah-caption-ink, var(--gah-ink-soft)));
   font-family: var(--gah-font-serif);
   font-size: var(--gah-type-statement);
   line-height: 1.25;
 }
 
-/* "Enter the series", the one primary action. */
+/* The title's own ink, whichever the photograph's tone gives it. */
+@media (prefers-contrast: more) {
+  .statement {
+    color: inherit;
+  }
+}
+
+/* "Enter the series", the one primary action, over the foot of the panel's shade. */
 .enter {
+  position: relative;
   display: inline-flex;
-  align-self: flex-start;
   min-height: 44px;
   align-items: center;
   margin-top: 1.25rem;
@@ -98,23 +146,28 @@
   font-size: var(--gah-type-ui);
   font-weight: 500;
   text-decoration: none;
-  /* All bodies of work sits beside it on a phone (below). */
-  anchor-name: --home-enter;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .enter:hover {
-    background: var(--gah-action-hover, #fff);
+    background: var(--gah-action-hover);
     color: var(--gah-action-hover-ink, var(--gah-action-ink));
   }
 }
 
-/* "All bodies of work", the secondary action under it (#4): the controls' own glass (styles/glass.css) and ink, as Retry,
+/* Black draws its action on a thin shade, and a ground that lets light through still does in forced colours, with the
+   photograph behind the words. The link beside it is the glass's Canvas there. */
+@media (forced-colors: active) {
+  .enter {
+    background: Canvas;
+  }
+}
+
+/* "All bodies of work", the secondary action after it (#4): the controls' own glass (styles/glass.css) and ink, as Retry,
    Skip and the failure note have, so it holds 4.5:1 over any photograph without competing with Enter's fill. The glass's
    rim is their edge; the border shows for a pointer, and in forced colours. */
 .work {
   display: inline-flex;
-  align-self: flex-start;
   min-height: 44px;
   align-items: center;
   margin-top: 0.5rem;
@@ -124,42 +177,33 @@
   color: var(--gah-control-ink, #fff);
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-ui);
+  font-weight: 500;
   text-decoration: none;
 }
 
-/* On a phone at default text it sits beside Enter the series, top to top and the stacked pair's 0.5rem apart, so the
-   story is no taller than without it (B7's CI fix). Under Enter it lifted the copy 52 px, and Dark's fixed phone wash,
-   which stays today's (HomeChrome.module.css), then left the title at 4.03:1 over a white photograph on Pixel 7. Both fit
-   from 360 px in every theme (Inter's advances: 140 + 8 + 153 px, against Bright's 304 px inside the print, the
-   narrowest). Below 360, or with the text enlarged, it stays under Enter, and Dark's wash follows the copy there as it
-   does today. Without anchoring it rides Enter's row at the story's right edge, its margin taking back its height. Only
-   the link after Enter moves: the empty state has no Enter, so its link stays under the heading. A phone held sideways
-   takes it too: stacked, the pair pushed the slideshow's controls past the bottom of the screen. */
-@media (min-width: 22.5rem) and (max-width: 39.99rem), (min-width: 40rem) and (max-height: 30rem) {
-  @supports (anchor-name: --home-enter) {
-    :global(main:not([data-text-enlarged])) .enter + .work {
-      position: absolute;
-      position-anchor: --home-enter;
-      top: anchor(top);
-      left: anchor(right);
-      margin-top: 0;
-      margin-left: 0.5rem;
-    }
-  }
-
-  @supports not (anchor-name: --home-enter) {
-    :global(main:not([data-text-enlarged])) .enter + .work {
-      align-self: flex-end;
-      margin-top: -44px;
-    }
+/* At default text it sits beside Enter the series, 0.5rem on, so the story is no taller than without it and the photograph
+   keeps the room. Under Enter on a phone it lifted the copy 52 px, and Dark's fixed phone wash, which stays today's
+   (HomeChrome.module.css), then left the title at 4.03:1 over a white photograph on Pixel 7. Both fit from 360 px in every
+   theme (Inter's advances: 138 + 8 + 156 px, against Bright's 304 px inside the print, the narrowest). Below 360, or with
+   the text enlarged, it stays under Enter, and Dark's wash follows the copy there as it does today. Only the link after
+   Enter moves: the empty state has no Enter, so its link stays under the heading. */
+@media (min-width: 22.5rem) {
+  :global(main:not([data-text-enlarged])) .enter + .work {
+    grid-column: 2;
+    align-self: end;
+    margin: 0 0 0 0.5rem;
   }
 }
 
 /* The smallest phones held sideways are too narrow for that row and the controls together (HomeChrome.module.css), so
-   the story closes up instead and the controls stay whole under it. */
-@media (orientation: landscape) and (max-width: 41.49rem) and (max-height: 24rem) {
+   the story closes up instead, its statement in two lines, and the controls stay whole under it. */
+@media (orientation: landscape) and (max-width: 39.99rem) and (max-height: 24rem) {
   .story {
     padding-top: 0.5rem;
+  }
+
+  .statement {
+    max-width: 48ch;
   }
 
   .enter {
@@ -178,11 +222,11 @@
 @media (prefers-reduced-motion: no-preference) {
   .enter,
   .work {
-    transition: scale var(--motion-base) var(--ease-spring);
+    transition: var(--control-fade), scale var(--motion-base) var(--ease-spring);
   }
 
   :is(.enter, .work):is(:active, :has([data-pending])) {
-    scale: 0.95;
+    scale: var(--press-scale);
   }
 }
 
@@ -208,6 +252,13 @@
   font-size: var(--gah-type-ui);
 }
 
+/* In one step under reduced motion, whose 0.01 ms transition (app/globals.css) brought the note's padding and then its
+   text's size a frame late each, moving the title three times. The region's own padding (below) came late too. */
+.sequence,
+.failure {
+  transition: none;
+}
+
 .failure p {
   margin: 0;
 }
@@ -228,6 +279,7 @@
   color: var(--gah-control-ink, #fff);
   font: inherit;
   font-size: var(--gah-type-ui);
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -262,5 +314,33 @@
     bottom: calc(100% + 44px + 0.5rem);
     width: max-content;
     max-width: 18rem;
+  }
+}
+
+/* On a phone held sideways the note, its actions and the controls stand in one row, as low as the controls alone: stacked,
+   they ran off the foot of the screen, Retry with them. From 46rem a long note folds instead of the row. Below it the
+   controls take a row of their own when they must, and where that's still too tall the statement gives up its place until
+   a photograph lands, and the portrait doesn't take it. Enlarged text scrolls, and keeps the stack. */
+@media (max-height: 30rem) {
+  :global(main:not([data-text-enlarged])) .sequence:has(.failure[data-failed]) {
+    flex-flow: wrap;
+    align-items: center;
+    justify-content: flex-end;
+  }
+}
+
+@media (min-width: 46rem) and (max-height: 30rem) {
+  :global(main:not([data-text-enlarged])) .sequence:has(.failure[data-failed]) {
+    flex-wrap: nowrap;
+  }
+
+  :global(main:not([data-text-enlarged])) .sequence > :not(.failure) {
+    flex: none;
+  }
+}
+
+@media (max-width: 45.99rem) and (max-height: 24rem) {
+  :global(main:not([data-text-enlarged])):has(.failure[data-failed]) :is(.statement, :global([data-home-badge])) {
+    display: none;
   }
 }
