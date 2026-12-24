@@ -2047,6 +2047,12 @@ describe('CatalogHome', () => {
     });
 
     describe('markers', () => {
+      it('gives a screen reader the navigation before main, not inside it', async () => {
+        await renderHome();
+        const owner = main().previousElementSibling!;
+        expect(document.getElementById(owner.getAttribute('aria-owns')!)).toContainElement(screen.getByRole('navigation', { name: 'Primary' }));
+      });
+
       it('marks the state and the revision on Home\'s main', async () => {
         await renderHome();
         expect(main()).toHaveAttribute('data-home-state', 'ready');
