@@ -195,6 +195,7 @@ const failure = () => screen.getByRole('status').textContent;
 describe('CatalogHome', () => {
   beforeEach(async () => {
     vi.resetModules();
+    sessionStorage.clear();
     // After the reset, so it's the module graph each test then imports CatalogHome into.
     chromeHook.use = (await import('../useHomeChrome')).useHomeChrome;
     vi.useFakeTimers();
@@ -476,6 +477,65 @@ describe('CatalogHome', () => {
       // The next one was mounted, and loads: the move lands.
       load(0);
       expect(position()).toBe('04 / 04');
+    });
+
+    /** The page opened again in the same tab: the module's memory goes, the tab's own storage stays. */
+    const reload = async () => {
+      vi.resetModules();
+      chromeHook.use = (await import('../useHomeChrome')).useHomeChrome;
+      document.documentElement.setAttribute('data-home-return', '');
+    };
+
+    it('after a reload it carries on from the photograph left on screen, still paused, with no opening', async () => {
+      const first = await renderHome();
+      load(3);
+      click('Next photograph');
+      load(0);
+      click('Pause slideshow');
+      first.unmount();
+      await reload();
+      await renderHome();
+      expect(screen.queryByTestId('hero-reveal')).toBeNull();
+      expect(main()).toHaveAttribute('data-interface-state', 'interactive');
+      expect(document.documentElement).not.toHaveAttribute('data-home-return');
+      expect(position()).toBe('04 / 04');
+      load(0);
+      expect(playback()).toBe('paused');
+      expect(button('Play slideshow')).toBeInTheDocument();
+    });
+
+    it('after a reload onto a new revision it starts over on that one, and with a storage it cannot read it is a first visit', async () => {
+      const first = await renderHome();
+      load(3);
+      click('Next photograph');
+      load(0);
+      first.unmount();
+      await reload();
+      const second = await renderHome(published({ revision: 'b' }));
+      expect(position()).toBe('03 / 04');
+      expect(loading()).toBe('false');
+      second.unmount();
+      sessionStorage.setItem('home-visit-1', '{');
+      await reload();
+      await renderHome();
+      expect(screen.getByTestId('hero-reveal')).toBeInTheDocument();
+      expect(document.documentElement).not.toHaveAttribute('data-home-return');
+    });
+
+    it('a preview of Home, at another address, neither reads the visit nor leaves one', async () => {
+      window.history.replaceState(null, '', '/curation/preview/draft/site');
+      try {
+        const first = await renderHome();
+        load(3);
+        expect(sessionStorage.getItem('home-visit-1')).toBeNull();
+        first.unmount();
+        sessionStorage.setItem('home-visit-1', JSON.stringify({ paused: true, place: null }));
+        await reload();
+        await renderHome();
+        expect(screen.getByTestId('hero-reveal')).toBeInTheDocument();
+      } finally {
+        window.history.replaceState(null, '', '/');
+      }
     });
 
     it('plays the brief opening when another page here led to it, and the full one when the browser opened it', async () => {

@@ -12,7 +12,7 @@ import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import { stepForKey } from '@/components/viewer/viewerKeys';
 import type { HomeLoopSeries, HomeSeries, PublishedHome } from '@/lib/catalog/projections/home';
 import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
-import { hasCompletedHomeHeroIntro, lastHomePlace, markHomeHeroIntroCompleted, rememberHomePlace, type HomePlace } from '@/utils/homeHeroCache';
+import { HOME_RETURN_ATTRIBUTE, hasCompletedHomeHeroIntro, lastHomePlace, markHomeHeroIntroCompleted, rememberHomePlace, restoreHomeVisit, type HomePlace } from '@/utils/homeHeroCache';
 import CatalogSequence from './CatalogSequence';
 import HomeChromeController, { HomeChrome, HomeVignette } from './HomeChromeController';
 import { homeLoopOf } from './homeLoop';
@@ -38,7 +38,23 @@ import styles from './CatalogHome.module.css';
  * by #18's no-photo hold. Every prop ships to visitors, so it takes only the projection and
  * About's portrait view, whose URLs and alt About already shows.
  */
-export default function CatalogHome({ home, portrait = null }: { home: PublishedHome; portrait?: AboutPortraitView | null }) {
+export default function CatalogHome(props: CatalogHomeProps) {
+  // The server can't know this tab was here before, so its HTML is a first visit's, which hydrates as it is. Before that
+  // paints, a tab that was starts over as coming back does, on the photograph and the Pause it left.
+  const [restored, setRestored] = useState(false);
+  useLayoutEffect(() => {
+    if (restoreHomeVisit()) setRestored(true);
+    document.documentElement.removeAttribute(HOME_RETURN_ATTRIBUTE);
+  }, []);
+  return <HomeVisit key={String(restored)} {...props} />;
+}
+
+interface CatalogHomeProps {
+  home: PublishedHome;
+  portrait?: AboutPortraitView | null;
+}
+
+function HomeVisit({ home, portrait = null }: CatalogHomeProps) {
   const series = home.featuredSeries;
   const key = `${home.catalogRevision} ${series?.id}`;
   // Coming back to Home in the same tab carries on from the photograph left on screen, whichever series this render

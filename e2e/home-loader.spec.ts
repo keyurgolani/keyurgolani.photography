@@ -303,6 +303,38 @@ test.describe("About's portrait in the intro", () => {
         await expect(badge(page)).not.toHaveAttribute('data-lingering', { timeout: LINGER + 2000 });
     });
 
+    test('a reload never paints the intro, and carries on from the photograph that was on screen', async ({ page }, testInfo) => {
+        runsOn(testInfo, 'desktop', 'mobile');
+        // Every frame of each load: whether the intro's cover showed.
+        await page.addInitScript(() => {
+            const seen = { cover: false };
+            (window as unknown as { __cover: typeof seen }).__cover = seen;
+            const sample = () => {
+                const el = document.querySelector('[class*="grainOverlay"]');
+                if (el && getComputedStyle(el).visibility !== 'hidden') seen.cover = true;
+                requestAnimationFrame(sample);
+            };
+            requestAnimationFrame(sample);
+        });
+        const covered = () => page.evaluate(() => (window as unknown as { __cover: { cover: boolean } }).__cover.cover);
+        const shown = page.locator('[data-photo-id][aria-hidden="false"][data-decoded]');
+        setPhotoFixtures(page, ['white', 'gray', 'black']);
+        await page.goto('/');
+        await waitForHydration(page);
+        await expect(main(page)).toHaveAttribute('data-home-intro', 'settled', { timeout: 20_000 });
+        expect(await covered()).toBe(true);
+        const opening = await shown.getAttribute('data-photo-id');
+        await page.keyboard.press('ArrowRight');
+        await expect(shown).not.toHaveAttribute('data-photo-id', opening!);
+        const left = await shown.getAttribute('data-photo-id');
+        await page.reload();
+        await waitForHydration(page);
+        await expect(main(page)).toHaveAttribute('data-home-intro', 'settled');
+        await expect(shown).toHaveAttribute('data-photo-id', left!);
+        await expect(main(page)).toBeVisible();
+        expect(await covered()).toBe(false);
+    });
+
     test('under reduced motion there is no intro, and the badge shows in its place, at once, once loading ends, and never tilts', async ({ page }, testInfo) => {
         runsOn(testInfo, 'desktop', 'mobile');
         await page.emulateMedia({ reducedMotion: 'reduce' });

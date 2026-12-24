@@ -291,7 +291,7 @@ test.describe('normal motion', () => {
         shortScreenChecks('advancing', SHORT_SCREENS);
     });
 
-    test('a Pause survives client navigation away and back, and a reload forgets it', async ({ page }) => {
+    test('a Pause survives client navigation away and back, and a reload', async ({ page }) => {
         await openHome(page);
         await pause(page).focus();
         await page.keyboard.press('Enter');
@@ -308,8 +308,8 @@ test.describe('normal motion', () => {
 
         await page.reload();
         await waitForHydration(page);
-        await expect(stage(page)).toHaveAttribute('data-playback', 'advancing', { timeout: 20_000 });
-        await expect(pause(page)).toHaveCount(1);
+        await expect(stage(page)).toHaveAttribute('data-playback', 'paused', { timeout: 20_000 });
+        await expect(play(page)).toHaveCount(1);
     });
 });
 
