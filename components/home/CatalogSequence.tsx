@@ -179,7 +179,7 @@ export default function CatalogSequence({ photoIds, photos, recordsFailed, faile
             data-crop={crop}
             data-decoded={decoded.has(id) ? '' : undefined}
             data-failed={failed.has(id) ? '' : undefined}
-            style={frameOf(record?.focalPoint)}
+            style={frameOf(record)}
             onTransitionEnd={(event) => {
               if (outgoing && event.propertyName === 'opacity' && event.target === event.currentTarget) {
                 setStage((current) => (current.outgoing.includes(id) ? { ...current, outgoing: current.outgoing.filter((other) => other !== id) } : current));
@@ -220,14 +220,16 @@ export default function CatalogSequence({ photoIds, photos, recordsFailed, faile
 /**
  * A slide's frame (#4): its photograph's focal point as `--focal-x` and
  * `--focal-y`, which HomeSequence.module.css cuts a cover crop on, its LQIP
- * included. On the slide, so the server HTML frames the opening photograph as
- * the client does. A contain crop is shown whole and centred instead.
+ * included, and its shape as `--shape`, which an upright phone draws it in. On
+ * the slide, so the server HTML frames the opening photograph as the client
+ * does. A contain crop is shown whole and centred instead.
  */
-function frameOf(focalPoint: CatalogPhoto['focalPoint'] | undefined): React.CSSProperties {
-  const { x, y } = focalPoint ?? { x: 0.5, y: 0.5 };
+function frameOf(record: CatalogPhoto | undefined): React.CSSProperties {
+  const { x, y } = record?.focalPoint ?? { x: 0.5, y: 0.5 };
+  const image = record?.image;
   // To two places, so floating point never writes 7.000000000000001%.
   const percent = (value: number) => `${Math.round(value * 10000) / 100}%`;
-  return { '--focal-x': percent(x), '--focal-y': percent(y) } as React.CSSProperties;
+  return { '--focal-x': percent(x), '--focal-y': percent(y), ...(image && { '--shape': Number((image.width / image.height).toFixed(4)) }) } as React.CSSProperties;
 }
 
 interface SlideImageProps {

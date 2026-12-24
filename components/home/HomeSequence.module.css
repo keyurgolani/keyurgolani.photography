@@ -143,9 +143,11 @@
 @media (max-width: 39.99rem) and (orientation: portrait) {
   .carousel {
     position: absolute;
-    inset: var(--site-nav-height) var(--gah-stage-inset, 0px) min(20rem, 56dvh);
+    inset: calc(var(--site-nav-height) + var(--gah-room-sm, 0px)) var(--gah-stage-inset, 0px) calc(min(20rem, 56dvh) + var(--gah-room-sm, 0px));
     width: auto;
     height: auto;
+    container-type: size;
+    overflow: visible;
     box-shadow: none;
     background: none;
     isolation: isolate;
@@ -165,6 +167,18 @@
 
   .slide[data-decoded] .slideImage {
     background-image: none !important;
+  }
+
+  /* The theme's mat hangs on the photograph itself, whose box is its own shape (CatalogSequence's --shape). The carousel
+     leaves room for it over and under a tall one. */
+  .slide > picture {
+    width: min(100cqw, 100cqh * var(--shape));
+    height: min(100cqh, 100cqw / var(--shape));
+    margin: auto;
+  }
+
+  .slide:not([data-failed]) > picture {
+    box-shadow: var(--gah-stage-surround, none);
   }
 
   .zoom {

@@ -82,6 +82,21 @@ describe('Enter the series in Black', () => {
 describe("Home on an upright phone", () => {
   const sequence = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../HomeSequence.module.css', import.meta.url)), 'utf8'));
 
+  it("hangs the theme's mat on the photograph itself, in a box of its own shape, but not round one that failed", () => {
+    const of = (selector: string, prop: string) => {
+      let value: string | undefined;
+      sequence.walkRules(selector, (rule) => {
+        if ((rule.parent as AtRule).params === UPRIGHT) rule.walkDecls(prop, (decl) => void (value = decl.value));
+      });
+      return value;
+    };
+    expect(of('.slide:not([data-failed]) > picture', 'box-shadow')).toBe('var(--gah-stage-surround, none)');
+    expect(of('.slide > picture', 'width')).toBe('min(100cqw, 100cqh * var(--shape))');
+    expect(of('.slide > picture', 'height')).toBe('min(100cqh, 100cqw / var(--shape))');
+    // The mat is outside the photograph, so nothing clips it at the carousel's edge.
+    expect(of('.carousel', 'overflow')).toBe('visible');
+  });
+
   it('shows the photograph whole, without the slow zoom that would crop it', () => {
     const decls: string[] = [];
     sequence.walkAtRules('media', (rule) => {
