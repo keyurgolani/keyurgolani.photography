@@ -1481,6 +1481,31 @@ describe('CatalogHome', () => {
         expect(position()).toBe('04 / 04');
       });
 
+      it('marks the arrow of a move of the visitor\'s that waits on its photograph, and none for Home\'s own', async () => {
+        await renderHome();
+        const busy = () => ['Previous photograph', 'Next photograph'].filter((name) => button(name).getAttribute('aria-busy') === 'true');
+        load(3);
+        act(() => {
+          fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
+        });
+        expect(busy()).toEqual(['Previous photograph']);
+        load(1);
+        expect(busy()).toEqual([]);
+        click('Next photograph');
+        tick();
+        expect(busy()).toEqual([]);
+        load(0);
+        click('Next photograph');
+        expect(busy()).toEqual(['Next photograph']);
+        fail(4);
+        // The note says it now, until Retry waits again.
+        expect(busy()).toEqual([]);
+        click('Retry');
+        expect(busy()).toEqual(['Next photograph']);
+        load(4);
+        expect(busy()).toEqual([]);
+      });
+
       it('mounts only the photograph on screen, the one it moves to, and the one after that, and lets the one before go once it has faded', async () => {
         await renderHome();
         load(3);

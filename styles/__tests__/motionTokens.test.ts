@@ -25,6 +25,8 @@ const SET_PIECES: Record<string, number> = {
     'components/home/HomeSequence.module.css': 2,
     // A loading page stays blank for its first second.
     'components/site/LoadingState.module.css': 1,
+    // Home's count holds still until a move is 400 ms late, under reduced motion too.
+    'components/home/HomeSequenceControls.module.css': 1,
     // About's first light.
     'components/ExternalLinks.module.css': 2,
 };

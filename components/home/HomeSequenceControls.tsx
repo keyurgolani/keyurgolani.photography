@@ -19,6 +19,8 @@ interface HomeSequenceControlsProps {
   onPrev: () => void;
   onNext: () => void;
   onTogglePlayback: () => void;
+  /** The arrow whose move is still waiting on its photograph. The position stays on the one on screen, and softens. */
+  busy?: 'prev' | 'next';
   onPointerEnter?: (event: React.PointerEvent<HTMLDivElement>) => void;
   onPointerLeave?: (event: React.PointerEvent<HTMLDivElement>) => void;
   /** Previous and Next, for a caller that gives focus back to the one that started a move (#4). */
@@ -40,6 +42,7 @@ const HomeSequenceControls: React.FC<HomeSequenceControlsProps> = ({
   onPrev,
   onNext,
   onTogglePlayback,
+  busy,
   onPointerEnter,
   onPointerLeave,
   previousRef,
@@ -60,14 +63,14 @@ const HomeSequenceControls: React.FC<HomeSequenceControlsProps> = ({
       onPointerLeave={onPointerLeave}
     >
       <div className={styles.row}>
-        <button ref={previousRef} type="button" className={styles.button} aria-label="Previous photograph" onClick={onPrev}>
+        <button ref={previousRef} type="button" className={styles.button} aria-label="Previous photograph" aria-busy={busy === 'prev' || undefined} onClick={onPrev}>
           <ChevronLeft size={24} aria-hidden="true" />
         </button>
         {/* Padded to the digits of the total, as the Viewer's is (#4, #7): 07 / 12, 007 / 115. */}
         <span className={styles.position} aria-hidden={loading || undefined}>
           {loading ? 'Loading' : positionLabel(index + 1, count)}
         </span>
-        <button ref={nextRef} type="button" className={styles.button} aria-label="Next photograph" onClick={onNext}>
+        <button ref={nextRef} type="button" className={styles.button} aria-label="Next photograph" aria-busy={busy === 'next' || undefined} onClick={onNext}>
           <ChevronRight size={24} aria-hidden="true" />
         </button>
         {/* aria-disabled, not disabled, keeps it in the keyboard order under reduced motion. */}

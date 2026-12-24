@@ -314,6 +314,8 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
 
   // Focus: the Previous or Next that started the visitor's move, and the actions it should come back from.
   const origin = useRef<'prev' | 'next' | null>(null);
+  /** The arrow the visitor's latest move went by, by a press, a key or a swipe. */
+  const [way, setWay] = useState<'prev' | 'next'>('next');
   const previousRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const enterRef = useRef<HTMLAnchorElement>(null);
@@ -370,10 +372,12 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
 
   const prev = useCallback(() => {
     origin.current = 'prev';
+    setWay('prev');
     playback.prev();
   }, [playback]);
   const next = useCallback(() => {
     origin.current = 'next';
+    setWay('next');
     playback.next();
   }, [playback]);
   // Left and Right move as the arrows on screen do, by the Viewer's own rule, once the opening is over. The controller
@@ -410,6 +414,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
   // Skip moves on as Next does, so focus comes back to Next once it lands, whichever control started the move before.
   const skip = useCallback(() => {
     origin.current = 'next';
+    setWay('next');
     playback.next();
   }, [playback]);
   // Home's own moves start nothing the visitor would come back to.
@@ -450,6 +455,8 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
 
   const handleSettled = useCallback(() => setIsSettled(true), []);
   const announce = playback.source === 'manual' ? 'polite' : 'off';
+  // The visitor's own move, while the photograph before stays up in its place: the arrow says it was heard.
+  const moving = playback.source === 'manual' && waitingOn !== null && waitingOn !== shownId;
 
   return (
     <div ref={insideRef} className="contents" data-playback={playback.playbackState}>
@@ -529,6 +536,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
               onPrev={prev}
               onNext={next}
               onTogglePlayback={togglePlayback}
+              busy={moving ? way : undefined}
               previousRef={previousRef}
               nextRef={nextRef}
               {...pointerHandlers}
