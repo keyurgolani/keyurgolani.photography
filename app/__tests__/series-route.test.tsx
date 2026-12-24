@@ -570,7 +570,7 @@ describe('the page', () => {
     it('cuts chapters out of the one order: a lead run, then each chapter\'s list starting at its position', async () => {
         const doc = await documentOf();
         const sequence = doc.querySelector('section[aria-labelledby="series-sequence"]');
-        expect(sequence?.querySelector('h2')?.textContent).toBe('Sequence');
+        expect(sequence?.querySelector('h2')?.textContent).toBe('Photographs');
         const lists = [...(sequence?.querySelectorAll('ol') ?? [])].map((list) => ({
             heading: list.closest('section[aria-labelledby^="series-chapter-"]')?.querySelector('h3')?.textContent ?? null,
             start: list.getAttribute('start'),

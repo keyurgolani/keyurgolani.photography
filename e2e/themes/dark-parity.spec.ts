@@ -516,7 +516,7 @@ const focusInPlace = async (target: Locator) => {
     // The ring draws only on :focus-visible: a shot without it would compare nothing.
     expect(await target.evaluate((element) => element.matches(':focus-visible')), 'the focused element shows its ring').toBe(true);
 };
-const toSequence = (page: Page) => scrollToWhole(page.getByRole('heading', { name: 'Sequence' }));
+const toSequence = (page: Page) => scrollToWhole(page.locator('#series-sequence'));
 /** A primary nav link other than the current page's. */
 const navLink = (page: Page) => page.locator('nav[aria-label="Primary"] ul a:not([aria-current])').first();
 /** Hovers `target`, which must be there: a state act on nothing would compare nothing. */

@@ -486,6 +486,17 @@ describe('SeriesSequence on a deep entry (?photo=, B5)', () => {
         expect(status()).toBe('Showing photographs 101 to 200 of 250.');
     });
 
+    it('shows its own heading over a run with no chapter, and leaves a chapter that comes first to its title', () => {
+        const heading = () => document.getElementById('series-sequence') as HTMLElement;
+        const view = show();
+        expect(heading()).toHaveTextContent('Photographs');
+        expect(heading()).not.toHaveClass('sr-only');
+        view.unmount();
+        show({ chapters: [{ id: 'ch-one', title: 'Fixture chapter one', startPosition: 1 }] });
+        expect(heading()).toHaveTextContent('Photographs');
+        expect(heading()).toHaveClass('sr-only');
+    });
+
     it('puts a chapter that started before the loaded pages over them, then joins them up when the earlier page arrives', async () => {
         deep({ chapters: [{ id: 'ch-early', title: 'Fixture chapter early', startPosition: 50 }] });
         const heading = screen.getByRole('heading', { name: 'Fixture chapter early' });

@@ -64,7 +64,8 @@ export const TALL_SLOT_RATIO = 4 / 5;
 const NEXT_WIDTH = 'clamp(26rem, 33vw, 64rem)';
 export const nextSizes = (image: { width: number; height: number } | null) =>
     `(max-width: 27.99rem) calc(100vw - 2rem), min(${NEXT_WIDTH}, ${image === null ? 90 : Number(((60 * image.width) / image.height).toFixed(2))}vh)`;
-export const SEQUENCE_HEADING = 'Sequence';
+/** Over the photographs. A chapter's title that comes first stands alone, and this is for screen readers only. */
+export const SEQUENCE_HEADING = 'Photographs';
 
 /**
  * #6's continuation copy, final (B5). The buttons keep short names, apart

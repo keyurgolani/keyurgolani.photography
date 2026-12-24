@@ -410,7 +410,7 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
             <a href={`#${AFTER_ID}`} className={`${styles.moreButton} ${styles.skip}`} onClick={skip}>
                 {SKIP_PHOTOGRAPHS}
             </a>
-            <h2 id="series-sequence" className={styles.sequenceHeading}>
+            <h2 id="series-sequence" className={sections[0]?.chapter ? 'sr-only' : styles.sequenceHeading}>
                 {SEQUENCE_HEADING}
             </h2>
 
