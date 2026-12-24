@@ -57,8 +57,7 @@ const ROUTES: readonly Route[] = [
     { name: 'the Viewer', path: `/work/${HOME_SERIES.slug}/photo/${HOME_OPENING}`, nav: false, ground: CC_GROUND, light: LIGHT_PAPER, bottom: 'chrome',
         // Dark's rgba(8, 11, 10, 0.9) over the bands' edge, and Light's solid sheet.
         chrome: { dark: [9, 12, 11], light: [242, 237, 227] } },
-    // The paper's ribs darken it by under 5% at the edges.
-    // Light's About paper has no ribs, so it holds its ground exactly.
+    // About's paper is plain, in every theme.
     { name: 'About', path: '/about', nav: true, ground: GAH_GROUND, light: LIGHT_PAPER, bottom: 'ground', tolerance: 10 },
     { name: 'the 404', path: '/does-not-exist', nav: true, ground: GAH_GROUND, light: LIGHT_PAPER, bottom: 'ground' },
 ];

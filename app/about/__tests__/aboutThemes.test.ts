@@ -73,7 +73,6 @@ describe('About in each theme', () => {
   it("paints Dark with the shell's own dark: its ground, its caption and its panel", () => {
     const t = themeTokens('dark');
     expect(t['--lts-paper']).toBe(shellToken('--gah-ground'));
-    expect(t['--lts-ribs']).toBe('none');
     expect(t['--lts-link-rule']).toBe(shellToken('--gah-rule-strong'));
     expect([t['--lts-frame-width'], t['--lts-frame-ground'], t['--lts-caption-bg']]).toEqual(['0px', t['--lts-paper'], 'transparent']);
     expect(t['--lts-shadow']).toBe('none');
@@ -103,11 +102,11 @@ describe('About in each theme', () => {
     expect(contrast(over(t['--lts-ink-soft'], panel), panel), 'alias').toBeGreaterThanOrEqual(4.5);
   });
 
-  it('puts Black on the screen\'s black: no paper, no ribs, no mat, no shadow, and the caption on the black', () => {
+  it('puts Black on the screen\'s black: no paper, no mat, no shadow, and the caption on the black', () => {
     const t = themeTokens('black');
     expect([t['--lts-paper'], t['--lts-frame'], t['--lts-frame-ground']]).toEqual(['#000', '#000', '#000']);
     expect(siteGround('black')).toBe('#000000');
-    expect([t['--lts-ribs'], t['--lts-shadow'], t['--lts-caption-bg']]).toEqual(['none', 'none', 'transparent']);
+    expect([t['--lts-shadow'], t['--lts-caption-bg']]).toEqual(['none', 'transparent']);
   });
 
   it('draws no box or resting glow round a link in Black', () => {

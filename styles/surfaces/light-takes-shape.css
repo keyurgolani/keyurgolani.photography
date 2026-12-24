@@ -4,8 +4,6 @@
   --lts-paper: #f4ecd7;
   --lts-ink: #292a28;
   --lts-ink-soft: #5b564c;
-  --lts-rib: rgba(93, 73, 42, 0.045);
-  --lts-ribs: repeating-linear-gradient(90deg, var(--lts-rib) 0 1px, transparent 1px 9%);
   --lts-rule-strong: rgba(41, 42, 40, 0.42);
   /* The mat is solid, or the near-black ground under it greys it. The name sits on the mat, not on a band of its own. */
   --lts-frame: #fffaea;
