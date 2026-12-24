@@ -83,17 +83,18 @@
   transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
 }
 
-/* Pointed at or focused, the mark answers as the theme circle at the other end does: a full-ink ring in a soft halo. */
-.wordmark:focus-visible .monogram {
-  border-color: var(--gah-ink);
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--gah-ink) 9%, transparent);
-}
-
+/* Pointed at, the mark answers as the theme circle at the other end does: a full-ink ring in a soft halo. By keyboard the
+   ring is enough: the halo is wider than the link, and ran under its focus ring. */
 @media (hover: hover) and (pointer: fine) {
   .wordmark:hover .monogram {
     border-color: var(--gah-ink);
     box-shadow: 0 0 0 5px color-mix(in srgb, var(--gah-ink) 9%, transparent);
   }
+}
+
+.wordmark:focus-visible .monogram {
+  border-color: var(--gah-ink);
+  box-shadow: none;
 }
 
 .name {

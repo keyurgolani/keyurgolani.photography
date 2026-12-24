@@ -231,9 +231,13 @@ test('the KG mark answers the pointer and the keyboard alike', async ({ page }, 
         await parkPointer(page);
         await expect(mark).toHaveCSS('box-shadow', 'none');
     }
+    // By keyboard its ring turns full ink too, with no halo, which would run under the focus ring.
+    const resting = await mark.evaluate((el) => getComputedStyle(el).borderTopColor);
     await page.keyboard.press('Tab');
     await wordmark.focus();
-    await expect(mark).not.toHaveCSS('box-shadow', 'none');
+    await expect(mark).not.toHaveCSS('border-top-color', resting);
+    await expect(mark).toHaveCSS('border-top-color', await mark.evaluate((el) => getComputedStyle(el).color));
+    await expect(mark).toHaveCSS('box-shadow', 'none');
 });
 
 test.describe('on /about at short screens, over the in-flow portrait', () => {
