@@ -254,3 +254,11 @@ describe('the 503 in Black', () => {
         expect(source).toContain("'html[data-theme=black] .mark{border-color:#fff;background:#fff;color:#000}'");
     });
 });
+
+describe("the Publish screen's headings", () => {
+    it.each(['.groupHeading', '.warningsHeading', '.resultHeading'])('sets %s in the sans, as every other heading there (gc-11)', (selector) => {
+        const css = read('app/curation/publish/publish.module.css');
+        const rule = new RegExp(`\\n\\${selector} \\{([^}]*)\\}`).exec(css);
+        expect(rule?.[1]).toContain('font-family: var(--gah-font-sans)');
+    });
+});
