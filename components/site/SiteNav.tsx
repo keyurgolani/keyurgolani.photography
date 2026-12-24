@@ -14,10 +14,13 @@ import styles from './SiteNav.module.css';
  * so Home's chrome places it and decides when it shows. Its hrefs come from
  * the site's RouteBuilder, so inside #16's preview they stay in the preview.
  * It looks the same on every page, but for the glass Home's floats on.
+ *
+ * `lost` is for the not-found page, which is no section's, whatever its address says: no link is the current page.
  */
-export default function SiteNav() {
+export default function SiteNav({ lost = false }: { lost?: boolean }) {
   const routes = useSiteRoutes();
-  const section = currentSection(usePathname(), routes.basePath);
+  const here = currentSection(usePathname(), routes.basePath);
+  const section = lost ? null : here;
   return (
     <nav aria-label="Primary" className={styles.nav} data-glass={section === 'home' ? 'bar' : undefined}>
       <div className={styles.start}>

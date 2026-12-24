@@ -63,6 +63,12 @@ describe('SiteNav', () => {
     expect(within(primary()).getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))).toEqual([]);
   });
 
+  it('marks nothing on a page that was not found, even under /work/', () => {
+    navigation.pathname = '/work/no-such-series';
+    render(<SiteNav lost />);
+    expect(within(primary()).getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))).toEqual([]);
+  });
+
   it('marks a pressed link while its page is on the way, without touching its name or the current page', () => {
     navigation.pathname = '/work';
     const { rerender } = render(<SiteNav />);

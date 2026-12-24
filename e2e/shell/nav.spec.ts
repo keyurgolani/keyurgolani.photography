@@ -183,6 +183,11 @@ for (const path of ['/work', '/about']) {
     });
 }
 
+test('a missing page under /work/ marks no link as the current page', async ({ page }) => {
+    await open(page, '/work/does-not-exist');
+    await expect(primary(page).locator('[aria-current]')).toHaveCount(0);
+});
+
 for (const width of [320, 1280]) {
     test(`on / the revealed SiteNav and the slideshow controls don't overlap at ${width} px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 });
