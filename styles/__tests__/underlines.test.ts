@@ -6,7 +6,7 @@ const HOVER = '(hover: hover) and (pointer: fine)';
 
 describe('underlines', () => {
   it.each([
-    ["a series' name on Work", PUBLIC_SHEETS.work, '.seriesTitle', '.entry:hover .seriesTitle'],
+    ["a series' name on Work", PUBLIC_SHEETS.work, '.link', '.entry:hover .link'],
     ["a photograph's title", PUBLIC_SHEETS.series, '.entryTitle', '.entry:hover + .caption .entryTitle'],
     ["the next series' name", PUBLIC_SHEETS.series, '.nextTitle', '.nextLink:hover .nextTitle'],
   ])('%s, pointed at, eases its line in', (_, file, title, pointed) => {
@@ -14,6 +14,10 @@ describe('underlines', () => {
     expect(value(file, title, 'text-underline-offset')).toBe('0.2em');
     expect(value(file, title, 'transition')).toBe('text-decoration-color var(--motion-fast) var(--ease-standard)');
     expect(value(file, pointed, 'text-decoration-color', HOVER)).toBe('currentColor');
+  });
+
+  it("a series' name on Work keeps its line on the link, whose own ink Safari gives a line set outside it", () => {
+    expect(value(PUBLIC_SHEETS.work, '.seriesTitle', 'text-decoration')).toBeUndefined();
   });
 
   it.each([
