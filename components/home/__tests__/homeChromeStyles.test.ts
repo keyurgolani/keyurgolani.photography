@@ -5,9 +5,12 @@ import postcss, { type AtRule } from 'postcss';
 import { describe, expect, it } from 'vitest';
 
 const sheet = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../HomeChrome.module.css', import.meta.url)), 'utf8'));
-const last = (selector: string, prop: string) => {
+/** An upright phone, whose photograph is whole and whose words stand on the ground. */
+const UPRIGHT = '(max-width: 39.99rem) and (orientation: portrait)';
+const last = (selector: string, prop: string, upright = false) => {
   let value: string | undefined;
   sheet.walkRules((rule) => {
+    if (((rule.parent as AtRule).params === UPRIGHT) !== upright) return;
     if (rule.selectors.includes(selector)) rule.walkDecls(prop, (decl) => void (value = decl.value));
   });
   return value;
@@ -65,6 +68,25 @@ describe("Home's chrome fades its pieces, not its layer", () => {
     sheet.walkRules(/data-home-loading/, (rule) => void loading.push(`${(rule.parent as AtRule).params} ${rule.selector}`));
     expect(loading).toEqual(["(prefers-reduced-motion: reduce) .root[data-home-loading='true'] :is(.chrome, .vignette)"]);
     expect(last(".root[data-home-loading='true'] :is(.chrome, .vignette)", 'opacity')).toBe('1');
+  });
+});
+
+describe("Home on an upright phone", () => {
+  const sequence = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../HomeSequence.module.css', import.meta.url)), 'utf8'));
+
+  it('shows the photograph whole, without the slow zoom that would crop it', () => {
+    const decls: string[] = [];
+    sequence.walkAtRules('media', (rule) => {
+      if (rule.params === UPRIGHT) rule.walkDecls(/^(object-fit|animation)$/, (decl) => void decls.push(`${decl.prop}: ${decl.value}`));
+    });
+    expect(decls).toEqual(['object-fit: contain', 'animation: none']);
+  });
+
+  it("writes the words in the ground's ink, in place of every wash, whatever the photograph gave them", () => {
+    const tone = ":global(html:is([data-theme='light'], [data-theme='bright'])) .root[data-copy-tone='dark']";
+    expect(last(tone, '--gah-scrim-ink', true)).toBe('var(--gah-ink)');
+    expect(last(tone, '--gah-action-ink', true)).toBe('var(--gah-ground)');
+    expect(last('.vignette', 'background', true)).toContain('var(--home-ground, #000) var(--home-hold-at), transparent');
   });
 });
 

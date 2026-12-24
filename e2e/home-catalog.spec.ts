@@ -591,6 +591,17 @@ async function darkStage(page: Page, testInfo: TestInfo, { viewport, follows, re
         await page.keyboard.press('Enter');
         await expect(status(page)).toHaveText(`Couldn’t load photograph ${at(after(1)).replace(' / ', ' of ')}`);
         await expectShown(page, HOME_OPENING);
+        // The notice lifts the copy, and what's behind it follows a frame or two later: measured once it has.
+        await expect
+            .poll(() =>
+                page.evaluate(() => {
+                    const scrim = document.querySelector<HTMLElement>('[data-home-vignette]')!;
+                    const stage = scrim.getBoundingClientRect();
+                    const top = ((document.querySelector('[data-chrome-region="story"] h1')!.getBoundingClientRect().top - stage.top) / stage.height) * 100;
+                    return Math.abs(top - parseFloat(scrim.style.getPropertyValue('--home-copy-top')));
+                }),
+            )
+            .toBeLessThan(0.1);
     }
     const title = page.getByRole('heading', { level: 1 });
     const statement = page.locator('[data-chrome-region="story"] p');
@@ -620,7 +631,9 @@ async function darkStage(page: Page, testInfo: TestInfo, { viewport, follows, re
         expect.soft(Number(tops.title), "the title's top, at or under the title's line").toBeGreaterThanOrEqual(65.5);
         expect.soft(Number(tops.statement), "the statement's top, above the statement's line").toBeLessThan(74.75);
     }
-    if (follows === false) await expect.soft(scrim).toHaveCSS('background-image', TODAYS_DARK_PHONE_WASH);
+    // Upright, the words stand on the ground, not on a wash.
+    if (viewport.width < viewport.height) await expect.soft(scrim).not.toHaveCSS('background-image', /rgba?\(8, 10, 9/);
+    else if (follows === false) await expect.soft(scrim).toHaveCSS('background-image', TODAYS_DARK_PHONE_WASH);
     return lines;
 }
 
@@ -668,12 +681,13 @@ test.describe('Dark on a phone, with a one-line title', () => {
 });
 
 for (const theme of ['light', 'bright'] as const) {
-    test(`in ${theme}, the copy takes a dark scrim over a dark opening photograph and keeps 4.5:1`, async ({ page }) => {
+    test(`in ${theme}, the copy takes a dark scrim over a dark opening photograph and keeps 4.5:1, or stands clear of it on an upright phone`, async ({ page, isMobile }) => {
         await page.addInitScript((stored) => localStorage.setItem('theme', stored), theme);
         await openingAs(page, '#0a1018');
         await openHome(page);
         await expectShown(page, HOME_OPENING);
-        await expect(page.locator('main')).toHaveAttribute('data-copy-tone', 'dark');
+        if (isMobile) await expect(page.locator('main')).not.toHaveAttribute('data-copy-tone');
+        else await expect(page.locator('main')).toHaveAttribute('data-copy-tone', 'dark');
         await revealByKeyboard(page);
         const title = page.getByRole('heading', { level: 1 });
         const statement = page.locator('[data-chrome-region="story"] p');
@@ -683,7 +697,8 @@ for (const theme of ['light', 'bright'] as const) {
     });
 }
 
-test('in Light, the copy keeps its paper scrim over a light opening photograph', async ({ page }) => {
+test('in Light, the copy keeps its paper scrim over a light opening photograph', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'An upright phone shows the words under the photograph.');
     await page.addInitScript(() => localStorage.setItem('theme', 'light'));
     await openingAs(page, '#f4f1ea');
     await openHome(page);
@@ -721,7 +736,7 @@ for (const theme of ['dark', 'black'] as const) {
     });
 }
 
-test("Dark on a phone is today's at default text, and follows the copy only when the text is enlarged", async ({ page }, testInfo) => {
+test('Dark on an upright phone puts the words on its own ground, which comes up with them when the text is enlarged', async ({ page }, testInfo) => {
     runsOn(testInfo, 'mobile');
     await page.addInitScript(() => localStorage.setItem('theme', 'dark'));
     await openHome(page);
@@ -729,13 +744,14 @@ test("Dark on a phone is today's at default text, and follows the copy only when
     const root = page.locator('main');
     const scrim = page.locator('[data-home-vignette]');
     await expect(root).not.toHaveAttribute('data-text-enlarged');
-    // Pixel 7's stage is tall enough for the copy to sit under the fixed wash's line (copyAboveDarkWash()).
-    await expect(root).not.toHaveAttribute('data-copy-high');
-    // v1.2.0's phone wash, `linear-gradient(0deg, … .92 0%, … .28 66%, … .12 100%)`, as Chrome serializes it.
-    await expect(scrim).toHaveCSS('background-image', 'linear-gradient(rgba(8, 10, 9, 0.12) 0%, rgba(8, 10, 9, 0.28) 34%, rgba(8, 10, 9, 0.92) 100%)');
+    // The ground up to the copy's top and nothing over the photograph above it: no wash.
+    const ground = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await expect(scrim).toHaveCSS('background-image', new RegExp(`^linear-gradient\\(0deg, ${ground.replace(/[()]/g, '\\$&')} calc\\([^,]+\\), rgba\\(0, 0, 0, 0\\) calc\\([^,]+\\)\\)$`));
+    const copyTop = () => scrim.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--home-copy-top')));
+    const before = await copyTop();
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     await expect(root).toHaveAttribute('data-text-enlarged', '');
-    await expect(scrim).not.toHaveCSS('background-image', /0\.28\) 34%/);
+    await expect.poll(copyTop, 'the ground follows the copy up').toBeLessThan(before);
 });
 
 /**
@@ -754,6 +770,7 @@ const twoTone = (top: string, bottom: string) => async (format: 'avif' | 'webp')
 // context, at its own pixel density.
 for (const [size, viewport, scale] of [
     ['390 at DPR 3', { width: 390, height: 844 }, 3],
+    ['700 at DPR 3', { width: 700, height: 900 }, 3],
     ['1440 at DPR 2', { width: 1440, height: 900 }, 2],
 ] as const) {
     for (const theme of ['light', 'bright'] as const) {
@@ -761,7 +778,7 @@ for (const [size, viewport, scale] of [
             ['dark', 'dark'],
             ['light', 'light'],
         ] as const) {
-            test(`in ${theme} at ${size}, the tone reads the photograph under the copy: a ${bottom} bottom half is ${expected}`, async ({ browser }, testInfo) => {
+            test(`in ${theme} at ${size}, the tone reads the photograph under the copy: a ${bottom} bottom half is ${viewport.width === 390 ? 'clear of it' : expected}`, async ({ browser }, testInfo) => {
                 runsOn(testInfo, 'desktop');
                 const context = await browser.newContext({ baseURL: CATALOG_ORIGIN, viewport, deviceScaleFactor: scale, colorScheme: 'dark' });
                 try {
@@ -777,7 +794,9 @@ for (const [size, viewport, scale] of [
                     await expectShown(page, HOME_OPENING);
                     // The candidate the browser took is a scaled one, so this case is the one H1 is about.
                     expect(await shownImage(page).evaluate((image: HTMLImageElement) => image.naturalWidth), 'a natural size other than the intrinsic one').not.toBe(TWO_TONE_WIDTH);
-                    await expect(page.locator('main')).toHaveAttribute('data-copy-tone', expected);
+                    // An upright phone's words stand on the ground under the photograph, so there's no tone to read.
+                    if (viewport.width === 390) await expect(page.locator('main')).not.toHaveAttribute('data-copy-tone');
+                    else await expect(page.locator('main')).toHaveAttribute('data-copy-tone', expected);
                     await revealByKeyboard(page);
                     for (const target of [page.getByRole('heading', { level: 1 }), page.locator('[data-chrome-region="story"] p')]) {
                         expect(await worstTextContrast(page, target), `${theme} at ${size} over a ${bottom} bottom half`).toBeGreaterThanOrEqual(4.5);

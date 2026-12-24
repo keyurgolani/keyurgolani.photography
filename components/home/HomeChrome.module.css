@@ -219,6 +219,23 @@
   }
 }
 
+/* On an upright phone the photograph is whole above the words (HomeSequence.module.css), which stand on the ground, so
+   there's nothing to wash. Where a long title, large text or a failure's note lifts them past its foot, the ground comes up
+   with them, to the copy's top, in place of every wash above. The words are the ground's ink, whatever a photograph gave
+   them before the phone was turned. */
+@media (max-width: 39.99rem) and (orientation: portrait) {
+  .vignette {
+    --home-hold-at: calc(100% - var(--home-copy-top, 66%) + 0.75rem) !important;
+    background: linear-gradient(0deg, var(--home-ground, #000) var(--home-hold-at), transparent calc(var(--home-hold-at) + 1rem)) !important;
+  }
+
+  :global(html:is([data-theme='light'], [data-theme='bright'])) .root[data-copy-tone='dark'] {
+    --gah-scrim-ink: var(--gah-ink);
+    --gah-scrim-ink-soft: var(--gah-ink-soft);
+    --gah-action-ink: var(--gah-ground);
+  }
+}
+
 /* Only these rules decide whether the chrome shows. Immersive, it's
    invisible and takes no pointer, yet stays in the document for focus and
    screen readers. Keyboard focus shows it at once, before hydration too, and a pressed link keeps it up while its page

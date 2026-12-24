@@ -204,7 +204,8 @@ test.describe('normal motion', () => {
         await expect(position(page)).toHaveText(at(0));
         expect(await runningLongerThan(page, 5000)).toEqual([]);
         const zooms = await zoomStates(page);
-        expect(zooms.length).toBeGreaterThan(0);
+        // An upright phone shows the photograph whole, so nothing zooms there.
+        expect(zooms.length > 0).toBe(!isMobile);
         expect(zooms.every((state) => state === 'paused')).toBe(true);
 
         // The chrome receded during the wait, so a pointer reveals it again first.
@@ -482,10 +483,11 @@ test('static glass keeps its backdrop-filter under reduced motion', async ({ pag
     expect(await glass()).toEqual(normal);
 });
 
-test('a live preference change takes effect both ways without a reload or the intro', async ({ page }) => {
+test('a live preference change takes effect both ways without a reload or the intro', async ({ page, isMobile }) => {
     await openHome(page);
     await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
-    expect((await zoomStates(page)).length).toBeGreaterThan(0);
+    // An upright phone shows the photograph whole, so nothing zooms there.
+    expect((await zoomStates(page)).length > 0).toBe(!isMobile);
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(stage(page)).toHaveAttribute('data-playback', 'reduced-motion');
@@ -496,7 +498,8 @@ test('a live preference change takes effect both ways without a reload or the in
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(stage(page)).toHaveAttribute('data-playback', 'advancing');
     await expect(pause(page)).not.toHaveAttribute('aria-disabled');
-    expect(await zoomStates(page)).toContain('running');
+    if (isMobile) expect(await zoomStates(page)).toEqual([]);
+    else expect(await zoomStates(page)).toContain('running');
     await expect(grainOverlay(page)).toHaveCount(0);
     await expect(page.locator('#grain-filter')).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);

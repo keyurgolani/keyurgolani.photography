@@ -297,9 +297,11 @@ function positionAfter(text: string | null, steps: number) {
 }
 
 /** Whether the photograph on screen fills the viewport, within 1 px on every side. */
-const photoCoversViewport = (page: Page) =>
+/** The photograph fills the screen, or on an upright phone is whole across it. */
+const photoFillsHome = (page: Page) =>
     currentPhoto(page).evaluate((image) => {
         const { left, top, right, bottom } = image.getBoundingClientRect();
+        if (window.innerWidth < 640 && window.innerHeight > window.innerWidth) return left <= 1 && right >= window.innerWidth - 1 && top >= 0 && bottom <= window.innerHeight && getComputedStyle(image).objectFit === 'contain';
         return left <= 1 && top <= 1 && right >= window.innerWidth - 1 && bottom >= window.innerHeight - 1 && getComputedStyle(image).objectFit === 'cover';
     });
 
@@ -356,14 +358,14 @@ test.describe('at rest', () => {
         const dispatched = await recordDispatchedEvents(page);
         await parkPointer(page);
         await openHome(page);
-        expect(await photoCoversViewport(page)).toBe(true);
+        expect(await photoFillsHome(page)).toBe(true);
         expect((await dispatched()).synthetic).toEqual([]);
 
         await roundTripToAbout(page, isMobile);
         // Off the menu it pressed, which holds the controls up while the pointer rests there.
         await parkPointer(page);
         await expectHomeImmersive(page);
-        await expect.poll(() => photoCoversViewport(page)).toBe(true);
+        await expect.poll(() => photoFillsHome(page)).toBe(true);
     });
 
     test("a replay of a hover the way React DOM replays one that reached Home before it hydrated wakes nothing and isn't counted as synthetic, and an app dispatch is", async ({ page }, testInfo) => {
