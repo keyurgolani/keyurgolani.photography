@@ -471,7 +471,11 @@ describe('StoryViewer', () => {
             resize(500.4);
             fireEvent.click(screen.getByRole('button', { name: 'Zoom' }));
             // Twice the fitted width, rounded up.
-            expect(container.querySelector('source[type="image/webp"]')).toHaveAttribute('sizes', '1001px');
+            const sizes = () => container.querySelector('source[type="image/webp"]')?.getAttribute('sizes');
+            expect(sizes()).toBe('1001px');
+            // Zoomed, the box follows the window, and the file with it.
+            resize(1601.2);
+            expect(sizes()).toBe('1602px');
         } finally {
             vi.unstubAllGlobals();
         }
@@ -526,7 +530,8 @@ describe('StoryViewer', () => {
             const { container } = renderViewer();
             fireEvent.click(screen.getByRole('button', { name: 'Zoom' }));
             expect(container.querySelector('source[type="image/webp"]')).toHaveAttribute('sizes', `${zoomed}px`);
-            expect((container.querySelector('figure') as HTMLElement).style.getPropertyValue('--zoom-width')).toBe(`${zoomed}px`);
+            // The box works its own width out from the window, up to the file's (viewerSizes.test.ts).
+            expect((container.querySelector('figure') as HTMLElement).style.getPropertyValue('--zoom-file')).toBe('1920px');
         } finally {
             rect.mockRestore();
         }

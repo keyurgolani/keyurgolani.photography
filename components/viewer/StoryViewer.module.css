@@ -489,7 +489,8 @@
      nothing clips it and it never meets the screen's edge. All 0 in Dark, today's box. */
   --viewer-surround: var(--gah-surround-lg, none);
   --viewer-room: calc(var(--gah-room-lg, 0px) + var(--gah-surround-clear, 0px));
-  width: min(100% - 2 * var(--viewer-room), var(--fit-vw) - 2 * var(--viewer-room), calc((var(--viewer-stage-height) - 2 * var(--viewer-room)) * var(--ratio, 3 / 2)));
+  --fit: min(100% - 2 * var(--viewer-room), var(--fit-vw) - 2 * var(--viewer-room), calc((var(--viewer-stage-height) - 2 * var(--viewer-room)) * var(--ratio, 3 / 2)));
+  width: var(--fit);
   aspect-ratio: var(--ratio, 3 / 2);
 }
 
@@ -704,8 +705,10 @@
   background: var(--cc-chrome);
 }
 
+/* viewerSizes.ts's zoomWidth(), from the size the photograph has unzoomed in the window as it is now, so a window made
+   larger while zoomed never leaves it smaller than that. --zoom-file is its largest file's width. */
 .viewport[data-zoomed] .frame {
-  width: var(--zoom-width);
+  width: min(2 * var(--fit), max(1.6 * var(--fit), var(--zoom-file)));
   /* The scroller would clip a surround at its edges, so a zoomed print goes bare (P3-7). Dark has none to lose. */
   box-shadow: none;
 }
@@ -969,15 +972,12 @@
     --viewer-bleed: 0px;
     height: var(--viewer-phone-stage);
     padding-block: var(--viewer-stage-pad) 0;
-    /* The photograph fits the stage (cqh), rather than the stage fitting the photograph. */
-    container-type: size;
   }
 
   /* Zoomed, the stage grows to the zoomed photograph up to its cap, as before 9a: the zoomed box sizes itself. It never
      shrinks below the fixed stage, so Zoom never pulls the arrows and the reading area up under a finger. */
   .viewport[data-zoomed] {
     min-height: var(--viewer-phone-stage);
-    container-type: normal;
   }
 
   .previous,
@@ -993,9 +993,10 @@
     justify-self: end;
   }
 
-  /* The box, not the image, takes the height cap, so it stays reserved from the record's shape (#6). */
+  /* The box, not the image, takes the height cap, so it stays reserved from the record's shape (#6). It's the stage's
+     height less its padding, whatever the stage holds: the photograph fits the stage, never the stage the photograph. */
   .frame,
   .missing {
-    width: min(100% - 2 * var(--viewer-room), (100cqh - 2 * var(--viewer-room)) * var(--ratio, 3 / 2));
+    --fit: min(100% - 2 * var(--viewer-room), (var(--viewer-phone-stage) - var(--viewer-stage-pad) - 2 * var(--viewer-room)) * var(--ratio, 3 / 2));
   }
 }

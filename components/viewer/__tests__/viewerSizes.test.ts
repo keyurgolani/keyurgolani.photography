@@ -98,6 +98,19 @@ describe('zoomWidth (#7)', () => {
         expect(zoomWidth(null, 1920)).toBe(1920);
         expect(zoomWidth(0, 1920)).toBe(1920);
     });
+
+    it('is the rule the box follows, from the size it has unzoomed in the window as it is', () => {
+        const widths = (selector: string) => {
+            const found: string[] = [];
+            css.walkRules((rule) => {
+                if (rule.selectors.includes(selector)) rule.walkDecls('width', (decl) => void found.push(decl.value));
+            });
+            return found;
+        };
+        // One width each, so whatever sizes the unzoomed box, on a phone too, is what Zoom enlarges.
+        expect(widths('.frame')).toEqual(['var(--fit)']);
+        expect(widths('.viewport[data-zoomed] .frame')).toEqual(['min(2 * var(--fit), max(1.6 * var(--fit), var(--zoom-file)))']);
+    });
 });
 
 describe('the failed photograph\'s sentence (#7)', () => {

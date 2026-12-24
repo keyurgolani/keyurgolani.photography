@@ -73,11 +73,14 @@ function Photograph({ photoId, image, alt, zoomed, largest, failed, setFailed }:
      * later reads are the ones that count.
      */
     const [fitted, setFitted] = useState<number | null>(null);
+    /** Its zoomed width as it is, which grows with the window, so the file asked for keeps up. */
+    const [enlarged, setEnlarged] = useState(0);
     useLayoutEffect(() => {
         const element = frame.current;
-        if (zoomed || failed || element === null) return;
+        if (failed || element === null) return;
+        if (!zoomed) setEnlarged(0);
         const take = (width: number) => {
-            if (width > 0) setFitted(width);
+            if (width > 0) (zoomed ? setEnlarged : setFitted)(width);
         };
         take(element.getBoundingClientRect().width);
         if (typeof ResizeObserver === 'undefined') {
@@ -132,12 +135,12 @@ function Photograph({ photoId, image, alt, zoomed, largest, failed, setFailed }:
             </div>
         );
     }
-    const zoomedWidth = zoomed ? zoomWidth(fitted, largest) : null;
+    const zoomedWidth = zoomed ? Math.max(zoomWidth(fitted, largest), Math.ceil(enlarged)) : null;
     return (
         <figure
             ref={frame}
             className={styles.frame}
-            style={zoomedWidth === null ? shape : ({ ...shape, '--zoom-width': `${zoomedWidth}px` } as CSSProperties)}
+            style={zoomedWidth === null ? shape : ({ ...shape, '--zoom-file': `${largest}px` } as CSSProperties)}
             tabIndex={refocus ? -1 : undefined}
             data-viewer-current=""
         >
