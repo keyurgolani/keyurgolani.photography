@@ -210,8 +210,9 @@
   max-width: 48ch;
   margin: 0.5rem 0 0;
   color: var(--gah-ink-soft);
-  font-family: var(--gah-font-sans);
-  font-size: var(--gah-type-body);
+  /* The same words, in the same voice, as on Home and at the head of the series. */
+  font-family: var(--gah-font-serif);
+  font-size: var(--gah-type-statement);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
