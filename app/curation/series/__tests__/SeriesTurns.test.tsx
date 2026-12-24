@@ -260,3 +260,31 @@ describe('two presses in a row, in two sections of a page (m-432)', () => {
         expect(screen.queryByText(STALE)).toBeNull();
     });
 });
+
+describe('answers in two sections (m-384)', () => {
+    it("clears the other sections' answers when a change is sent, so two never contradict each other", async () => {
+        render(<SeriesPage />);
+        await press('Set cover');
+        await answerNext();
+        expect(section('Cover and opening photograph').getByText('Did cover.')).toBeInTheDocument();
+        await press('Remove: 1. Photo 1');
+        expect(screen.queryByText('Did cover.')).toBeNull();
+        await answerNext();
+        expect(section('Sequence').getByText('Did remove.')).toBeInTheDocument();
+        expect(screen.queryByText('Did cover.')).toBeNull();
+        // Its own next answer shows as ever.
+        await press('Set opening photograph');
+        await answerNext();
+        expect(section('Cover and opening photograph').getByText('Did opening.')).toBeInTheDocument();
+    });
+
+    it('does the same for Work order and Featured', async () => {
+        render(<WorkPage />);
+        await press('Move down: 1. Harbor');
+        await answerNext();
+        await press('Save featured');
+        await answerNext();
+        expect(screen.queryByText('Did work-order.')).toBeNull();
+        expect(section('Featured on Home').getByText('Did featured.')).toBeInTheDocument();
+    });
+});

@@ -15,14 +15,19 @@ interface Now {
     from: string | null;
     /** Sections whose waiting press was let go, because the change before it got no answer. */
     unsent: readonly string[];
+    /** Each section's answer that a later change made old: it isn't shown any more. */
+    old: Readonly<Record<string, unknown>>;
 }
 
-const START: Now = { out: null, waiting: [], from: null, unsent: [] };
+const START: Now = { out: null, waiting: [], from: null, unsent: [], old: {} };
 
 export function makeLine() {
     let now = START;
     const heard = new Set<() => void>();
+    /** Each section's last answer. */
+    const said = new Map<string, { status: string }>();
     return {
+        said,
         read: () => now,
         set: (next: Partial<Now>) => {
             now = { ...now, ...next };
@@ -65,9 +70,12 @@ export function useTurn(shown: string, state: { status: string }, pending: boole
     const sent = useRef({ state, shown });
     const latest = useLatest({ state, shown });
 
-    const start = (go: () => boolean) => {
+    /** A press that waited was made before the last answer came, so a refusal in that answer stays to be read. */
+    const start = (go: () => boolean, waited = false) => {
         sent.current = latest.current;
-        line.set({ out: me, from: null, unsent: [] });
+        const before = line.read().old;
+        const old = Object.fromEntries([...line.said].filter(([one, answer]) => one !== me && (!waited || answer.status === 'done' || before[one] === answer)));
+        line.set({ out: me, from: null, unsent: [], old });
         if (!go()) line.set({ out: null });
     };
     const take = (go: () => boolean) => {
@@ -103,19 +111,24 @@ export function useTurn(shown: string, state: { status: string }, pending: boole
         const go = held.current;
         held.current = null;
         line.set({ waiting: waiting.slice(1) });
-        start(go);
+        start(go, true);
         // `start` reads what it needs when it runs.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [now, shown, me, line]);
+
+    useEffect(() => {
+        line.said.set(me, state);
+    }, [line, me, state]);
 
     // A section that goes takes its place in the line with it.
     useEffect(
         () => () => {
             const { out, waiting } = line.read();
+            line.said.delete(me);
             line.set({ out: out === me ? null : out, waiting: waiting.filter((one) => one !== me) });
         },
         [line, me],
     );
 
-    return { busy: pending || now.out === me || now.waiting.includes(me), unsent: now.unsent.includes(me), take };
+    return { busy: pending || now.out === me || now.waiting.includes(me), unsent: now.unsent.includes(me), old: now.old[me] === state, take };
 }

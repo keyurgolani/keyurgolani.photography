@@ -28,7 +28,7 @@ export type Fields = Record<string, string> | (() => Record<string, string> | nu
 export function useOrder(action: OrderAction, carried: Record<string, string>) {
     const kept = useMemo(() => keepPage(action), [action]);
     const [answered, dispatch, out] = useActionState(kept, IDLE_ORDER);
-    const { busy, unsent, take } = useTurn(`${carried.version} ${carried.base}`, answered, out);
+    const { busy, unsent, old, take } = useTurn(`${carried.version} ${carried.base}`, answered, out);
     const answerRef = useRef<HTMLDivElement>(null);
     const latest = useLatest(carried);
     const go = (form: FormData, op: string, fields: Fields) => {
@@ -49,8 +49,8 @@ export function useOrder(action: OrderAction, carried: Record<string, string>) {
         event.preventDefault();
         go(new FormData(event.currentTarget), op, fields);
     };
-    // What the section shows. `answered` is what the server said last, which focus follows.
-    const state: OrderActionState = useMemo(() => (unsent ? { status: 'busy', action: 'move', message: UNSENT, serial: 0 } : answered), [unsent, answered]);
+    // What the section shows: not an answer a change in another section has since made old. `answered` is what the server said last, which focus follows.
+    const state: OrderActionState = useMemo(() => (unsent ? { status: 'busy', action: 'move', message: UNSENT, serial: 0 } : old ? IDLE_ORDER : answered), [unsent, old, answered]);
     return { state, answered, pending: busy, send, submit, answerRef };
 }
 
