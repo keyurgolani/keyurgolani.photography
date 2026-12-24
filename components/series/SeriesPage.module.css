@@ -617,7 +617,8 @@
 .endLinks {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 1.75rem;
+  /* Closer on the narrowest phones, so the four keep to one row. */
+  gap: 0 clamp(0.875rem, 4vw, 1.75rem);
   margin: 0;
   padding: 0;
   list-style: none;
