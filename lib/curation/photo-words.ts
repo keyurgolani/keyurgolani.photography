@@ -1,4 +1,5 @@
 import { PHOTO_ID_RE } from '../identity/ids';
+import { readRegistry } from '../identity/registry';
 import { checkText } from '../catalog/edit-fields';
 import { noteHandMade, stampsOf } from '../catalog/review';
 import { readReviewBackfill } from '../catalog/review-backfill';
@@ -10,8 +11,9 @@ import { canonicalJson } from '../storage/canonical';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
 import { readDocumentVersion } from '../storage/document';
 import { LockLostError, LockTimeoutError, withLock } from '../storage/lock';
-import { scrub } from './commands';
+import { printable, scrub } from './commands';
 import { couldntFinish } from './failure';
+import { photoName } from './inbox';
 import { WEB_ACTOR } from './inbox-form';
 import { plainer } from './text';
 import { BUSY_ANSWER, NOTHING_PUBLIC, type PhotoWords, type WordsActionKind, type WordsActionState, type WordsField } from './series-view';
@@ -174,7 +176,10 @@ export async function runWordsAction(form: unknown, options: WordsActionOptions 
         });
         // A photograph carried over from the legacy Gallery may go without one until it's written.
         const waits = saved.alt === null && saved.carryOver === undefined ? ' Publishing waits until it has a description or is marked decorative.' : '';
-        return answer('done', `${action === 'back' ? 'Put the words back as they were.' : 'Saved the words to the draft.'}${waits} ${NOTHING_PUBLIC}`);
+        // By name, since the next photograph's words may be open by the time it's read.
+        const registry = await readRegistry(root).catch(() => null);
+        const name = saved.title?.trim() || registry?.photos[id] ? printable(photoName(saved, registry, id)) : 'this photograph';
+        return answer('done', `${action === 'back' ? `Put the words of ${name} back as they were.` : `Saved the words of ${name} to the draft.`}${waits} ${NOTHING_PUBLIC}`);
     } catch (error) {
         if (error instanceof NotWritten) return answer(error.status, error.message, error.field);
         if (error instanceof LockTimeoutError || error instanceof LockLostError) return answer('busy', BUSY_ANSWER);

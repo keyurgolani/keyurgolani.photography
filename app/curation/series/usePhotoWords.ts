@@ -1,4 +1,4 @@
-import { startTransition, useActionState, useMemo } from 'react';
+import { startTransition, useActionState, useMemo, useState } from 'react';
 import { keepPage } from '../keepPage';
 import { savePhotoWords } from './actions';
 import type { Offer } from './useOrder';
@@ -53,6 +53,11 @@ export function usePhotoWords(photos: readonly SequencePhoto[], base: string) {
     }, []);
     const [{ answer, saved, lost, shown }, dispatch, saving] = useActionState(run, { answer: IDLE_WORDS, saved: null, lost: null, shown: '' });
     const { old, press } = useAnswerAmong(answer);
+    /** The finished save that words were typed after: "Saved the words" isn't said beside "Not saved yet" (gc-6). */
+    const [typedSince, setTypedSince] = useState<WordsActionState | null>(null);
+    const typed = () => {
+        if (answer.status === 'done' || answer.status === 'unchanged') setTypedSince(answer);
+    };
     /** A photograph as the page shows it: the version and live revision its save is checked against. */
     const shownNow = (photoId: string) => `${photos.find((photo) => photo.id === photoId)?.words?.version} ${base}`;
     const send = (sent: Saved, op: 'save' | 'back', version: number) => {
@@ -70,9 +75,9 @@ export function usePhotoWords(photos: readonly SequencePhoto[], base: string) {
     });
     const name = photos.find((photo) => photo.id === standing?.photoId)?.name;
     // Nor a "changed since" the page has caught up with, as useOrder.ts's.
-    const past = old || (answer.status === 'stale' && answer.photoId !== null && shown !== shownNow(answer.photoId));
+    const past = old || typedSince === answer || (answer.status === 'stale' && answer.photoId !== null && shown !== shownNow(answer.photoId));
     const state = past ? IDLE_WORDS : answer;
     const offers: Offer[] = standing ? [{ undo: { kind: 'words', op: 'back', id: standing.photoId, text: `${name} had other words before.`, fields: () => ({}) }, fresh: standing === saved && state.status === 'done' && state.action === 'save' }] : [];
     const putBack = () => standing && send(standing, 'back', standing.version + 1);
-    return { state, answered: answer, saving, save, offers, putBack };
+    return { state, answered: answer, saving, save, typed, offers, putBack };
 }

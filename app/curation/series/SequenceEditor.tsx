@@ -320,7 +320,10 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                             words.save({ id: photo.id, words: photo.words! }, typed);
                         }}
                         onClose={() => closeWords(photo.id)}
-                        onTyped={readUnsaved}
+                        onTyped={() => {
+                            readUnsaved();
+                            words.typed();
+                        }}
                     />
                 ) : null}
             </li>

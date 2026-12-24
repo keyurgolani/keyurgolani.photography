@@ -50,7 +50,7 @@ describe('Saving a placed photograph’s words', { timeout: 30_000 }, () => {
     it('writes the title, description and caption alone, each reviewed by the web curator, and the page opens on them', async () => {
         const { photo, send, id } = await world();
         const before = await photo();
-        expect(await send({ title: '  Night ferry ', description: 'A ferry at night', caption: 'One\r\nmore' })).toMatchObject({ status: 'done', action: 'save', photoId: id, message: 'Saved the words to the draft. Nothing is public until you publish.' });
+        expect(await send({ title: '  Night ferry ', description: 'A ferry at night', caption: 'One\r\nmore' })).toMatchObject({ status: 'done', action: 'save', photoId: id, message: 'Saved the words of Night ferry to the draft. Nothing is public until you publish.' });
         const after = await photo();
         expect(after).toMatchObject({ version: before.version + 1, title: 'Night ferry', alt: { kind: 'described', text: 'A ferry at night', reviewed: true }, caption: 'One\nmore', credit: 'Someone' });
         for (const field of ['title', 'alt', 'caption']) expect(after.review?.fields[field]).toMatchObject({ actor: WEB_ACTOR, origin: 'curator' });
@@ -74,7 +74,7 @@ describe('Saving a placed photograph’s words', { timeout: 30_000 }, () => {
         const { photo, send } = await world();
         expect(await send({ decorative: 'on', description: 'Not sent on' })).toMatchObject({ status: 'done' });
         expect((await photo()).alt).toEqual({ kind: 'decorative' });
-        expect(await send({ decorative: 'off', title: '', caption: '' })).toMatchObject({ status: 'done', message: 'Saved the words to the draft. Publishing waits until it has a description or is marked decorative. Nothing is public until you publish.' });
+        expect(await send({ decorative: 'off', title: '', caption: '' })).toMatchObject({ status: 'done', message: expect.stringMatching(/^Saved the words of [^ ]+\.jpg to the draft\. Publishing waits until it has a description or is marked decorative\. Nothing is public until you publish\.$/) });
         const after = await photo();
         expect(after.alt).toBeNull();
         expect(after).not.toHaveProperty('title');
@@ -123,7 +123,7 @@ describe('Putting the words back', { timeout: 30_000 }, () => {
         const { photo, send } = await world({ alt: { kind: 'described', text: 'Suggested', reviewed: false }, title: undefined });
         const before = await photo();
         await send({ title: 'Night ferry', description: 'Mine', caption: '' });
-        expect(await send({ op: 'back' })).toMatchObject({ status: 'done', action: 'back', message: 'Put the words back as they were. Nothing is public until you publish.' });
+        expect(await send({ op: 'back' })).toMatchObject({ status: 'done', action: 'back', message: 'Put the words of fixture-0001.jpg back as they were. Nothing is public until you publish.' });
         const { version, ...after } = await photo();
         const { version: was, ...rest } = before;
         expect(after).toEqual(rest);
@@ -136,7 +136,7 @@ describe('Putting the words back', { timeout: 30_000 }, () => {
         const marker = { reason: 'Owner, 2026-01-01: carry the legacy Gallery over as it is.', at: '2026-01-01T00:00:00.000Z' };
         await writeAuthoredRecord({ ...now, alt: null, carryOver: marker }, { expectedVersion: now.version, root, carryOver: true });
         // It may go without a description, so nothing is said to wait.
-        expect(await send({ title: 'Named' })).toMatchObject({ message: 'Saved the words to the draft. Nothing is public until you publish.' });
+        expect(await send({ title: 'Named' })).toMatchObject({ message: 'Saved the words of Named to the draft. Nothing is public until you publish.' });
         expect((await photo()).carryOver).toEqual(marker);
         await send({ description: 'Mine' });
         expect(await photo()).not.toHaveProperty('carryOver');
