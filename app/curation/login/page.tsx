@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import SameOriginPostForm from '@/components/site/SameOriginPostForm';
 import { hasCuratorSession, isPlainLanRequest, requireCuratorLogin } from '@/lib/curation/auth';
 import { loginLockedUntil } from '@/lib/curation/auth/login';
+import LoginForm from './LoginForm';
 import styles from './login.module.css';
 import ThemeMenu from '@/components/ThemeMenu';
 
@@ -12,7 +12,7 @@ import ThemeMenu from '@/components/ThemeMenu';
  * session. It still gets the flag, the bind and secrets, and the `Host`
  * checks, and the curator headers. Its form posts to /api/curation/login
  * with fetch, so the browser sends the `Origin` that handler checks (see
- * SameOriginPostForm), and that handler answers a wrong passphrase and the
+ * LoginForm and SameOriginPostForm), and that handler answers a wrong passphrase and the
  * lock the same way. So the page decides the lock on its own: while it's on,
  * the page says only that, and about how long it has left, whatever the
  * last try was. It reads nothing from the data root.
@@ -98,35 +98,7 @@ export default async function CuratorLoginPage({ searchParams }: { searchParams:
             </p>
           ) : null}
           {refusal ? null : noticeLine}
-          <SameOriginPostForm
-            className={styles.form}
-            buttonClassName={styles.button}
-            alertClassName={styles.refusal}
-            alertBeforeButton
-            action="/api/curation/login"
-            doneAt="/curation"
-            submitLabel="Sign in"
-            pendingLabel="Signing in…"
-          >
-            {/* For password managers, which file a passphrase under a username. The login handler reads only `passphrase`. */}
-            <input type="text" name="username" autoComplete="username" value="curator" readOnly hidden aria-hidden="true" tabIndex={-1} />
-            <label className={styles.label} htmlFor="curator-passphrase">
-              Passphrase
-            </label>
-            {/* autoFocus puts the field, and with it the notice it's described by, first in line for a screen reader on every load. */}
-            <input
-              className={styles.input}
-              id="curator-passphrase"
-              name="passphrase"
-              type="password"
-              autoComplete="current-password"
-              required
-              autoFocus
-              aria-invalid={notice?.kind === 'failed' ? true : undefined}
-              aria-describedby={describedBy === '' ? undefined : describedBy}
-            />
-            {refusal ? noticeLine : null}
-          </SameOriginPostForm>
+          <LoginForm describedBy={describedBy === '' ? undefined : describedBy} failed={notice?.kind === 'failed'} refusal={refusal ? noticeLine : null} />
         </div>
       </main>
     </div>
