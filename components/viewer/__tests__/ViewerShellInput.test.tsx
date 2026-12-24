@@ -646,6 +646,15 @@ describe('Zoom opens on the middle of the photograph', () => {
             expect([stage().scrollLeft, stage().scrollTop], 'zooming out scrolls nothing').toEqual([0, 0]);
         }
     });
+
+    it('opens an upright photograph higher, where a portrait\'s face is, still centered across', () => {
+        for (const [name, size] of [['scrollWidth', 1240], ['clientWidth', 1200], ['scrollHeight', 1680], ['clientHeight', 680], ['offsetWidth', 1080], ['offsetHeight', 1620]] as const) {
+            vi.spyOn(HTMLElement.prototype, name, 'get').mockReturnValue(size);
+        }
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        expect([stage().scrollLeft, stage().scrollTop]).toEqual([20, 220]);
+    });
 });
 
 describe('Zoom grows the photograph into its new size', () => {

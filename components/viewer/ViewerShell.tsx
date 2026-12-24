@@ -17,7 +17,7 @@ import { quietRouteAnnouncer } from './routeAnnouncer';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type ViewerPeek, type ViewerShellContext } from './viewerContext';
 import { isPinched } from './swipe';
 import { PAN_STEP, isViewerPath, panForKey, stepForKey, type ViewerStep } from './viewerKeys';
-import { useDoubleTap } from './useDoubleTap';
+import { CURRENT_SELECTOR, useDoubleTap } from './useDoubleTap';
 import { useMousePan } from './useMousePan';
 import { openFrom, returnTo, returnToPage } from './openFrom';
 import { usePullClose, type PullShell } from './usePullClose';
@@ -85,6 +85,8 @@ const WAITED_MS = 550;
 export const ANNOUNCE_SETTLE_MS = 250;
 /** How long the end's words stay by the controls after a press there. */
 export const END_NOTICE_MS = 2500;
+/** How far down its scroll Zoom opens an upright photograph: a portrait's face is in its top third. */
+const UPRIGHT_PLACE = 0.22;
 /** About how long the browser glides the zoomed photograph after an arrow press: a press inside it goes on from where that one was heading. */
 const PAN_SETTLE_MS = 400;
 
@@ -583,13 +585,16 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         };
     }, [mode, ready, close, unzoom]);
 
-    // Zoom opens on the photograph's middle, where its subject usually is, not its top left corner. A double-tap runs this
-    // too (flushSync), before it measures and scrolls on to the place tapped, so the finger's place still wins.
+    // Zoom opens on the photograph's middle, where its subject usually is, and high on an upright one, where a portrait's
+    // face is. A double-tap runs this too (flushSync), before it measures and scrolls on to the place tapped, so the
+    // finger's place still wins.
     useLayoutEffect(() => {
         const stage = zoomed ? rootRef.current?.querySelector<HTMLElement>(`${STAGE_SELECTOR}[data-zoomed]`) : null;
         if (!stage) return;
         stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
-        stage.scrollTop = (stage.scrollHeight - stage.clientHeight) / 2;
+        const photograph = stage.querySelector<HTMLElement>(CURRENT_SELECTOR);
+        const upright = photograph !== null && photograph.offsetHeight > photograph.offsetWidth;
+        stage.scrollTop = (stage.scrollHeight - stage.clientHeight) * (upright ? UPRIGHT_PLACE : 0.5);
     }, [zoomed]);
 
     // The photograph grows into its new size from the one it had. After this task and before the paint, since a double-tap
