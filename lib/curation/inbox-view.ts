@@ -948,7 +948,7 @@ export function descriptionHint(detail: Pick<InboxDetail, 'edits' | 'placed'>): 
 type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'restoreWaiting' | 'replacement' | 'resolvedBy' | 'sourcePath'>>;
 
 /** The status beside the item's identity, from its status and where it sits now, so an approval nothing holds never reads approved. */
-export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references' | 'restoreWaiting'>>): { text: string | null; tone: 'approved' | 'change' | null } {
+export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references' | 'restoreWaiting' | 'restores' | 'placed'>>): { text: string | null; tone: 'approved' | 'change' | null } {
     // Restore records an approval, but nothing is in the draft until the watcher applies it.
     if (item.restoreWaiting) return { text: 'Restore waiting', tone: 'change' };
     if (item.group === 'unplaced') return { text: 'Approved, no longer placed', tone: 'change' };
@@ -971,7 +971,11 @@ export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<
                 return { text: live ? 'Still live' : item.references.length > 0 ? STATUS_LABELS.open : 'Not shown anywhere', tone: null };
             default:
                 if (item.references === null) return { text: null, tone: null };
+                // The file is an archived photograph's, back again: that one stays archived until Restore.
+                if (item.restores) return { text: 'Archived', tone: null };
                 if (live) return { text: 'Already live', tone: null };
+                // Nothing is in the draft until an approval puts it there.
+                if (!item.placed && !item.references?.length) return { text: 'Not placed yet', tone: null };
         }
     }
     if (item.status === 'approved') return { text: item.type === 'replacement' ? CONFIRMED_LABEL : STATUS_LABELS.approved, tone: 'approved' };

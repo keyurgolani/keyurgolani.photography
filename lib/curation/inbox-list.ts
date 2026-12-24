@@ -29,7 +29,7 @@ export interface InboxQuery {
 
 export const ANY_QUERY: InboxQuery = { status: null, type: null, page: 1 };
 
-/** The Status filter's words, one per stored status. Not STATUS_LABELS, whose "Draft only" is a new photograph's. */
+/** The Status filter's words, one per stored status. Not STATUS_LABELS, whose "Draft only" is about one photograph. */
 const STATUS_FILTER_LABELS: Record<CurationEventStatus, string> = {
     open: 'Open',
     deferred: 'Left for later',

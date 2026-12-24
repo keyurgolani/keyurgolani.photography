@@ -307,7 +307,7 @@ describe('the detail', () => {
             expect(cell.textContent).toBe(full);
             expect(cell).not.toHaveAttribute('title');
         }
-        expect(screen.getByText('Draft only')).toBeInTheDocument();
+        expect(screen.getByText('Not placed yet')).toBeInTheDocument();
         // The top keeps to human facts: no ID or hash there. Source facts sit apart from the suggestion.
         expect(form).not.toHaveTextContent(REV);
         expect(form).not.toHaveTextContent(P(9));
