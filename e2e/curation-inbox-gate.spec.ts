@@ -1,7 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { readEvent } from '../lib/curation/repository';
 import { signIn } from './support/curatorServer';
-import { actionForms, fillRequired, focusOf, GATE_STATUS, GATE_STATUS_TEXT, holdScripts, PAGES, reveal, useGateWorld } from './support/inbox-gate';
+import { actionForms, fillRequired, focusOf, GATE_STATUS, GATE_STATUS_TEXT, holdScripts, PAGES, reveal, revealBulk, useGateWorld } from './support/inbox-gate';
 import { expect, test } from './support/test';
 
 // The Inbox's forms post by hand, from their handlers. Before a form has mounted, the head's script drops a press on it,
@@ -40,6 +40,7 @@ test.describe('with JavaScript, before the page hydrates', () => {
         for (const where of PAGES) {
             const release = await holdScripts(page);
             await page.goto(urlOf(where.item), { waitUntil: 'domcontentloaded' });
+            if (where.item === null) await revealBulk(page);
             await expect(actionForms(page, where.scope).first()).toBeVisible();
             // The page shows its own item, in the state the press once ready needs, before anything is pressed. A page that
             // shows another item, or this one moved on, fails here by name, not at the last click.

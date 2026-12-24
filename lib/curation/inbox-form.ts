@@ -235,6 +235,8 @@ const REFUSAL_WORDING: [RegExp, (match: RegExpMatchArray) => string][] = [
     [/can't be read, so nothing shows whether one holds/, () => "A series can't be read, so nothing shows whether one still holds this photograph. Nothing was written."],
     [/^There is no series /, () => "That series isn't in the working layer any more. Refresh the inbox. Nothing was written."],
     [/ is (open|deferred|dismissed|approved|failed|resolved), so it can't be ([a-z]+)\./, (match) => `This item is ${match[1]}, so it can't be ${match[2]}. Refresh the inbox.`],
+    // Bulk Leave unassigned on a ticked row that isn't a new photograph, as Select all can tick one.
+    [/^Only a new photograph is approved into the draft/, () => "Only a new photograph is approved into the draft. Open this item to decide it on its own. Nothing was written."],
     // #17's approve, while a bind that merges the photograph waits for the watcher.
     [/ is merged into .* by the bind decision /, () => `A bind waiting for the watcher's next pass makes this file the new version of another photograph, so it can't be approved. ${BIND_WAITING_NEXT} Nothing was written.`],
     // #17: the page doesn't offer Reopen on a missing item whose source came back, so only an old form reaches this.

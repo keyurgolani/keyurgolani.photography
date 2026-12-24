@@ -45,6 +45,7 @@ vi.mock('../actions', () => {
 const { default: InboxList } = await import('../InboxList');
 const { default: InboxDetailView } = await import('../InboxDetailView');
 const { default: InboxWatch } = await import('../InboxWatch');
+const { rememberedPicks } = await import('../journey');
 
 if (typeof Element.prototype.scrollIntoView !== 'function') Element.prototype.scrollIntoView = () => undefined;
 window.scrollTo = (() => undefined) as typeof window.scrollTo;
@@ -237,8 +238,43 @@ describe('the bulk actions', () => {
             expect(box.closest('form')).toBeNull();
             expect(box.form).toBe(bulk);
         }
-        // The form, with its buttons and answers, sits above the rows it acts on.
-        expect(bulk.compareDocumentPosition(rows[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        // The form, with its buttons and answers, comes after the rows it acts on, so Tab goes on from a tick to them (m-247).
+        expect(bulk.compareDocumentPosition(rows[3]) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    });
+
+    it('show their bar once a row is ticked, with how many are, Select all and Clear, and keep each tick in the tab (m-247)', () => {
+        render(<InboxList view={view({ items: three() })} query={ANY} />);
+        const bulk = document.getElementById('inbox-bulk') as HTMLElement;
+        const count = within(bulk).getByRole('status', { name: 'Rows selected' });
+        const boxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+        expect(bulk).not.toHaveAttribute('data-picked');
+        fireEvent.click(boxes[1]);
+        expect(bulk).toHaveAttribute('data-picked', 'true');
+        expect(count).toHaveTextContent('1 selected');
+        fireEvent.click(within(bulk).getByRole('button', { name: 'Select all 2' }));
+        expect(count).toHaveTextContent('2 selected');
+        expect(boxes.map((box) => box.checked)).toEqual([true, true]);
+        expect(rememberedPicks().sort()).toEqual([`${EVT(1)}:2`, `${EVT(2)}:5`]);
+        expect(within(bulk).queryByRole('button', { name: /Select all/ })).toBeNull();
+        fireEvent.click(within(bulk).getByRole('button', { name: 'Clear' }));
+        expect(bulk).not.toHaveAttribute('data-picked');
+        expect(rememberedPicks()).toEqual([]);
+        // The bar went, so the focus is back on the first row that was ticked.
+        expect(boxes[0]).toHaveFocus();
+    });
+
+    it('take the focus to the answer once every ticked row went through and the bar is gone, and keep it past the last row (m-247)', async () => {
+        sent.bulk = { status: 'done', kind: 'unassigned', message: 'Approved 1 new photograph into the draft, unassigned.', results: [{ eventId: EVT(1), status: 'done', message: '' }], serial: 1 };
+        const { rerender } = render(<InboxList view={view({ items: [item(1)] })} query={ANY} />);
+        fireEvent.click(screen.getByRole('checkbox'));
+        const button = screen.getByRole('button', { name: 'Leave unassigned: selected rows' });
+        button.focus();
+        await press(button);
+        const region = screen.getByRole('status', { name: 'Bulk answer' });
+        expect(region).toHaveFocus();
+        rerender(<InboxList view={view({ items: [item(1, { status: 'approved', group: 'settled', version: 3 })], needsJudgment: 0 })} query={ANY} />);
+        expect(document.getElementById('inbox-bulk')).not.toHaveAttribute('data-picked');
+        expect(screen.getByRole('status', { name: 'Bulk answer' })).toHaveTextContent('Approved 1 new photograph');
     });
 
     it('send one version per checked item, the active revision, and which action', async () => {

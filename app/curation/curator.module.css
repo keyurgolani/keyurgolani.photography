@@ -1562,25 +1562,82 @@ main.state {
   font-size: var(--gah-type-label);
 }
 
-/* #14 (A8): the bulk actions, above the rows they act on. */
+/* #14 (A8): the bulk actions, under the rows they act on, held at the bottom edge while those scroll, as an item's own
+   actions are. They show once a row is ticked. A long answer scrolls in itself, so rows stay in view over it. */
 .bulk {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  max-height: 60svh;
   margin: 0;
-  padding-bottom: 0.75rem;
+  overflow-y: auto;
+  background: var(--curator-list);
+}
+
+.bulk[data-picked],
+.bulk:has(> .bulkAnswer:not(:empty)),
+.bulk:has(> .errorSummary) {
+  padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--curator-rule);
+}
+
+.bulk:not([data-picked]) > :is(.bulkBar, .hint) {
+  display: none;
 }
 
 .bulkBar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
-  padding: 0.75rem 1rem 0;
 }
 
-.bulk > .hint {
-  margin: 0.375rem 1rem 0;
+/* On a line of its own over the buttons where the list is narrow. */
+.bulkCount {
+  display: flex;
+  flex: 1 1 20rem;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  font-size: var(--gah-type-label);
 }
 
-.bulkAnswer:not(:empty) {
-  margin: 0.5rem 1rem 0;
+.bulkCount > span {
+  margin-inline-end: auto;
+}
+
+.bulkAll {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--gah-ink);
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+/* A row that takes focus scrolls clear of the bar. On the rows, since the page's own padding (app/globals.css) would
+   count the bar's buttons as out of view too, and scroll the list under each press of Tab. */
+.list:has(> .bulk[data-picked]) :is(li, .item, .pickBox, .pager a) {
+  scroll-margin-bottom: 12rem;
+}
+
+:global(html):has(.body[data-view='list'] > .list > .bulk[data-picked]) {
+  scroll-padding-bottom: 0;
+}
+
+.bulk[data-picked] > .bulkAnswer:not(:empty) {
+  margin-top: 0.5rem;
+}
+
+.bulkAnswer:focus {
+  outline: none;
+}
+
+.bulkAnswer {
   color: var(--gah-ink);
   font-size: var(--gah-type-label);
 }
@@ -1589,8 +1646,8 @@ main.state {
   margin: 0;
 }
 
-.bulk > .errorSummary {
-  margin: 0.5rem 1rem 0;
+.bulk > .errorSummary:not(:first-child) {
+  margin: 0.5rem 0 0;
 }
 
 /* A row with a checkbox: the box in its own 44 px column, beside the row's link, never inside it. The column is as

@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
+import { startTransition, useActionState, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import styles from '../curator.module.css';
 import { keepPage } from '../keepPage';
 import { bulkItems } from './actions';
@@ -26,18 +26,22 @@ interface BulkActionsProps {
     firstPick: string | null;
 }
 
+/** The rows' checkboxes, which stand outside the form that owns them. */
+const boxesOf = (form: HTMLFormElement | null) => [...(form?.elements ?? [])].filter((element): element is HTMLInputElement => element instanceof HTMLInputElement && element.name === 'items');
+
 const sendBulk = keepPage(bulkItems);
 /** Why Leave unassigned left a row alone: what's typed on it is in this tab only, which the server can't see. */
 const HELD_WORDS = "It has words you haven't saved. Open it first.";
-const BULK_HINT = 'For the rows you tick. Leave unassigned approves into the draft, with no series.';
+const BULK_HINT = 'Leave unassigned approves into the draft, with no series.';
 
 /**
- * #14 (A8): the list's bulk Decide later (the mockup's "Leave in draft") and Leave unassigned, above the rows it acts
- * on. The rows stay in the list's own lists, as before A8, and each one a bulk action can take has a checkbox that
+ * #14 (A8): the list's bulk Decide later (the mockup's "Leave in draft") and Leave unassigned, under the rows it acts
+ * on. Its bar shows once a row is ticked, and stays at the bottom edge while the rows scroll, with how many are ticked,
+ * so it's there from any row and in nobody's way before. The answer takes its place there. The rows stay in the list's own lists, as before A8, and each one a bulk action can take has a checkbox that
  * belongs to this form by its `form` attribute (BULK_FORM_ID). Its value is the row's item and the version the page
  * showed, so the server checks every item against what the curator saw, as one action does. What went through is said once in the polite region. What was
  * left alone, or a selection the server refused, is an error summary that takes focus and links each record, or the
- * checkboxes. The answers stay until the next press, but a refused selection's goes with the first tick. The form has no plain-post route, so it waits at the submit gate
+ * checkboxes. The answers stay until the next press, but one with nothing left to look at goes with the next tick. The form has no plain-post route, so it waits at the submit gate
  * until it has mounted (useHydrated.ts): with scripts running, a press before that does nothing, never a plain POST.
  */
 export default function BulkActions({ base, rows, canDefer, canUnassign, firstPick }: BulkActionsProps) {
@@ -56,12 +60,52 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
         }
         deferred.current = [];
     }, [state]);
+    const formRef = useRef<HTMLFormElement>(null);
+    const answerRef = useRef<HTMLDivElement>(null);
+    // The rows' own boxes hold the ticks, so the bar counts them there: after every tick, and whenever the rows changed.
+    const [count, setCount] = useState({ ticked: 0, all: 0 });
+    const lastTicked = useRef<HTMLInputElement | null>(null);
+    const recount = useCallback(() => {
+        const all = boxesOf(formRef.current);
+        const ticked = all.filter((box) => box.checked).length;
+        setCount((was) => (was.ticked === ticked && was.all === all.length ? was : { ticked, all: all.length }));
+    }, []);
+    useEffect(recount, [recount, rows, state]);
+    useEffect(() => {
+        const heard = ({ target }: Event) => {
+            if (!(target instanceof HTMLInputElement) || target.form?.id !== BULK_FORM_ID) return;
+            lastTicked.current = target.checked ? target : null;
+            recount();
+        };
+        document.addEventListener('change', heard);
+        return () => document.removeEventListener('change', heard);
+    }, [recount]);
+    const picked = count.ticked > 0;
+    useEffect(() => {
+        // The bar comes up over the foot of the list, so a row ticked there scrolls clear of it.
+        if (picked) lastTicked.current?.closest('li')?.scrollIntoView?.({ block: 'nearest' });
+    }, [picked]);
+    const tickAll = (ticked: boolean) => {
+        const change = boxesOf(formRef.current).filter((box) => box.checked !== ticked);
+        for (const box of change) {
+            box.checked = ticked;
+            rememberPick(box.value, ticked);
+        }
+        recount();
+        // Clearing takes the bar away, and the focus with it, so it goes back to the first row that was ticked.
+        if (!ticked) change[0]?.focus({ preventScroll: true });
+    };
+    // The bar goes with the ticks once every row went through, so the focus its button held moves to the answer.
+    useEffect(() => {
+        if (state.status === 'done' && (document.activeElement === document.body || formRef.current?.contains(document.activeElement))) answerRef.current?.focus({ preventScroll: true });
+    }, [state]);
     // The last press: the rows as they were then, since an approved one leaves the list, and the ones it left out.
     const [press, setPress] = useState<{ rows: Record<string, BulkRow>; held: string[]; sent: boolean; serial: number }>({ rows: {}, held: [], sent: true, serial: 0 });
-    // A tick answers "Select at least one item first", so that refusal goes with it. The boxes are the form's own, out in the rows.
+    // A tick answers "Select at least one item first", so that refusal goes with it, and so does an answer that all went
+    // through, which would only stand in the next selection's way. The boxes are the form's own, out in the rows.
     const [ticked, setTicked] = useState<typeof state | null>(null);
     useEffect(() => {
-        if (state.status !== 'invalid') return;
+        if (state.status !== 'invalid' && state.status !== 'done') return;
         const heard = ({ target }: Event) => {
             if (target instanceof HTMLInputElement && target.checked && target.form?.id === BULK_FORM_ID) setTicked(state);
         };
@@ -103,11 +147,25 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
     // A8 review S1: items that went through with an answer of their own, said with the headline, once.
     const noted = answered?.results.filter((result) => result.status === 'done' && result.note) ?? [];
     return (
-        <form method="post" onSubmit={submit} aria-label="Bulk actions" id={BULK_FORM_ID} className={styles.bulk} {...submitGate(ready)}>
+        <form method="post" onSubmit={submit} aria-label="Bulk actions" id={BULK_FORM_ID} ref={formRef} className={styles.bulk} data-picked={picked || undefined} {...submitGate(ready)}>
             <input type="hidden" name="base" value={base ?? 'none'} />
             <div className={styles.bulkBar}>
+                <p className={styles.bulkCount}>
+                    {/* Said as it changes, since the bar comes up away from the box that brought it. */}
+                    <span role="status" aria-label="Rows selected">
+                        {picked ? `${count.ticked} selected` : ''}
+                    </span>
+                    {count.ticked < count.all ? (
+                        <button type="button" className={styles.bulkAll} onClick={() => tickAll(true)}>
+                            Select all {count.all}
+                        </button>
+                    ) : null}
+                    <button type="button" className={styles.bulkAll} onClick={() => tickAll(false)}>
+                        Clear
+                    </button>
+                </p>
                 {canDefer ? (
-                    // Short on screen beside the second, so both fit one row over the hint that says what they act on; the name always says it.
+                    // Short on screen beside the second, so both fit one row beside the count that says what they act on; the name always says it.
                     <button type="submit" name="intent" value="defer" className={styles.button} aria-label={`${DEFER_LABEL} on selected`} {...off}>
                         {canUnassign ? DEFER_LABEL : `${DEFER_LABEL} on selected`}
                     </button>
@@ -124,7 +182,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
                 </p>
             ) : null}
             {/* What went through, said once. A refusal of the whole selection is the summary's alone. */}
-            <div role="status" aria-label="Bulk answer" className={styles.bulkAnswer}>
+            <div role="status" aria-label="Bulk answer" className={styles.bulkAnswer} ref={answerRef} tabIndex={-1}>
                 {answered && answered.status !== 'invalid' ? (
                     <div key={answered.serial}>
                         <p>{answered.message}</p>

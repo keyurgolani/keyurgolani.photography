@@ -103,6 +103,8 @@ for (const theme of ['light', 'dark'] as const) {
         await openInbox(page);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         const filters = await openFilters(page);
+        // The bulk bar shows once a row is ticked. This page holds no new photograph, so its series is checked on its own below.
+        await list(page).getByRole('checkbox').first().check();
         await checkSurface(page, {
             entries: rows(page),
             controls: [
@@ -110,7 +112,7 @@ for (const theme of ['light', 'dark'] as const) {
                 filters.getByRole('button', { name: 'Apply filters' }),
                 list(page).getByRole('button', { name: 'Refresh inbox' }),
                 list(page).getByRole('checkbox'),
-                list(page).getByRole('button', { name: /on selected|selected unassigned/ }),
+                list(page).getByRole('form', { name: 'Bulk actions' }).getByRole('button'),
                 page.getByRole('navigation', { name: 'Inbox pages' }).getByRole('link'),
             ],
         });

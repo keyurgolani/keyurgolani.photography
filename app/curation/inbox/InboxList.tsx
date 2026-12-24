@@ -294,9 +294,10 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
                     <p>Add photographs to the library folder. The watcher picks them up, and each one shows up here as a draft suggestion. Nothing publishes from the inbox.</p>
                 </div>
             ) : null}
-            {/* The bulk form above the rows, which stay where they were before A8: each checkbox names the form (A8's CI). */}
-            {bulk ? <BulkActions base={view.activeRevisionId} rows={rows} canDefer={canDefer} canUnassign={canUnassign} firstPick={firstPick === null ? null : `pick-${firstPick}`} /> : null}
             {groups}
+            {/* The bulk form after the rows, which stay in lists of their own: each checkbox names the form. It's there while
+                there are rows at all, so its answer outlasts the last row it could take. */}
+            {shown.items.length > 0 ? <BulkActions base={view.activeRevisionId} rows={rows} canDefer={canDefer} canUnassign={canUnassign} firstPick={firstPick === null ? null : `pick-${firstPick}`} /> : null}
             <Pager query={listQuery} page={shown.page} pages={shown.pages} />
             {view.placementUnknown ? (
                 <p className={styles.empty} role="status">
