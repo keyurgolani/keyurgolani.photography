@@ -25,6 +25,8 @@ test.describe.configure({ mode: 'default', timeout: 5 * 60_000 });
 
 const HOOK_TIMEOUT = READY_TIMEOUT + 3 * 60_000;
 const KIB = 1024;
+/** The fifth width's, on the growth from w1200 to w1920 carried on. */
+const WIDE_BYTES = { avif: 520 * KIB, webp: 730 * KIB };
 const id = (n: number) => `ph_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 type Shape = 'landscape' | 'portrait' | 'panorama';
@@ -83,6 +85,8 @@ test.beforeAll(async () => {
     catalog = await createTestCatalog({
         seed: 174,
         withAssets: true,
+        // The landscape and panorama photographs have the fifth width, as a set built now does.
+        wide: true,
         photos: [...lookOf.entries()].map(([photoId, look]) => spec(photoId, look)),
         series,
         featuredSeriesIds: ['ser_e2e-sizes-long'],
@@ -181,7 +185,8 @@ async function readImages(page: Page, selector: string): Promise<Seen[]> {
         };
         const rungOf = (url: string) => Number(/\/w(\d+)\.(?:avif|webp)(?:$|\?)/.exec(new URL(url, location.href).pathname)?.[1] ?? NaN);
         const seen = [...document.querySelectorAll<HTMLImageElement>(target)].map((img) => {
-            const source = img.parentElement?.querySelector<HTMLSourceElement>('source[type="image/avif"]');
+            // The first AVIF source this screen matches, as the browser takes it: the fifth width's has a media condition.
+            const source = [...(img.parentElement?.querySelectorAll<HTMLSourceElement>('source[type="image/avif"]') ?? [])].find((each) => each.media === '' || window.matchMedia(each.media).matches);
             const sizes = source?.getAttribute('sizes') ?? img.getAttribute('sizes') ?? '';
             const candidates = (source?.getAttribute('srcset') ?? '')
                 .split(',')
@@ -266,7 +271,7 @@ for (const screen of Object.keys(PATHS) as Screen[]) {
                         const asked = rungFor(image.candidates, image.sizesPx * dpr);
                         return { image, rule, asked };
                     });
-                    const bytes = media.reduce((sum, request) => sum + BUDGET_VARIANT_BYTES[`w${request.rung}` as 'w400'][request.format as 'avif'], 0);
+                    const bytes = media.reduce((sum, request) => sum + (BUDGET_VARIANT_BYTES[`w${request.rung}` as 'w400'] ?? WIDE_BYTES)[request.format as 'avif'], 0);
                     report[`${screen} ${path} @${width}`] = {
                         sizes: [...new Set(images.map((image) => image.sizes))],
                         images: rows.map(({ image, rule, asked }) => ({
@@ -303,6 +308,29 @@ for (const screen of Object.keys(PATHS) as Screen[]) {
         expect(failures, failures.join('\n')).toEqual([]);
     });
 }
+
+test('the fifth width goes to Home and the photograph page on a large screen, and never to a phone, a cover or a sequence', async ({ browser }) => {
+    const LARGE = { ...screenOf({ width: 2560, height: 1440 }), deviceScaleFactor: 1, colorScheme: 'dark' } satisfies BrowserContextOptions;
+    const SIDEWAYS = { ...WIDTHS[390], ...screenOf({ width: 844, height: 390 }) } satisfies BrowserContextOptions;
+    const rungs = async (options: BrowserContextOptions, path: string) => {
+        const context = await browser.newContext(options);
+        const page = await context.newPage();
+        const seen: number[] = [];
+        page.on('request', (request) => seen.push(Number(/^\/media\/.*\/w(\d+)\.(?:avif|webp)$/.exec(new URL(request.url()).pathname)?.[1] ?? 0)));
+        try {
+            await page.goto(`${origin()}${path}`);
+            await waitForHydration(page);
+            await page.waitForLoadState('networkidle');
+            return Math.max(...seen);
+        } finally {
+            await context.close();
+        }
+    };
+    const photograph = `/work/sizes-long/photo/${HOME_NEXT}`;
+    expect([await rungs(LARGE, '/'), await rungs(LARGE, photograph)]).toEqual([2560, 2560]);
+    for (const path of ['/work', '/work/sizes-long']) expect(await rungs(LARGE, path), path).toBeLessThanOrEqual(1920);
+    for (const phone of [WIDTHS[390], SIDEWAYS]) for (const path of ['/', photograph]) expect(await rungs(phone, path), `${path} at ${phone.viewport.width}`).toBeLessThanOrEqual(1920);
+});
 
 test('Work: the first two covers load at once, only the first at high priority, the rest lazily (#3)', async ({ browser }) => {
     const { page } = await open(browser, 1280, '/work', TARGETS.work);

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { VARIANT_FORMATS, VARIANT_WIDTHS } from '../identity/variants';
+import { VARIANT_FORMATS, widthsOf } from '../identity/variants';
 import { NOT_SERVABLE, parseAssetManifest } from '../media/manifest';
 import { assetDir, assetsRoot, mediaFilePath } from '../media/path';
 import { mediaUrl, type AssetRef } from '../media/url';
@@ -48,9 +48,9 @@ function variantFiles(ctx: RuleContext, photo: CandidatePhotoRecord): { field: s
     const root = ctx.roots.dataRoot;
     if (root === null) return [];
     const ref = { photoId: photo.id, assetRevision: photo.assetRevision, profileId: photo.profileId };
-    return VARIANT_WIDTHS.flatMap((width) => VARIANT_FORMATS.map((format) => {
+    return widthsOf(photo.variants).flatMap((width) => VARIANT_FORMATS.map((format) => {
         const field = `variants.${width}.${format}`;
-        const { bytes } = photo.variants[width][format];
+        const { bytes } = photo.variants[width]![format];
         try {
             return { field, size: fs.statSync(mediaFilePath(ref, width, format, root)).size, bytes };
         } catch (error) {
@@ -156,9 +156,9 @@ export const ASSET_RULES: readonly Rule[] = [
             return eachPhoto(ctx, (photo) => {
                 const read = storedManifest({ photoId: photo.id, assetRevision: photo.assetRevision, profileId: photo.profileId }, root);
                 if ('problem' in read) return [{ record: photoRecord(photo.id), field: 'profileId', message: `Its derivative set for ${photo.profileId} ${read.problem}, so /media serves none of it.`, hint }];
-                return VARIANT_WIDTHS.flatMap((width) => VARIANT_FORMATS.flatMap((format) => {
-                    const listed = read.manifest.variants[width][format].bytes;
-                    const published = photo.variants[width][format].bytes;
+                return widthsOf(photo.variants).flatMap((width) => VARIANT_FORMATS.flatMap((format) => {
+                    const listed = read.manifest.variants[width]?.[format].bytes ?? 'no';
+                    const published = photo.variants[width]![format].bytes;
                     if (listed === published) return [];
                     return [{ record: photoRecord(photo.id), field: `variants.${width}.${format}.bytes`, message: `The set's manifest says ${listed} bytes, but the revision says ${published}.`, hint }];
                 }));
@@ -214,14 +214,14 @@ export const ASSET_RULES: readonly Rule[] = [
     }),
     rule({
         id: 'assets.url',
-        check: (ctx) => eachPhoto(ctx, (photo) => VARIANT_WIDTHS.flatMap((width) => VARIANT_FORMATS.flatMap((format) => {
+        check: (ctx) => eachPhoto(ctx, (photo) => widthsOf(photo.variants).flatMap((width) => VARIANT_FORMATS.flatMap((format) => {
             let expected: string | null;
             try {
                 expected = mediaUrl({ photoId: photo.id, assetRevision: photo.assetRevision, profileId: photo.profileId }, width, format);
             } catch {
                 expected = null;
             }
-            if (photo.variants[width][format].url === expected) return [];
+            if (photo.variants[width]![format].url === expected) return [];
             return [{ record: photoRecord(photo.id), field: `variants.${width}.${format}.url`, message: 'The URL is not the media route\'s URL for this derivative.' }];
         }))),
     }),

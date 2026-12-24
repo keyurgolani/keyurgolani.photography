@@ -172,7 +172,7 @@ Most commands in this README and in [docs/](docs/) name `-f docker-compose.prod.
 ## 🖼️ Adding Photos
 
 1. **Drop photos** into the library: the folder `PHOTOGRAPHY_LIBRARY_DIR` names, or `public/assets/photos/` on the host with either compose file, which mounts it into the watcher.
-2. **Image watcher** picks them up. It reads them, read-only, and writes only the data root: each photo's ID, and its `/media` set, WebP and AVIF from 400 px to 1920 px with an LQIP placeholder. Since v1.7.0 (#13's slice E) it writes nothing in the library, no legacy derivatives either.
+2. **Image watcher** picks them up. It reads them, read-only, and writes only the data root: each photo's ID, and its `/media` set, WebP and AVIF from 400 px to 1920 px, and 2560 px for a photo wider than that, with an LQIP placeholder. Since v1.7.0 (#13's slice E) it writes nothing in the library, no legacy derivatives either.
 3. **The curator's Inbox** shows the photo once the watcher has recorded it in the data root and built its `/media` set. It reaches the site only through a publish that places it in a series. Neither the original file nor any legacy derivative is ever served.
 
 ### Replacing and Removing Photos

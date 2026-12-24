@@ -1,4 +1,4 @@
-import { VARIANT_FORMATS, VARIANT_WIDTHS, type VariantFormat, type VariantWidth } from '../../identity/variants';
+import { VARIANT_FORMATS, VARIANT_WIDTHS, WIDE_VARIANT, type ByWidth, type SetWidth, type VariantFormat } from '../../identity/variants';
 import { mediaUrl } from '../../media/url';
 import type { CatalogContent } from '../reader';
 import { LQIP_RE } from '../schema';
@@ -21,7 +21,7 @@ export interface LadderVariant {
     width: number;
 }
 
-export type Ladder = Record<VariantWidth, Record<VariantFormat, LadderVariant>>;
+export type Ladder = ByWidth<Record<VariantFormat, LadderVariant>>;
 
 /**
  * The photo's ladder, field by field, when every file is the `/media` URL
@@ -29,13 +29,16 @@ export type Ladder = Record<VariantWidth, Record<VariantFormat, LadderVariant>>;
  * else (a missing file, an original, a foreign URL, a hand-built revision's
  * bad size) gives null, so a screen never points outside the revision's
  * derivatives. The checks read the whole stored record; only `url` and
- * `width` leave.
+ * `width` leave. The fifth width comes only when `wide` asks for it and the
+ * set has it: Home and the Viewer draw a photograph large enough to use it.
  */
-export function ladderOf(photo: Photo): Ladder | null {
-    const stored = photo.variants as Partial<Record<VariantWidth, Partial<Record<VariantFormat, Partial<Photo['variants'][VariantWidth][VariantFormat]>>>>> | undefined;
+export function ladderOf(photo: Photo, wide = false): Ladder | null {
+    const stored = photo.variants as Partial<Record<SetWidth, Partial<Record<VariantFormat, Partial<Photo['variants']['w400'][VariantFormat]>>>>> | undefined;
     const ladder = {} as Ladder;
-    for (const width of VARIANT_WIDTHS) {
-        ladder[width] = {} as Record<VariantFormat, LadderVariant>;
+    const widths: readonly SetWidth[] = wide && stored?.[WIDE_VARIANT] !== undefined ? [...VARIANT_WIDTHS, WIDE_VARIANT] : VARIANT_WIDTHS;
+    for (const width of widths) {
+        const files = {} as Record<VariantFormat, LadderVariant>;
+        ladder[width] = files;
         for (const format of VARIANT_FORMATS) {
             const file = stored?.[width]?.[format];
             if (!file || !dimension(file.width) || !dimension(file.height) || !dimension(file.bytes)) return null;
@@ -46,7 +49,7 @@ export function ladderOf(photo: Photo): Ladder | null {
                 return null;
             }
             if (file.url !== expected) return null;
-            ladder[width][format] = { url: file.url, width: file.width };
+            files[format] = { url: file.url, width: file.width };
         }
     }
     return ladder;
@@ -74,13 +77,14 @@ export interface LadderImage {
 
 /**
  * The photo's set when it has positive integer dimensions and its ladder is
- * usable (see ladderOf()), else null, with the LQIP only when `withLqip`.
+ * usable (see ladderOf()), else null, with the LQIP only when `withLqip`, and
+ * the fifth width only when `wide`.
  * Home, Work's cover, the series page, and the Viewer all build their image
  * here, so none of them ships a set another would refuse.
  */
-export function imageOf(photo: Photo, withLqip: boolean): LadderImage | null {
+export function imageOf(photo: Photo, withLqip: boolean, wide = false): LadderImage | null {
     if (!dimension(photo.width) || !dimension(photo.height)) return null;
-    const variants = ladderOf(photo);
+    const variants = ladderOf(photo, wide);
     if (variants === null) return null;
     const image: LadderImage = { width: photo.width, height: photo.height, variants };
     const lqip = withLqip ? lqipOf(photo) : undefined;

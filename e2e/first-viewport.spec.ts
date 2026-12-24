@@ -365,7 +365,7 @@ test('the viewer on the desktop: an AVIF file that fails takes one WebP retry at
             async (route) => {
                 const [, , rung, format] = MEDIA.exec(new URL(route.request().url()).pathname)!;
                 if (format === 'avif') return route.fulfill({ status: 404, body: '' });
-                const size = lead.variants[`w${rung}` as keyof typeof lead.variants].webp;
+                const size = lead.variants[`w${rung}` as 'w1920'].webp;
                 const body = await sharp({ create: { width: size.width, height: size.height, channels: 3, background: { r: 90, g: 110, b: 130 } } }).webp().toBuffer();
                 return route.fulfill({ status: 200, contentType: 'image/webp', headers: { 'content-length': String(body.length) }, body });
             },

@@ -1,10 +1,11 @@
 import sharp from 'sharp';
 import { profileIdOf } from './ids';
-import type { VariantFormat, VariantWidth } from './variants';
+import { VARIANT_WIDTHS, WIDE_VARIANT, type SetWidth, type VariantFormat } from './variants';
 
 /**
  * Derivative profile 1: processImage()'s encoder settings plus autoOrient()
- * and a 1200 px size. WebP is quality 80 at 400 px and 85 above, AVIF is
+ * and 1200 and 2560 px sizes, the last only for a source that fills more than
+ * w1920 (setWidthsFor()). WebP is quality 80 at 400 px and 85 above, AVIF is
  * quality 60 at effort 4, nothing is enlarged, the LQIP is a 20 px WebP, and
  * no metadata is kept. No variant is taller than `maxHeight`, since WebP
  * can't encode a side over 16383 px, so a tall panorama gets a narrower
@@ -22,6 +23,7 @@ export const PROFILE_1 = {
         w800: { width: 800, webp: { quality: 85 }, avif: { quality: 60, effort: 4 } },
         w1200: { width: 1200, webp: { quality: 85 }, avif: { quality: 60, effort: 4 } },
         w1920: { width: 1920, webp: { quality: 85 }, avif: { quality: 60, effort: 4 } },
+        w2560: { width: 2560, webp: { quality: 85 }, avif: { quality: 60, effort: 4 } },
     },
     lqip: { size: 20, fit: 'inside', webp: { quality: 20 } },
 } as const;
@@ -46,7 +48,7 @@ export function currentProfileId(versions: { sharp: string; vips: string } = { s
  * the height cap, never enlarged, and with no metadata, since Sharp writes
  * none unless asked. The watcher's sets and About's portrait both use it.
  */
-export async function encodeVariant(source: Buffer, width: VariantWidth, format: VariantFormat, options: { limitInputPixels?: number } = {}): Promise<Buffer> {
+export async function encodeVariant(source: Buffer, width: SetWidth, format: VariantFormat, options: { limitInputPixels?: number } = {}): Promise<Buffer> {
     const recipe = PROFILE_1.variants[width];
     const resized = sharp(source, options).autoOrient().resize(recipe.width, PROFILE_1.maxHeight, PROFILE_1.resize);
     return (format === 'avif' ? resized.avif(recipe.avif) : resized.webp(recipe.webp)).toBuffer();
@@ -67,4 +69,10 @@ export const lqipDataUri = (data: Buffer) => `data:image/webp;base64,${data.toSt
 /** The width a variant comes out at from an upright `width` x `height` source: inside its target width and the height cap, never enlarged. */
 export function variantWidthFor(width: number, height: number, target: number): number {
     return Math.max(1, Math.round(width * Math.min(target / width, PROFILE_1.maxHeight / height, 1)));
+}
+
+/** The widths a set built from an upright `width` x `height` source has: the fifth only where it would be wider than w1920. */
+export function setWidthsFor(width: number, height: number): readonly SetWidth[] {
+    const { w1920, w2560 } = PROFILE_1.variants;
+    return variantWidthFor(width, height, w2560.width) > variantWidthFor(width, height, w1920.width) ? [...VARIANT_WIDTHS, WIDE_VARIANT] : VARIANT_WIDTHS;
 }

@@ -254,7 +254,7 @@ function recordOf({ photo, entry }: Slot, withLqip: boolean): HomePhoto {
         alt: altOf(photo.alt, entry.members.indexOf(photo) + 1, entry.members.length),
         focalPoint: { ...(focal(photo.focalPoint) ?? CENTER) },
         crop: photo.crop === 'contain' ? 'contain' : 'cover',
-        image: imageOf(photo, withLqip),
+        image: imageOf(photo, withLqip, true),
     };
 }
 

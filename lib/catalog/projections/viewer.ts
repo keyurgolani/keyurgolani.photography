@@ -209,7 +209,7 @@ function technical(facts: Photo['technical']): Partial<Record<TechnicalKey, stri
  * the cached revision through it.
  */
 function viewerImageOf(photo: Photo): ViewerImage | null {
-    const image = imageOf(photo, true);
+    const image = imageOf(photo, true, true);
     if (image === null) return null;
     // The asset revision goes right after the size, where the Viewer has always shipped it.
     const { width, height, ...rest } = image;

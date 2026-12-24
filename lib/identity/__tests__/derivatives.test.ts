@@ -250,6 +250,29 @@ describe('buildDerivativeSet', () => {
         expect(stagingEntries(s.data)).toEqual([]);
     }, 60_000);
 
+    it('adds the fifth width for a source wider than w1920, and keeps that set, but not one that lost it', async () => {
+        const wide = await sharp({ create: { width: 2700, height: 60, channels: 3, background: '#456' } }).jpeg().toBuffer();
+        const s = await setup({ 'wide.jpg': wide });
+        const job = await s.job('wide.jpg');
+        expect(await s.build(job)).toEqual({ status: 'ready', reused: false });
+        const resolved = await resolveAsset(job);
+        if (resolved.state !== 'ready') throw new Error('not ready');
+        expect(Object.entries(resolved.manifest.variants).map(([width, formats]) => [width, formats.avif.width])).toEqual([['w400', 400], ['w800', 800], ['w1200', 1200], ['w1920', 1920], ['w2560', 2560]]);
+        for (const format of VARIANT_FORMATS) expect((await sharp(fs.readFileSync(mediaFilePath(job, 'w2560', format))).metadata()).width).toBe(2560);
+
+        const pending = async () => handEditRegistry(s.data.root, (value) => {
+            const registry = value as unknown as Registry;
+            registry.photos[job.photoId].revisions[job.assetRevision].profiles[job.profileId] = { state: 'pending', attempts: 0 };
+        });
+        await pending();
+        expect(await s.build(job)).toEqual({ status: 'ready', reused: true });
+        await pending();
+        const manifest = path.join(assetDir(job), 'manifest.json');
+        const { w400, w800, w1200, w1920 } = resolved.manifest.variants;
+        fs.writeFileSync(manifest, JSON.stringify({ ...resolved.manifest, variants: { w400, w800, w1200, w1920 } }));
+        expect(await s.build(job)).toMatchObject({ status: 'failed', error: expect.stringContaining('lists no w2560.avif, which the profile builds') });
+    }, 60_000);
+
     it.each([6, 8])('turns an orientation %i photo upright, with its oriented dimensions', async (orientation) => {
         const s = await setup({ 'turned.jpg': withExifOrientation(landscape, orientation) });
         const job = await s.job('turned.jpg');
