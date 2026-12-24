@@ -16,6 +16,7 @@ import { canUndoPublished, undoPublishedValue, writePublishedValue } from '@/lib
 import { canUsePublished } from '@/lib/catalog/use-published-rules';
 import { requireCurator } from '@/lib/curation/auth';
 import { WEB_ACTOR } from '@/lib/curation/inbox-form';
+import { runSeriesAction } from '@/lib/curation/series-form';
 import { countLine, rollbackStakes, VALIDATE_AGAIN, type Answer, type Intent, type Publisher, type PublishState, type WatchAnswer } from '@/lib/curation/publish-facts';
 import { fieldName, revisionPhotoNames } from '@/lib/curation/publish-view';
 import { blockingReasons, editorialWords, restoreResult, type RestoreAnswer, type RestoreState } from '@/lib/curation/publish-history';
@@ -36,7 +37,7 @@ import { ledgerOf, pointerFacts, readinessOf, readSnapshot, revisionFacts, type 
  */
 
 const REASON = 'Publish screen';
-const INTENTS: readonly Intent[] = ['validate', 'publish', 'mark-description', 'mark-reviewed', 'use-published', 'undo-published', 'finish'];
+const INTENTS: readonly Intent[] = ['validate', 'publish', 'mark-description', 'mark-reviewed', 'use-published', 'undo-published', 'put-back-series', 'finish'];
 const AUTHORED_KINDS: readonly AuthoredKind[] = ['site', 'series', 'photo'];
 
 const text = (form: FormData, name: string): string | null => {
@@ -358,6 +359,20 @@ async function undoPublished(previous: PublishState, form: FormData): Promise<Pu
     );
 }
 
+/** Put it back, on a deleted series' row: what the button on the deleted series' own page does (series-form.ts), against the live revision this page shows. */
+async function putBackSeries(previous: PublishState, form: FormData): Promise<PublishState> {
+    const raw = text(form, 'rowId') ?? '';
+    const rowId = ROW_ID_RE.test(raw) ? raw : '';
+    const series = new FormData();
+    for (const [name, from] of [['seriesId', 'seriesId'], ['version', 'version'], ['base', 'active']]) series.set(name, text(form, from) ?? '');
+    const answer = await runSeriesAction('undelete', series);
+    if (answer.status === 'idle') return previous;
+    if (answer.status !== 'done') return next(previous, 'put-back-series', { kind: 'fix-refused', rowId, text: answer.message, ...(answer.status === 'busy' ? { retry: true } : {}), ...(answer.status === 'stale' ? { moved: true } : {}) });
+    revalidatePath('/curation/publish');
+    revalidatePath('/curation/series', 'layout');
+    return next(previous, 'put-back-series', { kind: 'reverted', text: `${answer.message}${VALIDATE_AGAIN}` });
+}
+
 /**
  * A9's watch: the open page asks every 60 s, and when its tab comes back,
  * which rows are stale now and whether the live revision moved
@@ -426,6 +441,7 @@ export async function publishAction(previous: PublishState, form: FormData): Pro
     if (intent === 'finish') return finish(previous, form);
     if (intent === 'use-published') return putBackPublished(previous, form);
     if (intent === 'undo-published') return undoPublished(previous, form);
+    if (intent === 'put-back-series') return putBackSeries(previous, form);
     return previous;
 }
 

@@ -382,6 +382,19 @@ describe('the detail', () => {
         expect(screen.queryByText(/ser_harbor/)).toBeNull();
     });
 
+    it('names a series deleted since, never by its ID, in what happened, what to do and what the rules suggest', () => {
+        const gone = [{ id: 'ser_monsoon', label: 'Monsoon' }];
+        const { unmount } = renderInbox(view({ gone, selected: detail({ status: 'approved', group: 'unplaced', unplacedSeries: 'ser_monsoon', lastApprovedSeries: 'ser_monsoon', placed: { alt: null, seriesIds: [] }, can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false } }) }));
+        expect(screen.getByText('What happened').nextElementSibling).toHaveTextContent('It was in Monsoon, which you deleted. No series holds it now, so it sits in the draft unassigned.');
+        expect(screen.getByText('No longer placed').nextElementSibling).toHaveTextContent('Reopen it to put it in another series.');
+        expect(document.body.innerHTML).not.toContain('ser_monsoon');
+        unmount();
+        renderInbox(view({ gone, selected: detail({ suggestions: { ...detail().suggestions, series: { value: 'ser_monsoon', confidence: 'high', evidence: [], producedBy: 'rules@1' } } as never }) }));
+        expect(screen.getByText('The rules suggested Monsoon, which you deleted. Choose another.')).toBeInTheDocument();
+        expect(screen.queryByText(/in the draft any more/)).toBeNull();
+        expect(document.body.innerHTML).not.toContain('ser_monsoon');
+    });
+
     it('never calls an approval no longer placed approved', () => {
         renderInbox(view({ selected: detail({ status: 'approved', group: 'unplaced', unplacedSeries: 'ser_draft', lastApprovedSeries: 'ser_draft', placed: { alt: null, seriesIds: [] }, can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false } }) }));
         expect(screen.queryByText('Approved')).toBeNull();

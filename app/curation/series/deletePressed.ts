@@ -1,13 +1,19 @@
-/** The series this tab's last press on Delete named, so the page that follows takes the focus its button had. */
-let pressed: string | null = null;
-
-export const rememberDelete = (seriesId: string) => {
-    pressed = seriesId;
-};
-
-/** Whether it was this one, once: reading it clears it. */
-export function wasDeletedHere(seriesId: string): boolean {
-    const here = pressed === seriesId;
-    pressed = null;
-    return here;
+/** The series this tab's last press named, so the page that follows takes the focus its button had. Reading it clears it. */
+function pressed() {
+    let named: string | null = null;
+    const remember = (seriesId: string) => {
+        named = seriesId;
+    };
+    const wasHere = (seriesId: string): boolean => {
+        const here = named === seriesId;
+        named = null;
+        return here;
+    };
+    return [remember, wasHere] as const;
 }
+
+/** Delete, for the deleted series' page. */
+export const [rememberDelete, wasDeletedHere] = pressed();
+
+/** Put it back, for the series' own page. */
+export const [rememberPutBack, wasPutBackHere] = pressed();

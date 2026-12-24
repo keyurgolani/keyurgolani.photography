@@ -487,9 +487,12 @@ export function impactLines(input: ImpactInput): { lines: ImpactLine[]; note?: s
  * revision that can't be read, nothing tells its changes from the owner's,
  * so the draft keeps them all and each difference waits for a decision.
  */
-export function draftNoteFor(target: number, active: number, { pending, activeProblem }: { pending: boolean; activeProblem: boolean }): string {
+export function draftNoteFor(target: number, active: number, { pending, activeProblem, hidden = [] }: { pending: boolean; activeProblem: boolean; /** The published series of the draft that the target doesn't have, by name. */ hidden?: readonly string[] }): string {
     if (activeProblem) return `Your draft stays as it is, because revision ${active} can't be read. Publish stays locked until you settle where it differs from revision ${target}.`;
-    const note = `Your draft goes back to revision ${target} as well. Changes you haven't published stay on top of it. Restoring revision ${active} brings the rest back.`;
+    // A revision doesn't say why a series isn't in it, so one whose delete it published isn't deleted again (rebase.ts).
+    const one = hidden.length === 1;
+    const kept = hidden.length === 0 ? '' : ` ${new Intl.ListFormat('en').format(hidden)} ${one ? 'stays in it as Hidden, with its' : 'stay in it as Hidden, with their'} photographs, even if you had deleted ${one ? 'it' : 'them'}.`;
+    const note = `Your draft goes back to revision ${target} as well.${kept} Changes you haven't published stay on top of it. Restoring revision ${active} brings the rest back.`;
     return pending ? `${note} If one of your changes clashes with revision ${target}, Publish stays locked until you settle it.` : note;
 }
 

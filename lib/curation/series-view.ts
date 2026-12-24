@@ -50,7 +50,7 @@ export interface SeriesDetail {
     /** One of its own photographs is its cover. */
     hasCover: boolean;
     /** With no photographs, so it can be deleted: what that takes with it besides its words. Absent while it has any. */
-    goes?: { live: boolean; onHome: boolean; onlyOnHome: boolean };
+    goes?: { live: boolean; /** Whether any revision ever had it, so History can bring it back. */ wasPublic: boolean; onHome: boolean; onlyOnHome: boolean };
     /** Its photographs with no description, which a publish stops on, and the first of them. Absent with none. */
     undescribed?: { count: number; first: string };
     /** Its photographs that another published series holds too, by that series, and the first of them. Absent with none. */
@@ -80,7 +80,7 @@ export function publishNeeds(series: Pick<SeriesDetail, 'title' | 'statement' | 
     ];
 }
 
-export type SeriesActionKind = 'create' | 'edit' | 'delete';
+export type SeriesActionKind = 'create' | 'edit' | 'delete' | 'undelete';
 
 /** The fields an answer can be about, as the forms name them. */
 export type SeriesField = 'title' | 'slug' | 'statement' | 'shortStatement' | 'visibility';
@@ -119,11 +119,20 @@ export function photoCountLabel(count: number): string {
 /** Every answer's last words: nothing on the site changes until a publish. */
 export const NOTHING_PUBLIC = 'Nothing is public until you publish.';
 
+/** Where a series put back after its delete is now. `newAddress`: another series took its own meanwhile. */
+export function backAnswer({ title, slug, onWork, onHome, newAddress }: { title: string; slug: string; onWork: boolean; onHome: boolean; newAddress: boolean }): string {
+    const places = [onWork ? 'on Work' : '', onHome ? 'featured on Home' : ''].filter(Boolean);
+    return `${seriesName(title)} is back in the draft${places.length > 0 ? `, ${places.join(' and ')}` : ", and isn't on Work or Home"}.${newAddress ? ` Its web address is /work/${slug} now, since another series has its old one.` : ''}`;
+}
+
+/** The address a delete gives a series that was never public, so its own is free for another (series-form.ts). */
+export const MADE_BY_DELETE_RE = /-deleted(?:-\d+)?$/;
+
 export const DONE_ANSWER = {
-    create: ({ title, slug }: { title: string; slug: string }, /** Another series of the same title, if there is one. */ twin: { title: string; slug: string } | null) =>
+    create: ({ title, slug }: { title: string; slug: string }, /** Another series of the same title, if there is one. */ twin: { title: string; slug: string } | null, /** A deleted series that keeps the address this one's title makes. */ keeps: { title: string } | null = null) =>
         twin
             ? `Made ${seriesName(title)}, a draft at /work/${slug}. There was already a series called ${seriesName(twin.title)}, at /work/${twin.slug}. ${NOTHING_PUBLIC}`
-            : `Made ${seriesName(title)}, a draft. ${NOTHING_PUBLIC}`,
+            : `Made ${seriesName(title)}, a draft.${keeps ? ` Its web address is /work/${slug}, since the ${seriesName(keeps.title)} you deleted keeps the old one.` : ''} ${NOTHING_PUBLIC}`,
     /** The press before this one made it, and its answer was lost. */
     repeat: (title: string) => `${seriesName(title)} was already made by your earlier press, so no second one was made.`,
     edit: `Saved to the draft. ${NOTHING_PUBLIC}`,

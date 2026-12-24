@@ -112,6 +112,8 @@ describe('the public routes', () => {
             'app/curation/publish/jump.ts',
             'app/curation/publish/load.ts',
             'app/curation/publish/page.tsx',
+            // What Put it back did, on the page of the series it brought back.
+            'app/curation/series/BackNotice.tsx',
             'app/curation/series/ChapterEditor.tsx',
             'app/curation/series/CoverForm.tsx',
             'app/curation/series/DeleteSeries.tsx',

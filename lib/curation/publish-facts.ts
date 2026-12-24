@@ -120,6 +120,8 @@ export interface LedgerRow {
     /** Where to fix what a rule stops on, when that's on another screen, or to take a dismissed photograph out of its series. */
     ways?: Way[];
     usePublished?: UsePublishedFix;
+    /** On the row of a series the curator deleted: what puts it back, until this publishes. */
+    putBack?: { seriesId: string; version: number; name: string };
 }
 
 export interface Ledger {
@@ -270,7 +272,7 @@ export interface Publisher {
     at: string;
 }
 
-export type Intent = 'validate' | 'publish' | 'mark-description' | 'mark-reviewed' | 'use-published' | 'undo-published' | 'finish';
+export type Intent = 'validate' | 'publish' | 'mark-description' | 'mark-reviewed' | 'use-published' | 'undo-published' | 'put-back-series' | 'finish';
 
 /**
  * A9's watch (lib/curation/publish-watch.ts): what the server says when the

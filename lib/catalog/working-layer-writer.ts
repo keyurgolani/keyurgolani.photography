@@ -24,6 +24,7 @@ import type {
     AuthoredSiteInput,
     FieldReview,
 } from './types';
+import { withoutDeletion } from './deleted-series';
 import { backfillUnknown, noteHandMade, rebaseStamps, stampWrite } from './review';
 import { ensureReviewBackfill } from './review-backfill';
 import { authoredPaths, authoredRecordDir, isRecordId, readActivePointer, readAuthoredRecord, recordFolderProblem } from './working-layer';
@@ -255,7 +256,7 @@ async function commit(
     if (existing && rebaseTo === undefined && backfillUnknown(existing, backfill)) {
         throw new AuthoredWriteError('INVALID_RECORD', ref, `authored/review-backfill.json can't be read, so nothing shows what the ${ref.kind} record ${ref.id}, made by hand, held at the upgrade, and writing it would take that for unreviewed. Restore authored/review-backfill.json from the data-root backup, then write again. Nothing was written.`);
     }
-    const stamps = rebaseTo !== undefined
+    const made = rebaseTo !== undefined
         ? rebaseStamps(existing, unstamped.value, await coverAsset(root, existing), new Date().toISOString(), published ? rebaseTo : undefined, backfill)
         : stampWrite(existing, unstamped.value, {
             baseRevisionId: reviewedAgainst,
@@ -268,6 +269,7 @@ async function commit(
             actor: review?.actor ?? DEFAULT_REVIEW_ACTOR,
             reviewedAt: review?.reviewedAt ?? new Date().toISOString(),
         }, { next: await coverAsset(root, unstamped.value), existing: await coverAsset(root, existing), backfill });
+    const stamps = withoutDeletion(existing, unstamped.value, made, review?.actor);
     const parsed = parseAuthoredRecord(ref.kind, stamps ? { ...unstamped.value, review: stamps } : unstamped.value);
     if (!parsed.ok) throw new AuthoredWriteError('INVALID_RECORD', ref, `The ${ref.kind} record ${ref.id} is not valid.`, { issues: parsed.error.issues });
 

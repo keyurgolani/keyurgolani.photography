@@ -351,7 +351,7 @@ function PublishedNotice({ text, offers, onUndo, ctx }: { text: string | null; o
 function FixAction({ row, fix, ctx }: { row: LedgerRow; fix: Fix; ctx: FixContext }) {
     // Its forms post through the screen's action, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
-    const refused = ctx.refusal?.rowId === row.id && ctx.refusal.intent !== 'use-published' ? ctx.refusal : null;
+    const refused = ctx.refusal?.rowId === row.id && ctx.refusal.intent !== 'use-published' && ctx.refusal.intent !== 'put-back-series' ? ctx.refusal : null;
     const off = refused !== null && !refused.retry;
     if (fix.type === 'description') {
         if (ctx.open === row.id) {
@@ -541,6 +541,37 @@ function UsePublishedAction({ row, fix, ctx }: { row: LedgerRow; fix: UsePublish
     );
 }
 
+/** On a deleted series' row: puts it back in the draft, whether or not the row blocks, until the delete is published. */
+function PutBackAction({ row, series, ctx }: { row: LedgerRow; series: NonNullable<LedgerRow['putBack']>; ctx: FixContext }) {
+    const ready = useHydrated();
+    const refused = ctx.refusal?.rowId === row.id && ctx.refusal.intent === 'put-back-series' ? ctx.refusal : null;
+    const off = refused !== null && !refused.retry;
+    return (
+        <div className={styles.restamp}>
+            <form action={ctx.dispatch} {...submitGate(ready)}>
+                <input type="hidden" name="intent" value="put-back-series" />
+                <input type="hidden" name="rowId" value={row.id} />
+                <input type="hidden" name="seriesId" value={series.seriesId} />
+                <input type="hidden" name="version" value={series.version} />
+                <input type="hidden" name="active" value={ctx.view.active.revisionId} />
+                <button
+                    type="submit"
+                    className={curator.button}
+                    aria-describedby={refused ? 'fix-refusal' : undefined}
+                    aria-disabled={off || ctx.busy ? true : undefined}
+                    data-off={off ? 'true' : undefined}
+                    onClick={(event) => (off ? event.preventDefault() : ctx.guard(event, 'put-back-series'))}
+                >
+                    <Undo2 size={16} aria-hidden="true" />
+                    Put it back
+                    <span className={curator.visuallyHidden}>: {series.name}</span>
+                </button>
+            </form>
+            {refused ? <RefusalStrip refusal={refused} /> : null}
+        </div>
+    );
+}
+
 function Row({ row, facts, ctx }: { row: LedgerRow; facts: DisplayFacts; ctx: FixContext }) {
     const fixOpen = row.fix?.type === 'description' && ctx.open === row.id;
     const blocks = row.blocks && facts.mode === 'draft';
@@ -577,6 +608,11 @@ function Row({ row, facts, ctx }: { row: LedgerRow; facts: DisplayFacts; ctx: Fi
             ) : row.ways && facts.showFixes && !row.blocks ? (
                 <div className={styles.rowFix}>
                     <Ways ways={row.ways} />
+                </div>
+            ) : null}
+            {row.putBack && facts.showFixes ? (
+                <div className={styles.rowFix}>
+                    <PutBackAction row={row} series={row.putBack} ctx={ctx} />
                 </div>
             ) : null}
         </li>

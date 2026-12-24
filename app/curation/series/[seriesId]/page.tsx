@@ -4,6 +4,7 @@ import { cache } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import CuratorHeader from '../../CuratorHeader';
 import styles from '../../curator.module.css';
+import BackNotice from '../BackNotice';
 import ChapterEditor from '../ChapterEditor';
 import CoverForm from '../CoverForm';
 import DeletedSeries from '../DeletedSeries';
@@ -72,7 +73,7 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
         return (
             <div className={styles.page}>
                 <CuratorHeader active="series" />
-                <DeletedSeries seriesId={seriesId} title={loaded.title} live={loaded.live} />
+                <DeletedSeries seriesId={seriesId} title={loaded.title} live={loaded.live} wasPublic={loaded.wasPublic} version={loaded.version} activeRevisionId={loaded.activeRevisionId} canPutBack={loaded.canPutBack} />
             </div>
         );
     }
@@ -94,6 +95,7 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
                         All series
                     </Link>
                     <h1>{seriesName(loaded.detail.title)}</h1>
+                    <BackNotice detail={loaded.detail} />
                     <dl className={series.facts}>
                         <div>
                             <dt>Web address</dt>
