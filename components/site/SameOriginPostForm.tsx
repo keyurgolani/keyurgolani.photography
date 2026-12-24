@@ -15,6 +15,8 @@ interface SameOriginPostFormProps {
   alertClassName?: string;
   /** Puts that line after the fields, ahead of the button, where a form shows its refusals under the field. It follows the button otherwise. */
   alertBeforeButton?: boolean;
+  /** Asked before each post; false sends nothing. */
+  confirm?: () => boolean;
   /** Runs once the post went through, before the page goes on. */
   onDone?: () => void;
   /** The fields before the button, if any. */
@@ -48,6 +50,7 @@ export default function SameOriginPostForm({
   buttonClassName,
   alertClassName,
   alertBeforeButton = false,
+  confirm,
   onDone,
   children,
 }: SameOriginPostFormProps) {
@@ -68,7 +71,7 @@ export default function SameOriginPostForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending) return;
+    if (sending || confirm?.() === false) return;
     setSending(true);
     setFailed(false);
     try {

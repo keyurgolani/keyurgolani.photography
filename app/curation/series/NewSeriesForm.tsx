@@ -4,7 +4,7 @@ import { startTransition, useActionState, useEffect, useRef, type FormEvent } fr
 import { Plus } from 'lucide-react';
 import styles from '../curator.module.css';
 import DraftNote from '../inbox/DraftNote';
-import { forgetDraft, rememberDraft, rememberedDraft } from '../inbox/journey';
+import { forgetDraft, NEW_SERIES_KEY as KEY, rememberDraft, rememberedDraft } from '../inbox/journey';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { useKeptText } from '../inbox/useKeptText';
 import { keepPage } from '../keepPage';
@@ -18,7 +18,6 @@ const create = keepPage(createSeries);
 /** What the submit button says while an action is out: unavailable, but focusable still (#1's focus contract). */
 const offWhile = (pending: boolean) => ({ 'aria-disabled': pending || undefined, 'data-off': pending ? 'true' : undefined });
 
-const KEY = 'new-series:key';
 /** From getRandomValues, which a page not on https has too, unlike randomUUID. */
 const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 

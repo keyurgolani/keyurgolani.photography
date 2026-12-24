@@ -278,6 +278,18 @@ export function carryDraft(id: string, from: number, to: number): void {
     }
 }
 
+/** Where New series keeps what its last press was sent as: nothing the curator typed. */
+export const NEW_SERIES_KEY = 'new-series:key';
+
+/** Whether this tab holds anything typed or chosen and not saved, which signing out would clear. */
+export function holdsDrafts(): boolean {
+    try {
+        return Object.keys(window.sessionStorage).some((key) => key.startsWith(DRAFT_PREFIX) && key !== DRAFT_PREFIX + NEW_SERIES_KEY);
+    } catch {
+        return false;
+    }
+}
+
 /** At sign-out, every draft this tab holds, and the rows ticked. */
 export function forgetDrafts(): void {
     forgetPicks(rememberedPicks());
