@@ -220,13 +220,16 @@ function createFields(form: FormData): { title: string; typed: string; key: stri
 
 /**
  * New series: newSeries()'s draft, with the cleaned title, under a slug and ID free among every series, and any series
- * with that title already, for the answer to name. Run under the authored lock.
+ * with that title already, and a deleted one that keeps the address the title makes, for the answer to name. Run under the authored lock.
  */
-async function created(root: string, { title, typed }: { title: string; typed: string }): Promise<{ record: AuthoredSeriesInput; twin: AuthoredSeries | null }> {
+async function created(root: string, { title, typed }: { title: string; typed: string }): Promise<{ record: AuthoredSeriesInput; twin: AuthoredSeries | null; keeps: AuthoredSeries | null }> {
     const used = await taken(root);
     const slug = slugFrom(typed, title, used.slugs, new Set(used.series.filter(isDeletedSeries).flatMap((entry) => [entry.slug, ...entry.slugAliases])));
     const record = { ...newSeries(idFor(slug, used.ids)), title, slug };
-    return { record: record as unknown as AuthoredSeriesInput, twin: used.series.find((entry) => !isDeletedSeries(entry) && titleKey(entry.title) === titleKey(title)) ?? null };
+    // Said only where the address wasn't the curator's own words: the title's would have been the deleted one's.
+    const wanted = typed === '' ? slugFromTitle(title) : slug;
+    const keeps = wanted === slug ? null : used.series.find((entry) => isDeletedSeries(entry) && [entry.slug, ...entry.slugAliases].includes(wanted)) ?? null;
+    return { record: record as unknown as AuthoredSeriesInput, keeps, twin: used.series.find((entry) => !isDeletedSeries(entry) && titleKey(entry.title) === titleKey(title)) ?? null };
 }
 
 /** Thrown for a save of what's stored already. No one's mistake, so it isn't a refusal. */
@@ -360,20 +363,20 @@ export async function runSeriesAction(kind: SeriesActionKind, form: unknown, opt
             });
             return answer('done', gone.id, DONE_ANSWER.delete(gone.title));
         }
-        const { made, twin, record: saved } = await withLock(AUTHORED_LOCK, { root, leaseMs: AUTHORED_LEASE_MS, waitMs: options.waitMs ?? AUTHORED_WAIT_MS }, async (lock) => {
+        const { made, twin, keeps, record: saved } = await withLock(AUTHORED_LOCK, { root, leaseMs: AUTHORED_LEASE_MS, waitMs: options.waitMs ?? AUTHORED_WAIT_MS }, async (lock) => {
             lock.signal.throwIfAborted();
             // Before anything else a repeat would be refused for: its web address is taken, by the series it made.
             const key = fresh?.key ?? null;
             const before = fresh && key !== null ? await madeBefore(root, { ...fresh, key }) : null;
-            if (before) return { made: false, twin: null, record: before };
+            if (before) return { made: false, twin: null, keeps: null, record: before };
             if ((await liveRevision(root)) !== base) throw new StaleSeries(MOVED);
-            const { record, twin } = edit ? { record: edit.record, twin: null } : await created(root, fresh!);
+            const { record, twin, keeps } = edit ? { record: edit.record, twin: null, keeps: null } : await created(root, fresh!);
             seriesId = record.id;
             if (fresh && key !== null) await noteMade(root, { key, title: fresh.title, typed: fresh.typed, seriesId: record.id, reviewedAt: review.reviewedAt }, lock);
-            return { made: true, twin, record: await writeAuthoredRecord(record, { expectedVersion: edit?.current.version ?? 0, root, lock, review }) };
+            return { made: true, twin, keeps, record: await writeAuthoredRecord(record, { expectedVersion: edit?.current.version ?? 0, root, lock, review }) };
         });
         if (kind === 'edit') return answer('done', saved.id, DONE_ANSWER.edit);
-        return answer('done', saved.id, made ? DONE_ANSWER.create(saved, twin) : DONE_ANSWER.repeat(saved.title), { href: `/curation/series/${saved.id}`, title: seriesName(saved.title) });
+        return answer('done', saved.id, made ? DONE_ANSWER.create(saved, twin, keeps) : DONE_ANSWER.repeat(saved.title), { href: `/curation/series/${saved.id}`, title: seriesName(saved.title) });
     } catch (error) {
         if (error instanceof SeriesFormError) return answer('invalid', seriesId, error.message, error.field ? { field: error.field } : {});
         if (error instanceof UnchangedSeries) return answer('unchanged', seriesId, error.message);

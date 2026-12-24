@@ -75,6 +75,9 @@ describe('a deleted series that was public', { timeout: 60_000 }, () => {
         const typed = new FormData();
         for (const [name, value] of Object.entries({ base: await live(), title: 'Tides', slug })) typed.set(name, value);
         expect(await runSeriesAction('create', typed)).toMatchObject({ status: 'invalid', field: 'slug', message: expect.stringMatching(/^A series you deleted had that web address/) });
+        const same = new FormData();
+        for (const [name, value] of Object.entries({ base: await live(), title: 'Low Tide Hours' })) same.set(name, value);
+        expect(await runSeriesAction('create', same)).toMatchObject({ status: 'done', message: 'Made Low Tide Hours, a draft. Its web address is /work/low-tide-hours-2, since the Low Tide Hours you deleted keeps the old one. Nothing is public until you publish.' });
         const inbox = await loadInbox(null);
         if (inbox.state !== 'ready') throw new Error(inbox.state);
         expect(inbox.series.map((option) => option.id)).not.toContain(LOW_TIDE);
