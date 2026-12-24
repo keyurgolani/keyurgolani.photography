@@ -17,6 +17,7 @@ import { placementIndex } from './placement';
 import { draftPlanText, readDraftPlan, replacedBy } from './pins';
 import { EventMovedError, EventUnusableError, readEvent, withCurationLock, writeEvent } from './repository';
 import { PLACEMENT_PRODUCER, placementFor } from './suggest';
+import { currentEdits, outdatedWords, recordWords, savedOver, typedOverOlder, unseenNewer, type ItemWords, type WordsName } from './words';
 
 /**
  * The curator's actions on an inbox event: edit, approve, defer, dismiss,
@@ -78,8 +79,8 @@ export interface Choices {
     description?: CuratorDescription | null;
     /** Null takes the title off. */
     title?: string | null;
-    /** The title the page showed when this one was typed over it: an approval refuses if the photo record's has changed since. */
-    titleWas?: string;
+    /** The title and description the page showed, null for none: one typed over what the photo record no longer holds is refused. */
+    shown?: Partial<ItemWords>;
 }
 
 /** Exported for the resolutions' matchRefusal(), which reads one without acting. */
@@ -167,6 +168,10 @@ export function decided(step: Step, input: ActionInput, decision: Omit<CurationD
     };
 }
 
+/** The photo record's title or description changed after the page showed it, as from the series' page, so nothing is written over it. */
+const wordsMoved = (photoId: string | null, name: WordsName): never =>
+    fail('stale', `${photoId}'s ${name} changed since the item was shown. Show it again and review it. Nothing was written.`);
+
 const OPEN_STATES: readonly CurationEventStatus[] = ['open', 'deferred', 'failed'];
 
 /** Save the curator's edits to the suggestions. Writes only the event. */
@@ -186,6 +191,9 @@ export function editEvent(input: ActionInput & { choices: Choices }): Promise<Ac
             if (series === null) fail('needs-choice', 'A position needs a series: pass --series <id> with it.');
         }
         const before = event.edits;
+        const words = choices.title === undefined && choices.description === undefined ? null : recordWords(event.photoId === null ? null : await readAuthored<AuthoredPhoto>(path.resolve(/*turbopackIgnore: true*/ input.root), 'photo', event.photoId));
+        const older = words && typedOverOlder(choices, choices.shown, currentEdits(before, outdatedWords(before, words)), words);
+        if (older) wordsMoved(event.photoId, older);
         const edits: CuratorEdits = {
             ...(before?.seriesId === undefined ? {} : { seriesId: before.seriesId }),
             ...(before?.placement === undefined ? {} : { placement: before.placement }),
@@ -195,6 +203,7 @@ export function editEvent(input: ActionInput & { choices: Choices }): Promise<Ac
             ...(choices.placement === undefined ? {} : { placement: choices.placement }),
             ...(choices.description === undefined ? {} : { description: choices.description }),
             ...(choices.title === undefined ? {} : { title: choices.title }),
+            ...(words === null ? (before?.over === undefined ? {} : { over: before.over }) : savedOver(choices, before, words)),
             editedAt: step.at,
             editedBy: input.actor,
         };
@@ -503,10 +512,14 @@ export function approveEvent(
                         choices = { ...choices, seriesId: null };
                     }
                 }
-                resolved = resolveChoices(event, choices);
+                const existing = await readAuthored<AuthoredPhoto>(root, 'photo', photoId);
+                const words = recordWords(existing);
+                const outdated = outdatedWords(event.edits, words);
+                // Words saved here before the photo record's own changed give way to them.
+                const edits = currentEdits(event.edits, outdated);
+                resolved = resolveChoices({ ...event, edits }, choices);
                 const { seriesId, picked, description } = resolved;
                 let placement = resolved.placement;
-                const existing = await readAuthored<AuthoredPhoto>(root, 'photo', photoId);
                 // Check the placement before writing anything, so a refused one leaves the working layer as it was.
                 let op: SeriesOp | null = null;
                 let series: AuthoredSeries | null = null;
@@ -557,12 +570,13 @@ export function approveEvent(
                 if (existing && existing.assetRevision !== assetRevision) {
                     fail('refused', `${photoId}'s photo record pins ${existing.assetRevision}, not this event's ${assetRevision}. Confirming new bytes for a photograph is #17's. Nothing was written.`);
                 }
-                // The title the page showed, when another was typed over it: one changed since, as from the series' page, is never lost.
-                if (choices.title !== undefined && choices.titleWas !== undefined && event.edits?.title === undefined && (existing?.title ?? '') !== choices.titleWas) {
-                    fail('stale', `${photoId}'s title changed since the item was shown. Show it again and review it. Nothing was written.`);
-                }
+                const unseen = unseenNewer(choices, choices.shown, outdated, words);
+                const older = typedOverOlder(choices, choices.shown, edits, words) ?? (choices.shown ? unseen : null);
+                if (older) wordsMoved(photoId, older);
+                // With no page to have shown them, as from the list's bulk actions or the CLI, the curator chooses on the item.
+                if (unseen) fail('stale', `${photoId}'s ${unseen} changed after one was saved on this item, so approving it would use the older one or drop it. Open the item in the Inbox to choose. Nothing was written.`);
                 // As the description's: the command's, then the saved edit's, then what the photo record holds. Null takes it off.
-                const wanted = choices.title !== undefined ? choices.title : event.edits?.title;
+                const wanted = choices.title !== undefined ? choices.title : edits?.title;
                 const title = wanted === undefined ? existing?.title : wanted ?? undefined;
                 // A clear wins over what the photo record holds, so a reopened item can withdraw a description or the decorative flag.
                 const alt: AuthoredAlt = description === null ? null : description ? altOf(description) : existing?.alt ?? null;
@@ -626,11 +640,12 @@ export function approveEvent(
         // working layer, and a reopen and approve keeps any hand reorder.
         let edits = event.edits;
         if (edits !== null) {
-            const { placement: _placement, seriesId: _series, description: _description, title: _title, ...rest } = edits;
+            const { placement: _placement, seriesId: _series, description: _description, title: _title, over: _over, ...rest } = edits;
             void _placement;
             void _series;
             void _description;
             void _title;
+            void _over;
             edits = rest;
         }
         const next = decided(step, input, { action: 'approve', seriesId, ...(placement && !kept ? { placement } : {}), writes }, 'approved', { edits });

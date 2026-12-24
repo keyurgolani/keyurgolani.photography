@@ -112,6 +112,8 @@ describe('the curation event schema', () => {
         const edits = { editedAt: event.observedAt, editedBy: ACTOR };
         expect(schemaVersionFor({ ...event, edits })).toBe(1);
         expect([{ title: 'Low tide' }, { title: null }].map((title) => schemaVersionFor({ ...event, edits: { ...edits, ...title } }))).toEqual([3, 3]);
+        // As is what the photograph held when words were saved over it.
+        expect(schemaVersionFor({ ...event, edits: { ...edits, description: { kind: 'decorative' }, over: { description: 'a'.repeat(64) } } })).toBe(3);
         expect(ACTIONS).toEqual(expect.arrayContaining([...V1.actions, 'resolve', 'confirm-missing']));
     });
 

@@ -92,9 +92,10 @@ function itemFields(form: FormData): Pick<ActionInput, 'eventId' | 'expectedVers
  * - `title`, and `titleWas`, the one the page opened on: a title left as it
  *   was isn't sent on, so one changed elsewhere since stays, and an emptied
  *   one takes the title off.
- * - `decorative`, `on` or `off` every time, and `descriptionWas`, the kind
- *   of description already saved, so an unchecked box or an emptied field
- *   clears it.
+ * - `decorative`, `on` or `off` every time, and the description, under the
+ *   title's rule: `descriptionWas` is the kind of description the page opened
+ *   on, when there was one, and `descriptionWasText` its words, always sent.
+ *   An unchecked box or an emptied field clears it.
  */
 export function choicesFrom(form: FormData, kind: 'approve' | 'edit'): Choices {
     const choices: Choices = {};
@@ -119,12 +120,19 @@ export function choicesFrom(form: FormData, kind: 'approve' | 'edit'): Choices {
         const typed = { title };
         const problem = checkText(typed, 'photo').at(0);
         if (problem !== undefined) invalid(`The title${plainer(problem.slice('title'.length), title)}`, 'title');
-        if (typed.title !== titleWas) Object.assign(choices, { title: typed.title || null, titleWas });
+        if (typed.title !== titleWas) choices.title = typed.title || null;
+        choices.shown = { title: titleWas || null };
     }
     const decorative = field(form, 'decorative') === 'on';
     const description = field(form, 'description') ?? '';
-    const saved = field(form, 'descriptionWas') !== null;
-    if (decorative) choices.description = { kind: 'decorative' };
+    const was = field(form, 'descriptionWas');
+    const wasText = field(form, 'descriptionWasText');
+    const saved = was !== null;
+    if (wasText !== null) choices.shown = { ...choices.shown, description: was === 'decorative' ? { kind: 'decorative' } : wasText === '' ? null : { kind: 'described', text: wasText } };
+    const untouched = wasText !== null && decorative === (was === 'decorative') && (decorative || description === wasText);
+    if (untouched) {
+        // Left as the page showed it, so what the photograph holds by now stays.
+    } else if (decorative) choices.description = { kind: 'decorative' };
     else {
         if (description.trim() === '') {
             // An unchecked box or an emptied field clears what was saved. An approval then places the photo with no description, and #13's gate holds it back.
@@ -350,7 +358,11 @@ function staleWording(code: 'stale' | 'not-found', message: string): string {
     if (/active revision/.test(message)) return 'A publish or rollback happened since the page loaded, so nothing was written. Refresh and review it again.';
     // m-257: the watcher settled the file by itself.
     if (/no longer holds .* in doubt/.test(message)) return "The watcher isn't in doubt about this file any more, so nothing was written, and it closes this item on its next pass. Refresh after it runs.";
-    if (/title changed since/.test(message)) return "The photograph's title changed since the page loaded, as from its series' page, so nothing was written. Refresh and review it again.";
+    const words = /'s (title|description) changed since/.exec(message)?.[1];
+    if (words) return `The photograph's ${words} changed since the page loaded, as from its series' page, so nothing was written. Refresh and review it again.`;
+    // From the list's bulk actions, which show no words, so refreshing it changes nothing: the item has both.
+    const saved = /'s (title|description) changed after one was saved/.exec(message)?.[1];
+    if (saved) return `The photograph's ${saved} changed after one was saved on this item, so nothing was written. Open it to choose between them.`;
     if (/source changed/.test(message)) return "The photograph's source changed since the page loaded, so nothing was written. Refresh and review the newer item.";
     if (/photo record moved while leaving it in draft waited/.test(message)) return "This photograph's draft changed while Decide later waited, so nothing was written. Refresh and review it again.";
     return 'This item changed since the page loaded, so nothing was written. Refresh and review it again.';

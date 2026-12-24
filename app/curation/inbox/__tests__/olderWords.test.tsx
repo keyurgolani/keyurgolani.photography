@@ -132,3 +132,32 @@ describe('words typed before the item changed (m-412)', () => {
         expect(window.sessionStorage).toHaveLength(0);
     });
 });
+
+describe('words saved on the item before the photograph’s own changed (rc-2)', () => {
+    const now = { version: 6, placed: { alt: { kind: 'described', text: 'Newest words.' }, title: 'Newest title', seriesIds: [] } };
+    const page = (outdated: InboxDetail['outdated']) => item({ ...now, outdated } as Partial<InboxDetail>);
+
+    it('are offered above the newer ones, and one press uses them', async () => {
+        render(page({ description: { kind: 'described', text: 'Saved words.' } }));
+        expect(description()).toHaveValue('Newest words.');
+        expect(screen.getByRole('group', { name: 'Typed before the photograph changed' })).toHaveTextContent('Saved words.');
+        await press('Use these words');
+        expect(description()).toHaveValue('Saved words.');
+        expect(screen.queryByRole('group', { name: 'Typed before the photograph changed' })).toBeNull();
+    });
+
+    it('are not offered again on the way back once they are in the field', async () => {
+        const first = render(page({ title: 'Saved title' }));
+        await press('Use these words: title');
+        first.unmount();
+        render(page({ title: 'Saved title' }));
+        expect(screen.getByRole('textbox', { name: 'Title (optional)' })).toHaveValue('Saved title');
+        expect(screen.queryByRole('group', { name: /before the photograph changed/ })).toBeNull();
+    });
+
+    it('are said in a line when they were the decorative box or an emptied field', () => {
+        render(page({ title: null, description: { kind: 'decorative' } }));
+        expect(screen.getByText(/^You cleared the title on this item before/)).toBeInTheDocument();
+        expect(screen.getByText(/^You saved this item as decorative before/)).toBeInTheDocument();
+    });
+});

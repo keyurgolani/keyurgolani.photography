@@ -48,6 +48,7 @@ import { listEvents, readEvent } from './repository';
 import { pageWording } from './inbox-form';
 import { bindSuggestions, linkedNewItems, matchRefusal } from './resolutions';
 import { seriesName as seriesTitle } from './series-view';
+import { currentEdits, outdatedWords, recordWords } from './words';
 
 /**
  * Reads the inbox for the curator's page (#14's 14-3): every event, grouped
@@ -436,10 +437,9 @@ async function placedOf(root: string, event: CurationEvent, series: readonly Ser
     const photoId = event.photoId;
     const record = await readAuthoredRecord(root, 'photo', photoId);
     if (record === null) return null;
-    const alt = record.alt;
     return {
         // Only a reviewed description fills the form, since the form sends what it shows as reviewed text.
-        alt: alt === null ? null : alt.kind === 'decorative' ? { kind: 'decorative' } : alt.reviewed ? { kind: 'described', text: alt.text } : null,
+        alt: recordWords(record).description,
         ...(record.title === undefined ? {} : { title: record.title }),
         seriesIds: series.filter((option) => option.members.some((member) => member.photoId === photoId)).map((option) => option.id),
     };
@@ -491,6 +491,9 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
     const match = await matchOf(root, event, registry, series);
     const suggestedSeries = event.suggestions.series;
     const placement = event.suggestions.placement;
+    const held = await placedOf(root, event, series);
+    const outdated = held === null ? {} : outdatedWords(event.edits, { title: held.title ?? null, description: held.alt });
+    const edits = currentEdits(event.edits, outdated);
     return {
         ...item,
         assetRevision: event.assetRevision,
@@ -509,17 +512,18 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
             series: suggestedSeries ? { value: suggestedSeries.value, confidence: suggestedSeries.confidence, producedBy: suggestedSeries.producedBy, producedAt: suggestedSeries.producedAt, evidence: suggestedSeries.evidence.map((line) => titled(scrubbed(printable(line)), series)) } : null,
             placement: placement ? { value: placement.value, confidence: placement.confidence, producedBy: placement.producedBy, producedAt: placement.producedAt, evidence: placement.evidence.map((line) => scrubbed(printable(line))) } : null,
         },
-        edits: event.edits
+        edits: edits
             ? {
-                  ...(event.edits.seriesId === undefined ? {} : { seriesId: event.edits.seriesId }),
-                  ...(event.edits.placement === undefined ? {} : { placement: event.edits.placement }),
-                  ...(event.edits.description === undefined ? {} : { description: event.edits.description }),
-                  ...(event.edits.title === undefined ? {} : { title: event.edits.title }),
-                  editedAt: event.edits.editedAt,
-                  editedBy: printable(event.edits.editedBy),
+                  ...(edits.seriesId === undefined ? {} : { seriesId: edits.seriesId }),
+                  ...(edits.placement === undefined ? {} : { placement: edits.placement }),
+                  ...(edits.description === undefined ? {} : { description: edits.description }),
+                  ...(edits.title === undefined ? {} : { title: edits.title }),
+                  editedAt: edits.editedAt,
+                  editedBy: printable(edits.editedBy),
               }
             : null,
-        placed: await placedOf(root, event, series),
+        outdated: Object.keys(outdated).length === 0 ? null : outdated,
+        placed: held,
         lastApprovedSeries: event.decisions.filter((decision) => decision.action === 'approve').at(-1)?.seriesId ?? null,
         decisions: event.decisions.map((decision) => ({ action: decision.action, at: decision.at, by: printable(decision.by), detail: decisionDetail(decision, series, registry) })),
         reviewedAt: event.reviewedAt,
