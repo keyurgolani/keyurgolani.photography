@@ -9,7 +9,8 @@ import { currentProfileId } from '../identity/profile';
 import { writeRegistry } from '../identity/registry';
 import { keyOf } from '../identity/scan';
 import { emptyRegistry, type AssetManifest, type PhotoRecord, type Registry, type SourceHealth, type VariantFile } from '../identity/types';
-import { VARIANT_FORMATS, VARIANT_PIXELS, VARIANT_WIDTHS, type VariantFormat, type VariantWidth } from '../identity/variants';
+import { setWidthsFor } from '../identity/profile';
+import { VARIANT_FORMATS, VARIANT_PIXELS, VARIANT_WIDTHS, WIDE_VARIANT, type SetWidth, type VariantFormat, type VariantWidth } from '../identity/variants';
 import { mediaUrl } from '../media/url';
 import { DATA_ROOT_FILE, DATA_ROOT_SCHEMA_VERSION } from '../storage/config';
 import { readVersionedDocument, versionFile, versionText } from '../storage/document';
@@ -132,6 +133,8 @@ export interface TestCatalogOptions {
      * stays zeros, which no browser that takes AVIF asks for until an AVIF file fails.
      */
     decodableAvif?: boolean;
+    /** Give each photo wider than w1920 the fifth width too, as a set built now has. Without it, sets are as before it. */
+    wide?: boolean;
     /** Defaults to #10's current profile. */
     profileId?: string;
 }
@@ -235,8 +238,8 @@ function estimatedBytes(width: number, height: number, format: VariantFormat): n
     return Math.max(1, Math.round(width * height * (format === 'avif' ? 0.08 : 0.11)));
 }
 
-function variantSize(variant: VariantWidth, width: number, height: number): { width: number; height: number } {
-    const scaled = Math.min(VARIANT_PIXELS[variant], width);
+function variantSize(variant: SetWidth, width: number, height: number): { width: number; height: number } {
+    const scaled = Math.min(variant === WIDE_VARIANT ? 2560 : VARIANT_PIXELS[variant], width);
     return { width: scaled, height: Math.max(1, Math.round((scaled * height) / width)) };
 }
 
@@ -328,10 +331,13 @@ async function compose(options: TestCatalogOptions): Promise<Composed> {
         const variants = {} as CandidatePhotoRecord['variants'];
         const manifestVariants = {} as AssetManifest['variants'];
         const files: AssetDir['files'] = [];
-        for (const variant of VARIANT_WIDTHS) {
+        for (const variant of options.wide ? setWidthsFor(width, height) : VARIANT_WIDTHS) {
             const size = variantSize(variant, width, height);
-            variants[variant] = {} as CandidatePhotoRecord['variants'][VariantWidth];
-            manifestVariants[variant] = {} as Record<VariantFormat, VariantFile>;
+            const published = {} as CandidatePhotoRecord['variants'][VariantWidth];
+            const listed = {} as Record<VariantFormat, VariantFile>;
+            const declared = variant === WIDE_VARIANT ? undefined : options.variantBytes?.[variant];
+            variants[variant] = published;
+            manifestVariants[variant] = listed;
             for (const format of VARIANT_FORMATS) {
                 let data: Buffer | null = null;
                 let head: Buffer | undefined;
@@ -342,16 +348,16 @@ async function compose(options: TestCatalogOptions): Promise<Composed> {
                     bytes = data.length;
                     digest = createHash('sha256').update(data).digest('hex');
                 } else if (assets === 'sparse' && options.decodableAvif && format === 'avif') {
-                    bytes = options.variantBytes?.[variant][format] ?? estimatedBytes(size.width, size.height, format);
+                    bytes = declared?.[format] ?? estimatedBytes(size.width, size.height, format);
                     head = decodableHead(await solidImage(size.width, size.height, color, format), bytes);
                     digest = headedDigest(`${format}:${size.width}x${size.height}:${color.r},${color.g},${color.b}`, head, bytes);
                 } else {
-                    bytes = options.variantBytes?.[variant][format] ?? estimatedBytes(size.width, size.height, format);
+                    bytes = declared?.[format] ?? estimatedBytes(size.width, size.height, format);
                     digest = zeroDigest(bytes);
                 }
                 files.push({ name: `${variant}.${format}`, data, bytes, ...(head && { head }) });
-                manifestVariants[variant][format] = { ...size, bytes, sha256: digest };
-                variants[variant][format] = { url: mediaUrl({ photoId: id, assetRevision, profileId }, variant, format), ...size, bytes };
+                listed[format] = { ...size, bytes, sha256: digest };
+                published[format] = { url: mediaUrl({ photoId: id, assetRevision, profileId }, variant, format), ...size, bytes };
             }
         }
         let lqip = PLACEHOLDER_LQIP;
@@ -560,8 +566,8 @@ export async function buildTestAssetFiles(options: TestCatalogOptions = {}): Pro
         const photo = content.photos.find((record) => record.id === manifest.photoId);
         if (!photo) throw new Error(`No public record for ${manifest.photoId}.`);
         for (const file of written) {
-            const [variant, format] = file.name.split('.') as [VariantWidth, VariantFormat];
-            if (file.data) files.set(photo.variants[variant][format].url, file.data);
+            const [variant, format] = file.name.split('.') as [SetWidth, VariantFormat];
+            if (file.data) files.set(photo.variants[variant]![format].url, file.data);
         }
     }
     return { photos: content.photos, files };

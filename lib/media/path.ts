@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { ASSET_REVISION_RE, PHOTO_ID_RE, PROFILE_ID_RE } from '../identity/ids';
-import { VARIANT_FILE_RE, VARIANT_FORMATS, VARIANT_WIDTHS, type VariantFormat, type VariantWidth } from '../identity/variants';
+import { SET_FILE_RE, VARIANT_FORMATS, type SetWidth, type VariantFormat } from '../identity/variants';
 import { dataRoot } from '../storage/config';
 import { isInside } from '../storage/fsx';
 import type { AssetRef } from './url';
@@ -10,9 +10,6 @@ import type { AssetRef } from './url';
  * holding `<variant>.<format>` files and `manifest.json`. Every segment is
  * checked against its ID pattern, so no path built here can leave the store.
  */
-
-/** The last segment of a media URL: `w400.avif` and so on. One pattern, defined beside the variants. */
-export { VARIANT_FILE_RE };
 
 export class MediaPathError extends Error {
     constructor(message: string) {
@@ -44,15 +41,15 @@ export function assetDir(ref: AssetRef, root: string | null = dataRoot()): strin
 }
 
 /** One variant file of a set, inside `<dataRoot>/assets`. Throws for anything that isn't a variant or would leave the store. */
-export function mediaFilePath(ref: AssetRef, variant: VariantWidth, format: VariantFormat, root: string | null = dataRoot()): string {
-    if (!(VARIANT_WIDTHS as readonly string[]).includes(variant)) throw new MediaPathError(`Invalid variant: ${JSON.stringify(variant)}`);
+export function mediaFilePath(ref: AssetRef, variant: SetWidth, format: VariantFormat, root: string | null = dataRoot()): string {
     if (!(VARIANT_FORMATS as readonly string[]).includes(format)) throw new MediaPathError(`Invalid format: ${JSON.stringify(format)}`);
+    if (!SET_FILE_RE.test(`${variant}.${format}`)) throw new MediaPathError(`Invalid variant: ${JSON.stringify(variant)}`);
     return path.join(/*turbopackIgnore: true*/ assetDir(ref, root), `${variant}.${format}`);
 }
 
 /** The variant and format a media URL's last segment names, or null. */
-export function parseVariantFile(segment: string): { variant: VariantWidth; format: VariantFormat } | null {
-    const match = VARIANT_FILE_RE.exec(segment);
+export function parseVariantFile(segment: string): { variant: SetWidth; format: VariantFormat } | null {
+    const match = SET_FILE_RE.exec(segment);
     if (!match) return null;
-    return { variant: `w${match[1]}` as VariantWidth, format: match[2] as VariantFormat };
+    return { variant: `w${match[1]}` as SetWidth, format: match[2] as VariantFormat };
 }

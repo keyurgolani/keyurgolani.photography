@@ -256,7 +256,8 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
     // set no element carries it, and the reading area says it. A caption takes the reading area's place for it.
     const altShown = image !== null;
     const showDescription = photo.description !== null && (photo.caption === null || !altShown);
-    const largest = image === null ? null : image.variants.w1920.webp.width;
+    // On a phone, which isn't offered the fifth width, twice the fitted width stays under w1920 too.
+    const largest = image === null ? null : (image.variants.w2560 ?? image.variants.w1920).webp.width;
     const zoomedIn = zoomed && largest !== null;
     // The neighbors that peek in while the photograph follows the finger (9a), once the shell has them. Never zoomed.
     const peeks = shell?.peeks;

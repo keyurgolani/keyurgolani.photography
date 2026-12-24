@@ -646,6 +646,29 @@ The site keeps serving, and the library isn't touched. Step 2's `chown` needs no
 
 Rolling forward again is steps 1 to 4: `v1.7.x` wrote the data root meanwhile, and a restore brings back the owners its backup had before step 2's `chown`.
 
+### After v2.1.0: the 2560 px files
+
+From the release after `v2.1.0`, the watcher builds each new photo wider than 1920 px at 2560 px too, for Home and the photograph page on a tablet, a laptop, or a larger screen. Phones, Work and the series pages keep the four widths. A photo published before keeps its files, and its address, until you move it. Nothing has to be moved: a library with both kinds serves both.
+
+To move every photo, first [back up the data root](data-root.md#backing-up), and note the live revision `photos.mjs status` names. A new set is about 1.4 MB for each photo and takes the watcher about half a minute, and the old sets stay beside the new. Then, from the folder with `docker-compose.prod.yml`:
+
+```bash
+photos() { docker compose -f docker-compose.prod.yml run --rm --no-deps image-watcher node dist/scripts/photos.mjs "$@"; }
+photos identity reprofile --all --reason "2560 px files"
+photos identity status
+```
+
+The watcher builds the sets one at a time while the site serves the old ones. Run `photos identity status` until nothing is pending, and settle any failure with `photos identity retry <photoId>`. Then publish. This also publishes whatever else the draft holds, so read the dry run first:
+
+```bash
+photos publish --reprofile --dry-run
+photos publish --reprofile --actor <name> --reason "2560 px files"
+```
+
+It names any photo it kept as it was, one whose original the watcher can't find. To undo it, `photos rollback --to <revisionId> --reason <text>` goes back to the revision noted before.
+
+**Rolling the image back past this release.** `v2.1.0` and older refuse a revision that holds a 2560 px file, and `/media` there refuses such a set. So before you change the tag, while this release still runs, roll the catalog back to a revision published before the first photo with one. A photo added since is then off the site until you roll forward.
+
 ## About's portrait
 
 About reads its portrait from the host. It's one file in `./site-config`, next to `docker-compose.prod.yml`, which `web` mounts read-only at `/config/site` (`PHOTOGRAPHY_SITE_CONFIG_DIR`). From `v1.2.1`, `curator` mounts it the same way, so the draft preview's About shows the same portrait ([curator.md](curator.md#preview-and-publish)):

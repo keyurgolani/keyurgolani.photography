@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { preload } from 'react-dom';
-import { VARIANT_WIDTHS, type VariantFormat, type VariantWidth } from '@/lib/identity/variants';
+import { VARIANT_WIDTHS, WIDE_VARIANT, widthsOf, type ByWidth, type SetWidth, type VariantFormat } from '@/lib/identity/variants';
 import { stopFetching } from './stopFetching';
 
 /**
@@ -12,7 +12,7 @@ import { stopFetching } from './stopFetching';
 type PhotoAsset = {
   width: number;
   height: number;
-  variants: Record<VariantWidth, Record<VariantFormat, { url: string; width: number }>>;
+  variants: ByWidth<Record<VariantFormat, { url: string; width: number }>>;
   lqip?: string;
 };
 
@@ -47,12 +47,18 @@ export interface ResponsivePhotoProps {
   ref?: React.Ref<HTMLImageElement>;
 }
 
+/**
+ * The screens the fifth width is offered to: a tablet's or larger. A phone keeps w1920 at most, sideways too: on a
+ * sharp one the larger file would be about half as heavy again on every slide, for detail few eyes find at that size.
+ */
+export const WIDE_SCREEN = '(min-width: 48rem) and (min-height: 30rem)';
+
 /** Each variant once per pixel width, narrowest first: a small photo makes several variants the same size. */
-function srcSet(variants: PhotoAsset['variants'], format: VariantFormat): string {
+function srcSet(variants: PhotoAsset['variants'], format: VariantFormat, offered: readonly SetWidth[] = VARIANT_WIDTHS): string {
   const widths = new Set<number>();
   const entries: string[] = [];
-  for (const variant of VARIANT_WIDTHS) {
-    const { url, width } = variants[variant][format];
+  for (const variant of offered) {
+    const { url, width } = variants[variant]![format];
     if (widths.has(width)) continue;
     widths.add(width);
     entries.push(`${url} ${width}w`);
@@ -73,7 +79,7 @@ function pathOf(url: string): string | null {
 /** Whether the file the browser picked is one of the set's AVIF files. currentSrc is absolute; the set's URLs are paths. */
 function isAvif(variants: PhotoAsset['variants'], currentSrc: string): boolean {
   const picked = currentSrc === '' ? null : pathOf(currentSrc);
-  return picked !== null && VARIANT_WIDTHS.some((variant) => pathOf(variants[variant].avif.url) === picked);
+  return picked !== null && widthsOf(variants).some((variant) => pathOf(variants[variant]!.avif.url) === picked);
 }
 
 /**
@@ -81,6 +87,9 @@ function isAvif(variants: PhotoAsset['variants'], currentSrc: string): boolean {
  * from, and an <img> at w1200.webp with the photo's own dimensions, so the
  * layout never shifts, over its LQIP until the image paints. Plain markup,
  * not next/image: the set is already sized and encoded, and /media serves it.
+ *
+ * A set with the fifth width (lib/identity/variants.ts) offers it in sources of
+ * their own, first, to a WIDE_SCREEN alone.
  *
  * The preload carries the AVIF srcset only, typed, so a browser without AVIF
  * skips it and finds the WebP source in the markup, and no browser fetches
@@ -161,8 +170,12 @@ export default function ResponsivePhoto({
   }, [failed]);
 
   const avif = srcSet(asset.variants, 'avif');
+  const wide = asset.variants[WIDE_VARIANT] === undefined ? null : { avif: srcSet(asset.variants, 'avif', widthsOf(asset.variants)), webp: srcSet(asset.variants, 'webp', widthsOf(asset.variants)) };
   if (preloadIt && typeof window === 'undefined') {
-    preload(asset.variants.w1200.avif.url, { as: 'image', type: 'image/avif', imageSrcSet: avif, imageSizes: sizes, fetchPriority: fetchPriority ?? 'high' });
+    const options = { as: 'image', type: 'image/avif', imageSizes: sizes, fetchPriority: fetchPriority ?? 'high' } as const;
+    // One for each kind of screen, so no browser fetches both. React passes `media` on; its types leave it out.
+    if (wide) preload(asset.variants.w1200.avif.url, { ...options, imageSrcSet: wide.avif, media: WIDE_SCREEN } as Parameters<typeof preload>[1]);
+    preload(asset.variants.w1200.avif.url, { ...options, imageSrcSet: avif, ...(wide && { media: `not all and ${WIDE_SCREEN}` }) } as Parameters<typeof preload>[1]);
   }
 
   // A cropped photo sets --photo-lqip-position to its object-position, so the LQIP crops where the image will.
@@ -172,7 +185,9 @@ export default function ResponsivePhoto({
   return (
     <picture>
       {/* Left out after an AVIF failure, in its slot, so the <img> stays the same element and picks again (#6). */}
+      {!webpOnly && wide && <source type="image/avif" media={WIDE_SCREEN} srcSet={wide.avif} sizes={sizes} />}
       {!webpOnly && <source type="image/avif" srcSet={avif} sizes={sizes} />}
+      {wide && <source type="image/webp" media={WIDE_SCREEN} srcSet={wide.webp} sizes={sizes} />}
       <source type="image/webp" srcSet={srcSet(asset.variants, 'webp')} sizes={sizes} />
       <img
         ref={setRef}

@@ -75,7 +75,9 @@ export function createMediaHandler(options: MediaHandlerOptions = {}): (request:
             if (manifests.size > cacheSize) manifests.delete(manifests.keys().next().value as string);
         }
 
-        const listed = manifest.variants[file.variant][file.format];
+        const listed = manifest.variants[file.variant]?.[file.format];
+        // The fifth width of a set that hasn't one.
+        if (listed === undefined) return refused(404);
         const etag = `"${listed.sha256}"`;
         const headers = { 'Cache-Control': CACHE_CONTROL[decision], ETag: etag, 'X-Content-Type-Options': 'nosniff' };
         const name = `${photoId}/${assetRevision}/${profileId}/${variant}`;
