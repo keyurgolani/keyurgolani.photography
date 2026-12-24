@@ -688,7 +688,7 @@ describe('CatalogHome', () => {
       expect(button('Retry')).toBeInTheDocument();
       expect(button('Skip')).toBeInTheDocument();
       expect(loading()).toBe('false');
-      expect(holds()).toBe('');
+      expect(holds()).toBe('notice');
     });
 
     it('Retry fetches the failed image again, and its load brings it on screen', async () => {
@@ -1613,6 +1613,36 @@ describe('CatalogHome', () => {
         expect(failure()).toBe('');
         load(4);
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(4));
+      });
+
+      it('the note about the visitor\'s move brings the controls back and keeps them until a move lands, with the slideshow still running', async () => {
+        await renderHome();
+        load(3);
+        click('Next photograph');
+        // The controls go after their idle, two seconds before the stalled photograph counts as failed.
+        advance(HOME_LOADING_TIMEOUT_MS - 1);
+        expect(main()).toHaveAttribute('data-interface-state', 'immersive');
+        advance(1);
+        expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+        expect(main()).toHaveAttribute('data-interface-state', 'interactive');
+        expect(holds()).toBe('notice');
+        expect(playback()).toBe('advancing');
+        advance(HOME_CHROME_IDLE_MS + 1000);
+        expect(main()).toHaveAttribute('data-interface-state', 'interactive');
+        click('Skip');
+        load(4);
+        expect(holds()).toBe('');
+        advance(HOME_CHROME_IDLE_MS + 1000);
+        expect(main()).toHaveAttribute('data-interface-state', 'immersive');
+      });
+
+      it('Home\'s own skipped failure brings nothing up', async () => {
+        await renderHome();
+        load(3);
+        tick();
+        fail(0);
+        expect(main()).toHaveAttribute('data-interface-state', 'immersive');
+        expect(holds()).toBe('');
       });
 
       it('the visitor\'s move still loading at 6 s says so, and a late arrival still lands', async () => {

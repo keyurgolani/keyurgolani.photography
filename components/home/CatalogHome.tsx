@@ -19,6 +19,7 @@ import CatalogSequence from './CatalogSequence';
 import HomeChromeController, { HomeChrome, HomeVignette } from './HomeChromeController';
 import { homeLoopOf } from './homeLoop';
 import HomeSequenceControls from './HomeSequenceControls';
+import { NOTICE } from './homeChrome';
 import { HOME_LOADING_TIMEOUT_MS } from './homeChromeConfig';
 import { tinyCopyOf } from './tinyCopy';
 import { useHomeChrome } from './useHomeChrome';
@@ -142,7 +143,7 @@ interface FeaturedHomeProps {
  * that started the move (Next, for Skip), else to "Enter the series".
  */
 function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = null }: FeaturedHomeProps) {
-  const { reportPhoto, reportIntro, reportHomeState, loading } = useHomeChrome();
+  const { reportPhoto, reportIntro, reportHomeState, loading, hold, release } = useHomeChrome();
   const routes = useSiteRoutes();
   const reducedMotion = usePrefersReducedMotion();
   const visible = useDocumentVisible();
@@ -245,6 +246,15 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
     }
     setNoticeId(currentId);
   }, [currentFailed, currentId, current, shown, unavailable, photoIds.length, playback, reportPhoto]);
+
+  // The note is about the visitor's own move, and a stalled photograph's comes after the controls have gone, so it brings
+  // them back and keeps them until a move lands.
+  const noticed = noticeId !== null;
+  useEffect(() => {
+    if (!noticed) return;
+    hold(NOTICE);
+    return () => release(NOTICE);
+  }, [noticed, hold, release]);
 
   // A failure belongs to the visit it happened on: once a move leaves the photograph, it's cleared and its image
   // remounts, so coming back fetches it again instead of skipping a photograph that may load fine now.
