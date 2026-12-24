@@ -58,6 +58,7 @@ import {
     type InboxActionState,
     type InboxDetail,
     type MatchQuestion,
+    type GoneSeries,
     type SeriesOption,
 } from '@/lib/curation/inbox-view';
 import { FIELD_LIMITS, lengthNote, oneLine } from '@/lib/catalog/plain-text';
@@ -93,6 +94,8 @@ interface ItemActionsProps {
     open: string[];
     activeRevisionId: string | null;
     series: SeriesOption[];
+    /** The series deleted since, which a suggestion can still name. */
+    gone?: readonly GoneSeries[];
     seriesProblem: string | null;
 }
 
@@ -740,7 +743,7 @@ function DismissForm({ detail, activeRevisionId, series, state, pending, out, re
 }
 
 /** The suggestion a new photograph comes with, as fields the curator can change before approving. */
-function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pick<ItemActionsProps, 'detail' | 'series' | 'seriesProblem'> & { answer: InboxActionState; saving: boolean }) {
+function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, saving }: Pick<ItemActionsProps, 'detail' | 'series' | 'gone' | 'seriesProblem'> & { answer: InboxActionState; saving: boolean }) {
     const start = formStart(detail, series.map((option) => option.id));
     const initialSeries = start.series;
     const known = (id: string) => series.some((option) => option.id === id);
@@ -815,13 +818,14 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
 
     const suggested = detail.suggestions.series;
     const suggestedPlacement = detail.suggestions.placement;
-    const unknownSuggestion = suggested?.value && !known(suggested.value) ? suggested.value : null;
-    const labelOf = (seriesId: string) => seriesName(series, seriesId);
+    const deleted = (seriesId: string) => gone.some((entry) => entry.id === seriesId);
+    const unknownSuggestion = suggested?.value && !known(suggested.value) && !deleted(suggested.value) ? suggested.value : null;
+    const labelOf = (seriesId: string) => seriesName([...series, ...gone], seriesId);
     // While the select still shows where the form started, the caption says where that is; once the curator picks, it gives the suggestion.
     const caption =
         seriesValue === initialValue && initialValue !== ''
-            ? seriesCaption(detail, start, labelOf)
-            : seriesCaption(detail, suggested ? { series: suggested.value, from: 'suggestion' } : { series: undefined, from: 'none' }, labelOf);
+            ? seriesCaption(detail, start, labelOf, deleted)
+            : seriesCaption(detail, suggested ? { series: suggested.value, from: 'suggestion' } : { series: undefined, from: 'none' }, labelOf, deleted);
     const move = moveText(detail, from, chosen?.id ?? null, labelOf);
     const evidence = suggestionEvidence(suggested);
     // A refused title or description shows by the field, and the field takes focus, so the curator is where the fix goes.
@@ -1113,7 +1117,7 @@ const SAVES_NO_FIELDS: readonly unknown[] = ['defer', 'dismiss', 'reopen', 'retr
 const MOVES_ON: readonly InboxActionKind[] = ['edit', 'approve', 'defer'];
 
 /** 14-1's actions on the selected item, each a form the page's server actions take. */
-export default function ItemActions({ detail, order, open, activeRevisionId, series, seriesProblem }: ItemActionsProps) {
+export default function ItemActions({ detail, order, open, activeRevisionId, series, gone, seriesProblem }: ItemActionsProps) {
     const [answered, dispatch, pending] = useActionState(dispatchByIntent, IDLE);
     const [pressed, setPressed] = useState<InboxActionKind | null>(null);
     const out = pending ? pressed : null;
@@ -1268,7 +1272,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
             <form method="post" onSubmit={submit} aria-label="Review" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 {/* The form version the page showed, so a form left open across a refresh never reads as another item's. */}
-                {fields ? <SuggestionFields key={detail.version} detail={detail} series={series} seriesProblem={seriesProblem} answer={state} saving={pending} /> : null}
+                {fields ? <SuggestionFields key={detail.version} detail={detail} series={series} gone={gone} seriesProblem={seriesProblem} answer={state} saving={pending} /> : null}
                 {anyButton ? (
                     <div className={`${styles.actions} ${styles.reviewActions}`}>
                         {/* An action the inbox can't take yet stays visible with its reason, before the live ones and quieter than them. */}

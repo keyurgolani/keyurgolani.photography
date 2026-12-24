@@ -81,6 +81,7 @@ describe('a deleted series that was public', { timeout: 60_000 }, () => {
         const inbox = await loadInbox(null);
         if (inbox.state !== 'ready') throw new Error(inbox.state);
         expect(inbox.series.map((option) => option.id)).not.toContain(LOW_TIDE);
+        expect(inbox.gone).toEqual([{ id: LOW_TIDE, label: 'Low Tide Hours' }]);
 
         await publishFromCli(fixture);
         const { content } = (await readRevisionFile(fixture.root, await live()))!;

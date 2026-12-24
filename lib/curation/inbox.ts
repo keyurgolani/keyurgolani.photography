@@ -44,6 +44,7 @@ import {
     type ItemGroup,
     type ReplacementDraft,
     type ResolvedCause,
+    type GoneSeries,
     type SeriesOption,
 } from './inbox-view';
 import { cursorIssued, readArrivals } from './arrivals';
@@ -683,8 +684,8 @@ function previewOf(event: CurationEvent, registry: Registry | null, photoIds: re
     return null;
 }
 
-/** `series` names every one a past decision can name; `offered` leaves out those deleted since. */
-async function seriesOptions(root: string): Promise<{ series: SeriesOption[]; offered: SeriesOption[]; problem: string | null }> {
+/** `series` names every one a past decision can name; `offered` leaves out those deleted since, which `gone` names. */
+async function seriesOptions(root: string): Promise<{ series: SeriesOption[]; offered: SeriesOption[]; gone: GoneSeries[]; problem: string | null }> {
     const { series, problems } = await readAuthoredSeries(root);
     const options = series.map((entry) => ({
         id: entry.id,
@@ -694,7 +695,7 @@ async function seriesOptions(root: string): Promise<{ series: SeriesOption[]; of
     }));
     const unreadable = problems.filter((problem) => problem.kind === 'series').map((problem) => problem.id);
     const deleted = new Set(series.filter(isDeletedSeries).map((entry) => entry.id));
-    return { series: options, offered: options.filter((option) => !deleted.has(option.id)), problem: unreadable.length > 0 ? `Some series can't be read (${unreadable.join(', ')}), so they aren't offered.` : null };
+    return { series: options, offered: options.filter((option) => !deleted.has(option.id)), gone: options.filter((option) => deleted.has(option.id)).map(({ id, label }) => ({ id, label })), problem: unreadable.length > 0 ? `Some series can't be read (${unreadable.join(', ')}), so they aren't offered.` : null };
 }
 
 /**
@@ -780,7 +781,7 @@ export async function loadInbox(selectedId: string | null, options: LoadInboxOpt
     const scrubbed = (text: string) => scrub(text, [root, configuredLibraryRoot()]);
     const { events, twins, problems, registry, placements, items, counts, arrivals, held, banner } = await readItems(root);
     const active = (await readActivePointer(root))?.revisionId ?? null;
-    const { series, offered, problem } = await seriesOptions(root);
+    const { series, offered, gone, problem } = await seriesOptions(root);
 
     // A link to an item its failure stands for opens the failure.
     const wanted = selectedId !== null && EVENT_ID_RE.test(selectedId) ? (twins.get(selectedId) ?? selectedId) : null;
@@ -805,6 +806,7 @@ export async function loadInbox(selectedId: string | null, options: LoadInboxOpt
         items,
         problems: problems.map((entry) => ({ id: entry.id, message: scrubbed(printable(`${entry.reason}: ${entry.message}`)) })),
         series: selected?.type === 'new' && selected.can.edit ? await withMemberNames(root, offered, registry) : offered,
+        ...(gone.length > 0 ? { gone } : {}),
         seriesProblem: problem,
         selected,
         missingSelection: selectedId !== null && chosen === null ? (wanted ?? 'that item') : null,

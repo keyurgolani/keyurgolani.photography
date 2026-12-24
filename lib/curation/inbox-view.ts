@@ -271,6 +271,9 @@ export interface SeriesOption {
     members: SeriesMember[];
 }
 
+/** A series deleted since: nothing goes in it, but an item's own past can name it. */
+export type GoneSeries = Pick<SeriesOption, 'id' | 'label'>;
+
 export interface SeriesMember {
     photoId: string;
     shortId: string;
@@ -685,6 +688,8 @@ export type InboxView =
           /** Event folders that couldn't be read, by ID and reason. Never a path. */
           problems: { id: string; message: string }[];
           series: SeriesOption[];
+          /** The series deleted since, by name, for what an item says of its past. */
+          gone?: GoneSeries[];
           /** A problem reading the working layer's series, which empties the series choices. */
           seriesProblem: string | null;
           selected: InboxDetail | null;
@@ -923,8 +928,8 @@ export function identityLine(sourcePath: string, capturedDate: string | null): s
     return `${folder === null ? 'At the top of the library' : `In ${folder}`}, ${date}`;
 }
 
-/** A series by its authored title, or its ID when the working layer doesn't hold it now. */
-export function seriesName(series: readonly SeriesOption[], seriesId: string): string {
+/** A series by its authored title, one deleted since included where `series` holds it, or its ID when the working layer doesn't hold it now. */
+export function seriesName(series: readonly GoneSeries[], seriesId: string): string {
     return series.find((option) => option.id === seriesId)?.label ?? seriesId;
 }
 
@@ -950,15 +955,17 @@ export function seriesCaption(
     detail: Pick<InboxDetail, 'suggestions'>,
     start: { series: string | null | undefined; from: FormStartSource },
     labelOf: (seriesId: string) => string,
+    deleted: (seriesId: string) => boolean = () => false,
 ): string {
     const suggested = detail.suggestions.series;
     const problem = rulesProblem(suggested);
     const named = (value: string | null) => (value === null ? 'leaving it unassigned' : labelOf(value));
-    const rules = problem ?? (suggested ? `The rules suggested ${named(suggested.value)}.` : null);
+    const gone = suggested?.value && deleted(suggested.value) ? `The rules suggested ${labelOf(suggested.value)}, which you deleted.` : null;
+    const rules = problem ?? gone ?? (suggested ? `The rules suggested ${named(suggested.value)}.` : null);
     const withRules = (lead: string) => (rules ? `${lead} ${rules}` : lead);
     switch (start.from) {
         case 'suggestion':
-            return problem ?? `Suggested ${named(suggested?.value ?? null)}, ${suggested?.confidence} confidence.`;
+            return problem ?? (gone ? `${gone} Choose another.` : null) ?? `Suggested ${named(suggested?.value ?? null)}, ${suggested?.confidence} confidence.`;
         case 'edit':
             return withRules(start.series ? `Starts on your saved choice, ${labelOf(start.series)}.` : 'Starts unassigned, as you saved it.');
         case 'placed':
@@ -1030,9 +1037,10 @@ const COPY: Record<CopyOf['match'], string> = { file: 'The same file as', pictur
 export const copyText = (copy: CopyOf): string => `${COPY[copy.match]} ${namedIn(copy)}.`;
 
 /** What the system did with the item, from its status as well as its type. Never a claim about what a visitor sees changing. */
-export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => string): string {
+export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => string, deleted: (seriesId: string) => boolean = () => false): string {
     if (item.restoreWaiting) return restoreAnswer(item.restoreWaiting.name);
     if (item.group === 'unplaced' && item.unplacedSeries) {
+        if (deleted(item.unplacedSeries)) return `It was in ${labelOf(item.unplacedSeries)}, which you deleted. No series holds it now, so it sits in the draft unassigned. Nothing is published.`;
         return `It was approved into ${labelOf(item.unplacedSeries)}, but no series holds it now, so it sits in the draft unassigned. Nothing is published.`;
     }
     if (item.status === 'approved' && item.type === 'replacement') {

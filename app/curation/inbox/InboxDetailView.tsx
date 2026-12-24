@@ -236,13 +236,15 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
             </section>
         );
     }
-    const labelOf = (seriesId: string) => seriesName(view.series, seriesId);
+    const gone = view.gone ?? [];
+    const labelOf = (seriesId: string) => seriesName([...view.series, ...gone], seriesId);
+    const deleted = (seriesId: string) => gone.some((entry) => entry.id === seriesId);
     // No photograph to show, so its item is the form alone.
     const library = detail.type === 'library-unavailable';
     const file = { ...fileParts(detail.sourcePath), name: itemName(detail) };
     const status = statusLabel(detail);
     const failure = failureNotice(detail);
-    const response = systemResponse(detail, labelOf);
+    const response = systemResponse(detail, labelOf, deleted);
     const retry = detail.retryWaiting ? (
         <>
             You asked for another try on <LocalTime at={detail.retryWaiting} />. The watcher does it on its next pass.
@@ -334,7 +336,7 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                         ...(retry && !failure ? [{ label: 'Retry waiting', value: retry }] : []),
                         // From the same placement lookup as `curation show`, which names what holds it by ID.
                         ...(detail.placedBy ? [{ label: 'Already placed', value: placedText(detail.references, view.series, placedReopened(detail)) }] : []),
-                        ...(detail.unplacedSeries ? [{ label: 'No longer placed', value: `To put it back, reopen it and approve it into ${labelOf(detail.unplacedSeries)}.` }] : []),
+                        ...(detail.unplacedSeries ? [{ label: 'No longer placed', value: deleted(detail.unplacedSeries) ? 'Reopen it to put it in another series.' : `To put it back, reopen it and approve it into ${labelOf(detail.unplacedSeries)}.` }] : []),
                     ]}
                 />
                 <TypeBox view={view} detail={detail} />
@@ -346,6 +348,7 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                     open={view.items.filter((item) => item.group === 'judgment' && (detail.held || !item.held)).map((item) => item.id)}
                     activeRevisionId={view.activeRevisionId}
                     series={view.series}
+                    gone={view.gone}
                     seriesProblem={view.seriesProblem}
                 />
                 <SourceFacts view={view} detail={detail} />
