@@ -195,6 +195,25 @@ describe('ThemeMenu', () => {
     add.mockRestore();
   });
 
+  it("takes an arrow key on the open menu's button to the checked choice, and leaves the key alone while it's closed", () => {
+    render(<ThemeMenu />);
+    let open = false;
+    const menu = document.querySelector<HTMLElement>('[popover]')!;
+    // jsdom has no :popover-open.
+    vi.spyOn(menu, 'matches').mockImplementation((selector) => selector === ':popover-open' && open);
+    act(() => button().focus());
+    // fireEvent returns false when the key's own action, a scroll, was stopped.
+    expect(fireEvent.keyDown(button(), { key: 'ArrowDown' })).toBe(true);
+    expect(button()).toHaveFocus();
+    open = true;
+    expect(fireEvent.keyDown(button(), { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(button(), { key: 'ArrowLeft', altKey: true }), "the browser's Back").toBe(true);
+    expect(button()).toHaveFocus();
+    expect(fireEvent.keyDown(button(), { key: 'ArrowDown' })).toBe(false);
+    expect(radio(/^System/)).toHaveFocus();
+    expect(setChoice).not.toHaveBeenCalled();
+  });
+
   it('forgets a press that chose nothing, so the next arrow key does not crossfade (L1)', async () => {
     render(<ThemeMenu />);
     const group = screen.getByRole('group', { name: 'Theme', hidden: true });

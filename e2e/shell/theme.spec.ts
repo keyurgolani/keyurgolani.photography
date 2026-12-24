@@ -162,6 +162,23 @@ test("today's stored dark stays Dark, the preview's charcoal reads as Dark, and 
     expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('charcoal');
 });
 
+test("Arrow Down on the open menu's button goes to the checked choice, and the page stays where it is", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 640 });
+    await page.goto('/work');
+    await waitForHydration(page);
+    await control(page).focus();
+    await expect(control(page)).toHaveAttribute('popovertarget', /.+/);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('radio', { name: /^System/ })).toBeFocused();
+    await expect(page.locator('html')).toHaveAttribute('data-theme-choice', 'system');
+    // From there the arrows choose.
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('html')).toHaveAttribute('data-theme-choice', 'light');
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page.locator('.theme-menu-popover')).toBeVisible();
+});
+
 test('a choice made in another tab applies here too', async ({ context, page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto('/work');

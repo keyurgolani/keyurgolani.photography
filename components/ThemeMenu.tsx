@@ -146,6 +146,13 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
         popoverTarget={ready ? popoverId : undefined}
         // No CSS reads it yet; the curator PR's anchor rule will (P2-4).
         data-placement={placement}
+        // An arrow key on the open menu's button goes to the checked choice, where the arrows choose, instead of
+        // scrolling the page, which would carry the button off and close the menu, or changing Home's photograph.
+        onKeyDown={(event) => {
+          if (!event.key.startsWith('Arrow') || event.altKey || event.ctrlKey || event.metaKey || !popover.current?.matches(':popover-open')) return;
+          event.preventDefault();
+          popover.current.querySelector<HTMLInputElement>('input:checked')?.focus();
+        }}
         onPointerEnter={want}
         onFocus={want}
         onBlur={onBlur}
