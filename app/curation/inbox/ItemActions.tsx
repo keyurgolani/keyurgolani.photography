@@ -1219,6 +1219,14 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
     }, [detail.id]);
     const primary = PRIMARY_ACTION[detail.type];
     const { can } = detail;
+    const retryForm = can.retry ? (
+        <form method="post" onSubmit={submit} className={styles.actions} {...submitGate(ready)}>
+            <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
+            <ActionButton action="retry" out={out} off={pending} className={styles.button} aria-describedby={detail.failureCode === 'undecodable' ? 'retry-hint' : undefined}>
+                Retry processing
+            </ActionButton>
+        </form>
+    ) : null;
     const leftIn = detail.status === 'dismissed' ? dismissLeaves(detail, series) : null;
     // #17: a new photograph whose bytes are an archived one's restores it, with its own details, outside any series. So
     // Restore takes Approve's place, and the series, position and description fields, which it can't take, aren't shown.
@@ -1325,14 +1333,18 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                 {detail.type === 'new' && !fields && can.reopen ? <KeptWords detail={detail} /> : null}
             </form>
 
-            {can.retry ? (
-                <form method="post" onSubmit={submit} className={styles.actions} {...submitGate(ready)}>
-                    <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
-                    <ActionButton action="retry" out={out} off={pending} className={styles.button}>
-                        Retry processing
-                    </ActionButton>
-                </form>
-            ) : null}
+            {/* The same damaged bytes fail the same way, so there it's folded away, under what does help (gc-5). */}
+            {can.retry && detail.failureCode === 'undecodable' ? (
+                <details className={styles.more}>
+                    <MoreSummary>Try the same file again</MoreSummary>
+                    <p className={styles.hint} id="retry-hint">
+                        A damaged file fails the same way each time.
+                    </p>
+                    {retryForm}
+                </details>
+            ) : (
+                retryForm
+            )}
 
             {can.reopen ? (
                 <form method="post" onSubmit={submit} className={styles.actions} {...submitGate(ready)}>

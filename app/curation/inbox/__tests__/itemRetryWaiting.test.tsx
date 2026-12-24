@@ -29,6 +29,15 @@ describe('a retry the watcher has not made yet (m-415)', () => {
         expect(screen.queryByText('Retry waiting')).toBeNull();
     });
 
+    it('says a try that failed again did, and keeps Retry folded under what the owner can do (gc-5)', () => {
+        show({ id: EVT, type: 'processing-failure', status: 'failed', failure: "The file couldn't be decoded.", failureCode: 'undecodable', retryWaiting: null, retried: '2026-02-03T12:00:00.000Z', can: { ...CAN, approve: false, edit: false, retry: true } });
+        const strip = document.querySelector('[data-state="failure"]') as HTMLElement;
+        expect(within(strip).getByText((_, node) => node?.tagName === 'P' && /^You asked for another try on .*2026.*: it still can't be read\.$/.test(node.textContent ?? ''))).toBeInTheDocument();
+        const retry = screen.getByRole('button', { name: 'Retry processing', hidden: true });
+        expect(retry.closest('details')?.querySelector('summary')).toHaveTextContent('Try the same file again');
+        expect(retry).toHaveAccessibleDescription('A damaged file fails the same way each time.');
+    });
+
     it('is said among the facts of any other item', () => {
         show({});
         expect(screen.getByText('Retry waiting').nextElementSibling?.textContent).toMatch(ASKED);
