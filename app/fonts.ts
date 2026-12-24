@@ -8,6 +8,8 @@ export const serif = localFont({
   variable: '--font-serif',
   display: 'swap',
   adjustFontFallback: 'Times New Roman',
+  // Then Android's own serif, which has no Times (styles/tokens.css).
+  fallback: ['Newsreader Stand-in'],
 });
 
 export const sans = localFont({
