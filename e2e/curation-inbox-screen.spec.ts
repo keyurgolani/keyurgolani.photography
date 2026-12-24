@@ -354,3 +354,10 @@ test('answers the summary as no-store JSON with no path, and a bad query with a 
     expect((await page.request.post(`${origin()}/api/curation/inbox/summary`, { headers: { origin: origin() } })).status()).toBe(405);
     expect((await listEvents(data().root)).problems).toEqual([]);
 });
+
+test('the tab names the open item, and the list is the Inbox', async ({ page }) => {
+    await openInbox(page);
+    await expect(page).toHaveTitle(/^Curation inbox · /);
+    await openInbox(page, `?item=${newItem(FRESH.approve)}#item`);
+    await expect(page).toHaveTitle(/^[^·]+\.\w+ · Inbox · /);
+});

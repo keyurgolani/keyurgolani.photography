@@ -17,7 +17,7 @@ import { withLock } from '../../storage/lock';
 import { approveEvent, deferEvent, reopenEvent } from '../actions';
 import { eventIdOf, eventKey, type CurationEvent, type CurationEventType } from '../events';
 import { printable, runCurationCli } from '../commands';
-import { loadInbox } from '../inbox';
+import { loadInbox, loadItemName } from '../inbox';
 import { pageWording, runInboxAction, WEB_ACTOR } from '../inbox-form';
 import {
     bindAnswer,
@@ -142,6 +142,15 @@ describe('loadInbox', () => {
         const broken = ready(await loadInbox(null));
         expect(broken.watcher).toEqual({ state: 'missing' });
         expect(JSON.stringify(broken)).not.toContain(root);
+    });
+
+    it("names an item for the browser's tab by its file, and says nothing for one that isn't there or can't be read (m-280)", async () => {
+        const { f, ids } = await inbox((fx) => [fx.fact('processing-failed', null, { reason: 'unsupported-format', path: 'trips/unbound.heic' })]);
+        expect(await loadItemName(ids[0])).toBe('unbound.heic');
+        expect(await loadItemName(`evt_${'0'.repeat(32)}`)).toBeNull();
+        expect(await loadItemName('../../etc')).toBeNull();
+        for (const file of fs.readdirSync(eventDir(f.root, ids[0]))) fs.writeFileSync(path.join(eventDir(f.root, ids[0]), file), '{');
+        expect(await loadItemName(ids[0])).toBeNull();
     });
 
     it('lists every type, those that need judgment first, and counts what waits on the watcher', async () => {

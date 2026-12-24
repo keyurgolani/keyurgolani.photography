@@ -15,6 +15,7 @@ import {
     CONFIRM_UNAVAILABLE,
     fileParts,
     humanDate,
+    itemName,
     itemTitle,
     MISSING_HINT,
     replacementHint,
@@ -40,7 +41,7 @@ import { ANY_QUERY, matchesQuery, type InboxQuery } from './inbox-list';
 import { heldMissingIds, LIBRARY_EVENT_ID, libraryCauseText, libraryOpen } from './library';
 import { readDraftPlan } from './pins';
 import { placedItems } from './placement';
-import { listEvents } from './repository';
+import { listEvents, readEvent } from './repository';
 import { bindSuggestions, linkedNewItems } from './resolutions';
 
 /**
@@ -638,6 +639,14 @@ export async function loadInbox(selectedId: string | null, options: LoadInboxOpt
         selected,
         missingSelection: selectedId !== null && chosen === null ? (wanted ?? 'that item') : null,
     };
+}
+
+/** What an item is called, for the browser's tab, from its own record alone. Null for no such item, or one that can't be read: the page says which. */
+export async function loadItemName(itemId: string): Promise<string | null> {
+    const status = dataRootStatus();
+    if (status.state !== 'ready' || status.root === null || !EVENT_ID_RE.test(itemId)) return null;
+    const event = await readEvent(status.root, itemId).catch(() => null);
+    return event && itemName({ type: event.type, sourcePath: printable(event.derivedFacts.sourcePath) });
 }
 
 /**

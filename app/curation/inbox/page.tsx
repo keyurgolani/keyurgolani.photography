@@ -5,7 +5,7 @@ import InboxDetailView from './InboxDetailView';
 import InboxList from './InboxList';
 import InboxWatch from './InboxWatch';
 import { requireCurator } from '@/lib/curation/auth';
-import { loadInbox } from '@/lib/curation/inbox';
+import { loadInbox, loadItemName } from '@/lib/curation/inbox';
 import { parseInboxQuery } from '@/lib/curation/inbox-list';
 import type { InboxView } from '@/lib/curation/inbox-view';
 
@@ -20,10 +20,16 @@ import type { InboxView } from '@/lib/curation/inbox-view';
  */
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Curation inbox', robots: { index: false, follow: false } };
-
 interface InboxPageProps {
     searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/** The open item's file leads the title, so tabs and the Back list can be told apart. */
+export async function generateMetadata({ searchParams }: InboxPageProps): Promise<Metadata> {
+    await requireCurator({ read: true });
+    const { item } = await searchParams;
+    const name = typeof item === 'string' ? await loadItemName(item) : null;
+    return { title: name === null ? 'Curation inbox' : `${name} · Inbox`, robots: { index: false, follow: false } };
 }
 
 export default async function InboxPage({ searchParams }: InboxPageProps) {
