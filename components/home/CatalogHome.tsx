@@ -465,8 +465,10 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
         />
       </div>
 
+      {/* Read, never drawn: the photograph, or its blur, has been on screen since the server's HTML, so anything over it
+          is a flash, and the setting asks for none. */}
       {reducedMotion && loading && (
-        <div className="absolute inset-0 z-[1]">
+        <div className="sr-only">
           <LoadingState />
         </div>
       )}

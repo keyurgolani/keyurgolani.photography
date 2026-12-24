@@ -9,6 +9,7 @@ import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
 import { HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from '../homeChromeConfig';
 import { HOME_AUTO_ADVANCE_MS } from '../homePlayback';
 import { heroSizes } from '../heroSizes';
+import { setPrefersReducedMotion } from '@/test/matchMedia';
 import { setDocumentVisibility } from '@/test/visibility';
 
 // Like the real intro without its timers: loading while Home loads, revealing after, then settled.
@@ -522,6 +523,15 @@ describe('CatalogHome', () => {
       expect(holds()).toBe('no-photo');
       load(3);
       expect(holds()).toBe('');
+    });
+
+    it('with reduced motion the wait is read and never drawn, so nothing covers the photograph already there', async () => {
+      setPrefersReducedMotion(true);
+      await renderHome();
+      expect(loading()).toBe('true');
+      expect(screen.getByText('Loading').closest('.sr-only')).not.toBeNull();
+      load(3);
+      expect(screen.queryByText('Loading')).toBeNull();
     });
 
     it('an opening AVIF that failed before hydration takes its WebP retry, not a failure, and the WebP load commits (#6)', async () => {
