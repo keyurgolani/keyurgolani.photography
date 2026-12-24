@@ -78,10 +78,28 @@ describe('PublishScreen', () => {
         const { unmount } = render(<PublishScreen view={{ ...view, blockers: [...view.blockers, other] }} previewHref="/curation/preview/x" openFix={null} action={action} />);
         const region = screen.getByRole('region', { name: 'Also blocks publishing' });
         expect(within(region).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Winter Lights · Work orderIt has no place.']);
-        expect(screen.getByText(/ 3 block publishing\.$/)).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: '3 block publishing' })).toBeInTheDocument();
         unmount();
         render(<PublishScreen view={view} previewHref="/curation/preview/x" openFix={null} action={action} />);
         expect(screen.queryByRole('region', { name: 'Also blocks publishing' })).toBeNull();
+    });
+
+    it('links what blocks publishing, at the top and under the bar, to the first of it', async () => {
+        const { default: PublishScreen } = await import('../PublishScreen');
+        const show = (over: Partial<ScreenView>) => render(<PublishScreen view={{ ...view, ...over }} previewHref="/curation/preview/x" openFix={null} action={action} />);
+        const first = [...view.ledger.authored, ...view.ledger.derived].find((row) => row.blocks) as LedgerRow;
+        const { container, unmount } = show({});
+        for (const name of ['2 block publishing', '2 changes block publishing']) expect(screen.getByRole('link', { name })).toHaveAttribute('href', `#${first.id}-summary`);
+        expect(container.querySelector('#publish-reason')).toHaveTextContent('2 changes block publishing. Fix them, then validate.');
+        const target = container.querySelector(`#${first.id}-summary`) as HTMLElement;
+        target.scrollIntoView = () => undefined;
+        fireEvent.click(screen.getByRole('link', { name: '2 changes block publishing' }));
+        expect(target).toHaveFocus();
+        unmount();
+        // Nothing in the changes blocks, only a rule beside them.
+        const clear = (rows: LedgerRow[]) => rows.map((row) => ({ ...row, blocks: false }));
+        show({ ledger: { ...view.ledger, authored: clear(view.ledger.authored), derived: clear(view.ledger.derived) }, blockers: [{ key: 'issue:x', rowId: null, record: 'Home', field: 'featured series', message: 'It features none.', link: { type: 'none' } }] });
+        expect(screen.getByRole('link', { name: '1 blocks publishing' })).toHaveAttribute('href', '#others-heading');
     });
 
     it('leaves a review button on after a refusal that passes, and turns it off once the change moved', async () => {

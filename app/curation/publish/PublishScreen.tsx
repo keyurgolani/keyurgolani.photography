@@ -98,6 +98,28 @@ function withHistoryLink(text: string): ReactNode {
     );
 }
 
+/** "2 block publishing", in the count line and under the bar, as a link to the first of them, which can be screens away. */
+function withBlockLink(text: string | undefined, target: string | null): ReactNode {
+    const phrase = target ? /\d+ (?:changes? )?blocks? publishing/.exec(text ?? '') : null;
+    if (!text || !target || !phrase) return text;
+    return (
+        <>
+            {text.slice(0, phrase.index)}
+            <a className={styles.inlineLink} href={`#${target}`} onClick={(event) => jumpTo(event, target)}>
+                {phrase[0]}
+            </a>
+            {text.slice(phrase.index + phrase[0].length)}
+        </>
+    );
+}
+
+/** Where the first thing that blocks is: its row, or the list of what isn't one of the changes. */
+function firstBlock(facts: DisplayFacts): string | null {
+    if (facts.mode !== 'draft') return null;
+    const row = [...facts.ledger.authored, ...facts.ledger.derived].find((entry) => entry.blocks);
+    return row ? `${row.id}-summary` : facts.blockers.length > 0 ? 'others-heading' : null;
+}
+
 /** Spoken between the meta line's badges, so aria-describedby reads "Blocks publishing, Stale review, Moved". */
 const Pause = () => <span className={curator.visuallyHidden}>, </span>;
 
@@ -712,7 +734,7 @@ function OtherBlockers({ answer, facts, ctx }: { answer: Answer | null; facts: D
     if (others.length === 0) return null;
     return (
         <section className={`${curator.notice} ${styles.result}`} data-tone="alert" aria-labelledby="others-heading">
-            <h2 id="others-heading" className={styles.resultHeading}>
+            <h2 id="others-heading" tabIndex={-1} className={styles.resultHeading}>
                 <CircleAlert size={18} aria-hidden="true" />
                 Also blocks publishing
             </h2>
@@ -811,7 +833,7 @@ function ActionBar({ view, facts, pending, sent, ctx, historyParams }: { view: S
             </div>
             {bar.reason || publishing ? (
                 <p id="publish-reason" className={styles.reason}>
-                    {publishing ? `Revision ${view.active.number} stays live until the switch.` : bar.reason}
+                    {publishing ? `Revision ${view.active.number} stays live until the switch.` : withBlockLink(bar.reason, firstBlock(facts))}
                 </p>
             ) : null}
             <noscript>
@@ -1071,7 +1093,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                     {facts.countLine ? (
                         <p className={styles.countLine} data-tone={facts.countAlert ? 'alert' : undefined}>
                             {facts.countAlert ? <CircleAlert size={16} aria-hidden="true" /> : null}
-                            {facts.countLine}
+                            {withBlockLink(facts.countLine, answerKind === 'blocked' || answerKind === 'blocked-at-publish' ? 'result-heading' : firstBlock(facts))}
                         </p>
                     ) : null}
                 </div>
