@@ -26,6 +26,7 @@ import {
     settledMissingTitle,
     shortIdOf,
     SUPERSEDED_TITLE,
+    unseenByVisitors,
     type HolderRef,
     type InboxDetail,
     type InboxItem,
@@ -321,7 +322,7 @@ function abilities(event: CurationEvent, registry: Registry | null): InboxDetail
  * Decide later does with the draft now; for a missing source, what settles it, or why Bind and Archive wait (#118). A
  * settled item (approved, dismissed, or #17's resolved or archived missing item) offers no Decide later, so it gets none.
  */
-function primaryUnavailable(event: CurationEvent, can: InboxDetail['can'], replacement: ReplacementDraft | null, bindWaiting: BindWaiting | null, archiveWaiting: boolean, registry: Registry | null): string | null {
+function primaryUnavailable(event: CurationEvent, can: InboxDetail['can'], replacement: ReplacementDraft | null, bindWaiting: BindWaiting | null, archiveWaiting: boolean, registry: Registry | null, references: HolderRef[] | null): string | null {
     // #17: a new photograph a pending bind merges can't be approved, so the page says why before any click.
     if (event.type === 'new' && bindWaiting?.kind === 'merge') return bindWaitingText(bindWaiting, printable(event.derivedFacts.sourcePath));
     if (!can.defer) return null;
@@ -329,7 +330,8 @@ function primaryUnavailable(event: CurationEvent, can: InboxDetail['can'], repla
     if (event.type !== 'missing') return null;
     if (bindWaiting?.kind === 'bind') return MISSING_HINT.bindWaiting;
     if (archiveWaiting) return MISSING_HINT.archiveWaiting;
-    return missingSettles(event, registry).back ? MISSING_HINT.back : MISSING_HINT.open;
+    if (missingSettles(event, registry).back) return MISSING_HINT.back;
+    return unseenByVisitors(references) ? MISSING_HINT.unseen : MISSING_HINT.open;
 }
 
 /**
@@ -525,7 +527,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         reviewedAt: event.reviewedAt,
         reviewedBy: event.reviewedBy === null ? null : printable(event.reviewedBy),
         can,
-        primaryUnavailable: primaryUnavailable(event, can, replacement, bindWaiting, archiveWaiting, registry),
+        primaryUnavailable: primaryUnavailable(event, can, replacement, bindWaiting, archiveWaiting, registry, references),
         confirmUnavailable,
         linkedFiles,
         suggestedFiles,

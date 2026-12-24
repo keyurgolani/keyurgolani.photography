@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { folderBytes } from '../../../test/helpers/folderBytes';
 import { setDataDir, writeDataRootMarker } from '../../../test/helpers/tempDataRoot';
-import { authoredRecordDir, readAuthoredRecord } from '../../catalog/working-layer';
+import { authoredRecordDir, catalogPaths, readAuthoredRecord } from '../../catalog/working-layer';
 import { AUTHORED_LOCK, writeAuthoredRecord } from '../../catalog/working-layer-writer';
 import { writeDecision } from '../../identity/decisions';
 import { writeWatcherHeartbeat } from '../../identity/heartbeat';
@@ -1081,6 +1081,18 @@ describe('confirm, bind and archive from the page (#118)', { timeout: 60_000 }, 
                 'Fixture harbor has no opening photograph now.',
                 'A chapter in Fixture harbor starts at the next photograph now.',
             ]) expect(message).toContain(note);
+        });
+
+        it("never says a photograph comes off the public site, or was published, when visitors didn't see it", async () => {
+            const w = await missing();
+            removeP(w);
+            await w.pass();
+            fs.rmSync(catalogPaths(w.root).active, { recursive: true });
+            const detail = await shown(w.missingId);
+            expect(detail).toMatchObject({ primaryUnavailable: MISSING_HINT.unseen, references: [{ kind: 'series', id: SERIES }] });
+            const state = await runInboxAction('archive', itemForm(await w.event(w.missingId), null, { reason: 'Gone for good.', confirmed: 'yes' }));
+            expect(state).toMatchObject({ status: 'done' });
+            expect(inPageWords(state, [w.root, w.lib.root]).startsWith(DONE_ANSWER.archiveUnseen)).toBe(true);
         });
 
         it('says an archive stopped part way, never that nothing was written, when it fails after the series changed', async () => {

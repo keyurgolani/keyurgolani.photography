@@ -8,8 +8,9 @@ import { approveEvent, dismissEvent, editEvent, reopenEvent, retryEvent, type Ac
 import { pendingAnswerAt, pendingArchiveOf, pendingBindOf, pendingMergeOf } from './binds';
 import { printable, scrub } from './commands';
 import { couldntFinish } from './failure';
+import { photoHolderEntries } from './holders';
 import { EVENT_ID_RE, type CurationEvent, type CuratorDescription } from './events';
-import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DONE_ANSWER, MOVED_ANSWER, fileParts, matchAnswer, parsePlacementValue, RELEASED_ANSWER, RELEASED_NO_REASON, restoreAnswer, type InboxActionKind, type InboxActionState } from './inbox-view';
+import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DONE_ANSWER, MOVED_ANSWER, fileParts, matchAnswer, parsePlacementValue, RELEASED_ANSWER, RELEASED_NO_REASON, restoreAnswer, unseenByVisitors, type InboxActionKind, type InboxActionState } from './inbox-view';
 import { readDraftPlan } from './pins';
 import { readEvent } from './repository';
 import { archiveMissing, bindAmbiguous, bindReplacement, confirmMissing, confirmReplacement, leaveInDraft, linkedNewItems, resolveItem } from './resolutions';
@@ -440,6 +441,13 @@ function partialArchive(before: ArchiveFootprint | null, after: ArchiveFootprint
     return null;
 }
 
+/** Whether the live site is known not to show the item's photograph, for an archive's answer. An archive changes no live revision, so it reads the same after it. */
+async function unseen(root: string, event: CurationEvent): Promise<boolean> {
+    if (event.photoId === null) return false;
+    const found = await photoHolderEntries(root, event.photoId).catch(() => null);
+    return found !== null && 'entries' in found && unseenByVisitors(found.entries);
+}
+
 /** What an approval has put in the draft so far: the photo record's version, and the series that list the photograph. */
 async function approvalFootprint(root: string, photoId: string) {
     const { series } = await readAuthoredSeries(root);
@@ -621,7 +629,7 @@ export async function runInboxAction(
         if (kind === 'restore') return answer('done', outcome.event.id, await restoreDone(input.root, outcome.event));
         if (kind === 'resolve') return answer('done', outcome.event.id, await resolveDone(input.root, outcome.event));
         if (kind === 'release') return answer('done', outcome.event.id, outcome.event.decisions.at(-1)?.reason ? DONE.release : RELEASED_NO_REASON);
-        if (kind === 'archive') return answer('done', outcome.event.id, [DONE.archive, ...(await namedNotes(input.root, outcome.notes.slice(1, -1)))].join(' '));
+        if (kind === 'archive') return answer('done', outcome.event.id, [(await unseen(input.root, outcome.event)) ? DONE_ANSWER.archiveUnseen : DONE.archive, ...(await namedNotes(input.root, outcome.notes.slice(1, -1)))].join(' '));
         // An approval's later notes say what a move changed, and what still holds publishing back, such as a missing or unreviewed description.
         const extra = kind === 'approve' ? await namedNotes(input.root, outcome.notes.slice(1)) : [];
         // Decide later that put an earlier revision back changed the draft, so it can't say nothing did. One that kept a

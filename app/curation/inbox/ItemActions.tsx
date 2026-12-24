@@ -18,6 +18,7 @@ import { KEPT_FIELD, keptFieldKey, useKeptText } from './useKeptText';
 import Thumbnail from '../series/Thumbnail';
 import {
     ARCHIVE_TAKEDOWN,
+    ARCHIVE_UNSEEN,
     archiveQuestion,
     arrivalMessage,
     decideLaterRefuses,
@@ -46,6 +47,7 @@ import {
     seriesName,
     suggestedFileLabel,
     suggestionEvidence,
+    unseenByVisitors,
     type InboxActionKind,
     type InboxActionState,
     type InboxDetail,
@@ -527,14 +529,15 @@ function ArchiveForm({ detail, activeRevisionId, series, state, pending, out, re
         archiveRef.current?.focus();
     };
     const now = nowInText(detail.references, series);
-    const question = archiveQuestion(fileParts(detail.sourcePath).name);
+    const unseen = unseenByVisitors(detail.references);
+    const question = archiveQuestion(fileParts(detail.sourcePath).name, unseen);
     return (
         <details className={styles.more} ref={more}>
-            <summary>Archive and take it down</summary>
+            <summary>{unseen ? 'Archive it' : 'Archive and take it down'}</summary>
             <form method="post" onSubmit={submit} aria-label="Archive" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 <p className={styles.hint} id="archive-takedown">
-                    {ARCHIVE_TAKEDOWN}
+                    {unseen ? ARCHIVE_UNSEEN : ARCHIVE_TAKEDOWN}
                 </p>
                 {now ? <p className={styles.hint}>{now}</p> : null}
                 <label className={styles.label}>

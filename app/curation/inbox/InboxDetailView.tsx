@@ -22,6 +22,7 @@ import {
     systemResponse,
     SYSTEM_RESPONSE,
     bindWaitingText,
+    unseenByVisitors,
     whoText,
     type InboxDetail,
     type InboxView,
@@ -131,8 +132,9 @@ function TypeBox({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
             </section>
         );
     }
-    // Settled, as when #17's watcher saw the source back or an archive took it: nothing is left to recover.
-    if (detail.type === 'missing' && detail.group !== 'settled') {
+    // Settled, as when #17's watcher saw the source back or an archive took it: nothing is left to recover. And where the
+    // live site doesn't show the photograph, nothing published is there to protect.
+    if (detail.type === 'missing' && detail.group !== 'settled' && !unseenByVisitors(detail.references)) {
         return (
             <section className={styles.box} aria-labelledby="type-box">
                 <h3 className={styles.boxTitle} id="type-box">

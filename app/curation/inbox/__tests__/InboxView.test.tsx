@@ -6,6 +6,7 @@ import { eventIdOf, eventKey } from '@/lib/curation/events';
 import { loadInbox } from '@/lib/curation/inbox';
 import {
     ARCHIVE_TAKEDOWN,
+    ARCHIVE_UNSEEN,
     archiveQuestion,
     bindAnswer,
     CONFIRM_UNAVAILABLE,
@@ -445,7 +446,7 @@ describe('the detail', () => {
         expect(screen.queryByRole('combobox', { name: 'Suggested series' })).toBeNull();
         expect(screen.queryByText(/inbox yet/)).toBeNull();
         unmount();
-        renderInbox(view({ selected: detail({ type: 'missing', can: { ...open, confirm: false, bind: true, archive: true }, primaryUnavailable: MISSING_HINT.open }) }));
+        renderInbox(view({ selected: detail({ type: 'missing', references: [{ kind: 'revision', id: ACTIVE }], can: { ...open, confirm: false, bind: true, archive: true }, primaryUnavailable: MISSING_HINT.open }) }));
         expect(screen.getByRole('heading', { name: 'Published output protected' })).toBeInTheDocument();
         expect(screen.getByText('Archive after removing series references')).toBeInTheDocument();
         expect(screen.getByText('Bind to the file that replaces it')).toBeInTheDocument();
@@ -534,6 +535,19 @@ describe('the detail', () => {
         renderInbox(view({ selected: missing(null) }));
         expect(screen.queryByText('Still live')).toBeNull();
         expect(screen.queryByText('Draft only')).toBeNull();
+    });
+
+    it("never calls a missing photograph published where the live site doesn't show it", () => {
+        const can = { approve: false, edit: true, defer: true, dismiss: false, retry: false, reopen: false, confirm: false, bind: true, archive: true };
+        renderInbox(view({ selected: detail({ type: 'missing', references: [{ kind: 'series', id: 'ser_draft' }], can, primaryUnavailable: MISSING_HINT.unseen }) }));
+        expect(screen.getByText("Its file is gone from the library. Visitors don't see this photograph.")).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Published output protected' })).toBeNull();
+        expect(screen.getByText('Archive it')).toBeInTheDocument();
+        expect(screen.getByText(ARCHIVE_UNSEEN)).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText('Reason for archiving'), { target: { value: 'Gone.' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+        expect(screen.getByText('Archive harbor-1.jpg? It leaves every series in the draft.')).toHaveFocus();
+        expect(document.querySelector('#item')!.textContent).not.toMatch(/keeps? serving|published photograph|off the public site/);
     });
 
     it('offers no approve while a pending bind merges the photograph, and says why before any click', () => {

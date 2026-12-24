@@ -116,6 +116,8 @@ export const DONE_ANSWER = {
     confirmedAlready: "The draft already uses the new version, so nothing in it changed, and it's recorded as confirmed. Nothing is published until you publish.",
     /** #118: an archive, which is the next publish's takedown. Any notes about the series it left follow. */
     archive: "Archived. It's out of every series in the draft, and the next publish takes it off the public site. Visitors see it until then. Nothing was deleted.",
+    /** The same for a photograph the live site didn't show. */
+    archiveUnseen: "Archived. It's out of every series in the draft. Visitors didn't see it, so nothing on the public site changes. Nothing was deleted.",
 } as const;
 
 /**
@@ -137,9 +139,18 @@ export function bindAnswer(path: string | null, ownBytes: boolean | null): strin
 export const ARCHIVE_TAKEDOWN =
     "Archiving is a takedown. It takes this photograph out of every series in the draft now, and the next publish takes it off the public site. Copies already served can stay in browsers and caches for a while. Nothing is deleted, and reopening the item doesn't undo it.";
 
+/** The same for a photograph the live site doesn't show, which archiving takes down from nowhere. */
+export const ARCHIVE_UNSEEN =
+    "Archiving takes this photograph out of every series in the draft now. Visitors don't see it, so nothing on the public site changes. Nothing is deleted, and reopening the item doesn't undo it.";
+
 /** #118: Archive's second step, which names the file, so the curator confirms the one they mean. */
-export function archiveQuestion(fileName: string): string {
-    return `Archive ${fileName}? The next publish takes it off the public site.`;
+export function archiveQuestion(fileName: string, unseen = false): string {
+    return `Archive ${fileName}? ${unseen ? 'It leaves every series in the draft.' : 'The next publish takes it off the public site.'}`;
+}
+
+/** Whether the live site is known not to show a photograph. When what holds it can't be read, it may, so this is false. */
+export function unseenByVisitors(references: readonly HolderRef[] | null | undefined): boolean {
+    return references != null && !references.some((ref) => ref.kind === 'revision');
 }
 
 /** #118: the hint under Bind's library path field. */
@@ -559,6 +570,8 @@ export const CONFIRM_UNAVAILABLE = {
 /** #118: the hint under a missing source's actions, while Decide later is offered. */
 export const MISSING_HINT = {
     open: 'Decide later keeps it here, and the published photograph stays as it is. To settle it, put the same file back in the library, bind it to the file that replaces it, or archive it.',
+    /** The live site doesn't show the photograph, so there's no published one to keep. */
+    unseen: "Decide later keeps it here. To settle it, put the same file back in the library, bind it to the file that replaces it, or archive it.",
     bindWaiting: 'Bind and Archive wait until the watcher applies the bind on its next pass. Decide later keeps it here meanwhile.',
     /** A reopened item whose archive the watcher hasn't applied yet. */
     archiveWaiting: "An archive waits for the watcher's next pass, which takes this photograph down, so Bind and Archive aren't offered. Decide later keeps it here meanwhile.",
@@ -988,6 +1001,7 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
     }
     if (item.status === 'dismissed') return 'Dismissed, so it needs no judgment. Nothing a visitor sees changed.';
     if (item.status === 'resolved') return resolvedResponse(item.resolvedBy ?? null, item.type, item.sourcePath ?? null);
+    if (item.type === 'missing' && unseenByVisitors(item.references)) return "Its file is gone from the library. Visitors don't see this photograph.";
     return SYSTEM_RESPONSE[item.type];
 }
 
