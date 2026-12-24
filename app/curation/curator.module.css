@@ -1828,10 +1828,18 @@ main.state {
   transform: rotate(45deg);
 }
 
-/* With forced colours the system draws its own box and tick, whose state it always shows. */
+/* With forced colours the system draws its own box and tick, whose state it always shows, at the size of the drawn one.
+   Its label still fills the column, so the target stays 44 px. */
 @media (forced-colors: active) {
   .pickBox {
+    width: 20px;
+    height: 20px;
     appearance: auto;
+  }
+
+  /* Around the small box, clear of it. */
+  .pick .pickBox:focus-visible {
+    outline-offset: var(--focus-ring-offset);
   }
 
   .pickBox::before,
