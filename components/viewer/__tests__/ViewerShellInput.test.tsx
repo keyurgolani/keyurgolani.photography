@@ -399,6 +399,79 @@ describe('pulling the photograph down', () => {
     });
 });
 
+describe('two fingers on the photograph', () => {
+    const image = () => screen.getByRole('img');
+    const zoomed = () => stage().hasAttribute('data-zoomed');
+    /** Two fingers either side of 200, 300, landing `from` px apart, then as far apart as each of `to`. Each move says whether the browser may still take it. */
+    const pinch = (from: number, to: number[], { second = stage(), cancelable = true }: { second?: Element; cancelable?: boolean } = {}) => {
+        const touches = (gap: number) => [
+            { identifier: 1, clientX: 200 - gap / 2, clientY: 300, target: stage() },
+            { identifier: 2, clientX: 200 + gap / 2, clientY: 300, target: second },
+        ];
+        fireEvent.touchStart(stage(), { touches: touches(from).slice(0, 1) });
+        fireEvent.touchStart(stage(), { touches: touches(from) });
+        return to.map((gap) => fireEvent.touchMove(stage(), { touches: touches(gap), cancelable }));
+    };
+    const lift = () => fireEvent.touchEnd(stage(), { touches: [{ identifier: 1, clientX: 100, clientY: 300, target: stage() }] });
+
+    it('spread, take it along and zoom in when they lift; closed, they zoom out', () => {
+        renderShell('page', 2, { withImage: true });
+        expect(pinch(100, [110, 150])).toEqual([false, false]);
+        expect(image().style.transform).toBe('translate(0px, 0px) scale(1.5)');
+        expect(stage().style.overflowY).toBe('clip');
+        expect(zoomed()).toBe(false);
+        lift();
+        expect(zoomed()).toBe(true);
+        expect(image().style.transform).toBe('');
+        expect(pinch(200, [190, 120])).toEqual([false, false]);
+        expect(image().style.transform).toBe('translate(0px, 0px) scale(0.6)');
+        lift();
+        expect(zoomed()).toBe(false);
+        expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it('let it go back when they spread too little, or a third lands', () => {
+        renderShell('page', 2, { withImage: true });
+        const back = () => {
+            expect(zoomed()).toBe(false);
+            expect(image().style.transform).toBe('');
+            expect(stage().style.overflowY).toBe('');
+        };
+        pinch(100, [110]);
+        lift();
+        back();
+        pinch(100, [180]);
+        fireEvent.touchStart(stage(), { touches: [1, 2, 3].map((identifier) => ({ identifier, clientX: 100, clientY: 300, target: stage() })) });
+        lift();
+        back();
+    });
+
+    it('are the browser\'s off the photograph, on the zoomed one spreading, once it has them, and with nothing to zoom', () => {
+        const view = renderShell('page', 2, { withImage: true });
+        expect(pinch(100, [200], { second: root() })).toEqual([true]);
+        lift();
+        pinch(100, [200], { cancelable: false });
+        lift();
+        expect(zoomed()).toBe(false);
+        fireEvent.click(zoom());
+        expect(pinch(100, [200, 50])).toEqual([true, true]);
+        lift();
+        expect(zoomed()).toBe(true);
+        view.unmount();
+        renderShell('page', 2);
+        expect(pinch(100, [200])).toEqual([true]);
+    });
+
+    it('zoom under reduced motion too, with nothing following them', () => {
+        setPrefersReducedMotion(true);
+        renderShell('page', 2, { withImage: true });
+        pinch(100, [150]);
+        expect(image().style.transform).toBe('');
+        lift();
+        expect(zoomed()).toBe(true);
+    });
+});
+
 describe('one tap on the photograph', () => {
     const tap = (target: Element = stage()) => {
         pointer(target, 'pointerdown');
@@ -620,6 +693,16 @@ describe('keys (#178)', () => {
     });
 });
 
+describe('the device\'s motion setting changing with the modal open', () => {
+    it('leaves it open, either way', () => {
+        renderShell('modal', 2, { withImage: true });
+        for (const reduced of [true, false]) act(() => setPrefersReducedMotion(reduced));
+        expect(showModal).toHaveBeenCalledOnce();
+        expect(closeDialog).not.toHaveBeenCalled();
+        expect(router.back).not.toHaveBeenCalled();
+    });
+});
+
 describe('Zoom opens on the middle of the photograph', () => {
     it('centers the zoomed region both ways, each time it zooms in', () => {
         // jsdom lays nothing out, so the region's sizes are set here.
@@ -635,6 +718,64 @@ describe('Zoom opens on the middle of the photograph', () => {
             fireEvent.click(zoom());
             expect([stage().scrollLeft, stage().scrollTop], 'zooming out scrolls nothing').toEqual([0, 0]);
         }
+    });
+
+    it('opens an upright photograph higher, where a portrait\'s face is, still centered across', () => {
+        for (const [name, size] of [['scrollWidth', 1240], ['clientWidth', 1200], ['scrollHeight', 1680], ['clientHeight', 680], ['offsetWidth', 1080], ['offsetHeight', 1620]] as const) {
+            vi.spyOn(HTMLElement.prototype, name, 'get').mockReturnValue(size);
+        }
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        expect([stage().scrollLeft, stage().scrollTop]).toEqual([20, 220]);
+    });
+});
+
+describe('a zoomed stage that changes size, as when a phone turns', () => {
+    /** The stage and the photograph as laid out, which jsdom doesn't do: each scroll clamps to its range and moves the photograph. */
+    let [wide, tall, photograph] = [390, 600, [780, 520]];
+    let resized: () => void = () => undefined;
+    const range = () => ({ left: Math.max(0, photograph[0] - wide), top: Math.max(0, photograph[1] - tall) });
+
+    it('keeps the place in the middle there, and turning back finds it again, though an edge stopped it short', () => {
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback: () => void) {
+                resized = callback;
+            }
+            observe() {}
+            disconnect() {}
+        });
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => wide);
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => tall);
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => Math.max(wide, photograph[0]));
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => photograph[0]);
+        const at = { left: 0, top: 0 };
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            if (!this.matches('figure')) return new DOMRect(0, 0, wide, tall);
+            return new DOMRect(Math.max(0, (wide - photograph[0]) / 2) - at.left, Math.max(0, (tall - photograph[1]) / 2) - at.top, photograph[0], photograph[1]);
+        });
+        renderShell('page', 2, { withImage: true });
+        for (const [name, side] of [['scrollLeft', 'left'], ['scrollTop', 'top']] as const) {
+            Object.defineProperty(stage(), name, { get: () => at[side], set: (value: number) => (at[side] = Math.min(Math.max(value, 0), range()[side])) });
+        }
+        fireEvent.click(zoom());
+        stage().scrollLeft = 390;
+        fireEvent.scroll(stage());
+        const turn = (to: [number, number], size: number[]) => {
+            [wide, tall] = to;
+            photograph = size;
+            // The browser clamps the scroll first, and says so.
+            stage().scrollLeft += 0;
+            fireEvent.scroll(stage());
+            act(() => resized());
+            fireEvent.scroll(stage());
+        };
+        turn([700, 300], [900, 600]);
+        // Three quarters across is 675 of 900, and the photograph's edge stops it at 200.
+        expect(at).toEqual({ left: 200, top: 150 });
+        turn([390, 600], [780, 520]);
+        expect(at).toEqual({ left: 390, top: 0 });
+        turn([800, 300], [700, 467]);
+        expect(stage()).toHaveAttribute('data-narrow');
     });
 });
 
@@ -667,6 +808,50 @@ describe('Zoom grows the photograph into its new size', () => {
         expect(stage().style.overflowY).toBe('clip');
         animate.mock.results.at(-1)?.value.onfinish?.();
         expect(stage().style.overflowY).toBe('');
+    });
+
+    it('takes the mat along, as thick as it was to start with, and the box keeps its own back while it does', async () => {
+        const box = vi.fn(() => ({ cancel: vi.fn(), onfinish: null }));
+        Object.assign(HTMLElement.prototype, { animate: box });
+        const computed = window.getComputedStyle.bind(window);
+        vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+            const style = computed(element, pseudo);
+            const mat = element.matches('figure') && element.closest('[data-zoomed]') === null ? 'rgb(255, 255, 255) 0px 0px 0px 14px' : 'none';
+            return new Proxy(style, { get: (target, name) => (name === 'boxShadow' ? mat : Reflect.get(target, name, target)) });
+        });
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        await act(async () => undefined);
+        const mats = () => (animate.mock.calls.at(-1)?.[0] as Keyframe[]).map(({ boxShadow }) => boxShadow);
+        expect(mats()).toEqual(['rgb(255, 255, 255) 0px 0px 0px 28px', 'none']);
+        expect(box).not.toHaveBeenCalled();
+        fireEvent.click(zoom());
+        await act(async () => undefined);
+        expect(mats()).toEqual(['none', 'rgb(255, 255, 255) 0px 0px 0px 14px']);
+        expect(box.mock.contexts).toEqual([document.querySelector('figure')]);
+        Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    });
+
+    it('shrinks when a move leaves it zoomed, and goes on shrinking as it slides out', async () => {
+        // The strip slides too, so the photograph left is beside the stage while it does.
+        Object.assign(HTMLElement.prototype, { animate: () => ({ cancel: vi.fn(), onfinish: null }) });
+        const { move } = renderShell('page', 1, { withImage: true });
+        fireEvent.click(zoom());
+        await act(async () => undefined);
+        animate.mockClear();
+        fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+        await act(async () => undefined);
+        expect(from()).toBe('translate(-300px, -200px) scale(2, 2)');
+        animate.mockClear();
+        move(2, { withImage: true });
+        expect(animate.mock.contexts).toEqual([document.querySelector('[data-viewer-peek="previous"] img')]);
+        expect(from()).toBe('translate(-300px, -200px) scale(2, 2)');
+        // The one before last, and any left unzoomed, slide out as they are.
+        animate.mockClear();
+        fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+        move(3, { withImage: true });
+        expect(animate).not.toHaveBeenCalled();
+        Reflect.deleteProperty(HTMLElement.prototype, 'animate');
     });
 
     it('changes size at once under reduced motion', async () => {
@@ -706,6 +891,18 @@ describe('arrow keys while zoomed, with focus outside the photograph', () => {
         // Nothing to move down to: the key is the page's.
         expect(fireEvent.keyDown(zoom(), { key: 'ArrowDown' })).toBe(true);
         expect(scrollTo).toHaveBeenCalledTimes(2);
+    });
+
+    it('move the Viewer when the photograph has nothing to either side, wherever focus is, and Up and Down never do', () => {
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1200);
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        stage().focus();
+        expect(fireEvent.keyDown(stage(), { key: 'ArrowDown' })).toBe(true);
+        expect(router.replace).not.toHaveBeenCalled();
+        expect(fireEvent.keyDown(stage(), { key: 'ArrowRight' })).toBe(false);
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(3), { scroll: false });
+        expect(zoom()).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('are left to the photograph once it has focus, and to the page from the reading area', () => {

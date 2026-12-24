@@ -607,11 +607,14 @@ describe('ViewerShell, swipes', () => {
             down(stage(), 4);
             fireEvent.pointerCancel(stage(), { pointerId: 4 });
             expect(touchMove(stage(), -30)).toBe(false);
+            // jsdom lays nothing out, so the zoomed region is given more photograph than it shows.
+            const wide = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(780);
             const zoom = screen.getByRole('button', { name: 'Zoom' });
             fireEvent.click(zoom);
             down(stage(), 5);
             expect(touchMove(stage(), -30)).toBe(false);
             expect(router.replace).not.toHaveBeenCalled();
+            wide.mockRestore();
         });
 
         it('listens actively, since a passive listener can\'t cancel, on the root, and stops when it unmounts', () => {
@@ -621,10 +624,13 @@ describe('ViewerShell, swipes', () => {
                 const { unmount } = renderShell('page', 2);
                 // React adds its own passive touchmove listeners on the container, so only the root's count.
                 const added = add.mock.calls.filter(([type], index) => type === 'touchmove' && add.mock.contexts[index] === root());
-                expect(added).toHaveLength(1);
-                expect(added[0][2]).toEqual({ passive: false });
+                // The swipe's and the pinch's.
+                expect(added).toHaveLength(2);
                 unmount();
-                expect(remove.mock.calls.filter(([type, listener]) => type === 'touchmove' && listener === added[0][1])).toHaveLength(1);
+                for (const [, listener, options] of added) {
+                    expect(options).toEqual({ passive: false });
+                    expect(remove.mock.calls.filter(([type, removed]) => type === 'touchmove' && removed === listener)).toHaveLength(1);
+                }
             } finally {
                 add.mockRestore();
                 remove.mockRestore();
@@ -633,10 +639,13 @@ describe('ViewerShell, swipes', () => {
     });
 
     it('leaves a drag on the zoomed photograph to its scroll region, and drops a gesture when Zoom changes mid-way', () => {
+        // jsdom lays nothing out, so the region is given more photograph than it shows.
+        const wide = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(780);
         render(<ViewerShell mode="page">{photo(2, true)}</ViewerShell>);
         const zoom = screen.getByRole('button', { name: 'Zoom' });
         fireEvent.click(zoom);
         expect(zoom).toHaveAttribute('aria-pressed', 'true');
+        expect(stage()).not.toHaveAttribute('data-narrow');
         swipe(stage(), -120);
         expect(router.replace).not.toHaveBeenCalled();
         // Started unzoomed, then zoomed before the lift.
@@ -645,6 +654,18 @@ describe('ViewerShell, swipes', () => {
         fireEvent.click(zoom);
         fireEvent.pointerUp(stage(), { pointerId: 1, clientX: 20, clientY: 300 });
         expect(router.replace).not.toHaveBeenCalled();
+        wide.mockRestore();
+    });
+
+    it('moves on with a swipe across a zoomed photograph no wider than its stage, which has nothing to either side', () => {
+        render(<ViewerShell mode="page">{photo(2, true)}</ViewerShell>);
+        const zoom = screen.getByRole('button', { name: 'Zoom' });
+        fireEvent.click(zoom);
+        expect(stage()).toHaveAttribute('data-narrow');
+        swipe(stage(), -120);
+        expect(router.replace).toHaveBeenCalledOnce();
+        expect(zoom).toHaveAttribute('aria-pressed', 'false');
+        expect(stage()).not.toHaveAttribute('data-narrow');
     });
 
     describe('on a pinch-zoomed page', () => {

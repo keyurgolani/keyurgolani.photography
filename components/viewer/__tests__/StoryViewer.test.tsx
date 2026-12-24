@@ -212,9 +212,13 @@ describe('StoryViewer', () => {
     it('toggles Zoom as a pressed state, and the zoomed photograph sits in a scroll region the keyboard can reach', () => {
         const { container } = renderViewer();
         const zoom = screen.getByRole('button', { name: 'Zoom' });
+        // The glass's plus, then its minus: what the next press does.
+        const glass = () => zoom.querySelector('svg')?.classList.value;
+        expect(glass()).toMatch(/zoom-in/);
         zoom.focus();
         fireEvent.click(zoom);
         expect(zoom).toHaveAttribute('aria-pressed', 'true');
+        expect(glass()).toMatch(/zoom-out/);
         expect(document.activeElement).toBe(zoom);
         const region = screen.getByRole('region', { name: 'Zoomed photograph' });
         expect(region).toHaveAttribute('tabindex', '0');
@@ -465,8 +469,12 @@ describe('StoryViewer', () => {
             resize(120);
             resize(500.4);
             fireEvent.click(screen.getByRole('button', { name: 'Zoom' }));
-            // clamp(fitted, 2 * fitted, 1920), rounded up, never under the fitted width.
-            expect(container.querySelector('source[type="image/webp"]')).toHaveAttribute('sizes', '1001px');
+            // Twice the fitted width, rounded up.
+            const sizes = () => container.querySelector('source[type="image/webp"]')?.getAttribute('sizes');
+            expect(sizes()).toBe('1001px');
+            // Zoomed, the box follows the window, and the file with it.
+            resize(1601.2);
+            expect(sizes()).toBe('1602px');
         } finally {
             vi.unstubAllGlobals();
         }
@@ -509,19 +517,20 @@ describe('StoryViewer', () => {
     });
 
     it.each([
-        // fitted, zoomed: clamp(fitted, 2 * fitted, the largest file's width).
+        // fitted, zoomed: twice, up to the largest file's width, and never less than 1.6 times.
         [600, 1200],
         [960, 1920],
         [1200, 1920],
-        // A very wide screen: Zoom never shrinks the photograph.
-        [2400, 2400],
+        // A very wide screen: Zoom still makes the photograph larger.
+        [2400, 3840],
     ])('zooms a photograph fitted at %i px to %i px', (fitted, zoomed) => {
         const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: fitted, height: fitted / 1.5, x: 0, y: 0, top: 0, left: 0, right: fitted, bottom: fitted / 1.5, toJSON: () => ({}) });
         try {
             const { container } = renderViewer();
             fireEvent.click(screen.getByRole('button', { name: 'Zoom' }));
             expect(container.querySelector('source[type="image/webp"]')).toHaveAttribute('sizes', `${zoomed}px`);
-            expect((container.querySelector('figure') as HTMLElement).style.getPropertyValue('--zoom-width')).toBe(`${zoomed}px`);
+            // The box works its own width out from the window, up to the file's (viewerSizes.test.ts).
+            expect((container.querySelector('figure') as HTMLElement).style.getPropertyValue('--zoom-file')).toBe('1920px');
         } finally {
             rect.mockRestore();
         }

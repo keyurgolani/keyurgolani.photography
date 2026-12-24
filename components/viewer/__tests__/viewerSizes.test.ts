@@ -90,13 +90,26 @@ describe('fitSizes', () => {
 });
 
 describe('zoomWidth (#7)', () => {
-    it('is clamp(fitted, 2 * fitted, natural), a whole pixel, never under the fitted width', () => {
-        expect([zoomWidth(600, 1920), zoomWidth(960, 1920), zoomWidth(1200, 1920), zoomWidth(2400, 1920)]).toEqual([1200, 1920, 1920, 2400]);
-        // Rounded up, so a fractional fitted width never zooms to less than it shows.
+    it('doubles the photograph up to its file, and always makes it at least 1.6 times as large, in whole pixels', () => {
+        expect([zoomWidth(600, 1920), zoomWidth(960, 1920), zoomWidth(1100, 1920), zoomWidth(1200, 1920), zoomWidth(2400, 1920)]).toEqual([1200, 1920, 1920, 1920, 3840]);
+        // Rounded up, so a fractional fitted width never zooms to less than that.
         expect(zoomWidth(500.4, 1920)).toBe(1001);
-        expect(zoomWidth(1919.4, 1600)).toBe(1920);
+        expect(zoomWidth(1919.4, 1600)).toBe(3072);
         expect(zoomWidth(null, 1920)).toBe(1920);
         expect(zoomWidth(0, 1920)).toBe(1920);
+    });
+
+    it('is the rule the box follows, from the size it has unzoomed in the window as it is', () => {
+        const widths = (selector: string) => {
+            const found: string[] = [];
+            css.walkRules((rule) => {
+                if (rule.selectors.includes(selector)) rule.walkDecls('width', (decl) => void found.push(decl.value));
+            });
+            return found;
+        };
+        // One width each, so whatever sizes the unzoomed box, on a phone too, is what Zoom enlarges.
+        expect(widths('.frame')).toEqual(['var(--fit)']);
+        expect(widths('.viewport[data-zoomed] .frame')).toEqual(['min(2 * var(--fit), max(1.6 * var(--fit), var(--zoom-file)))']);
     });
 });
 

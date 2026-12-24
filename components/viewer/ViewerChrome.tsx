@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, X, ZoomIn } from 'lucide-react';
+import { ArrowLeft, ArrowRight, X, ZoomIn, ZoomOut } from 'lucide-react';
 import Link from 'next/link';
 import type { MouseEvent } from 'react';
 import { markViewerClose } from '@/components/series/returnPosition';
@@ -117,7 +117,7 @@ export default function ViewerChrome({ state, mode, headingId, zoomed, onZoom, a
                     data-asleep={hasImage && onZoom === undefined ? '' : undefined}
                     onClick={hasImage ? onZoom : undefined}
                 >
-                    <ZoomIn aria-hidden="true" size={18} />
+                    {zoomed && hasImage ? <ZoomOut aria-hidden="true" size={18} /> : <ZoomIn aria-hidden="true" size={18} />}
                     {ZOOM_LABEL}
                 </button>
             </header>

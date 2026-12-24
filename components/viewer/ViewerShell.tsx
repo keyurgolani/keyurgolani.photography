@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { DURATION_MS } from '@/components/motion/tokens';
 import { useDocumentVisible } from '@/components/motion/useDocumentVisible';
 import { usePrefersReducedMotion } from '@/components/motion/usePrefersReducedMotion';
 import { useLiveMessage } from '@/components/liveMessage';
@@ -17,14 +18,16 @@ import { quietRouteAnnouncer } from './routeAnnouncer';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type ViewerPeek, type ViewerShellContext } from './viewerContext';
 import { isPinched } from './swipe';
 import { PAN_STEP, isViewerPath, panForKey, stepForKey, type ViewerStep } from './viewerKeys';
-import { useDoubleTap } from './useDoubleTap';
+import { CURRENT_SELECTOR, useDoubleTap } from './useDoubleTap';
 import { useMousePan } from './useMousePan';
 import { openFrom, returnTo, returnToPage } from './openFrom';
+import { usePinchZoom, type PinchShell } from './usePinchZoom';
 import { usePullClose, type PullShell } from './usePullClose';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
+import { useZoomPlace } from './useZoomPlace';
 import type { LinkOf } from './viewerShellLoader';
 import { whenIdle } from './whenIdle';
-import { growFrom, photographBox } from './zoomGrow';
+import { growFrom, zoomStart, type ZoomStart } from './zoomGrow';
 import { UNAVAILABLE_ANNOUNCEMENT, accentValue, boundaryText, failedText, moveText, offlineText } from './viewerLabels';
 import styles from './StoryViewer.module.css';
 
@@ -85,8 +88,16 @@ const WAITED_MS = 550;
 export const ANNOUNCE_SETTLE_MS = 250;
 /** How long the end's words stay by the controls after a press there. */
 export const END_NOTICE_MS = 2500;
+/** How far down its scroll Zoom opens an upright photograph: a portrait's face is in its top third. */
+const UPRIGHT_PLACE = 0.22;
 /** About how long the browser glides the zoomed photograph after an arrow press: a press inside it goes on from where that one was heading. */
 const PAN_SETTLE_MS = 400;
+
+/** Whether the zoomed photograph is wider than its stage, so a sideways drag or arrow moves it and not the Viewer. */
+function pansSideways(root: HTMLElement | null): boolean {
+    const stage = root?.querySelector(`${STAGE_SELECTOR}[data-zoomed]`);
+    return stage != null && stage.scrollWidth - stage.clientWidth > 1;
+}
 
 /** Whether the browser says it's offline at the press. Unknown counts as online. */
 function offlineNow(): boolean {
@@ -142,7 +153,8 @@ export interface ViewerShellProps {
  * In both, Left and Right move (see stepForKey), and so does a horizontal
  * swipe on the photograph's stage (see useSwipe), which on a phone takes the
  * ground above and below the photograph too. A double-tap there toggles
- * Zoom, as the Zoom button does (see useDoubleTap), and one tap clears
+ * Zoom, as the Zoom button does (see useDoubleTap), as do two fingers
+ * spreading or closing on it (see usePinchZoom), and one tap clears
  * everything but the photograph away, until the next. In the modal, pulling
  * the photograph down closes it (see usePullClose). Previous and
  * Next replace the history entry without scrolling, an end announces itself
@@ -299,9 +311,13 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         router.back();
     }, [router]);
 
-    const swipeShell = useRef<SwipeShell>({ zoomed, motion: false, previous: false, next: false, online: () => true, pending: () => false, step: () => undefined, engage: () => undefined });
+    const swipeShell = useRef<SwipeShell>({ zoomed: () => false, motion: false, previous: false, next: false, online: () => true, pending: () => false, step: () => undefined, engage: () => undefined });
     const { pinched, drop: dropGesture } = useSwipe(rootRef, { zoomed, shellRef: swipeShell, motionRef, photoId: chrome?.photoId ?? null });
 
+    /** Where the photograph was when Zoom was pressed, or a move ended the zoom, for it to grow or shrink from. */
+    const zoomedFrom = useRef<ZoomStart | null>(null);
+    /** The same for the photograph a move leaves zoomed, and when, so it goes on shrinking as it slides out. */
+    const leftZoomed = useRef<{ from: ZoomStart; at: number } | null>(null);
     const step = useCallback(
         (direction: ViewerStep, settling = false) => {
             if (chrome === null || unavailableRef.current) return;
@@ -334,6 +350,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             }
             clearAnnouncement();
             setOffline(null);
+            if (zoomed && motion !== null) zoomedFrom.current = zoomStart(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
+            leftZoomed.current = zoomedFrom.current && { from: zoomedFrom.current, at: performance.now() };
             setZoomed(false);
             movedOnce.current = true;
             movedWith.current = { direction, held: document.activeElement };
@@ -352,7 +370,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             setPending(next);
             router.replace(href, { scroll: false });
         },
-        [chrome, router, reduced, dropGesture, announce, clearAnnouncement, clearEnd, showAround],
+        [chrome, router, reduced, zoomed, dropGesture, announce, clearAnnouncement, clearEnd, showAround],
     );
 
     /**
@@ -532,11 +550,11 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         const stage = rootRef.current?.querySelector(STAGE_SELECTOR);
         zoomFocus.current = zoomedRef.current && stage != null && stage.contains(document.activeElement);
     }, []);
-    /** Where the photograph was when Zoom was pressed, for it to grow or shrink from. Unset when a move ends the zoom. */
-    const zoomedFrom = useRef<DOMRect | null>(null);
+    // Reads the motion setting as it is at the press, so it stays the same function when the setting changes: the open
+    // dialog's effect hangs on it (unzoom), and would close the modal and open it again.
     const noteZoomBox = useCallback(() => {
-        zoomedFrom.current = reduced ? null : photographBox(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
-    }, [reduced]);
+        zoomedFrom.current = flight.current.reduced ? null : zoomStart(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
+    }, []);
     const unzoom = useCallback(() => {
         noteZoomFocus();
         if (zoomedRef.current) noteZoomBox();
@@ -581,14 +599,22 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         };
     }, [mode, ready, close, unzoom]);
 
-    // Zoom opens on the photograph's middle, where its subject usually is, not its top left corner. A double-tap runs this
-    // too (flushSync), before it measures and scrolls on to the place tapped, so the finger's place still wins.
+    // Zoom opens on the photograph's middle, where its subject usually is, and high on an upright one, where a portrait's
+    // face is. A double-tap runs this too (flushSync), before it measures and scrolls on to the place tapped, so the
+    // finger's place still wins.
     useLayoutEffect(() => {
         const stage = zoomed ? rootRef.current?.querySelector<HTMLElement>(`${STAGE_SELECTOR}[data-zoomed]`) : null;
         if (!stage) return;
         stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
-        stage.scrollTop = (stage.scrollHeight - stage.clientHeight) / 2;
+        const photograph = stage.querySelector<HTMLElement>(CURRENT_SELECTOR);
+        const upright = photograph !== null && photograph.offsetHeight > photograph.offsetWidth;
+        stage.scrollTop = (stage.scrollHeight - stage.clientHeight) * (upright ? UPRIGHT_PLACE : 0.5);
+        // With nothing to either side, a sideways drag is a swipe, as it is unzoomed (StoryViewer.module.css).
+        stage.toggleAttribute('data-narrow', !pansSideways(rootRef.current));
+        return () => stage.removeAttribute('data-narrow');
     }, [zoomed]);
+
+    useZoomPlace(rootRef, zoomed, chrome);
 
     // The photograph grows into its new size from the one it had. After this task and before the paint, since a double-tap
     // scrolls on to its place once this effect has run.
@@ -601,6 +627,16 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             if (stage) growFrom(stage, from);
         });
     }, [zoomed]);
+
+    // Its page came before it had shrunk: it goes on on its way out, once it's beside the stage.
+    useLayoutEffect(() => {
+        const left = leftZoomed.current;
+        const stage = rootRef.current?.querySelector<HTMLElement>(STAGE_SELECTOR);
+        if (left === null || leaving === null || !stage) return;
+        leftZoomed.current = null;
+        const elapsed = performance.now() - left.at;
+        if (elapsed < DURATION_MS.base) growFrom(stage, left.from, `[data-viewer-peek='${leaving.step === 'next' ? 'previous' : 'next'}']`, elapsed);
+    }, [leaving]);
 
     // When the zoomed region resets with focus in it, its tabIndex goes and focus would drop to the body: put it on Zoom.
     const wasZoomed = useRef(false);
@@ -629,8 +665,9 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         zoomedRef.current = zoomed;
         stepRef.current = step;
         swipeShell.current = {
-            zoomed,
-            motion: !reduced,
+            zoomed: () => pansSideways(rootRef.current),
+            // Zoomed, there's no strip to follow the finger: the move comes at the lift.
+            motion: !reduced && !zoomed,
             previous: chrome?.previousHref != null,
             next: chrome?.nextHref != null,
             online: () => !offlineNow(),
@@ -868,7 +905,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             }
             if (zoomedRef.current) {
                 if (panZoomed(event)) event.preventDefault();
-                return;
+                // With nothing to either side, Left and Right move on, as they do unzoomed.
+                if (event.defaultPrevented || pansSideways(rootRef.current)) return;
             }
             const direction = stepForKey(event, false);
             if (direction === null) return;
@@ -921,6 +959,13 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     }, [bare, showAround]);
     // A mouse's double-click is the same Zoom, and it drags the zoomed photograph.
     useMousePan(rootRef, doubleTapRef);
+
+    // Two fingers spreading on the photograph are Zoom as well.
+    const pinchShell = useRef<PinchShell>({ ready: () => false, motion: false, toggle: () => undefined });
+    useEffect(() => {
+        pinchShell.current = { ready: () => hasImage && !unavailableRef.current && pendingRef.current === null, motion: !reduced, toggle: toggleZoom };
+    }, [hasImage, reduced, toggleZoom]);
+    usePinchZoom(rootRef, pinchShell);
 
     // On a phone, pulling the photograph down closes the modal too. The page keeps the browser's own pull to reload.
     const pullShell = useRef<PullShell>({ ready: () => false, motion: false, close });
