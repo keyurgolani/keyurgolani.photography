@@ -1,7 +1,7 @@
 'use client';
 
 import { Check } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { type FocusEvent, lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
 import QuietBoundary from './QuietBoundary';
 import { useThemeChoice } from './ThemeContext';
 import { THEME_CHOICES, type ThemeChoice } from './themeChoices';
@@ -33,7 +33,7 @@ const ThemeMenuPopoverStyles = lazy(() => import('./ThemeMenuPopoverStyles'));
  * (`data-theme-control`, the root layout's noscript rule), since nothing in the
  * menu could work.
  *
- * The popover is the native `popover` API: Escape and a click outside close it, as does scrolling its button away,
+ * The popover is the native `popover` API: Escape and a click outside close it, as do scrolling its button away and tabbing on,
  * it sits in the top layer (so no nav or chrome clips it), and focus returns
  * to the button. Inside, the radios behave natively: Tab enters the group on the
  * checked choice, the arrow keys move and choose, and a screen reader announces
@@ -86,6 +86,12 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
     return () => observer.disconnect();
   }, []);
 
+  // Tabbing on from the button or the menu closes it, so it never covers what the keyboard has reached. Focus that goes
+  // nowhere (another window, a press on the page) isn't leaving.
+  const onBlur = ({ relatedTarget }: FocusEvent) => {
+    if (relatedTarget && !button.current?.contains(relatedTarget) && !popover.current?.contains(relatedTarget)) popover.current?.hidePopover();
+  };
+
   return (
     <>
       {wanted && (
@@ -108,6 +114,7 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
         data-placement={placement}
         onPointerEnter={want}
         onFocus={want}
+        onBlur={onBlur}
         onClick={() => {
           if (!ready) {
             setPending(true);
@@ -132,7 +139,7 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
           (Dark now)
         </span>
       </button>
-      <div ref={popover} id={popoverId} popover="auto" className="theme-menu-popover" data-glass="sheet" data-placement={placement}>
+      <div ref={popover} id={popoverId} popover="auto" className="theme-menu-popover" data-glass="sheet" data-placement={placement} onBlur={onBlur}>
         <div className="theme-menu-scroll">
           {/* A pointer's choice crossfades; the arrow keys' don't, since they pass every theme on the way. */}
           <fieldset

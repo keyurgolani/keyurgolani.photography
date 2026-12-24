@@ -81,6 +81,27 @@ describe('ThemeMenu', () => {
     expect(showPopover).not.toHaveBeenCalled();
   });
 
+  it('closes when focus moves on past it, and not within it or to nowhere', () => {
+    const hidePopover = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'hidePopover', { value: hidePopover, configurable: true });
+    render(
+      <>
+        <ThemeMenu />
+        <a href="/work">Next</a>
+      </>,
+    );
+    const next = screen.getByRole('link', { name: 'Next' });
+    fireEvent.blur(button(), { relatedTarget: radio(/^System/) });
+    fireEvent.blur(radio(/^System/), { relatedTarget: button() });
+    fireEvent.blur(radio(/^System/), { relatedTarget: null });
+    expect(hidePopover).not.toHaveBeenCalled();
+    fireEvent.blur(radio(/^System/), { relatedTarget: next });
+    expect(hidePopover).toHaveBeenCalledTimes(1);
+    fireEvent.blur(button(), { relatedTarget: next });
+    expect(hidePopover).toHaveBeenCalledTimes(2);
+    delete (HTMLElement.prototype as { hidePopover?: unknown }).hidePopover;
+  });
+
   it('closes once its button has scrolled out of view, and not before', () => {
     const hidePopover = vi.fn();
     Object.defineProperty(HTMLElement.prototype, 'hidePopover', { value: hidePopover, configurable: true });

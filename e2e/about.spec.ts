@@ -71,6 +71,13 @@ test('Enter on the theme control opens its menu on the checked choice, an arrow 
     await expect(html).toHaveAttribute('data-theme', 'light');
     await page.keyboard.press('Escape');
     await expect(themeControl(page)).toBeFocused();
+    // Tabbing on past the menu closes it, and focus stays where it went.
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('radio', { name: /^Light/ })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(links(page).first()).toBeFocused();
+    await expect(page.locator('.theme-menu-popover')).toBeHidden();
 });
 
 // Work links to /work, which this server, with nothing published, answers with #21's error page at that URL.
