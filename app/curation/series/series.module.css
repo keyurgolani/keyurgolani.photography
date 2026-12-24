@@ -228,7 +228,7 @@ textarea.statement {
 /* Under its choice, in line with the label's text, clear of the radio's ring. */
 .choiceHint {
   margin: 0;
-  padding: 0 0.625rem 0.5rem calc(0.625rem + 1.25rem);
+  padding: 0 0.625rem 0.5rem calc(0.625rem + 1.75rem);
 }
 
 /* A series' page's parts, each with a rule above it. */

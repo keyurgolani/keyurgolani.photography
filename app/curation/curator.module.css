@@ -666,9 +666,41 @@ textarea.description {
   font-size: var(--gah-type-label);
 }
 
-.check input {
+/* The forms' tick boxes and radios, drawn as the list's own boxes are (.pickBox, whose tick these share). */
+:is(.check, .slot) input {
+  display: grid;
   width: 1.25rem;
   height: 1.25rem;
+  flex: none;
+  place-items: center;
+  margin: 0;
+  border: 1px solid var(--gah-ink-muted);
+  border-radius: var(--gah-radius);
+  background: var(--curator-field);
+  appearance: none;
+  cursor: pointer;
+}
+
+:is(.check, .slot) input:checked {
+  border-color: var(--curator-primary);
+  background: var(--curator-primary);
+}
+
+:is(.check, .slot) input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+:is(.check, .slot) [type='radio'],
+:is(.check, .slot) [type='radio']:checked::after {
+  border-radius: 50%;
+}
+
+:is(.check, .slot) [type='radio']:checked::after {
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--curator-primary-ink);
+  content: '';
 }
 
 .hint {
@@ -1882,7 +1914,9 @@ main.state {
 }
 
 /* The tick: two sides of a small box, turned. */
-.pickBox:checked::after {
+.pickBox:checked::after,
+:is(.check, .slot) [type='checkbox']:checked::after {
+  content: '';
   width: 7px;
   height: 12px;
   margin: -3px 0 0;
@@ -1898,6 +1932,10 @@ main.state {
   .pickBox {
     width: 20px;
     height: 20px;
+  }
+
+  .pickBox,
+  :is(.check, .slot) input {
     appearance: auto;
   }
 
@@ -1907,7 +1945,8 @@ main.state {
   }
 
   .pickBox::before,
-  .pickBox:checked::after {
+  .pickBox:checked::after,
+  :is(.check, .slot) input[type]:checked::after {
     content: none;
   }
 }
