@@ -265,6 +265,26 @@ describe('announcements settle (#178)', () => {
         expect(ears.heard()).toEqual(['Photograph 3 of 3. Fixture title 3. A described photograph, number 3.']);
         ears.stop();
     });
+
+    it('says a photograph couldn\'t be loaded, after the move\'s words, whether its file fails before they land or after', () => {
+        vi.useFakeTimers();
+        const { move } = renderShell('page', 1, { withImage: true });
+        const fail = () => fireEvent.error(stage().querySelector('[data-viewer-current] img') as HTMLElement);
+        const words = 'Photograph 2 of 3. Fixture title 2. A described photograph, number 2.';
+        fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+        move(2);
+        advance(100);
+        fail();
+        advance(249);
+        expect(announcer()).toHaveTextContent('');
+        advance(1);
+        expect(announcer().textContent).toBe(`${words} This photograph could not be loaded.`);
+        // A Retry that fails too is said again, alone.
+        advance(LIVE_HOLD_MS);
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        fail();
+        expect(announcer().textContent).toBe('This photograph could not be loaded.');
+    });
 });
 
 describe('bug 4 and the swipe\'s rules: touch and pen only, the edges, the resets, data-gesture', () => {
