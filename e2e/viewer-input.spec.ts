@@ -219,21 +219,20 @@ test.describe('a move (#178)', () => {
         await expect(announcer(page)).toHaveText('Photograph 1 of 3. Fixture harbor at dusk. Fixture description of the harbor.');
     });
 
-    test('offline, a move says so by the controls and in the region, and doesn\'t navigate; back online it moves', async ({ page, context }) => {
+    test('offline, a move says so by the controls and in the region, and waits; back online the last one asked for loads', async ({ page, context }) => {
         await openPage(page, HARBOR[1]);
         await context.setOffline(true);
         await button(page, 'Next photograph').click();
         const notice = viewer(page).locator('[data-viewer-offline]');
-        await expect(notice).toHaveText("You’re offline. The next photograph didn’t load.");
+        await expect(notice).toHaveText("You’re offline. The next photograph will load once you’re back online.");
         await expect(notice).toBeInViewport();
-        await expect(announcer(page)).toHaveText("You’re offline. The next photograph didn’t load.");
+        await expect(announcer(page)).toHaveText("You’re offline. The next photograph will load once you’re back online.");
         await page.keyboard.press('ArrowLeft');
-        await expect(notice).toHaveText("You’re offline. The previous photograph didn’t load.");
+        await expect(notice).toHaveText("You’re offline. The previous photograph will load once you’re back online.");
         await holdsStill(page, HARBOR[1], '2 / 3');
         await context.setOffline(false);
         await expect(notice).toHaveCount(0);
-        await button(page, 'Next photograph').click();
-        await expect(page).toHaveURL(`${origin()}${href(HARBOR[2])}`);
+        await expect(page).toHaveURL(`${origin()}${href(HARBOR[0])}`);
     });
 });
 

@@ -173,7 +173,7 @@ export interface ViewerShellProps {
  * quiet (quietRouteAnnouncer), so its line is a move's one announcement (#247).
  * Keys ignore auto-repeat, composition and a key already taken; Escape while
  * zoomed only resets the zoom, and focus that was in the zoomed region goes
- * to Zoom. Offline, a move says so by the controls and doesn't navigate. One
+ * to Zoom. Offline, a move says so by the controls and waits for the connection. One
  * move runs at a time in every mode, the stage `aria-busy` until it lands.
  * Zoom resets on every move. The technical details stay as the visitor left
  * them, open or closed, for the whole visit.
@@ -842,11 +842,14 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         };
     }, [visible, unavailable, catalogApiHref]);
 
-    // Offline notices go once the browser is back online: the next press moves.
+    // Back online, the notice goes and the move it named is made, the last one asked for. One cut off on its way goes on
+    // by itself (pageRequests).
     const online = useOnline();
     useEffect(() => {
-        if (online) setOffline(null);
-    }, [online]);
+        if (!online || offline === null) return;
+        setOffline(null);
+        if (pendingRef.current === null) step(offline);
+    }, [online, offline, step]);
 
     // The connection went while a move was on its way: its page waits for it (pageRequests), and meanwhile the photograph
     // that is here stands in its place with its own number, and the notice says why.

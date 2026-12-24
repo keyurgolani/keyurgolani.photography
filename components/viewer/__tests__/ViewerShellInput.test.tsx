@@ -1178,20 +1178,26 @@ describe('offline (#178)', () => {
         fireEvent.click(step('Next photograph'));
         expect(router.replace).not.toHaveBeenCalled();
         const notice = document.querySelector('[data-viewer-offline]');
-        expect(notice).toHaveTextContent("You’re offline. The next photograph didn’t load.");
+        expect(notice).toHaveTextContent("You’re offline. The next photograph will load once you’re back online.");
         expect(notice?.parentElement).toBe(root());
-        expect(announcer()).toHaveTextContent("You’re offline. The next photograph didn’t load.");
+        expect(announcer()).toHaveTextContent("You’re offline. The next photograph will load once you’re back online.");
         fireEvent.keyDown(mode === 'modal' ? root() : document.body, { key: 'ArrowLeft' });
         expect(router.replace).not.toHaveBeenCalled();
-        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You’re offline. The previous photograph didn’t load.");
-        // Back online, the notice goes, and a press moves.
+        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You’re offline. The previous photograph will load once you’re back online.");
+        // Back online, the notice goes, and the last move asked for is made, once.
         online = true;
         act(() => {
             window.dispatchEvent(new Event('online'));
         });
         expect(document.querySelector('[data-viewer-offline]')).toBeNull();
-        fireEvent.click(step('Next photograph'));
-        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(3), { scroll: false });
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(1), { scroll: false });
+    });
+
+    it('a connection lost and back with nothing asked for moves nothing', () => {
+        renderShell('page', 2);
+        go(false);
+        go(true);
+        expect(router.replace).not.toHaveBeenCalled();
     });
 
     it('a swipe offline says the same, and the photograph stays', () => {
@@ -1199,7 +1205,7 @@ describe('offline (#178)', () => {
         online = false;
         drag(-150);
         expect(router.replace).not.toHaveBeenCalled();
-        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You’re offline. The next photograph didn’t load.");
+        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You’re offline. The next photograph will load once you’re back online.");
     });
 
     const place = () => document.querySelector('header p')?.textContent;
@@ -1738,7 +1744,7 @@ describe('#246: the status is empty again once its message has been heard', () =
         vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => false);
         renderShell('page', 2);
         fireEvent.click(step('Next photograph'));
-        const offline = "You’re offline. The next photograph didn’t load.";
+        const offline = "You’re offline. The next photograph will load once you’re back online.";
         expect(announcer().textContent).toBe(offline);
         advance(1000);
         expect(announcer().textContent).toBe(offline);

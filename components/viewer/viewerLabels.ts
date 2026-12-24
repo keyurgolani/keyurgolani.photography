@@ -124,9 +124,9 @@ export function failedText(moved: string | null): string {
     return moved === null ? FAILED_LABEL : `${sentence(moved)} ${FAILED_LABEL}`;
 }
 
-/** A move asked for offline, by the controls and in the live region (#178). It doesn't navigate. */
+/** A move asked for offline, by the controls and in the live region (#178). The shell makes it once back online. */
 export function offlineText(step: 'previous' | 'next'): string {
-    return `You’re offline. The ${step} photograph didn’t load.`;
+    return `You’re offline. The ${step} photograph will load once you’re back online.`;
 }
 
 /** A move that has taken too long with the connection still there (MOVE_WAIT_MS): the photograph stays, and a press asks again. */
