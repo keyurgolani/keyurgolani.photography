@@ -477,6 +477,8 @@ test('clears a saved Decorative flag the curator unchecks, so the description ga
     await page.getByRole('checkbox', { name: /Decorative/ }).check();
     await page.getByRole('button', { name: 'Save edits' }).click();
     await expect(answer(page, 'done')).toHaveText(/^Saved your edits/);
+    // A phone's buttons stay at the bottom edge, and the answer stands under them, on the screen (fc-10).
+    await expect(answer(page, 'done')).toBeInViewport({ ratio: 1 });
     await openInbox(page, eventOf(FRESH.decorative));
     const box = page.getByRole('checkbox', { name: /Decorative/ });
     await expect(box).toBeChecked();
