@@ -117,7 +117,7 @@ describe('the Publish screen with warnings', () => {
         const restore = setDataDir(root);
         try {
             const loaded = await view();
-            const missing = /^The source file of .+ is missing\./;
+            const missing = /^The source file is missing from the library\./;
             expect((await validate(loaded)).answer).toMatchObject({ kind: 'valid', warnings: [] });
             expect(codes(await view())).toEqual([]);
             // The owner's file goes missing after the dry run: the next load says so.

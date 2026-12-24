@@ -792,6 +792,26 @@ function warningTarget(record: IssueRecord, input: LedgerInput, names: Names, bu
 }
 
 /**
+ * A missing file's warning, about its photograph. The rule reads the series'
+ * order, so its record is the series, whose page can't settle it: the
+ * photograph's Inbox item does, once the watcher has opened one.
+ */
+function missingFile(issue: Issue, input: LedgerInput, names: Names): PublishWarning | null {
+    const photoId = issue.code === 'order.source-missing' ? /\bph_[0-9a-f-]{36}\b/.exec(issue.message)?.[0] : undefined;
+    if (photoId === undefined) return null;
+    const name = names.photo(photoId);
+    const item = [...input.review.inbox.values()].filter((entry) => entry.photoId === photoId && entry.type === 'missing').sort((a, b) => (a.lastObservedAt < b.lastObservedAt ? 1 : -1))[0];
+    return {
+        key: `${issue.code} ${photoId}`,
+        record: name,
+        field: 'source file',
+        message: "The source file is missing from the library. Its web copies still show on the site, but they can't be made again without it.",
+        hint: null,
+        link: item ? { type: 'inbox', eventId: item.id, name } : null,
+    };
+}
+
+/**
  * The join: the ledger's rows and the blocker list, from the diff, the review
  * context and the answer's diagnostics (or, on a page load, what the review
  * state predicts the gate refuses and the load's own check finds). Every blocker that names a changed
@@ -896,9 +916,11 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
     const rank = (blocker: Blocker) => (blocker.rowId === null ? order.length : order.indexOf(blocker.rowId));
     blockers.sort((a, b) => rank(a) - rank(b));
     const warnings = warned.map((issue): PublishWarning => {
+        const missing = missingFile(issue, input, names);
+        if (missing) return missing;
         const field = fieldName({ record: issue.record, field: baseField(issue.field) });
         const { record, link } = warningTarget(issue.record, input, names, built);
-        return { key: `${issue.code} ${issue.record.kind} ${issue.record.id} ${issue.field}`, record, field, message: issue.message, hint: issue.hint ?? null, link };
+        return { key: `${issue.code} ${issue.record.kind} ${issue.record.id} ${issue.field}`, record, field, message: named(issue.message, names), hint: issue.hint ? named(issue.hint, names) : null, link };
     });
     return { ledger, blockers, warnings };
 }

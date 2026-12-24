@@ -439,6 +439,24 @@ describe('warnings, which never block a publish', () => {
         expect(ledgerFor([], [blocking]).warnings).toEqual([]);
     });
 
+    it("names a missing file's photograph and links its Inbox item, never the series its rule read", () => {
+        const item = (id: string, type: string) => [id, { id, type, photoId: PHOTO, status: 'open', lastObservedAt: '2026-10-25T08:30:00.000Z' }] as const;
+        const rule = issue('order.source-missing', 'warning', { kind: 'series', id: SERIES }, 'photoIds[0]', `The source file of ${PHOTO} is missing. Its published derivatives still serve it, but they can't be rebuilt.`);
+        const diff: CatalogDiff = { activeRevisionId: REV(2), empty: false, changes: [] };
+        const warningsWith = (inbox: ReviewContext['inbox']) => buildLedger({ diff, layer, active: content, candidate: content as CandidateContent, registry: null, review: { ...review, inbox }, activations: [], issues: [rule], media: { draft: (url) => url, live: (url) => url } }).warnings;
+        const missing = 'evt_0123456789abcdef01234567';
+        const [warning] = warningsWith(new Map([item('evt_fedcba9876543210fedcba98', 'new'), item(missing, 'missing')]));
+        expect(warning).toMatchObject({ record: 'Pier lamps', field: 'source file', link: { type: 'inbox', eventId: missing, name: 'Pier lamps' } });
+        expect(JSON.stringify(warning.message)).not.toMatch(/ph_|derivative/);
+        // Before the watcher opens the item there's nothing to send anyone to.
+        expect(warningsWith(new Map())[0]).toMatchObject({ record: 'Pier lamps', link: null });
+    });
+
+    it("puts a record's own name where a rule's words hold its ID", () => {
+        const { warnings } = ledgerFor([], [issue('some.rule', 'warning', { kind: 'series', id: SERIES }, 'photoIds', `${PHOTO} is odd.`, `Look at ${SERIES}.`)]);
+        expect(warnings[0]).toMatchObject({ message: 'Pier lamps is odd.', hint: 'Look at View test.' });
+    });
+
     it('tells two series of one title apart by their slugs, in the label and the link', () => {
         const other = 'ser_view-other';
         const twin = { ...content.series[0], id: other, slug: 'view-other' };
