@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The themes' CSS budget (R2-P2-1): each visitor route's first-load CSS, gzipped, may grow at most 2,500 bytes over
- * the base build's (next before the themes). First-load CSS is every stylesheet a cold load of the route links, read
+ * the base build's (PARITY_BASE in .github/workflows/ci.yml). First-load CSS is every stylesheet a cold load of the route links, read
  * from the production build's client reference manifests, so it needs no server: each file gzipped at level 9, and
  * summed. A route's own inline stylesheet (About's theme blocks, which ride in its HTML so they stay off every other
  * route) counts too, gzipped on its own. INLINE lists them by hand: a new route-scoped inline stylesheet has to be

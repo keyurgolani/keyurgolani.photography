@@ -164,7 +164,7 @@ jobs:
           retention-days: 7
 
   themes:
-    # The parity gate (e2e/themes/dark-parity.spec.ts) compares Dark, today's look, against v1.2.0. The job keeps its
+    # The parity gate (e2e/themes/dark-parity.spec.ts) compares Dark against the base below. The job keeps its
     # older name, since required-check settings key on it.
     name: Themes, CSS budget and Black parity
     runs-on: ubuntu-latest
@@ -172,9 +172,10 @@ jobs:
     # check against itself), the head, and the head on the preview's stored `charcoal`.
     timeout-minutes: 75
     env:
-      # next before the five themes: v1.2.0 plus #119's curator copy and #120's carry-over. Dark must paint as it does
-      # there. Move it only for a change that isn't a theme's and moves Dark on purpose, and say so in that PR.
-      PARITY_BASE: be35250a83ec076b28c713851aca9c7dd4801b77
+      # next with v2.1.0's three rounds of polish in (#290 to #306), each approved by the owner. Dark must paint as it does
+      # there, and the CSS budget counts from there. Move it only for a change that isn't a theme's and moves Dark on
+      # purpose, and say so in that PR.
+      PARITY_BASE: 8344cb4b75ab2da5916f980571a6bccd9d0ab6c7
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v7
