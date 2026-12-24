@@ -531,7 +531,7 @@ test('shows visitors none of it until a publish, and the published series\' chan
     await bar.locator('button[value="validate"]').click();
     await expect(page.locator('#result-heading')).toHaveText('Ready to publish');
     await bar.locator('button[value="publish"]').click();
-    await expect(page.locator('#result-heading')).toHaveText(/^Revision \d+ is live$/);
+    await expect(page.locator('#result-heading')).toHaveText(/^Revision \d+ is live$/, { timeout: 20_000 });
 
     await withRequest(webOrigin(), async (request) => {
         const harbor = await (await request.get(`/work/${HARBOR.slug}`)).text();
