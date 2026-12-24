@@ -170,7 +170,8 @@
   flex-direction: column;
   gap: 0.5rem;
   margin: 0;
-  padding: clamp(1.25rem, 1rem + 1.5vw, 2.25rem);
+  /* Black's panel has no edge to stand in from. */
+  padding: clamp(1.25rem, 1rem + 1.5vw, 2.25rem) var(--lts-plate-inset, clamp(1.25rem, 1rem + 1.5vw, 2.25rem));
   color: var(--lts-ink);
   overflow-wrap: break-word;
 }

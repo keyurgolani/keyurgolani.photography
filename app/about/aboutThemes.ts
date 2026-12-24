@@ -58,6 +58,7 @@ const BRIGHT = [
 const BLACK = [
   '--lts-paper:#000',
   '--lts-frame-width:0px',
+  '--lts-plate-inset:0',
   '--lts-ink:#f5f5f5',
   '--lts-ink-soft:#ffffffc2',
   '--lts-ribs:none',
