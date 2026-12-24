@@ -759,6 +759,9 @@ export function formSeries(detail: Parameters<typeof formStart>[0], seriesIds: r
     return formStart(detail, seriesIds).series;
 }
 
+/** The same photograph in the widest size every set has, for a close look. Never the original. */
+export const largerUrl = (previewUrl: string): string => previewUrl.replace(/w800\.webp$/, 'w1920.webp');
+
 /** The description the form starts on: the saved edit, then what the photo record holds. */
 export function defaultDescription(detail: Pick<InboxDetail, 'edits' | 'placed'>): { kind: 'described'; text: string } | { kind: 'decorative' } | null {
     if (detail.edits?.description !== undefined) return detail.edits.description;
@@ -924,8 +927,8 @@ export function seriesCaption(
 export function descriptionHint(detail: Pick<InboxDetail, 'edits' | 'placed'>): string {
     const fromEdit = detail.edits?.description !== undefined;
     const saved = defaultDescription(detail);
-    if (saved?.kind === 'described') return fromEdit ? 'Your saved description. Clear it to withdraw it.' : 'The description it was approved with. Clear it to withdraw it.';
-    if (saved?.kind === 'decorative') return fromEdit ? 'Saved as decorative. Uncheck Decorative to withdraw it.' : 'Marked decorative when it was approved. Uncheck Decorative to withdraw it.';
+    if (saved?.kind === 'described') return fromEdit ? 'Your saved description. Clear it to withdraw it.' : 'The description the photograph has now. Clear it to withdraw it.';
+    if (saved?.kind === 'decorative') return fromEdit ? 'Saved as decorative. Uncheck Decorative to withdraw it.' : 'The photograph is marked decorative now. Uncheck Decorative to withdraw it.';
     return 'Publishing waits until the photograph has a description or is marked decorative.';
 }
 
@@ -1083,10 +1086,11 @@ export function reopenHint(item: Pick<InboxDetail, 'type' | 'replacement'> & Par
 
 export const visibilityNote = (option: SeriesOption | undefined) => (option && option.visibility !== 'published' ? ` (${option.visibility})` : '');
 
-/** Why an item settled by placement needs nothing, by title: the series its photograph is in, or else the live site. */
-export function placedText(references: readonly HolderRef[] | null, series: readonly SeriesOption[]): string {
+/** Where an item settled by placement is, by title, and that it needs nothing, or, `reopened` to change it, how to. */
+export function placedText(references: readonly HolderRef[] | null, series: readonly SeriesOption[], reopened = false): string {
     const names = (references ?? []).filter((ref) => ref.kind === 'series').map((ref) => seriesName(series, ref.id));
-    return `It is ${names.length > 0 ? `in ${joined(names)}` : references?.length ? 'on the site already' : 'placed already'}, so it needs nothing.`;
+    const where = `It is ${names.length > 0 ? `in ${joined(names)}` : references?.length ? 'on the site already' : 'placed already'}`;
+    return reopened ? `${where}. Change what you want below and approve it again, or leave it as it is.` : `${where}, so it needs nothing.`;
 }
 
 /** Who did something to an item, after what was done or when, in the owner's words where the recorded name is one of ours. */

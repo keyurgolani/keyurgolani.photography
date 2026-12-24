@@ -130,8 +130,8 @@ describe('the hint under the description', () => {
         const edits = { description: { kind: 'described' as const, text: 'Mine.' }, editedAt: '2026-02-01T00:00:00.000Z', editedBy: 'curator:web' };
         expect(descriptionHint({ edits, placed: null })).toBe('Your saved description. Clear it to withdraw it.');
         expect(descriptionHint({ edits: { ...edits, description: { kind: 'decorative' as const } }, placed: null })).toBe('Saved as decorative. Uncheck Decorative to withdraw it.');
-        expect(descriptionHint({ edits: null, placed: { alt: { kind: 'described', text: 'At approval.' }, seriesIds: [] } })).toBe('The description it was approved with. Clear it to withdraw it.');
-        expect(descriptionHint({ edits: null, placed: { alt: { kind: 'decorative' }, seriesIds: [] } })).toBe('Marked decorative when it was approved. Uncheck Decorative to withdraw it.');
+        expect(descriptionHint({ edits: null, placed: { alt: { kind: 'described', text: 'At approval.' }, seriesIds: [] } })).toBe('The description the photograph has now. Clear it to withdraw it.');
+        expect(descriptionHint({ edits: null, placed: { alt: { kind: 'decorative' }, seriesIds: [] } })).toBe('The photograph is marked decorative now. Uncheck Decorative to withdraw it.');
     });
 });
 
@@ -357,6 +357,10 @@ describe('what refers to a photograph', () => {
         expect(placedText([{ kind: 'revision', id: REV }, { kind: 'series', id: 'ser_harbor' }], SERIES)).toBe('It is in Harbor, so it needs nothing.');
         expect(placedText([{ kind: 'revision', id: REV }], SERIES)).toBe('It is on the site already, so it needs nothing.');
         expect(placedText(null, SERIES)).toBe('It is placed already, so it needs nothing.');
+    });
+
+    it('says how to change a placed one that was reopened, rather than that it needs nothing', () => {
+        expect(placedText([{ kind: 'series', id: 'ser_harbor' }], SERIES, true)).toBe('It is in Harbor. Change what you want below and approve it again, or leave it as it is.');
     });
 
     it('says who decided in words, and keeps a name the owner gave', () => {

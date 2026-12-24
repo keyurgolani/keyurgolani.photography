@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Maximize2 } from 'lucide-react';
 import styles from '../curator.module.css';
 import ArrivalStrip from './ArrivalStrip';
 import { WatcherPointer } from './WatcherNotice';
@@ -7,12 +7,14 @@ import EventBadge from './EventBadge';
 import ItemActions from './ItemActions';
 import LandOnItem from './LandOnItem';
 import LocalTime from './LocalTime';
+import MoreSummary from './MoreSummary';
 import { ANY_QUERY, inboxQueryString, listPage, type InboxQuery } from '@/lib/curation/inbox-list';
 import {
     failureNotice,
     fileParts,
     identityLine,
     itemName,
+    largerUrl,
     placedText,
     referencedByText,
     seriesMembershipText,
@@ -116,7 +118,7 @@ function SourceFacts({ view, detail }: { view: ReadyView; detail: InboxDetail })
             <Facts rows={library ? rows : rows.filter((row) => FIRST_FACTS.includes(row.label))} />
             {library ? null : (
                 <details className={styles.more}>
-                    <summary>More about this file</summary>
+                    <MoreSummary>More about this file</MoreSummary>
                     <Facts rows={rows.filter((row) => !FIRST_FACTS.includes(row.label))} />
                 </details>
             )}
@@ -135,7 +137,8 @@ function TypeBox({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
                     rows={[
                         { label: 'Series', value: seriesMembershipText(detail.photoId, detail.references, view.series) },
                         { label: 'Your words', value: 'Its title, description and story stay with it' },
-                        { label: 'New version', value: 'Ready to use once all its web copies are made' },
+                        // Why it can't be used yet, which only the greyed button's own description said.
+                        ...(detail.confirmUnavailable !== null && detail.waiting === null && detail.group !== 'settled' ? [{ label: 'New version', value: detail.confirmUnavailable }] : []),
                     ]}
                 />
             </section>
@@ -153,17 +156,16 @@ function TypeBox({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
             </section>
         );
     }
-    // A6's library item (#14, A8): what it holds back, and the two ways it ends.
+    // A6's library item (#14, A8): what it holds back, and how that ends. What happened says the rest.
     if (detail.type === 'library-unavailable' && detail.group !== 'settled') {
         return (
             <section className={styles.box} aria-labelledby="type-box">
                 <h3 className={styles.boxTitle} id="type-box">
-                    Library unavailable
+                    On hold with it
                 </h3>
                 <p>
-                    While the watcher can&apos;t see the library, or can&apos;t read its files, it changes nothing, and the missing items it found since the
-                    outage began wait here instead of counting as missing. A pass that reads the library again closes this item and releases them.
-                    Release each held item, or run <code>curation confirm-missing</code>, to release one that&apos;s really gone.
+                    Missing items the watcher found since then wait here instead of counting as missing. Once it can read the library again, it releases them
+                    and closes this item. If a file is really gone, open its item and release it.
                 </p>
             </section>
         );
@@ -248,7 +250,14 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                         <EventBadge type={detail.type} settled={detail.group === 'settled'} />
                         {detail.previewUrl ? (
                             // A private, uncached preview of one derivative, so next/image's optimizer and its cache stay out of it.
-                            <img src={detail.previewUrl} alt={`Candidate photograph ${file.name}`} width={800} decoding="async" />
+                            <>
+                                <img src={detail.previewUrl} alt={`Candidate photograph ${file.name}`} width={800} decoding="async" />
+                                {/* Over the whole photograph. The browser's own view of it zooms, and Back returns to the form, whose words are kept. */}
+                                <a className={styles.larger} href={largerUrl(detail.previewUrl)}>
+                                    <span>Open larger</span>
+                                    <Maximize2 size={14} aria-hidden="true" />
+                                </a>
+                            </>
                         ) : (
                             <p className={styles.noPreview}>{detail.match ? 'No preview: the watcher makes one once it knows whose file this is.' : detail.photoId === null ? 'No photograph: nothing was made from this file.' : 'No preview yet: its web copies aren\'t ready.'}</p>
                         )}
@@ -284,14 +293,15 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                 <Facts
                     rows={[
                         // Nothing for a new photograph that waits for its decision: that's every arrival, and its status says it's a draft.
-                        ...(response === SYSTEM_RESPONSE.new ? [] : [{ label: 'What happened', value: response }]),
+                        // Nor for a failure whose strip above says it.
+                        ...(response === SYSTEM_RESPONSE.new || failure ? [] : [{ label: 'What happened', value: response }]),
                         ...(detail.waiting ? [{ label: 'Waiting', value: `${sentence(detail.waiting)}. Act on it once they're ready.` }] : []),
                         // #17: a new photograph's pending merge says so under its unavailable approve instead.
                         ...(detail.bindWaiting?.kind === 'bind' ? [{ label: 'Bind waiting', value: bindWaitingText(detail.bindWaiting) }] : []),
                         // A processing failure says it in its strip above.
                         ...(retry && !failure ? [{ label: 'Retry waiting', value: retry }] : []),
                         // From the same placement lookup as `curation show`, which names what holds it by ID.
-                        ...(detail.placedBy ? [{ label: 'Already placed', value: placedText(detail.references, view.series) }] : []),
+                        ...(detail.placedBy ? [{ label: 'Already placed', value: placedText(detail.references, view.series, detail.can.approve && detail.decisions.some((decision) => decision.action === 'reopen')) }] : []),
                         ...(detail.unplacedSeries ? [{ label: 'No longer placed', value: `To put it back, reopen it and approve it into ${labelOf(detail.unplacedSeries)}.` }] : []),
                     ]}
                 />
@@ -309,7 +319,7 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                 <SourceFacts view={view} detail={detail} />
                 {detail.decisions.length > 0 ? (
                     <details className={styles.more}>
-                        <summary>History ({detail.decisions.length})</summary>
+                        <MoreSummary>History ({detail.decisions.length})</MoreSummary>
                         <ol className={styles.history}>
                             {detail.decisions.map((decision, index) => (
                                 <li key={index}>

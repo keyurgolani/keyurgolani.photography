@@ -290,6 +290,8 @@ describe('the detail', () => {
     it('leads with the file name, its folder and capture date, and the photograph, then the form; the photo ID and the revision are in Source facts, each once in full', () => {
         renderInbox();
         expect(screen.getByRole('img', { name: 'Candidate photograph harbor-1.jpg' })).toHaveAttribute('src', expect.stringMatching(/^\/api\/curation\/media\//));
+        // A larger copy of the same set, from the same curator-only route.
+        expect(screen.getByRole('link', { name: 'Open larger' })).toHaveAttribute('href', `/api/curation/media/${P(9)}/${REV}/p_${'c'.repeat(16)}/w1920.webp`);
         expect(screen.getByRole('heading', { level: 2, name: 'harbor-1.jpg' })).toBeInTheDocument();
         expect(screen.getByText('In trips, captured 1 June 2024')).toBeInTheDocument();
         // A new photograph's form comes straight after its name: nothing the curator has to read past.
@@ -367,6 +369,7 @@ describe('the detail', () => {
         const facts = screen.getByRole('region', { name: 'Source facts' });
         expect(within(facts).queryByText('Failure')).toBeNull();
         expect(screen.getAllByText(/watcher doesn't read|not a format the watcher reads/)).toHaveLength(1);
+        expect(screen.queryByText('What happened')).toBeNull();
         // "No photo ID", as a value, in the detail.
         expect(screen.getByText('Photo ID').nextElementSibling).toHaveTextContent(/^No photo ID$/);
     });
@@ -425,11 +428,17 @@ describe('the detail', () => {
         ]);
     });
 
+    it('says on the page why a replacement\'s new version can\'t be used', () => {
+        renderInbox(view({ selected: detail({ type: 'replacement', title: 'Replacement', can: { approve: false, edit: true, defer: true, dismiss: true, retry: false, reopen: false, confirm: false, bind: false, archive: false }, confirmUnavailable: CONFIRM_UNAVAILABLE.failed }) }));
+        expect(screen.getByText('New version').nextElementSibling).toHaveTextContent(CONFIRM_UNAVAILABLE.failed);
+    });
+
     it('shows a replacement with Confirm in the primary place, and a missing source with Bind and Archive (#118)', () => {
         const open = { approve: false, edit: true, defer: true, dismiss: true, retry: false, reopen: false };
         const { unmount } = renderInbox(view({ selected: detail({ type: 'replacement', title: 'Replacement ready', can: { ...open, confirm: true, bind: false, archive: false }, primaryUnavailable: REPLACEMENT_HINT.keeps }) }));
         expect(screen.getByRole('heading', { name: 'Same photograph, new file' })).toBeInTheDocument();
-        expect(screen.getByText('Ready to use once all its web copies are made')).toBeInTheDocument();
+        // Ready, so there's nothing to say about it.
+        expect(screen.queryByText('New version')).toBeNull();
         const confirm = screen.getByRole('button', { name: 'Use the new version' });
         expect(confirm).toBeEnabled();
         expect(confirm).toHaveAttribute('type', 'submit');
@@ -683,7 +692,7 @@ describe('the forms', () => {
         // The captions say what the form starts from, not the suggestion it no longer shows.
         expect(screen.getByText('Starts on Harbor, where it was approved.')).toBeInTheDocument();
         expect(screen.queryByText(/Suggested leaving it unassigned/)).toBeNull();
-        expect(screen.getByRole('textbox', { name: 'Draft description' })).toHaveAccessibleDescription('The description it was approved with. Clear it to withdraw it.');
+        expect(screen.getByRole('textbox', { name: 'Draft description' })).toHaveAccessibleDescription('The description the photograph has now. Clear it to withdraw it.');
         expect(screen.queryByText(/^Nothing is suggested/)).toBeNull();
         await press(screen.getByRole('button', { name: 'Approve into draft' }));
         expect(sent.forms[0].fields).toMatchObject({ series: 'ser_harbor', intent: 'approve' });
@@ -1540,6 +1549,8 @@ describe('the two scrolling panels', () => {
         expect(form).toHaveAttribute('tabindex', '0');
         expect(within(form).getByRole('heading', { level: 2 })).toBeInTheDocument();
         expect(within(form).queryByRole('img', { name: /^Candidate photograph / })).toBeNull();
+        // The phone's small copy by the description says nothing of its own.
+        expect(within(form).getByLabelText('Draft description').closest('label')!.previousElementSibling).toHaveAttribute('alt', '');
     });
 
     it('names each region once, so neither repeats the other', () => {

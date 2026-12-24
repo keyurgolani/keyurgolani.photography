@@ -12,6 +12,7 @@ import { useMissing } from '../useMissing';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import { useArrivalSlot } from './arrivalSlot';
 import DraftNote from './DraftNote';
+import MoreSummary from './MoreSummary';
 import OlderWords from './OlderWords';
 import { carryDraft, dropOlderWords, forgetDraft, itemBasis, itemUrl, keepOlderWords, keepUnderDecorative, lastSeries, moveOn, olderWords, rememberDraft, rememberedDraft, rememberSeries, setAside, underDecorative } from './journey';
 import { KEPT_FIELD, keptFieldKey, useKeptText } from './useKeptText';
@@ -383,7 +384,7 @@ function BindForm({ detail, activeRevisionId, state, pending, out, ready, slot, 
     }, [answerSerial, refusedPath, filesError]);
     return (
         <details className={styles.more} ref={more}>
-            <summary>Bind to the file that replaces it</summary>
+            <MoreSummary>Bind to the file that replaces it</MoreSummary>
             <form method="post" onSubmit={submit} aria-label="Bind" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 {choices > 0 ? (
@@ -533,7 +534,7 @@ function ArchiveForm({ detail, activeRevisionId, series, state, pending, out, re
     const question = archiveQuestion(fileParts(detail.sourcePath).name, unseen);
     return (
         <details className={styles.more} ref={more}>
-            <summary>{unseen ? 'Archive it' : 'Archive and take it down'}</summary>
+            <MoreSummary>{unseen ? 'Archive it' : 'Archive and take it down'}</MoreSummary>
             <form method="post" onSubmit={submit} aria-label="Archive" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 <p className={styles.hint} id="archive-takedown">
@@ -581,7 +582,7 @@ function ArchiveForm({ detail, activeRevisionId, series, state, pending, out, re
                 </div>
                 <div id="archive-confirm" role={confirming ? 'group' : undefined} aria-labelledby={confirming ? 'archive-question' : undefined}>
                     {confirming ? (
-                        <>
+                        <div className={styles.notice} data-tone="alert">
                             {/* tabIndex -1: the second step takes focus when it opens, so the question is read first. */}
                             <p id="archive-question" tabIndex={-1} ref={questionRef}>
                                 {question}
@@ -596,7 +597,7 @@ function ArchiveForm({ detail, activeRevisionId, series, state, pending, out, re
                                     Yes, archive it
                                 </ActionButton>
                             </div>
-                        </>
+                        </div>
                     ) : null}
                 </div>
             </form>
@@ -614,7 +615,8 @@ function ArchiveForm({ detail, activeRevisionId, series, state, pending, out, re
 function ReleaseForm({ detail, activeRevisionId, state, pending, out, ready, slot, submit }: ResolveProps) {
     const { text: reason, setText: setReason, kept } = useKeptText(keptFieldKey(detail.id, 'release'));
     return (
-        <>
+        // Its own part, as Bind and Archive under it are, so its hint isn't read on from Decide later's.
+        <div className={styles.more}>
             <form method="post" onSubmit={submit} aria-label="Release" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 <p className={styles.hint} id="release-hint">
@@ -632,7 +634,7 @@ function ReleaseForm({ detail, activeRevisionId, state, pending, out, ready, slo
                 </div>
             </form>
             <AnswerRegion show={slot === 'release'} state={state} detail={detail} />
-        </>
+        </div>
     );
 }
 
@@ -645,7 +647,7 @@ function DismissForm({ detail, activeRevisionId, state, pending, out, ready, slo
     const { missing, onInvalid, typed } = useMissing();
     return (
         <details className={styles.more} ref={more}>
-            <summary>Dismiss with a reason</summary>
+            <MoreSummary>Dismiss with a reason</MoreSummary>
             <form method="post" onSubmit={submit} {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 <label className={styles.label}>
@@ -919,6 +921,9 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                 {lengthNote(title, FIELD_LIMITS.title)} Shown with the photograph on the site.
             </p>
             {outdatedNote(detail, 'title') ? <p className={styles.hint}>{outdatedNote(detail, 'title')}</p> : null}
+            {/* On a phone the photograph above has scrolled away by here, so a small copy stands by the words about it. It's
+                always in its place, since one that came and went with the focus would move what's about to be pressed. */}
+            {detail.previewUrl ? <img className={styles.nearby} src={detail.previewUrl} alt="" loading="lazy" decoding="async" /> : null}
             {offered('description')}
             <label className={styles.label}>
                 Draft description

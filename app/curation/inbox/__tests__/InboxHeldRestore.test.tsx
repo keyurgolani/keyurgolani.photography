@@ -299,14 +299,13 @@ describe('the held count, the Held filter and the library banner (#17)', () => {
         expect(banner(20)).toBe("The library can't be reached (the library root is missing), so nothing changes until it's back. 20 missing items are on hold.");
     });
 
-    it("says in the library item's own box that each held item has Release, beside the command", () => {
+    it("says in the library item's own box what waits with it and how to release one", () => {
         const library = detail({ ...item(7, { type: 'library-unavailable', title: 'Library unavailable', photoId: null, shortId: 'no photo ID', sourcePath: '.' }), can: { ...NONE, edit: true, defer: true, dismiss: true }, facts: [{ label: 'Cause', value: 'The library root is missing' }] });
         render(<InboxDetailView view={view({ items: [library], selected: library })} />);
-        const box = screen.getByRole('region', { name: 'Library unavailable' });
+        const box = screen.getByRole('region', { name: 'On hold with it' });
         expect(box.querySelector('p')?.textContent).toBe(
-            "While the watcher can't see the library, or can't read its files, it changes nothing, and the missing items it found since the outage began wait here instead of counting as missing. A pass that reads the library again closes this item and releases them. Release each held item, or run curation confirm-missing, to release one that's really gone.",
+            "Missing items the watcher found since then wait here instead of counting as missing. Once it can read the library again, it releases them and closes this item. If a file is really gone, open its item and release it.",
         );
-        expect(within(box).getByText('curation confirm-missing').tagName).toBe('CODE');
     });
 
     it('shows no banner while the library is available', () => {

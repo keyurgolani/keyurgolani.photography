@@ -78,6 +78,7 @@ describe('the public routes', () => {
             // #17: the library banner, which only the Inbox page loads, beside the watcher warning.
             'app/curation/inbox/LibraryNotice.tsx',
             'app/curation/inbox/LocalTime.tsx',
+            'app/curation/inbox/MoreSummary.tsx',
             // Round four: words typed before an item changed, offered above the field they were typed in.
             'app/curation/inbox/OlderWords.tsx',
             'app/curation/inbox/ReturnToRow.tsx',
