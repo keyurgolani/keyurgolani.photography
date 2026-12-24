@@ -449,6 +449,8 @@
   top: 1rem;
   /* One left edge with the photograph, at both widths. */
   left: 1.125rem;
+  /* Large text wraps clear of the enlarge sign beside it. */
+  max-width: calc(100% - 3.6rem);
 }
 
 /* The link to a larger copy covers the photograph, with its words level with the badge. */
