@@ -405,6 +405,12 @@
   .header {
     padding-block: 0.125rem calc(0.125rem + 3px);
   }
+
+  /* 2 px over the buttons can't hold the ring, so here it's drawn inside them and stays whole. */
+  .header .control:focus-visible {
+    outline-offset: calc(-1 * var(--focus-ring-width));
+    box-shadow: inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark) !important;
+  }
 }
 
 /* The title line in the first screen (#9b), on a wide screen at least 40rem tall: the reading area's allowance, as the

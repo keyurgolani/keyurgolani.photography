@@ -1,4 +1,5 @@
 import type { Locator, Page, Request, Route } from '@playwright/test';
+import { expectFocusRingVisible } from './support/focus';
 import { expectHoverRulesGated } from './support/hover';
 import { waitForHydration } from './support/hydration';
 import { expectReflow } from './support/reflow';
@@ -576,6 +577,24 @@ test('the header\'s Close icon and Zoom label sit on the gutter Previous and Nex
     // The box keeps its padding inward, and the ring drawn outside it stays on screen.
     expect(edges.closeBox, 'Close\'s ring stays on screen').toBeGreaterThanOrEqual(edges.ring);
     expect(edges.innerWidth - edges.zoomBox, 'Zoom\'s ring stays on screen').toBeGreaterThanOrEqual(edges.ring);
+});
+
+test('on a short wide screen, the ring round Close and Zoom stays whole on screen', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The wide layout.');
+    for (const size of [{ width: 844, height: 390 }, { width: 1280, height: 600 }]) {
+        await page.setViewportSize(size);
+        await openViewer(page, P[1]);
+        // A key first, so focus shows its ring.
+        await page.keyboard.press('Tab');
+        for (const control of [close(page), zoom(page)]) {
+            await expectFocusRingVisible(control);
+            const top = await control.evaluate((element) => {
+                const style = getComputedStyle(element);
+                return element.getBoundingClientRect().top - parseFloat(style.outlineOffset) - parseFloat(style.outlineWidth);
+            });
+            expect(top, `${size.width} by ${size.height}: the ring's top edge`).toBeGreaterThanOrEqual(0);
+        }
+    }
 });
 
 test('the Viewer passes the #1 checks with its fixed chrome, at both scroll ends and at 320 px with 200% text, and its controls reflow', async ({ page }) => {
