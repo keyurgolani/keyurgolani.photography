@@ -149,6 +149,23 @@
   object-position: var(--portrait-focus, 50% 50%);
 }
 
+/* The same blur over the image until it's in, then off it. */
+.standIn {
+  position: absolute;
+  inset: 0;
+  background: var(--portrait-focus, 50% 50%) / cover;
+}
+
+.standIn[data-leaving] {
+  animation: stand-in-leaves var(--motion-slow) var(--ease-standard) both;
+}
+
+@keyframes stand-in-leaves {
+  to {
+    opacity: 0;
+  }
+}
+
 .caption {
   /* The name sits on the same mat as the photo, so it starts at the photo's edge, as a print's title does. */
   padding: 0.5rem 0;

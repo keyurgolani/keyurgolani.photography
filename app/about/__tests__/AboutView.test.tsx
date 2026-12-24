@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { artist, type ArtistProfile, type ExternalDestination } from '@/data/artist';
 import { VARIANT_WIDTHS } from '@/lib/identity/variants';
 import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
@@ -108,6 +108,42 @@ describe('AboutView', () => {
     // The name shows once, and the statement still reads.
     expect(screen.getAllByText('Test Artist', { exact: false })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('A statement heading.');
+  });
+
+  describe('the blur over a portrait on its way', () => {
+    const lqip = 'data:image/webp;base64,AAAA';
+    const blurred = () => portraitView({ asset: { ...portraitView().asset, lqip } });
+    const standIn = () => screen.getByTestId('about-portrait').querySelector<HTMLElement>('span[aria-hidden="true"]');
+    /** jsdom loads nothing and calls every image complete, so the test says when it is. */
+    const loading = (complete: boolean) => vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(complete);
+    afterEach(() => vi.restoreAllMocks());
+
+    it('fades off once the portrait is in, and is gone', () => {
+      loading(false);
+      const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+      renderAbout({}, destinations, blurred());
+      expect(standIn()?.style.backgroundImage).toContain(lqip);
+      expect(standIn()).not.toHaveAttribute('data-leaving');
+      now.mockReturnValue(2000);
+      fireEvent.load(screen.getByRole('img'));
+      expect(standIn()).toHaveAttribute('data-leaving');
+      // jsdom has no AnimationEvent, so React listens for the prefixed name there.
+      fireEvent(standIn()!, new Event('webkitAnimationEnd', { bubbles: true }));
+      expect(standIn()).toBeNull();
+    });
+
+    it('is never there for a portrait already in, one with no blur, and goes at once for one that came at once', () => {
+      loading(true);
+      const { unmount } = renderAbout({}, destinations, blurred());
+      expect(standIn()).toBeNull();
+      unmount();
+      loading(false);
+      renderAbout().unmount();
+      vi.spyOn(performance, 'now').mockReturnValue(1000);
+      renderAbout({}, destinations, blurred());
+      fireEvent.load(screen.getByRole('img'));
+      expect(standIn()).toBeNull();
+    });
   });
 
   it('retries a failed AVIF portrait with WebP before it shows the name panel (#6)', () => {
