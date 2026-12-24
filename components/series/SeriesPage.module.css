@@ -19,7 +19,8 @@
 @media (min-width: 64rem) {
   .header {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    /* Never narrower than 7.5 times the title's size, so "Fourth on the Lake" keeps to one line. */
+    grid-template-columns: minmax(calc(7.5 * var(--gah-type-display)), 5fr) minmax(0, 7fr);
     grid-template-rows: auto auto 1fr;
     column-gap: clamp(2rem, 5vw, 5rem);
     max-width: none;
