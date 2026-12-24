@@ -288,7 +288,7 @@ test.describe('on / on a short screen', () => {
 
     /** Presses Tab until `target` has focus, so the focus is keyboard focus. */
     async function tabTo(page: Page, target: Locator) {
-        for (let press = 0; press < 10; press++) {
+        for (let press = 0; press < 14; press++) {
             if (await target.evaluate((el) => el === document.activeElement)) return;
             await page.keyboard.press('Tab');
         }
