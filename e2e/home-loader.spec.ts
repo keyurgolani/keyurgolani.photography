@@ -193,7 +193,7 @@ test.describe("About's portrait in the intro", () => {
         expect(about).toContain(`/about/portrait/${shown![1]}/`);
     });
 
-    test('glides and shrinks into its place without fading, and stays there as the badge for 3 s, then goes with the chrome', async ({ page }, testInfo) => {
+    test('glides and shrinks into its place without fading, and stays there as the badge for 3 s, then goes with the chrome, for good on an upright phone', async ({ page }, testInfo) => {
         runsOn(testInfo, 'desktop', 'mobile');
         // Every frame from the first: the portrait's opacity and its box, under either class.
         await page.addInitScript(() => {
@@ -243,7 +243,9 @@ test.describe("About's portrait in the intro", () => {
             await page.touchscreen.tap(x, y);
             await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
         }
-        await expect.poll(() => opacityOf(badge(page)), { timeout: 3000 }).toBe(1);
+        // Over the middle of an upright phone's photograph once is enough: only a wider screen brings it back.
+        if (testInfo.project.name === 'desktop') await expect.poll(() => opacityOf(badge(page)), { timeout: 3000 }).toBe(1);
+        else await expect(badge(page)).toBeHidden();
         await expectHomeImmersive(page);
     });
 

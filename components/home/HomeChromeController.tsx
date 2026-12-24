@@ -135,6 +135,13 @@ export default function HomeChromeController({
     return () => clearTimeout(timer);
   }, [opening, documentVisible, reducedMotion, initialIntro, activity]);
 
+  // The controls have shown on their own and gone again, so on an upright phone the portrait, which was there to be met,
+  // leaves the middle of the photograph alone from here on (HeroReveal.module.css).
+  const [met, setMet] = useState(false);
+  useEffect(() => {
+    if (introduced.current && state.visibility === 'immersive') setMet(true);
+  }, [state.visibility]);
+
   const setHeld = useCallback(
     (reason: string, held: boolean) => {
       const has = stateRef.current.holds.has(reason);
@@ -469,6 +476,7 @@ export default function HomeChromeController({
         data-home-loading={String(state.loading)}
         data-home-intro={state.intro}
         data-home-state={homeState}
+        data-home-met={met ? '' : undefined}
         {...dataAttributes}
       >
         {children}

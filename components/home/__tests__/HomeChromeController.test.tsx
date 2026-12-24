@@ -765,6 +765,21 @@ describe('HomeChromeController', () => {
       expect(state()).toBe('immersive');
     });
 
+    it('says once the first showing is over, for the portrait on a phone, and not while the opening plays', () => {
+      renderHome({ loading: true });
+      act(() => api.reportPhoto('shown'));
+      act(() => api.reportIntro('settled'));
+      advance(HOME_CHROME_FIRST_MS);
+      advance(IDLE);
+      expect(state()).toBe('receding');
+      expect(main()).not.toHaveAttribute('data-home-met');
+      advance(FADE);
+      expect(main()).toHaveAttribute('data-home-met');
+      pointer(main(), 'pointerdown');
+      expect(state()).toBe('interactive');
+      expect(main()).toHaveAttribute('data-home-met');
+    });
+
     it('with no intro to play, as under reduced motion, the chrome waits for the photograph, and for nothing after it', () => {
       setPrefersReducedMotion(true);
       renderHome({ loading: true });

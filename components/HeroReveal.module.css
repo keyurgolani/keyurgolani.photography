@@ -104,6 +104,14 @@ main:has([data-home-chrome] :is(:focus-visible, [data-pending])) .badge[data-lan
   transition: opacity var(--motion-base) var(--ease-standard);
 }
 
+/* On an upright phone it stands over the middle of the photograph, so it's there for the opening and the controls' first
+   showing alone, not each time they wake: the menu has About. */
+@media (max-width: 47.99rem) and (orientation: portrait) {
+  main[data-home-met] .badge {
+    visibility: hidden;
+  }
+}
+
 /* The intro never shows under reduced motion. HeroReveal renders none of it
    there once React runs, and these rules cover the server HTML before then.
    The badge still comes and goes in its place, at once, under the site's
