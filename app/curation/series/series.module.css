@@ -5,10 +5,17 @@
    hover applies only under a fine pointer (rule 3), and nothing here clips
    a focus ring: no container scrolls or hides overflow but .strip, whose photographs take no focus. */
 
+/* The same box as Publish's (publish.module.css), so no heading moves as the tabs change. */
 .body {
-  max-width: 72rem;
+  max-width: 96rem;
   margin: 0 auto;
   padding: 2rem var(--site-gutter) 3rem;
+}
+
+@media (max-width: 767px) {
+  .body {
+    padding-block: 1.25rem 2.5rem;
+  }
 }
 
 .body h1 {
@@ -37,7 +44,7 @@
 
 @media (min-width: 900px) {
   .layout {
-    grid-template-columns: minmax(0, 1fr) min(26rem, 50%);
+    grid-template-columns: minmax(0, 44rem) min(26rem, 50%);
     align-items: start;
   }
 }
@@ -136,13 +143,13 @@
 
 /* A series' page: the way back, the heading, its facts, then its parts, one readable column. */
 .detail {
-  max-width: 44rem;
+  padding-inline-end: max(var(--site-gutter), calc(100% - 44rem));
 }
 
 /* On a wide screen the order is beside the rest, with photographs big enough to judge it by. */
 @media (min-width: 1200px) {
   .detail {
-    max-width: 96rem;
+    padding-inline-end: var(--site-gutter);
   }
 
   .columns {
@@ -170,7 +177,8 @@
   min-height: 44px;
   align-items: center;
   gap: 0.4rem;
-  margin-bottom: 0.75rem;
+  /* Its words start where another page's heading does, and the heading comes straight after. */
+  margin: -0.75rem 0 0.25rem;
   color: var(--gah-ink-soft);
   font-size: var(--gah-type-label);
 }
