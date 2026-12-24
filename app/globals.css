@@ -70,9 +70,8 @@ html {
    (styles/themes.css). body paints --gah-ground, so a translucent SiteNav
    reads its own theme over any page.
    html stays unpainted, so body's ground is the canvas: no light strip below a
-   short page or on overscroll, and About's paper (about.module.css) and the
-   Viewer's ground (StoryViewer.module.css), which override body, reach the
-   window's edge too. */
+   short page or on overscroll, and About's paper (about.module.css), which
+   overrides body, reaches the window's edge too. */
 body {
     background-color: var(--gah-ground);
     color: var(--gah-ink);

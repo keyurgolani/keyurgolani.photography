@@ -5,28 +5,13 @@
    and each theme sets its own below: Dark is today's Viewer. The accent, when the revision
    stores one, arrives as --cc-accent on the root and paints the two rules the
    mockup paints. Nothing sits on the photograph, so no text needs a scrim. */
-/* The body under the Viewer is its ground too, so a touch overscroll or the
-   strip past the root never shows the site's ground, and it doesn't fade in
-   from it. The body sits outside the surface, so this is --cc-ground's value. */
-:global(body):has(.viewer) {
-  background-color: var(--gah-viewer-ground, #111513);
-  transition: none;
-}
-
 /* The Viewer in each theme (spec §3 and §5, round 3's R2-P1-1). Dark sets nothing: it is today's Chromatic Chapters
-   (styles/surfaces/chromatic-chapters.css), its plain ground and translucent bars, and a bare print with today's hairline.
+   (styles/surfaces/chromatic-chapters.css), the site's ground, inks and rules, and a bare print with today's hairline.
    Black is the photograph alone on the screen's black: no bands, no hairline, and the header and reading area on the
    ground, divided by nothing; a series' stored accent still paints the two rules, Black's one colour, the content's.
    Light and Bright have no bands, a solid ground and bars, and a matted print: the lg surround, md on a phone (the md
    tokens are styles/themes.css's, the Work and series pages'). These tokens are the Viewer's alone, so they ride
    here and not on every route's first load. Each block outranks the surface's own [data-surface='viewer']. */
-/* Black's ground is #000000, so one rule gives all three their own. */
-:global(html[data-theme='black']):has(.viewer),
-:global(html[data-theme='light']):has(.viewer),
-:global(html[data-theme='bright']):has(.viewer) {
-  --gah-viewer-ground: var(--gah-ground);
-}
-
 /* What the three share: the theme's own ground, inks, label and rules, no bands, the caption in the caption ink, a
    print that letterboxes a stale record ratio instead of stretching (P3-6), and a transparent hairline, not none:
    forced colours drop a surround (box-shadow) and paint an outline in a system colour, so the print keeps an edge. */
@@ -154,7 +139,7 @@
 }
 
 .viewer::backdrop {
-  background: var(--gah-viewer-ground, #111513);
+  background: var(--gah-ground);
 }
 
 .header {

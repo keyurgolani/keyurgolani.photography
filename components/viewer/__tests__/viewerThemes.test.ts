@@ -31,10 +31,10 @@ function resolve(value: string, ...scopes: Record<string, string>[]): string {
 }
 
 /** Every custom property a theme's rules declare, the shared rule included. */
-function tokens(theme: string, scope: '.viewer' | ':has') {
+function tokens(theme: string, scope: '.viewer') {
   const found: Record<string, string> = {};
   root.walkRules((rule: Rule) => {
-    const mine = rule.selectors.some((selector) => selector.includes(`[data-theme='${theme}']`) && (scope === ':has' ? selector.includes(':has(') : selector.endsWith(' .viewer')));
+    const mine = rule.selectors.some((selector) => selector.includes(`[data-theme='${theme}']`) && selector.endsWith(` ${scope}`));
     if (mine) rule.walkDecls((decl: Declaration) => void (found[decl.prop] = decl.value));
   });
   return found;
@@ -79,9 +79,12 @@ describe('the Viewer in Dark', () => {
     expect(CSS).not.toMatch(/data-theme=['"]?dark|:not\(\[data-theme/);
   });
 
-  it("falls back to v1.2.0's own values", () => {
-    expect(value(':global(body):has(.viewer)', 'background-color')).toBe('var(--gah-viewer-ground, #111513)');
-    expect(value('.viewer::backdrop', 'background')).toBe('var(--gah-viewer-ground, #111513)');
+  it("takes the site's own ground, inks and rules, on the backdrop too, and leaves the body's ground alone", () => {
+    for (const [name, gah] of [['ground', 'ground'], ['ink', 'ink'], ['ink-soft', 'ink-soft'], ['label', 'label'], ['rule', 'rule'], ['rule-strong', 'rule-strong']]) {
+      expect(SURFACE).toContain(`--cc-${name}: var(--gah-${gah});`);
+    }
+    expect(value('.viewer::backdrop', 'background')).toBe('var(--gah-ground)');
+    expect(CSS).not.toMatch(/body\)?:has\(\.viewer\)/);
     expect(value('.viewer', 'color-scheme')).toBe('var(--gah-color-scheme, dark)');
     expect(value('.image', 'outline')).toBe('var(--gah-viewer-image-outline, 1px solid var(--cc-rule))');
     expect(value('.image', 'object-fit')).toBe('var(--gah-viewer-fit, fill)');
@@ -95,10 +98,9 @@ describe('the Viewer in Dark', () => {
 describe('the Viewer in Black (OLED)', () => {
   const site = siteTokens('black');
   const viewer = Object.fromEntries(Object.entries(tokens('black', '.viewer')).map(([name, set]) => [name, resolve(set, tokens('black', '.viewer'), site)]));
-  const html = tokens('black', ':has');
 
   it("is the print alone on the screen's black: no bands, solid black bars, no rules, no mat, a bare print", () => {
-    expect([viewer['--cc-ground'], viewer['--cc-chrome'], resolve(html['--gah-viewer-ground'], site)]).toEqual(['#000000', '#000000', '#000000']);
+    expect([viewer['--cc-ground'], viewer['--cc-chrome']]).toEqual(['#000000', '#000000']);
     expect(viewer['--cc-bands']).toBe('none');
     expect(viewer['--cc-rule']).toBe('transparent');
     expect(viewer['--gah-surround-lg'], 'no mat').toBeUndefined();
@@ -126,7 +128,6 @@ describe('the Viewer in Black (OLED)', () => {
 
 describe.each(THEMES)('the Viewer in %s', (theme) => {
   const viewer = tokens(theme, '.viewer');
-  const html = tokens(theme, ':has');
 
   it('sets its whole room: no bands, its own inks, a solid panel, a matted print and no hairline', () => {
     for (const name of CC) expect(viewer[name], name).toBeDefined();
@@ -137,8 +138,7 @@ describe.each(THEMES)('the Viewer in %s', (theme) => {
     expect(viewer['--gah-surround-lg']).toBeDefined();
     const site = siteTokens(theme);
     expect(rgba(resolve(viewer['--cc-chrome'], viewer, site))[3], 'the bars are solid').toBe(1);
-    // The body and the modal's backdrop are the same ground, the theme's own.
-    expect(resolve(html['--gah-viewer-ground'], site)).toBe(resolve(viewer['--cc-ground'], viewer, site));
+    // The body's and the modal's backdrop's too.
     expect(resolve(viewer['--cc-ground'], viewer, site)).toBe(site['--gah-ground']);
   });
 

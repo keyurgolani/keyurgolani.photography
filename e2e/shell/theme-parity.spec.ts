@@ -9,8 +9,7 @@ import { expect, test } from '../support/test';
 // html stays unpainted, so the window's own ground (what overscroll shows) is
 // the page's, and the bottom row of a page scrolled to its end shows that
 // ground, never a strip of another. Dark is today's site, so its grounds are
-// v1.2.0's: the Gallery After Hours ground, on About too, and the
-// Viewer's Chromatic Chapters ground. Light paints its paper on the shell,
+// v1.2.0's Gallery After Hours ground, on About and in the Viewer too. Light paints its paper on the shell,
 // About (R2-P1-2) and the Viewer (R2-P1-1). (Before the five themes, #21
 // pinned one look for both; Dark against v1.2.0 is e2e/themes/dark-parity.spec.ts.)
 // The catalog-mode server serves the published Home fixture, so Work, the
@@ -21,7 +20,6 @@ test.skip(({ isMobile }) => isMobile, 'Each test sets the 1440 and 390 viewports
 test.use({ baseURL: CATALOG_ORIGIN });
 
 const GAH_GROUND: Rgb = [8, 10, 9];
-const CC_GROUND: Rgb = [17, 21, 19];
 /** Light's paper, on the shell and on About (R3-P2-1). */
 const LIGHT_PAPER: Rgb = [235, 229, 217];
 const css = ([r, g, b]: Rgb) => `rgb(${r}, ${g}, ${b})`;
@@ -53,10 +51,10 @@ const ROUTES: readonly Route[] = [
     { name: 'Home', path: '/', nav: true, ground: GAH_GROUND, light: LIGHT_PAPER, bottom: 'none' },
     { name: 'Work', path: '/work', nav: true, ground: GAH_GROUND, light: LIGHT_PAPER, bottom: 'ground' },
     { name: 'a series', path: `/work/${HOME_SERIES.slug}`, nav: true, ground: GAH_GROUND, light: LIGHT_PAPER, bottom: 'ground' },
-    // The Viewer paints its own ground on the body too (#7): today's Chromatic Chapters in Dark, Light's paper in Light.
-    { name: 'the Viewer', path: `/work/${HOME_SERIES.slug}/photo/${HOME_OPENING}`, nav: false, ground: CC_GROUND, light: LIGHT_PAPER, bottom: 'chrome',
-        // Dark's rgba(8, 11, 10, 0.9) over the bands' edge, and Light's solid sheet.
-        chrome: { dark: [9, 12, 11], light: [245, 241, 232] } },
+    // The Viewer stands on the site's ground.
+    { name: 'the Viewer', path: `/work/${HOME_SERIES.slug}/photo/${HOME_OPENING}`, nav: false, ground: GAH_GROUND, light: LIGHT_PAPER, bottom: 'chrome',
+        // Dark's ground, and Light's raised sheet.
+        chrome: { dark: GAH_GROUND, light: [245, 241, 232] } },
     // About's paper is plain, in every theme.
     { name: 'About', path: '/about', nav: true, ground: GAH_GROUND, light: LIGHT_PAPER, bottom: 'ground', tolerance: 10 },
     { name: 'the 404', path: '/does-not-exist', nav: true, ground: GAH_GROUND, light: LIGHT_PAPER, bottom: 'ground' },

@@ -904,7 +904,7 @@ test('on a phone held sideways, a failed photograph says what happened, with Ret
 /** Each theme's Viewer (spec §3 and §5, R2-P1-1): its ground and ink, and whether its print keeps today's hairline. No theme has bands. */
 const VIEWER_THEMES = {
     // Dark is today's Viewer without its bands; Black the print alone on black (the OLED spec), with no bands and no surround.
-    dark: { paints: 'dark', ground: 'rgb(17, 21, 19)', ink: 'rgb(246, 244, 238)', hairline: true, surround: false },
+    dark: { paints: 'dark', ground: 'rgb(8, 10, 9)', ink: 'rgb(244, 246, 245)', hairline: true, surround: false },
     light: { paints: 'light', ground: 'rgb(235, 229, 217)', ink: 'rgb(41, 35, 29)', hairline: false, surround: true },
     bright: { paints: 'bright', ground: 'rgb(255, 255, 255)', ink: 'rgb(11, 11, 11)', hairline: false, surround: true },
     black: { paints: 'black', ground: 'rgb(0, 0, 0)', ink: 'rgb(245, 245, 245)', hairline: false, surround: false },
