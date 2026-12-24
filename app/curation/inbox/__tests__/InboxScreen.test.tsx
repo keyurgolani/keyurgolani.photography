@@ -152,6 +152,25 @@ describe('the filters, paging and age labels', () => {
         expect(Object.fromEntries(new FormData(refresh))).toMatchObject({ status: 'open', type: 'new' });
     });
 
+    it('wait behind a Filter button where the list is narrow, open from the start while a filter is on (m-245)', () => {
+        const { unmount } = render(<InboxList view={view()} query={ANY} />);
+        const button = screen.getByRole('button', { name: 'Filter' });
+        const fold = document.getElementById('inbox-filters') as HTMLElement;
+        expect(button).toHaveAttribute('aria-controls', 'inbox-filters');
+        expect(button).toHaveAttribute('aria-expanded', 'false');
+        expect(fold).not.toHaveAttribute('data-open');
+        expect(within(fold).getByRole('search', { name: 'Filter the inbox' })).toBeInTheDocument();
+        fireEvent.click(button);
+        expect(button).toHaveAttribute('aria-expanded', 'true');
+        expect(fold).toHaveAttribute('data-open', 'true');
+        unmount();
+        render(<InboxList view={view()} query={{ status: null, type: 'new', page: 1 }} />);
+        expect(screen.getByRole('button', { name: 'Filter' })).toHaveAttribute('aria-expanded', 'true');
+        // An empty inbox has nothing to filter.
+        render(<InboxList view={view({ items: [], selected: null })} query={ANY} />);
+        expect(screen.getAllByRole('button', { name: 'Filter' })).toHaveLength(1);
+    });
+
     it('page 50 items at a time, with Previous and Next page links that keep the filters', () => {
         const items = Array.from({ length: 120 }, (_, index) => item(index + 1));
         render(<InboxList view={view({ items, selected: null })} query={{ status: null, type: 'new', page: 2 }} />);

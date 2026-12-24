@@ -80,6 +80,14 @@ async function openInbox(page: Page, query = '') {
  */
 const updatesRegion = (page: Page) => page.getByRole('status', { name: 'Inbox updates' });
 
+/** The filters, which a phone keeps behind the Filter button until one is on. */
+async function openFilters(page: Page) {
+    const filters = page.getByRole('search', { name: 'Filter the inbox', includeHidden: true });
+    if (!(await filters.isVisible())) await page.getByRole('button', { name: 'Filter', exact: true }).click();
+    await expect(filters).toBeVisible();
+    return filters;
+}
+
 const list = (page: Page) => page.locator('#inbox-list');
 const rows = (page: Page) => list(page).locator('a[data-row]');
 
@@ -94,7 +102,7 @@ for (const theme of ['light', 'dark'] as const) {
         await page.evaluate((stored) => localStorage.setItem('theme', stored), theme);
         await openInbox(page);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-        const filters = page.getByRole('search', { name: 'Filter the inbox' });
+        const filters = await openFilters(page);
         await checkSurface(page, {
             entries: rows(page),
             controls: [
@@ -141,7 +149,7 @@ test('pages 50 items at a time, each with its age, and the filters keep to their
     await expect(page).toHaveURL(/[?&]page=2/);
     await expect(rows(page).first()).toBeVisible();
     // Type: Processing failure, by keyboard, through the plain GET form.
-    const filters = page.getByRole('search', { name: 'Filter the inbox' });
+    const filters = await openFilters(page);
     await filters.getByRole('combobox', { name: 'Type' }).selectOption({ label: 'Processing failure' });
     await filters.getByRole('button', { name: 'Apply filters' }).press('Enter');
     await waitForHydration(page);

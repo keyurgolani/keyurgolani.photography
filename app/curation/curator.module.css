@@ -1468,6 +1468,27 @@ main.state {
   padding-inline: 0.625rem;
 }
 
+/* The filters' own button (FilterFold.tsx), only where the list is narrow: they wait behind it there. */
+.filterToggle {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .filterToggle {
+    display: inline-flex;
+    margin-inline-start: auto;
+    padding-inline: 0.625rem;
+  }
+
+  .filterToggle[aria-expanded='true'] {
+    background: var(--curator-active);
+  }
+
+  .filterFold:not([data-open]) {
+    display: none;
+  }
+}
+
 .range {
   margin: 0;
   padding: 0.5rem 1rem 0;

@@ -4,6 +4,7 @@ import styles from '../curator.module.css';
 import BulkActions, { PickBox, type BulkRow } from './BulkActions';
 import EmptyArrival from './EmptyArrival';
 import EventBadge from './EventBadge';
+import FilterFold from './FilterFold';
 import ReturnToRow from './ReturnToRow';
 import { ageLabel, ANY_QUERY, bulkChoices, inboxQueryString, listPage, rowLabels, STATUS_FILTERS, TYPE_FILTERS, type InboxQuery } from '@/lib/curation/inbox-list';
 import { BADGE_LABELS, fileParts, itemName, summaryText, titleAdds, type InboxItem, type InboxView, type ItemGroup } from '@/lib/curation/inbox-view';
@@ -248,31 +249,37 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
         // tabIndex 0: on a wide screen the list scrolls on its own (#145), so a keyboard can reach it to scroll it.
         <section className={styles.list} id="inbox-list" aria-labelledby="inbox-heading" tabIndex={0}>
             <ReturnToRow listView={listView} />
-            <header className={styles.listHeader}>
-                <div>
-                    {/* tabIndex -1: ReturnToRow focuses it when the row Back to inbox names isn't on this page, and it stays out of the tab order. */}
-                    <h1 id="inbox-heading" tabIndex={-1}>
-                        Curation inbox
-                    </h1>
-                    {/* An empty inbox says it once, in the empty state below. */}
-                    {empty ? null : <p>{summaryText(view)}</p>}
-                </div>
-                {/* A plain GET of the page: it reads the inbox again and changes nothing. It keeps an open item open; the list view
-                    opens none, so a phone stays on the list (a wide screen's plain URL selects the same first item again). */}
-                <form method="get" action="/curation/inbox">
-                    {/* #14 (A8): the filters and the page stay as they are. */}
-                    {listQuery.status ? <input type="hidden" name="status" value={listQuery.status} /> : null}
-                    {listQuery.type ? <input type="hidden" name="type" value={listQuery.type} /> : null}
-                    {listQuery.page > 1 ? <input type="hidden" name="page" value={listQuery.page} /> : null}
-                    {selectedId && !listView ? <input type="hidden" name="item" value={selectedId} /> : null}
-                    <button type="submit" className={styles.refresh} aria-label="Refresh inbox">
-                        <RefreshCw size={17} aria-hidden="true" />
-                    </button>
-                </form>
-            </header>
-            {/* The last decision's answer, when it left nothing else to decide. It opens the list itself, so only the list view takes it. */}
-            {listView ? <EmptyArrival empty={view.needsJudgment === 0} /> : null}
-            {empty ? null : <Filters query={query} />}
+            <FilterFold
+                filtered={filtered}
+                heading={
+                    <div>
+                        {/* tabIndex -1: ReturnToRow focuses it when the row Back to inbox names isn't on this page, and it stays out of the tab order. */}
+                        <h1 id="inbox-heading" tabIndex={-1}>
+                            Curation inbox
+                        </h1>
+                        {/* An empty inbox says it once, in the empty state below. */}
+                        {empty ? null : <p>{summaryText(view)}</p>}
+                    </div>
+                }
+                end={
+                    // A plain GET of the page: it reads the inbox again and changes nothing. It keeps an open item open; the list view
+                    // opens none, so a phone stays on the list (a wide screen's plain URL selects the same first item again).
+                    <form method="get" action="/curation/inbox">
+                        {/* #14 (A8): the filters and the page stay as they are. */}
+                        {listQuery.status ? <input type="hidden" name="status" value={listQuery.status} /> : null}
+                        {listQuery.type ? <input type="hidden" name="type" value={listQuery.type} /> : null}
+                        {listQuery.page > 1 ? <input type="hidden" name="page" value={listQuery.page} /> : null}
+                        {selectedId && !listView ? <input type="hidden" name="item" value={selectedId} /> : null}
+                        <button type="submit" className={styles.refresh} aria-label="Refresh inbox">
+                            <RefreshCw size={17} aria-hidden="true" />
+                        </button>
+                    </form>
+                }
+                filters={empty ? null : <Filters query={query} />}
+            >
+                {/* The last decision's answer, when it left nothing else to decide. It opens the list itself, so only the list view takes it. */}
+                {listView ? <EmptyArrival empty={view.needsJudgment === 0} /> : null}
+            </FilterFold>
             {range ? <p className={styles.range}>{range}</p> : null}
             {filtered && shown.total === 0 && view.items.length > 0 ? (
                 <p className={styles.empty} id="inbox-empty" tabIndex={-1}>

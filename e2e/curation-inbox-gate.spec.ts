@@ -199,7 +199,8 @@ test.describe('with JavaScript, before the page hydrates', () => {
     test('a form without the gate, as Apply filters, sends the plain way before the page hydrates', async ({ page }) => {
         await signIn(page, origin(), passphrase());
         await holdScripts(page);
-        await page.goto(urlOf(null), { waitUntil: 'domcontentloaded' });
+        // With a filter on, so a phone shows the form too: the button that opens it there needs scripts.
+        await page.goto(`${urlOf(null)}?type=new`, { waitUntil: 'domcontentloaded' });
         const filters = page.getByRole('search', { name: 'Filter the inbox' });
         await expect(filters).toBeVisible();
         expect(await page.locator('html[data-hydrated]').count()).toBe(0);

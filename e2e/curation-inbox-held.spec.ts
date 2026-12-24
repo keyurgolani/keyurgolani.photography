@@ -172,6 +172,9 @@ test('counts the held items apart from the judgment count, and lists them under 
     expect(held.length).toBeGreaterThan(0);
     await openInbox(page);
     await expect(page.locator('#inbox-list header p')).toHaveText(new RegExp(`^\\d+ of \\d+ items require judgment, ${held.length} held`));
+    // A phone keeps the filters behind the Filter button.
+    const button = page.getByRole('button', { name: 'Filter', exact: true });
+    if (await button.isVisible()) await button.click();
     const filters = page.getByRole('search', { name: 'Filter the inbox' });
     await filters.getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Held' });
     await filters.getByRole('button', { name: 'Apply filters' }).click();
