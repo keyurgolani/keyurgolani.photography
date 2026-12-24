@@ -8,12 +8,12 @@ import { THEME_CHOICES, type ThemeChoice } from './themeChoices';
 
 /** Each choice's name and the one line that says what it looks like. */
 const THEME_LABELS: Record<ThemeChoice, { name: string; note: string }> = {
-  system: { name: 'System', note: 'Light or Dark, as your device is set' },
+  system: { name: 'System', note: 'Follows your device' },
   light: { name: 'Light', note: 'Soft paper, matted prints' },
   bright: { name: 'Bright', note: 'White wall, framed prints' },
   // Quoted, so the key never reads as Tailwind's dark variant (styles/__tests__/shellTheme.test.ts).
   'dark': { name: 'Dark', note: 'Dark wall, unframed prints' },
-  black: { name: 'Black', note: 'Pure black, nothing but the photograph' },
+  black: { name: 'Black', note: 'Pure black, only the print' },
 };
 
 // The popover's styles, off every page's first-load CSS (the CSS budget): they load once the page is idle after
