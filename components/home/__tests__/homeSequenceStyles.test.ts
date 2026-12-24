@@ -137,6 +137,17 @@ describe("Home's controls", () => {
   });
 });
 
+describe("Home's controls on the smallest phones", () => {
+  it('give back in Pause what the count took for its ring, so they stay on one row, and nothing else changes', () => {
+    const controls = postcss.parse(read('HomeSequenceControls.module.css'));
+    const narrow: string[] = [];
+    controls.walkAtRules('media', (at) => {
+      if (at.params === '(max-width: 22.49rem)') at.walkDecls((decl) => void narrow.push(`${(decl.parent as Rule).selector} ${decl.prop}: ${decl.value}`));
+    });
+    expect(narrow).toEqual(['.playback padding: 0 0.625rem 0 0.5rem']);
+  });
+});
+
 describe("Home's count", () => {
   it('keeps 12 px each side of its numbers, where its ring and its patch are drawn, and the same width before it is a link', () => {
     const controls = postcss.parse(read('HomeSequenceControls.module.css'));

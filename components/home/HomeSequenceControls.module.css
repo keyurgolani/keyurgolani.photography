@@ -51,6 +51,13 @@
   font-weight: 500;
 }
 
+/* Bright's margins leave the smallest phone 264 px, and the bar is as wide with the count's room for its ring. */
+@media (max-width: 22.49rem) {
+  .playback {
+    padding: 0 0.625rem 0 0.5rem;
+  }
+}
+
 .playback[aria-disabled='true'] {
   cursor: default;
 }
