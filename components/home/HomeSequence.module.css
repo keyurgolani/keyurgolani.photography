@@ -106,7 +106,6 @@
   /* A photograph that can't load has the note to say so. The description a browser writes in its place started under the
      nav and came out cut in half on a phone. A screen reader still has it. */
   color: transparent;
-  transition: opacity 0.5s ease;
 }
 
 /* As large as the photograph in it, which travels by this box to its series page (CatalogSequence). */
