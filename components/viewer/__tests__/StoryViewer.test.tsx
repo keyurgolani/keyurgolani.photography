@@ -82,10 +82,10 @@ describe('StoryViewer', () => {
         if (!header) throw new Error('No header');
         // The heading says the series and the place in it (#7): "{series title}, photograph 3 of 12".
         expect(within(header).getByRole('heading', { level: 1 })).toHaveAccessibleName('Fixture series, photograph 3 of 12');
-        expect(header).toHaveTextContent('03 / 12');
-        // The padded form is for the eye; a screen reader reads the heading's spelled-out position instead.
-        expect(within(header).getByText('03 / 12')).toHaveAttribute('aria-hidden', 'true');
-        expect(isInaccessible(within(header).getByText('03 / 12'))).toBe(true);
+        expect(header).toHaveTextContent('3 / 12');
+        // The numbers are for the eye; a screen reader reads the heading's spelled-out position instead.
+        expect(within(header).getByText('3 / 12')).toHaveAttribute('aria-hidden', 'true');
+        expect(isInaccessible(within(header).getByText('3 / 12'))).toBe(true);
         expect(within(header).getByRole('link', { name: 'Close' })).toHaveAttribute('href', '/work/fixture');
         expect(within(header).getByRole('button', { name: 'Zoom' })).toHaveAttribute('aria-pressed', 'false');
         // The Viewer is its own surface, with no SiteNav.
@@ -252,7 +252,7 @@ describe('StoryViewer', () => {
         expect(screen.queryByRole('region', { name: 'Photograph 3 of 12' })).toBeNull();
         const header = container.querySelector('header')!;
         // The visible position stays, hidden from a screen reader, which hears the place on the image.
-        expect(within(header).getByText('03 / 12')).toHaveAttribute('aria-hidden', 'true');
+        expect(within(header).getByText('3 / 12')).toHaveAttribute('aria-hidden', 'true');
         expect(header.querySelector('.sr-only')).toBeNull();
         expect(within(header).getByRole('heading', { level: 1 })).toHaveAccessibleName('Fixture series');
         // The reading area keeps its title line, so the layout keeps its height.
@@ -527,10 +527,10 @@ describe('StoryViewer', () => {
         }
     });
 
-    it('pads the header to the digits of the total', () => {
+    it('says the place plainly, whatever the total', () => {
         const { container } = renderViewer({ viewer: model({}, { position: 7, total: 120 }) });
         const header = container.querySelector('header')!;
-        expect(within(header).getByText('007 / 120')).toHaveAttribute('aria-hidden', 'true');
+        expect(within(header).getByText('7 / 120')).toHaveAttribute('aria-hidden', 'true');
         expect(within(header).getByRole('heading', { level: 1 })).toHaveAccessibleName('Fixture series, photograph 7 of 120');
     });
 
@@ -581,8 +581,8 @@ describe('StoryViewer', () => {
 });
 
 describe('viewerLabels', () => {
-    it('pads the visible position to the digits of the total, never under two, and spells it out for a screen reader', () => {
-        expect([positionLabel(3, 12), positionLabel(1, 1), positionLabel(12, 120), positionLabel(7, 120)]).toEqual(['03 / 12', '01 / 01', '012 / 120', '007 / 120']);
+    it('writes the visible position plainly, and spells it out for a screen reader', () => {
+        expect([positionLabel(3, 12), positionLabel(1, 1), positionLabel(12, 120), positionLabel(7, 120)]).toEqual(['3 / 12', '1 / 1', '12 / 120', '7 / 120']);
         expect(positionText(3, 12)).toBe('Photograph 3 of 12');
     });
 

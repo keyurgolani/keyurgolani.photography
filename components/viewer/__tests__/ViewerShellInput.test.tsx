@@ -608,7 +608,7 @@ describe('a move is busy, one at a time (#178)', () => {
         expect(router.replace).toHaveBeenCalledTimes(2);
         expect(router.replace).toHaveBeenLastCalledWith(photoHref(3), { scroll: false });
         // Nothing slides under reduced motion: the counter still changes only when the photograph arrives.
-        expect(document.querySelector('header p > span[aria-hidden="true"]')?.textContent).toBe('02 / 03');
+        expect(document.querySelector('header p > span[aria-hidden="true"]')?.textContent).toBe('2 / 3');
     });
 });
 

@@ -167,7 +167,7 @@ describe('ViewerShell, on a page', () => {
         move(2);
         expect(step('Next photograph')).toBe(next);
         expect(document.activeElement).toBe(next);
-        expect(document.querySelector('header')).toHaveTextContent('02 / 03');
+        expect(document.querySelector('header')).toHaveTextContent('2 / 3');
         await announced();
         expect(announcer()).toHaveTextContent('Photograph 2 of 3');
         expect(router.back).not.toHaveBeenCalled();
@@ -303,7 +303,7 @@ describe('ViewerShell, on a page', () => {
         const html = renderToString(<ViewerShell mode="page">{photo(1)}</ViewerShell>);
         expect(html.match(/<header/g)).toHaveLength(1);
         expect(html).toMatch(/<h1[^>]*aria-label="Fixture series, photograph 1 of 3"[^>]*><span aria-hidden="true">Fixture series<\/span><\/h1>/);
-        expect(html).toContain('01 / 03');
+        expect(html).toContain('1 / 3');
         // Before hydration, a direction with a photograph is a link, so it works without the shell.
         expect(html).toMatch(new RegExp(`<a(?=[^>]*aria-label="Next photograph")(?=[^>]*href="${photoHref(2)}")`));
         expect(html).toMatch(/<button(?=[^>]*aria-label="Previous photograph")(?=[^>]*aria-disabled="true")/);
@@ -1145,7 +1145,7 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
         pointer(root() as HTMLElement, 'pointermove', { x: 150, t: 100 });
         pointer(root() as HTMLElement, 'pointerup', { x: 100, t: 400 });
         expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(3), { scroll: false });
-        expect(counter()).toBe('03 / 03');
+        expect(counter()).toBe('3 / 3');
         // The root carries the accent for both rules, the arriving photograph's from its peek.
         expect(root()?.style.getPropertyValue('--cc-accent')).toBe('#000003');
         expect(document.querySelector<HTMLElement>('[data-viewer-photo]')?.style.getPropertyValue('--cc-accent')).toBe('');
@@ -1160,7 +1160,7 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
         move(3);
         expect(router.replace).toHaveBeenCalledTimes(2);
         expect(router.replace).toHaveBeenLastCalledWith(photoHref(2), { scroll: false });
-        expect(counter()).toBe('02 / 03');
+        expect(counter()).toBe('2 / 3');
         // Once that one arrives there's nothing left to run, and the one announcement is for where the visitor stopped (#178).
         move(2);
         await announced();
@@ -1195,9 +1195,9 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
             expect(track()).not.toHaveAttribute('data-moving');
             pointer(root() as HTMLElement, 'pointerup', { x: 320, t: 120 });
             expect(router.replace).toHaveBeenCalledOnce();
-            expect(counter()).toBe('03 / 03');
+            expect(counter()).toBe('3 / 3');
             move(3);
-            expect(counter()).toBe('03 / 03');
+            expect(counter()).toBe('3 / 3');
             expect(track().style.transform).toBe('');
             expect(router.replace).toHaveBeenCalledOnce();
             move(2);
@@ -1218,7 +1218,7 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
         expect(track().style.transform).toBe('');
         pointer(root() as HTMLElement, 'pointerup', { x: 40, t: 220 });
         expect(router.replace).toHaveBeenCalledOnce();
-        expect(counter()).toBe('01 / 03');
+        expect(counter()).toBe('1 / 3');
     });
 
     it('slides the photograph back when a second finger lands mid-drag, and neither lift moves', () => {
@@ -1241,7 +1241,7 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
         second('pointerup', 300);
         pointer(root() as HTMLElement, 'pointerup', { x: 40, t: 220 });
         expect(router.replace).not.toHaveBeenCalled();
-        expect(counter()).toBe('02 / 03');
+        expect(counter()).toBe('2 / 3');
     });
 
     it('prefetches the neighbors\' pages in full once the Viewer is idle, and asks for no image or peek', async () => {
@@ -1347,12 +1347,12 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
         const next = () => step('Next photograph');
         expect(previous()).toHaveAttribute('aria-disabled', 'true');
         fireEvent.keyDown(document.body, { key: 'ArrowRight' });
-        expect(counter()).toBe('02 / 03');
+        expect(counter()).toBe('2 / 3');
         expect(previous()).not.toHaveAttribute('aria-disabled');
         expect(next()).not.toHaveAttribute('aria-disabled');
         move(2);
         fireEvent.click(next());
-        expect(counter()).toBe('03 / 03');
+        expect(counter()).toBe('3 / 3');
         expect(next()).toHaveAttribute('aria-disabled', 'true');
         expect(previous()).not.toHaveAttribute('aria-disabled');
         // A press of the end it shows is remembered like any other, and announces the end once the photograph is in.
@@ -1613,7 +1613,7 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
             expect(root()?.style.getPropertyValue('--cc-accent')).toBe('#102033');
             // Back toward 2, which isn't beside the stage any more: the rules take its accent at the press, before it arrives.
             fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
-            expect(counter()).toBe('02 / 03');
+            expect(counter()).toBe('2 / 3');
             expect(root()?.style.getPropertyValue('--cc-accent')).toBe('#102032');
         });
     });
@@ -1628,9 +1628,9 @@ describe('ViewerShell, the photograph follows the finger (9a)', () => {
         await settle();
         expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(3), { scroll: false });
         expect(fetchMock).not.toHaveBeenCalled();
-        expect(counter()).toBe('02 / 03');
+        expect(counter()).toBe('2 / 3');
         move(3);
-        expect(counter()).toBe('03 / 03');
+        expect(counter()).toBe('3 / 3');
         expect(peeks()).toEqual([]);
         expect(document.querySelectorAll('[data-moving]')).toHaveLength(0);
     });

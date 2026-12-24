@@ -1,8 +1,6 @@
 // Interface copy and labels for the Viewer (#7). Nothing from the catalog, so
 // the client component and its tests read them without pulling it in.
 
-import { positionLabel as paddedPosition } from '../positionLabel';
-
 export const CLOSE_LABEL = 'Close';
 export const ZOOM_LABEL = 'Zoom';
 /** The series page's missing-image copy (#5), for a photo whose revision holds no usable set. */
@@ -83,10 +81,8 @@ export function technicalFacts(technical: Partial<Record<TechnicalKey, string>>)
     });
 }
 
-/** The mockup's `NN / NN`, padded to the digits of the total (`007 / 120`), through the helper Home shares. */
-export function positionLabel(position: number, total: number): string {
-    return paddedPosition(position, total);
-}
+/** The header's position, `7 / 120`, through the helper Home shares. */
+export { positionLabel } from '../positionLabel';
 
 /**
  * The heading's name, its aria-label (#7): "{series}, photograph N of T", from the same title the heading shows. A
@@ -96,7 +92,7 @@ export function headingLabel(seriesTitle: string, position: number, total: numbe
     return namedByPlace ? seriesTitle : `${seriesTitle}, photograph ${position} of ${total}`;
 }
 
-/** The same position for a screen reader, which would read the padded form as digits and a slash. */
+/** The same position for a screen reader, which would read the header's as digits and a slash. */
 export function positionText(position: number, total: number): string {
     return `Photograph ${position} of ${total}`;
 }

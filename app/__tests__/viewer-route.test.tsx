@@ -155,7 +155,7 @@ describe('the Viewer route', () => {
         expect(page).not.toContain('aria-label="Primary"');
         // "{series title}, photograph 1 of 3" (#7), with the padded numbers for the eye only.
         expect(page).toMatch(/<h1[^>]*aria-label="Route A, photograph 1 of 3"[^>]*><span aria-hidden="true">Route A<\/span><\/h1>/);
-        expect(page).toMatch(/<span aria-hidden="true">01 \/ 03<\/span>/);
+        expect(page).toMatch(/<span aria-hidden="true">1 \/ 3<\/span>/);
         // With a caption the reading area shows only the caption, and the image's alt says the description.
         expect(page).toMatch(/<img[^>]*alt="Route description one\."/);
         expect(page).not.toMatch(/>Route description one\.</);
@@ -187,7 +187,7 @@ describe('the Viewer route', () => {
 
     it('serves a degraded catalog\'s revision the same way', async () => {
         state.catalog = served('degraded');
-        expect(html(await answer('route-a', P[2]))).toContain('03 / 03');
+        expect(html(await answer('route-a', P[2]))).toContain('3 / 3');
     });
 
     it('stops at the ends of the series, with each end a focusable button marked aria-disabled', async () => {
@@ -201,7 +201,7 @@ describe('the Viewer route', () => {
         expect(last).toMatch(link('Previous'));
         expect(last).toMatch(end('Next'));
         const only = html(await answer('route-b', P[3]));
-        expect(only).toContain('01 / 01');
+        expect(only).toContain('1 / 1');
         expect(only).toMatch(end('Previous'));
         expect(only).toMatch(end('Next'));
         expect(only).not.toMatch(/<a[^>]*aria-label="(Previous|Next) photograph"/);
@@ -223,7 +223,7 @@ describe('the Viewer route', () => {
         photo.caption = 'Route caption two.';
         state.catalog = served('ok', broken);
         const page = html(await answer('route-a', P[1]));
-        expect(page).toContain('02 / 03');
+        expect(page).toContain('2 / 3');
         expect(page).toContain('Route caption two.');
         expect(page).toMatch(new RegExp(`<a(?=[^>]*aria-label="Previous photograph")(?=[^>]*href="/work/route-a/photo/${P[0]}")`));
         expect(page).toMatch(new RegExp(`<a(?=[^>]*aria-label="Next photograph")(?=[^>]*href="/work/route-a/photo/${P[2]}")`));

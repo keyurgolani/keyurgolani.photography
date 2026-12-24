@@ -26,7 +26,7 @@ const play = (page: Page) => page.getByRole('button', { name: 'Play slideshow', 
 const enter = (page: Page) => page.getByRole('link', { name: 'Enter the series', exact: true });
 /** #4's secondary link in the story (v2.0.0 B7). */
 const allWork = (page: Page) => page.getByRole('link', { name: 'All bodies of work', exact: true });
-const position = (page: Page) => page.getByRole('group', { name: 'Slideshow' }).getByText(/^\d{2,} \/ \d{2,}$/);
+const position = (page: Page) => page.getByRole('group', { name: 'Slideshow' }).getByText(/^\d+ \/ \d+$/);
 /** The slide on screen: the one not hidden from assistive technology. */
 const shownSlide = (page: Page) => page.locator('[data-photo-id][aria-hidden="false"]');
 const shownImage = (page: Page) => shownSlide(page).locator('img');
@@ -36,7 +36,7 @@ const runsOn = (testInfo: TestInfo, ...projects: string[]) =>
     test.skip(!projects.includes(testInfo.project.name), `Runs on ${projects.join(' and ')}.`);
 
 /** The authored position of a photograph, as Home shows it. */
-const at = (photoId: string) => `${String(HOME_ORDER.indexOf(photoId as (typeof HOME_ORDER)[number]) + 1).padStart(2, '0')} / ${String(HOME_ORDER.length).padStart(2, '0')}`;
+const at = (photoId: string) => `${HOME_ORDER.indexOf(photoId as (typeof HOME_ORDER)[number]) + 1} / ${HOME_ORDER.length}`;
 /** The same position in a sentence. */
 const inWords = (photoId: string) => `${HOME_ORDER.indexOf(photoId as (typeof HOME_ORDER)[number]) + 1} of ${HOME_ORDER.length}`;
 

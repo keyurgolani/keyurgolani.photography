@@ -229,6 +229,7 @@
 }
 
 .position {
+  min-width: calc((var(--digits) * 2 + 2.25) * 1ch);
   margin: 0;
   color: var(--cc-label);
   font-size: var(--gah-type-label);

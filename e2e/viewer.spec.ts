@@ -77,12 +77,12 @@ test('a direct load renders the whole Viewer: series, position, photograph, auth
     expect(response.status()).toBe(200);
     const html = await response.text();
     expect(html).toMatch(/<h1[^>]*aria-label="Fixture harbor, photograph 1 of 3"[^>]*><span aria-hidden="true">Fixture harbor<\/span><\/h1>/);
-    expect(html).toContain('01 / 03');
+    expect(html).toContain('1 / 3');
     expect(html).toContain('Fixture authored caption.');
 
     const images = imageRequests(page);
     await openViewer(page, P[0]);
-    await expect(header(page)).toContainText('01 / 03');
+    await expect(header(page)).toContainText('1 / 3');
     // Close names this photograph, so the series focuses its entry (B5).
     await expect(close(page)).toHaveAttribute('href', `/work/harbor?photo=${P[0]}`);
     await expect(page.getByRole('heading', { level: 2 })).toHaveText('Fixture harbor at dusk');
@@ -197,17 +197,17 @@ test('Previous and Next stay inside the series and stop at the ends', async ({ p
     await expect(previous(page)).not.toHaveAttribute('disabled');
     await next(page).click();
     await expect(page).toHaveURL(`${origin()}${href(P[1])}`);
-    await expect(header(page)).toContainText('02 / 03');
+    await expect(header(page)).toContainText('2 / 3');
     await expect(previous(page)).not.toHaveAttribute('aria-disabled');
     await next(page).click();
     await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
-    await expect(header(page)).toContainText('03 / 03');
+    await expect(header(page)).toContainText('3 / 3');
     await expect(next(page)).toHaveAttribute('aria-disabled', 'true');
     // Pressing an end changes neither the photograph nor the URL. Playwright won't click an aria-disabled
     // control, so the press comes from the keyboard, as it would for anyone who can't reach it otherwise.
     await next(page).press('Enter');
     await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
-    await expect(header(page)).toContainText('03 / 03');
+    await expect(header(page)).toContainText('3 / 3');
     // The one-photo series has neither, and nothing but Close and the next series links anywhere.
     await page.goto(`${origin()}${href(P[3], 'ridge')}`);
     await waitForHydration(page);
@@ -233,7 +233,7 @@ test('the last photograph\'s words end with the next series, from its page and f
         await expect(page.locator('[data-surface="viewer"]')).toHaveCount(0);
         await page.goBack();
         await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
-        await expect(header(page)).toContainText('03 / 03');
+        await expect(header(page)).toContainText('3 / 3');
     }
 });
 
@@ -254,7 +254,7 @@ test('moves replace the history entry, so one Back leaves the Viewer for the pag
     // And Forward comes back to where the visitor left it.
     await page.goForward();
     await expect(page).toHaveURL(`${origin()}${href(P[1])}`);
-    await expect(header(page)).toContainText('02 / 03');
+    await expect(header(page)).toContainText('2 / 3');
 });
 
 // #6 gap 30: a photograph the visitor moves past before it finished stops loading (stopFetching.ts). Its /media
@@ -278,7 +278,7 @@ test('a photograph passed before it finished loading stops loading', async ({ pa
 
     await next(page).click();
     await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
-    await expect(header(page)).toContainText('03 / 03');
+    await expect(header(page)).toContainText('3 / 3');
     await expect
         .poll(() => failed.filter((request) => asked.includes(request.pathname)).map((request) => request.error), 'the passed photograph was stopped')
         .toContainEqual(expect.stringMatching(/ERR_ABORTED/));
@@ -307,7 +307,7 @@ test('with motion on, a photograph passed before it finished loading stops loadi
 
     await next(page).click();
     await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
-    await expect(header(page)).toContainText('03 / 03');
+    await expect(header(page)).toContainText('3 / 3');
     // Its slide out over, the passed photograph isn't beside the stage any more.
     await expect(page.locator('[data-viewer-peek]'), 'no peek once the slide has landed').toHaveCount(0);
     await expect
@@ -819,7 +819,7 @@ test('one tap moves to the next photograph, and one tap opens the technical deta
     test.skip(!testInfo.project.use.hasTouch, 'Touch runs on the mobile project.');
     await openViewer(page, P[0]);
     await expectSingleTapActivates(next(page), () => expect(page).toHaveURL(`${origin()}${href(P[1])}`));
-    await expect(header(page)).toContainText('02 / 03');
+    await expect(header(page)).toContainText('2 / 3');
     await waitForHydration(page);
     await expectSingleTapActivates(technical(page), () => expect(technical(page)).toHaveAttribute('aria-expanded', 'true'));
 });

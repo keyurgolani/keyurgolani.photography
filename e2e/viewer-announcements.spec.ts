@@ -65,7 +65,7 @@ test.describe('Next\'s route announcer stays quiet for the Viewer\'s moves (#247
         // Photograph 2 has no title, so its page title is the position: the alert would say it before the Viewer did.
         await control(page, 'Next photograph').click();
         await expect(page).toHaveURL(`${origin()}${href(HARBOR[1])}`);
-        await expect(header(page)).toContainText('02 / 03');
+        await expect(header(page)).toContainText('2 / 3');
         await expect(status(page)).toHaveText(moved(2, 3));
         // Next did write its announcement: the host's aria-hidden is what keeps it from being spoken. That's the new
         // title, or in WebKit, which can run Next's effect while the title is being replaced, the page's h1.

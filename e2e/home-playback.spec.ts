@@ -13,11 +13,11 @@ import { expect, setPhotoFixtures, test } from './support/test';
 // four, and the photographs are painted with the photo fixtures (setPhotoFixtures()) from there on.
 test.use({ baseURL: CATALOG_ORIGIN });
 
-/** The position Home shows `steps` on from the opening photograph, wrapping, such as 04 / 04 one after 03 / 04. */
+/** The position Home shows `steps` on from the opening photograph, wrapping, such as 4 / 4 one after 3 / 4. */
 function at(steps: number): string {
     const count = HOME_ORDER.length;
     const index = (((HOME_ORDER.indexOf(HOME_OPENING) + steps) % count) + count) % count;
-    return `${String(index + 1).padStart(2, '0')} / ${String(count).padStart(2, '0')}`;
+    return `${index + 1} / ${count}`;
 }
 
 /** HOME_AUTO_ADVANCE_MS in components/home/homePlayback.ts. */
@@ -37,7 +37,7 @@ const playback = (page: Page) => pause(page).or(play(page));
 /** The playback button's visible label, whose box sits on the scrim clear of the button's corners. */
 const playbackLabel = (page: Page) => playback(page).getByText(/^(Pause|Play)$/);
 const sequenceControls = (page: Page) => previous(page).or(next(page)).or(playback(page));
-const position = (page: Page) => group(page).getByText(/^\d{2,} \/ \d{2,}$/);
+const position = (page: Page) => group(page).getByText(/^\d+ \/ \d+$/);
 const hint = (page: Page) => group(page).getByText('Off with reduced motion', { exact: true });
 const themeToggle = (page: Page) => page.getByRole('button', { name: /^Theme:/ });
 const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
