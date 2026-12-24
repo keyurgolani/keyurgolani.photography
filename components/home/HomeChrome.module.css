@@ -49,6 +49,8 @@
   --gah-control-ink: #0b0b0b;
   --gah-action-hover: #333;
   --gah-panel-alpha: 0.78;
+  /* Short enough to end inside the frame. */
+  --glass-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.45);
 }
 
 :global(html[data-theme='black']) .root {
