@@ -248,6 +248,28 @@ describe("a series' sequence", () => {
         expect(sent.forms.at(-1)?.fields).toMatchObject({ photoId: P(5), position: '5', version: '8' });
     });
 
+    it('takes the photograph to add from the small ones under the list too, and leaves the next one chosen meanwhile', async () => {
+        let release = () => undefined as void;
+        sent.hold = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        sent.answer = answer('done', 'insert', 'Added Night ferry at position 4 of 4.');
+        render(<SequenceEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
+        const form = screen.getByRole('form', { name: 'Add a photograph' });
+        const small = () => [...form.querySelectorAll('[data-choose]')];
+        // In the list's order, each hidden from a screen reader, which has the list.
+        expect(small().map((entry) => entry.getAttribute('data-choose'))).toEqual([P(4), P(5)]);
+        expect(small()[0].closest('[aria-hidden="true"]')).not.toBeNull();
+        fireEvent.click(small()[0]);
+        expect(within(form).getByLabelText('Photograph')).toHaveValue(P(4));
+        expect(small()[0]).toHaveAttribute('data-chosen', 'true');
+        await press(within(form).getByRole('button', { name: 'Add' }));
+        fireEvent.click(small()[1]);
+        await act(async () => release());
+        expect(sent.forms[0].fields).toMatchObject({ photoId: P(4), op: 'insert' });
+        expect(within(form).getByLabelText('Photograph')).toHaveValue(P(5));
+    });
+
     it('shows a refused photograph by the field, marks it, and moves focus there', async () => {
         sent.answer = answer('invalid', 'insert', 'Choose a photograph to add. Nothing was written.', { field: 'addPhoto' });
         render(<SequenceEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
@@ -404,6 +426,18 @@ describe('chapters', () => {
             { action: 'series', fields: { startPhotoId: P(2), ...CARRIED, op: 'chapter-move', chapterId: 'ch_dusk' } },
             { action: 'series', fields: { ...CARRIED, op: 'chapter-remove', chapterId: 'ch_dawn' } },
         ]);
+    });
+
+    it('takes a start from the small photographs under each list too', async () => {
+        render(<ChapterEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
+        const move = screen.getByRole('form', { name: 'Move the start of Dusk (at 3)' });
+        fireEvent.click(move.querySelector(`[data-choose="${P(2)}"]`)!);
+        expect(within(move).getByRole('combobox')).toHaveValue(P(2));
+        await press(within(move).getByRole('button', { name: /^Move start/ }));
+        expect(sent.forms.at(-1)?.fields).toMatchObject({ op: 'chapter-move', chapterId: 'ch_dusk', startPhotoId: P(2) });
+        const add = screen.getByRole('form', { name: 'Add a chapter' });
+        fireEvent.click(add.querySelector(`[data-choose="${P(2)}"]`)!);
+        expect(within(add).getByLabelText('Starts at')).toHaveValue(P(2));
     });
 
     it('names two chapters titled alike by where each starts, so no two controls share a name', () => {

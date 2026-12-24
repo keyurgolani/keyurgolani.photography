@@ -3,7 +3,7 @@
    properties .page sets in every theme), so the five themes need nothing
    here. States are text, never color alone. Every control is at least 44 px (contract rule 5),
    hover applies only under a fine pointer (rule 3), and nothing here clips
-   a focus ring: no container scrolls or hides overflow. */
+   a focus ring: no container scrolls or hides overflow but .strip, whose photographs take no focus. */
 
 .body {
   max-width: 72rem;
@@ -316,14 +316,18 @@ textarea.statement {
   }
 }
 
-/* Every photograph of the series, to choose by sight: rows that wrap, and on a phone one row to swipe, which bleeds to
-   the screen's edge so the cut one says there's more. The padding is the chosen one's ring's room. */
+/* Photographs, to choose by sight: rows that wrap, scrolling past the fourth, which is cut so it says there's more, and
+   on a phone one row to swipe, which bleeds to the screen's edge for the same reason. The padding is the chosen one's
+   ring's room. */
 .strip {
   position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 0.75rem;
+  max-height: 17.5rem;
+  margin: 0.5rem -0.25rem 0;
+  padding: 0.25rem;
+  overflow-y: auto;
 }
 
 .strip > span {

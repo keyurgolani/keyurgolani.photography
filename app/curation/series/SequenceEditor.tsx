@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Plus, Undo2, X } from 'lucide-react';
 import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderSeries } from './actions';
+import PhotoStrip from './PhotoStrip';
 import Thumbnail from './Thumbnail';
 import { errorFor, offWhile, useOrder, type Press, type Sending, type Undo } from './useOrder';
 import { movedTo, useMoves } from './useMoves';
@@ -53,6 +54,13 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const follows = photos.findIndex((photo) => photo.id === after);
     const addPosition = after === 'start' ? 1 : follows === -1 ? count + 1 : follows + 2;
     const afterAt = (position: number) => (position > count ? 'end' : position === 1 ? 'start' : photos[position - 2].id);
+    // Chosen in each list, or in the photographs under it. One that has left the list isn't chosen any more.
+    const [adding, setAdding] = useState('');
+    const added = order.addable.some((photo) => photo.id === adding) ? adding : '';
+    /** What Add sent, until its answer. */
+    const addSent = useRef('');
+    const [toMove, setToMove] = useState('');
+    const moved = photos.some((photo) => photo.id === toMove) ? toMove : (photos[0]?.id ?? '');
     const undoneBy = useLatest(undos);
     /** A move, and what puts it back: the photograph's place, and the chapter it started, which stays behind with the next one. */
     const moveTo = (photoId: string, to: number): Press => {
@@ -85,6 +93,10 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const submitOther = (op: string, sending?: Sending) => (event: FormEvent<HTMLFormElement>) => {
         if (!pending) other();
         submit(op, sending)(event);
+    };
+    const addPress = (form: FormData): Press => {
+        addSent.current = String(form.get('photoId'));
+        return { fields: {} };
     };
     const remove = (photoId: string) => {
         if (pending) return;
@@ -130,9 +142,11 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
         if (answered.status === 'idle') return;
         const last = pressed.current;
         if (answered.status === 'done' && answered.action === 'insert' && !last) {
-            // Not the form's reset, which the position, a choice of its own, wouldn't hear.
-            if (addPhotoRef.current) addPhotoRef.current.value = '';
-            setAfter('end');
+            // Not one chosen for the next Add meanwhile, or the place for it.
+            if (adding === addSent.current) {
+                setAdding('');
+                setAfter('end');
+            }
         }
         if (away()) return;
         if (answered.status === 'done' && last) {
@@ -238,7 +252,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
             )}
             <SeriesAnswer state={justTaken ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} pinned offers={movedLast} onPutBack={putMoveBack} pending={pending} />
 
-            <form className={series.subform} method="post" onSubmit={submitOther('insert')} aria-labelledby="add-photo-heading" {...submitGate(ready)}>
+            <form className={series.subform} method="post" onSubmit={submitOther('insert', addPress)} aria-labelledby="add-photo-heading" {...submitGate(ready)}>
                 <h3 id="add-photo-heading">Add a photograph</h3>
                 {order.addable.length === 0 ? (
                     <p className={styles.hint}>No approved photograph is free to add. Approve new ones in the Inbox first.</p>
@@ -246,7 +260,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                     <>
                         <label className={styles.label}>
                             Photograph
-                            <select ref={addPhotoRef} className={styles.control} name="photoId" defaultValue="" aria-invalid={addError ? true : undefined} aria-describedby={addError ? 'add-photo-error add-photo-hint' : 'add-photo-hint'}>
+                            <select ref={addPhotoRef} className={styles.control} name="photoId" value={added} onChange={(event) => setAdding(event.target.value)} aria-invalid={addError ? true : undefined} aria-describedby={addError ? 'add-photo-error add-photo-hint' : 'add-photo-hint'}>
                                 <option value="">Choose a photograph</option>
                                 {inSeries.length > 0 ? (
                                     <optgroup label="In no series">
@@ -273,6 +287,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                                 {addError}
                             </p>
                         ) : null}
+                        <PhotoStrip photos={[...inSeries, ...elsewhere]} photoId={added} onChoose={setAdding} />
                         <p className={styles.hint} id="add-photo-hint">
                             Approved photographs this series doesn&apos;t hold. One in another series stays there too.
                             {order.published ? ' A photograph belongs to one published series, so one another published series holds isn’t offered.' : ''}
@@ -307,7 +322,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                     <h3 id="move-photo-heading">Move to a position</h3>
                     <label className={styles.label}>
                         Photograph
-                        <select className={styles.control} name="photoId" defaultValue={photos[0].id}>
+                        <select className={styles.control} name="photoId" value={moved} onChange={(event) => setToMove(event.target.value)}>
                             {photos.map((photo, index) => (
                                 <option key={photo.id} value={photo.id}>
                                     {placeLabel(index, photo.name)}
@@ -315,6 +330,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                             ))}
                         </select>
                     </label>
+                    <PhotoStrip photos={photos} photoId={moved} onChoose={setToMove} />
                     <label className={styles.label}>
                         To position
                         <select ref={moveRef} className={styles.control} name="position" defaultValue="1" aria-invalid={movePositionError ? true : undefined} aria-describedby={movePositionError ? 'move-position-error' : undefined}>

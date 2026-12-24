@@ -102,6 +102,8 @@ describe('the public routes', () => {
             'app/curation/series/ChapterEditor.tsx',
             'app/curation/series/CoverForm.tsx',
             'app/curation/series/NewSeriesForm.tsx',
+            // Round four: the photographs under each list that names them.
+            'app/curation/series/PhotoStrip.tsx',
             'app/curation/series/SequenceEditor.tsx',
             'app/curation/series/SeriesAnswer.tsx',
             'app/curation/series/SeriesEditForm.tsx',
