@@ -396,17 +396,9 @@
   inset: 0;
   display: grid;
   place-items: center;
+  /* --slot is how many places over it waits: -1 before the photograph, 1 after it (StoryViewer's Peek). */
+  translate: calc(var(--slot) * (100% + 16px));
   pointer-events: none;
-}
-
-.peek[data-viewer-peek='previous'] {
-  right: calc(100% + 16px);
-  left: calc(-100% - 16px);
-}
-
-.peek[data-viewer-peek='next'] {
-  left: calc(100% + 16px);
-  right: calc(-100% - 16px);
 }
 
 /* Zoomed, the photograph is the stage's scroll content, as before 9a, and no neighbor shows. */
