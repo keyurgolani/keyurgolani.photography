@@ -66,6 +66,7 @@ let shownWork: WorkOrderView;
 let refreshed: (order: SeriesOrderView) => void;
 
 beforeEach(() => {
+    window.sessionStorage.clear();
     server.forms = [];
     server.waiting = [];
     server.next = [];

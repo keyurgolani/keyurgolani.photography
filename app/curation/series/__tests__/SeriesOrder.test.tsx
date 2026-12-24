@@ -41,6 +41,7 @@ const SERIES = 'ser_harbor';
 const CARRIED = { seriesId: SERIES, version: '7', base: LIVE };
 
 beforeEach(() => {
+    window.sessionStorage.clear();
     sent.forms = [];
     sent.answer = null;
     sent.hold = null;
@@ -412,6 +413,34 @@ describe('chapters', () => {
         expect(status).toHaveFocus();
         expect(status).toHaveTextContent('Added the chapter Noon');
         expect(form.getByLabelText('Chapter title')).toHaveValue('');
+    });
+
+    it('keeps a typed title and its start in the tab, for its own series, until the chapter is added (left-2)', async () => {
+        const note = 'Not saved yet. Kept in this tab.';
+        const show = (id: string, photos = order().photos) => render(<ChapterEditor seriesId={id} order={order({ photos })} activeRevisionId={LIVE} />);
+        const form = () => within(screen.getByRole('form', { name: 'Add a chapter' }));
+        const held = () => [form().getByLabelText('Chapter title'), form().getByLabelText('Starts at')].map((field) => (field as HTMLInputElement).value);
+        const first = show(SERIES);
+        expect(screen.queryByText(note)).toBeNull();
+        fireEvent.change(form().getByLabelText('Chapter title'), { target: { value: 'Noon' } });
+        fireEvent.change(form().getByLabelText('Starts at'), { target: { value: P(2) } });
+        expect(screen.getByText(note)).toBeInTheDocument();
+        first.unmount();
+        const other = show('ser_other');
+        expect(held()).toEqual(['', '']);
+        other.unmount();
+        // Its start was taken out of the series meanwhile: the title stays, and no other photograph takes its place.
+        const without = show(SERIES, order().photos.filter((photo) => photo.id !== P(2)));
+        expect(held()).toEqual(['Noon', '']);
+        without.unmount();
+        show(SERIES);
+        expect(held()).toEqual(['Noon', P(2)]);
+        sent.answer = answer('done', 'chapter-add', 'Added the chapter Noon.');
+        await press(form().getByRole('button', { name: 'Add chapter' }));
+        expect(sent.forms[0].fields).toMatchObject({ title: 'Noon', startPhotoId: P(2) });
+        expect(held()).toEqual(['', '']);
+        expect(screen.queryByText(note)).toBeNull();
+        expect(window.sessionStorage).toHaveLength(0);
     });
 
     it("shows a refused title by the field, keeping what was typed, and a refused move's start in the answer", async () => {

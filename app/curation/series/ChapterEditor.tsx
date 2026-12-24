@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Plus, X } from 'lucide-react';
 import styles from '../curator.module.css';
+import DraftNote from '../inbox/DraftNote';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
+import { useKeptText } from '../inbox/useKeptText';
 import { orderSeries } from './actions';
 import { errorFor, offWhile, useOrder, type Press, type Undo } from './useOrder';
 import { useLatest } from './useTurn';
@@ -27,7 +29,8 @@ function StartSelect({ stored, photos, label, children }: { stored: string; phot
  * chapter runs from its start to the next one's, so a start is chosen from
  * the series' photographs. The new chapter's title is cleaned as `photos
  * sequence chapter add` cleans it, and a refusal about it or its start
- * shows by that field; a move's refusal shows in the answer.
+ * shows by that field; a move's refusal shows in the answer. What's typed
+ * and chosen for it stays in this tab until it's added.
  */
 export default function ChapterEditor({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
     const { state, answered, pending, send, submit, answerRef, away, offer, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
@@ -36,6 +39,10 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
     const addRef = useRef<HTMLFormElement>(null);
     const titleRef = useRef<HTMLInputElement>(null);
     const startRef = useRef<HTMLSelectElement>(null);
+    const { text: title, setText: setTitle, kept: titleKept } = useKeptText(`new-chapter:title:${seriesId}`);
+    const { text: chosen, setText: setStart, kept: startKept } = useKeptText(`new-chapter:start:${seriesId}`);
+    // A photograph taken out of the series meanwhile can't start a chapter.
+    const start = order.photos.some((photo) => photo.id === chosen) ? chosen : '';
     /** What Add chapter sent, until its answer. */
     const sent = useRef<{ title: string; start: string } | null>(null);
     // Only the add form shows a refusal by its fields; one about a move's start goes in the answer, by the chapter it names.
@@ -48,8 +55,8 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
         if (added && titleRef.current && startRef.current) {
             // Only what was sent goes, not what was typed for the next chapter meanwhile, whose typing goes on too.
             const next = titleRef.current.value !== added.title || startRef.current.value !== added.start;
-            if (titleRef.current.value === added.title) titleRef.current.value = '';
-            if (startRef.current.value === added.start) startRef.current.value = '';
+            if (titleRef.current.value === added.title) setTitle('');
+            if (startRef.current.value === added.start) setStart('');
             if (next && addRef.current?.contains(document.activeElement)) return;
         }
         if (away()) return;
@@ -140,7 +147,7 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
                     <h3 id="add-chapter-heading">Add a chapter</h3>
                     <label className={styles.label}>
                         Chapter title
-                        <input ref={titleRef} className={styles.control} name="title" autoComplete="off" aria-invalid={titleError ? true : undefined} aria-describedby={titleError ? 'chapter-title-error' : undefined} />
+                        <input ref={titleRef} className={styles.control} name="title" autoComplete="off" value={title} onChange={(event) => setTitle(event.target.value)} aria-invalid={titleError ? true : undefined} aria-describedby={titleError ? 'chapter-title-error' : undefined} />
                     </label>
                     {titleError ? (
                         <p className={styles.fieldError} id="chapter-title-error" data-state="invalid">
@@ -149,7 +156,7 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
                     ) : null}
                     <label className={styles.label}>
                         Starts at
-                        <select ref={startRef} className={styles.control} name="startPhotoId" defaultValue="" aria-invalid={startError ? true : undefined} aria-describedby={startError ? 'chapter-start-error' : undefined}>
+                        <select ref={startRef} className={styles.control} name="startPhotoId" value={start} onChange={(event) => setStart(event.target.value)} aria-invalid={startError ? true : undefined} aria-describedby={startError ? 'chapter-start-error' : undefined}>
                             <option value="">Choose a photograph</option>
                             {options}
                         </select>
@@ -159,6 +166,7 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
                             {startError}
                         </p>
                     ) : null}
+                    {title || start ? <DraftNote kept={titleKept !== false && startKept !== false} /> : null}
                     <div className={styles.actions}>
                         <button type="submit" className={styles.button} {...offWhile(pending)}>
                             <Plus size={16} aria-hidden="true" />
