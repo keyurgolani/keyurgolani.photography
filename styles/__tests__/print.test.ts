@@ -23,7 +23,8 @@ sheet.walkRules((rule) => {
 
 describe('the print sheet', () => {
     it('is linked for paper alone, so no page waits for it', () => {
-        expect(read('app/layout.tsx')).toContain('<link rel="stylesheet" href="/print.css" media="print" />');
+        // The root layout's, and the page that stands in when the layout itself fails.
+        for (const file of ['app/layout.tsx', 'app/global-error.tsx']) expect(read(file), file).toContain('<link rel="stylesheet" href="/print.css" media="print" />');
     });
 
     it('names only attributes and ids the pages still render', () => {

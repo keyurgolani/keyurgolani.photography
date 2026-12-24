@@ -40,6 +40,8 @@ export default function GlobalError({ reset }: GlobalErrorProps) {
       <head>
         <title>{ERROR_TITLE}</title>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* Paper's own styles, as every page has. */}
+        <link rel="stylesheet" href="/print.css" media="print" />
         <noscript>
           <style>{'[data-theme-control]{display:none}'}</style>
         </noscript>
