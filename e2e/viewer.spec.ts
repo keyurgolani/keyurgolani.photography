@@ -621,6 +621,23 @@ test('the Viewer passes the #1 checks with its fixed chrome, at both scroll ends
     }
 });
 
+test('at 200% text on a phone, Close and Zoom share the first row and the series name sits centered under them', async ({ page }) => {
+    for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        await openViewer(page, P[1]);
+        await page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%'));
+        const [closeBox, zoomBox, name] = await Promise.all([close(page).boundingBox(), zoom(page).boundingBox(), header(page).getByRole('heading', { level: 1 }).boundingBox()]);
+        expect(zoomBox!.y, 'one row').toBeCloseTo(closeBox!.y, 0);
+        expect(name!.y, 'the name under them').toBeGreaterThanOrEqual(closeBox!.y + closeBox!.height);
+        // The name and the place wrap or share the row, so the two together are what's centered.
+        const middle = await header(page).locator(':scope > div').evaluate((heading) => {
+            const boxes = [...heading.children].map((child) => child.getBoundingClientRect());
+            return (Math.min(...boxes.map((box) => box.left)) + Math.max(...boxes.map((box) => box.right))) / 2;
+        });
+        expect(Math.abs(middle - width / 2), 'centered').toBeLessThanOrEqual(1);
+    }
+});
+
 test('a screen reader hears the description once, from the image, on a direct load with and without a caption (bug 9)', async ({ page }) => {
     // P[0] has a caption, so the reading area shows only the caption. P[1] has none, so the reading area shows the
     // description too, hidden from a screen reader, and neither shows a "Description" label.

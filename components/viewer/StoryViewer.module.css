@@ -158,6 +158,7 @@
   --viewer-header-inset: max(calc(var(--focus-ring-width) + var(--focus-ring-offset)), calc(var(--site-gutter) - 0.75rem));
   grid-area: header;
   align-self: stretch;
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -199,6 +200,15 @@
   gap: 0.125rem 0.75rem;
   min-width: 0;
   text-align: center;
+}
+
+/* Enlarged text on a phone has no room for the three in a row. Close and Zoom keep the first, and the place takes a
+   whole row under them, centered. In em, so it follows the text: a 320 px phone at the ordinary size stays on one row. */
+@container (max-width: 16em) {
+  .heading {
+    order: 1;
+    flex-basis: 100%;
+  }
 }
 
 /* The serif and its weight come from the global heading rule. */
@@ -274,6 +284,17 @@
 .header > .control:first-child,
 .header > .zoom {
   padding-inline: calc(var(--site-gutter) - var(--viewer-header-inset) - 1px);
+}
+
+/* The smallest phones at 200% text: the buttons give up their inner padding, so the two still share the first row. */
+@container (max-width: 10em) {
+  .header > .control:first-child {
+    padding-right: 0.25rem;
+  }
+
+  .header > .zoom {
+    padding-left: 0.25rem;
+  }
 }
 
 .zoom[aria-pressed='true'] {
