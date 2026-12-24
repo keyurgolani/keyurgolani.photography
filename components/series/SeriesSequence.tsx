@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import LinkPending from '@/components/site/LinkPending';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import { skip } from '@/components/site/skip';
@@ -128,6 +128,8 @@ function EntryList({ entries, total, slotRatio }: { entries: SeriesEntry[]; tota
                         className={styles.entry}
                         // The focus ring clears the thumbnail's surround (--ring-room, SeriesPage.module.css).
                         data-ring-room=""
+                        // In Dark and Black, which show no mat, the link is the photograph's own shape, so the ring fits it.
+                        style={entry.image ? ({ '--photo-ratio': `${entry.image.width} / ${entry.image.height}` } as CSSProperties) : undefined}
                     >
                         <SeriesPhoto image={entry.image} alt="" sizes={entrySizes(entry.image, slotRatio)} frameClassName={styles.thumbFrame} crop="contain" />
                         <LinkPending />

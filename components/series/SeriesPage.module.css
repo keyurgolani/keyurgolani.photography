@@ -334,6 +334,8 @@
 }
 
 .item {
+  /* The slot's shape, which the window cut below sizes each print against: 3:2, as most of the photographs are. */
+  --slot-ratio: 3 / 2;
   position: relative;
   isolation: isolate;
   min-width: 0;
@@ -360,8 +362,6 @@
 /* A fixed box, so rows line up while images load, fail, or are missing. The whole photograph shows, uncropped. It wears
    the theme's sm surround, and its hover and focus mark (below) keeps it. */
 .thumbFrame {
-  /* The slot's shape, which the window cut below sizes each print against: 3:2, as most of the photographs are. */
-  --slot-ratio: 3 / 2;
   --thumb-surround: var(--gah-surround-sm, none);
   --thumb-mark: var(--gah-surround-sm, 0 0 0 1px var(--gah-rule-strong));
   position: relative;
@@ -376,7 +376,7 @@
 
 /* A series of upright photographs alone gets upright frames (allUpright(), SeriesSequence.tsx), so each fills its own
    instead of standing in the middle half of a wide one. */
-.sequence[data-shape='tall'] .thumbFrame {
+.sequence[data-shape='tall'] .item {
   --slot-ratio: 4 / 5;
 }
 
@@ -392,7 +392,8 @@
    slot's, and carries the inner layer on its own edge (Light's bevel), so a portrait, a landscape and a square in one
    row each have an edge of their own. The slot lets that edge show past a full-width print. Light and Bright centre it
    in their mat. Dark and Black have no mat, so nothing shows beside it, and it stands in the slot's lower left corner, on
-   its own number and title. Until it's in, its own box holds its place, on the surface in Dark. */
+   its own number and title, with the link and its focus ring no larger than it is (below). Until it's in, its own box
+   holds its place, on the surface in Dark. */
 .thumbFrame[data-photo='contain'] {
   --thumb-surround: var(--gah-slot-surround-sm, none);
   --thumb-mark: var(--gah-slot-surround-sm, none);
@@ -409,6 +410,17 @@
   box-shadow: var(--gah-print-edge, none);
   object-fit: contain;
   transition: box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+@media (min-width: 30rem) {
+  :global(html:not([data-theme='light'], [data-theme='bright'])) .entry:has([data-photo='contain']) {
+    width: min(100%, 100% * (var(--photo-ratio)) / (var(--slot-ratio)));
+    margin-top: max(0%, 100% / (var(--slot-ratio)) - 100% / (var(--photo-ratio)));
+  }
+
+  :global(html:not([data-theme='light'], [data-theme='bright'])) .entry [data-photo='contain'] {
+    --slot-ratio: var(--photo-ratio);
+  }
 }
 
 /* The missing-image mark: a hairline across the empty box, so it never reads as a photograph still loading. */
