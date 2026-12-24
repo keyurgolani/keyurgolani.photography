@@ -632,13 +632,14 @@
   text-decoration: none;
 }
 
-/* The next cover, whole, at a size between the sequence's photographs and the cover it becomes. */
+/* The next cover, whole, at a size between the sequence's photographs and the cover it becomes, so it grows with them on a
+   large screen, though never past the smallest covers' own files (1,080 px). */
 .nextFrame {
   /* A missing photograph's box, which has no ratio of its own. */
   --ratio: 3 / 2;
   /* Its frame is its photograph's own shape, so a print sized to it fills it. */
   --slot-ratio: var(--ratio);
-  width: min(100vw - 2 * var(--site-gutter), 26rem, 60svh * (var(--ratio)));
+  width: min(100vw - 2 * var(--site-gutter), clamp(26rem, 33vw, 64rem), 60svh * (var(--ratio)));
   margin-block: calc(0.75rem + var(--gah-room-sm, 0px));
 }
 

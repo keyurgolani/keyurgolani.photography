@@ -47,7 +47,7 @@ describe('a sequence thumbnail\'s sizes', () => {
 
 describe('the next series\' cover\'s sizes', () => {
     it('asks for the column on a phone, and past it for no more than the photograph at 60vh', () => {
-        expect(nextSizes({ width: 2400, height: 1600 })).toBe('(max-width: 27.99rem) calc(100vw - 2rem), min(26rem, 90vh)');
-        expect(nextSizes({ width: 1600, height: 2400 })).toBe('(max-width: 27.99rem) calc(100vw - 2rem), min(26rem, 40vh)');
+        expect(nextSizes({ width: 2400, height: 1600 })).toBe('(max-width: 27.99rem) calc(100vw - 2rem), min(clamp(26rem, 33vw, 64rem), 90vh)');
+        expect(nextSizes({ width: 1600, height: 2400 })).toBe('(max-width: 27.99rem) calc(100vw - 2rem), min(clamp(26rem, 33vw, 64rem), 40vh)');
     });
 });
