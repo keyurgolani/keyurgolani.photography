@@ -292,12 +292,22 @@
   margin-left: auto;
 }
 
-/* With no usable set there's nothing to enlarge, so Zoom stays in place, unavailable but focusable, like Previous and Next at the ends. */
-.control[aria-disabled='true'] {
-  border-color: var(--cc-rule);
-  color: var(--cc-label);
-  opacity: 0.45;
+/* With no usable set there's nothing to enlarge, so Zoom stays in place, unavailable but focusable, like Previous and Next at
+   the ends. Dimmed by its colors, not by opacity, which would dim its focus ring too. */
+.control[aria-disabled='true'],
+.step[aria-disabled='true'] {
+  border-color: color-mix(in srgb, var(--cc-rule-strong) 45%, transparent);
+  color: color-mix(in srgb, var(--cc-label) 45%, transparent);
   cursor: default;
+}
+
+/* Forced colours drop those, so there it takes the system's own unavailable ink. */
+@media (forced-colors: active) {
+  .control[aria-disabled='true'],
+  .step[aria-disabled='true'] {
+    border-color: GrayText;
+    color: GrayText;
+  }
 }
 
 /* The header's Close and Zoom are borderless text buttons, as in the approved header. Their icon and label carry rule 8
@@ -671,12 +681,13 @@
   cursor: pointer;
 }
 
-/* The ends: the Viewer stops, and the control stays in place and focusable, so nothing shifts and focus stays on it. */
+/* The ends: the Viewer stops, and the control stays in place and focusable, so nothing shifts and focus stays on it. Its
+   colors are above, with Zoom's; here its glass goes too. */
 .step[aria-disabled='true'] {
-  border-color: var(--cc-rule);
-  color: var(--cc-label);
-  opacity: 0.45;
-  cursor: default;
+  --glass-edge: transparent;
+  --glass-filter: none;
+  background: none;
+  box-shadow: none;
 }
 
 .previous {
