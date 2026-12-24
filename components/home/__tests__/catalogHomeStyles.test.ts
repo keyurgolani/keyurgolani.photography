@@ -114,6 +114,18 @@ const CHROME = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../HomeChrom
 const DARK = ":global(html[data-theme='dark'])";
 const TODAY = 'linear-gradient(0deg, rgb(8 10 9 / 0.92) 0%, rgb(8 10 9 / 0.28) 66%, rgb(8 10 9 / 0.12) 100%)';
 
+/** Where the phone's wash paints: the title's panel takes over everywhere else. */
+const UPRIGHT = '(max-width: 39.99rem) and (orientation: portrait), (max-width: 29.99rem)';
+
+describe('the wash and the panel behind the title', () => {
+  it('leave no screen without one: the panel shows wherever the upright phone’s wash does not', () => {
+    expect(atRule(CHROME, 'media', UPRIGHT)).toBeDefined();
+    const panel = atRule(sheet, 'media', '(min-width: 40rem), (min-width: 30rem) and (orientation: landscape)')!;
+    expect(declarations(panel, '.panel').display).toBe('block');
+    expect(declarations(sheet, '.panel').display).toBe('none');
+  });
+});
+
 /** Every top-level `@media (max-width: …)` query's width in px. */
 const maxWidths = () => {
   const found: { query: AtRule; px: number }[] = [];
@@ -125,7 +137,7 @@ const maxWidths = () => {
 };
 
 describe("Dark's phone wash under 380 px", () => {
-  const phone = atRule(CHROME, 'media', '(max-width: 39.99rem)')!;
+  const phone = atRule(CHROME, 'media', UPRIGHT)!;
   const enlarged = declarations(phone, `${DARK} .root[data-text-enlarged] .vignette`);
   const narrow = maxWidths().filter(({ px: width }) => width >= 379 && width < 380);
 
@@ -155,7 +167,7 @@ describe("Dark's phone wash under 380 px", () => {
 // sat where it has thinned. HeroReveal says so on Home's root (data-copy-high, badgePlace.ts's copyAboveDarkWash()),
 // and there Dark's wash follows the copy. Everywhere else Dark keeps today's wash.
 describe("Dark's phone wash on a short stage", () => {
-  const phone = atRule(CHROME, 'media', '(max-width: 39.99rem)')!;
+  const phone = atRule(CHROME, 'media', UPRIGHT)!;
   const enlarged = declarations(phone, `${DARK} .root[data-text-enlarged] .vignette`);
 
   it('follows the copy where the copy sits above the fixed wash, as at enlarged text', () => {

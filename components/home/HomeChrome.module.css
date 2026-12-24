@@ -96,7 +96,8 @@
   z-index: 50;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
+  /* The title's panel can reach past a small phone's side, and paints nothing there. */
+  overflow: hidden auto;
   padding-bottom: env(safe-area-inset-bottom);
   /* A control focused at an edge scrolls in with room for its ring, as StoryViewer's does: on a short screen the
      series story pushes #2's controls below the fold, and Tab to Previous otherwise stops with its ring cut off. */
@@ -112,6 +113,13 @@
   flex: 1 0 auto;
 }
 
+/* On a low window the title's panel would paint over the menu. */
+@media (max-height: 30rem) {
+  .story {
+    overflow-y: clip;
+  }
+}
+
 .sequence {
   display: flex;
   flex: none;
@@ -123,7 +131,7 @@
    links, so their foot hung off the screen. There they share the links' row, centred on it: up by the story's 1rem
    foot, the links' 44 px and 4 px more. As wide as the controls, the region leaves the links to the pointer. A failure
    note needs the height, and enlarged text scrolls, so both keep the rows apart. */
-@media (min-width: 41.5rem) and (max-height: 24rem) {
+@media (min-width: 40rem) and (max-height: 24rem) {
   :global(main:not([data-text-enlarged])) .sequence:not(:has([data-failed])) {
     align-self: flex-end;
     margin-top: calc(-1rem - 48px);
@@ -152,7 +160,8 @@
   background: none;
 }
 
-@media (max-width: 39.99rem) {
+/* An upright phone's, and any screen too narrow for the panel. Held sideways this wash covered the whole photograph. */
+@media (max-width: 39.99rem) and (orientation: portrait), (max-width: 29.99rem) {
   .vignette {
     background: linear-gradient(0deg, rgb(8 10 9 / 0.92) 0%, rgb(8 10 9 / 0.28) 66%, rgb(8 10 9 / 0.12) 100%);
   }
