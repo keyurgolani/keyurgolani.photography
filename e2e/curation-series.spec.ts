@@ -547,6 +547,73 @@ test('shows visitors none of it until a publish, and the published series\' chan
     });
 });
 
+test('deletes a series only once it holds no photographs, and Publish then takes a public one off the site', async ({ page, context }) => {
+    // Coast holds one photograph, so its page says why not.
+    await open(page, `/curation/series/${COAST.id}`);
+    const section = page.getByRole('region', { name: 'Delete this series' });
+    await expect(section).toContainText("It holds 1 photograph, so it can't be deleted.");
+    await expect(section.getByRole('button')).toHaveCount(0);
+    await page.getByRole('list', { name: 'Photographs in order' }).getByRole('button', { name: /^Remove/ }).click();
+    await expect.poll(async () => (await record(COAST.id)).photoIds).toEqual([]);
+
+    // Asked once, by keyboard, and Cancel goes back to its button.
+    const open1 = section.getByRole('button', { name: 'Delete series' });
+    await open1.focus();
+    await page.keyboard.press('Enter');
+    const question = section.getByRole('group', { name: new RegExp(`^Delete the series ${COAST.title}\\?`) });
+    await expect(question).toContainText(`Visitors go on seeing it until you publish. Then its page, /work/${COAST.slug}, is gone.`);
+    await checkSurface(page, { controls: [question.getByRole('button')] });
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(open1).toBeFocused();
+
+    // Another tab adds a photograph meanwhile: nothing is deleted, and it says why.
+    const empty = await record(COAST.id);
+    await open1.click();
+    await writeAuthoredRecord({ ...empty, photoIds: [data().photos[5]] } as never, { expectedVersion: empty.version, root: data().root });
+    await question.getByRole('button', { name: 'Yes, delete it' }).click();
+    await expect(answerIn(page, 'Delete this series', 'stale')).toContainText("This series holds 1 photograph now, so it wasn't deleted. Nothing was written. Refresh to see it.");
+    expect((await record(COAST.id)).visibility).toBe('published');
+    const again = await record(COAST.id);
+    await writeAuthoredRecord({ ...again, photoIds: [] } as never, { expectedVersion: again.version, root: data().root });
+
+    // A second tab holds words nobody saved.
+    const other = await context.newPage();
+    await open(other, `/curation/series/${COAST.id}`);
+    await other.getByLabel('Short statement').fill('Typed in the other tab.');
+
+    await open(page, `/curation/series/${COAST.id}`);
+    await open1.click();
+    await question.getByRole('button', { name: 'Yes, delete it' }).click();
+    const gone = page.getByRole('heading', { level: 1, name: `${COAST.title} was deleted` });
+    await expect(gone).toBeFocused();
+    await expect(page.getByRole('main')).toContainText('It leaves the site when you publish. Until then visitors still see it. No photograph was deleted.');
+    expect((await siteRecord()).seriesOrder).toEqual([HARBOR.id]);
+    await other.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(answer(other, 'stale')).toContainText('This series was deleted, so nothing was written.');
+    await answer(other, 'stale').getByRole('link', { name: 'Refresh' }).click();
+    await expect(other.getByRole('group', { name: 'The short statement typed here and not saved' })).toContainText('Typed in the other tab.');
+    await other.close();
+
+    await page.getByRole('link', { name: 'All series' }).click();
+    const list = page.getByRole('list', { name: 'Series', exact: true });
+    await expect(list.getByRole('listitem').filter({ hasText: RENAMED.title })).toHaveCount(1);
+    await expect(list.getByRole('listitem').filter({ hasText: COAST.title })).toHaveCount(0);
+
+    // Visitors keep it until Publish, which says so in plain words.
+    await withRequest(webOrigin(), async (request) => expect((await request.get(`/work/${COAST.slug}`)).status()).toBe(200));
+    await open(page, '/curation/publish');
+    await expect(page.getByText(`You deleted ${COAST.title}, so it leaves the site`)).toBeVisible();
+    const bar = page.locator('main form[data-sticky-bar]');
+    await bar.locator('button[value="validate"]').click();
+    await expect(page.locator('#result-heading')).toHaveText('Ready to publish');
+    await bar.locator('button[value="publish"]').click();
+    await expect(page.locator('#result-heading')).toHaveText(/^Revision \d+ is live$/, { timeout: 20_000 });
+    await withRequest(webOrigin(), async (request) => {
+        expect((await request.get(`/work/${COAST.slug}`)).status()).toBe(404);
+        expect(await (await request.get('/work')).text()).not.toContain(COAST.title);
+    });
+});
+
 test("a series that isn't there keeps the curator's header and leads back to the list", async ({ page }) => {
     const response = await page.goto(`${curatorOrigin()}/curation/series/ser_gone`);
     // The page's own answer to a signed-in curator. Without a session it is the site's 404 (requireCurator).

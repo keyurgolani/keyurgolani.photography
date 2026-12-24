@@ -1,13 +1,16 @@
+import { DELETED_BY, isDeletedSeries } from '../catalog/deleted-series';
 import { checkText, editable, newSeries } from '../catalog/edit-fields';
+import { listActivations, readRevisionFile } from '../catalog/repository';
+import { hashValue } from '../catalog/review';
 import { titleKey } from '../catalog/rules';
 import { CARRY_OVER_SERIES_ID, MAX_SLUG_LENGTH, RESERVED_SLUGS, REVISION_ID_RE, SERIES_ID_RE, SLUG_RE } from '../catalog/schema';
-import type { AuthoredSeries, AuthoredSeriesInput } from '../catalog/types';
+import type { AuthoredSeries, AuthoredSeriesInput, AuthoredSiteInput } from '../catalog/types';
 import { readActivePointer, readAuthoredRecord, readAuthoredSeries, RecordUnusableError } from '../catalog/working-layer';
 import { AUTHORED_LEASE_MS, AUTHORED_LOCK, AUTHORED_WAIT_MS, AuthoredWriteError, writeAuthoredRecord } from '../catalog/working-layer-writer';
 import { readRegistry } from '../identity/registry';
 import { canonicalJson } from '../storage/canonical';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
-import { LockLostError, LockTimeoutError, withLock } from '../storage/lock';
+import { LockLostError, LockTimeoutError, withLock, type LockContext } from '../storage/lock';
 import { scrub } from './commands';
 import { couldntFinish } from './failure';
 import { photoThumbnail } from './inbox';
@@ -19,7 +22,7 @@ import {
     BUSY_ANSWER,
     DONE_ANSWER,
     FIELD_LABEL,
-    seriesName,
+    photoCountLabel, seriesName,
     STALE_ANSWER,
     VISIBILITIES,
     type SeriesActionKind,
@@ -60,6 +63,11 @@ import {
  * and picks its own, and the writer commits, so a publish, a rollback or a
  * series made in between answers `stale` or takes the next free slug.
  * Nothing is public until Publish.
+ *
+ * Delete, on a series' page, takes a series with no photographs out of the
+ * draft (deletedSeries()): off Work and Home, then hidden, stamped as deleted
+ * (lib/catalog/deleted-series.ts), so no screen shows it, while its record,
+ * and every revision that published it, stays.
  *
  * New series also carries a random key the form keeps until it hears that a
  * series was made (series-made.ts), so pressing again after a lost answer
@@ -177,10 +185,11 @@ function firstFree(base: string, free: (candidate: string) => boolean): string {
 }
 
 /** New series' slug: the one typed, which must be free, or one made from the title, made free. */
-function slugFrom(typed: string, title: string, used: Set<string>): string {
+function slugFrom(typed: string, title: string, used: Set<string>, deleted: Set<string>): string {
     if (typed !== '') {
         if (!SLUG_RE.test(typed) || typed.length > MAX_SLUG_LENGTH) invalid(`A web address is lowercase letters and digits in words joined by single hyphens, at most ${MAX_SLUG_LENGTH} characters. ${NOTHING}`, 'slug');
         if (reserved(typed)) invalid(`The site keeps /${typed} for its own pages. Choose another web address. ${NOTHING}`, 'slug');
+        if (deleted.has(typed)) invalid(`A series you deleted had that web address, and restoring an old revision can bring it back, so it's kept. Choose another. ${NOTHING}`, 'slug');
         if (used.has(typed)) invalid(`Another series has that web address already. Choose another. ${NOTHING}`, 'slug');
         return typed;
     }
@@ -210,9 +219,9 @@ function createFields(form: FormData): { title: string; typed: string; key: stri
  */
 async function created(root: string, { title, typed }: { title: string; typed: string }): Promise<{ record: AuthoredSeriesInput; twin: AuthoredSeries | null }> {
     const used = await taken(root);
-    const slug = slugFrom(typed, title, used.slugs);
+    const slug = slugFrom(typed, title, used.slugs, new Set(used.series.filter(isDeletedSeries).flatMap((entry) => [entry.slug, ...entry.slugAliases])));
     const record = { ...newSeries(idFor(slug, used.ids)), title, slug };
-    return { record: record as unknown as AuthoredSeriesInput, twin: used.series.find((entry) => titleKey(entry.title) === titleKey(title)) ?? null };
+    return { record: record as unknown as AuthoredSeriesInput, twin: used.series.find((entry) => !isDeletedSeries(entry) && titleKey(entry.title) === titleKey(title)) ?? null };
 }
 
 /** Thrown for a save of what's stored already. No one's mistake, so it isn't a refusal. */
@@ -228,7 +237,7 @@ async function edited(form: FormData, root: string, seriesId: string, expectedVe
     if (Object.values(values).some((value) => value === null) || visibility === null) invalid('The form is missing a field. Refresh the page.');
     if (!(VISIBILITIES as readonly string[]).includes(visibility as string)) invalid(`Choose Published, Draft or Hidden. ${NOTHING}`, 'visibility');
     const current = await readAuthoredRecord(root, 'series', seriesId);
-    if (current === null) throw new StaleSeries("This series isn't in the working layer any more, so nothing was written. Refresh the list.");
+    if (current === null || isDeletedSeries(current)) throw new StaleSeries(GONE);
     if (current.version !== expectedVersion) throw new StaleSeries(STALE_ANSWER);
     const opened = editable(current);
     const record: Record<string, unknown> = { ...opened, ...cleaned(values as Record<TextField, string>), visibility: visibility as SeriesVisibility };
@@ -237,7 +246,73 @@ async function edited(form: FormData, root: string, seriesId: string, expectedVe
     return { record: record as unknown as AuthoredSeriesInput, current };
 }
 
+const GONE = 'This series was deleted, so nothing was written. Refresh to see it, with any words you typed here.';
+
 const MOVED = 'A publish or rollback happened since the page loaded, so nothing was written. Refresh the page and try again.';
+
+/** Whether any revision ever published the series. One that can't be read may have. */
+async function everPublished(root: string, seriesId: string): Promise<boolean> {
+    try {
+        const revisions = new Set((await listActivations(root)).map((activation) => activation.revisionId));
+        for (const revisionId of revisions) {
+            const revision = await readRevisionFile(root, revisionId);
+            if (revision === null || revision.content.series.some((entry) => entry.id === seriesId)) return true;
+        }
+        return false;
+    } catch (error) {
+        console.warn(`[curation] A revision can't be read, so a deleted series keeps its web address: ${scrub((error as Error).message, [root])}`);
+        return true;
+    }
+}
+
+/** What went with the series, as the page asked it: each `yes` or `no`, so the question is still true when it's answered. */
+function asked(form: FormData): { onWork: boolean; onHome: boolean } {
+    const [work, home] = [field(form, 'onWork'), field(form, 'onHome')];
+    if (![work, home].every((value) => value === 'yes' || value === 'no')) invalid('The form is missing a field. Refresh the page.');
+    return { onWork: work === 'yes', onHome: home === 'yes' };
+}
+
+/**
+ * Delete a series, under the authored lock, from the records as they are there. The site record goes first, so a stop
+ * between the two leaves a series that's off Work and Home, never a list that names a deleted one. A series no revision
+ * ever published gives its web address up too, for another to use; one that was public keeps it, since a restore can
+ * bring it back there.
+ */
+async function deletedSeries(form: FormData, root: string, { seriesId, expectedVersion }: { seriesId: string; expectedVersion: number }, wasPublic: boolean, lock: LockContext, review: { baseRevisionId: string | null; origin: 'curator'; actor: string; reviewedAt: string }): Promise<AuthoredSeries> {
+    const current = await readAuthoredRecord(root, 'series', seriesId);
+    if (current === null) throw new StaleSeries(GONE);
+    // The press before this one did it, and its answer was lost, or another tab did.
+    if (isDeletedSeries(current)) return current;
+    if (current.photoIds.length > 0) throw new StaleSeries(`This series holds ${photoCountLabel(current.photoIds.length).toLowerCase()} now, so it wasn't deleted. ${NOTHING} Refresh to see ${current.photoIds.length === 1 ? 'it' : 'them'}.`);
+    if (current.version !== expectedVersion) throw new StaleSeries(STALE_ANSWER);
+    const site = await readAuthoredRecord(root, 'site', 'site');
+    const shown = asked(form);
+    const [onWork, onHome] = [site?.seriesOrder.includes(seriesId) ?? false, site?.featuredSeriesIds.includes(seriesId) ?? false];
+    if (onWork !== shown.onWork || onHome !== shown.onHome) throw new StaleSeries(`This series' place on Work or Home changed since the page loaded, so it wasn't deleted. ${NOTHING} Refresh to see what goes with it now.`);
+    let slug = current.slug;
+    if (!wasPublic) {
+        const { series, problems } = await readAuthoredSeries(root);
+        const slugs = new Set(series.flatMap((entry) => [entry.slug, ...entry.slugAliases]));
+        // One that can't be read could have the new address already, so this one keeps its own.
+        if (!problems.some((problem) => problem.kind === 'series')) slug = firstFree(`${current.slug.slice(0, MAX_SLUG_LENGTH - 12).replace(/-+$/, '')}-deleted`, (candidate) => !slugs.has(candidate));
+    }
+    if (site && (onWork || onHome)) {
+        const others = (ids: readonly string[]) => ids.filter((id) => id !== seriesId);
+        await writeAuthoredRecord({ ...site, seriesOrder: others(site.seriesOrder), featuredSeriesIds: others(site.featuredSeriesIds) } as AuthoredSiteInput, { expectedVersion: site.version, root, lock, review });
+    }
+    // Nothing is left to settle in a series that's gone, so what a restore left in conflict goes too.
+    const record = { ...editable(current), slug, ...(wasPublic ? {} : { slugAliases: [] }), visibility: 'hidden' } as Record<string, unknown>;
+    delete record.conflicts;
+    try {
+        // Stamped even where it was hidden already: the stamp is what says it's deleted.
+        return await writeAuthoredRecord(record as unknown as AuthoredSeriesInput, { expectedVersion, root, lock, review: { ...review, actor: DELETED_BY, reviewedValues: { visibility: hashValue('hidden') } } });
+    } catch (error) {
+        if (!onWork && !onHome) throw error;
+        console.error(`[curation] ${seriesId} came off Work and Home, but deleting it failed:`, error);
+        const from = [onWork ? 'Work' : '', onHome ? 'Home' : ''].filter(Boolean).join(' and ');
+        throw new StaleSeries(`The series came off ${from}, but deleting it stopped there, so it's still in the draft. Refresh, then delete it again. The server log names what failed.`);
+    }
+}
 
 let serial = 0;
 
@@ -258,7 +333,7 @@ export async function runSeriesAction(kind: SeriesActionKind, form: unknown, opt
     if (!(form instanceof FormData)) return answer('invalid', null, 'The form was empty. Refresh the page.');
     let seriesId: string | null = null;
     try {
-        const target = kind === 'edit' ? seriesFields(form) : null;
+        const target = kind === 'create' ? null : seriesFields(form);
         seriesId = target?.seriesId ?? null;
         const base = baseFrom(form);
         const fresh = target ? null : createFields(form);
@@ -266,10 +341,20 @@ export async function runSeriesAction(kind: SeriesActionKind, form: unknown, opt
         if (status.state !== 'ready' || status.root === null) return answer('failed', seriesId, `The data root is ${status.state}. ${NOTHING}`);
         const root = status.root;
         // A save's early check, so a form that's plainly behind answers refresh without waiting for the lock. The writer checks the version again under it.
-        const edit = target ? await edited(form, root, target.seriesId, target.expectedVersion) : null;
+        const edit = kind === 'edit' && target ? await edited(form, root, target.seriesId, target.expectedVersion) : null;
         await options.afterCheck?.();
         // Stamped as the Publish screen's fixes are: the web curator, against the live revision the page showed.
         const review = { baseRevisionId: base, origin: 'curator' as const, actor: options.actor ?? WEB_ACTOR, reviewedAt: new Date().toISOString() };
+        if (kind === 'delete' && target) {
+            // Every revision is read before the lock, which a publish can't have moved while the live one is still `base`.
+            const wasPublic = await everPublished(root, target.seriesId);
+            const gone = await withLock(AUTHORED_LOCK, { root, leaseMs: AUTHORED_LEASE_MS, waitMs: options.waitMs ?? AUTHORED_WAIT_MS }, async (lock) => {
+                lock.signal.throwIfAborted();
+                if ((await liveRevision(root)) !== base) throw new StaleSeries(MOVED);
+                return deletedSeries(form, root, target, wasPublic, lock, review);
+            });
+            return answer('done', gone.id, DONE_ANSWER.delete(gone.title));
+        }
         const { made, twin, record: saved } = await withLock(AUTHORED_LOCK, { root, leaseMs: AUTHORED_LEASE_MS, waitMs: options.waitMs ?? AUTHORED_WAIT_MS }, async (lock) => {
             lock.signal.throwIfAborted();
             // Before anything else a repeat would be refused for: its web address is taken, by the series it made.
@@ -320,7 +405,8 @@ export async function loadSeriesScreen(): Promise<{ state: 'ready'; rows: Series
     const root = status.root;
     // Read before the series, so a publish in between makes New series stale rather than stamped against a revision the page never showed.
     const activeRevisionId = await liveRevision(root);
-    const { series, problems } = await readAuthoredSeries(root);
+    const { series: all, problems } = await readAuthoredSeries(root);
+    const series = all.filter((entry) => !isDeletedSeries(entry));
     const order = await workOrder(root);
     const covers = await coverUrls(root, series);
     const rows = series.map((entry): SeriesRow => ({
@@ -383,14 +469,29 @@ async function undescribedIn(root: string, seriesId: string, { photos: shown }: 
     return without.length > 0 ? { undescribed: { count: without.length, first: without[0] } } : {};
 }
 
+/** Whether visitors see the series now. True when that can't be read, since then it may be. */
+async function publishedIn(root: string, revisionId: string | null, seriesId: string): Promise<boolean> {
+    if (revisionId === null) return false;
+    const revision = await readRevisionFile(root, revisionId).catch(() => null);
+    return revision === null || revision.content.series.some((entry) => entry.id === seriesId);
+}
+
+/** Whether Home features the series in the draft, and whether it's the only one. */
+async function homeOf(root: string, seriesId: string): Promise<{ onHome: boolean; onlyOnHome: boolean }> {
+    const featured = (await readAuthoredRecord(root, 'site', 'site').catch(() => null))?.featuredSeriesIds ?? [];
+    const onHome = featured.includes(seriesId);
+    return { onHome, onlyOnHome: onHome && featured.every((id) => id === seriesId) };
+}
+
 /** One series for its page. Not found for an ID that can't name a series or one with no record. Throws when the record can't be read. */
-export async function loadSeriesDetail(seriesId: string): Promise<{ state: 'ready'; detail: SeriesDetail; order: SeriesOrderView; activeRevisionId: string | null } | { state: 'not-found' } | { state: 'not-ready'; message: string }> {
+export async function loadSeriesDetail(seriesId: string): Promise<{ state: 'ready'; detail: SeriesDetail; order: SeriesOrderView; activeRevisionId: string | null } | { state: 'not-found' } | { state: 'deleted'; title: string; live: boolean } | { state: 'not-ready'; message: string }> {
     if (!SERIES_ID_RE.test(seriesId)) return { state: 'not-found' };
     const status = dataRootStatus();
     if (status.state !== 'ready' || status.root === null) return { state: 'not-ready', message: `The data root is ${status.state}, so the series can't be shown. Nothing was written.` };
     const activeRevisionId = await liveRevision(status.root);
     const record = await readAuthoredRecord(status.root, 'series', seriesId);
     if (record === null) return { state: 'not-found' };
+    if (isDeletedSeries(record)) return { state: 'deleted', title: seriesName(record.title), live: await publishedIn(status.root, activeRevisionId, seriesId) };
     const order = await workOrder(status.root);
     const { shared, ...shown } = await seriesOrderView(status.root, record);
     return {
@@ -411,6 +512,7 @@ export async function loadSeriesDetail(seriesId: string): Promise<{ state: 'read
             inWorkOrder: order.has(record.id),
             hasCover: record.cover !== null && record.photoIds.includes(record.cover.photoId),
             ...(await undescribedIn(status.root, record.id, shown)),
+            ...(record.photoIds.length === 0 ? { goes: { live: await publishedIn(status.root, activeRevisionId, record.id), ...(await homeOf(status.root, record.id)) } } : {}),
             ...(shared ? { shared } : {}),
         },
     };

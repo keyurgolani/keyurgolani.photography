@@ -6,6 +6,8 @@ import CuratorHeader from '../../CuratorHeader';
 import styles from '../../curator.module.css';
 import ChapterEditor from '../ChapterEditor';
 import CoverForm from '../CoverForm';
+import DeletedSeries from '../DeletedSeries';
+import DeleteSeries from '../DeleteSeries';
 import SequenceEditor from '../SequenceEditor';
 import SeriesEditForm from '../SeriesEditForm';
 import { Turns } from '../Turns';
@@ -36,6 +38,7 @@ export async function generateMetadata({ params }: SeriesDetailPageProps): Promi
     await requireCurator({ read: true });
     const loaded = await load((await params).seriesId).catch(() => null);
     if (loaded?.state === 'not-found') return { title: 'Page not found', robots: { index: false, follow: false } };
+    if (loaded?.state === 'deleted') return { title: `${loaded.title} was deleted · Series`, robots: { index: false, follow: false } };
     return { title: loaded?.state === 'ready' ? `${seriesName(loaded.detail.title)} · Series` : 'Curation series', robots: { index: false, follow: false } };
 }
 
@@ -62,6 +65,14 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
                         All series
                     </Link>
                 </main>
+            </div>
+        );
+    }
+    if (loaded !== 'failed' && loaded.state === 'deleted') {
+        return (
+            <div className={styles.page}>
+                <CuratorHeader active="series" />
+                <DeletedSeries seriesId={seriesId} title={loaded.title} live={loaded.live} />
             </div>
         );
     }
@@ -130,6 +141,7 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
                                 </section>
                                 <CoverForm seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
                                 <ChapterEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
+                                <DeleteSeries detail={loaded.detail} activeRevisionId={loaded.activeRevisionId} />
                             </div>
                         </div>
                     </Turns>

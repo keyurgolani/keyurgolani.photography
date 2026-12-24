@@ -44,7 +44,7 @@ export const ACCEPTANCE = [
       /once/,
       /politely/,
       /second press/,
-      /Validate revision/,
+      /Check it/,
       /Restore revision/,
       /Series/,
       /submitGateScript\.ts/,

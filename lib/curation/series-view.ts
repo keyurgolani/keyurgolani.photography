@@ -49,6 +49,8 @@ export interface SeriesDetail {
     inWorkOrder: boolean;
     /** One of its own photographs is its cover. */
     hasCover: boolean;
+    /** With no photographs, so it can be deleted: what that takes with it besides its words. Absent while it has any. */
+    goes?: { live: boolean; onHome: boolean; onlyOnHome: boolean };
     /** Its photographs with no description, which a publish stops on, and the first of them. Absent with none. */
     undescribed?: { count: number; first: string };
     /** Its photographs that another published series holds too, by that series, and the first of them. Absent with none. */
@@ -78,7 +80,7 @@ export function publishNeeds(series: Pick<SeriesDetail, 'title' | 'statement' | 
     ];
 }
 
-export type SeriesActionKind = 'create' | 'edit';
+export type SeriesActionKind = 'create' | 'edit' | 'delete';
 
 /** The fields an answer can be about, as the forms name them. */
 export type SeriesField = 'title' | 'slug' | 'statement' | 'shortStatement' | 'visibility';
@@ -125,6 +127,7 @@ export const DONE_ANSWER = {
     /** The press before this one made it, and its answer was lost. */
     repeat: (title: string) => `${seriesName(title)} was already made by your earlier press, so no second one was made.`,
     edit: `Saved to the draft. ${NOTHING_PUBLIC}`,
+    delete: (title: string) => `Deleted ${seriesName(title)} from the draft. ${NOTHING_PUBLIC}`,
 } as const;
 
 export const STALE_ANSWER = 'This series changed since the page loaded, so nothing was written. Refresh to see what it holds now, and edit it again.';

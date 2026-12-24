@@ -860,7 +860,7 @@ function ActionBar({ view, facts, pending, sent, ctx, historyParams }: { view: S
             {historyParams?.shown ? <input type="hidden" name="historyShown" value={historyParams.shown} /> : null}
             {historyParams?.check ? <input type="hidden" name="historyCheck" value={historyParams.check} /> : null}
             <div className={styles.buttons}>
-                {button('validate', bar.validate, 'Validate revision', 'Validating…', FileCheck2, false, validating)}
+                {button('validate', bar.validate, 'Check it', 'Checking…', FileCheck2, false, validating)}
                 {button('publish', bar.publish, `Publish revision ${n}`, 'Publishing…', UploadCloud, true, publishing)}
             </div>
             {bar.reason || publishing ? (
@@ -869,7 +869,7 @@ function ActionBar({ view, facts, pending, sent, ctx, historyParams }: { view: S
                 </p>
             ) : null}
             <noscript>
-                <p className={styles.reason}>Validate, Publish and the fixes need JavaScript. Nothing is written without it.</p>
+                <p className={styles.reason}>The check, Publish and the fixes need JavaScript. Nothing is written without it.</p>
             </noscript>
         </form>
     );

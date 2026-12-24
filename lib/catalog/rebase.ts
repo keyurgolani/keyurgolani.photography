@@ -4,6 +4,7 @@ import { readRegistry } from '../identity/registry';
 import type { Registry } from '../identity/types';
 import { withLock, type LockContext } from '../storage/lock';
 import { candidateAlt } from './compile';
+import { isDeletedSeries } from './deleted-series';
 import { rebaseSeriesOrder } from './order';
 import { assertRevisionId, readRevisionFile } from './repository';
 import type { AuthoredPhoto, AuthoredSeries, AuthoredSite, Conflict, PublicPhotoRecord, RevisionFile, SeriesRecord, WorkingLayer } from './types';
@@ -220,6 +221,22 @@ function mergeSeries(series: AuthoredSeries, base: SeriesView | typeof UNREADABL
     return { record: next, conflicts, compared };
 }
 
+/**
+ * A series deleted in the curator (deleted-series.ts). It stays deleted, with nothing left to disagree about, unless the
+ * target publishes it again where its base didn't, as a restore of an older revision does: then it comes back whole, as
+ * that revision has it, since its own record was emptied before it was deleted.
+ */
+function mergeDeleted(series: AuthoredSeries, base: SeriesView | typeof UNREADABLE, target: SeriesView): Merged<AuthoredSeries> {
+    const compared = ['visibility', ...SERIES_FIELDS];
+    if (base === UNREADABLE || base.published || target.values === null) return { record: series, conflicts: [], compared };
+    const next: Record<string, unknown> = { ...series, visibility: 'published' };
+    for (const field of SERIES_FIELDS) {
+        if (target.values[field] === undefined) delete next[field];
+        else next[field] = target.values[field];
+    }
+    return { record: next as unknown as AuthoredSeries, conflicts: [], compared };
+}
+
 // The site.
 
 /**
@@ -358,7 +375,8 @@ export async function rebaseWorkingLayer(options: RebaseOptions): Promise<Rebase
                 const revision = await baseOf(series.baseRevisionId);
                 base = revision === UNREADABLE ? UNREADABLE : publishedSeriesView(revision.content.series.find((entry) => entry.id === series.id));
             }
-            await write(series, mergeSeries(series, base, publishedSeriesView(targetSeries.get(series.id))));
+            const merge = isDeletedSeries(series) ? mergeDeleted : mergeSeries;
+            await write(series, merge(series, base, publishedSeriesView(targetSeries.get(series.id))));
         }
         for (const photo of layer.photos) {
             if (photo.baseRevisionId === target.revisionId) continue;

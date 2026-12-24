@@ -2,6 +2,7 @@ import path from 'node:path';
 import { restampable, STAMPED_FIELDS } from '../catalog/review';
 import { applySequenceOp, applySeriesOp, sequenceContext, type Consequence, type SeriesOp } from '../catalog/sequence';
 import type { AuthoredAlt, AuthoredPhoto, AuthoredSeries } from '../catalog/types';
+import { isDeletedSeries } from '../catalog/deleted-series';
 import { readActivePointer, readAuthoredRecord, readAuthoredSeries } from '../catalog/working-layer';
 import { AUTHORED_LEASE_MS, AUTHORED_LOCK, AUTHORED_WAIT_MS, AuthoredWriteError, writeAuthoredRecord } from '../catalog/working-layer-writer';
 import { createDecision, writeDecision } from '../identity/decisions';
@@ -551,7 +552,7 @@ export function approveEvent(
                 }
                 if (seriesId !== null && placement !== null) {
                     series = await readAuthored<AuthoredSeries>(root, 'series', seriesId);
-                    if (series === null) fail('refused', `There is no series ${seriesId}. Nothing was written.`);
+                    if (series === null || isDeletedSeries(series)) fail('refused', `There is no series ${seriesId}. Nothing was written.`);
                     const target = series as AuthoredSeries;
                     // A8 review S3: a suggested position was worked out when the item opened, so it's worked out again
                     // here, against the series as the authored lock holds it: a batch then lands in date order, and an

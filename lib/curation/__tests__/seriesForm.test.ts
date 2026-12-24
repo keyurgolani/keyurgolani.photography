@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { folderBytes } from '../../../test/helpers/folderBytes';
 import { setDataDir } from '../../../test/helpers/tempDataRoot';
+import { isDeletedSeries } from '../../catalog/deleted-series';
 import { runEditRecord } from '../../catalog/edit-record';
 import { FIELD_LIMITS } from '../../catalog/plain-text';
 import { SERIES_ID_RE } from '../../catalog/schema';
@@ -17,7 +18,7 @@ import { WEB_ACTOR } from '../inbox-form';
 import { createCurationFixture } from './curationFixtures';
 import { noteMade, seriesMadeDir } from '../series-made';
 import { loadSeriesDetail, loadSeriesScreen, runSeriesAction } from '../series-form';
-import type { SeriesActionState } from '../series-view';
+import { STALE_ANSWER, type SeriesActionState } from '../series-view';
 
 // #150's 2a: the curator's Series screen, on a real data root. A new series opens from `photos edit`'s newSeries(),
 // every field is cleaned by its checkText(), and every save goes through writeAuthoredRecord() with the version the
@@ -71,7 +72,7 @@ function editForm(record: AuthoredSeries, change: Partial<Record<'title' | 'stat
     return form({ seriesId: record.id, version: String(record.version), base: 'none', title: record.title, statement: record.statement, shortStatement: record.shortStatement, visibility: record.visibility, ...change, ...extra });
 }
 
-const run = (kind: 'create' | 'edit', data: unknown, options: Parameters<typeof runSeriesAction>[2] = {}): Promise<SeriesActionState> => runSeriesAction(kind, data, options);
+const run = (kind: 'create' | 'edit' | 'delete', data: unknown, options: Parameters<typeof runSeriesAction>[2] = {}): Promise<SeriesActionState> => runSeriesAction(kind, data, options);
 
 /** A series record made by another writer, as `photos edit` would make it. */
 const elsewhere = (id: string, slug: string) => ({ kind: 'series' as const, id, slug, title: 'Elsewhere', statement: '', shortStatement: '', photoIds: [], chapters: [], cover: null, visibility: 'draft' as const });
@@ -461,7 +462,7 @@ describe("A series' page", { timeout: 30_000 }, () => {
         for (const version of ['', '0', '-1', '1.5', 'one']) {
             expect(await run('edit', editForm(record, {}, { version })), version).toMatchObject({ status: 'invalid', message: 'The form carries no series version. Refresh the page.' });
         }
-        expect(await run('edit', editForm({ ...record, id: 'ser_nowhere' }, { title: 'Nowhere' }))).toMatchObject({ status: 'stale', message: "This series isn't in the working layer any more, so nothing was written. Refresh the list." });
+        expect(await run('edit', editForm({ ...record, id: 'ser_nowhere' }, { title: 'Nowhere' }))).toMatchObject({ status: 'stale', message: "This series was deleted, so nothing was written. Refresh to see it, with any words you typed here." });
         expect(authored(root)).toEqual(before);
     });
 
@@ -474,6 +475,113 @@ describe("A series' page", { timeout: 30_000 }, () => {
         expect(damaged).toMatchObject({ status: 'failed', message: "This series can't be read, so nothing was written. The server log names the problem." });
         cleanups.push(setDataDir(path.join(root, 'nowhere')));
         expect(await run('create', createForm({ title: 'Night ferries' }))).toMatchObject({ status: 'failed', message: expect.stringMatching(/^The data root is unavailable\. Nothing was written\.$/) });
+    });
+});
+
+/** Delete's form, as DeleteSeries sends it: the series, and whether the page showed it on Work and Home. */
+const deleteForm = (record: AuthoredSeries, places: { onWork?: 'yes' | 'no'; onHome?: 'yes' | 'no' } = {}) => form({ seriesId: record.id, version: String(record.version), base: 'none', onWork: 'no', onHome: 'no', ...places });
+
+/** The series with its photographs taken out, as the sequence's Remove leaves it. */
+async function emptied(root: string, id: string): Promise<AuthoredSeries> {
+    const record = await series(root, id);
+    return (await writeAuthoredRecord({ ...record, photoIds: [], chapters: [], cover: null, openingPhotoId: undefined } as never, { expectedVersion: record.version, root })) as unknown as AuthoredSeries;
+}
+
+const lists = async (root: string) => {
+    const site = await readAuthoredRecord(root, 'site', 'site');
+    return { work: site!.seriesOrder, home: site!.featuredSeriesIds };
+};
+
+describe('Delete', { timeout: 30_000 }, () => {
+    it('takes a series with no photographs out of the draft, off Work and Home, and leaves its record and every photograph on the disk', async () => {
+        const { root } = await world();
+        const record = await emptied(root, HARBOR);
+        const { work, home } = await lists(root);
+        const photos = folderBytes(path.join(root, 'authored', 'photos'));
+        const places = { onWork: work.includes(HARBOR) ? 'yes' : 'no', onHome: home.includes(HARBOR) ? 'yes' : 'no' } as const;
+        expect(places.onWork).toBe('yes');
+        expect(await run('delete', deleteForm(record, places))).toMatchObject({ status: 'done', action: 'delete', seriesId: HARBOR, message: 'Deleted Harbor from the draft. Nothing is public until you publish.' });
+        const gone = await series(root, HARBOR);
+        expect(gone).toMatchObject({ visibility: 'hidden', title: 'Harbor', version: record.version + 1 });
+        expect(isDeletedSeries(gone)).toBe(true);
+        expect(await lists(root)).toEqual({ work: work.filter((id) => id !== HARBOR), home: home.filter((id) => id !== HARBOR) });
+        expect(folderBytes(path.join(root, 'authored', 'photos'))).toEqual(photos);
+        // No screen shows it, and its own page says what happened.
+        const screen = await loadSeriesScreen();
+        if (screen.state !== 'ready') throw new Error(screen.state);
+        expect(screen.rows.map((row) => row.id)).not.toContain(HARBOR);
+        expect([...screen.work!.all, ...screen.work!.offWork, ...screen.work!.order].map((entry) => entry.id)).not.toContain(HARBOR);
+        expect(await loadSeriesDetail(HARBOR)).toEqual({ state: 'deleted', title: 'Harbor', live: false });
+    });
+
+    it('refuses while the series holds a photograph, and says so, on what is stored now and not on what the page showed', async () => {
+        const { root } = await world();
+        const held = await series(root, HARBOR);
+        expect(await run('delete', deleteForm(held, { onWork: 'yes' }))).toMatchObject({ status: 'stale', message: "This series holds 2 photographs now, so it wasn't deleted. Nothing was written. Refresh to see them." });
+        // Another tab adds one between the press and the lock.
+        const empty = await emptied(root, DRAFT);
+        const [photo] = held.photoIds;
+        let before: unknown;
+        const state = await run('delete', deleteForm(empty), {
+            afterCheck: async () => {
+                await writeAuthoredRecord({ ...empty, photoIds: [photo] } as never, { expectedVersion: empty.version, root });
+                before = authored(root);
+            },
+        });
+        expect(state).toMatchObject({ status: 'stale', message: "This series holds 1 photograph now, so it wasn't deleted. Nothing was written. Refresh to see it." });
+        expect(authored(root)).toEqual(before);
+        expect((await series(root, DRAFT)).photoIds).toEqual([photo]);
+    });
+
+    it('refuses, writing nothing, when the series, its places or the live revision changed since the page loaded', async () => {
+        const { root } = await world();
+        const empty = await emptied(root, HARBOR);
+        const before = authored(root);
+        expect(await run('delete', deleteForm({ ...empty, version: empty.version - 1 }, { onWork: 'yes' }))).toMatchObject({ status: 'stale', message: STALE_ANSWER });
+        expect(await run('delete', deleteForm(empty, { onWork: 'no' }))).toMatchObject({ status: 'stale', message: expect.stringMatching(/^This series' place on Work or Home changed since the page loaded/) });
+        const moved = deleteForm(empty, { onWork: 'yes' });
+        moved.set('base', `rev_${'a'.repeat(64)}`);
+        expect(await run('delete', moved)).toMatchObject({ status: 'stale', message: expect.stringMatching(/^A publish or rollback happened/) });
+        const bare = deleteForm(empty);
+        bare.delete('onHome');
+        expect(await run('delete', bare)).toMatchObject({ status: 'invalid' });
+        await withLock(AUTHORED_LOCK, { root, leaseMs: 60_000 }, async () => {
+            expect(await run('delete', deleteForm(empty, { onWork: 'yes' }), { waitMs: 200 })).toMatchObject({ status: 'busy' });
+        });
+        expect(authored(root)).toEqual(before);
+    });
+
+    it('answers a second press as done, writes nothing more, and refuses a save from another tab', async () => {
+        const { root } = await world();
+        const empty = await emptied(root, DRAFT);
+        const places = { onWork: (await lists(root)).work.includes(DRAFT) ? 'yes' : 'no' } as const;
+        expect(await run('delete', deleteForm(empty, places))).toMatchObject({ status: 'done' });
+        const before = authored(root);
+        expect(await run('delete', deleteForm(empty, places))).toMatchObject({ status: 'done', message: 'Deleted Salt roads from the draft. Nothing is public until you publish.' });
+        expect(await run('edit', editForm(empty, { statement: 'Typed in another tab.' }))).toMatchObject({ status: 'stale', message: 'This series was deleted, so nothing was written. Refresh to see it, with any words you typed here.' });
+        expect(authored(root)).toEqual(before);
+    });
+
+    it('frees the web address of a series that was never public, and deletes one that was hidden already', async () => {
+        const { root } = await world();
+        await run('create', createForm({ title: 'Night ferries' }));
+        const made = await series(root, 'ser_night-ferries');
+        const hidden = (await writeAuthoredRecord({ ...made, visibility: 'hidden' } as never, { expectedVersion: made.version, root, review: { baseRevisionId: null, origin: 'curator', actor: WEB_ACTOR, reviewedAt: new Date().toISOString() } })) as unknown as AuthoredSeries;
+        expect(isDeletedSeries(hidden)).toBe(false);
+        expect(await run('delete', deleteForm(hidden))).toMatchObject({ status: 'done' });
+        expect(await series(root, 'ser_night-ferries')).toMatchObject({ slug: 'night-ferries-deleted', slugAliases: [] });
+        // The same title again: its address is free, its ID is its own, and no twin is named.
+        expect(await run('create', createForm({ title: 'Night ferries', slug: 'night-ferries' }))).toMatchObject({ status: 'done', seriesId: 'ser_night-ferries-2', message: 'Made Night ferries, a draft. Nothing is public until you publish.' });
+        expect((await series(root, 'ser_night-ferries-2')).slug).toBe('night-ferries');
+    });
+
+    it('comes back when its visibility is chosen again, as `photos edit` can', async () => {
+        const { root } = await world();
+        const empty = await emptied(root, DRAFT);
+        await run('delete', deleteForm(empty, { onWork: (await lists(root)).work.includes(DRAFT) ? 'yes' : 'no' }));
+        const gone = await series(root, DRAFT);
+        await writeAuthoredRecord({ ...gone, visibility: 'draft' } as never, { expectedVersion: gone.version, root, review: { baseRevisionId: null, origin: 'curator', actor: 'curator:cli', reviewedAt: new Date().toISOString() } });
+        expect(await loadSeriesDetail(DRAFT)).toMatchObject({ state: 'ready' });
     });
 });
 

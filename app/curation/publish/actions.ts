@@ -103,7 +103,7 @@ async function answerFor(result: PublishResult, intent: 'validate' | 'publish', 
                 const number = await draftNumberOf(root, draftId);
                 return { kind: 'blocked', lead: `${k} ${k === 1 ? 'change needs' : 'changes need'} you before revision ${number} can publish.${stays}`, blockers, ledger, warnings };
             }
-            return { kind: 'blocked-at-publish', lead: `${k} ${k === 1 ? 'change' : 'changes'} went stale since you validated.${stays}`, blockers, ledger, warnings };
+            return { kind: 'blocked-at-publish', lead: `${k} ${k === 1 ? 'change' : 'changes'} went stale since you checked it.${stays}`, blockers, ledger, warnings };
         }
         case 'CANDIDATE_CHANGED':
             if (pointer && pointer.live.revisionId !== pageActive) {
@@ -130,7 +130,7 @@ async function answerFor(result: PublishResult, intent: 'validate' | 'publish', 
     const live = pointer ? `Revision ${pointer.live.number} is still live, and visitors see no change. ` : '';
     if (intent === 'validate') {
         const still = pointer ? `Revision ${pointer.live.number} is still live. ` : '';
-        return { kind: 'failed', heading: `Validating revision ${number} stopped`, body: `${still}The server log names what failed. Validate again to retry.`, live: null, previous: null, retry: 'validate' };
+        return { kind: 'failed', heading: `Checking revision ${number} stopped`, body: `${still}The server log names what failed. Check it again to retry.`, live: null, previous: null, retry: 'validate' };
     }
     return { kind: 'failed', heading: `The publish stopped before revision ${number} went live`, body: `${live}The server log names what failed. Publish again to retry.`, live: null, previous: null, retry: 'publish' };
 }

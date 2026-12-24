@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { isDeletedSeries } from '../catalog/deleted-series';
 import type { AuthoredSeries } from '../catalog/types';
 import { readAuthoredRecord } from '../catalog/working-layer';
 import { readVersionedDocument, writeVersionedDocument } from '../storage/document';
@@ -49,7 +50,7 @@ export async function madeBefore(root: string, press: Pick<MadeSeries, 'key' | '
         const note = made.find((entry) => entry.key === press.key && entry.title === press.title && entry.typed === press.typed);
         if (!note) return null;
         const series = await readAuthoredRecord(root, 'series', note.seriesId);
-        return series && Object.values(series.review?.fields ?? {}).some((stamp) => stamp.reviewedAt === note.reviewedAt) ? series : null;
+        return series && !isDeletedSeries(series) && Object.values(series.review?.fields ?? {}).some((stamp) => stamp.reviewedAt === note.reviewedAt) ? series : null;
     } catch (error) {
         console.warn('[curation] What New series made before could not be read, so a repeated press makes a new one:', error);
         return null;

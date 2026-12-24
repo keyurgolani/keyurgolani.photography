@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,7 @@ import type { OrderActionState, SeriesActionState, SeriesDetail, SeriesOrderView
 import { disabledSet, gateMarks, serverHtml } from '@/test/helpers/submitGateForms';
 
 // The Series screens' forms at the submit gate (components/site/submitGateScript.ts): New series, Put on Work and
-// Featured on Home on the Series screen; Edit series, Add a photograph, Cover, Opening photograph,
+// Featured on Home on the Series screen; Edit series, Add a photograph, Cover, Opening photograph, Delete,
 // each chapter's Move the start and Add a chapter on a series' page. Each submits by hand, from its handler, so the
 // head's script drops a press on it until it has mounted. In the server HTML each waits; once mounted each is ready;
 // nothing is disabled for the gate, so with no JavaScript, where nothing gates, the server's markup is all there is;
@@ -24,7 +24,7 @@ vi.mock('../actions', () => {
         sent.forms.push(`${action}:${String(form.get('op') ?? '')}`);
         return previous;
     };
-    return { createSeries: make('create'), saveSeries: make('edit'), orderSeries: make('series'), savePhotoWords: make('words'), orderWork: make('work') };
+    return { createSeries: make('create'), saveSeries: make('edit'), deleteSeries: make('delete'), orderSeries: make('series'), savePhotoWords: make('words'), orderWork: make('work') };
 });
 
 const { default: NewSeriesForm } = await import('../NewSeriesForm');
@@ -32,6 +32,7 @@ const { default: SeriesEditForm } = await import('../SeriesEditForm');
 const { default: SequenceEditor } = await import('../SequenceEditor');
 const { default: CoverForm } = await import('../CoverForm');
 const { default: ChapterEditor } = await import('../ChapterEditor');
+const { default: DeleteSeries } = await import('../DeleteSeries');
 const { WorkOrderEditor, FeaturedForm } = await import('../WorkOrder');
 
 const LIVE = `rev_${'b'.repeat(64)}`;
@@ -80,6 +81,7 @@ const SCREENS: { name: string; element: () => ReactElement; forms: string[] }[] 
     { name: 'Edit series', element: () => <SeriesEditForm detail={DETAIL} activeRevisionId={LIVE} />, forms: ['Edit series'] },
     { name: 'the sequence', element: () => <SequenceEditor seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Add a photograph'] },
     { name: 'the cover', element: () => <CoverForm seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Cover', 'Opening photograph'] },
+    { name: 'Delete', element: () => <DeleteSeries detail={{ ...DETAIL, photoCount: 0, goes: { live: true, onHome: false, onlyOnHome: false } }} activeRevisionId={LIVE} />, forms: ['Delete this series'] },
     { name: 'the chapters', element: () => <ChapterEditor seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Move the start of Dawn (at 1)', 'Move the start of Dusk (at 3)', 'Add a chapter'] },
 ];
 
@@ -104,8 +106,8 @@ describe("the Series screens' forms at the submit gate", () => {
         });
     }
 
-    it('holds nine form sites in all, a chapter move counted once', () => {
-        expect(new Set(SCREENS.flatMap(({ forms }) => forms.map((form) => form.replace(/^Move the start of .*/, 'Move the start')))).size).toBe(9);
+    it('holds ten form sites in all, a chapter move counted once', () => {
+        expect(new Set(SCREENS.flatMap(({ forms }) => forms.map((form) => form.replace(/^Move the start of .*/, 'Move the start')))).size).toBe(10);
     });
 });
 
@@ -145,6 +147,8 @@ describe('with the head script, before and after the page hydrates', () => {
             // Once no form waits, the status goes.
             await act(async () => undefined);
             expect(document.querySelector('[data-submit-gate-status]')).toBeNull();
+            // Delete is sent only from its question.
+            if (name === 'Delete') await act(async () => void fireEvent.click(all()[0].querySelector('button')!));
             const first = all()[0];
             await act(async () => {
                 first.requestSubmit();

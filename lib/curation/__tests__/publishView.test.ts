@@ -277,7 +277,7 @@ describe('facts by state', () => {
             groups: { authored: 'Your changes', derived: 'Automatic changes' },
             compareLabels: { before: 'Published', after: 'This draft' },
             panel: { title: 'Visitor preview', link: { label: 'Open full preview' }, marker: 'Preview · not public', rollback: 'Revision 18 stays live until you publish, and you can go back to it afterwards.' },
-            bar: { validate: 'available', publish: 'unavailable', reason: '1 change blocks publishing. Fix it, then validate.' },
+            bar: { validate: 'available', publish: 'unavailable', reason: '1 change blocks publishing. Fix it, then check it.' },
         });
     });
 
@@ -312,7 +312,7 @@ describe('facts by state', () => {
     });
 
     it('keeps the approved result lines word for word', () => {
-        expect(resultCopy({ kind: 'valid', stakes: 'x' }, view())).toEqual({ tone: 'done', heading: 'Ready to publish', body: ['Every check passed. Validating made nothing public.', 'x'] });
+        expect(resultCopy({ kind: 'valid', stakes: 'x' }, view())).toEqual({ tone: 'done', heading: 'Ready to publish', body: ['Every check passed. Checking made nothing public.', 'x'] });
         expect(resultCopy({ kind: 'published', live: live19, previous: was18 }, view())).toEqual({ tone: 'done', heading: 'Revision 19 is live', body: ['Visitors get it on their next page load.'] });
     });
 
@@ -346,7 +346,7 @@ describe('facts by state', () => {
     it('names the lock that is held, and says the times in the zone it is given', () => {
         const at = '2026-10-27T14:05:00.000Z';
         expect(resultCopy({ kind: 'busy', lock: 'catalog', since: at, retry: 'publish' }, view())).toEqual({ tone: 'change', heading: 'Another publish or restore is running', body: ['It started at 14:05. Nothing changed here. Publish again when it finishes.'] });
-        expect(resultCopy({ kind: 'busy', lock: 'authored', since: null, retry: 'validate' }, view())).toEqual({ tone: 'change', heading: 'Another change to the working catalog is being saved', body: ['Nothing changed here. Validate again when it finishes.'] });
+        expect(resultCopy({ kind: 'busy', lock: 'authored', since: null, retry: 'validate' }, view())).toEqual({ tone: 'change', heading: 'Another change to the working catalog is being saved', body: ['Nothing changed here. Check it again when it finishes.'] });
         expect(timeOf(at, 'America/Los_Angeles')).toBe('07:05');
         expect(resultCopy({ kind: 'busy', lock: 'catalog', since: at, retry: 'publish' }, view(), 'Asia/Kolkata')?.body).toEqual(['It started at 19:35. Nothing changed here. Publish again when it finishes.']);
     });

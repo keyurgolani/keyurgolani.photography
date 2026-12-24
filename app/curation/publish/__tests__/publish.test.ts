@@ -121,7 +121,7 @@ describe('the page read', () => {
         expect(screen.blockers.map((blocker) => blocker.link.type).sort()).toEqual(['description', 'restamp']);
         const facts = displayFacts(screen, null, '/curation/preview/x');
         expect(facts.countLine).toMatch(/^\d+ changes for visitors: \d+ you made, \d+ automatic\. 2 block publishing\.$/);
-        expect(facts.bar).toMatchObject({ validate: 'available', publish: 'unavailable', reason: '2 changes block publishing. Fix them, then validate.' });
+        expect(facts.bar).toMatchObject({ validate: 'available', publish: 'unavailable', reason: '2 changes block publishing. Fix them, then check it.' });
         // The frame opens on the most affected series page and scrolls its own window to the new photograph, never by a fragment.
         expect(screen.panel.draftSrc).toBe(`/curation/preview/${screen.draftId}/site/work/low-tide-hours`);
         expect(screen.panel.liveSrc).toBe('/work/low-tide-hours');
@@ -263,12 +263,12 @@ describe('Validate and Publish', () => {
         const stopped = await act(screen, 'publish', valid);
         const answer = answerOf(stopped);
         if (answer.kind !== 'blocked-at-publish') throw new Error(`Publish answered ${answer.kind}`);
-        expect(answer.lead).toBe('1 change went stale since you validated. Revision 2 stays live.');
+        expect(answer.lead).toBe('1 change went stale since you checked it. Revision 2 stays live.');
         const row = rowAbout(answer, `Add ${BREAKWATER_TITLE} to Low Tide Hours after photograph 04`);
         expect(row).toMatchObject({ review: 'stale', blocks: true, detail: 'Its Inbox item needs a decision again.', fix: { type: 'inbox', eventId: fixture.breakwaterEvent } });
         expect(answer.blockers).toEqual([expect.objectContaining({ rowId: row.id, record: BREAKWATER_TITLE, field: 'place in Low Tide Hours', link: { type: 'inbox', record: BREAKWATER_TITLE, eventId: fixture.breakwaterEvent } })]);
         expect((await readActivePointer(fixture.root))?.revisionId).toBe(fixture.revisions[1]);
-        expect(displayFacts(screen, stopped.result, null).bar).toMatchObject({ publish: 'unavailable', reason: 'Fix the change above, then validate again.' });
+        expect(displayFacts(screen, stopped.result, null).bar).toMatchObject({ publish: 'unavailable', reason: 'Fix the change above, then check it again.' });
     });
 
     it('stops with the working catalog changed, and keeps revision 2 on every line', async () => {

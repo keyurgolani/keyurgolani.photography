@@ -169,6 +169,12 @@ describe.each(Object.entries(LOGIN))('the sign-in in %s', (theme, t) => {
         expect(on(t['--gah-rule-strong'], over(parse(loginField(theme)), page)), "the field's edge").toBeGreaterThanOrEqual(3);
     });
 
+    it("stands on the other screens' ground, the canvas under it too, so signing in changes no shade", () => {
+        const themed = theme === 'light' || theme === 'bright' ? block(login, ":global(html[data-theme='light']):has(.page),\n:global(html[data-theme='bright']):has(.page)")['--login-ground'] : undefined;
+        expect(themed ? parse(t[/var\((.+)\)/.exec(themed)![1]]) : parse(t['--gah-surface'])).toEqual(page);
+        expect(login.match(/background: var\(--login-ground, var\(--gah-surface\)\);/g)).toHaveLength(2);
+    });
+
     it('reads its notices', () => {
         expect(ratio(parse(t['--login-alert-ink']), parse(t['--login-alert-bg'])), 'the alert').toBeGreaterThanOrEqual(4.5);
         expect(on(t['--gah-ink'], parse(t['--login-done-bg'])), 'the done notice').toBeGreaterThanOrEqual(4.5);

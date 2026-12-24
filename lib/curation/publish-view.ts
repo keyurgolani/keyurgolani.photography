@@ -1,4 +1,5 @@
 import { positionsPhrase, type CatalogChange, type CatalogDiff } from '../catalog/diff';
+import { DELETED_BY, isDeletedSeries } from '../catalog/deleted-series';
 import { hashValue, inboxReviewOf, publishedIndexes, type FieldReviewState, type InboxItem, type PublishedIndex, type ReviewContext } from '../catalog/review';
 import { SERIES_ID_RE } from '../catalog/schema';
 import { USE_PUBLISHED_REASONS, publishedValueOffer } from '../catalog/use-published-rules';
@@ -113,6 +114,12 @@ export class Names {
         const held = [candidate, active, layer].flatMap(({ series }) => series.find((entry) => entry.id === id) ?? []);
         // Its ID only when nothing holds it, so there's no title to know it by.
         return held.length > 0 ? seriesName(held.find((entry) => entry.title.trim())?.title ?? '') : id;
+    }
+
+    /** Whether the curator deleted this series, so no page of its own is left to link to. */
+    deleted(id: string): boolean {
+        const series = this.input.layer.series.find((entry) => entry.id === id);
+        return series !== undefined && isDeletedSeries(series);
     }
 
     /** A photograph by its title, or its file's name, with its folders when another file is named the same. */
@@ -243,7 +250,7 @@ function rowsOf(input: LedgerInput, names: Names): Built {
         const group = change.category === 'missing' ? 'health' : change.category === 'derived' || change.category === 'asset' ? 'derived' : 'authored';
         built.rows.set(id, {
             id,
-            kind: kindOf(change),
+            kind: change.category === 'visibility' && names.deleted(change.record.id) ? 'Removed' : kindOf(change),
             review: reviewOf(change, input),
             summary: summaryOf(change, input, names),
             blocks: false,
@@ -343,7 +350,7 @@ export function summaryOf(change: CatalogChange, input: Pick<LedgerInput, 'activ
         if (chapterId !== null) return chapterSummary(change, chapterId, name, input, names);
         if (category === 'new') return `${name} is published, with ${String((after as Record<string, Json>)?.photoCount ?? 0)} photographs`;
         if (category === 'removed') return `${name} leaves the site`;
-        if (category === 'visibility') return `${name} is ${String(after)}, so it leaves the site`;
+        if (category === 'visibility') return names.deleted(record.id) ? `You deleted ${name}, so it leaves the site` : `${name} is ${String(after)}, so it leaves the site`;
         if (category === 'route') return `${name}: its address changes`;
         if (category === 'derived') {
             const was = (before as Record<string, Json> | null)?.photoCount;
@@ -494,7 +501,7 @@ function reasonDetail(entry: FieldReviewState, activations: readonly Activation[
         case 'item-unreadable':
             return waitsFor === null ? 'Its Inbox item needs a decision again.' : `Waits for ${waitsFor}, whose Inbox item needs a decision again.`;
         default:
-            return HINT_ONLY[entry.reason ?? 'no-record'] ?? 'Review the change, then validate again.';
+            return HINT_ONLY[entry.reason ?? 'no-record'] ?? 'Review the change, then check it again.';
     }
 }
 
@@ -560,7 +567,7 @@ function detailOf(change: CatalogChange, input: LedgerInput, names: Names): { de
     if (!latest?.at) return {};
     // No page is named: a review writes the same stamp from the Inbox, a series' page and here, and keeps the Inbox item
     // an earlier one settled. Only the photos command signs itself, and an Inbox item may have been settled with another.
-    const by = latest.by === 'curator:web' || recordStamp(input.layer, latest)?.event ? '' : latest.by === undefined || latest.by === 'cli' ? ' with the photos command' : ` by ${latest.by}`;
+    const by = latest.by === 'curator:web' || latest.by === DELETED_BY || recordStamp(input.layer, latest)?.event ? '' : latest.by === undefined || latest.by === 'cli' ? ' with the photos command' : ` by ${latest.by}`;
     return { detail: `${change.category === 'asset' ? 'Confirmed' : 'Reviewed'}${by} on ${dayToken(latest.at)}.` };
 }
 
@@ -634,7 +641,7 @@ function fixOf(change: CatalogChange, input: LedgerInput, names: Names): Fix | u
         };
         return { type: 'restamp', record: actionName(change, first, names, input), label, target, field: fieldName(first) };
     }
-    return { type: 'hint', text: HINT_ONLY[first.reason ?? 'no-record'] ?? 'Review the change with the photos command, then validate again.' };
+    return { type: 'hint', text: HINT_ONLY[first.reason ?? 'no-record'] ?? 'Review the change with the photos command, then check it again.' };
 }
 
 /** The fields #13's rebase left in conflict, by record (the `working.conflicts` rule's input). */
@@ -649,7 +656,7 @@ function conflictFields(layer: WorkingLayer): { kind: IssueRecord['kind']; id: s
 
 /** A conflict's fix: the edit that settles the field, with the record's full ID. Marking it reviewed would leave the conflicts entry. */
 function conflictFix(change: CatalogChange): Fix {
-    return { type: 'hint', text: 'Keep one value with photos edit, which clears the conflict, then validate again.', command: `photos edit ${change.record.kind === 'site' ? 'site' : change.record.id}` };
+    return { type: 'hint', text: 'Keep one value with photos edit, which clears the conflict, then check it again.', command: `photos edit ${change.record.kind === 'site' ? 'site' : change.record.id}` };
 }
 
 /** The owner's name for a field: "order" for a series' photoIds, "description" for a photo's alt. */
@@ -794,7 +801,7 @@ function waysOf(errors: readonly Issue[], input: LedgerInput, names: Names): Way
         if (!ways.some((entry) => entry.label === way.label && entry.name === way.name)) ways.push(way);
     };
     const toSeries = (id: string, label: string, hash = '') => {
-        if (SERIES_ID_RE.test(id) && input.layer.series.some((series) => series.id === id)) add({ label, name: names.series(id), href: `${SERIES_SCREEN}/${encodeURIComponent(id)}${hash}` });
+        if (SERIES_ID_RE.test(id) && input.layer.series.some((series) => series.id === id) && !names.deleted(id)) add({ label, name: names.series(id), href: `${SERIES_SCREEN}/${encodeURIComponent(id)}${hash}` });
     };
     for (const issue of errors) {
         const { code, record } = issue;
@@ -929,7 +936,7 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
         const own = { record: change.record, field: change.field };
         const fields = conflict || (reasons.length === 0 && seen.errors.length === 0 && !lacks) ? [blockerField(change, own, names)] : reasons.map(({ entry }) => blockerField(change, entry, names));
         seen.blocker.field = list([...new Set([...(lacks ? [PHOTO_FIELD.alt] : []), ...fields, ...seen.errors.map((error) => fieldName({ record: error.record, field: baseField(error.field) }))])]);
-        seen.blocker.message = [conflict ? 'This field changed both here and in the live revision, in different ways.' : '', lacks ? NO_DESCRIPTION : '', ...reasons.map(({ text }) => text), issueText(seen.errors, input, names)].filter(Boolean).join(' ') || 'Review the change, then validate again.';
+        seen.blocker.message = [conflict ? 'This field changed both here and in the live revision, in different ways.' : '', lacks ? NO_DESCRIPTION : '', ...reasons.map(({ text }) => text), issueText(seen.errors, input, names)].filter(Boolean).join(' ') || 'Review the change, then check it again.';
         // The way to each error's fix. A fix already on the row is where its description is settled.
         const ways = waysOf(seen.errors, input, names).filter((way) => row.fix?.type !== 'description' || way.label !== 'Describe it');
         if (ways.length > 0) {
@@ -1022,6 +1029,9 @@ export function panelTarget(diff: CatalogDiff, candidate: CandidateContent, acti
 
 /** The panel's lines: the series and its counts, and one line on its copy. */
 export function panelLines(diff: CatalogDiff, candidate: CandidateContent, active: RevisionContent, seriesId: string | null, names: Names): { count: string; copyLine: string } {
+    // With no series left to open, the panel shows the draft's Work, which a series that leaves has changed.
+    const gone = active.series.filter((was) => !candidate.series.some((series) => series.id === was.id));
+    if (seriesId === null && gone.length > 0) return { count: `Work, without ${gone.length === 1 ? names.series(gone[0].id) : `${gone.length} series that leave`}.`, copyLine: 'No other series changes its photographs or copy.' };
     if (seriesId === null) return { count: 'Work: what visitors see now.', copyLine: 'No series changes its photographs or copy.' };
     const now = candidate.series.find((series) => series.id === seriesId);
     const was = active.series.find((series) => series.id === seriesId);
