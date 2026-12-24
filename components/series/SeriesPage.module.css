@@ -9,6 +9,17 @@
   color: var(--gah-ink);
 }
 
+/* The page's words stop growing at about 1500 px and its photographs don't. From 1920 px the words grow with the window
+   again, by the steps Home's take (HomeChrome.module.css). The page's own title and the menu keep their size. */
+@media (min-width: 120rem) {
+  .page {
+    --gah-type-title: clamp(2.25rem, 1.875vw, 3rem);
+    --gah-type-statement: clamp(1.1875rem, 1vw, 1.5rem);
+    --gah-type-ui: clamp(0.875rem, 0.73vw, 1rem);
+    --gah-type-label: clamp(0.75rem, 0.625vw, 0.875rem);
+  }
+}
+
 .header {
   max-width: 44rem;
   /* The All bodies of work link's box is taller than its words, so they start where the other pages' first words do. */
@@ -57,7 +68,7 @@
 
 /* Authored: the statement, plain-text paragraphs in the serif. */
 .statement {
-  max-width: 62ch;
+  max-width: var(--gah-measure);
   margin-top: clamp(1.25rem, 2.5vw, 2rem);
   color: var(--gah-ink-soft);
   font-family: var(--gah-font-serif);
@@ -89,7 +100,6 @@
   font-size: var(--gah-type-label);
   font-weight: 500;
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 .factList {
@@ -103,7 +113,6 @@
   color: var(--gah-ink-muted);
   font-size: var(--gah-type-label);
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 .fact dd {
@@ -254,19 +263,17 @@
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-label);
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 .sequence {
   margin-top: clamp(3rem, 7vw, 5.5rem);
 }
 
-.sequenceHeading,
-.chapterTitle {
+.sequenceHeading {
   margin: 0 0 1.25rem;
-  font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.25rem);
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+  font-size: var(--gah-type-title);
+  line-height: var(--gah-title-leading);
+  letter-spacing: var(--gah-title-tracking);
 }
 
 .chapter {
@@ -286,7 +293,8 @@
   padding: 0.75rem var(--gah-room-sm, 0px) 0.5rem;
   background: var(--gah-ground);
   mask: linear-gradient(#000 calc(100% - 0.5rem), transparent);
-  font-size: clamp(1.25rem, 1rem + 0.8vw, 1.75rem);
+  font-size: var(--gah-type-subtitle);
+  line-height: var(--gah-subtitle-leading);
 }
 
 /* One across on a phone held upright, so the photograph leads and its words take two or three lines, not seven. DOM order
@@ -572,8 +580,8 @@
   background: transparent;
   color: var(--gah-ink);
   font-family: var(--gah-font-sans);
+  font-weight: 500;
   font-size: var(--gah-type-ui);
-  letter-spacing: var(--gah-label-tracking);
   cursor: pointer;
 }
 
@@ -673,9 +681,9 @@
   display: block;
   margin-top: 0.375rem;
   font-family: var(--gah-font-serif);
-  font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.25rem);
-  line-height: 1.15;
-  letter-spacing: -0.03em;
+  font-size: var(--gah-type-title);
+  line-height: var(--gah-title-leading);
+  letter-spacing: var(--gah-title-tracking);
   overflow-wrap: anywhere;
   text-decoration: underline 1px transparent;
   text-underline-offset: 0.2em;
@@ -700,7 +708,6 @@
   color: var(--gah-ink);
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-ui);
-  letter-spacing: var(--gah-label-tracking);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;

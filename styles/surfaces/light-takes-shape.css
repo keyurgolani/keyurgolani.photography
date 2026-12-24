@@ -10,7 +10,6 @@
   --lts-caption-bg: #fffaea;
   --lts-caption-ink: #292a28;
   --lts-shadow: 0 16px 34px rgba(79, 57, 27, 0.2);
-  /* About's type steps: the statement's heading, and the name plate one step below it. */
+  /* The size of the statement's heading. The name plate takes the title's, a step below it. */
   --lts-type-heading: clamp(2rem, 1.25rem + 2.4vw, 3.375rem);
-  --lts-type-plate: clamp(1.75rem, 1.15rem + 1.6vw, 2.625rem);
 }

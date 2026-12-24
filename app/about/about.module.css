@@ -155,7 +155,7 @@
   background: var(--lts-caption-bg, rgba(41, 42, 40, 0.86));
   color: var(--lts-caption-ink, var(--lts-paper));
   font-family: var(--font-sans), sans-serif;
-  font-size: 0.875rem;
+  font-size: var(--gah-type-ui);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -201,17 +201,17 @@
 .fallbackFullName {
   max-width: 100%;
   font-family: var(--font-serif), serif;
-  font-size: var(--lts-type-plate);
+  font-size: var(--gah-type-title);
   font-weight: 400;
-  line-height: 1;
-  letter-spacing: -0.03em;
+  line-height: var(--gah-title-leading);
+  letter-spacing: var(--gah-title-tracking);
   text-wrap: balance;
 }
 
 .fallbackAlias {
   color: var(--lts-ink-soft);
   font-family: var(--font-sans), sans-serif;
-  font-size: 0.9375rem;
+  font-size: var(--gah-type-ui);
   line-height: 1.4;
 }
 
@@ -261,14 +261,14 @@
   font-size: var(--lts-type-heading);
   font-weight: 400;
   line-height: 1.02;
-  letter-spacing: -0.04em;
+  letter-spacing: var(--gah-display-tracking);
   /* The tight tracking closes the word spaces too, so "A curious" nearly read as one word. */
   word-spacing: 0.08em;
   overflow-wrap: anywhere;
 }
 
 .paragraph {
-  max-width: 61ch;
+  max-width: var(--gah-measure);
   margin: 0 0 0.75rem;
   color: var(--lts-ink-soft);
   font-family: var(--font-serif), serif;
@@ -281,7 +281,7 @@
 /* The biography reads as a note under the statement. */
 .biography {
   margin-block-start: 0.5rem;
-  font-size: 1rem;
+  font-size: var(--gah-type-body);
 }
 
 /* A theme that draws no box round a link at rest sets --lts-links-flush to 1: the links move out by a tile's own
@@ -340,7 +340,6 @@
   color: var(--gah-ink);
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-ui);
-  letter-spacing: var(--gah-label-tracking);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;

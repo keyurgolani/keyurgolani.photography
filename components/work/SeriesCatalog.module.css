@@ -9,6 +9,18 @@
   color: var(--gah-ink);
 }
 
+/* The page's words stop growing at about 1500 px and its photographs don't. From 1920 px the words grow with the window
+   again, by the steps Home's take (HomeChrome.module.css). The page's own title and the menu keep their size. */
+@media (min-width: 120rem) {
+  .page,
+  .foot {
+    --gah-type-title: clamp(2.25rem, 1.875vw, 3rem);
+    --gah-type-statement: clamp(1.1875rem, 1vw, 1.5rem);
+    --gah-type-ui: clamp(0.875rem, 0.73vw, 1rem);
+    --gah-type-label: clamp(0.75rem, 0.625vw, 0.875rem);
+  }
+}
+
 .header {
   max-width: 40rem;
   /* Short: the heading is a label here, so the first entry fits a laptop's first screen, count and all. */
@@ -29,7 +41,7 @@
   margin: 0;
   color: var(--gah-ink-soft);
   font-family: var(--gah-font-sans);
-  font-size: var(--gah-type-statement);
+  font-size: var(--gah-type-body);
   line-height: 1.5;
 }
 
@@ -200,9 +212,9 @@
 /* Authored: the title and the short statement. */
 .seriesTitle {
   margin: 0;
-  font-size: clamp(1.625rem, 1.2rem + 1.4vw, 2.5rem);
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+  font-size: var(--gah-type-title);
+  line-height: var(--gah-title-leading);
+  letter-spacing: var(--gah-title-tracking);
   overflow-wrap: anywhere;
 }
 
@@ -210,8 +222,9 @@
   max-width: 48ch;
   margin: 0.5rem 0 0;
   color: var(--gah-ink-soft);
-  font-family: var(--gah-font-sans);
-  font-size: 0.9375rem;
+  /* The same words, in the same voice, as on Home and at the head of the series. */
+  font-family: var(--gah-font-serif);
+  font-size: var(--gah-type-statement);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -223,7 +236,6 @@
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-label);
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 /* Hover parity: keyboard focus marks the title the same way a pointer does. On the h2, as today, so the line runs
@@ -457,7 +469,6 @@
   color: var(--gah-ink);
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-ui);
-  letter-spacing: var(--gah-label-tracking);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;

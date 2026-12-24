@@ -75,7 +75,7 @@
   --viewer-stage-pad: clamp(0.75rem, 2vw, 1.5rem);
   /* The reading area's own sizes, shared with the lead it keeps in the first screen below. */
   --viewer-reading-pad: clamp(1rem, 2.5vw, 1.75rem);
-  --viewer-title-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem);
+  --viewer-title-size: var(--gah-type-subtitle);
   /* The reading area's share of the first screen, the same for every photograph whatever it holds (9a's fixed stage):
      its accent rule and top padding (4 px over the pad), a title's line, the gap, the first line of a caption, and half a rem under it.
      A tall screen has room for the caption's second line too (below). */
@@ -268,6 +268,7 @@
   color: var(--cc-ink);
   font: inherit;
   font-size: var(--gah-type-ui);
+  font-weight: 500;
   text-align: start;
   text-decoration: none;
   cursor: pointer;
@@ -641,7 +642,6 @@
   color: var(--cc-label);
   font-size: var(--gah-type-label);
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 /* A file that failed (#7): what happened, the alt, and Retry, stacked at the box's foot. The box keeps the
@@ -665,7 +665,6 @@
   margin-top: auto;
 }
 
-/* The sentence says what happened, so it reads as written, in sentence case, not in the missing-image label's capitals. */
 .failedLabel {
   margin: 0;
   color: var(--cc-ink);
@@ -809,7 +808,7 @@
 .unavailableHeading {
   margin: 0;
   font-size: var(--viewer-title-size);
-  line-height: 1.2;
+  line-height: var(--gah-subtitle-leading);
   overflow-wrap: anywhere;
 }
 
@@ -822,7 +821,7 @@
 .unavailableText {
   margin: 0;
   color: var(--cc-ink-soft);
-  font-size: var(--gah-type-statement);
+  font-size: var(--gah-type-body);
   line-height: 1.5;
 }
 
@@ -833,7 +832,6 @@
   border-color: var(--gah-action-rule, var(--gah-action));
   background: var(--gah-action);
   color: var(--gah-action-ink);
-  font-weight: 500;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -882,13 +880,14 @@
 .title {
   margin: 0;
   font-size: var(--viewer-title-size);
-  line-height: 1.2;
+  line-height: var(--gah-subtitle-leading);
   overflow-wrap: anywhere;
 }
 
 /* A description stands in for a caption that isn't there, so it takes the caption's voice: a visitor can't know there are two. */
 .caption,
 .descriptionText {
+  max-width: var(--gah-measure);
   margin: 0;
   font-family: var(--gah-font-serif);
   font-size: var(--gah-type-statement);
@@ -904,7 +903,6 @@
   font-size: var(--gah-type-label);
   font-weight: 500;
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 .pending {

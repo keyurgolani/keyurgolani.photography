@@ -24,11 +24,11 @@
 }
 
 .text {
-  max-width: 34rem;
+  max-width: 30rem;
   margin: 1.25rem 0 0;
   color: var(--gah-ink-soft);
   font-family: var(--gah-font-sans);
-  font-size: var(--gah-type-statement);
+  font-size: var(--gah-type-body);
   line-height: 1.5;
 }
 
