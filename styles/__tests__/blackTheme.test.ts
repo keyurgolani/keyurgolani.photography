@@ -39,6 +39,11 @@ describe("Black's tokens", () => {
         expect(t['--gah-photo-radius']).toBe('0px');
     });
 
+    it("size a sequence print to its own shape and stand it in the slot's lower left corner, on its title, with the hover mark on the print", () => {
+        expect([t['--gah-slot-print'], t['--gah-slot-overflow'], t['--gah-print-margin']]).toEqual(['1', 'visible', 'auto auto 0 0']);
+        expect([t['--gah-slot-mark'], t['--gah-print-mark']]).toEqual(['none', '0 0 0 1px var(--gah-rule-strong)']);
+    });
+
     it("draw the action, keep the focus ring's dark band, and fill the KG mark", () => {
         expect([t['--gah-action'], t['--gah-action-rule'], t['--gah-action-ink']]).toEqual(['transparent', '#f5f5f5', '#f5f5f5']);
         expect([t['--focus-ring-light'], t['--focus-ring-dark']]).toEqual(['#ffffff', '#000000']);

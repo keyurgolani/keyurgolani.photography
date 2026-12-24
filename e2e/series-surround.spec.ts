@@ -69,7 +69,7 @@ const origin = () => {
 };
 const entry = (page: Page, n: number) => page.locator(`#photo-${PHOTOS[n].id}`);
 
-async function open(page: Page, path: string, theme: Choice) {
+async function open(page: Page, path: string, theme: Choice | 'black') {
     await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
     await page.goto(`${origin()}${path}`);
     await waitForHydration(page);
@@ -274,3 +274,18 @@ for (const theme of THEMES) {
         expect(ring.left - ring.offset - ring.width, "the ring's left edge inside the gutter").toBeGreaterThanOrEqual(1);
     });
 }
+
+test('in black, every print stands right over the start of its own title, and the hover mark is the print\'s', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, '/work/mixed', 'black');
+    for (const [n, shape] of SHAPES.entries()) {
+        const { slot, print } = await cut(entry(page, n));
+        const words = await entry(page, n).locator('xpath=..').locator('p').evaluate((el) => el.getBoundingClientRect().left);
+        expect(print.x, `entry ${n}'s print starts with its words`).toBeCloseTo(words, 0);
+        expect(print.y + print.h, `entry ${n}'s print stands on its slot's lower edge`).toBeCloseTo(slot.y + slot.h, 0);
+        expect(print.w / print.h, `entry ${n}'s print is its own shape`).toBeCloseTo(shape.width / shape.height, 1);
+    }
+    await entry(page, 1).hover();
+    await expect(entry(page, 1).locator('img'), 'the mark is on the print').toHaveCSS('box-shadow', /0px 0px 0px 1px$/);
+    await expect(entry(page, 1).locator('[data-photo]'), 'not round the empty slot').toHaveCSS('box-shadow', 'none');
+});
