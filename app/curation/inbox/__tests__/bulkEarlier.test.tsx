@@ -51,6 +51,22 @@ describe('a bulk press after one that got no answer (fc-6)', () => {
         expect(within(summary).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['photo-1.jpg', 'photo-2.jpg']);
     });
 
+    it('offers an approval only while a new photograph is ticked, and says why (gc-10)', async () => {
+        render(<PickBox id="pick-3" value={`${id(3)}:${version}`} approvable={false} />);
+        const approve = () => screen.getByRole('button', { name: 'Leave unassigned: selected rows' });
+        fireEvent.click(box(3));
+        expect(approve()).toHaveAttribute('aria-disabled', 'true');
+        expect(approve()).toHaveAccessibleDescription('Only new photographs are approved, and none is ticked.');
+        expect(screen.getByRole('button', { name: 'Decide later on selected' })).not.toHaveAttribute('aria-disabled');
+        answer = answerOf('partial', 'Sent.', [['done', '']]);
+        await press('Leave unassigned: selected rows');
+        expect(screen.queryByText('Sent.')).toBeNull();
+        fireEvent.click(box(1));
+        expect(approve()).not.toHaveAttribute('aria-disabled');
+        await press('Leave unassigned: selected rows');
+        expect(screen.getByText('Sent.')).toBeInTheDocument();
+    });
+
     it("keeps each row's own reason where only some are the earlier press's", async () => {
         await lose(1);
         fireEvent.click(box(2));

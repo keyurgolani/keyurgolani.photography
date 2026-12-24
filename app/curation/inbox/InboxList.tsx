@@ -54,7 +54,7 @@ function Pick({ item, label, pickable }: { item: InboxItem; label: string; picka
     if (!pickable) return <span className={styles.pickSpacer} aria-hidden="true" />;
     return (
         <label className={styles.pick}>
-            <PickBox key={`${item.id}:${item.version}`} id={`pick-${item.id}`} value={`${item.id}:${item.version}`} />
+            <PickBox key={`${item.id}:${item.version}`} id={`pick-${item.id}`} value={`${item.id}:${item.version}`} approvable={item.type === 'new'} />
             <span className={styles.visuallyHidden}>Select {label}</span>
         </label>
     );
