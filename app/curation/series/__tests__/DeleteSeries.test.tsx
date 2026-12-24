@@ -66,13 +66,16 @@ describe('Delete this series', () => {
         expect(sent.forms).toEqual([]);
     });
 
-    it('shows a refusal and takes the focus to it; a photograph added since closes the question', async () => {
+    it('shows a refusal alone, with the way on, and takes the focus to it', async () => {
         sent.answer = { status: 'stale', action: 'delete', seriesId: 'ser_harbor', message: "This series holds 1 photograph now, so it wasn't deleted.", serial: 1 };
         const { rerender } = show();
         await press('Delete series');
         await press('Yes, delete it');
         expect(screen.getByRole('status')).toHaveTextContent("This series holds 1 photograph now, so it wasn't deleted.");
         expect(screen.getByRole('status')).toHaveFocus();
+        expect(screen.queryByRole('group', { name: /^Delete the series/ })).toBeNull();
+        expect(screen.queryByText('It holds no photographs, so it can be deleted.')).toBeNull();
+        expect(screen.getByRole('link', { name: 'Refresh' })).toBeInTheDocument();
         rerender(<DeleteSeries detail={detail({ version: 5, photoCount: 1, goes: undefined })} activeRevisionId={LIVE} />);
         expect(screen.queryByRole('button', { name: 'Yes, delete it' })).toBeNull();
         expect(screen.getByRole('region')).toHaveTextContent("It holds 1 photograph, so it can't be deleted. Take it out of its sequence first. It stays in the library.");

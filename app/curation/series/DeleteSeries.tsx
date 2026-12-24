@@ -50,6 +50,8 @@ export default function DeleteSeries({ detail, activeRevisionId }: { detail: Ser
         if (answered.status === 'idle' || answered.status === 'done') return;
         // Not deleted, so no page follows to take the focus.
         wasDeletedHere(detail.id);
+        // The question was about a series that isn't as it was, so it's asked again from its button.
+        setAsking(false);
         answerRef.current?.focus();
         // Only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -88,7 +90,8 @@ export default function DeleteSeries({ detail, activeRevisionId }: { detail: Ser
                 </>
             ) : (
                 <form method="post" onSubmit={submit} aria-label="Delete this series" {...submitGate(ready)}>
-                    <p className={styles.hint}>It holds no photographs, so it can be deleted.</p>
+                    {/* Not beside a refusal that says otherwise. */}
+                    {state.status === 'stale' ? null : <p className={styles.hint}>It holds no photographs, so it can be deleted.</p>}
                     <div className={styles.actions}>
                         <button ref={openRef} type="button" className={styles.button} aria-expanded={confirming} aria-controls="delete-confirm" onClick={() => (confirming ? cancel() : setAsking(true))} {...offWhile(pending)}>
                             <Trash2 size={16} aria-hidden="true" />
