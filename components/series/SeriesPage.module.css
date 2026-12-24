@@ -463,7 +463,7 @@
   box-shadow: var(--gah-print-edge, 0 0 0 1px var(--gah-rule-strong));
 }
 
-.entry:focus-visible + .caption .entryTitle {
+.entry:is(:focus-visible, :has([data-pending])) + .caption .entryTitle {
   text-decoration-color: currentColor;
 }
 

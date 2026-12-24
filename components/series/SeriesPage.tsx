@@ -148,6 +148,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                                 frameClassName={styles.coverFrame}
                                 travelName={coverTravelName(page.slug)}
                             />
+                            <LinkPending />
                         </Link>
                         <figcaption className={styles.stageNote}>
                             Photograph {cover.position} of {total}
