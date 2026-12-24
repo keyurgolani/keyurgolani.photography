@@ -264,6 +264,18 @@ describe('The cover and the opening photograph', { timeout: 30_000 }, () => {
         expect(await run(orderForm(await series(root, HARBOR), 'cover', { photoId: p[1], back: 'yes', wasCover: '4,x' }))).toMatchObject({ status: 'invalid' });
     });
 
+    it('gives the cover the wide place on Work, says so, and puts it back with the cover', async () => {
+        const { root, p } = await world();
+        const cover = async () => (await series(root, HARBOR)).cover;
+        const send = async (op: 'cover', fields: Record<string, string>) => run(orderForm(await series(root, HARBOR), op, fields));
+        expect(await send('cover', { photoId: p[1], focal: 'none', wide: 'yes' })).toMatchObject({ status: 'done', message: `fixture-0002.jpg is the cover now, with no focal point, and asks for the wide place on Work. ${PUBLIC}` });
+        expect(await cover()).toEqual({ photoId: p[1], wide: true });
+        await send('cover', { photoId: p[1], focal: 'none' });
+        expect(await cover()).toEqual({ photoId: p[1] });
+        await send('cover', { photoId: p[1], back: 'yes', wasCover: 'none', wasWide: 'yes' });
+        expect(await cover()).toEqual({ photoId: p[1], wide: true });
+    });
+
     it('sets the opening photograph, and clears it', async () => {
         const { root, p } = await world();
         let shown = await series(root, HARBOR);

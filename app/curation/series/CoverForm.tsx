@@ -83,6 +83,9 @@ interface CoverFieldsProps {
 
 type Point = { x: string; y: string };
 
+/** What a cover holds besides its photograph, to tell two apart: its focal point as the record has it, and the wide place. */
+const heldBy = (cover: NonNullable<Cover>) => `${cover.focalPoint ? `${cover.focalPoint.x},${cover.focalPoint.y}` : 'none'}${cover.wide ? ' wide' : ''}`;
+
 const MIDDLE: Point = { x: percentOf(0.5), y: percentOf(0.5) };
 
 /** What the cover form holds before it's set. */
@@ -202,7 +205,7 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
         const photo = now.find((entry) => entry.id === was?.photoId);
         if (!was || !photo) return { fields: {} };
         const wasCover = was.focalPoint ? `${was.focalPoint.x},${was.focalPoint.y}` : 'none';
-        return { fields: {}, undo: { kind: 'cover', op: 'cover', id: photo.id, left: wasCover, text: `${photo.name} was the cover before${was.focalPoint ? ', with a focal point of its own' : ''}.`, fields: () => ({ photoId: photo.id, back: 'yes', wasCover }) } };
+        return { fields: {}, undo: { kind: 'cover', op: 'cover', id: photo.id, left: heldBy(was), text: `${photo.name} was the cover before${was.focalPoint ? ', with a focal point of its own' : ''}.`, fields: () => ({ photoId: photo.id, back: 'yes', wasCover, ...(was.wide ? { wasWide: 'yes' } : {}) }) } };
     };
     const openingPress = (): Press => {
         const { openingPhotoId: was, photos: now } = latest.current;
@@ -210,9 +213,8 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
         return { fields: {}, undo: { kind: 'opening', op: 'opening', id: photo?.id ?? 'none', text: photo ? `${photo.name} was the opening photograph before.` : 'The series had no opening photograph before.', fields: () => ({ photoId: photo?.id ?? 'none' }) } };
     };
     const isHere = (id: string) => photos.some((photo) => photo.id === id);
-    const lastCover = offer('cover', ({ id, left }) => isHere(id) && (cover?.photoId !== id || left !== (cover.focalPoint ? `${cover.focalPoint.x},${cover.focalPoint.y}` : 'none')));
+    const lastCover = offer('cover', ({ id, left }) => isHere(id) && (cover?.photoId !== id || left !== heldBy(cover)));
     const lastOpening = offer('opening', ({ id }) => (id === 'none' ? order.openingPhotoId !== null : isHere(id) && order.openingPhotoId !== id));
-    const focal = cover?.focalPoint ?? null;
     const coverError = errorFor(state, 'cover');
     const focalError = errorFor(state, 'focal');
     const options = photos.map((photo, index) => (
@@ -228,7 +230,7 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
             ) : (
                 <>
                     {/* noValidate: the server words a refusal, by the field, rather than the browser. */}
-                    <form key={`cover:${cover?.photoId ?? ''}:${focal ? `${focal.x},${focal.y}` : ''}`} className={series.subform} method="post" noValidate onSubmit={submit('cover', coverPress)} aria-labelledby="cover-form-heading" {...submitGate(ready)}>
+                    <form key={`cover:${cover ? `${cover.photoId}:${heldBy(cover)}` : ''}`} className={series.subform} method="post" noValidate onSubmit={submit('cover', coverPress)} aria-labelledby="cover-form-heading" {...submitGate(ready)}>
                         <h3 id="cover-form-heading">Cover</h3>
                         <CoverFields photos={photos} cover={cover} options={options} coverRef={coverRef} focalRef={focalRef} coverError={coverError} focalError={focalError} />
                         {focalError ? (
@@ -238,6 +240,13 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                         ) : null}
                         <p className={styles.hint} id="focal-hint">
                             Where a crop of the cover keeps its centre: 0% across is the left edge, and 0% down the top.
+                        </p>
+                        <label className={styles.slot}>
+                            <input type="checkbox" name="wide" value="yes" defaultChecked={cover?.wide === true} aria-describedby="wide-hint" />
+                            Take the wide place on Work
+                        </label>
+                        <p className={styles.hint} id="wide-hint">
+                            On a computer Work shows two covers side by side, one wide and one narrow. Choose this for a cover that needs its whole width. The order stays, and if both ask, nothing changes.
                         </p>
                         <div className={styles.actions}>
                             <button type="submit" className={styles.button} {...offWhile(pending)}>

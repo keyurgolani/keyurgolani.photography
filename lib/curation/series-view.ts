@@ -131,7 +131,7 @@ export interface SeriesOrderView {
     published: boolean;
     photos: SequencePhoto[];
     /** A focal point from 0 to 1 across and down, as the record holds it. */
-    cover: { photoId: string; focalPoint: { x: number; y: number } | null } | null;
+    cover: { photoId: string; focalPoint: { x: number; y: number } | null; wide: boolean } | null;
     openingPhotoId: string | null;
     /** In the order they start. */
     chapters: SequenceChapter[];

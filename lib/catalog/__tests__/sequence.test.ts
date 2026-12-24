@@ -294,6 +294,20 @@ describe('setCover', () => {
         await expectUnchanged({ kind: 'setCover', seriesId: S1, photoId: P[0], focalPoint: null });
     });
 
+    it('gives the cover the wide place on Work and takes it back, apart from its focal point, and another cover starts without it', async () => {
+        await expectApplied({ kind: 'setCover', seriesId: S1, photoId: P[0], wide: true });
+        expect((await series()).cover).toEqual({ photoId: P[0], focalPoint: FOCAL, wide: true });
+        await expectUnchanged({ kind: 'setCover', seriesId: S1, photoId: P[0] });
+        await expectUnchanged({ kind: 'setCover', seriesId: S1, photoId: P[0], wide: true });
+        await expectApplied({ kind: 'setCover', seriesId: S1, photoId: P[0], focalPoint: null });
+        expect((await series()).cover).toEqual({ photoId: P[0], wide: true });
+        await expectApplied({ kind: 'setCover', seriesId: S1, photoId: P[0], wide: false });
+        expect((await series()).cover).toEqual({ photoId: P[0] });
+        await expectApplied({ kind: 'setCover', seriesId: S1, photoId: P[0], wide: true });
+        await expectApplied({ kind: 'setCover', seriesId: S1, photoId: P[1] });
+        expect((await series()).cover).toEqual({ photoId: P[1] });
+    });
+
     it('sets a cover on a series that has none', async () => {
         await apply({ kind: 'remove', seriesId: S1, photoId: P[0] });
         await expectApplied({ kind: 'setCover', seriesId: S1, photoId: P[1] });

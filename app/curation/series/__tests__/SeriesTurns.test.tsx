@@ -49,7 +49,7 @@ const START: SeriesOrderView = {
     version: 7,
     published: true,
     photos: [1, 2, 3, 4, 5].map((n) => ({ id: P(n), name: `Photo ${n}`, thumbnailUrl: null })),
-    cover: { photoId: P(1), focalPoint: { x: 0.4, y: 0.255 } },
+    cover: { photoId: P(1), focalPoint: { x: 0.4, y: 0.255 }, wide: false },
     openingPhotoId: P(2),
     chapters: [{ id: 'ch_dawn', title: 'Dawn', startPhotoId: P(1) }, { id: 'ch_dusk', title: 'Dusk', startPhotoId: P(4) }],
     addable: [{ id: P(9), name: 'Night ferry', thumbnailUrl: null, heldBy: null }],
@@ -94,7 +94,7 @@ function applied(order: SeriesOrderView, fields: Fields): SeriesOrderView {
         case 'insert':
             return { ...order, version, photos: at(rest, { id: fields.photoId, name: `Photo ${Number(fields.photoId.slice(-3))}`, thumbnailUrl: null }, Number(fields.position) - 1) };
         case 'cover':
-            return { ...order, version, cover: { photoId: fields.photoId, focalPoint: null } };
+            return { ...order, version, cover: { photoId: fields.photoId, focalPoint: null, wide: false } };
         case 'chapter-remove':
             return { ...order, version, chapters: order.chapters.filter((chapter) => chapter.id !== fields.chapterId) };
         case 'chapter-add':

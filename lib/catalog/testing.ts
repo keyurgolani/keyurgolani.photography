@@ -104,7 +104,7 @@ export interface TestSeriesSpec {
     chapters?: { id: string; title: string; startPhotoId: string }[];
     openingPhotoId?: string;
     /** Defaults to the first member. */
-    cover?: { photoId: string; focalPoint?: FocalPoint } | null;
+    cover?: { photoId: string; focalPoint?: FocalPoint; wide?: true } | null;
     accent?: string;
     visibility?: Visibility;
     publicationPolicy?: PublicationPolicy;

@@ -42,6 +42,14 @@ describe('scroll-grow', () => {
         expect(rules).toBe(4);
     });
 
+    it('never fades a photograph on a pale ground, where a fade reads as a washed-out print', () => {
+        const dims: string[] = [];
+        css.walkRules((rule) => {
+            if (rule.selector.includes("[data-theme='light']")) rule.walkDecls(/^--grow-dim/, (decl) => void dims.push(`${decl.prop}: ${decl.value}`));
+        });
+        expect(dims).toEqual(['--grow-dim-from: 1', '--grow-dim-to: 1']);
+    });
+
     it("keeps the words' floor where every theme's label still reads at 4.5:1", () => {
         expect(read('styles/scroll-grow.css')).toContain('--grow-copy-from: 0.92;');
         const lin = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
@@ -53,5 +61,22 @@ describe('scroll-grow', () => {
             const [light, dark] = [luminance(text.map((v, i) => v * 0.92 + back[i] * 0.08)), luminance(back)].sort((a, b) => b - a);
             expect((light + 0.05) / (dark + 0.05), `${ink} on ${ground}`).toBeGreaterThanOrEqual(4.5);
         }
+    });
+
+    it("starts Work's first row whole, one entry on a phone and two from 768 px, after every rule it has to win over", () => {
+        const whole = ['--grow-from: 1', '--grow-dim-from: 1', '--grow-image: 1', '--grow-copy-from: 1'];
+        const rows: Record<string, { media: string; decls: string[]; at: number }> = {};
+        let black = -1;
+        css.walkRules((rule) => {
+            const at = css.toString().indexOf(rule.selector);
+            if (rule.selector.startsWith("html[data-theme='black']")) black = at;
+            if (!rule.selector.startsWith('li:')) return;
+            const media = rule.parent?.type === 'atrule' ? (rule.parent as AtRule).params : '';
+            rows[rule.selector] = { media, at, decls: rule.nodes.filter((node) => node.type === 'decl').map((decl) => `${decl.prop}: ${decl.value}`) };
+        });
+        const cover = '> [data-grow]:has([data-cover])';
+        expect(rows[`li:first-child ${cover}`]).toMatchObject({ media: '', decls: whole });
+        expect(rows[`li:nth-child(2) ${cover}`]).toMatchObject({ media: '(min-width: 768px)', decls: whole });
+        for (const { at } of Object.values(rows)) expect(at).toBeGreaterThan(black);
     });
 });

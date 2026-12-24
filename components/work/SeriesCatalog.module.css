@@ -61,6 +61,7 @@
 .entry {
   --work-surround: var(--gah-surround-md, none);
   --work-room: var(--gah-room-md, 0px);
+  --work-reach: calc(max(var(--work-room), var(--focus-ring-width) + var(--focus-ring-offset)) + 0.5rem);
   position: relative;
   border-radius: var(--gah-radius);
 }
@@ -73,15 +74,14 @@
 
 /* The whole entry is the link's target: its ::after covers the entry, above the print, so a click or tap anywhere on
    the cover or the copy opens the series. It reaches past the entry by the cover's surround, or by what the ring
-   paints (its width and offset) where that's more, so the inset ring rings the print from outside and never paints
-   over the copy, which has no side padding (B3's review, 1). That's Dark's 6 px; Light's and Bright's rooms are 6 px
-   or more already. It stays inside the 16 px gutter at 375, and two neighbours' never meet: the column gap is at
-   least 19 px plus both rooms. */
+   paints (its width and offset) where that's more, and half a rem over, so the inset ring rings the print from outside
+   with air between it and the copy, which has no side padding (B3's review, 1). It stays inside the 16 px gutter at
+   375, and two neighbours' never meet: side by side, each stops a pixel short of the middle of the column gap (below). */
 .link::after {
   content: '';
   position: absolute;
   z-index: 1;
-  inset: calc(-1 * max(var(--work-room), var(--focus-ring-width) + var(--focus-ring-offset)));
+  inset: calc(-1 * var(--work-reach));
   border-radius: var(--gah-radius);
 }
 
@@ -100,6 +100,11 @@
   transition: none;
 }
 
+/* In Bright the ring is the frame while it shows: the cover's own dark line would run close inside it as a second one. */
+:global(html[data-theme='bright']) .entry:has(.link:focus-visible) .frame {
+  box-shadow: none;
+}
+
 /* The cover's reserved box: it holds its shape on the ground while the image loads, fails, or is missing. */
 .frame {
   position: relative;
@@ -108,6 +113,8 @@
   border-radius: var(--gah-photo-radius, var(--gah-radius));
   background: var(--gah-surface);
   box-shadow: var(--work-surround);
+  /* The first covers' soft preview, cropped where the photograph will be (components/ResponsivePhoto.tsx). */
+  --photo-lqip-position: var(--focal-x, 50%) var(--focal-y, 50%);
 }
 
 /* The photograph's own box, which travels to the series page without its surround (components/coverTravel.ts). */
@@ -169,6 +176,25 @@
   .frame[data-shape='tall'] {
     aspect-ratio: 4 / 5;
     width: min(100%, calc(82svh * 4 / 5));
+  }
+}
+
+/* A phone held sideways: the height limit makes the cover narrow, so its words stand beside it, as a series page's do.
+   From 768 px the entries pair up instead. */
+@media (min-width: 35rem) and (max-width: 767.98px) and (max-height: 30rem) {
+  .entry {
+    display: flex;
+    align-items: flex-start;
+    gap: calc(1.25rem + var(--work-room));
+  }
+
+  .frame {
+    flex: none;
+    max-width: 58%;
+  }
+
+  .copy {
+    padding-top: 0;
   }
 }
 
@@ -317,6 +343,10 @@
     --work-gap: calc(clamp(1rem, 2.5vw, 2rem) + 2 * var(--gah-room-md, 0px));
   }
 
+  .link::after {
+    inset-inline: max(-1 * var(--work-reach), 1px - 0.5 * var(--work-gap));
+  }
+
   .item {
     grid-column: span 5;
   }
@@ -325,8 +355,8 @@
     scroll-margin-top: 100vh;
   }
 
-  .item:nth-child(4n + 1),
-  .item:nth-child(4n) {
+  /* The 1st and 4th of every four, or the one of a pair the owner gave the wide place (coverSpans()). */
+  .wide {
     grid-column: span 7;
   }
 
@@ -337,21 +367,18 @@
     max-height: 82svh;
   }
 
-  .item:nth-child(4n + 1) .frame,
-  .item:nth-child(4n) .frame {
+  .wide .frame {
     aspect-ratio: 4 / 3;
   }
 
-  .item:nth-child(4n + 2),
-  .item:nth-child(4n + 3) {
+  .item:not(.wide) {
     container-type: inline-size;
   }
 
   /* The wide cover's height, from the narrow column's width. With c a grid column and g the gap, wide is 7c + 6g across
      and narrow 5c + 4g, so three quarters of the wide is 1.05 of the narrow plus 0.3g. A browser without cqi keeps the
      shape, which comes close. */
-  .item:nth-child(4n + 2) .frame,
-  .item:nth-child(4n + 3) .frame {
+  .item:not(.wide) .frame {
     aspect-ratio: 12 / 13;
     width: 100%;
     height: calc(105cqi + 0.3 * var(--work-gap));
@@ -360,6 +387,7 @@
   /* An upright cover with no focal point of its own loses its foot to the row's height, not its head, and grows from its
      top edge. */
   .frame[data-cover='cover'][data-keep='top'] .cover {
+    --photo-lqip-position: 50% 0;
     object-position: 50% 0;
     transform-origin: 50% 0;
   }
@@ -385,7 +413,7 @@
    copy keeps the gutter there anyway. The ring rings the print from inside, so the target grows below only, past the
    count. */
 :global(html[data-theme='black']) .link::after {
-  inset: 0 0 calc(-1 * (var(--focus-ring-width) + var(--focus-ring-offset)));
+  inset: 0 0 calc(-1 * var(--work-reach));
 }
 
 @media (min-width: 768px) {

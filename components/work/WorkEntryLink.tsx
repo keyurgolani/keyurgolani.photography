@@ -23,7 +23,8 @@ const px = (value: string) => parseFloat(value) || 0;
  * - one taller than the screen stays where the browser put it, with its
  *   focused title in view.
  * The box is the entry grown by however far the link's ::after, its target
- * and focus ring (B3), reaches past it, max(--work-room, 6 px) in most
+ * and focus ring (B3), reaches past it, --work-reach (6 px or the
+ * surround, and half a rem) in most
  * themes, and rounded outward, so the ring's edge stays on screen too. Every
  * scroll is instant, so nothing animates, under reduced motion or not.
  */

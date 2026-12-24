@@ -11,8 +11,9 @@ import { CENTER, focal, openableSeries, text, type ScreenCatalog } from './share
  * only published series in authored Work order (compile walks the authored
  * `seriesOrder` and skips draft and hidden series), so this filters nothing
  * by visibility. It picks the fields an entry shows and nothing else: no
- * `photoIds`, `statement`, `slugAliases`, `chapters`, `accent`, `lqip`, alt
- * text, camera facts, or source paths. Leaving out `accent` keeps Chromatic
+ * `photoIds`, `statement`, `slugAliases`, `chapters`, `accent`, alt
+ * text, camera facts, or source paths, and no `lqip` past the first row's
+ * covers, the ones a visitor waits for. Leaving out `accent` keeps Chromatic
  * Chapters off Work. Every prop the page hands a client component ships to
  * visitors, so this allowlist bounds those props too.
  */
@@ -32,7 +33,12 @@ export interface WorkCover {
     unfocused?: true;
     /** The photo's authored crop, `cover` by default. */
     crop: Crop;
+    /** Only on the first two entries' covers, which the page paints first, and only cropped ones: behind a whole photograph it would show at the sides. */
+    lqip?: string;
 }
+
+/** How many covers paint over a soft preview: the first row, about 200 bytes each. */
+const PREVIEWED = 2;
 
 /** One entry on Work. */
 export interface WorkSeriesSummary {
@@ -51,6 +57,8 @@ export interface WorkSeriesSummary {
         /** Published photographs in the series. */
         photoCount: number;
     };
+    /** The owner gave its cover the wide place of its row on Work. Left out otherwise. */
+    wide?: true;
     /** Null when the cover can't be shown, so the entry renders text-led with its link intact. */
     cover: WorkCover | null;
 }
@@ -75,11 +83,11 @@ export interface WorkSource {
  * cover outside the series' resolved members (#8's `order.cover` keeps it
  * inside at publish; a draft may have left it out), or an unusable set.
  */
-function coverOf(series: SeriesRecord, members: readonly Photo[]): WorkCover | null {
+function coverOf(series: SeriesRecord, members: readonly Photo[], previewed: boolean): WorkCover | null {
     const photoId = series.cover?.photoId;
     // Members are the series' photoIds that resolve, so a cover from anywhere else finds nothing.
     const photo = typeof photoId === 'string' ? members.find((member) => member.id === photoId) : undefined;
-    const image = photo ? imageOf(photo, false) : null;
+    const image = photo ? imageOf(photo, previewed && photo.crop !== 'contain') : null;
     if (!photo || image === null) return null;
     const authored = focal(series.cover.focalPoint) ?? focal(photo.focalPoint);
     return {
@@ -110,9 +118,10 @@ export function workCatalogOf(source: WorkSource, routes: Pick<RouteBuilder, 'se
             slug: record.slug,
             href: routes.seriesHref(record.slug),
             title: record.title,
+            ...(record.cover?.wide === true ? { wide: true as const } : {}),
             shortStatement: text(record.shortStatement),
             derived: { photoCount: record.derived.photoCount },
-            cover: coverOf(record, members),
+            cover: coverOf(record, members, series.length < PREVIEWED),
         });
     }
     return { catalogRevision: source.revisionId, series };

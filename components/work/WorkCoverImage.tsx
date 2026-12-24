@@ -4,7 +4,7 @@ import { useState, ViewTransition, type CSSProperties } from 'react';
 import { COVER_TRAVEL } from '@/components/coverTravel';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
 import { useWhenBackOnline } from '@/components/site/onlineStatus';
-import { useCoverStandIn } from '@/components/useCoverStandIn';
+import { arriveInFrame, useCoverStandIn } from '@/components/useCoverStandIn';
 // Types only: the projection modules pull node:crypto in through lib/media/url.ts, which must stay out of the client bundle.
 import type { WorkCover } from '@/lib/catalog/projections/work';
 import { coverSizes, isTallCover, type CoverSpan } from './coverSizes';
@@ -18,7 +18,7 @@ export interface WorkCoverImageProps {
      * at low priority, so the lead has a slow link to itself first (#172's LCP bar). The rest load lazily (#3).
      */
     loading?: 'lead' | 'eager' | 'lazy';
-    /** Its entry's share of the row above 768 px (coverSpan()). */
+    /** Its entry's share of the row above 768 px (coverSpans()). */
     span?: CoverSpan;
     /** The name it shares with the cover on its series page, so the photograph travels between the two (coverTravelName()). */
     travelName?: string;
@@ -53,7 +53,7 @@ export default function WorkCoverImage({ cover, loading = 'lazy', span = 'wide',
     const keepTop = isTallCover(cover) && cover.unfocused === true;
     return (
         <div className={styles.frame} style={focal} data-cover={cover.crop} data-shape={isTallCover(cover) ? 'tall' : undefined} data-keep={keepTop ? 'top' : undefined}>
-            <ViewTransition name={travelName} {...COVER_TRAVEL}>
+            <ViewTransition name={travelName} {...COVER_TRAVEL} onShare={() => arriveInFrame(travelName)}>
                 <ResponsivePhoto
                     ref={image}
                     asset={cover}

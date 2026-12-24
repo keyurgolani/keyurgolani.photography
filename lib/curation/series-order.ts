@@ -148,7 +148,7 @@ function chapterTitle(form: FormData): string {
 
 /** Put it back, after a change: what it cleared or moved besides, each made again only while nothing else has taken its place. */
 interface PutBack {
-    cover: { focalPoint: { x: number; y: number } | null } | null;
+    cover: { focalPoint: { x: number; y: number } | null; wide: boolean } | null;
     opening: boolean;
     chapterId: string | null;
 }
@@ -159,7 +159,7 @@ function putBackFrom(form: FormData): PutBack | null {
     const [x, y] = (cover ?? '').split(',').map(Number);
     if (cover !== null && cover !== 'none' && !isFocalPoint({ x, y })) invalid("The form's focal point isn't one. Refresh the page.");
     return {
-        cover: cover === null ? null : { focalPoint: cover === 'none' ? null : { x, y } },
+        cover: cover === null ? null : { focalPoint: cover === 'none' ? null : { x, y }, wide: field(form, 'wasWide') === 'yes' },
         opening: field(form, 'wasOpening') === 'yes',
         chapterId: field(form, 'wasChapter') === null ? null : chapterFrom(form, 'wasChapter'),
     };
@@ -170,7 +170,7 @@ type Request =
     | { kind: 'insert'; photoId: string; position: number; back: PutBack | null }
     | { kind: 'move'; photoId: string; position: number; back: PutBack | null }
     | { kind: 'remove'; photoId: string }
-    | { kind: 'cover'; photoId: string; focalPoint: { x: number; y: number } | null }
+    | { kind: 'cover'; photoId: string; focalPoint: { x: number; y: number } | null; wide: boolean }
     | { kind: 'opening'; photoId: string | null }
     | { kind: 'chapter-add'; title: string; startPhotoId: string; back: PutBack | null }
     | { kind: 'chapter-move'; chapterId: string; startPhotoId: string }
@@ -190,14 +190,15 @@ function requested(kind: SeriesOrderKind, form: FormData): Request {
             const photoId = photoFrom(form, 'photoId', { message: `Choose the cover. ${NOTHING}`, field: 'cover' });
             // The cover before, with its point as the record held it, finer than the page's percentages.
             const back = putBackFrom(form)?.cover;
-            if (back) return { kind, photoId, focalPoint: back.focalPoint };
+            if (back) return { kind, photoId, ...back };
+            const wide = field(form, 'wide') === 'yes';
             const focal = field(form, 'focal');
             if (focal !== 'none' && focal !== 'set') return invalid('The form is missing a field. Refresh the page.');
-            if (focal === 'none') return { kind, photoId, focalPoint: null };
+            if (focal === 'none') return { kind, photoId, focalPoint: null, wide };
             const point = { x: percent(field(form, 'focalX')), y: percent(field(form, 'focalY')) };
             // As `--focal x,y` takes it, each from 0 to 1, which the page shows as a percentage.
             if (!isFocalPoint(point)) invalid(`A focal point is two numbers from 0 to 100: how far across the photograph, and how far down. ${NOTHING}`, 'focal');
-            return { kind, photoId, focalPoint: point };
+            return { kind, photoId, focalPoint: point, wide };
         }
         case 'opening': {
             const value = field(form, 'photoId') ?? '';
@@ -230,7 +231,7 @@ function toOp(request: Request, record: AuthoredSeries): SeriesOp {
         case 'remove':
             return { kind: 'remove', seriesId, photoId: request.photoId };
         case 'cover':
-            return { kind: 'setCover', seriesId, photoId: request.photoId, focalPoint: request.focalPoint };
+            return { kind: 'setCover', seriesId, photoId: request.photoId, focalPoint: request.focalPoint, wide: request.wide };
         case 'opening':
             return { kind: 'setOpeningPhoto', seriesId, photoId: request.photoId };
         case 'chapter-add':
@@ -274,7 +275,7 @@ async function doneText(request: Request, before: AuthoredSeries, name: Namer): 
             return `Took ${await name(request.photoId)} out of the series.`;
         case 'cover': {
             const point = request.focalPoint;
-            return `${await name(request.photoId)} is the cover now${point ? `, with its focal point ${percentText(point.x)} across and ${percentText(point.y)} down` : ', with no focal point'}.`;
+            return `${await name(request.photoId)} is the cover now${point ? `, with its focal point ${percentText(point.x)} across and ${percentText(point.y)} down` : ', with no focal point'}${request.wide ? ', and asks for the wide place on Work' : ''}.`;
         }
         case 'opening':
             return request.photoId === null ? 'The series has no opening photograph now, so it opens on its first photograph.' : `${await name(request.photoId)} is the opening photograph now.`;
@@ -417,7 +418,7 @@ async function madeAgain(root: string, lock: LockContext, base: string | null, p
     const seriesId = before.id;
     const chapter = before.chapters.find((entry) => entry.id === back.chapterId && entry.startPhotoId === before.photoIds.filter((id) => id !== photoId)[position - 1]);
     const steps: { op: SeriesOp; what: string }[] = [
-        ...(back.cover && before.cover === null ? [{ op: { kind: 'setCover' as const, seriesId, photoId, focalPoint: back.cover.focalPoint }, what: 'the cover' }] : []),
+        ...(back.cover && before.cover === null ? [{ op: { kind: 'setCover' as const, seriesId, photoId, ...back.cover }, what: 'the cover' }] : []),
         ...(back.opening && before.openingPhotoId === undefined ? [{ op: { kind: 'setOpeningPhoto' as const, seriesId, photoId }, what: 'the opening photograph' }] : []),
         ...(chapter ? [{ op: { kind: 'moveChapterStart' as const, seriesId, chapterId: chapter.id, startPhotoId: photoId }, what: `the start of the chapter ${chapter.title.trim()}` }] : []),
     ];
@@ -712,7 +713,7 @@ export async function seriesOrderView(root: string, record: AuthoredSeries): Pro
         version: record.version,
         published,
         photos: members,
-        cover: record.cover ? { photoId: record.cover.photoId, focalPoint: record.cover.focalPoint ?? null } : null,
+        cover: record.cover ? { photoId: record.cover.photoId, focalPoint: record.cover.focalPoint ?? null, wide: record.cover.wide === true } : null,
         openingPhotoId: record.openingPhotoId ?? null,
         chapters: record.chapters.map((chapter) => ({ id: chapter.id, title: chapter.title, startPhotoId: chapter.startPhotoId })),
         addable,

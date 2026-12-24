@@ -46,7 +46,7 @@ const ORDER: SeriesOrderView = {
         { id: P(2), name: 'harbor-2.jpg', thumbnailUrl: null },
         { id: P(3), name: 'harbor-3.jpg', thumbnailUrl: null },
     ],
-    cover: { photoId: P(1), focalPoint: { x: 0.4, y: 0.255 } },
+    cover: { photoId: P(1), focalPoint: { x: 0.4, y: 0.255 }, wide: false },
     openingPhotoId: P(2),
     chapters: [
         { id: 'ch_dawn', title: 'Dawn', startPhotoId: P(1) },

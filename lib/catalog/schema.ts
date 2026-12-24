@@ -93,7 +93,8 @@ export const publicPhotoRecordSchema = z.strictObject({ ...photoFields, alt: pub
 export const candidatePhotoRecordSchema = z.strictObject({ ...photoFields, alt: candidateAltSchema });
 
 const chapterSchema = z.strictObject({ id: z.string().min(1), title: z.string().min(1), startPhotoId: photoId });
-const coverSchema = z.strictObject({ photoId, focalPoint: focalPointSchema.optional() });
+/** `wide`: side by side with its neighbour on Work, this one takes the wide place, for a cover that needs its width. */
+const coverSchema = z.strictObject({ photoId, focalPoint: focalPointSchema.optional(), wide: z.literal(true).optional() });
 
 export const seriesRecordSchema = z.strictObject({
     id: seriesRef,

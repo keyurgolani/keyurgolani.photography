@@ -193,7 +193,8 @@ describe('every screen projection serializes byte for byte as pinned', () => {
             // v1.6.0 removed v1.4.0's records route, and its pin, homePhotos, with it.
             homeLoop: '5999cf58decb7068fd1c216d131a9fddb125ae81192d61dcf9477a96beb6f889',
             // A cover with no focal point of its own says so, `unfocused`; without that field the pin is what it was.
-            work: '04af71cc95d55489fcb37d22e9ad31ce30b13cf2cb6f0adadedcefcdbbaf6856',
+            // Round four: the first two covers carry their soft preview, `lqip`.
+            work: '081de7e721bc21f0546454af99aac6167630feed2ada54fd5c05aa7dccd4bbe0',
             // v2.0.0: the cover carries its photograph's title, and 'Pinned-Long' answers a 308, not a not-found.
             // v2.0.0: each page carries prevHref (null on the first) and focusPhotoId (null without ?photo=), and the walk
             // adds ?photo= pages for the second page, the first, another series' photograph and an unknown one.
@@ -218,7 +219,7 @@ describe('every screen projection serializes byte for byte as pinned', () => {
             // v2.0.0: as on the public routes.
             home: 'd7b92f5ffdc0789a3c442d623fb459065f87dd851adb40a58e710d3c324e8d12',
             homeLoop: '5999cf58decb7068fd1c216d131a9fddb125ae81192d61dcf9477a96beb6f889',
-            work: 'c41aff700e0986dba4d483d4bf8a51310a0c8556b147acb3cacb77cee2d7ee9f',
+            work: '39b282f1b5027d4899edc6a636d744e5b495b896e906e3704e86dc7964ce014e',
             // 16-2: a series page's continuation path comes from the route builder, so a preview's points at its own mirror.
             // v2.0.0: as on the public routes.
             series: 'de3799001e9b8a24224d3ac5f64e09d1a89be267234716b6e9b44b2ea0e7fd0a',
