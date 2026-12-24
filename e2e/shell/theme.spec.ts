@@ -17,6 +17,18 @@ test.skip(({ isMobile }) => isMobile, 'The desktop project covers it. SiteNav ru
 test.use({ baseURL: CATALOG_ORIGIN });
 
 const control = (page: Page) => page.getByRole('button', { name: /^Theme:/ });
+
+/**
+ * Presses a choice in the open menu at its place on the screen, as a visitor does. click() asks Chromium to scroll the
+ * radio into view first, and about once in a hundred it scrolls the page under the fixed menu, which closes the menu.
+ */
+async function pick(page: Page, name: RegExp) {
+    const row = page.getByRole('radio', { name });
+    await expect(row).toBeVisible();
+    await page.waitForFunction(() => document.querySelector('.theme-menu-popover')?.getAnimations({ subtree: true }).every((a) => a.playState === 'finished'));
+    const box = (await row.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
 /** The body's background, or '' while the parser hasn't reached the body yet. */
 const bodyBackground = (page: Page) => page.evaluate(() => (document.body ? getComputedStyle(document.body).backgroundColor : ''));
 /** Dark's ground, on every page: the shell's Gallery After Hours. */
@@ -136,7 +148,7 @@ test("today's stored dark stays Dark, the preview's charcoal reads as Dark, and 
 
     await control(page).click();
     // A pointer's choice applies in the view transition's callback, a frame later.
-    await page.getByRole('radio', { name: /^Black/ }).click();
+    await pick(page, /^Black/);
     await expect(page.getByRole('radio', { name: /^Black/ })).toBeChecked();
     await expect(html).toHaveAttribute('data-theme', 'black');
     await expect(html).toHaveAttribute('data-theme-choice', 'black');
@@ -212,7 +224,7 @@ test('a choice in the control applies at once, is stored, and a reload keeps it 
 
     await control(page).click();
     // A pointer's choice applies in the view transition's callback, a frame later.
-    await page.getByRole('radio', { name: /^Light/ }).click();
+    await pick(page, /^Light/);
     await expect(page.getByRole('radio', { name: /^Light/ })).toBeChecked();
     await expect(html).toHaveAttribute('data-theme', 'light');
     expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('light');
