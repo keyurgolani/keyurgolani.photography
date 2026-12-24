@@ -261,6 +261,9 @@ test('ticking rows brings their actions to the bottom edge, and Put in series ap
     await bulk.getByRole('button', { name: 'Put in series' }).press('Enter');
     const series = bulk.getByRole('combobox', { name: 'Series for the selected rows' });
     await checkSurface(page, { controls: [bulk.getByRole('button'), series] });
+    // The list keeps its label's space above it, so the two meet at the foot (fc-26).
+    const foot = async (part: typeof series) => (await part.boundingBox().then((box) => box!.y + box!.height));
+    expect(await foot(bulk.getByRole('button', { name: 'Approve selected into this series' }))).toBeCloseTo(await foot(series), 0);
     await series.selectOption(INBOX_SERIES.draft.id);
     await bulk.getByRole('button', { name: 'Approve selected into this series' }).click();
     const answer = page.getByRole('status', { name: 'Bulk answer' });
