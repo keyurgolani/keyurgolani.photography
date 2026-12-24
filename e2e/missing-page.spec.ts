@@ -59,6 +59,18 @@ async function moveTo(page: Page, path: string): Promise<void> {
     await page.evaluate((href) => (window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push(href), path);
 }
 
+test('an address typed with capitals goes to its page for good, and one that is no page stays missing', async ({ request }) => {
+    const answer = async (path: string) => {
+        const response = await request.get(`${origin()}${path}`, { maxRedirects: 0 });
+        return [response.status(), response.headers()['location'] ?? null];
+    };
+    expect(await answer('/About?utm_source=card')).toEqual([308, '/about?utm_source=card']);
+    expect(await answer('/WORK')).toEqual([308, '/work']);
+    for (const path of ['/Work/shore', '/work/Shore', '/WORK/SHORE']) expect(await answer(path), path).toEqual([308, '/work/shore']);
+    expect(await answer('/Work/shore?photo=x')).toEqual([308, '/work/shore?photo=x']);
+    for (const path of ['/Work/unknown', '/Nothing', '/About/x', '/Work/shore/photo/nope']) expect(await answer(path), path).toEqual([404, null]);
+});
+
 test('a dead photograph link offers its series, and one of a draft, hidden or unknown series only Work', async ({ page }) => {
     for (const slug of ['shore', 'old-shore', 'Shore']) {
         expect((await page.goto(`${origin()}/work/${slug}/photo/${NOWHERE}`))?.status(), slug).toBe(404);

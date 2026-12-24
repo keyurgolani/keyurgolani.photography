@@ -165,7 +165,7 @@ const PRIVATE: [string, string][] = [
 /** Paths outside /assets/photos, which pass whatever the data root holds. /gallery is the one that moved. */
 const OUTSIDE = [
     '/', '/work', '/about', '/api/photos', '/api/ready', '/assets/sibling/x.png', '/favicon.ico', '/assets/photo/x.jpg', '/assets/my-photos/x.jpg',
-    '/assets/photos/../sibling/x.png', '/galleryx', '/gallery/x', '/Gallery', '/_next/static/chunks/%5Broot-of-the-server%5D__0a1b2c._.js',
+    '/assets/photos/../sibling/x.png', '/galleryx', '/gallery/x', '/_next/static/chunks/%5Broot-of-the-server%5D__0a1b2c._.js',
 ];
 
 /** Every url under /assets/photos that /_next/image is refused, however it's spelled. */
