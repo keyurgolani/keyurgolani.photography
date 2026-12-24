@@ -33,6 +33,13 @@ function sameChrome(a: ViewerChromeState | null, b: ViewerChromeState): boolean 
 
 const NO_PEEKS: ReadonlyMap<string, ViewerPeek> = new Map();
 
+/** The photograph a move left, by peekKey, the way the move went, and the one left before it that is still sliding out beyond it, or null. */
+interface Leaving {
+    key: string;
+    step: ViewerStep;
+    before: string | null;
+}
+
 type PrefetchOptions = NonNullable<Parameters<ReturnType<typeof useRouter>['prefetch']>[1]>;
 /**
  * Next's `PrefetchKind.FULL`, which `next/navigation` doesn't export: the whole page, not only up to a loading
@@ -234,7 +241,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
      * been on the photograph it's the only peek beside the stage, and it goes once the slide lands, so a photograph
      * passed stops loading (#6 gap 30): a visitor who never drags has no use for it there.
      */
-    const [leaving, setLeaving] = useState<string | null>(null);
+    const [leaving, setLeaving] = useState<Leaving | null>(null);
     /** Counts the arrivals' slides, so a slide stopped by the next one doesn't clear that one's `leaving`. */
     const slides = useRef(0);
     const requested = useRef(new Set<string>());
@@ -402,9 +409,11 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         if (motion !== null && !reduced) {
             // The photograph left slides out beside this one, and is beside the stage until the slide lands.
             const slide = ++slides.current;
-            setLeaving(left);
+            // Pressed on before the last one had left the screen: that one goes on beyond it, so the stage is never bare.
+            const step = moved?.direction ?? null;
+            setLeaving((last) => (left === null || step === null ? null : { key: left, step, before: last?.step === step ? last.key : null }));
             root?.toggleAttribute('data-waited', performance.now() - askedAt.current > WAITED_MS);
-            motion.arrive(moved?.direction ?? null, () => {
+            motion.arrive(step, () => {
                 if (slides.current !== slide) return;
                 setLeaving(null);
                 root?.removeAttribute('data-waited');
@@ -884,9 +893,14 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const besideStage = useMemo<ReadonlyMap<string, ViewerPeek>>(() => {
         if (reduced) return NO_PEEKS;
         if (touched) return peeks;
-        const peek = leaving === null ? undefined : peeks.get(leaving);
-        return leaving === null || peek === undefined ? NO_PEEKS : new Map([[leaving, peek]]);
+        const peek = leaving === null ? undefined : peeks.get(leaving.key);
+        return leaving === null || peek === undefined ? NO_PEEKS : new Map([[leaving.key, peek]]);
     }, [reduced, touched, peeks, leaving]);
+    /** The photograph left before the last one, while it is still on its way out. */
+    const farther = useMemo(() => {
+        const peek = leaving === null || leaving.before === null ? undefined : peeks.get(leaving.before);
+        return leaving === null || peek === undefined ? null : { side: leaving.step === 'next' ? ('previous' as const) : ('next' as const), peek };
+    }, [peeks, leaving]);
     const context = useMemo<ViewerShellContext>(
         () => ({
             mode,
@@ -897,11 +911,12 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             technicalOpen,
             setTechnicalOpen,
             peeks: besideStage,
+            farther,
             busy,
             reportUnavailable,
             close,
         }),
-        [mode, chrome, zoomed, headingId, report, technicalOpen, besideStage, busy, reportUnavailable, close],
+        [mode, chrome, zoomed, headingId, report, technicalOpen, besideStage, farther, busy, reportUnavailable, close],
     );
     // The counter, the accents and the arrows' ends show a move once it's decided, before its photograph arrives, the
     // accent from every peek the shell has, beside the stage or not. Under reduced motion nothing slides, so they

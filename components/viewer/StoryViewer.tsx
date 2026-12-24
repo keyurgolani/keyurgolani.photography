@@ -161,13 +161,14 @@ function Photograph({ photoId, image, alt, zoomed, largest, failed, setFailed }:
  * (9a), in its own fitted box, at the same sizes the photograph asks for, so
  * the file it loads is the one the photograph shows once the move lands.
  * Decorative: it's the next photograph's picture, not its content, so it's
- * hidden from assistive technology, and its box isn't a figure.
+ * hidden from assistive technology, and its box isn't a figure. `far` puts
+ * it one place further out.
  */
-function Peek({ side, peek }: { side: 'previous' | 'next'; peek: ViewerPeek }) {
+function Peek({ side, peek, far = false }: { side: 'previous' | 'next'; peek: ViewerPeek; far?: boolean }) {
     const { image } = peek;
     const [failed, setFailed] = useState(false);
     return (
-        <div className={styles.peek} style={{ '--slot': side === 'next' ? 1 : -1 } as CSSProperties} data-viewer-peek={side} aria-hidden="true">
+        <div className={styles.peek} style={{ '--slot': (side === 'next' ? 1 : -1) * (far ? 2 : 1) } as CSSProperties} data-viewer-peek={far ? 'far' : side} aria-hidden="true">
             {image === null || failed ? (
                 <div className={styles.missing} style={image === null ? undefined : ({ '--ratio': `${image.width} / ${image.height}` } as CSSProperties)}>
                     <span className={styles.missingLabel}>{UNAVAILABLE_LABEL}</span>
@@ -278,6 +279,7 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
     const peekOf = (photoId: string | null) => (zoomedIn || photoId === null ? undefined : peeks?.get(peekKey(viewer.catalogRevision, photoId)));
     const previousPeek = peekOf(viewer.previousPhotoId);
     const nextPeek = peekOf(viewer.nextPhotoId);
+    const farther = zoomedIn ? null : (shell?.farther ?? null);
 
     const content: ReactNode = (
         <>
@@ -328,6 +330,7 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                         />
                     )}
                     {nextPeek && <Peek key={viewer.nextPhotoId} side="next" peek={nextPeek} />}
+                    {farther && <Peek side={farther.side} peek={farther.peek} far />}
                 </div>
             </div>
 

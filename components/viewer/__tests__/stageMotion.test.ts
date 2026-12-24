@@ -62,6 +62,18 @@ describe('StageMotion: a swipe\'s settle across its page\'s arrival', () => {
         return track;
     };
 
+    it('slides in from two places over at most, where the farthest photograph kept is, however many presses pile up', () => {
+        const root = document.createElement('div');
+        document.body.append(root);
+        const motion = new StageMotion(root);
+        // No frame between them: each slide is still at its start when the next page arrives.
+        for (let press = 0; press < 4; press += 1) {
+            trackIn(root);
+            motion.arrive('next');
+        }
+        expect(made.map(({ keyframes }) => keyframes[0].transform)).toEqual([PITCH, 2 * PITCH, 2 * PITCH, 2 * PITCH].map((x) => `translate3d(${x}px, 0, 0)`));
+    });
+
     it('goes on on the new track with the same animation, on its own clock, moved one stage over: never a fresh one from a copy of its time', () => {
         const root = document.createElement('div');
         document.body.append(root);

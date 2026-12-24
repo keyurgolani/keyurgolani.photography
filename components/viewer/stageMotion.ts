@@ -191,7 +191,10 @@ export class StageMotion {
             landed();
             return;
         }
-        const from = leaving + (step === 'next' ? this.pitch() : -this.pitch());
+        // Two places over at most, where the farthest photograph kept is: a stalled browser can let presses pile up past
+        // it, and the stage would stand empty.
+        const pitch = this.pitch();
+        const from = Math.max(-2 * pitch, Math.min(2 * pitch, leaving + (step === 'next' ? pitch : -pitch)));
         this.settle(element, from, 0, null, 0, 'commit', CONTROL_SLOPE, landed);
     }
 
