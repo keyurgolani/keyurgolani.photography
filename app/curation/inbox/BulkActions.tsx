@@ -3,7 +3,7 @@
 import { Fragment, startTransition, useActionState, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Check } from 'lucide-react';
 import styles from '../curator.module.css';
-import { keepPage } from '../keepPage';
+import { EARLIER_ROW, keepPage } from '../keepPage';
 import { bulkItems } from './actions';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import { carryDraft, forgetPicks, holdsDraft, lastSeries, rememberedPicks, rememberPick, rememberSeries } from './journey';
@@ -159,8 +159,11 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
     const held = pending ? [] : press.held.map((eventId) => ({ eventId, message: HELD_WORDS }));
     const left = [...held, ...(answered?.results.filter((result) => result.status !== 'done') ?? [])];
     const rowOf = (eventId: string): BulkRow => rows[eventId] ?? press.rows[eventId] ?? { label: 'An item no longer on this page', href: `/curation/inbox?item=${eventId}#item` };
-    const leftTitle = left.length === 1 ? '1 item was left as it is' : `${left.length} items were left as they are`;
-    const entries: SummaryEntry[] = left.map((result) => ({ text: rowOf(result.eventId).label, href: rowOf(result.eventId).href, note: result.message }));
+    // A press that got no answer may have done these already, so nothing here says they weren't: once for them all, where they're all it left.
+    const earlier = left.filter((result) => result.message === EARLIER_ROW).length;
+    const allEarlier = earlier > 0 && earlier === left.length;
+    const leftTitle = allEarlier ? 'Your earlier press may have gone through. Refresh to see.' : left.length === 1 ? '1 item was left as it is' : `${left.length} items were left as they are`;
+    const entries: SummaryEntry[] = left.map((result) => ({ text: rowOf(result.eventId).label, href: rowOf(result.eventId).href, ...(allEarlier ? {} : { note: result.message }) }));
     // A8 review S1: what items that went through said of their own, with the headline, each thing once.
     const notes = bulkNotes(answered?.results ?? []);
     const went = answered?.status === 'done' || answered?.status === 'partial';
@@ -222,7 +225,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
             ) : null}
             {/* What went through, said once. A refusal of the whole selection is the summary's alone. */}
             <div role="status" aria-label="Bulk answer" className={styles.bulkAnswer} ref={answerRef} tabIndex={-1}>
-                {answered && answered.status !== 'invalid' ? (
+                {answered && answered.status !== 'invalid' && (went || earlier === 0) ? (
                     // In the done tone and with its check, as an item's own answer, unless nothing went through.
                     <div key={answered.serial} className={went ? `${styles.notice} ${styles.arrival}` : undefined} data-tone={went ? 'done' : undefined}>
                         {went ? <Check size={17} aria-hidden="true" /> : null}
@@ -246,7 +249,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
             {answered?.status === 'invalid' ? (
                 <ErrorSummary id="bulk-summary" title={answered.message} focusKey={answered.serial} state="invalid" entries={answered.field === 'series' ? [{ text: 'The series to put them in', href: '#bulk-series', target: 'bulk-series' }] : firstPick ? [{ text: 'The items to select', href: `#${firstPick}`, target: firstPick }] : []} />
             ) : left.length > 0 ? (
-                <ErrorSummary id="bulk-summary" title={leftTitle} focusKey={press.sent ? (answered?.serial ?? 0) : -press.serial} state={answered?.status ?? 'refused'} entries={entries} />
+                <ErrorSummary id="bulk-summary" title={leftTitle} focusKey={press.sent ? (answered?.serial ?? 0) : -press.serial} state={answered?.status ?? 'refused'} tone={allEarlier ? 'change' : undefined} entries={entries} />
             ) : null}
         </form>
     );
