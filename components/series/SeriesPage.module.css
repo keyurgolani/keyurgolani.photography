@@ -174,7 +174,7 @@
   border-radius: var(--gah-photo-radius, var(--gah-radius));
   background: var(--gah-surface);
   box-shadow: var(--series-cover-surround);
-  transition: box-shadow var(--motion-fast) var(--ease-standard);
+  transition: box-shadow var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 
 /* The cover's link to its Viewer takes the same width cap, from the page's
@@ -362,7 +362,7 @@
   border-radius: var(--gah-photo-radius, var(--gah-radius));
   background: var(--gah-surface);
   box-shadow: var(--thumb-surround);
-  transition: box-shadow var(--motion-fast) var(--ease-standard);
+  transition: box-shadow var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 
 /* A series of upright photographs alone gets upright frames (allUpright(), SeriesSequence.tsx), so each fills its own
@@ -489,6 +489,13 @@
 @media (hover: hover) and (pointer: fine) {
   .entry:hover + .caption .entryTitle {
     text-decoration-color: currentColor;
+  }
+}
+
+/* A press, the same one Work's covers give, which is a phone's only answer. */
+@media (prefers-reduced-motion: no-preference) {
+  .page a:active [data-photo] {
+    transform: scale(0.98);
   }
 }
 
