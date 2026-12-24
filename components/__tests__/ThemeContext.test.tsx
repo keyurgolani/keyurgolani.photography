@@ -272,6 +272,39 @@ describe('ThemeProvider', () => {
     }
   });
 
+  it("paints the browser's bar again when a navigation writes the metas afresh", async () => {
+    html.setAttribute('data-theme', 'black');
+    html.setAttribute('data-theme-choice', 'black');
+    const meta = (content: string) => Object.assign(document.createElement('meta'), { name: 'theme-color', content });
+    const first = meta('#ebe5d9');
+    const next = meta('#ebe5d9');
+    document.head.append(first);
+    try {
+      const { unmount } = render(
+        <ThemeProvider>
+          <Probe />
+        </ThemeProvider>,
+      );
+      expect(first.content).toBe('#000000');
+      // Next puts the new page's metas in as new elements, with System's colours.
+      first.replaceWith(next);
+      await act(async () => {});
+      expect(next.content).toBe('#000000');
+      // System still gets the page's own colour back.
+      await act(async () => html.setAttribute('data-theme-choice', 'system'));
+      expect(next.content).toBe('#ebe5d9');
+      unmount();
+      html.setAttribute('data-theme-choice', 'black');
+      next.replaceWith(first);
+      first.content = '#ebe5d9';
+      await act(async () => {});
+      expect(first.content, 'nothing watches the head once the provider is gone').toBe('#ebe5d9');
+    } finally {
+      first.remove();
+      next.remove();
+    }
+  });
+
   it('turns transitions off while a new theme lands, for two frames, and not for a write of the same theme', async () => {
     // Each frame's callbacks, run by hand, and cancelled for real: the guard must outlast the frame the new theme's
     // styles land in, and a second switch inside that window must restart it rather than let the first one's end land.

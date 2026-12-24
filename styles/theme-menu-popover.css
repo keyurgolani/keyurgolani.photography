@@ -1,7 +1,7 @@
 /* The theme menu's popover and its choices. Loaded after hydration by ThemeMenuPopoverStyles.tsx, so they aren't in
    any page's first-load CSS; the menu opens only once they're in (components/ThemeMenu.tsx). */
-/* The popover, in the top layer, under the nav's end. Anchor positioning would tie it to the button; until then it
-   takes the nav's corner, which is where the button always is. */
+/* The popover, in the top layer, under the nav's end: the nav's corner, or the button itself where there are anchors
+   (below). */
 .theme-menu-popover {
   position: fixed;
   inset: calc(var(--site-nav-height) + 0.25rem) var(--site-gutter) auto auto;
@@ -29,6 +29,31 @@
   max-height: calc(100dvh - var(--site-nav-height) - 1.5rem);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Under its button, wherever that is: large text wraps the nav to several rows, and a menu at one row's height would
+   cover the button that closes it. The choices scroll in what's left of the screen below. */
+@supports (position-area: bottom) {
+  .theme-menu-button {
+    anchor-name: --theme-button;
+  }
+
+  .theme-menu-popover {
+    inset: auto;
+    max-height: calc(100% - 1rem);
+    margin: 0.625rem 0 0.375rem;
+    position-anchor: --theme-button;
+    position-area: bottom span-left;
+  }
+
+  .theme-menu-popover:popover-open {
+    display: flex;
+  }
+
+  .theme-menu-scroll {
+    flex: 1;
+    max-height: none;
+  }
 }
 
 .theme-menu-group {
@@ -129,6 +154,13 @@
   text-wrap: balance;
 }
 
+/* The swatch answers for its whole button, so its tooltip shows wherever the pointer rests on it. */
+.theme-menu-swatch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
 /* The checked choice: a check mark in the accent, and the preview ringed in it. */
 .theme-menu-check {
   margin-right: 0.125rem;
@@ -154,6 +186,19 @@
 
   .theme-menu-option:has(.theme-menu-radio:checked) .theme-menu-check {
     animation: theme-menu-check var(--motion-base) var(--ease-enter);
+  }
+}
+
+/* It leaves as it came, quicker. Only where the browser can hold it in the top layer meanwhile (overlay): elsewhere it
+   would drop behind the page's own layers, so it goes at once. Declared on the closed menu alone, so the open one keeps
+   its light's own transition (styles/glass.css). */
+@supports (overlay: auto) {
+  @media (prefers-reduced-motion: no-preference) {
+    .theme-menu-popover:not(:popover-open) {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--motion-fast) var(--ease-standard), display var(--motion-fast) allow-discrete, overlay var(--motion-fast) allow-discrete;
+    }
   }
 }
 
@@ -184,4 +229,13 @@
   .theme-menu-option:has(.theme-menu-radio:checked) .theme-menu-preview {
     outline: 2px solid Highlight;
   }
+}
+
+/* While a new theme lands (data-theme-swap, components/ThemeContext.tsx), links and buttons take their colours at once:
+   the page crossfades as one picture, and a box still fading from the old theme would sit dark on light paper. Only
+   those, so a slide changing on Home at that moment still finishes. Here, not in app/globals.css, to stay off first
+   load: the menu needs this sheet to open. */
+[data-theme-swap] :is(a, button),
+[data-theme-swap] :is(a, button) * {
+  transition: none !important;
 }

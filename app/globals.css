@@ -72,7 +72,7 @@ body {
     background-color: var(--gah-ground);
     color: var(--gah-ink);
     font-family: var(--font-secondary); /* Body font */
-    /* No transition: a theme change crossfades through the view transition (180 ms), or swaps in one frame (P2-7). */
+    /* No transition: a theme change crossfades through the view transition (--motion-base), or swaps in one frame (P2-7). */
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     line-height: 1.6;
