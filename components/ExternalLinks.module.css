@@ -3,9 +3,6 @@
    The only other colors are each brand's own light: a glow behind the mark
    and the underline's color while a link is lit. Text stays in the ink. */
 .nav {
-  /* #1's two-color ring, drawn in About's ink over its ground. */
-  --focus-ring-light: var(--about-ink, #f0f0f0);
-  --focus-ring-dark: var(--about-ground, #000);
   width: 100%;
 }
 

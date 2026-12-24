@@ -16,7 +16,7 @@
 }
 
 /* The About tokens, which #11's ExternalLinks.module.css reads for its ink,
-   ground, rule, and focus ring. A link's box is drawn in the theme's strong
+   ground and rule. A link's box is drawn in the theme's strong
    rule, 3:1 or more on its paper, but in Black, which draws none at rest. */
 .root {
   --about-ground: var(--lts-paper);
