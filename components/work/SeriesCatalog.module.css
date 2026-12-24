@@ -61,6 +61,7 @@
 .entry {
   --work-surround: var(--gah-surround-md, none);
   --work-room: var(--gah-room-md, 0px);
+  --work-reach: calc(max(var(--work-room), var(--focus-ring-width) + var(--focus-ring-offset)) + 0.5rem);
   position: relative;
   border-radius: var(--gah-radius);
 }
@@ -73,15 +74,14 @@
 
 /* The whole entry is the link's target: its ::after covers the entry, above the print, so a click or tap anywhere on
    the cover or the copy opens the series. It reaches past the entry by the cover's surround, or by what the ring
-   paints (its width and offset) where that's more, so the inset ring rings the print from outside and never paints
-   over the copy, which has no side padding (B3's review, 1). That's Dark's 6 px; Light's and Bright's rooms are 6 px
-   or more already. It stays inside the 16 px gutter at 375, and two neighbours' never meet: the column gap is at
-   least 19 px plus both rooms. */
+   paints (its width and offset) where that's more, and half a rem over, so the inset ring rings the print from outside
+   with air between it and the copy, which has no side padding (B3's review, 1). It stays inside the 16 px gutter at
+   375, and two neighbours' never meet: side by side, each stops a pixel short of the middle of the column gap (below). */
 .link::after {
   content: '';
   position: absolute;
   z-index: 1;
-  inset: calc(-1 * max(var(--work-room), var(--focus-ring-width) + var(--focus-ring-offset)));
+  inset: calc(-1 * var(--work-reach));
   border-radius: var(--gah-radius);
 }
 
@@ -317,6 +317,10 @@
     --work-gap: calc(clamp(1rem, 2.5vw, 2rem) + 2 * var(--gah-room-md, 0px));
   }
 
+  .link::after {
+    inset-inline: max(-1 * var(--work-reach), 1px - 0.5 * var(--work-gap));
+  }
+
   .item {
     grid-column: span 5;
   }
@@ -385,7 +389,7 @@
    copy keeps the gutter there anyway. The ring rings the print from inside, so the target grows below only, past the
    count. */
 :global(html[data-theme='black']) .link::after {
-  inset: 0 0 calc(-1 * (var(--focus-ring-width) + var(--focus-ring-offset)));
+  inset: 0 0 calc(-1 * var(--work-reach));
 }
 
 @media (min-width: 768px) {

@@ -334,6 +334,11 @@ for (const theme of THEMES) {
             expect(lines.length, `${series.slug} has copy to check`).toBeGreaterThan(0);
             const covered = lines.filter((line) => !holds(clear, line)).map((line) => `"${line.text}" at ${JSON.stringify(line)} against ${JSON.stringify(clear)}`);
             expect(covered, `${series.slug}: the ring paints over none of the copy`).toEqual([]);
+            // Air under the count, and beside the words: half a rem, or what the column gap leaves two neighbours at 768.
+            const last = Math.max(...lines.map((line) => line.bottom));
+            const first = Math.min(...lines.map((line) => line.left));
+            expect(clear.bottom - last, `${series.slug}: air under the count`).toBeGreaterThanOrEqual(7);
+            expect(first - clear.left, `${series.slug}: air beside the words`).toBeGreaterThanOrEqual(3);
         }
     });
 }
@@ -428,7 +433,7 @@ test.describe('Tab down and Shift+Tab back up Work', () => {
 
     /**
      * Where the focused entry sits once its reveal has run, two frames after the focus, with no wait for a scroll: its
-     * target and ring, the link's ::after (B3), which reaches past the entry by max(--work-room, 6 px), its cover's
+     * target and ring, the link's ::after (B3), which reaches past the entry by --work-reach, its cover's
      * top, its title, and the room between the root scroll paddings, as expectNotObscured() measures it.
      */
     async function placed(page: Page, slug: string) {
