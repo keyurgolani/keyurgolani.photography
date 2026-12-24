@@ -738,6 +738,22 @@ describe('badgePlace', () => {
     for (const text of story.slice(0, 3)) expect(gap(painted, text)).toBeGreaterThanOrEqual(16 - 0.01);
   });
 
+  it("shrinks and lifts beside the story to stay 8 px above the slideshow's controls, and stays put where they don't reach it", () => {
+    const { view, card, story } = sidewaysStage(844, 340);
+    // The controls on the links' row at the right, as a phone held sideways inside its browser's bars has them.
+    const controls = box(616, 264, 816, 316);
+    const today = badgePlace(view, card, nav(844), [...story])!;
+    expect(oval(view, card, today).bottom).toBeGreaterThan(264);
+    const place = badgePlace(view, card, nav(844), [...story], controls)!;
+    const painted = oval(view, card, place);
+    expect(place).toMatchObject({ kind: 'side', dx: 844 / 4 });
+    expect(controls.top - painted.bottom).toBeCloseTo(8, 5);
+    expect(painted.top).toBeGreaterThanOrEqual(56 + 8 - 0.01);
+    expect(place.scale).toBeGreaterThan(0.5);
+    // Lower, or off to the right, they leave it where it is.
+    for (const clear of [box(616, 300, 816, 332), box(800, 264, 840, 316)]) expect(badgePlace(view, card, nav(844), [...story], clear)).toEqual(today);
+  });
+
   it("keeps the place beside the story near the nav and on the panel's fade, as today, and leaves it only where it meets the text", () => {
     // 863 x 360: the oval's top is 12.8 px under the nav, and at 640 x 360 it lies on the panel's fade. Both are today's.
     const pixel = sidewaysStage(863, 360);

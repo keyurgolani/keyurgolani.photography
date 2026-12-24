@@ -37,6 +37,8 @@ const V110_SCALE = 0.85;
  * panel in v1.1.0's place and above the story; from the title, statement and links alone beside the story.
  */
 const BADGE_CLEARANCE = 16;
+/** The room it keeps from the slideshow's controls, which only a phone held sideways brings under it. */
+const CONTROLS_CLEARANCE = 8;
 /** The ring around the oval. */
 const RING = 4;
 /** The smallest the badge gets in the first lift above the story, and its size beside the story. */
@@ -93,11 +95,13 @@ const within = (a: Box, b: Box, gap: number) => a.left < b.right + gap && b.left
  * story instead, as it always has: a quarter of the width right of the center,
  * 10 px above the middle, at 0.6, wherever that keeps BADGE_CLEARANCE from the
  * title, the statement and the links. That place looks at the text alone, so
- * it may sit nearer the nav, or on the panel's fade, as it always has. Where it
+ * it may sit nearer the nav, or on the panel's fade, as it always has. Where the
+ * slideshow's `controls` reach under it there, it shrinks and lifts to stay
+ * CONTROLS_CLEARANCE above them, no nearer the nav than that. Where it
  * meets the text, as on a short phone held upright, the badge shrinks further
  * above the story, toward 0.4, and with no room even at 0.4 it is 'none'.
  */
-export function badgePlace(view: { width: number; height: number }, card: number, nav: Box | null, story: StoryBox[]): BadgePlace | null {
+export function badgePlace(view: { width: number; height: number }, card: number, nav: Box | null, story: StoryBox[], controls: Box | null = null): BadgePlace | null {
   if (card <= 0 || view.width <= 0 || view.height <= 0) return null;
   const cx = view.width / 2;
   const home = view.height - V110_RISE;
@@ -141,6 +145,19 @@ export function badgePlace(view: { width: number; height: number }, card: number
   const lifted = above(0, MIN_SCALE);
   if (lifted) return lifted;
   const side: BadgePlace = { kind: 'side', dx: view.width / 4, dy: -10, scale: Math.min(largest, MIN_SCALE) };
+  if (controls) {
+    const meets = (reach: ReturnType<typeof ovalReach>, cy: number) =>
+      within({ left: cx + side.dx - reach.half, right: cx + side.dx + reach.half, top: cy - reach.above, bottom: cy + reach.below }, controls, CONTROLS_CLEARANCE - 0.01);
+    const top = (nav ? nav.bottom : 0) + CONTROLS_CLEARANCE;
+    const bottom = controls.top - CONTROLS_CLEARANCE;
+    const reach = ovalReach(card, side.scale);
+    if (meets(reach, view.height / 2 + side.dy)) {
+      const size = reach.above + reach.below;
+      const scale = Math.max(UPRIGHT_MIN_SCALE, Math.min(side.scale, (side.scale * (bottom - top - 2 * RING)) / (size - 2 * RING)));
+      side.scale = Math.floor(scale * 100) / 100;
+      side.dy = bottom - ovalReach(card, side.scale).below - view.height / 2;
+    }
+  }
   if (clearOf(text, cx + side.dx, view.height / 2 + side.dy, side.scale)) return side;
   return above(Math.round((V110_SCALE - MIN_SCALE) * 100) + 1, UPRIGHT_MIN_SCALE) ?? { ...side, kind: 'none' };
 }

@@ -305,6 +305,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
             return box && element.hasAttribute('data-chrome-panel') ? { ...box, panel: true } : box;
           })
           .filter((box): box is StoryBox => box !== null),
+        boxOf(root.querySelector('[data-chrome-region="sequence"] [role="group"]')),
       );
       if (place === null) {
         for (const name of ['--badge-dx', '--badge-dy', '--badge-scale']) element.style.removeProperty(name);

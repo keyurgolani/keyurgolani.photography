@@ -104,6 +104,7 @@ const aroundBadge = (page: Page) =>
             statement: box(document.querySelector('[data-chrome-region="story"] p')),
             link: box(document.querySelector('[data-chrome-region="story"] a')),
             work: box(document.querySelector('[data-chrome-region="story"] a[href="/work"]')),
+            controls: box(document.querySelector('[data-chrome-region="sequence"] [role="group"]')),
             panel: box(document.querySelector('[data-chrome-region="story"] [data-chrome-panel]')),
         };
     });
@@ -123,10 +124,16 @@ async function inItsPlace(page: Page) {
         for (const key of ['x', 'y', 'width'] as const) expect(Math.abs(box[key] - exact[key]), `v1.1.0's ${key}`).toBeLessThanOrEqual(1);
     }
     if (place === 'side') {
-        // Today's place beside the story: a quarter of the width right of the center, 10 px above the middle.
+        // Beside the story: a quarter of the width right of the center, 10 px above the middle, or higher where the
+        // slideshow's controls would reach it, and always 8 px above them.
         const { width, height } = page.viewportSize()!;
         expect(Math.abs(box.x - (width * 3) / 4), "beside the story, today's x").toBeLessThanOrEqual(1);
-        expect(Math.abs(box.y - (height / 2 - 10)), "beside the story, today's y").toBeLessThanOrEqual(1);
+        const lifted = height / 2 - 10 - box.y;
+        expect(lifted, 'beside the story, no lower than 10 px above the middle').toBeGreaterThanOrEqual(-1);
+        const { oval, controls } = await aroundBadge(page);
+        const room = gap(oval!, controls!);
+        expect(room, "the badge's room from the slideshow's controls").toBeGreaterThanOrEqual(7.5);
+        if (lifted > 1) expect(room, 'lifted no further than the controls need').toBeLessThanOrEqual(9.5);
     }
     const around = await aroundBadge(page);
     expect(around.oval).not.toBeNull();
@@ -462,7 +469,7 @@ test.describe("the badge's place on the catalog Home", () => {
 
     // Pixel 7 held sideways: today's place beside the story, clear of the text. Its oval's top is 12.8 px under the nav,
     // and that stays as today's.
-    test("on a phone held sideways at 863 x 360, the landed badge shows in today's place beside the story, clear of the series title, its statement and both links", async ({ page }, testInfo) => {
+    test("on a phone held sideways at 863 x 360, the landed badge shows beside the story, clear of the series title, its statement, both links and the controls", async ({ page }, testInfo) => {
         runsOn(testInfo, 'mobile');
         await page.setViewportSize({ width: 863, height: 360 });
         await page.goto('/');
@@ -471,7 +478,7 @@ test.describe("the badge's place on the catalog Home", () => {
         await expect(badge(page)).toHaveAttribute('data-landed', '');
         await expect(badge(page)).toHaveAttribute('data-badge-place', 'side');
         await expect(badge(page)).toHaveCSS('visibility', 'visible');
-        // inItsPlace() checks today's exact place beside the story, and the room from the title, statement and links.
+        // inItsPlace() checks the place beside the story, and the room from the title, statement and links.
         const { around } = await inItsPlace(page);
         console.log(`badge boxes at 863x360 on a phone: ${JSON.stringify(around)}, ${(around.oval!.top - around.nav!.bottom).toFixed(2)} px under the nav`);
     });
