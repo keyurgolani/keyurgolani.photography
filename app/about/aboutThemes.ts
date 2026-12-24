@@ -9,7 +9,6 @@
  *           a white mat in a 2px black line, the caption on the mat under the print (P3-3), not a band over the frame's dark ground.
  *   Black   the screen's own black (OLED, the OLED spec's round 2): no paper, no ribs,
  *           no mat, no room for one, or shadow round the portrait and no frame ground under it,
- *           no lit paper behind the name when there is no portrait,
  *           neutral ink, the caption on the black under the print, and no box or resting glow round a link: it lights on
  *           hover and focus (ExternalLinks.module.css reads --about-rule and --about-glow-rest). With no
  *           box to sit in, the marks line up with the statement's own edge.
@@ -28,7 +27,6 @@ const DARK = [
   '--lts-frame:var(--gah-surface)',
   '--lts-frame-ground:var(--gah-ground)',
   '--lts-shadow:none',
-  '--lts-plate:var(--gah-surface)',
   '--lts-link-rule:var(--gah-rule-strong)',
   '--lts-caption-bg:transparent',
   '--lts-caption-ink:var(--gah-ink)',
@@ -66,7 +64,6 @@ const BLACK = [
   '--lts-rule-strong:#fff6',
   '--lts-frame:#000',
   '--lts-frame-ground:#000',
-  '--lts-plate:#000',
   '--lts-shadow:none',
   '--lts-link-rule:transparent',
   '--about-glow-rest:0',

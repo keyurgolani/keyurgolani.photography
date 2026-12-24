@@ -138,26 +138,16 @@
   overflow-wrap: anywhere;
 }
 
-/* No portrait, or one that failed to load: the same frame, tone, and outer
-   box as the photo with its caption band, lit from inside like a paper
-   shade, so nothing on the page moves either way. A soft pool of light sits
-   high in the panel over the shade's horizontal ribs, and the name is set in
-   the statement's serif at the foot, where the photo's caption band would
-   be. It reads as a deliberate name plate, never as a missing image. The
-   paper stops at the frame, which is the photo's own mat. Its height comes from an unseen copy
+/* No portrait, or one that failed to load: the same frame and outer box as
+   the photo with its caption band, on the theme's own surface, so nothing on
+   the page moves either way. The name is set in the statement's serif at the
+   foot, where the photo's caption band would be. It reads as a deliberate
+   name plate, never as a missing image. Its height comes from an unseen copy
    of the photo's box and caption band in the same grid cell, so a caption
-   that wraps, with enlarged text on a phone, grows both states alike. A
-   theme with light ink sets a plain --lts-plate instead: the name would
-   vanish on the lit paper. */
+   that wraps, with enlarged text on a phone, grows both states alike. */
 .fallback {
   display: grid;
-  background: var(
-    --lts-plate,
-    radial-gradient(ellipse 78% 58% at 50% 36%, rgba(255, 252, 240, 0.96) 0%, rgba(253, 246, 226, 0.7) 42%, rgba(244, 236, 215, 0) 78%) padding-box,
-    repeating-linear-gradient(180deg, rgba(93, 73, 42, 0.07) 0 1px, transparent 1px 2.125rem) padding-box,
-    linear-gradient(#ecdfbf, #ecdfbf) padding-box,
-    var(--about-frame-ground) border-box
-  );
+  background: var(--gah-surface);
 }
 
 .fallbackSizer {

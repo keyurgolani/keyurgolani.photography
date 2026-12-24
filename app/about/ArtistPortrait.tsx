@@ -28,7 +28,7 @@ export const PORTRAIT_SIZES = [
 /**
  * The portrait in its paper frame, with the name and alias in a caption band
  * below the photo, in flow, so enlarged text can't cover the face. With no
- * portrait, or once one fails to load, the same frame holds a lit paper
+ * portrait, or once one fails to load, the same frame holds a plain
  * panel with the name and alias set as text: no broken-image icon, and the
  * column keeps its size, so the page reads the same either way. The client
  * is needed only to notice a failed load. Nothing here tilts, scales, or transitions.

@@ -30,13 +30,14 @@ function themeTokens(theme: string) {
   return found;
 }
 
-/** The site's own ground for a theme, in styles/themes.css. */
+/** The site's own ground, or another shell token, for a theme, in styles/themes.css. */
 const THEMES_CSS = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../../../styles/themes.css', import.meta.url)), 'utf8'));
-function siteGround(theme: string) {
-  if (theme === 'dark') return shellToken('--gah-ground');
+const siteGround = (theme: string) => siteToken(theme, '--gah-ground');
+function siteToken(theme: string, token: string) {
+  if (theme === 'dark') return shellToken(token);
   let ground: string | undefined;
   THEMES_CSS.walkRules((rule: Rule) => {
-    if (rule.parent?.type === 'root' && rule.selector === `html[data-theme='${theme}']`) rule.walkDecls('--gah-ground', (decl) => void (ground = decl.value));
+    if (rule.parent?.type === 'root' && rule.selector === `html[data-theme='${theme}']`) rule.walkDecls(token, (decl) => void (ground = decl.value));
   });
   return ground;
 }
@@ -68,9 +69,6 @@ const contrast = (a: number[], b: number[]) => {
 /** The near-black ground inside the portrait's frame, under the caption band (about.module.css's --about-frame-ground). */
 const FRAME_GROUND = rgba('#101311');
 
-/** The name panel's lit paper, where the portrait would be, for a theme with no --lts-plate (about.module.css's .fallback). */
-const PANEL = '#ecdfbf';
-
 describe('About in each theme', () => {
   it("paints Dark with the shell's own dark: its ground, its caption and its panel", () => {
     const t = themeTokens('dark');
@@ -79,14 +77,6 @@ describe('About in each theme', () => {
     expect(t['--lts-link-rule']).toBe(shellToken('--gah-rule-strong'));
     expect([t['--lts-frame-width'], t['--lts-frame-ground'], t['--lts-caption-bg']]).toEqual(['0px', t['--lts-paper'], 'transparent']);
     expect(t['--lts-shadow']).toBe('none');
-    expect(t['--lts-plate']).toBe(shellToken('--gah-surface'));
-  });
-
-  it("keeps Dark's name and alias at 4.5:1 on the panel that stands in for a missing portrait", () => {
-    const t = themeTokens('dark');
-    const panel = rgba(t['--lts-plate']);
-    expect(contrast(over(t['--lts-ink'], panel), panel), 'name').toBeGreaterThanOrEqual(4.5);
-    expect(contrast(over(t['--lts-ink-soft'], panel), panel), 'alias').toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(['dark', 'light', 'bright', 'black'])('%s reads: ink and ink soft at 4.5:1 and the link rule at 3:1 on its paper, the caption at 4.5:1 on its band', (theme) => {
@@ -106,9 +96,9 @@ describe('About in each theme', () => {
     expect(rgba(siteGround(theme)!)).toEqual(paper);
   });
 
-  it.each(['light', 'bright', 'black'])('%s keeps the name and alias at 4.5:1 on the panel that stands in for a missing portrait', (theme) => {
+  it.each(['dark', 'light', 'bright', 'black'])('%s keeps the name and alias at 4.5:1 on the panel that stands in for a missing portrait', (theme) => {
     const t = themeTokens(theme);
-    const panel = rgba(t['--lts-plate'] ?? PANEL);
+    const panel = rgba(siteToken(theme, '--gah-surface')!);
     expect(contrast(over(t['--lts-ink'], panel), panel), 'name').toBeGreaterThanOrEqual(4.5);
     expect(contrast(over(t['--lts-ink-soft'], panel), panel), 'alias').toBeGreaterThanOrEqual(4.5);
   });
