@@ -239,6 +239,31 @@ describe('bug 3: every press at an end is announced', () => {
     });
 });
 
+describe('a press at an end shows the words too', () => {
+    const notice = () => document.querySelector('[data-viewer-end]');
+
+    it('by the controls for a moment, for the eye alone, a repeat keeping them longer', () => {
+        vi.useFakeTimers();
+        renderShell('page', 3);
+        fireEvent.click(step('Next photograph'));
+        expect(notice()).toHaveTextContent('Last photograph in Fixture series.');
+        expect(notice()).toHaveAttribute('aria-hidden', 'true');
+        advance(2000);
+        fireEvent.click(step('Next photograph'));
+        advance(2000);
+        expect(notice()).not.toBeNull();
+        advance(600);
+        expect(notice()).toBeNull();
+    });
+
+    it('and they go at once when a move starts', () => {
+        renderShell('page', 3);
+        fireEvent.click(step('Next photograph'));
+        fireEvent.click(step('Previous photograph'));
+        expect(notice()).toBeNull();
+    });
+});
+
 describe('announcements settle (#178)', () => {
     it('gives a move\'s position, title and description 250 ms after the photograph arrives', () => {
         vi.useFakeTimers();

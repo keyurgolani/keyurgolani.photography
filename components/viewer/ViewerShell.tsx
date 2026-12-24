@@ -72,6 +72,8 @@ async function revisedOf(response: Response): Promise<Revised> {
 export const REVISION_CHECK_MS = 30_000;
 /** A move's announcement waits this long after its photograph arrives, so rapid presses give one message (#178). */
 export const ANNOUNCE_SETTLE_MS = 250;
+/** How long the end's words stay by the controls after a press there. */
+export const END_NOTICE_MS = 2500;
 /** About how long the browser glides the zoomed photograph after an arrow press: a press inside it goes on from where that one was heading. */
 const PAN_SETTLE_MS = 400;
 
@@ -184,6 +186,15 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const { message, say, drop } = useLiveMessage();
     /** The direction a move was asked for offline, which the notice by the controls names, or null (#178). */
     const [offline, setOffline] = useState<ViewerStep | null>(null);
+    /** The end a press just met, which the notice by the controls names for a moment, or null. */
+    const [end, setEnd] = useState<ViewerStep | null>(null);
+    const endTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const clearEnd = useCallback(() => {
+        if (endTimer.current !== null) clearTimeout(endTimer.current);
+        endTimer.current = null;
+        setEnd(null);
+    }, []);
+    useEffect(() => clearEnd, [clearEnd]);
     /** Whether ViewerUnavailable is the child: the photograph isn't there, so neither are its controls (#178). */
     const [unavailable, setUnavailable] = useState(false);
     const unavailableRef = useRef(false);
@@ -289,8 +300,13 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
                 // The end alone, at once (#178). A move's message still settling is dropped: the end says where the
                 // visitor is, and the photograph they're on is never said again after it.
                 announce(boundaryText(direction, chrome.seriesTitle));
+                setOffline(null);
+                setEnd(direction);
+                if (endTimer.current !== null) clearTimeout(endTimer.current);
+                endTimer.current = setTimeout(clearEnd, END_NOTICE_MS);
                 return;
             }
+            clearEnd();
             // Offline, the next page can't come (#178): say so by the controls and in the region, and stay.
             if (offlineNow()) {
                 setOffline(direction);
@@ -316,7 +332,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             setPending(next);
             router.replace(href, { scroll: false });
         },
-        [chrome, router, reduced, dropGesture, announce, clearAnnouncement],
+        [chrome, router, reduced, dropGesture, announce, clearAnnouncement, clearEnd],
     );
 
     /**
@@ -904,6 +920,12 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             {offline !== null && !unavailable && (
                 <p className={styles.offline} data-viewer-offline="">
                     {offlineText(offline)}
+                </p>
+            )}
+            {/* The same place says a press met an end, for the eye: the region has said it. */}
+            {end !== null && shown !== null && !unavailable && (
+                <p className={styles.offline} data-viewer-end="" aria-hidden="true">
+                    {boundaryText(end, shown.seriesTitle)}
                 </p>
             )}
             {/* The leaving photograph's words, over the new ones for the 70 ms of their fade out (StageMotion.wordsIn). Empty otherwise. */}
