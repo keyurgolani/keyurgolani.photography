@@ -168,10 +168,18 @@ test.describe('Work and About with SITE_URL set and a published catalog', () => 
             expect(head).toContain(`<title>${title}</title>`);
             expect(meta(head, 'description')).toBe(description);
             expect(head).toContain(`<link rel="canonical" href="https://example.test${route}"/>`);
+            expect(meta(head, 'og:url')).toBe(`https://example.test${route}`);
             expect(meta(head, 'og:image')).toMatch(/^https:\/\/example\.test\//);
             expect(meta(head, 'og:site_name')).toBe(SITE_NAME);
         });
     }
+
+    test('Home states its own address, whatever the link that led there carried', async ({ request }) => {
+        const head = headOf(await (await request.get(`${origin()}/?utm_source=card`)).text());
+        expect(head).toContain('<link rel="canonical" href="https://example.test"/>');
+        expect(meta(head, 'og:url')).toBe('https://example.test');
+        expect(meta(head, 'og:image')).toMatch(/^https:\/\/example\.test\//);
+    });
 
     test.describe('with JavaScript disabled', () => {
         test.use({ javaScriptEnabled: false });

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ResolvingMetadata } from 'next';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VARIANT_BYTES } from '@/lib/catalog/__tests__/catalogFixtures';
 import { publishedHomeOf, type PublishedHome } from '@/lib/catalog/projections/home';
 import type { ActiveCatalog } from '@/lib/catalog/public-reader';
@@ -36,7 +37,7 @@ vi.mock('@/components/home/CatalogHome', () => ({
     ),
 }));
 
-const { default: HomePage, dynamic } = await import('../page');
+const { default: HomePage, dynamic, generateMetadata } = await import('../page');
 const { resetHomeStartPickForTests } = await import('@/lib/catalog/homePick');
 const { CatalogUnavailableError } = await import('@/lib/catalog/public-reader');
 
@@ -73,6 +74,31 @@ function served(state: 'ok' | 'degraded', content = structuredClone(catalog.cont
 }
 
 const renderedHome = () => JSON.parse(screen.getByTestId('catalog-home').getAttribute('data-home')!) as PublishedHome;
+
+describe("Home's metadata", () => {
+    // The layout's share image, which Next hands a page as its parent's.
+    const SITE_IMAGES = [{ url: 'https://photos.example.test/opengraph-image' }];
+    const metadataOf = () => generateMetadata({}, Promise.resolve({ openGraph: { images: SITE_IMAGES } }) as unknown as ResolvingMetadata);
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("states its address and keeps the site's share image", async () => {
+        vi.stubEnv('SITE_URL', 'https://photos.example.test');
+        active.catalog = served('ok');
+        expect(await metadataOf()).toEqual({
+            alternates: { canonical: '/' },
+            openGraph: { siteName: 'Keyur Golani Photography', type: 'website', url: '/', images: SITE_IMAGES },
+        });
+    });
+
+    it('is empty without a valid SITE_URL, and while the catalog is unavailable', async () => {
+        vi.stubEnv('SITE_URL', '');
+        active.catalog = served('ok');
+        expect(await metadataOf()).toEqual({});
+        vi.stubEnv('SITE_URL', 'https://photos.example.test');
+        active.catalog = { state: 'unavailable', reason: 'not-published' } satisfies ActiveCatalog;
+        expect(await metadataOf()).toEqual({});
+    });
+});
 
 describe('app/page', () => {
     it('renders per request', () => {

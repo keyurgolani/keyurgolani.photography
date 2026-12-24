@@ -1,13 +1,25 @@
+import type { Metadata, ResolvingMetadata } from 'next';
 import CatalogHome from '../components/home/CatalogHome';
 import { artist } from '../data/artist';
 import { homeStartPick } from '../lib/catalog/homePick';
 import { CatalogUnavailableError, getActiveCatalog, publicRoutes } from '../lib/catalog/public-reader';
 import { homeRouteOf } from '../lib/catalog/projections/home';
+import { pageMetadata } from '../lib/site/metadata';
 import { aboutPortraitView } from '../lib/siteConfig/portraitVariants';
 
 // A build-time render would freeze Home at the data root the build saw, which is none, so `/` renders per request.
 // That also reads About's portrait per request, so a swapped file shows in the intro and the badge without a build.
 export const dynamic = 'force-dynamic';
+
+/**
+ * Home's own address, over the root layout's title and description, so a copy
+ * with a tracking code counts as this page. `{}` while the catalog is
+ * unavailable, as on Work: the error page keeps the site's defaults.
+ */
+export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
+    if ((await getActiveCatalog()).state === 'unavailable') return {};
+    return pageMetadata('/', parent);
+}
 
 /**
  * `/` for the catalog as this request finds it: rendered only from the
