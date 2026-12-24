@@ -308,6 +308,9 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
                         Nothing requires judgment
                     </h2>
                     <p>Add photographs to the library folder. The watcher picks them up, and each one shows up here as a draft suggestion. Nothing publishes from the inbox.</p>
+                    <a className={styles.linkButton} href="/curation/publish">
+                        Preview &amp; publish
+                    </a>
                 </div>
             ) : null}
             {groups}

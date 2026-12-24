@@ -153,6 +153,11 @@ describe('the filters, paging and age labels', () => {
         expect(Object.fromEntries(new FormData(refresh))).toMatchObject({ status: 'open', type: 'new' });
     });
 
+    it('that keep nothing leave no detail side to say "Pick an item" (m-255)', () => {
+        const { container } = render(<InboxDetailView view={view({ selected: null })} query={{ status: 'dismissed', type: null, page: 1 }} />);
+        expect(container).toBeEmptyDOMElement();
+    });
+
     it('wait behind a Filter button where the list is narrow, open from the start while a filter is on (m-245)', () => {
         const { unmount } = render(<InboxList view={view()} query={ANY} />);
         const button = screen.getByRole('button', { name: 'Filter' });

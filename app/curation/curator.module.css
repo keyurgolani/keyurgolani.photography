@@ -1014,11 +1014,26 @@ main.state {
   padding: 3rem max(var(--site-gutter), calc((100% - 38rem) / 2)) max(4rem, 12svh);
 }
 
-/* The detail side of an empty inbox: one muted line, wide screens only, since the list already says the inbox is empty. */
-.emptyPane p {
-  margin: 0;
-  color: var(--gah-ink-muted);
-  font-size: var(--gah-type-label);
+/* The detail side once nothing is left to decide, wide screens only: composed in the middle, as a whole-page state. */
+.emptyPane {
+  max-width: none;
+  place-self: center;
+}
+
+/* Nothing listed, so there's no detail side: the list takes the page, and what it says stands in the middle. */
+.list:only-child {
+  grid-column: 1 / -1;
+  border: 0;
+}
+
+.list:only-child > .empty {
+  max-width: 38rem;
+  margin: min(12svh, 6rem) auto 0;
+  text-align: center;
+}
+
+.empty > .linkButton {
+  margin-top: 1rem;
 }
 
 .linkButton {

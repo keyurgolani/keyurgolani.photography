@@ -234,6 +234,8 @@ describe('the list', () => {
         expect(screen.queryByText(/its suggestion shows here/)).toBeNull();
         expect(screen.queryByRole('form')).toBeNull();
         expect(screen.getAllByText(/Nothing requires judgment/)).toHaveLength(1);
+        // What's next, once the last photograph is decided (m-255).
+        expect(screen.getByRole('link', { name: 'Preview & publish' })).toHaveAttribute('href', '/curation/publish');
     });
 
     it('keeps the count and the quiet line on the detail side once items are listed but none needs judgment', () => {
