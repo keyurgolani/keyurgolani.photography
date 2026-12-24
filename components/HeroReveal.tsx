@@ -446,6 +446,9 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
           style={{ transform: portraitTransform }}
           data-badge-place={placeKind ?? 'v1.1.0'}
           data-home-badge={phase === 'settled' ? '' : undefined}
+          // Once the opening is over it's decoration: About has the portrait with its description, and here a screen reader
+          // met it before the photograph, faded or not.
+          aria-hidden={phase === 'settled' || undefined}
           data-landed={phase === 'settled' && landed ? '' : undefined}
           data-lingering={phase === 'settled' && landed && lingering ? '' : undefined}
         >

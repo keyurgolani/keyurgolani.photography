@@ -144,6 +144,8 @@ describe('HeroReveal', () => {
     expect(overlay()).toBeNull();
     expect(portraitBox()).toBeNull();
     expect(badge()).not.toBeNull();
+    // About has the description; here it would be read before the photograph.
+    expect(badge()).toHaveAttribute('aria-hidden', 'true');
     expect(badge()!.style.transform).toBe(IN_PLACE);
     expect(badge()).toHaveAttribute('data-landed');
     expect(badge()).toHaveAttribute('data-lingering');
@@ -177,6 +179,7 @@ describe('HeroReveal', () => {
     expect(overlay()).not.toBeNull();
     const element = portraitBox()!;
     expect(element.style.transform).toBe(AT_CENTER);
+    expect(element).not.toHaveAttribute('aria-hidden');
     expect(badge()).toBeNull();
     // The hole starts at the portrait's radius, under the portrait.
     expect(mask()).toContain('circle 160px');
