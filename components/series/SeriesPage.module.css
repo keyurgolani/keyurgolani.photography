@@ -196,7 +196,6 @@
   display: block;
   /* Never past the widest file there is (--file-width, from SeriesPage), so a small one isn't stretched soft. */
   width: min(100%, var(--cover-height) * (var(--ratio)), var(--file-width, 100%));
-  border-radius: var(--gah-radius);
   color: inherit;
   text-decoration: none;
 }
@@ -343,7 +342,6 @@
 .entry {
   --ring-room: var(--gah-room-sm, 0px);
   display: block;
-  border-radius: var(--gah-radius);
   color: inherit;
   text-decoration: none;
 }

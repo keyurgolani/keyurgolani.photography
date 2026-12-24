@@ -25,6 +25,8 @@
    phone. Written once here for the surround PRs' entries. */
 [data-ring-room] {
     --focus-ring-offset: min(max(3px, var(--ring-room, 0px) + 2px), calc(var(--site-gutter) - var(--focus-ring-width) - 1px));
+    /* The print's own corners: a ring standing off a rounded one turns wider than its mat, by all of that distance. */
+    border-radius: var(--gah-photo-radius, var(--gah-radius));
 }
 
 /* A focused element that fits between these scrolls into view with room around it. */

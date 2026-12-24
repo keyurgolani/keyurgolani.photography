@@ -145,7 +145,7 @@ html[data-theme='black'] {
 }
 
 html[data-theme='light'] {
-  --gah-photo-radius: 1px;
+  --gah-photo-radius: 0px;
   --gah-caption-ink: #3a3229;
   --gah-caption-font: var(--gah-font-serif);
   --gah-print-edge: 0 0 0 1px rgba(41, 35, 29, 0.12);
