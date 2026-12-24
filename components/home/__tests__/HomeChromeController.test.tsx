@@ -827,6 +827,32 @@ describe('HomeChromeController', () => {
       expect(state()).toBe('interactive');
     });
 
+    const PRESSES: [string, () => void][] = [
+      ['a tap', () => void pointer(main(), 'pointerdown')],
+      ['a click', () => void pointer(main(), 'pointerdown', { pointerType: 'mouse', pointerId: 1 })],
+      ['a key', () => void key('keydown', 'ArrowRight')],
+      ['a wheel', () => act(() => void main().dispatchEvent(new WheelEvent('wheel', { bubbles: true })))],
+    ];
+    it.each(PRESSES)('%s during the opening ends it, with no controls over it, once the photograph is in', (_name, press) => {
+      renderHome({ loading: true });
+      act(() => api.reportPhoto('shown'));
+      expect(api.openingPressed).toBe(false);
+      press();
+      expect(api.openingPressed).toBe(true);
+      expect(state()).toBe('immersive');
+      act(() => api.reportIntro('settled'));
+      expect(state()).toBe('immersive');
+      press();
+      expect(state()).toBe('interactive');
+    });
+
+    it.each(PRESSES)('%s while the photograph is still on its way shows the controls, as anywhere on Home', (_name, press) => {
+      renderHome({ loading: true });
+      press();
+      expect(api.openingPressed).toBe(false);
+      expect(state()).toBe('interactive');
+    });
+
     it('keyboard focus on a nav control wakes the chrome during the intro', () => {
       const { link } = renderHome({ loading: true });
       move();

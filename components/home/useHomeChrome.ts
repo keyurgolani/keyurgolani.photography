@@ -6,6 +6,8 @@ import type { ChromeVisibility, IntroPhase } from './homeChrome';
 export interface HomeChromeApi {
   visibility: ChromeVisibility;
   loading: boolean;
+  /** The visitor pressed something while the opening played with the photograph in, so the opening ends now. */
+  openingPressed: boolean;
   /** Keyboard focus is inside the chrome, which holds it up. Pointer focus never does. */
   isKeyboardHeld: boolean;
   /** The theme menu is open, so the arrow keys are its. */

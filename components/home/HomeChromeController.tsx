@@ -48,7 +48,8 @@ type HomeChromeControllerProps = {
  * The one owner of Home chrome visibility. A first visit starts immersive, with the
  * chrome invisible and untargetable but still in the document, and any intent
  * shows it: a mouse or pen that moves once the intro has settled, focus, a
- * key, a wheel or scroll, or a first tap, which only reveals. It shows once too, a moment after the opening ends, so a
+ * key, a wheel or scroll, or a first tap, which only reveals. While the opening plays over a photograph that's in, a
+ * press or a key other than Tab ends the opening instead. It shows once too, a moment after the opening ends, so a
  * first-time visitor sees whose site it is and that there are controls, and coming back starts with it up. It recedes `idleMs` after the last activity
  * unless a hold stands. It renders Home's `<main>` with the state as data
  * attributes, and one setTimeout arms the idle, so mouse movement doesn't
@@ -66,6 +67,7 @@ export default function HomeChromeController({
   const documentVisible = useDocumentVisible();
   const [state, setState] = useState<ChromeState>(() => initialChrome({ loading: initialLoading, intro: initialIntro }));
   const [homeState, setHomeState] = useState<HomeState | undefined>(initialHomeState);
+  const [openingPressed, setOpeningPressed] = useState(false);
   const stateRef = useRef(state);
   const rootRef = useRef<HTMLElement>(null);
   const chromeRef = useRef<HTMLDivElement | null>(null);
@@ -250,6 +252,15 @@ export default function HomeChromeController({
       activity();
     };
 
+    // A press while the opening plays asks for the photograph. Once that's in, it ends the opening, and the controls stay
+    // out of its way. Until then, or with the controls already up, it does what it does on the rest of Home.
+    const endsOpening = () => {
+      const { intro, loading, visibility } = stateRef.current;
+      if (intro === 'settled' || loading || visibility !== 'immersive') return false;
+      setOpeningPressed(true);
+      return true;
+    };
+
     const onPointerDown = (event: PointerEvent) => {
       if (!event.isPrimary) return;
       disarmClickGuard();
@@ -261,6 +272,7 @@ export default function HomeChromeController({
           activity();
           return;
         }
+        if (endsOpening()) return;
         // The reveal gesture. Its click can't reach a control, now visible, under it.
         gesturePointer = event.pointerId;
         root.setAttribute('data-reveal-gesture', '');
@@ -332,6 +344,8 @@ export default function HomeChromeController({
         event.preventDefault();
         keyGuard = event.key;
       }
+      // Tab is on its way to a control, which shows itself.
+      if (event.key !== 'Tab' && endsOpening()) return;
       activity();
       recheckKeyboardFocus();
     };
@@ -343,7 +357,9 @@ export default function HomeChromeController({
       });
     };
 
-    const onWheel = () => activity();
+    const onWheel = () => {
+      if (!endsOpening()) activity();
+    };
 
     root.addEventListener('pointermove', onPointerMove);
     root.addEventListener('pointerdown', onPointerDown);
@@ -426,6 +442,7 @@ export default function HomeChromeController({
     () => ({
       visibility: state.visibility,
       loading: state.loading,
+      openingPressed,
       isKeyboardHeld: state.holds.has(KEYBOARD_FOCUS),
       isMenuOpen: state.holds.has(MENU),
       holds: state.holds,
@@ -435,7 +452,7 @@ export default function HomeChromeController({
       reportIntro,
       reportHomeState,
     }),
-    [state.visibility, state.loading, state.holds, hold, release, reportPhoto, reportIntro, reportHomeState],
+    [state.visibility, state.loading, openingPressed, state.holds, hold, release, reportPhoto, reportIntro, reportHomeState],
   );
   const context = useMemo<ChromeContextValue>(() => ({ api, registerChrome }), [api, registerChrome]);
 

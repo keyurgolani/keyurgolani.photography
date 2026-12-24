@@ -89,9 +89,9 @@ function renderReveal(isLoading: boolean, { portrait = null, brief }: { portrait
   const onPhaseChange = (phase: HeroRevealPhase) => {
     if (phases.at(-1) !== phase) phases.push(phase);
   };
-  const tree = (loading: boolean) => (
+  const tree = (loading: boolean, pressed = false) => (
     <StrictMode>
-      <HeroReveal isLoading={loading} onSettled={onSettled} onPhaseChange={onPhaseChange} portrait={portrait} brief={brief} />
+      <HeroReveal isLoading={loading} onSettled={onSettled} onPhaseChange={onPhaseChange} portrait={portrait} brief={brief} pressed={pressed} />
     </StrictMode>
   );
   const view = render(tree(isLoading));
@@ -100,12 +100,13 @@ function renderReveal(isLoading: boolean, { portrait = null, brief }: { portrait
   const overlay = () => view.container.querySelector('svg');
   const mask = () => view.container.querySelector<HTMLElement>('[class*="grainOverlay"]')?.style.maskImage ?? null;
   const setLoading = (next: boolean) => view.rerender(tree(next));
+  const press = () => view.rerender(tree(false, true));
   /** The portrait landing in its place, as framer-motion reports it. */
   const finishLanding = () =>
     act(() => {
       landingCall()?.[2].onComplete?.();
     });
-  return { ...view, onSettled, phases, portraitBox, badge, overlay, mask, setLoading, finishLanding };
+  return { ...view, onSettled, phases, portraitBox, badge, overlay, mask, setLoading, press, finishLanding };
 }
 
 /** The landing's animate call: the one on v1.1.0's EASE_OUT curve. */
@@ -272,6 +273,18 @@ describe('HeroReveal', () => {
     setLoading(false);
     advance(LEAD_MS);
     expect(phases).toEqual(['loading', 'revealing']);
+  });
+
+  it('a press ends the ripples at once, and a second changes nothing', () => {
+    const { phases, setLoading, press } = renderReveal(true, { portrait: PORTRAIT });
+    setLoading(false);
+    advance(200);
+    press();
+    advance(LEAD_MS);
+    expect(phases).toEqual(['loading', 'revealing']);
+    press();
+    advance(RIPPLES_MS);
+    expect(framer.animate).toHaveBeenCalledTimes(2);
   });
 
   it('brief, it opens as soon as loading ends, with no minimum, and still glides', () => {

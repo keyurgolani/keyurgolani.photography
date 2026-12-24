@@ -26,6 +26,8 @@ interface HeroRevealProps {
   copyKey?: string;
   /** Leaves out the ripples' minimum: the exit starts as soon as loading ends. */
   brief?: boolean;
+  /** The visitor pressed during the intro: the exit starts now, if loading is over. */
+  pressed?: boolean;
 }
 
 /** At least one ripple cycle plays before the reveal. A photograph that's ready isn't held back for more. */
@@ -71,7 +73,7 @@ const landingTransform = (p: number) =>
  * badge in place, and reduced motion fades it in there once loading ends.
  * With no usable portrait the intro plays without one and there's no badge.
  */
-export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portrait = null, copyKey, brief = false }: HeroRevealProps) {
+export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portrait = null, copyKey, brief = false, pressed = false }: HeroRevealProps) {
   const reducedMotion = usePrefersReducedMotion();
   // Settled is terminal: once there, no preference change replays the intro.
   const [phase, setPhase] = useState<HeroRevealPhase>(() => (isLoading && !reducedMotion ? 'loading' : 'settled'));
@@ -251,6 +253,11 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
       rippleWaitRef.current = null;
     };
   }, [isLoading, reducedMotion, brief, beginExit]);
+
+  // The visitor's own press doesn't wait for the ripples.
+  useEffect(() => {
+    if (pressed && !isLoading && !reducedMotion) beginExit();
+  }, [pressed, isLoading, reducedMotion, beginExit]);
 
   // Loaded or not, the exit starts by the deadline, so nothing of the intro paints after 6 s.
   useEffect(() => {

@@ -144,7 +144,7 @@ interface FeaturedHomeProps {
  * that started the move (Next, for Skip), else to "Enter the series".
  */
 function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = null }: FeaturedHomeProps) {
-  const { reportPhoto, reportIntro, reportHomeState, loading, hold, release } = useHomeChrome();
+  const { reportPhoto, reportIntro, reportHomeState, loading, openingPressed, hold, release } = useHomeChrome();
   const routes = useSiteRoutes();
   const visible = useDocumentVisible();
   const [isSettled, setIsSettled] = useState(hasCompletedHomeHeroIntro);
@@ -465,7 +465,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
   return (
     <div ref={insideRef} className="contents" data-playback={playback.playbackState}>
       {/* The intro is Home's loading state on a first visit with motion, and leaves About's portrait as the badge. */}
-      <HeroReveal isLoading={loading} onSettled={handleSettled} onPhaseChange={reportIntro} portrait={portrait} copyKey={series.id} brief={fromInside} />
+      <HeroReveal isLoading={loading} onSettled={handleSettled} onPhaseChange={reportIntro} portrait={portrait} copyKey={series.id} brief={fromInside} pressed={openingPressed} />
 
       {/* This layer takes the pointer instead of the photograph, so a drag or a long press never picks up the image. */}
       <div className="absolute inset-0 z-0 [&>*]:pointer-events-none">
