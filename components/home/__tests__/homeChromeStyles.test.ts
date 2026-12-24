@@ -101,6 +101,11 @@ describe("Home on an upright phone", () => {
     for (const own of ['--gah-action', '--gah-action-ink', '--gah-action-hover']) expect(last(tone, own, true)).toBe('inherit');
     expect(last('.vignette', 'background', true)).toContain('var(--home-ground, #000) var(--home-hold-at), transparent');
   });
+
+  it('stands the words on solid ground at the ordinary size, and lets the photograph show faintly behind enlarged ones', () => {
+    expect(last('.vignette', '--home-ground', true)).toBeUndefined();
+    expect(last('.root[data-text-enlarged] .vignette', '--home-ground', true)).toBe('color-mix(in srgb, var(--gah-ground) 86%, transparent)');
+  });
 });
 
 describe("Enter the series over a dark photograph", () => {
