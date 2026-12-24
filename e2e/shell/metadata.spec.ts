@@ -226,7 +226,7 @@ test.describe('with SITE_URL unset', () => {
         expect(response.status()).toBe(500);
         const html = await response.text();
         expect(html).toContain(`<title>${SITE_NAME}</title>`);
-        expect(meta(html, 'description')).toBe('Photography portfolio of Keyur Golani');
+        expect(meta(html, 'description')).toBe('Photography portfolio of Keyur Golani.');
         expect(html).not.toMatch(/<link rel="canonical"/);
     });
 });
