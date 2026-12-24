@@ -1189,6 +1189,18 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         if (state.status !== 'done' || MOVES_ON.includes(state.action) || (slot !== 'actions' && slot !== 'match')) return;
         if (document.activeElement === null || document.activeElement === document.body) (slot === 'match' ? matchRef : answerRef).current?.focus();
     }, [state, slot, detail]);
+    // On a phone the buttons stay at the bottom edge and their answer lands under them, off the screen, so it's scrolled
+    // up to stand there, once, and focus stays on the button. An approval or Decide later that went through opens the
+    // next item, and what's wrong with a field shows by the field. Where the refresh is still to put the scroll back, it waits for that.
+    const brought = useRef<InboxActionState>(IDLE);
+    useEffect(() => {
+        if (state.status === 'idle' || slot !== 'actions' || brought.current === state || (state.status === 'done' && pinned.current !== null)) return;
+        brought.current = state;
+        const failed = failedSubmit(state);
+        if ((state.status === 'done' && (state.action === 'approve' || state.action === 'defer')) || (failed && shownByField(failed, detail))) return;
+        const region = answerRef.current;
+        (region?.firstElementChild ? region : region?.nextElementSibling)?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+    }, [state, slot, detail]);
     return (
         <>
             {detail.match ? <MatchForm match={detail.match} regionRef={matchRef} detail={detail} activeRevisionId={activeRevisionId} state={state} pending={pending} out={out} ready={ready} slot={slot} submit={submit} /> : null}
