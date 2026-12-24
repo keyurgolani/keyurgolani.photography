@@ -67,8 +67,14 @@ const setThemeChoice = (choice: ThemeChoice, {animate = false}: {animate?: boole
         notify();
     };
     const start = (document as Document & {startViewTransition?: (callback: () => void) => unknown}).startViewTransition;
-    if (animate && !prefersReducedMotion() && typeof start === 'function') start.call(document, apply);
-    else apply();
+    if (animate && !prefersReducedMotion() && typeof start === 'function') {
+        // The menu fades with the page, not as a layer of its own, which it is while a cover travels (styles/cover-travel.css).
+        const root = document.documentElement;
+        root.setAttribute('data-theme-fade', '');
+        const done = () => root.removeAttribute('data-theme-fade');
+        const fade = start.call(document, apply) as {finished?: Promise<unknown>} | undefined;
+        void Promise.resolve(fade?.finished).then(done, done);
+    } else apply();
     try {
         localStorage.setItem('theme', choice);
     } catch {

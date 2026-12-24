@@ -24,6 +24,22 @@
   }
 }
 
+/* The menu stays above a cover that starts partly off screen. It takes no part in the change: the new page's is there at
+   once, in its place, as it is with no cover. Not Home's, which fades with Home, nor in a theme's crossfade. */
+html:not([data-theme-fade]) nav[aria-label='Primary']:not([data-glass]) {
+  view-transition-name: site-menu;
+}
+
+::view-transition-group(site-menu),
+::view-transition-new(site-menu) {
+  z-index: 1;
+  animation: none;
+}
+
+::view-transition-old(site-menu) {
+  display: none;
+}
+
 /* Home, as Enter the series leaves it (components/coverTravel.ts): it fades over the series page, words and all. When its
    photograph is that page's cover, that travels as above. */
 ::view-transition-old(.home-leave) {

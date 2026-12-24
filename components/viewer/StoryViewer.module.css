@@ -639,6 +639,8 @@
   object-fit: var(--gah-viewer-fit, fill);
   /* Today's hairline on the print's edge, which Dark keeps. */
   outline: var(--gah-viewer-image-outline, 1px solid var(--cc-rule));
+  /* An iPhone's long press, which offers to save the photograph (useMousePan). */
+  -webkit-touch-callout: none;
 }
 
 /* No usable set, or its file failed: a reserved box on the dark ground with the
@@ -769,6 +771,33 @@
 .next {
   grid-area: next;
   margin-right: var(--site-gutter);
+}
+
+/* The arrow's word, for a mouse resting on it and nothing else: focus never shows it, a finger can't, and a press puts it
+   away. Centred under the arrow, it stays inside the gap the arrow keeps from the photograph. */
+.hint {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  display: none;
+  justify-self: center;
+  color: var(--cc-label);
+  /* Enlarged text stops where the longer word, 4.2em, would pass that gap. */
+  font-size: min(var(--gah-type-label), (44px + 2 * var(--viewer-step-space)) / 4.5);
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .step:not([aria-disabled='true'], :active, :focus):hover .hint {
+    display: block;
+    animation: hint var(--motion-fast) var(--motion-base) backwards;
+  }
+}
+
+@keyframes hint {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1036,6 +1065,17 @@
   .previous,
   .next {
     margin-block: var(--viewer-step-gap) var(--viewer-stage-pad);
+  }
+
+  /* The words are under the arrows here, and the photograph over them, so each hint goes beside its arrow. */
+  .hint {
+    top: auto;
+    left: calc(100% + 0.5rem);
+  }
+
+  .next .hint {
+    right: calc(100% + 0.5rem);
+    left: auto;
   }
 
   .previous {

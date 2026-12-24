@@ -27,6 +27,13 @@ describe('a cover between Work and its series page', () => {
         expect(read('styles/cover-travel.css')).toMatch(/::view-transition-old\(\.home-leave\) \{\s*animation-duration: var\(--motion-base\)/);
     });
 
+    it('passes under the menu, which takes no part, is Home\'s own on Home, and fades with the page when the theme changes', () => {
+        const css = read('styles/cover-travel.css');
+        expect(css).toContain("html:not([data-theme-fade]) nav[aria-label='Primary']:not([data-glass]) {\n  view-transition-name: site-menu;");
+        expect(css).toMatch(/::view-transition-group\(site-menu\),\s*::view-transition-new\(site-menu\) \{\s*z-index: 1;\s*animation: none;/);
+        expect(read('components/ThemeContext.tsx')).toContain("setAttribute('data-theme-fade', '')");
+    });
+
     it('stays still under reduced motion', () => {
         const reduced = read('styles/cover-travel.css').split('@media (prefers-reduced-motion: reduce)')[1];
         expect(reduced).toMatch(/::view-transition-group\(\*\),\s*::view-transition-old\(\*\),\s*::view-transition-new\(\*\) \{\s*animation: none !important;/);

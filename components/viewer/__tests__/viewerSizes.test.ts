@@ -8,9 +8,14 @@ import { fitSizes, zoomWidth } from '../viewerSizes';
 const css = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../StoryViewer.module.css', import.meta.url)), 'utf8'));
 
 describe('fitSizes', () => {
-    it('takes the header and the stage\'s padding off the height cap on a short wide screen, and keeps the share elsewhere', () => {
+    it('asks for the box each larger screen gives, and after those, for a browser that can\'t read min(), for a share of the screen', () => {
         expect(fitSizes(2400, 1600)).toBe(
             [
+                '(min-width: 48rem) and (max-width: 64rem) and (orientation: portrait) min(100vw, 1.5 * max(72vh, 100vh - 15.5rem))',
+                '(min-width: 70rem) and (min-height: 56.25rem) min(80vw, 1.5 * (100vh - 15rem))',
+                '(min-width: 70rem) and (min-height: 49rem) min(80vw, 1.5 * (100vh - 13.2rem))',
+                '(min-width: 48rem) and (min-height: 49rem) min(80vw, 1.5 * (100vh - 11.4rem))',
+                '(min-width: 48rem) and (min-height: 40rem) min(80vw, 1.5 * max(35.25rem, 100vh - 10.8rem))',
                 '(max-width: 64rem) and (orientation: portrait) and (min-aspect-ratio: 1500/1000) 150vh',
                 '(max-width: 64rem) and (orientation: portrait) 100vw',
                 '(min-width: 48rem) and (height < 40rem) and (min-aspect-ratio: 1875/1000) calc(150vh - 7.125rem)',
@@ -21,6 +26,27 @@ describe('fitSizes', () => {
                 '100vw',
             ].join(', '),
         );
+    });
+
+    it('never asks for less than a wide screen draws, and seldom for much more', () => {
+        // StoryViewer.module.css's --viewer-stage-height on a wide screen, in px at the ordinary text size.
+        const clamp = (low: number, value: number, high: number) => Math.min(high, Math.max(low, value));
+        const box = (w: number, h: number) => {
+            const pad = h < 784 ? 12 : clamp(12, 0.02 * w, 24);
+            const statement = 1.5 * clamp(16, 14.4 + 0.004 * w, 19);
+            const allowance = 4 + clamp(16, 0.025 * w, 28) + 1.2 * clamp(20, 16.8 + 0.008 * w, 28) + 12 + statement + clamp(0, h - 872, statement) + 8;
+            return h < 784 ? h - 76 - clamp(0, h - 640, allowance) : h - 56 - 2 * pad - allowance;
+        };
+        const asked = (w: number, h: number) => {
+            if (h < 784) return Math.max(564, h - 172.8);
+            return h - 16 * (w < 1120 ? 11.4 : h < 900 ? 13.2 : 15);
+        };
+        for (let w = 1024; w <= 2560; w += 8) {
+            for (let h = 640; h <= 1440; h += 4) {
+                expect(asked(w, h), `${w}x${h}`).toBeGreaterThanOrEqual(box(w, h));
+                expect(asked(w, h), `${w}x${h}`).toBeLessThan(box(w, h) * 1.09);
+            }
+        }
     });
 
     it('splits wide screens where the CSS does: the title line\'s room starts at 40rem tall, where the offset rule stops', () => {

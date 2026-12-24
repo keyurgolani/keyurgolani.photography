@@ -130,6 +130,20 @@ function placeOf(link: Element | null, shown: HTMLImageElement): { image: HTMLIm
     return { image, box: { left: left + (width - w) / 2, top: top + (height - h) / 2, width: w, height: h } };
 }
 
+/** And then for the photographs on screen there to be ready to paint, at most. */
+const READY_MS = 250;
+
+/** Goes on once every photograph on screen is ready to paint, so the ground never clears onto empty places, or at READY_MS. */
+function whenPainted(go: () => void): void {
+    const shown = [...document.querySelectorAll<HTMLImageElement>('[data-photo] img')].filter((image) => {
+        const { top, bottom, width } = image.getBoundingClientRect();
+        return width > 0 && bottom > 0 && top < window.innerHeight && typeof image.decode === 'function';
+    });
+    if (shown.length === 0) return go();
+    // One that fails says so in its own place.
+    void Promise.race([Promise.all(shown.map((image) => image.decode().catch(() => undefined))), new Promise((resolve) => setTimeout(resolve, READY_MS))]).then(go);
+}
+
 /** How long a photograph's own page waits for the series page to settle on the photograph. In time, not frames, which a slow device has fewer of. */
 const SETTLE_MS = 150;
 
@@ -147,7 +161,7 @@ export function returnToPage(viewer: HTMLElement, photoId: string): void {
             // The photograph's own entry, or the cover when that's what opened it.
             const focused = document.activeElement?.closest(`a[href$="/photo/${photoId}"]`) ?? null;
             if (focused === null && performance.now() - since < SETTLE_MS) requestAnimationFrame(look);
-            else go(focused ?? entry);
+            else whenPainted(() => go(focused ?? entry));
         };
         requestAnimationFrame(look);
     });
@@ -278,13 +292,17 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
             return;
         }
         const { image, box } = place;
-        // On the page from here, not the screen, so a scroll takes both. The ground still covers the screen.
+        // On the page from here, not the screen, so a scroll takes both. The ground still covers the screen. Put in
+        // afresh below, since what changes its place while it stays in the page is logged as the page shifting.
         layer.style.cssText += `;position:absolute;inset:${window.scrollY}px auto auto ${window.scrollX}px;width:${window.innerWidth}px;height:${window.innerHeight}px`;
         ground.style.position = 'fixed';
         layOut(copy, box);
+        document.body.append(layer);
         // Its own place is empty until the photograph is back in it. The two change over in one go: both at once, not quite
         // at full strength, would show stronger than either.
         const empty = image.animate([{ opacity: 0 }, { opacity: 0 }], FLIGHT.duration + 2 * HOLD_MS);
+        // Focus is on its link already, and shows its ring once there's a photograph in it (SeriesPage.module.css).
+        link?.setAttribute('data-landing', '');
         const settled = () => {
             empty.cancel();
             landed();
@@ -298,6 +316,7 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
         );
         if (cut !== null) openUp(copy, flight, [cut[0] * (box.height / from.height), cut[1] * (box.width / from.width), cut[2] * (box.height / from.height), cut[3] * (box.width / from.width)]);
         flight.onfinish = () => {
+            link?.removeAttribute('data-landing');
             if (image.complete) return settled();
             const timer = setTimeout(settled, HOLD_MS);
             const done = () => {

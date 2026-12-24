@@ -165,6 +165,23 @@ describe('the modal closes back into its place', () => {
         expect(layer.isConnected).toBe(false);
     });
 
+    it('is put in the page afresh when it changes place, so the browser logs no shift', () => {
+        const places: string[] = [];
+        const append = vi.spyOn(document.body, 'append').mockImplementation(function (this: HTMLElement, ...nodes) {
+            for (const node of nodes) {
+                if (node instanceof HTMLElement && node.ariaHidden !== null) places.push(node.style.position);
+                this.appendChild(node as Node);
+            }
+        });
+        const anchor = link(new DOMRect(20, 300, 300, 200));
+        const dialog = modal(imageAt(new DOMRect(200, 100, 600, 400)));
+        places.length = 0;
+        returnTo(dialog, anchor);
+        append.mockRestore();
+        expect(places.filter(Boolean)).toEqual(['fixed', 'absolute']);
+        expect(document.body.querySelectorAll('body > [aria-hidden="true"]')).toHaveLength(1);
+    });
+
     it('starts cut where the stage cuts it, as when it is zoomed, and opens up on the way', () => {
         const dialog = modal(imageAt(new DOMRect(0, 0, 1200, 800)));
         Object.defineProperty(dialog, 'clientWidth', { value: 1200 });
@@ -213,6 +230,18 @@ describe('the modal closes back into its place', () => {
         returnTo(modal(imageAt(new DOMRect(200, 100, 600, 400))), null);
         expect(callOn(document.body.querySelector('body > [aria-hidden="true"] img'))!.keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
     });
+
+    it('keeps the ring off its empty place until it lands', () => {
+        const anchor = link(new DOMRect(20, 300, 300, 200));
+        returnTo(modal(imageAt(new DOMRect(200, 100, 600, 400))), anchor);
+        expect(anchor).toHaveAttribute('data-landing');
+        callOn(document.body.querySelector('body > [aria-hidden="true"] img'))!.animation.onfinish!();
+        expect(anchor).not.toHaveAttribute('data-landing');
+        // Nowhere to fly to, so nothing to wait for.
+        const far = link(new DOMRect(20, 5000, 300, 200));
+        returnTo(modal(imageAt(new DOMRect(200, 100, 600, 400))), far);
+        expect(far).not.toHaveAttribute('data-landing');
+    });
 });
 
 describe("the photograph's own page closes into its place on the series page", () => {
@@ -256,6 +285,42 @@ describe("the photograph's own page closes into its place on the series page", (
         frame();
         expect(callOn(layer()!.querySelector('img'))).toBeDefined();
         now.mockRestore();
+    });
+
+    it('keeps the ground up until the photographs on screen there are ready to paint, for 250 ms at most', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const arrive = (decode: () => Promise<void>) => {
+            calls = [];
+            document.body.innerHTML = '';
+            returnToPage(page(), 'ph_a');
+            const entry = link(new DOMRect(20, 300, 300, 200));
+            entry.id = 'photo-ph_a';
+            entry.href = '/work/harbor/photo/ph_a';
+            const beside = document.createElement('span');
+            beside.dataset.photo = 'cover';
+            beside.append(Object.assign(imageAt(new DOMRect(20, 520, 300, 200)), { decode }));
+            document.body.append(beside);
+            entry.focus();
+            frame();
+        };
+        const gone = () => callOn(layer()!.querySelector('img')) !== undefined;
+        let ready = () => {};
+        arrive(() => new Promise((resolve) => (ready = resolve)));
+        await vi.advanceTimersByTimeAsync(100);
+        expect(gone()).toBe(false);
+        ready();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(gone()).toBe(true);
+        // One that fails holds nothing up, and one that never comes only so long.
+        arrive(() => Promise.reject(new Error('broken')));
+        await vi.advanceTimersByTimeAsync(1);
+        expect(gone()).toBe(true);
+        arrive(() => new Promise(() => {}));
+        await vi.advanceTimersByTimeAsync(249);
+        expect(gone()).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(gone()).toBe(true);
+        vi.useRealTimers();
     });
 
     it('shows any other page at once', () => {

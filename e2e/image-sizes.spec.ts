@@ -327,7 +327,8 @@ test('the fifth width goes to Home and the photograph page on a large screen, an
         }
     };
     const photograph = `/work/sizes-long/photo/${HOME_NEXT}`;
-    expect([await rungs(LARGE, '/'), await rungs(LARGE, photograph)]).toEqual([2560, 2560]);
+    // The photograph leaves room for the bar and the words, so there it's a sharp large screen that draws that wide.
+    expect([await rungs(LARGE, '/'), await rungs({ ...LARGE, deviceScaleFactor: 2 }, photograph)]).toEqual([2560, 2560]);
     for (const path of ['/work', '/work/sizes-long']) expect(await rungs(LARGE, path), path).toBeLessThanOrEqual(1920);
     for (const phone of [WIDTHS[390], SIDEWAYS]) for (const path of ['/', photograph]) expect(await rungs(phone, path), `${path} at ${phone.viewport.width}`).toBeLessThanOrEqual(1920);
 });
@@ -414,6 +415,24 @@ for (const width of [1280, 1440] as const) {
         }
     });
 }
+
+test('the photograph page fetches a file as wide as the photograph is drawn, on every size of screen', async ({ browser }) => {
+    test.slow();
+    for (const [w, h, dpr] of [[768, 1024, 2], [1024, 768, 1], [1024, 1366, 1], [1280, 720, 2], [1280, 800, 1], [1440, 900, 1], [1920, 1080, 1], [2560, 1440, 1]]) {
+        const context = await browser.newContext({ ...screenOf({ width: w, height: h }), deviceScaleFactor: dpr, colorScheme: 'dark' });
+        const page = await context.newPage();
+        try {
+            await page.goto(`${origin()}/work/sizes-long/photo/${HOME_NEXT}`);
+            await waitForHydration(page);
+            const [image] = await readImages(page, '[data-viewer-current] img');
+            const drawn = needed(image, dpr);
+            const picked = image.candidates.find((candidate) => candidate.rung === image.picked)!.width;
+            expect(picked, `${w}x${h} at ${dpr}: drawn at ${Math.round(drawn)} device px`).toBeGreaterThanOrEqual(Math.min(drawn - 0.5, Math.max(...image.candidates.map((candidate) => candidate.width))));
+        } finally {
+            await context.close();
+        }
+    }
+});
 
 /** Collects layout shifts from the first paint, each with whether input came just before it. */
 async function watchShifts(page: Page): Promise<void> {
