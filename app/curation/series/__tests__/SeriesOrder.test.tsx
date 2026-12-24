@@ -678,7 +678,7 @@ describe("the Series screen's Work order and featured series", () => {
 
 describe("a series' text form beside its order", () => {
     it('keeps what was typed when an order change brings the next version, and saves with that version', async () => {
-        const detail: SeriesDetail = { id: SERIES, version: 7, title: 'Harbor', slug: 'harbor', statement: 'The harbor.', shortStatement: 'The harbor.', visibility: 'published', photoCount: 3, carriedOver: false, inWorkOrder: true };
+        const detail: SeriesDetail = { id: SERIES, version: 7, title: 'Harbor', slug: 'harbor', statement: 'The harbor.', shortStatement: 'The harbor.', visibility: 'published', photoCount: 3, carriedOver: false, inWorkOrder: true, hasCover: true };
         const { rerender } = render(<SeriesEditForm detail={detail} activeRevisionId={LIVE} />);
         fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Harbor at first light' } });
         rerender(<SeriesEditForm detail={{ ...detail, version: 8 }} activeRevisionId={LIVE} />);

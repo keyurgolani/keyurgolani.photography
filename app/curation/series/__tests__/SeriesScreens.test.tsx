@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SeriesActionState, SeriesDetail, SeriesRow } from '@/lib/curation/series-view';
+import { publishNeeds, type SeriesActionState, type SeriesDetail, type SeriesRow } from '@/lib/curation/series-view';
 
 // The Series screen's pieces as the curator sees them: the list, New series, and a series' page, with the server
 // actions stood in for, so what each form sends is checked here and what each action does is
@@ -44,7 +44,7 @@ function row(overrides: Partial<SeriesRow> = {}): SeriesRow {
 }
 
 function detail(overrides: Partial<SeriesDetail> = {}): SeriesDetail {
-    return { id: 'ser_harbor', version: 4, title: 'Harbor', slug: 'harbor', statement: 'The harbor before the ferries.\n\nA second paragraph.', shortStatement: 'The harbor before the ferries.', visibility: 'published', photoCount: 12, carriedOver: false, inWorkOrder: true, ...overrides };
+    return { id: 'ser_harbor', version: 4, title: 'Harbor', slug: 'harbor', statement: 'The harbor before the ferries.\n\nA second paragraph.', shortStatement: 'The harbor before the ferries.', visibility: 'published', photoCount: 12, carriedOver: false, inWorkOrder: true, hasCover: true, ...overrides };
 }
 
 const answer = (status: Exclude<SeriesActionState, { status: 'idle' }>['status'], action: 'create' | 'edit', message: string, extra: Partial<Exclude<SeriesActionState, { status: 'idle' }>> = {}): SeriesActionState => ({ status, action, seriesId: 'ser_harbor', message, serial: 1, ...extra });
@@ -259,6 +259,26 @@ describe("a series' page", () => {
         render(<SeriesEditForm activeRevisionId={null} detail={detail()} />);
         await submit(screen.getByRole('button', { name: 'Save' }));
         expect(sent.forms[0].fields.base).toBe('none');
+    });
+
+    it('says what a series set to Published still needs, each with where it is given, as it is typed', () => {
+        render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ visibility: 'draft', shortStatement: '', hasCover: false, inWorkOrder: false })} />);
+        const needs = () => screen.queryByRole('group', { name: 'Before it can publish, this series needs:' });
+        expect(needs()).toBeNull();
+        fireEvent.click(screen.getByRole('radio', { name: /Published/ }));
+        const links = () => within(needs()!).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]);
+        expect(links()).toEqual([['A short statement', '#series-short-statement'], ['A cover', '#cover-heading'], ['A place on Work', '/curation/series#put-on-work-heading']]);
+        expect(screen.getByRole('radio', { name: /Published/ })).toHaveAccessibleDescription(/this series needs: A short statement/);
+        fireEvent.change(screen.getByLabelText('Short statement'), { target: { value: 'The harbor.' } });
+        expect(links()).toHaveLength(2);
+    });
+
+    it('needs nothing more once it has it all, nor Gallery both statements, as carried over, until one is written', () => {
+        expect(publishNeeds(detail())).toEqual([]);
+        const gallery = detail({ carriedOver: true, statement: '', shortStatement: ' ' });
+        expect(publishNeeds(gallery)).toEqual([]);
+        expect(publishNeeds({ ...gallery, statement: 'Words.' }).map(({ label }) => label)).toEqual(['A short statement']);
+        expect(publishNeeds(detail({ title: '', statement: '', shortStatement: '', photoCount: 0, hasCover: false, inWorkOrder: false })).map(({ label }) => label)).toEqual(['A title', 'A statement', 'A short statement', 'Photographs', 'A cover', 'A place on Work']);
     });
 
     it('announces a refused visibility on the chosen radio, and moves focus to it', async () => {

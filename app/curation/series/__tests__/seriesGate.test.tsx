@@ -55,7 +55,7 @@ const ORDER: SeriesOrderView = {
     addable: [{ id: P(4), name: 'Night ferry', thumbnailUrl: null, heldBy: null }],
 };
 
-const DETAIL: SeriesDetail = { id: SERIES, version: 4, title: 'Harbor', slug: 'harbor', statement: 'The harbor before the ferries.\n\nA second paragraph.', shortStatement: 'The harbor before the ferries.', visibility: 'published', photoCount: 3, carriedOver: false, inWorkOrder: true };
+const DETAIL: SeriesDetail = { id: SERIES, version: 4, title: 'Harbor', slug: 'harbor', statement: 'The harbor before the ferries.\n\nA second paragraph.', shortStatement: 'The harbor before the ferries.', visibility: 'published', photoCount: 3, carriedOver: false, inWorkOrder: true, hasCover: true };
 
 const WORK: WorkOrderView = {
     version: 3,

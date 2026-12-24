@@ -178,7 +178,7 @@ describe('an item left before Save edits', () => {
 
 describe('a series left before Save', () => {
     const series = (overrides: Partial<SeriesDetail> = {}) => {
-        const shown = { id: 'ser_harbor', version: 4, title: 'Harbor', slug: 'harbor', statement: 'Before the ferries.', shortStatement: 'Before.', visibility: 'published', photoCount: 1, carriedOver: false, inWorkOrder: true, ...overrides } as SeriesDetail;
+        const shown = { id: 'ser_harbor', version: 4, title: 'Harbor', slug: 'harbor', statement: 'Before the ferries.', shortStatement: 'Before.', visibility: 'published', photoCount: 1, carriedOver: false, inWorkOrder: true, hasCover: true, ...overrides } as SeriesDetail;
         return <SeriesEditForm detail={shown} activeRevisionId={null} />;
     };
 

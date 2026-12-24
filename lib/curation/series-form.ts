@@ -393,6 +393,7 @@ export async function loadSeriesDetail(seriesId: string): Promise<{ state: 'read
             photoCount: record.photoIds.length,
             carriedOver: record.carryOver !== undefined,
             inWorkOrder: order.has(record.id),
+            hasCover: record.cover !== null && record.photoIds.includes(record.cover.photoId),
         },
     };
 }

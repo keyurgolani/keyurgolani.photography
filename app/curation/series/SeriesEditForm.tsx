@@ -1,6 +1,7 @@
 'use client';
 
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
+import Link from 'next/link';
 import { Save } from 'lucide-react';
 import styles from '../curator.module.css';
 import DraftNote from '../inbox/DraftNote';
@@ -13,7 +14,7 @@ import SeriesAnswer from './SeriesAnswer';
 import { UNSENT, useLatest, useTurn } from './useTurn';
 import series from './series.module.css';
 import { asStored } from '@/lib/catalog/plain-text';
-import { IDLE_SERIES, NOTHING_PUBLIC, VISIBILITIES, VISIBILITY_HINT, VISIBILITY_LABEL, type SeriesActionState, type SeriesDetail, type SeriesField, type SeriesVisibility } from '@/lib/curation/series-view';
+import { IDLE_SERIES, NOTHING_PUBLIC, publishNeeds, VISIBILITIES, VISIBILITY_HINT, VISIBILITY_LABEL, type SeriesActionState, type SeriesDetail, type SeriesField, type SeriesVisibility } from '@/lib/curation/series-view';
 
 const save = keepPage(saveSeries);
 
@@ -151,6 +152,8 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
     const statementError = errorFor(state, 'statement');
     const shortError = errorFor(state, 'shortStatement');
     const visibilityError = errorFor(state, 'visibility');
+    // As typed, saved or not, so each goes from the list as it's written.
+    const needs = visibility === 'published' ? publishNeeds({ ...detail, title, statement, shortStatement }) : [];
     return (
         <>
             {/* The series, the version and the live revision the page showed, which the save checks under the lock. */}
@@ -161,6 +164,7 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
             <label className={styles.label}>
                 Title
                 <input
+                    id="series-title"
                     ref={refs.title as RefObject<HTMLInputElement | null>}
                     className={styles.control}
                     name="title"
@@ -263,7 +267,7 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
                                 // As the text fields' readOnly, which a radio doesn't have.
                                 onChange={() => saving || setVisibility(value)}
                                 // The refusal first, so the radio that takes focus reads it out.
-                                aria-describedby={visibilityError ? `series-visibility-error series-visibility-${value}` : `series-visibility-${value}`}
+                                aria-describedby={[visibilityError && 'series-visibility-error', `series-visibility-${value}`, value === 'published' && needs.length > 0 && 'series-needs'].filter(Boolean).join(' ')}
                             />
                             {VISIBILITY_LABEL[value]}
                         </label>
@@ -277,6 +281,27 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
                 <p className={styles.fieldError} id="series-visibility-error" data-state="invalid">
                     {visibilityError}
                 </p>
+            ) : null}
+            {needs.length > 0 ? (
+                <div role="group" aria-labelledby="series-needs-lead" id="series-needs">
+                    <p className={styles.hint} id="series-needs-lead">
+                        Before it can publish, this series needs:
+                    </p>
+                    <div className={series.jumps}>
+                        {needs.map(({ label, href }) =>
+                            // On this page, a plain link, so the browser gives the field focus.
+                            href.startsWith('#') ? (
+                                <a key={href} className={styles.linkButton} href={href}>
+                                    {label}
+                                </a>
+                            ) : (
+                                <Link key={href} className={styles.linkButton} href={href}>
+                                    {label}
+                                </Link>
+                            ),
+                        )}
+                    </div>
+                </div>
             ) : null}
             {unsaved || chosen ? <DraftNote kept={(!unsaved || kept) && (!chosen || choiceKept)} /> : null}
         </>
