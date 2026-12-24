@@ -257,13 +257,18 @@ describe('the featured series', () => {
 describe('the Home projection', () => {
     it('returns only the approved fields', () => {
         const series = featured(homeOf());
-        expect(Object.keys(series).sort()).toEqual(['href', 'id', 'openingPhotoId', 'photoIds', 'records', 'shortStatement', 'slug', 'title']);
+        expect(Object.keys(series).sort()).toEqual(['coverPhotoId', 'href', 'id', 'openingPhotoId', 'photoIds', 'records', 'shortStatement', 'slug', 'title']);
         for (const photo of [...series.records, ...everyRecord()]) {
             expect(Object.keys(photo).sort()).toEqual(['alt', 'crop', 'focalPoint', 'id', 'image']);
         }
         for (const photo of series.records) {
             expect(Object.keys(photo.image ?? {}).sort()).toEqual(photo.id === series.openingPhotoId ? ['height', 'lqip', 'variants', 'width'] : ['height', 'variants', 'width']);
         }
+        // One of the IDs it already lists, and none when the cover isn't among them.
+        expect(series.photoIds).toContain(series.coverPhotoId);
+        const elsewhere = content();
+        for (const entry of elsewhere.series) if (entry.cover) entry.cover = { ...entry.cover, photoId: P[9] };
+        expect(featured(homeOf(elsewhere))).not.toHaveProperty('coverPhotoId');
         const serialized = JSON.stringify(series);
         for (const sentinel of Object.values(SENTINELS)) expect(serialized).not.toContain(sentinel);
         expect(serialized).not.toMatch(/accent|caption|credit|location|technical|capturedAt|assetRevision|profileId/);

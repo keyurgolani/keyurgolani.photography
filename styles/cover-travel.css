@@ -24,6 +24,13 @@
   }
 }
 
+/* Home, as Enter the series leaves it (components/coverTravel.ts): it fades over the series page, words and all. When its
+   photograph is that page's cover, that travels as above. */
+::view-transition-old(.home-leave) {
+  animation-duration: var(--motion-base);
+  animation-timing-function: var(--ease-standard);
+}
+
 /* A click while it travels lands on the page, which is already there. */
 ::view-transition {
   pointer-events: none;

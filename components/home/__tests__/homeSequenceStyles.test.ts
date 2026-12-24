@@ -85,8 +85,12 @@ describe("Home's stage", () => {
 describe("Home's change of photograph", () => {
   const THEMES = ":global(html:not([data-theme='black']))";
   const inMotion: Record<string, Record<string, string>> = {};
+  /** An upright phone's, whose photographs are whole and so never cover each other. */
+  const WHOLE = '(max-width: 39.99rem) and (orientation: portrait) and (prefers-reduced-motion: no-preference)';
+  const whole: string[] = [];
   root.walkRules((rule: Rule) => {
     if (!rule.selector.startsWith(THEMES)) return;
+    if ((rule.parent as AtRule).params === WHOLE) return void rule.walkDecls((decl) => void whole.push(`${rule.selector.slice(THEMES.length + 1)} ${decl.prop}: ${decl.value}`));
     expect((rule.parent as AtRule).params, rule.selector).toBe('(prefers-reduced-motion: no-preference)');
     const found: Record<string, string> = (inMotion[rule.selector.slice(THEMES.length + 1)] ??= {});
     rule.walkDecls((decl) => void (found[decl.prop] = decl.value));
@@ -96,6 +100,10 @@ describe("Home's change of photograph", () => {
     expect(inMotion['.slide.active']).toEqual({ 'z-index': '1' });
     // The last one waits out the whole fade before it goes.
     expect(inMotion[".carousel:not(:has(.active[data-crop='contain'])) .slide.outgoing"].transition).toBe('opacity var(--motion-fast) linear var(--transition-duration)');
+  });
+
+  it('fades one out as the next fades in on an upright phone', () => {
+    expect(whole).toEqual([".carousel:not(:has(.active[data-crop='contain'])) .slide.outgoing transition: opacity var(--transition-duration) var(--transition-ease)"]);
   });
 
   it('leaves Black its dip to black, and changes nothing outside motion', () => {

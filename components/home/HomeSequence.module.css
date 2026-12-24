@@ -109,6 +109,12 @@
   transition: opacity 0.5s ease;
 }
 
+/* As large as the photograph in it, which travels by this box to its series page (CatalogSequence). */
+.slide > picture {
+  position: absolute;
+  inset: 0;
+}
+
 /* Safari draws a broken-image icon there too. An empty picture takes the icon's place, and leaves the description to a
    screen reader and the blur beneath, if there is one, on screen. */
 .slide[data-failed] .slideImage {
@@ -129,4 +135,40 @@
    strip on the mat around the print. A cover slide's LQIP sits under the print and never shows. */
 .slide[data-crop='contain'][data-decoded] .slideImage {
   background-image: none !important;
+}
+
+/* On an upright phone each photograph is shown whole, on the theme's own ground, between the menu and the words: filling
+   the screen showed a third of a landscape one. The foot is the room the words and the controls take there. Nothing grows,
+   which would crop it again, and as neither photograph covers the other, both fade. */
+@media (max-width: 39.99rem) and (orientation: portrait) {
+  .carousel {
+    position: absolute;
+    inset: var(--site-nav-height) var(--gah-stage-inset, 0px) min(20rem, 56dvh);
+    width: auto;
+    height: auto;
+    box-shadow: none;
+    background: none;
+  }
+
+  .slideImage {
+    object-fit: contain;
+    object-position: center;
+    background-position: center !important;
+    background-size: contain !important;
+    background-repeat: no-repeat;
+  }
+
+  .slide[data-decoded] .slideImage {
+    background-image: none !important;
+  }
+
+  .zoom {
+    animation: none;
+  }
+}
+
+@media (max-width: 39.99rem) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-theme='black'])) .carousel:not(:has(.active[data-crop='contain'])) .slide.outgoing {
+    transition: opacity var(--transition-duration) var(--transition-ease);
+  }
 }

@@ -76,6 +76,8 @@ export interface HomeLoopSeries {
     photoIds: string[];
     /** The series' `openingPhotoId` when it resolves (#8's `order.opening` keeps it in the series), else the first photograph. Always in `photoIds`. */
     openingPhotoId: string;
+    /** The photograph the series page opens with, which travels there from Home when it's the one on screen. Left out when none of `photoIds` is it. */
+    coverPhotoId?: string;
 }
 
 /** The featured series Home opens on, with the only records the page ships. */
@@ -229,6 +231,7 @@ function slotsOf(loop: readonly LoopEntry[]): Slot[] {
 }
 
 function loopSeriesOf({ series, members, openingIndex }: LoopEntry, routes: Pick<RouteBuilder, 'seriesHref'>): HomeLoopSeries {
+    const cover = members.find((photo) => photo.id === series.cover?.photoId);
     return {
         id: series.id,
         slug: series.slug,
@@ -237,6 +240,7 @@ function loopSeriesOf({ series, members, openingIndex }: LoopEntry, routes: Pick
         shortStatement: text(series.shortStatement),
         photoIds: members.map((photo) => photo.id),
         openingPhotoId: members[openingIndex].id,
+        ...(cover && { coverPhotoId: cover.id }),
     };
 }
 

@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState, ViewTransition } from 'react';
+import { COVER_TRAVEL } from '@/components/coverTravel';
 import { useLiveMessage } from '@/components/liveMessage';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
 import { stopFetching } from '@/components/stopFetching';
+import { arriveInFrame, useCoverStandIn } from '@/components/useCoverStandIn';
 import type { HomePhoto as CatalogPhoto } from '@/lib/catalog/projections/home';
 import type { PlaybackState } from './homePlayback';
 import styles from './HomeSequence.module.css';
@@ -45,6 +47,8 @@ interface CatalogSequenceProps {
   onImageFailed: (photoId: string) => void;
   /** Called with the photograph on screen whenever that changes, which lags `index` while the next one loads. */
   onShownChange?: (photoId: string | undefined) => void;
+  /** Set as the visitor enters the series whose cover is on screen: the name the photograph travels to that page by (coverTravelName()). */
+  travelName?: string;
 }
 
 const addTo = (set: ReadonlySet<string>, id: string) => (set.has(id) ? set : new Set(set).add(id));
@@ -71,7 +75,7 @@ const removeFrom = (set: ReadonlySet<string>, id: string) => {
  * stops fetching (ResponsivePhoto). It keeps no timer, renders no control,
  * and never moves focus.
  */
-export default function CatalogSequence({ photoIds, photos, recordsFailed, failed, index, openingId, playbackState, attempts, label, slideLabel, seriesOf, announce, onImageReady, onImageFailed, onShownChange }: CatalogSequenceProps) {
+export default function CatalogSequence({ photoIds, photos, recordsFailed, failed, index, openingId, playbackState, attempts, label, slideLabel, seriesOf, announce, onImageReady, onImageFailed, onShownChange, travelName }: CatalogSequenceProps) {
   // The mounted slides whose image has decoded. A slide leaves it when it unmounts, so a remount decodes again.
   const [decoded, setDecoded] = useState<ReadonlySet<string>>(new Set());
   const [anyDecoded, setAnyDecoded] = useState(false);
@@ -195,6 +199,7 @@ export default function CatalogSequence({ photoIds, photos, recordsFailed, faile
                 onDecoded={markDecoded}
                 onGone={markGone}
                 onFailed={onImageFailed}
+                travelName={on ? travelName : undefined}
               />
             )}
           </div>
@@ -240,6 +245,7 @@ interface SlideImageProps {
   /** It unmounted, so its decode no longer counts. */
   onGone: (photoId: string) => void;
   onFailed: (photoId: string) => void;
+  travelName?: string;
 }
 
 /**
@@ -269,8 +275,9 @@ function decodeThen(element: HTMLImageElement, live: () => boolean, onDecoded: (
 export const STAND_IN_MS = 1500;
 
 /** One attempt at a photograph's image. Retry remounts it with a new key, since a failed image's decode() doesn't fetch again. */
-function SlideImage({ id, image, crop, alt, priority, lead, first, onDecoded, onGone, onFailed }: SlideImageProps) {
+function SlideImage({ id, image, crop, alt, priority, lead, first, onDecoded, onGone, onFailed, travelName }: SlideImageProps) {
   const ref = useRef<HTMLImageElement>(null);
+  useCoverStandIn(travelName, ref);
   const mounted = useRef(false);
   const settle = useCallback(() => {
     const element = ref.current;
@@ -313,18 +320,20 @@ function SlideImage({ id, image, crop, alt, priority, lead, first, onDecoded, on
     };
   }, [first, small]);
   return (
-    <ResponsivePhoto
-      ref={ref}
-      asset={image}
-      alt={alt}
-      // #6's size rule for the slide's crop, so a contain one asks for the smaller rung it needs. The preload takes it too.
-      sizes={heroSizes(image, crop)}
-      loading="eager"
-      fetchPriority={priority ? 'high' : 'auto'}
-      preload={lead}
-      onLoad={settle}
-      onError={() => onFailed(id)}
-      className={styles.slideImage}
-    />
+    <ViewTransition name={travelName} {...COVER_TRAVEL} onShare={() => arriveInFrame(travelName)}>
+      <ResponsivePhoto
+        ref={ref}
+        asset={image}
+        alt={alt}
+        // #6's size rule for the slide's crop, so a contain one asks for the smaller rung it needs. The preload takes it too.
+        sizes={heroSizes(image, crop)}
+        loading="eager"
+        fetchPriority={priority ? 'high' : 'auto'}
+        preload={lead}
+        onLoad={settle}
+        onError={() => onFailed(id)}
+        className={styles.slideImage}
+      />
+    </ViewTransition>
   );
 }

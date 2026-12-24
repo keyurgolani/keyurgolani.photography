@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 
 /** Each cover's last file that was on screen, by its shared name (coverTravelName()). The browser has it already. */
 const seen = new Map<string, string>();
@@ -16,9 +16,11 @@ const letGo = (event: MouseEvent) => {
  * On a slow connection a cover travels between Work and its series page before the next page's own file is in. The file
  * the last page showed stands in behind it until then, cropped as the cover is, so the photograph never turns into a
  * blur or an empty box on the way. Before paint, and only for a file that isn't in yet. Nothing more is downloaded.
+ * An image with a ref already passes it.
  */
-export function useCoverStandIn(name: string | null | undefined) {
-    const image = useRef<HTMLImageElement>(null);
+export function useCoverStandIn(name: string | null | undefined, ref?: RefObject<HTMLImageElement | null>) {
+    const own = useRef<HTMLImageElement>(null);
+    const image = ref ?? own;
     useLayoutEffect(() => {
         // One listener however many covers there are, and it stays: the next page may be one with none.
         document.addEventListener('click', letGo, true);
@@ -34,7 +36,7 @@ export function useCoverStandIn(name: string | null | undefined) {
             if (here.get(name) === shown) here.delete(name);
             if (shown.complete && shown.naturalWidth > 0) seen.set(name, shown.currentSrc);
         };
-    }, [name]);
+    }, [name, image]);
     return image;
 }
 

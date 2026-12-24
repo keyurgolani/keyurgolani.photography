@@ -1,15 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, ViewTransition } from 'react';
 import { V110_LANE } from '@/components/badgePlace';
+import { coverTravelName, homeLeave } from '@/components/coverTravel';
 import HeroReveal from '@/components/HeroReveal';
 import { useDocumentVisible } from '@/components/motion/useDocumentVisible';
+import { usePrefersReducedMotion } from '@/components/motion/usePrefersReducedMotion';
 import LinkPending from '@/components/site/LinkPending';
 import SiteNav from '@/components/site/SiteNav';
 import { useWhenBackOnline } from '@/components/site/onlineStatus';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
-import { stepForKey } from '@/components/viewer/viewerKeys';
+import { keyTaken, stepForKey } from '@/components/viewer/viewerKeys';
 import type { HomeLoopSeries, HomeSeries, PublishedHome } from '@/lib/catalog/projections/home';
 import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
 import { HOME_RETURN_ATTRIBUTE, hasCompletedHomeHeroIntro, lastHomePlace, markHomeHeroIntroCompleted, rememberHomePlace, restoreHomeVisit, type HomePlace } from '@/utils/homeHeroCache';
@@ -46,7 +48,14 @@ export default function CatalogHome(props: CatalogHomeProps) {
     if (restoreHomeVisit()) setRestored(true);
     document.documentElement.removeAttribute(HOME_RETURN_ATTRIBUTE);
   }, []);
-  return <HomeVisit key={String(restored)} {...props} />;
+  // Enter the series was pressed, and its page is on the way.
+  const [entering, setEntering] = useState(false);
+  const onEnter = useCallback(() => setEntering(true), []);
+  return (
+    <ViewTransition {...homeLeave(entering)}>
+      <HomeVisit key={String(restored)} {...props} entering={entering} onEnter={onEnter} />
+    </ViewTransition>
+  );
 }
 
 interface CatalogHomeProps {
@@ -56,7 +65,12 @@ interface CatalogHomeProps {
   opened?: boolean;
 }
 
-function HomeVisit({ home, portrait = null, opened = false }: CatalogHomeProps) {
+interface EnteringProps {
+  entering: boolean;
+  onEnter: () => void;
+}
+
+function HomeVisit({ home, portrait = null, opened = false, entering, onEnter }: CatalogHomeProps & EnteringProps) {
   const series = home.featuredSeries;
   const key = `${home.catalogRevision} ${series?.id}`;
   // Coming back to Home in the same tab carries on from the photograph left on screen, whichever series this render
@@ -79,7 +93,7 @@ function HomeVisit({ home, portrait = null, opened = false }: CatalogHomeProps) 
     >
       {/* A new revision, or a new pick on the same one, starts over on its own opening photograph, so no screen mixes
           two revisions and the preload, the timer and the records all start from the photograph the server picked. */}
-      <FeaturedHome key={key} revisionId={home.catalogRevision} opening={series} following={home.followingSeries} portrait={portrait} opened={opened} left={arrival.key === key ? arrival.place : null} />
+      <FeaturedHome key={key} revisionId={home.catalogRevision} opening={series} following={home.followingSeries} portrait={portrait} opened={opened} left={arrival.key === key ? arrival.place : null} entering={entering} onEnter={onEnter} />
     </HomeChromeController>
   );
 }
@@ -163,7 +177,7 @@ interface FeaturedHomeProps {
  * or Skip leaves because its move landed, focus goes to the Previous or Next
  * that started the move (Next, for Skip), else to "Enter the series".
  */
-function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened, left = null }: FeaturedHomeProps) {
+function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened, left = null, entering, onEnter }: FeaturedHomeProps & EnteringProps) {
   const { reportPhoto, reportIntro, reportHomeState, loading, openingPressed, hold, release } = useHomeChrome();
   const routes = useSiteRoutes();
   const visible = useDocumentVisible();
@@ -207,6 +221,8 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
     const entry = loop.seriesOf.get(photoId) ?? opening;
     return { entry, position: Math.max(0, entry.photoIds.indexOf(photoId)), count: entry.photoIds.length };
   }, [loop, opening]);
+  // The photograph takes the cover's name only once it's on its way there, so nothing else sends it flying.
+  const travelName = entering && shownId !== undefined && series.coverPhotoId === shownId ? coverTravelName(series.slug) : undefined;
   const onScreen = placeOf(shownId ?? currentId ?? opening.openingPhotoId);
   const slideLabel = useCallback((photoId: string) => {
     const { position, count } = placeOf(photoId);
@@ -472,6 +488,22 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
     if (!playback.wantsPlay) playback.togglePlayback();
   }, [suspended, playback]);
 
+  // Space is Pause and Play too, unless a control has focus, whose own key it is. The controls show for any key, so the
+  // button says what it did. Where the button does nothing, neither does Space.
+  const reducedMotion = usePrefersReducedMotion();
+  const spacePlays = isSettled && !isMenuOpen && !unavailable && !reducedMotion && photoIds.length > 1;
+  useEffect(() => {
+    if (!spacePlays) return;
+    const onSpace = (event: KeyboardEvent) => {
+      if (event.key !== ' ' || keyTaken(event) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.target instanceof Element && event.target.closest('a, button, input, select, textarea, [contenteditable]')) return;
+      event.preventDefault();
+      togglePlayback();
+    };
+    document.addEventListener('keydown', onSpace);
+    return () => document.removeEventListener('keydown', onSpace);
+  }, [spacePlays, togglePlayback]);
+
   // Retry and Skip stay from the failure until a move lands, so a focused one never leaves while its own move loads.
   const showActions = !unavailable && (suspended || noticeId !== null);
   // A photograph with no derivative set has nothing to fetch again.
@@ -521,6 +553,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
           onImageReady={handleImageReady}
           onImageFailed={handleImageFailed}
           onShownChange={setShownId}
+          travelName={travelName}
         />
       </div>
 
@@ -538,7 +571,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
               <h1 className={styles.title}>{series.title}</h1>
               {series.shortStatement !== null && <p className={styles.statement}>{series.shortStatement}</p>}
             </div>
-            <Link ref={enterRef} href={series.href} className={styles.enter}>
+            <Link ref={enterRef} href={series.href} className={styles.enter} onNavigate={onEnter}>
               Enter the series
               <LinkPending />
             </Link>
@@ -573,6 +606,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
               loading={late}
               steps={photoIds.length}
               uncounted={unavailable}
+              photoHref={shown && shownId !== undefined ? routes.photoHref(onScreen.entry.slug, shownId) : undefined}
               wantsPlay={playback.wantsPlay && !suspended}
               unplayable={unavailable}
               onPlaybackLeftWithFocus={focusNext}

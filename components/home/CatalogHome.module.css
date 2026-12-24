@@ -43,11 +43,10 @@
   }
 }
 
-/* On a wide screen #18's vignette weighs left and fades to 0.46 at 38% of the
-   width, too little behind this text over a white photograph (rule 8). This
-   scrim sits behind the title and statement alone and fades out past their
-   edges, so the vignette stays as tuned. It's in the chrome, so it shows and
-   hides with it. An upright phone's vignette is bottom-weighted and enough.
+/* On a wide screen this shade, behind the title and statement alone, is all
+   that carries them over a white photograph (rule 8), and it fades out past
+   their edges, so the rest of the photograph stays as it is. It's in the
+   chrome, so it shows and hides with it. An upright phone has the vignette.
    It's an element of its own, not a pseudo-element, so the badge can measure
    its box and keep clear of it (components/badgePlace.ts). */
 .panel {
@@ -67,13 +66,13 @@
   }
 
   /* A blurred sheet, whole behind the words: a gradient showed its edges and its corner on an open sky. Its strength is
-     the theme's: Light and Bright lean on it alone (P1-1). */
+     the theme's (HomeChrome.module.css), or this. */
   .panel::before {
     content: '';
     position: absolute;
     inset: -0.75rem 3.25rem -2rem -8rem;
     border-radius: 0 8rem 4rem 0;
-    background: rgb(var(--gah-scrim-rgb, 8 10 9) / var(--gah-panel-alpha, 0.6));
+    background: rgb(var(--gah-scrim-rgb, 8 10 9) / var(--gah-panel-alpha, 0.78));
     filter: blur(2.5rem);
   }
 }

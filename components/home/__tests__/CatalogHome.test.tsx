@@ -269,6 +269,45 @@ describe('CatalogHome', () => {
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
     });
 
+    describe('Space', () => {
+      const space = (target: Element = document.body, init: KeyboardEventInit = {}) => {
+        const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true, ...init });
+        act(() => {
+          target.dispatchEvent(event);
+        });
+        return event;
+      };
+
+      it('pauses and plays, and shows the button that says so', async () => {
+        await renderHome();
+        space();
+        load(3);
+        expect(queryButton('Pause slideshow')).not.toBeNull();
+        expect(space().defaultPrevented).toBe(true);
+        expect(queryButton('Play slideshow')).not.toBeNull();
+        expect(main()).toHaveAttribute('data-interface-state', 'interactive');
+        space();
+        expect(queryButton('Pause slideshow')).not.toBeNull();
+      });
+
+      it('stays with a control that has focus, a held key and a modifier', async () => {
+        await renderHome();
+        load(3);
+        expect(space(button('Next photograph')).defaultPrevented).toBe(false);
+        expect(space(screen.getByRole('link', { name: 'Enter the series' })).defaultPrevented).toBe(false);
+        space(document.body, { repeat: true });
+        space(document.body, { shiftKey: true });
+        expect(queryButton('Pause slideshow')).not.toBeNull();
+      });
+
+      it('does nothing with reduced motion, as the button does not', async () => {
+        setPrefersReducedMotion(true);
+        await renderHome();
+        load(3);
+        expect(space().defaultPrevented).toBe(false);
+      });
+    });
+
     it('leaves the arrow keys to the theme menu while it is open, wherever focus is', async () => {
       await renderHome();
       load(3);
@@ -331,6 +370,20 @@ describe('CatalogHome', () => {
       });
     });
 
+    it('opens the photograph on screen from its position, in the series it belongs to, once there is one', async () => {
+      await renderHome(looped());
+      const link = () => within(screen.getByRole('group', { name: 'Slideshow' })).queryByRole('link');
+      expect(link()).toBeNull();
+      load(3);
+      expect(link()).toHaveAttribute('href', `/work/fixture-a/photo/${id(3)}`);
+      expect(link()).toHaveAccessibleName('3 / 4, open this photograph');
+      click('Previous photograph');
+      // Still the one on screen, until the next lands.
+      expect(link()).toHaveAttribute('href', `/work/fixture-a/photo/${id(3)}`);
+      load(7);
+      expect(link()).toHaveAttribute('href', `/work/fixture-b/photo/${id(7)}`);
+    });
+
     it('renders the same opening and order every time for one revision', async () => {
       const first = await renderHome();
       const html = first.container.innerHTML;
@@ -363,8 +416,9 @@ describe('CatalogHome', () => {
       expect(links).toHaveLength(1);
       const avif = host.querySelector(`[data-photo-id="${id(3)}"] source[type="image/avif"]`)!;
       expect(links[0].getAttribute('imagesrcset')).toBe(avif.getAttribute('srcset'));
-      // #6's size rule for the viewport-filling slide: the 2400 by 1600 fixture covers it at 150vh wide below 3:2.
-      expect(links[0].getAttribute('imagesizes')).toBe('(min-aspect-ratio: 1500/1000) 100vw, 150vh');
+      // #6's size rule for the viewport-filling slide: the 2400 by 1600 fixture covers it at 150vh wide below 3:2,
+      // and an upright phone shows it whole.
+      expect(links[0].getAttribute('imagesizes')).toBe('(max-width: 39.99rem) and (orientation: portrait) 100vw, (min-aspect-ratio: 1500/1000) 100vw, 150vh');
       expect(avif.getAttribute('sizes')).toBe(links[0].getAttribute('imagesizes'));
       expect(links[0].getAttribute('type')).toBe('image/avif');
       expect(links[0].hasAttribute('href')).toBe(false);

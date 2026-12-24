@@ -189,7 +189,8 @@ describe('every screen projection serializes byte for byte as pinned', () => {
         expect(Object.fromEntries(Object.entries(out).map(([screen, values]) => [screen, sha256(values)]))).toEqual({
             // v1.5.0: Home plays every featured series as a loop from the one it picks, so a refused first one is skipped.
             // v2.0.0: each record carries its photograph's crop (#4), here and in the loop's windows.
-            home: 'e541b0e04fd821f5ae28e4ceaa184b5a07184c20d6aa0cfdfba587a3bfdac032',
+            // Each featured series names its cover, so Home knows when the photograph on screen is it.
+            home: '1a395a5929da1b70918ba7e8d7998f645d573c89b8b90df28d801adcce2106fd',
             // v1.6.0 removed v1.4.0's records route, and its pin, homePhotos, with it.
             homeLoop: '5999cf58decb7068fd1c216d131a9fddb125ae81192d61dcf9477a96beb6f889',
             // A cover with no focal point of its own says so, `unfocused`; without that field the pin is what it was.
@@ -217,7 +218,7 @@ describe('every screen projection serializes byte for byte as pinned', () => {
         const out = await screens(previewRoutes);
         expect(Object.fromEntries(Object.entries(out).map(([screen, values]) => [screen, sha256(values)]))).toEqual({
             // v2.0.0: as on the public routes.
-            home: 'd7b92f5ffdc0789a3c442d623fb459065f87dd851adb40a58e710d3c324e8d12',
+            home: 'bd9bcb0783ba723bb73fc41a6cdab0398e83a88ff80089fecf815b851d8db544',
             homeLoop: '5999cf58decb7068fd1c216d131a9fddb125ae81192d61dcf9477a96beb6f889',
             work: '39b282f1b5027d4899edc6a636d744e5b495b896e906e3704e86dc7964ce014e',
             // 16-2: a series page's continuation path comes from the route builder, so a preview's points at its own mirror.

@@ -297,9 +297,11 @@ function positionAfter(text: string | null, steps: number) {
 }
 
 /** Whether the photograph on screen fills the viewport, within 1 px on every side. */
-const photoCoversViewport = (page: Page) =>
+/** The photograph fills the screen, or on an upright phone is whole across it. */
+const photoFillsHome = (page: Page) =>
     currentPhoto(page).evaluate((image) => {
         const { left, top, right, bottom } = image.getBoundingClientRect();
+        if (window.innerWidth < 640 && window.innerHeight > window.innerWidth) return left <= 1 && right >= window.innerWidth - 1 && top >= 0 && bottom <= window.innerHeight && getComputedStyle(image).objectFit === 'contain';
         return left <= 1 && top <= 1 && right >= window.innerWidth - 1 && bottom >= window.innerHeight - 1 && getComputedStyle(image).objectFit === 'cover';
     });
 
@@ -356,14 +358,14 @@ test.describe('at rest', () => {
         const dispatched = await recordDispatchedEvents(page);
         await parkPointer(page);
         await openHome(page);
-        expect(await photoCoversViewport(page)).toBe(true);
+        expect(await photoFillsHome(page)).toBe(true);
         expect((await dispatched()).synthetic).toEqual([]);
 
         await roundTripToAbout(page, isMobile);
         // Off the menu it pressed, which holds the controls up while the pointer rests there.
         await parkPointer(page);
         await expectHomeImmersive(page);
-        await expect.poll(() => photoCoversViewport(page)).toBe(true);
+        await expect.poll(() => photoFillsHome(page)).toBe(true);
     });
 
     test("a replay of a hover the way React DOM replays one that reached Home before it hydrated wakes nothing and isn't counted as synthetic, and an app dispatch is", async ({ page }, testInfo) => {
@@ -683,7 +685,8 @@ test.describe('touch', () => {
             await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         };
         await swipe(-160);
-        await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
+        await expect(main(page)).toHaveAttribute('data-home-step', 'shown');
+        await expect(main(page)).toHaveAttribute('data-interface-state', 'immersive');
         await expect(position(page)).toHaveText(positionAfter(before, 1));
         await swipe(-160);
         await expect(position(page)).toHaveText(positionAfter(before, 2));
@@ -698,9 +701,9 @@ test.describe('touch', () => {
         const point = await photoPoint(page);
 
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: point.x, y: point.y, id: 1 }] });
-        await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
         await expect(main(page)).toHaveAttribute('data-reveal-gesture');
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+        await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
         await runFor(page, FRAME);
         await expect(main(page)).not.toHaveAttribute('data-reveal-gesture');
         await runFor(page, 500);
@@ -746,7 +749,7 @@ test.describe('assistive technology', () => {
             - button /^Theme:/
           - group "Slideshow":
             - button "Previous photograph"
-            - text: ${at(0)}
+            - link "${at(0)}, open this photograph"
             - button "Next photograph"
             - button "Pause slideshow"
         `);
@@ -1029,8 +1032,11 @@ test.describe('the #1 checks', () => {
         await checkSurface(page, { controls: [sequenceControls(page), primary(page).locator('a, button')], chrome: [primary(page), themeToggle(page)] });
 
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-        if (isMobile) await revealByTap(page);
-        else await revealByMouse(page);
+        if (isMobile) {
+            // Up already from the keyboard, they'd go at a tap.
+            await expectHomeImmersive(page);
+            await revealByTap(page);
+        } else await revealByMouse(page);
         await expectNoA11yViolations(page);
         await expect(main(page)).not.toHaveAttribute('data-interface-state', 'immersive');
     });

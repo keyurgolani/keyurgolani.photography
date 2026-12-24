@@ -124,6 +124,26 @@ describe('the wash and the panel behind the title', () => {
     expect(declarations(panel, '.panel').display).toBe('block');
     expect(declarations(sheet, '.panel').display).toBe('none');
   });
+
+  it('leave the rest of the photograph clear in every theme: no wash at all where the panel shows', () => {
+    const washes: string[] = [];
+    CHROME.each((node) => {
+      if (node.type === 'rule' && (node as Rule).selector.endsWith('.vignette')) (node as Rule).walkDecls(/^background/, (decl) => void washes.push(decl.value));
+    });
+    expect(washes).toEqual([]);
+  });
+
+  it('hold the soft ink at 4.5:1 over a white photograph on the shade alone, in Dark and in Black', () => {
+    const panel = atRule(sheet, 'media', '(min-width: 40rem), (min-width: 30rem) and (orientation: landscape)')!;
+    const alpha = Number(/--gah-panel-alpha, ([\d.]+)\)/.exec(declarations(panel, '.panel::before').background)![1]);
+    const lum = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+    for (const scrim of [9, 0]) {
+      const ground = scrim * alpha + 255 * (1 - alpha);
+      // Dark's soft ink: --gah-ink at 0.76 (styles/tokens.css).
+      const ink = 245 * 0.76 + ground * 0.24;
+      expect((lum(ink) + 0.05) / (lum(ground) + 0.05)).toBeGreaterThan(4.5);
+    }
+  });
 });
 
 /** Every top-level `@media (max-width: …)` query's width in px. */

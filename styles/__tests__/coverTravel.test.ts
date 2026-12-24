@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { COVER_TRAVEL, coverTravelName } from '../../components/coverTravel';
+import { COVER_TRAVEL, coverTravelName, homeLeave } from '../../components/coverTravel';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const read = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -18,6 +18,13 @@ describe('a cover between Work and its series page', () => {
     it('moves only as that pair, by the class the stylesheet styles', () => {
         expect(COVER_TRAVEL).toEqual({ share: 'cover-travel', default: 'none' });
         expect(read('styles/cover-travel.css')).toContain('::view-transition-group(.cover-travel)');
+    });
+
+    it('leaves Home with a fade by Enter the series alone, as long as a page fade', () => {
+        expect(homeLeave(true)).toEqual({ exit: 'home-leave', default: 'none' });
+        expect(homeLeave(false)).toEqual({ exit: 'none', default: 'none' });
+        expect(read('components/home/CatalogHome.tsx').match(/onNavigate=/g)).toHaveLength(1);
+        expect(read('styles/cover-travel.css')).toMatch(/::view-transition-old\(\.home-leave\) \{\s*animation-duration: var\(--motion-base\)/);
     });
 
     it('stays still under reduced motion', () => {
