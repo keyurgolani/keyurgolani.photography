@@ -1938,6 +1938,84 @@ describe('CatalogHome', () => {
         expect(playback()).toBe('advancing');
       });
 
+      describe('when the connection returns', () => {
+        const online = () =>
+          act(() => {
+            window.dispatchEvent(new Event('online'));
+          });
+
+        it('a suspended slideshow plays on by itself, with the photographs that failed', async () => {
+          await renderHome();
+          load(3);
+          tick();
+          fail(0);
+          // 1, fetched ahead, is lost to the same outage.
+          fail(1);
+          fail(4);
+          expect(playback()).toBe('held');
+          online();
+          expect(failure()).toBe('');
+          expect(queryButton('Retry')).toBeNull();
+          expect(button('Pause slideshow')).toBeInTheDocument();
+          load(4);
+          expect(shownSlide()).toHaveAttribute('data-photo-id', id(4));
+          expect(playback()).toBe('advancing');
+          tick();
+          load(1);
+          expect(shownSlide()).toHaveAttribute('data-photo-id', id(1));
+        });
+
+        it('says so again when they still will not load, and asks no more until it next returns', async () => {
+          await renderHome();
+          load(3);
+          tick();
+          fail(0);
+          fail(4);
+          online();
+          fail(4);
+          fail(1);
+          expect(failure()).toBe('Some photographs couldn’t load.');
+          expect(playback()).toBe('held');
+          online();
+          load(1);
+          expect(failure()).toBe('');
+          expect(shownSlide()).toHaveAttribute('data-photo-id', id(1));
+        });
+
+        it("brings the visitor's own photograph, and leaves their Pause alone", async () => {
+          await renderHome();
+          load(3);
+          click('Pause slideshow');
+          click('Next photograph');
+          fail(0);
+          expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+          online();
+          load(0);
+          expect(shownSlide()).toHaveAttribute('data-photo-id', id(0));
+          expect(failure()).toBe('');
+          expect(playback()).toBe('paused');
+        });
+
+        it('opens Home when nothing could be shown', async () => {
+          await renderHome();
+          fail(3);
+          fail(0);
+          expect(homeState()).toBe('image-unavailable');
+          online();
+          load(0);
+          expect(homeState()).toBe('ready');
+          expect(playback()).toBe('advancing');
+        });
+
+        it('changes nothing where nothing failed', async () => {
+          await renderHome();
+          load(3);
+          const image = slideImage(0);
+          online();
+          expect(slideImage(0)).toBe(image);
+        });
+      });
+
       it('shows no position while there is no photograph to count, so Retry never moves it, and brings it back with one', async () => {
         await renderHome();
         fail(3);
