@@ -284,6 +284,16 @@ describe('the status and the system response', () => {
         );
     });
 
+    it("never calls a photograph archived once its file is in the library again, and says where it stands", () => {
+        const back = (references: Item['references']) => item({ type: 'missing', status: 'approved', group: 'settled', references, fileBack: true });
+        const HEAD = "Its file is back in the library, so this photograph isn't archived.";
+        expect(statusLabel(back([]))).toEqual({ text: 'Back in the library', tone: null });
+        expect(systemResponse(back([]), labelOf)).toBe(`${HEAD} No series in the draft holds it: add it to one from the Series screen.`);
+        expect(systemResponse(back([{ kind: 'revision', id: REV }, { kind: 'series', id: 'ser_harbor' }]), labelOf)).toBe(`${HEAD} It is in Harbor in the draft, and live on the site.`);
+        expect(systemResponse(back([{ kind: 'series', id: 'ser_harbor' }]), labelOf)).toBe(`${HEAD} It is in Harbor in the draft.`);
+        expect(systemResponse(back(null), labelOf)).toBe(`${HEAD} Can't tell what shows it now: a file that says so can't be read.`);
+    });
+
     it("says reopening an archived missing item doesn't undo the archive", () => {
         expect(reopenHint({ type: 'missing', replacement: null, references: [] })).toBe("Reopening doesn't undo the archive. The photograph stays archived and out of every series.");
         expect(reopenHint({ type: 'missing', replacement: null, references: [{ kind: 'series', id: 'ser_harbor' }] })).toBe("Reopening doesn't undo the archive. The photograph stays archived.");

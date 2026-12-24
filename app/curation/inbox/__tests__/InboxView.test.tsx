@@ -518,6 +518,13 @@ describe('the detail', () => {
         expect(screen.getByText("Reopening doesn't undo the archive. The photograph stays archived and out of every series.")).toBeInTheDocument();
     });
 
+    it("never says an archived item's photograph stays archived once its file is back", () => {
+        renderInbox(view({ selected: detail({ type: 'missing', status: 'approved', group: 'settled', references: [], fileBack: true, can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: false, confirm: false, bind: false, archive: false }, primaryUnavailable: null }) }));
+        expect(screen.getByText('Back in the library')).toBeInTheDocument();
+        expect(screen.queryByText(/stays archived/)).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Reopen' })).toBeNull();
+    });
+
     it('words a resolved missing item by its cause, with no Reopen, and quiets its badge in the settled list', () => {
         const settled = item({ type: 'missing', status: 'resolved', group: 'settled', title: 'Source file back' });
         renderInbox(view({ items: [settled], needsJudgment: 0, selected: detail({ type: 'missing', status: 'resolved', group: 'settled', title: 'Source file back', resolvedBy: { kind: 'same-file' }, can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: false, confirm: false, bind: false, archive: false }, primaryUnavailable: null }) }));

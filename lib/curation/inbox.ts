@@ -116,7 +116,7 @@ function itemOf(event: CurationEvent, registry: Registry | null, waiting: string
         group: groupOf(event, waiting, placed !== null, unplaced !== null),
         title: unplaced !== null
             ? 'Approved, no longer placed'
-            : ((event.type === 'missing' ? settledMissingTitle(event.status, resolvedCauseOf(event, registry)) : null) ?? (supersededBy(event, registry) ? SUPERSEDED_TITLE : itemTitle(event.type, waiting !== null))),
+            : ((event.type === 'missing' ? settledMissingTitle(event.status, fileBackOf(event, registry) ? { kind: 'same-file' } : resolvedCauseOf(event, registry)) : null) ?? (supersededBy(event, registry) ? SUPERSEDED_TITLE : itemTitle(event.type, waiting !== null))),
         photoId: event.photoId,
         shortId: shortIdOf(event.photoId),
         sourcePath: printable(event.derivedFacts.sourcePath),
@@ -284,6 +284,13 @@ function confirmBlock(event: CurationEvent, registry: Registry | null): string |
     return candidate.state === 'ready' ? null : CONFIRM_UNAVAILABLE.changed;
 }
 
+/** Whether an archived missing item's photograph has its file in the library now, as when it came back before the watcher's pass, or a Restore did. */
+function fileBackOf(event: CurationEvent, registry: Registry | null): boolean {
+    if (event.type !== 'missing' || event.status !== 'approved' || event.photoId === null || !registry || !Object.hasOwn(registry.photos, event.photoId)) return false;
+    const photo = registry.photos[event.photoId];
+    return photo.sourceHealth === 'present' && photo.source.present && !photo.mergedInto;
+}
+
 /**
  * #118: whether a missing item's photograph can still be bound or archived, as bindReplacement() and
  * archiveMissing() check it first: the registry still holds it, unmerged, and its source is still missing. A
@@ -321,8 +328,8 @@ function abilities(event: CurationEvent, registry: Registry | null): InboxDetail
         // As reopenEvent() decides, which takes #17's resolved items back too, but not a missing item the watcher
         // resolved, or dismissed because the same bytes came back at its path: its source is present again, so
         // reopened it would read as missing and unresolved until the watcher's next start. Nor a new item whose photo
-        // a bind merged, whose approve can only be refused. `curation reopen` takes all three.
-        reopen: event.status === 'deferred' || (event.status === 'dismissed' && !backAtItsPath(event)) || event.status === 'approved' || (event.status === 'resolved' && event.type !== 'missing' && !merged),
+        // a bind merged, whose approve can only be refused, nor an archived item whose file is back. `curation reopen` takes them all.
+        reopen: event.status === 'deferred' || (event.status === 'dismissed' && !backAtItsPath(event)) || (event.status === 'approved' && !fileBackOf(event, registry)) || (event.status === 'resolved' && event.type !== 'missing' && !merged),
         // #118: as confirmReplacement(), bindReplacement() and archiveMissing() decide before they take a lock.
         confirm: event.type === 'replacement' && open && confirmBlock(event, registry) === null,
         bind: settles.bind,
@@ -616,6 +623,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         copyOf: await copyOfPhoto(root, event, registry, series),
         newer: newerOf(event, registry, events),
         restoreWaiting: restoreWaitingOf(event, registry),
+        fileBack: fileBackOf(event, registry),
         // #17: `curation confirm-missing`, which releases a held item, takes one whose photograph is still missing.
         release: item.held && missingSettles(event, registry).bind,
         replacement,

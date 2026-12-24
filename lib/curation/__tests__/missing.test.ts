@@ -1250,6 +1250,23 @@ describe("archiving a missing photo and its new item", { timeout: 60_000 }, () =
         expect(archived.response).toBe('Archived, and nothing shows it any more.');
     });
 
+    it("says an archive the watcher refused, since the file came back first, left the photograph in the library, never archived", async () => {
+        const w = await world();
+        const bytes = fs.readFileSync(path.join(w.lib.root, (await w.registry()).photos[w.p].source.path));
+        const at = path.join(w.lib.root, (await w.registry()).photos[w.p].source.path);
+        removeP(w);
+        await w.pass();
+        const item = await w.event(w.missingId);
+        expect(await archiveMissing({ root: w.root, eventId: item.id, expectedVersion: item.version, expectedBase: w.revisionId, actor: ACTOR })).toMatchObject({ ok: true });
+        fs.writeFileSync(at, bytes);
+        await w.pass();
+        expect((await w.registry()).photos[w.p].sourceHealth).toBe('present');
+        const back = await pageItem(w.missingId);
+        expect(back.detail.title).toBe('Source file back');
+        expect(back.detail.can.reopen).toBe(false);
+        expect(back.response).toBe("Its file is back in the library, so this photograph isn't archived. No series in the draft holds it: add it to one from the Series screen. The live site shows it until you publish.");
+    });
+
     it("says an archived photo is listed again once photos sequence insert puts it back in a draft series, never 'out of every series'", async () => {
         const w = await world();
         removeP(w);

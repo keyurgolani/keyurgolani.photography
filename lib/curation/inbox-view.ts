@@ -64,7 +64,8 @@ export function titleAdds(item: Pick<InboxItem, 'type' | 'title'>): boolean {
 export function settledMissingTitle(status: CurationEventStatus, cause: ResolvedCause | null): string | null {
     // Only #17's archive approves a missing item, and only a source present again resolves one. The watcher dismisses
     // one when the same bytes come back at its own path, which resolvedCauseOf() reads as `same-file`.
-    if (status === 'approved') return 'Photograph archived';
+    // An archive whose file is back is `same-file` as well: the photograph isn't archived.
+    if (status === 'approved') return cause?.kind === 'same-file' ? 'Source file back' : 'Photograph archived';
     if (status === 'resolved') return cause?.kind === 'bound' ? 'Bound to a new file' : 'Source file back';
     if (status === 'dismissed' && cause?.kind === 'same-file') return 'Source file back';
     return null;
@@ -366,6 +367,8 @@ export interface InboxDetail extends InboxItem {
     restores: { name: string } | null;
     /** The archived photograph a pressed Restore brings back once the watcher applies it, by file name, or null when none waits. */
     restoreWaiting?: { name: string } | null;
+    /** An archived missing item whose photograph's file is in the library again, so it isn't archived, whatever was asked. */
+    fileBack?: boolean;
     /** When Retry processing was last pressed, while the watcher hasn't taken that try yet, or null. */
     retryWaiting?: string | null;
     /** When it was last pressed, once the watcher has made that try and it failed again, or null. */
@@ -976,15 +979,15 @@ export function descriptionHint(detail: Pick<InboxDetail, 'edits' | 'placed'>): 
     return 'Publishing waits until the photograph has a description or is marked decorative.';
 }
 
-type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'restoreWaiting' | 'replacement' | 'resolvedBy' | 'sourcePath' | 'identified'>>;
+type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'restoreWaiting' | 'fileBack' | 'replacement' | 'resolvedBy' | 'sourcePath' | 'identified'>>;
 
 /** The status beside the item's identity, from its status and where it sits now, so an approval nothing holds never reads approved. */
-export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references' | 'restoreWaiting' | 'restores' | 'placed'>>): { text: string | null; tone: 'approved' | 'change' | null } {
+export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references' | 'restoreWaiting' | 'fileBack' | 'restores' | 'placed'>>): { text: string | null; tone: 'approved' | 'change' | null } {
     // Restore records an approval, but nothing is in the draft until the watcher applies it.
     if (item.restoreWaiting) return { text: 'Restore waiting', tone: 'change' };
     if (item.group === 'unplaced') return { text: 'Approved, no longer placed', tone: 'change' };
-    // Only #17's archive approves a missing item.
-    if (item.type === 'missing' && item.status === 'approved') return { text: 'Archived', tone: null };
+    // Only #17's archive approves a missing item. The watcher refuses one whose file came back first, and Restore undoes one.
+    if (item.type === 'missing' && item.status === 'approved') return { text: item.fileBack ? 'Back in the library' : 'Archived', tone: null };
     if (item.status === 'open') {
         const live = item.references?.some((ref) => ref.kind === 'revision') ?? false;
         switch (item.type) {
@@ -1038,6 +1041,14 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
         if (replacement?.draft === 'new') return replacement.live ? 'The draft uses the new version, and so does the live site.' : 'The draft uses the new version. What visitors see stays the same until you publish.';
         if (replacement) return 'You chose the new version earlier, but the draft uses another one now. Nothing is published until you publish.';
         return 'You put the new version in the draft. Nothing is published until you publish.';
+    }
+    if (item.type === 'missing' && item.status === 'approved' && item.fileBack) {
+        const head = "Its file is back in the library, so this photograph isn't archived.";
+        if (item.references === null) return `${head} Can't tell what shows it now: a file that says so can't be read.`;
+        const live = item.references.some((ref) => ref.kind === 'revision');
+        const listed = item.references.filter((ref) => ref.kind === 'series').map((ref) => labelOf(ref.id));
+        if (listed.length > 0) return `${head} It is in ${joined(listed)} in the draft${live ? ', and live on the site' : ''}.`;
+        return `${head} No series in the draft holds it: add it to one from the Series screen.${live ? ' The live site shows it until you publish.' : ''}`;
     }
     if (item.type === 'missing' && item.status === 'approved') {
         // #17's archive: out of every series in the draft, and off the site once a publish leaves it out. A rollback, or

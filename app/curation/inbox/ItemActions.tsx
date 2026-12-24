@@ -1330,7 +1330,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                         {restoreHint(detail.restores.name)}
                     </p>
                 ) : null}
-                {detail.status === 'approved' ? <p className={styles.hint}>{reopenHint(detail)}</p> : null}
+                {detail.status === 'approved' && !detail.fileBack ? <p className={styles.hint}>{reopenHint(detail)}</p> : null}
                 {detail.type === 'new' && !fields && can.reopen ? <KeptWords detail={detail} /> : null}
             </form>
 
