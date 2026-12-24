@@ -946,6 +946,27 @@ test.describe('double-tap', () => {
     });
 });
 
+test.describe('focus after a press', () => {
+    test('a tap or a click that opens and closes the modal leaves no keyboard ring, and a key keeps its own', async ({ page }, testInfo) => {
+        const ring = () => page.evaluate(() => document.activeElement?.matches(':focus-visible'));
+        await openFromSeries(page, P[0], testInfo);
+        await expect(button(page, 'Close')).toBeFocused();
+        expect(await ring(), 'Close, after a tap').toBe(false);
+        if (testInfo.project.use.hasTouch) await button(page, 'Close').tap();
+        else await button(page, 'Close').click();
+        await expect(dialog(page)).toHaveCount(0);
+        await expect(entry(page, P[0])).toBeFocused();
+        expect(await ring(), 'the entry, after a tap').toBe(false);
+        await openFromSeries(page, P[0], testInfo, 'keyboard');
+        await expect(button(page, 'Close')).toBeFocused();
+        expect(await ring(), 'Close, after Enter').toBe(true);
+        await page.keyboard.press('Escape');
+        await expect(dialog(page)).toHaveCount(0);
+        await expect(entry(page, P[0])).toBeFocused();
+        expect(await ring(), 'the entry, after Escape').toBe(true);
+    });
+});
+
 test.describe('arrows under the open modal', () => {
     test('move when focus falls to the body, and after a tap or click on the photograph', async ({ page }, testInfo) => {
         await openFromSeries(page, P[0], testInfo);

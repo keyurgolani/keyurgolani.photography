@@ -17,6 +17,8 @@ const stylesheets = ['app', 'components', 'styles'].flatMap((dir) =>
 const SET_PIECES: Record<string, number> = {
     // The reduced-motion baseline's near-zero durations.
     'app/globals.css': 3,
+    // Zoom waits a second for a slow page before it dims.
+    'components/viewer/StoryViewer.module.css': 1,
     // The opening: the portrait and its ring.
     'components/HeroReveal.module.css': 1,
     'components/ProfilePicture.module.css': 2,

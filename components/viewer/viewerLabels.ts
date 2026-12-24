@@ -119,6 +119,11 @@ export function moveText(position: number, total: number, title: string | null, 
     return [positionText(position, total), ...parts].map(sentence).join(' ');
 }
 
+/** A photograph whose file failed, after the move's own words when they haven't been said yet. */
+export function failedText(moved: string | null): string {
+    return moved === null ? FAILED_LABEL : `${sentence(moved)} ${FAILED_LABEL}`;
+}
+
 /** A move asked for offline, by the controls and in the live region (#178). It doesn't navigate. */
 export function offlineText(step: 'previous' | 'next'): string {
     return `You're offline. The ${step} photograph couldn't load.`;

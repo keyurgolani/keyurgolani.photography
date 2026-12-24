@@ -490,6 +490,24 @@ test('Zoom opens on the middle of the photograph', async ({ page }) => {
     expect(Math.abs(off.down), 'centered down').toBeLessThanOrEqual(12);
 });
 
+test('the zoomed photograph\'s focus ring is whole, inside the stage and above the photograph', async ({ page }) => {
+    await openViewer(page, P[0]);
+    await zoom(page).focus();
+    await page.keyboard.press('Enter');
+    // Zoom, then the arrow that isn't at an end, then the photograph.
+    const region = page.getByRole('region', { name: 'Zoomed photograph' });
+    for (let tab = 0; tab < 4 && !(await region.evaluate((stage) => stage === document.activeElement)); tab++) await page.keyboard.press('Tab');
+    await expect(region).toBeFocused();
+    const ring = await region.evaluate((stage) => {
+        const root = stage.closest('[data-surface="viewer"]')!;
+        const style = getComputedStyle(root, '::after');
+        return { area: style.gridArea, outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset}`, band: style.boxShadow, own: getComputedStyle(stage).outlineStyle, size: [parseFloat(style.width), parseFloat(style.height)], stage: [stage.getBoundingClientRect().width, stage.getBoundingClientRect().height] };
+    });
+    expect(ring).toMatchObject({ area: 'viewport', outline: 'solid 3px -3px', own: 'none' });
+    expect(ring.band, 'the dark band, inside the light line').toMatch(/inset/);
+    for (const side of [0, 1]) expect(ring.size[side]).toBeCloseTo(ring.stage[side], 0);
+});
+
 test('on a wide screen, Zoom keeps the stage, Previous and Next, and the reading area where they are', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'The wide layout.');
     for (const size of [
@@ -616,6 +634,17 @@ test('on a short wide screen, the ring round Close and Zoom stays whole on scree
             expect(top, `${size.width} by ${size.height}: the ring's top edge`).toBeGreaterThanOrEqual(0);
         }
     }
+});
+
+test.describe('with scripts off', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('there is no Zoom, which nothing would answer, and Close and Next are links', async ({ page }) => {
+        await page.goto(`${origin()}${href(P[0])}`);
+        await expect(page.getByRole('link', { name: 'Close', exact: true })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Next photograph' })).toBeVisible();
+        await expect(page.locator('[data-viewer-zoom]')).toBeHidden();
+    });
 });
 
 test('the Viewer passes the #1 checks with its fixed chrome, at both scroll ends and at 320 px with 200% text, and its controls reflow', async ({ page }) => {
@@ -854,6 +883,22 @@ test('a failed photograph says so, keeps its alt, and Retry loads the same varia
     expect(rung(new URL(await photograph(page).evaluate((image: HTMLImageElement) => image.currentSrc)).pathname)).toBe(failedRung);
     // Focus stays in the Viewer, on the photograph's box, not dropped to the page.
     expect(await page.evaluate(() => document.activeElement?.hasAttribute('data-viewer-current') ?? false)).toBe(true);
+});
+
+test('on a phone held sideways, a failed photograph says what happened, with Retry, inside its box', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The sideways layout.');
+    await page.route(`**/media/${P[1]}/**`, (route) => route.fulfill({ status: 404, body: '' }));
+    for (const size of [{ width: 844, height: 390 }, { width: 568, height: 320 }]) {
+        await page.setViewportSize(size);
+        await openViewer(page, P[1]);
+        const missing = page.locator('[data-surface="viewer"] [data-photo="unavailable"]');
+        await expect(missing).toContainText('This photograph could not be loaded.');
+        // A long description, as a real one is.
+        await missing.locator('p').nth(1).evaluate((alt) => (alt.textContent = 'An old brick clock tower rises above trees beside a calm channel of the river. '.repeat(4)));
+        const [box, said, retry] = await Promise.all([missing, missing.locator('p').first(), missing.getByRole('button', { name: 'Retry' })].map((part) => part.boundingBox()));
+        expect(said!.y, `${size.width} by ${size.height}: the first line`).toBeGreaterThanOrEqual(box!.y);
+        expect(retry!.y + retry!.height, `${size.width} by ${size.height}: Retry`).toBeLessThanOrEqual(box!.y + box!.height);
+    }
 });
 
 /** Each theme's Viewer (spec §3 and §5, R2-P1-1): its ground and ink, and whether its print keeps today's hairline. No theme has bands. */

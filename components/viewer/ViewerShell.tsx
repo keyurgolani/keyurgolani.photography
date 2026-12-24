@@ -12,6 +12,7 @@ import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import type { PeekPhotoState } from '@/lib/catalog/projections/viewer';
 import { StageMotion } from './stageMotion';
 import ViewerChrome, { type ViewerChromeActions } from './ViewerChrome';
+import { focusAfterPress } from './pressFocus';
 import { quietRouteAnnouncer } from './routeAnnouncer';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type ViewerPeek, type ViewerShellContext } from './viewerContext';
 import { PAN_STEP, isViewerPath, panForKey, stepForKey, type ViewerStep } from './viewerKeys';
@@ -22,7 +23,7 @@ import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
 import type { LinkOf } from './viewerShellLoader';
 import { whenIdle } from './whenIdle';
 import { growFrom, photographBox } from './zoomGrow';
-import { UNAVAILABLE_ANNOUNCEMENT, accentValue, boundaryText, moveText, offlineText } from './viewerLabels';
+import { UNAVAILABLE_ANNOUNCEMENT, accentValue, boundaryText, failedText, moveText, offlineText } from './viewerLabels';
 import styles from './StoryViewer.module.css';
 
 function sameChrome(a: ViewerChromeState | null, b: ViewerChromeState): boolean {
@@ -133,7 +134,7 @@ export interface ViewerShellProps {
  * and doesn't move, and each move is announced in a polite live region
  * that's empty at mount (#178): 250 ms after its photograph arrives, so rapid
  * presses give one message, with the position, the title and the
- * description. An end is announced at once, alone, and drops a move's
+ * description, and then that its file failed, if it did. An end is announced at once, alone, and drops a move's
  * message still settling; a repeat of the same message clears the region
  * first, so every press at an end is heard (bug 3). Each message leaves the
  * region once it's been heard (useLiveMessage), so reading on never meets it
@@ -187,6 +188,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const [unavailable, setUnavailable] = useState(false);
     const unavailableRef = useRef(false);
     const announceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    /** A move's message still settling, which a failure that comes meanwhile adds to, or null. */
+    const settling = useRef<string | null>(null);
     /** Whether any move has navigated, so a page still shows the route it loaded with (see revised). */
     const movedOnce = useRef(false);
     /** The revision a page asked to be shown again for, once per publish. */
@@ -238,6 +241,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const clearAnnouncement = useCallback(() => {
         if (announceTimer.current !== null) clearTimeout(announceTimer.current);
         announceTimer.current = null;
+        settling.current = null;
         drop();
     }, [drop]);
     /**
@@ -248,8 +252,10 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         (text: string, { settle = false }: { settle?: boolean } = {}) => {
             clearAnnouncement();
             if (!settle) return say(text);
+            settling.current = text;
             announceTimer.current = setTimeout(() => {
                 announceTimer.current = null;
+                settling.current = null;
                 say(text);
             }, ANNOUNCE_SETTLE_MS);
         },
@@ -388,6 +394,12 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         }
     }, [chrome, reduced, announce]);
 
+    // A photograph whose file fails says so here too, as its box does for the eye. After the move's words, never in their place.
+    const failed = chrome?.failed ?? false;
+    useEffect(() => {
+        if (failed) announce(failedText(settling.current), { settle: settling.current !== null });
+    }, [failed, chrome?.photoId, announce]);
+
     // Once engaged, each photograph shown asks for its neighbors, so the next swipe has them peeking in.
     useEffect(() => {
         if (!reduced) askForPeeks(chrome);
@@ -485,6 +497,15 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         setZoomed(false);
     }, [noteZoomFocus, noteZoomBox]);
 
+    // A photograph whose file fails while zoomed has nothing left to enlarge, and Retry shows it fitted, as it opens.
+    const nothingToZoom = chrome !== null && !chrome.hasImage;
+    useLayoutEffect(() => {
+        if (!nothingToZoom) return;
+        noteZoomFocus();
+        zoomedRef.current = false;
+        setZoomed(false);
+    }, [nothingToZoom, noteZoomFocus]);
+
     // The modal: open it once the shell holds the controls (or the unavailable state), so showModal() moves focus inside.
     const ready = chrome !== null || unavailable;
     useLayoutEffect(() => {
@@ -503,6 +524,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         dialog.addEventListener('close', close);
         if (!dialog.open) {
             dialog.showModal();
+            if (dialog.contains(document.activeElement)) focusAfterPress(document.activeElement as HTMLElement, { preventScroll: true });
             if (!flight.current.reduced) openFrom(dialog, linkShown());
         }
         return () => {
@@ -810,7 +832,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         return () => document.removeEventListener('keydown', onKey);
     }, [mode, unzoom, panZoomed]);
 
-    // A double-tap on the photograph is Zoom, and does nothing where Zoom does nothing (no usable set), so it can't leave
+    // A double-tap on the photograph is Zoom, and does nothing where Zoom does nothing (no usable set, or a file that failed), so it can't leave
     // the shell zoomed with nothing on screen to show it, which would stop the swipe.
     const hasImage = chrome?.hasImage ?? false;
     const toggleZoom = useCallback(() => {

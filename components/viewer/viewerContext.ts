@@ -19,8 +19,10 @@ export interface ViewerChromeState {
     nextHref: string | null;
     position: number;
     total: number;
-    /** False when the revision holds no usable set, so Zoom has nothing to enlarge. */
+    /** False when the revision holds no usable set, or its file failed, so Zoom has nothing to enlarge. */
     hasImage: boolean;
+    /** True while its file has failed to load, until Retry. */
+    failed: boolean;
     /** An untitled photograph whose image is named by its place, so the header doesn't say the position again. */
     namedByPlace: boolean;
     /** The photo's accent, else the series', already checked as `#rrggbb`. */

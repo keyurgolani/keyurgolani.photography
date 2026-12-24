@@ -133,6 +133,25 @@ describe('ViewerHost', () => {
         expect(document.activeElement).toBe(entry);
     });
 
+    it('asks for no ring on the entry when a finger or a mouse closed the modal, and leaves a key\'s to the browser', () => {
+        const view = render(host());
+        const entry = screen.getByText('Entry a');
+        const focus = vi.spyOn(entry, 'focus');
+        const visit = (press: () => void) => {
+            fireEvent.click(entry);
+            openModal('a');
+            view.rerender(host());
+            press();
+            closeModal();
+            view.rerender(host());
+        };
+        visit(() => fireEvent.pointerDown(document.body));
+        expect(focus).toHaveBeenLastCalledWith({ preventScroll: false, focusVisible: false });
+        visit(() => fireEvent.keyDown(document.body, { key: 'Escape' }));
+        expect(focus).toHaveBeenLastCalledWith({ preventScroll: false });
+        expect(document.activeElement).toBe(entry);
+    });
+
     it('puts focus on the entry of the photograph it was closed on, after moves', () => {
         const view = render(host());
         fireEvent.click(screen.getByText('Entry a'));
