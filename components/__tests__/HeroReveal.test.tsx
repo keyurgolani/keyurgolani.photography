@@ -539,22 +539,40 @@ describe('badgePlace', () => {
   const wide1440 = story(box(48, 566, 553, 700), box(48, 712, 467, 736), box(48, 756, 186, 800), true);
   const wide1366 = story(box(45, 439, 533, 568), box(45, 580, 465, 604), box(45, 624, 184, 668), true);
 
-  it("keeps v1.1.0's exact place where it clears the text and the panel, and otherwise lifts the badge only as far as they need, at 0.85", () => {
+  it("keeps v1.1.0's exact place where it clears the text and the panel, and otherwise moves right from it only as far as they need, at 0.85", () => {
     // 1440 x 900: v1.1.0's place clears the title, statement and link, so the text alone leaves it where it is.
     const text = wide1440.slice(0, 3);
     expect(badgePlace({ width: 1440, height: 900 }, 320, nav(1440), [...text])).toBeNull();
-    // Its panel reaches under the oval's left side, so the badge lifts until it's 16 px above the panel's top.
-    const lifted = badgePlace({ width: 1440, height: 900 }, 320, nav(1440), [...wide1440])!;
-    expect(lifted).toMatchObject({ kind: 'clear', dx: 0, scale: 0.85 });
-    expect(oval({ width: 1440, height: 900 }, 320, lifted).bottom).toBeCloseTo(566 - 48 - 16, 5);
     // A panel that ends 16 px short of the oval leaves v1.1.0's place alone.
     const short = { ...wide1440[3], right: 1440 / 2 - (0.85 * 324) / 2 - 4 - 16 };
     expect(badgePlace({ width: 1440, height: 900 }, 320, nav(1440), [...text, short])).toBeNull();
-    // 1366 x 768: just room above the panel at 0.85, under the nav's 16 px.
-    const tight = badgePlace({ width: 1366, height: 768 }, 320, nav(1366), [...wide1366])!;
-    expect(tight).toMatchObject({ kind: 'clear', dx: 0, scale: 0.85 });
-    expect(oval({ width: 1366, height: 768 }, 320, tight).bottom).toBeCloseTo(439 - 48 - 16, 5);
-    expect(oval({ width: 1366, height: 768 }, 320, tight).top).toBeGreaterThanOrEqual(56 + 16 - 0.01);
+    // Its panel reaches under the oval's left side, so the badge moves right until it's 16 px past the panel, no higher.
+    for (const [width, height, story] of [[1440, 900, wide1440], [1366, 768, wide1366]] as const) {
+      const place = badgePlace({ width, height }, 320, nav(width), [...story])!;
+      expect(place).toMatchObject({ kind: 'clear', dy: height / 2 - 280, scale: 0.85 });
+      expect(oval({ width, height }, 320, place).left).toBeCloseTo(story[3].right + 16, 5);
+    }
+  });
+
+  it('moves a little, not up the photograph, as a window passes 85rem and its title takes the whole width', () => {
+    // 1359 and 1360 x 900: under 85rem nothing caps the copy, so its panel reaches 107 px further.
+    const at = (title: Box) => story(title, box(45, title.bottom + 12, 426, title.bottom + 36), box(45, title.bottom + 56, 184, title.bottom + 100), true);
+    const capped = badgePlace({ width: 1360, height: 900 }, 320, nav(1360), at(box(45, 566, 426, 700)));
+    const free = badgePlace({ width: 1359, height: 900 }, 320, nav(1359), at(box(45, 566, 533, 700)))!;
+    expect(capped).toBeNull();
+    expect(free.dy).toBe(900 / 2 - 280);
+    expect(free.dx).toBeLessThan(120);
+  });
+
+  it('lifts above the story where a title leaves no room beside it, and takes at most 40% of a low window', () => {
+    const long = [box(48, 566, 1200, 700), box(48, 712, 467, 736), box(48, 756, 186, 800), { ...box(0, 518, 1296, 760), panel: true as const }];
+    const lifted = badgePlace({ width: 1440, height: 900 }, 320, nav(1440), long)!;
+    expect(lifted).toMatchObject({ kind: 'clear', dx: 0, scale: 0.85 });
+    expect(oval({ width: 1440, height: 900 }, 320, lifted).bottom).toBeCloseTo(518 - 16, 5);
+    const low = { width: 1366, height: 500 };
+    const painted = oval(low, 320, badgePlace(low, 320, nav(1366), story(box(45, 171, 429, 300), box(45, 312, 429, 336), box(45, 356, 184, 400), true)));
+    expect(painted.bottom - painted.top).toBeCloseTo(200, 5);
+    expect(painted.top).toBeGreaterThanOrEqual(72 - 0.01);
   });
 
   it("gives the story a lane that ends its panel exactly 16 px short of v1.1.0's badge on every screen from 85rem", () => {
@@ -574,18 +592,18 @@ describe('badgePlace', () => {
     }
   });
 
-  it('scales down toward 0.6 only when the room above the story is too short for 0.85', () => {
-    // 1024 x 640: the title's top at 333, so 245 px between the 16 px clearances, room for about 0.68.
+  it('scales down toward 0.6 only when the room above the story is too short for 0.85, under 64rem wide', () => {
+    // 1000 x 640: the title's top at 333, so 245 px between the 16 px clearances, room for about 0.68.
     const story = [box(34, 333, 441, 441), box(34, 453, 441, 476), box(34, 496, 172, 540)];
-    const place = badgePlace({ width: 1024, height: 640 }, 320, nav(1024), story)!;
+    const place = badgePlace({ width: 1000, height: 640 }, 320, nav(1000), story)!;
     expect(place.kind).toBe('clear');
     expect(place.scale).toBeLessThan(0.85);
     expect(place.scale).toBeGreaterThanOrEqual(0.6);
-    const painted = oval({ width: 1024, height: 640 }, 320, place);
+    const painted = oval({ width: 1000, height: 640 }, 320, place);
     expect(painted.top).toBeGreaterThanOrEqual(56 + 16 - 0.01);
     expect(painted.bottom).toBeLessThanOrEqual(333 - 16 + 0.01);
     // The largest scale that fits, to the hundredth.
-    expect(badgePlace({ width: 1024, height: 640 }, 320, nav(1024), story.map((b) => ({ ...b, top: b.top - 4, bottom: b.bottom - 4 })))!.scale).toBeLessThan(place.scale);
+    expect(badgePlace({ width: 1000, height: 640 }, 320, nav(1000), story.map((b) => ({ ...b, top: b.top - 4, bottom: b.bottom - 4 })))!.scale).toBeLessThan(place.scale);
   });
 
   it("moves down under a nav that v1.1.0's place reaches behind, with no story to clear, as Home before the cutover", () => {

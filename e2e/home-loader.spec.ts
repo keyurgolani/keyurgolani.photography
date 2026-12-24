@@ -427,7 +427,7 @@ test.describe('the tilt and the chrome', () => {
 
 test.describe("the badge's place on the catalog Home", () => {
     // From 85rem the story yields the badge's lane, so the badge keeps v1.1.0's exact place beside a two-line title,
-    // and the panel's fade ends 16 px before it. Below, the title keeps its width and the badge lifts above it.
+    // and the panel's fade ends 16 px before it. Below, the title keeps its width and the badge moves right of it.
     for (const { width, height, place, titleLines } of [
         { width: 1440, height: 900, place: 'v1.1.0', titleLines: 2 },
         { width: 1536, height: 864, place: 'v1.1.0', titleLines: 2 },
