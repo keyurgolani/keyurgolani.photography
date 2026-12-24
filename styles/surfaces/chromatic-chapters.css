@@ -3,11 +3,10 @@
    retune these. The ground, the inks and the rules are the site's, so a photograph hangs in the same room as its series. */
 [data-surface='viewer'] {
   --cc-ground: var(--gah-ground);
+  /* Painted nowhere: the ground is one plain colour. They stay because Publish checks an accent against them
+     (lib/catalog/rules.ts). */
   --cc-band-edge: #101413;
   --cc-band-mid: #151918;
-  /* One plain ground: the bands' edges lined up with neither the photograph nor the controls. The two band colors stay,
-     since Publish still checks an accent against them (lib/catalog/rules.ts). */
-  --cc-bands: none;
   --cc-ink: var(--gah-ink);
   --cc-ink-soft: var(--gah-ink-soft);
   --cc-label: var(--gah-label);

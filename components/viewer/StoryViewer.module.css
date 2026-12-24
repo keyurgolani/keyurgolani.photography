@@ -12,20 +12,15 @@
    Light and Bright have no bands, a solid ground and bars, and a matted print: the lg surround, md on a phone (the md
    tokens are styles/themes.css's, the Work and series pages'). These tokens are the Viewer's alone, so they ride
    here and not on every route's first load. Each block outranks the surface's own [data-surface='viewer']. */
-/* What the three share: the theme's own ground, inks, label and rules, no bands, the caption in the caption ink, a
-   print that letterboxes a stale record ratio instead of stretching (P3-6), and a transparent hairline, not none:
-   forced colours drop a surround (box-shadow) and paint an outline in a system colour, so the print keeps an edge. */
+/* What the three share, past the surface's own tokens, which are already the theme's ground, inks, label, rules and bars:
+   the words in the caption ink, a print that letterboxes a stale record ratio instead of stretching (P3-6), and a
+   transparent hairline, not none: forced colours drop a surround (box-shadow) and paint an outline in a system colour,
+   so the print keeps an edge. */
 :global(html[data-theme='black']) .viewer,
 :global(html[data-theme='light']) .viewer,
 :global(html[data-theme='bright']) .viewer {
-  --cc-ground: var(--gah-ground);
-  --cc-bands: none;
-  --cc-ink: var(--gah-ink);
   --cc-ink-soft: var(--gah-caption-ink);
-  --cc-label: var(--gah-label);
   --cc-caption-ink: var(--cc-ink-soft);
-  --cc-rule: var(--gah-rule);
-  --cc-rule-strong: var(--gah-rule-strong);
   --gah-viewer-image-outline: 1px solid transparent;
   --gah-viewer-fit: contain;
 }
@@ -39,14 +34,9 @@
   --gah-viewer-clip-y: visible;
 }
 
-/* Black (OLED, the OLED spec's round 2): the print, square, on black. Every bar is the ground, so nothing frames the
-   photograph, and the bar rules are gone unless a series' accent paints them. The focus ring's dark band is
-   Black's own token (styles/themes.css). */
-:global(html[data-theme='black']) .viewer {
-  --cc-chrome: var(--gah-ground);
-}
-
-/* A missing photograph's box keeps an edge in Black, since its plain rule is transparent. */
+/* Black (OLED, the OLED spec's round 2): the print, square, on black. Every bar is the ground, as the surface has it, so
+   nothing frames the photograph, and the bar rules are gone unless a series' accent paints them. The focus ring's dark
+   band is Black's own token (styles/themes.css). A missing photograph's box keeps an edge in Black, since its plain rule is transparent. */
 :global(html[data-theme='black']) .missing {
   box-shadow: inset 0 0 0 1px var(--cc-rule-strong);
 }
@@ -65,6 +55,8 @@
   --gah-room-lg: 17px;
 }
 
+/* Headings, paragraphs, the figure and the facts have no margin of their own (Tailwind's base, app/globals.css), so no rule
+   here says so. */
 /* One grid for the whole Viewer (#9). The shell's controls and the
    photograph's pieces are all its items, whichever of the two renders the
    controls, so the layout doesn't change when the shell takes them over. */
@@ -105,7 +97,7 @@
   min-height: 100dvh;
   /* A swipe starts on the words and between the arrows too: the browser keeps vertical scroll and pinch zoom. */
   touch-action: pan-y pinch-zoom;
-  background: var(--cc-bands), var(--cc-ground);
+  background: var(--cc-ground);
   color: var(--cc-ink);
   color-scheme: var(--gah-color-scheme, dark);
   font-family: var(--gah-font-sans);
@@ -231,7 +223,6 @@
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
-  margin: 0;
   overflow: hidden;
   font-size: clamp(1rem, 0.9rem + 0.5vw, 1.25rem);
   line-height: 1.2;
@@ -249,7 +240,6 @@
 
 .position {
   min-width: calc((var(--digits) * 2 + 2.25) * 1ch);
-  margin: 0;
   color: var(--cc-label);
   font-size: var(--gah-type-label);
   font-variant-numeric: tabular-nums;
@@ -619,7 +609,6 @@
 }
 
 .frame {
-  margin: 0;
   box-shadow: var(--viewer-surround);
 }
 
@@ -659,7 +648,6 @@
 }
 
 .missingLabel {
-  margin: 0;
   color: var(--cc-label);
   font-size: var(--gah-type-label);
   letter-spacing: var(--gah-label-tracking);
@@ -687,7 +675,6 @@
 }
 
 .failedLabel {
-  margin: 0;
   color: var(--cc-ink);
   font-size: var(--gah-type-ui);
   font-weight: 500;
@@ -695,7 +682,6 @@
 }
 
 .failedAlt {
-  margin: 0;
   color: var(--cc-ink-soft);
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -860,13 +846,6 @@
   padding: var(--viewer-reading-pad) 0;
 }
 
-.unavailableHeading {
-  margin: 0;
-  font-size: var(--viewer-title-size);
-  line-height: var(--gah-subtitle-leading);
-  overflow-wrap: anywhere;
-}
-
 /* It takes focus so a screen reader starts here, and can't be pressed, so it wears no ring. */
 .unavailable .unavailableHeading:focus-visible {
   outline: 0;
@@ -874,7 +853,6 @@
 }
 
 .unavailableText {
-  margin: 0;
   color: var(--cc-ink-soft);
   font-size: var(--gah-type-body);
   line-height: 1.5;
@@ -931,8 +909,8 @@
   pointer-events: none;
 }
 
-.title {
-  margin: 0;
+.title,
+.unavailableHeading {
   font-size: var(--viewer-title-size);
   line-height: var(--gah-subtitle-leading);
   overflow-wrap: anywhere;
@@ -942,7 +920,6 @@
 .caption,
 .descriptionText {
   max-width: var(--gah-measure);
-  margin: 0;
   font-family: var(--gah-font-serif);
   font-size: var(--gah-type-statement);
   line-height: 1.5;
@@ -952,7 +929,6 @@
 }
 
 .label {
-  margin: 0;
   color: var(--cc-label);
   font-size: var(--gah-type-label);
   font-weight: 500;
@@ -1005,7 +981,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
   gap: 0.75rem 1.5rem;
-  margin: 0;
 }
 
 .fact dt {
@@ -1014,7 +989,6 @@
 }
 
 .fact dd {
-  margin: 0;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }

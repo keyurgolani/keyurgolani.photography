@@ -27,9 +27,10 @@ describe('the inks and hairlines', () => {
     });
 
     it("are the site's on the photograph page", () => {
-        const viewer = read('components/viewer/StoryViewer.module.css');
+        // The surface's own tokens, and what the themes set over them.
+        const viewer = read('styles/surfaces/chromatic-chapters.css') + read('components/viewer/StoryViewer.module.css');
         const set = (name: string) => [...viewer.matchAll(new RegExp(`${name}: ([^;]+);`, 'g'))].map((match) => match[1]);
-        expect([set('--cc-ink-soft'), set('--cc-rule')]).toEqual([['var(--gah-caption-ink)'], ['var(--gah-rule)']]);
+        expect([set('--cc-ink-soft'), set('--cc-rule')]).toEqual([['var(--gah-ink-soft)', 'var(--gah-caption-ink)'], ['var(--gah-rule)']]);
     });
 
     it("are the site's on About, in every theme", () => {
