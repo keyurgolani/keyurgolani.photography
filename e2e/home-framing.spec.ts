@@ -75,7 +75,7 @@ const pressNext = (page: Page) => press(page, next(page));
  * The colour just outside the shown slide's print, 3 px from its edge, beside it when the box is wider than the print and
  * above it otherwise, with Home's chrome, vignette and badge hidden so only the slide stack paints there. The slow zoom
  * is off, so the box is measured and shot at one scale: Playwright's `animations: 'disabled'` finishes a paused
- * animation, which would shoot the slide at 1.05 after measuring it nearer 1.02. Every device pixel of that CSS pixel
+ * animation, which would shoot the slide at 1.1 after measuring it nearer 1.02. Every device pixel of that CSS pixel
  * is returned.
  */
 async function besidePrint(page: Page): Promise<number[][]> {

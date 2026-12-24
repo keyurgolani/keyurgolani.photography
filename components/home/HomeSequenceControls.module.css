@@ -49,6 +49,12 @@
   cursor: default;
 }
 
+/* Under reduced motion it does nothing, and the note under it, at full strength, says why. The word keeps 4.5:1 over a
+   white photograph, and the ring stays whole. */
+.playback[aria-disabled='true'] > * {
+  opacity: 0.7;
+}
+
 /* The label shares one cell with an invisible Pause, so Play keeps Pause's
    width in any font and never shifts Previous, the position, and Next. */
 .label {

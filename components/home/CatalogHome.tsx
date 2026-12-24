@@ -8,6 +8,7 @@ import { useDocumentVisible } from '@/components/motion/useDocumentVisible';
 import { padPosition } from '@/components/positionLabel';
 import LinkPending from '@/components/site/LinkPending';
 import SiteNav from '@/components/site/SiteNav';
+import { useWhenBackOnline } from '@/components/site/onlineStatus';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import { stepForKey } from '@/components/viewer/viewerKeys';
 import type { HomeLoopSeries, HomeSeries, PublishedHome } from '@/lib/catalog/projections/home';
@@ -139,7 +140,8 @@ interface FeaturedHomeProps {
  *   Retry lands, or they press Play;
  * - on the visitor's move, or while Home is paused or held, it says which
  *   photograph, with Retry and Skip, which stay until a move lands.
- * A failure belongs to its visit: a move away clears it. When a focused Retry
+ * A failure belongs to its visit: a move away clears it. The connection coming
+ * back tries what failed again, and a suspended slideshow plays on. When a focused Retry
  * or Skip leaves because its move landed, focus goes to the Previous or Next
  * that started the move (Next, for Skip), else to "Enter the series".
  */
@@ -369,6 +371,22 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
     setAttempts((attempt) => ({ ...attempt, [currentId]: (attempt[currentId] ?? 0) + 1 }));
     setFailed((set) => withoutId(set, currentId));
   }, [currentId, currentRecordFailed, retryRecord]);
+
+  // The connection is back: what failed is asked for again, the photographs fetched ahead included, or the slideshow
+  // would skip those too. A suspension was only ever the failures', so it goes, and a Pause stays.
+  const comeBack = useCallback(() => {
+    if (suspended) {
+      autoFailures.current = 0;
+      setSuspended(false);
+    }
+    // A photograph with no image files has nothing to ask for.
+    if (currentFailed && current?.image !== null) retry();
+    const ahead = [...failed].filter((id) => id !== currentId);
+    setAttempts((attempt) => ({ ...attempt, ...Object.fromEntries(ahead.map((id) => [id, (attempt[id] ?? 0) + 1])) }));
+    setFailed(new Set());
+    recordFailed.forEach(retryRecord);
+  }, [suspended, currentFailed, current, currentId, failed, recordFailed, retry, retryRecord]);
+  useWhenBackOnline(suspended || currentFailed || failed.size > 0 || recordFailed.size > 0, comeBack);
 
   const prev = useCallback(() => {
     origin.current = 'prev';

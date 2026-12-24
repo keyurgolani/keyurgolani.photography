@@ -234,6 +234,33 @@ test('with every photograph failing, Home says so with Retry, and a focused Retr
     await expect(enter(page)).toBeFocused();
 });
 
+for (const [width, height] of [[568, 320], [667, 375], [844, 390]]) {
+    test(`on a phone held sideways at ${width} by ${height}, a failed photograph leaves Retry, Skip and the controls whole on the screen`, async ({ page }, testInfo) => {
+        runsOn(testInfo, 'mobile');
+        await page.setViewportSize({ width, height });
+        await page.route(`**/media/${after(1)}/**`, (route) => route.abort());
+        await openHome(page);
+        await tabTo(page, next(page));
+        await page.keyboard.press('Enter');
+        await expect(status(page)).toHaveText(/^Couldn’t load/);
+        for (const target of [status(page), retry(page), skip(page), previous(page), next(page), pause(page), enter(page)]) await expect(target).toBeInViewport({ ratio: 1 });
+    });
+}
+
+test('when the connection returns, a slideshow that failures had stopped plays on by itself', async ({ page, context }, testInfo) => {
+    runsOn(testInfo, 'desktop', 'mobile');
+    test.setTimeout(90_000);
+    for (const steps of [1, 2]) await page.route(`**/media/${after(steps)}/**`, (route) => route.abort());
+    await openHome(page);
+    await expect(status(page)).toHaveText('Some photographs couldn’t load.', { timeout: 20_000 });
+    await context.setOffline(true);
+    await page.unrouteAll();
+    await context.setOffline(false);
+    await expectShown(page, after(2));
+    await expect(status(page)).toHaveText('');
+    await expect(page.locator('[data-playback]')).toHaveAttribute('data-playback', 'advancing');
+});
+
 test('a failed opening walks on to the next photograph, which plays from its own position', async ({ page }, testInfo) => {
     runsOn(testInfo, 'desktop', 'mobile');
     await page.route(`**/media/${HOME_OPENING}/**`, (route) => route.fulfill({ status: 500, body: '' }));

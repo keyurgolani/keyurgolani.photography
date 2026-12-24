@@ -91,9 +91,9 @@ describe("Home's change of photograph", () => {
 });
 
 describe("Home's slow zoom", () => {
-  it('is still moving when the photograph changes', () => {
+  it('is still moving when the photograph changes, even after a rest on the controls gave it its whole time again', () => {
     const [, seconds, easing] = /^home-slow-zoom (\d+)s (\S+) forwards$/.exec(declarations('.zoom').animation)!;
-    expect(Number(seconds) * 1000).toBeGreaterThan(HOME_AUTO_ADVANCE_MS);
+    expect(Number(seconds) * 1000).toBeGreaterThan(2 * HOME_AUTO_ADVANCE_MS);
     expect(easing).toBe('linear');
   });
 });
