@@ -166,6 +166,14 @@
   overflow-wrap: anywhere;
 }
 
+/* Straight to a section, past the ones above it. */
+.jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
 /* A hint under a field it isn't inside the label of, clear of that field's focus ring. */
 p.clear {
   margin-top: calc(var(--focus-ring-width) + var(--focus-ring-offset) + 0.25rem);
@@ -199,6 +207,7 @@ textarea.statement {
 }
 
 .section h2 {
+  scroll-margin-top: 1rem;
   margin: 0 0 0.25rem;
   font-family: var(--gah-font-sans);
   font-size: 1.25rem;
@@ -239,6 +248,16 @@ textarea.statement {
   border-bottom: 1px solid var(--curator-rule);
 }
 
+/* Remove's answer, at the place the photograph left. */
+.taken {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--curator-rule);
+}
+
+.taken > div {
+  margin: 0;
+}
+
 .memberText {
   display: flex;
   min-width: 0;
@@ -275,6 +294,37 @@ textarea.statement {
   .memberActions {
     grid-column: auto;
     justify-content: flex-end;
+  }
+}
+
+/* Every photograph of the series, to choose by sight: rows that wrap, and on a phone one row to swipe, which bleeds to
+   the screen's edge so the cut one says there's more. The padding is the chosen one's ring's room. */
+.strip {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.strip > span {
+  flex: none;
+  border-radius: var(--gah-radius);
+  cursor: pointer;
+}
+
+.strip > [data-chosen] {
+  outline: 2px solid var(--gah-ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+  .strip {
+    flex-wrap: nowrap;
+    margin: 0.5rem calc(-1 * var(--site-gutter)) 0;
+    padding: 0.25rem var(--site-gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 }
 

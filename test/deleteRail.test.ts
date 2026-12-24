@@ -95,6 +95,7 @@ const ALLOWLIST: readonly Allowed[] = [
         reason: "each module's own process-wide state slot on globalThis, under its Symbol.for() key; reaches no delete",
     },
     { file: 'lib/catalog/testing.ts', fn: 'createTestCatalog.cleanup', calls: ['fs.promises.rm(created, { recursive: true, force: true })'], reason: 'when a test calls cleanup(): the test catalog helper removes the temp folder it created' },
+    { file: 'app/curation/series/SequenceEditor.tsx', fn: 'SequenceEditor', calls: ['remove(photo.id, index)'], reason: "when the owner presses Remove in a series' order: its own remove(), which sends the action that takes the photograph out of the series and leaves its files alone" },
     { file: 'components/viewer/openFrom.ts', fn: 'returnTo.landed', calls: ['layer.remove()'], reason: 'when the Viewer closes in a browser: takes its own flying copy, a DOM node, out of the page' },
     // The legacy pipeline's one delete left after v2.0.0, which removed purgeDynamicCache() and forgetSetSource().
     { file: 'utils/imageOptimizer.ts', fn: 'removeQuietly', calls: ['fs.promises.rm(file, { force: true })'], reason: 'only the temp files a legacy build staged itself; since v1.7.0 nothing shipped runs that pipeline, only e2e/support/carry-over.ts and unit tests, on temp libraries' },

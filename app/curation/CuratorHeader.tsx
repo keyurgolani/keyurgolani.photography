@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { FileCheck2, GalleryVerticalEnd, Inbox } from 'lucide-react';
 import ThemeMenu from '@/components/ThemeMenu';
+import PressLost from './PressLost';
 import SignOut from './SignOut';
 import styles from './curator.module.css';
 
@@ -46,6 +47,7 @@ export default function CuratorHeader({ active }: CuratorHeaderProps) {
                 {/* Last, as in the visitor nav, where the control is always the top right corner (P2-4). */}
                 <ThemeMenu placement="curator" />
             </div>
+            <PressLost />
         </header>
     );
 }

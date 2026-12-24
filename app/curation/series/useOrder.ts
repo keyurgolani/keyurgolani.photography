@@ -1,6 +1,7 @@
 'use client';
 
-import { startTransition, useActionState, useRef, type FormEvent } from 'react';
+import { startTransition, useActionState, useMemo, useRef, type FormEvent } from 'react';
+import { keepPage } from '../keepPage';
 import { IDLE_ORDER, type OrderActionState } from '@/lib/curation/series-view';
 
 /**
@@ -19,7 +20,8 @@ export const offWhile = (off: boolean) => ({ 'aria-disabled': off || undefined, 
 type OrderAction = (previous: OrderActionState, form: FormData) => Promise<OrderActionState>;
 
 export function useOrder(action: OrderAction, carried: Record<string, string>) {
-    const [state, dispatch, pending] = useActionState(action, IDLE_ORDER);
+    const kept = useMemo(() => keepPage(action), [action]);
+    const [state, dispatch, pending] = useActionState(kept, IDLE_ORDER);
     const answerRef = useRef<HTMLDivElement>(null);
     const dispatchWith = (form: FormData, op: string, fields: Record<string, string | readonly string[]>) => {
         for (const [name, value] of Object.entries({ ...carried, op })) form.set(name, value);

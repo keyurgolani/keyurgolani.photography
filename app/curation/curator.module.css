@@ -592,6 +592,17 @@ textarea.description {
   font-size: var(--gah-type-label);
 }
 
+/* The last approval's series, under the list it chooses in. A long title wraps. */
+.button.again {
+  margin-top: 0.5rem;
+  padding-block: 0.5rem;
+  text-align: start;
+}
+
+.again svg {
+  flex: none;
+}
+
 /* Clear of the focus ring of the field above it. */
 .label + .hint,
 .label + input[type='hidden'] + .hint {
@@ -897,6 +908,34 @@ p.fieldError {
 .notice a,
 .notice button {
   margin-top: 0.5rem;
+}
+
+/* A press that got no answer (PressLost.tsx): over the top of the screen, wherever down the page the button was. */
+.pressLost {
+  position: fixed;
+  inset: 0.75rem 0.75rem auto;
+  display: grid;
+  max-width: 36rem;
+  grid-template-columns: auto minmax(0, 1fr) 44px;
+  gap: 0 0.6rem;
+  margin: 0 auto;
+}
+
+.pressLost > :is(a, .button) {
+  grid-column: 2;
+  justify-self: start;
+}
+
+.notice .pressLostClose {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  margin: -0.5rem 0 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  cursor: pointer;
 }
 
 .history {

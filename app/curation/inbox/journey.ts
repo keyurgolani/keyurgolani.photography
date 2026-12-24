@@ -8,6 +8,8 @@
  *   (#145), so opening another item leaves the list where it was;
  * - the answer to an approval or Decide later, carried to the next item it
  *   opens, so the page can say what happened once it's there;
+ * - the series the last approval put a photograph in, so the next one can go
+ *   there too on one press;
  * - what was typed on an item or a series and not saved yet, so opening
  *   another page loses none of it. It goes once it's saved, and at sign-out.
  * Nothing in it is sent anywhere. What's read back is checked before use,
@@ -17,6 +19,7 @@
 const RETURN_KEY = 'curation-inbox:return';
 const ARRIVAL_KEY = 'curation-inbox:arrival';
 const LIST_PLACE_KEY = 'curation-inbox:list-place';
+const SERIES_KEY = 'curation-inbox:last-series';
 const DRAFT_PREFIX = 'curation-draft:';
 /** An arrival older than this is left over from an earlier visit, not the page that set it. */
 const ARRIVAL_MS = 30_000;
@@ -86,6 +89,16 @@ export function rememberListPlace(scrollTop: number): void {
 export function listPlace(): number | null {
     const value = read(LIST_PLACE_KEY);
     return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : null;
+}
+
+export function rememberSeries(id: string): void {
+    write(SERIES_KEY, id);
+}
+
+/** The series the last approval in this tab named. The page offers it only while it's one of its own. */
+export function lastSeries(): string | null {
+    const value = read(SERIES_KEY);
+    return typeof value === 'string' ? value : null;
 }
 
 /** The list's filters and page in this tab's URL (#14, A8), so moving on keeps the list as the curator left it. */

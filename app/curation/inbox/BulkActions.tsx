@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useRef, type FormEvent } from 'react';
 import styles from '../curator.module.css';
+import { keepPage } from '../keepPage';
 import { bulkItems } from './actions';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import { carryDraft } from './journey';
@@ -25,6 +26,7 @@ interface BulkActionsProps {
     firstPick: string | null;
 }
 
+const sendBulk = keepPage(bulkItems);
 const BULK_HINT = 'For the rows you tick. Leave unassigned approves into the draft, with no series.';
 
 /**
@@ -37,7 +39,7 @@ const BULK_HINT = 'For the rows you tick. Leave unassigned approves into the dra
  * until it has mounted (useHydrated.ts): with scripts running, a press before that does nothing, never a plain POST.
  */
 export default function BulkActions({ base, rows, canDefer, canUnassign, firstPick }: BulkActionsProps) {
-    const [state, dispatch, pending] = useActionState(bulkItems, BULK_IDLE);
+    const [state, dispatch, pending] = useActionState(sendBulk, BULK_IDLE);
     const ready = useHydrated();
     // The rows Decide later was sent for, each with its version. It saves nothing typed on them, so each draft moves on
     // to the version the answer made, one on, as it does from the item's own page.

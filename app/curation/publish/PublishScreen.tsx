@@ -5,6 +5,7 @@ import { Check, ChevronDown, CircleAlert, Clock, ExternalLink, FileCheck2, Link2
 import curator from '../curator.module.css';
 import { itemUrl } from '../inbox/journey';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
+import { useKeptAction } from '../keepPage';
 import PreviewFrame from '@/components/curation/PreviewFrame';
 import { PublishAnswerContext } from './HistoryContext';
 import { localize } from '@/lib/curation/publish-history';
@@ -804,7 +805,7 @@ interface PublishScreenProps {
 const POINTER_MOVED: ReadonlySet<Answer['kind']> = new Set(['published', 'already-live', 'someone-published']);
 
 export default function PublishScreen({ view, previewHref, openFix, action, history, historyParams, watch }: PublishScreenProps) {
-    const [state, dispatch, pending] = useActionState(action, IDLE_STATE);
+    const [state, dispatch, pending] = useActionState(useKeptAction(action), IDLE_STATE);
     // A9's watch: what it last announced, and the live revision once the base moved.
     const [watchLine, setWatchLine] = useState('');
     const [baseMoved, setBaseMoved] = useState<RevisionFacts | null>(null);

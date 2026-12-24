@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefO
 import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderSeries } from './actions';
+import Thumbnail from './Thumbnail';
 import { errorFor, offWhile, useOrder } from './useOrder';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
@@ -41,6 +42,34 @@ function ChosenPhoto({ photo, point, onPoint }: { photo: SequencePhoto | undefin
     );
 }
 
+/**
+ * The series' photographs, small, under a list that names them: a press on one chooses it there, since a photograph is
+ * known by sight sooner than by its title. On a phone it's one row to swipe. Hidden from a screen reader and out of the
+ * tab order, as ChosenPhoto is: the list does the same.
+ */
+function PhotoStrip({ photos, photoId, onChoose }: { photos: SequencePhoto[]; photoId: string; onChoose: (photoId: string) => void }) {
+    const strip = useRef<HTMLSpanElement>(null);
+    // The one chosen, also from the list, is in view. Only the strip moves, never the page.
+    useEffect(() => {
+        const row = strip.current;
+        const at = row?.querySelector<HTMLElement>('[data-chosen]');
+        if (row && at) row.scrollLeft = at.offsetLeft - (row.clientWidth - at.offsetWidth) / 2;
+    }, [photoId]);
+    const choose = (event: MouseEvent<HTMLElement>) => {
+        const pressed = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-choose]')?.dataset.choose : undefined;
+        if (pressed) onChoose(pressed);
+    };
+    return (
+        <span ref={strip} className={series.strip} aria-hidden="true" tabIndex={-1} onClick={choose}>
+            {photos.map((photo) => (
+                <span key={photo.id} data-choose={photo.id} data-chosen={photo.id === photoId ? 'true' : undefined}>
+                    <Thumbnail url={photo.thumbnailUrl} />
+                </span>
+            ))}
+        </span>
+    );
+}
+
 interface CoverFieldsProps {
     photos: SequencePhoto[];
     cover: Cover;
@@ -57,6 +86,13 @@ function CoverFields({ photos, cover, options, coverRef, focalRef, coverError, f
     const [photoId, setPhotoId] = useState(cover?.photoId ?? '');
     const [set, setSet] = useState(focal !== null);
     const [point, setPoint] = useState({ x: percentOf(focal?.x ?? 0.5), y: percentOf(focal?.y ?? 0.5) });
+    // A focal point is a place in one photograph, so another one starts with none, and the stored cover with its own.
+    const choose = (next: string) => {
+        const own = next === cover?.photoId ? focal : null;
+        setPhotoId(next);
+        setSet(own !== null);
+        setPoint({ x: percentOf(own?.x ?? 0.5), y: percentOf(own?.y ?? 0.5) });
+    };
     const place = (next: { x: string; y: string }) => {
         setPoint(next);
         setSet(true);
@@ -65,7 +101,7 @@ function CoverFields({ photos, cover, options, coverRef, focalRef, coverError, f
         <>
             <label className={styles.label}>
                 Cover photograph
-                <select ref={coverRef} className={styles.control} name="photoId" value={photoId} onChange={(event) => setPhotoId(event.target.value)} aria-invalid={coverError ? true : undefined} aria-describedby={coverError ? 'cover-error' : undefined}>
+                <select ref={coverRef} className={styles.control} name="photoId" value={photoId} onChange={(event) => choose(event.target.value)} aria-invalid={coverError ? true : undefined} aria-describedby={coverError ? 'cover-error' : undefined}>
                     {cover === null ? <option value="">Choose the cover</option> : null}
                     {options}
                 </select>
@@ -75,6 +111,7 @@ function CoverFields({ photos, cover, options, coverRef, focalRef, coverError, f
                     {coverError}
                 </p>
             ) : null}
+            <PhotoStrip photos={photos} photoId={photoId} onChoose={choose} />
             {cover === null ? <p className={styles.hint}>The series has no cover. A published series needs one before a publish.</p> : null}
             <ChosenPhoto photo={photos.find((photo) => photo.id === photoId)} point={set ? point : null} onPoint={place} />
             <fieldset className={`${styles.sequence} ${series.focal}`} aria-labelledby="focal-legend" aria-describedby="focal-hint">
@@ -114,6 +151,7 @@ function OpeningField({ photos, openingPhotoId, options }: { photos: SequencePho
                     {options}
                 </select>
             </label>
+            <PhotoStrip photos={photos} photoId={photoId} onChoose={setPhotoId} />
             {/* None opens on the first, so that's the one shown. */}
             <ChosenPhoto photo={photoId === 'none' ? photos[0] : photos.find((photo) => photo.id === photoId)} />
         </>
@@ -123,7 +161,7 @@ function OpeningField({ photos, openingPhotoId, options }: { photos: SequencePho
 /**
  * A series' cover, with its focal point, and its opening photograph
  * (#150's 2b), each one of its photographs, chosen from a list and set with
- * a button. The chosen photograph shows whole under its list, and a press on
+ * a button. Pressing a small photograph chooses it in the list. The chosen photograph shows whole under them, and a press on
  * the cover's sets the focal point there. The focal point is two numbers too,
  * across and down, so nothing here needs a pointer. Each form opens on what the series holds, and is
  * keyed by it, so the page's refresh after a change opens it on what was

@@ -6,10 +6,13 @@ import styles from '../curator.module.css';
 import DraftNote from '../inbox/DraftNote';
 import { forgetDraft, rememberDraft, rememberedDraft } from '../inbox/journey';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
+import { keepPage } from '../keepPage';
 import { saveSeries } from './actions';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
 import { IDLE_SERIES, NOTHING_PUBLIC, VISIBILITIES, VISIBILITY_HINT, VISIBILITY_LABEL, type SeriesActionState, type SeriesDetail, type SeriesField } from '@/lib/curation/series-view';
+
+const save = keepPage(saveSeries);
 
 /** What the submit button says while an action is out: unavailable, but focusable still (#1's focus contract). */
 const offWhile = (pending: boolean) => ({ 'aria-disabled': pending || undefined, 'data-off': pending ? 'true' : undefined });
@@ -187,7 +190,7 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
  * showed. A series that moved since answers refresh, and nothing is written.
  */
 export default function SeriesEditForm({ detail, activeRevisionId }: { detail: SeriesDetail; activeRevisionId: string | null }) {
-    const [state, dispatch, pending] = useActionState(saveSeries, IDLE_SERIES);
+    const [state, dispatch, pending] = useActionState(save, IDLE_SERIES);
     // The form submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const refs: Refs = { title: useRef(null), statement: useRef(null), shortStatement: useRef(null), visibility: useRef(null) };

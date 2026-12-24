@@ -1,13 +1,14 @@
 'use client';
 
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
-import { ArchiveRestore, Check, Save } from 'lucide-react';
+import { ArchiveRestore, Check, Plus, Save } from 'lucide-react';
 import styles from '../curator.module.css';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
 import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, releaseItem, reopenItem, restoreItem, retryItem } from './actions';
+import { keepPage } from '../keepPage';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import DraftNote from './DraftNote';
-import { carryDraft, forgetDraft, itemBasis, itemUrl, moveOn, rememberDraft, rememberedDraft } from './journey';
+import { carryDraft, forgetDraft, itemBasis, itemUrl, lastSeries, moveOn, rememberDraft, rememberedDraft, rememberSeries } from './journey';
 import Thumbnail from '../series/Thumbnail';
 import {
     ARCHIVE_TAKEDOWN,
@@ -57,11 +58,11 @@ const ACTIONS: Record<InboxActionKind, (previous: InboxActionState, form: FormDa
 };
 
 /** Every form's submit button names its action as `intent`, and this sends the form to that action. */
-async function dispatchByIntent(previous: InboxActionState, form: FormData): Promise<InboxActionState> {
+const dispatchByIntent = keepPage(async (previous: InboxActionState, form: FormData): Promise<InboxActionState> => {
     const intent = form.get('intent');
     const action = typeof intent === 'string' && Object.hasOwn(ACTIONS, intent) ? ACTIONS[intent as InboxActionKind] : null;
     return action ? action(previous, form) : previous;
-}
+});
 
 interface ItemActionsProps {
     detail: InboxDetail;
@@ -516,6 +517,11 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
     const [seriesValue, setSeriesValue] = useState<string>(initialValue);
     const [seriesTouched, setSeriesTouched] = useState(false);
     const chosen = series.find((option) => option.id === seriesValue) ?? null;
+    // Photographs come in batches, so the series the last one went to is offered on one press. Never chosen for the curator.
+    const [last, setLast] = useState<string | null>(null);
+    useEffect(() => setLast(lastSeries()), []);
+    const again = seriesTouched ? null : (series.find((option) => option.id === last && option.id !== seriesValue) ?? null);
+    const seriesRef = useRef<HTMLSelectElement>(null);
     const initialPlacement = chosen ? placementValue(defaultPlacement(detail, chosen.id)) : 'end';
     const [placement, setPlacement] = useState<string | null>(null);
     const [editor, setEditor] = useState(false);
@@ -616,7 +622,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
 
             <label className={styles.label}>
                 Suggested series
-                <select className={styles.control} value={seriesValue} onChange={(event) => pickSeries(event.target.value)} onKeyDown={keepEnterOffChoices}>
+                <select ref={seriesRef} className={styles.control} value={seriesValue} onChange={(event) => pickSeries(event.target.value)} onKeyDown={keepEnterOffChoices}>
                     {seriesValue === '' ? <option value="">Choose a series</option> : null}
                     {series.map((option) => (
                         <option key={option.id} value={option.id}>
@@ -628,6 +634,21 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                 </select>
             </label>
             <p className={styles.hint}>{caption}</p>
+            {again ? (
+                <button
+                    type="button"
+                    className={`${styles.button} ${styles.again}`}
+                    onClick={() => {
+                        pickSeries(again.id);
+                        // The button goes with the press, so focus goes to the list that now shows the series.
+                        seriesRef.current?.focus({ preventScroll: true });
+                    }}
+                    {...submitOff(saving)}
+                >
+                    <Plus size={16} aria-hidden="true" />
+                    Put it in {again.label} too
+                </button>
+            ) : null}
             {evidence.length > 0 ? (
                 <ul className={styles.evidence}>
                     {evidence.map((line, index) => (
@@ -758,6 +779,8 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
     const [seen] = useState(order);
     // The version an approval or Decide later was sent for. Once the page shows a newer one, the refresh after it has landed, and `open` is current.
     const sentVersion = useRef<number | null>(null);
+    /** The series the last press sent, or null for none. */
+    const sentSeries = useRef<string | null>(null);
     // Where the page was when a submit named this item in the URL, and what the page showed then. See the effect below.
     const pinned = useRef<{ scrollY: number; panelTop: number; state: InboxActionState; detail: InboxDetail } | null>(null);
     // Submitting by hand, not through <form action>, so React never resets the form after an answer: a reset would put
@@ -772,6 +795,8 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         if (submitter instanceof HTMLButtonElement && submitter.name) form.set(submitter.name, submitter.value);
         const intent = form.get('intent');
         sentVersion.current = intent === 'approve' || intent === 'defer' ? detail.version : null;
+        const into = form.get('series');
+        sentSeries.current = typeof into === 'string' && into !== 'unassigned' ? into : null;
         setSentFor(detail.version);
         // On the plain inbox URL a wide screen shows the first item that needs judgment, and the refresh after an action
         // would show the next one in its place, with no answer. Naming this item in the URL before the action is sent
@@ -804,6 +829,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         if (state.status !== 'done' || (state.action !== 'approve' && state.action !== 'defer') || state.eventId !== detail.id) return;
         if (sentVersion.current === null || detail.version === sentVersion.current) return;
         // Decide later saves nothing that was typed, so it stays kept, for when the item is opened again.
+        if (state.action === 'approve' && sentSeries.current) rememberSeries(sentSeries.current);
         if (state.action === 'defer') carryDraft(detail.id, sentVersion.current, detail.version);
         sentVersion.current = null;
         const fromName = fileParts(detail.sourcePath).name;
