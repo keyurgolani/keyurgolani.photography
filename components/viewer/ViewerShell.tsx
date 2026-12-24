@@ -485,6 +485,15 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         setZoomed(false);
     }, [noteZoomFocus, noteZoomBox]);
 
+    // A photograph whose file fails while zoomed has nothing left to enlarge, and Retry shows it fitted, as it opens.
+    const nothingToZoom = chrome !== null && !chrome.hasImage;
+    useLayoutEffect(() => {
+        if (!nothingToZoom) return;
+        noteZoomFocus();
+        zoomedRef.current = false;
+        setZoomed(false);
+    }, [nothingToZoom, noteZoomFocus]);
+
     // The modal: open it once the shell holds the controls (or the unavailable state), so showModal() moves focus inside.
     const ready = chrome !== null || unavailable;
     useLayoutEffect(() => {
@@ -810,7 +819,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         return () => document.removeEventListener('keydown', onKey);
     }, [mode, unzoom, panZoomed]);
 
-    // A double-tap on the photograph is Zoom, and does nothing where Zoom does nothing (no usable set), so it can't leave
+    // A double-tap on the photograph is Zoom, and does nothing where Zoom does nothing (no usable set, or a file that failed), so it can't leave
     // the shell zoomed with nothing on screen to show it, which would stop the swipe.
     const hasImage = chrome?.hasImage ?? false;
     const toggleZoom = useCallback(() => {

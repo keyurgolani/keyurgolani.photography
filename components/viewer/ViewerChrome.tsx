@@ -104,7 +104,7 @@ export default function ViewerChrome({ state, mode, headingId, zoomed, onZoom, a
                         <span aria-hidden="true">{positionLabel(position, total)}</span>
                     </p>
                 </div>
-                {/* With no usable set there's nothing to enlarge. aria-disabled keeps focus on Zoom when a move lands on such a photo. */}
+                {/* With no usable set, or a file that failed, there's nothing to enlarge. aria-disabled keeps focus on Zoom when a move lands on such a photo. */}
                 <button
                     type="button"
                     className={`${styles.control} ${styles.zoom}`}

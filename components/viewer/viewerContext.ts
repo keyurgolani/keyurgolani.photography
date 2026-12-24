@@ -19,7 +19,7 @@ export interface ViewerChromeState {
     nextHref: string | null;
     position: number;
     total: number;
-    /** False when the revision holds no usable set, so Zoom has nothing to enlarge. */
+    /** False when the revision holds no usable set, or its file failed, so Zoom has nothing to enlarge. */
     hasImage: boolean;
     /** True while its file has failed to load, until Retry. */
     failed: boolean;

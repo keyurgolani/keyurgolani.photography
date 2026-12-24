@@ -261,6 +261,28 @@ describe('ViewerShell, on a page', () => {
         expect(document.activeElement).toBe(zoom);
     });
 
+    it('makes Zoom unavailable while the photograph\'s file has failed, drops a zoom it was in, and Retry shows it fitted', () => {
+        render(<ViewerShell mode="page">{photo(2, true)}</ViewerShell>);
+        const zoom = screen.getByRole('button', { name: 'Zoom' });
+        const image = () => document.querySelector('[data-viewer-stage] img') as HTMLElement;
+        fireEvent.click(zoom);
+        stage().focus();
+        fireEvent.error(image());
+        expect(zoom).toHaveAttribute('aria-pressed', 'false');
+        expect(zoom).toHaveAttribute('aria-disabled', 'true');
+        expect(stage()).not.toHaveAttribute('data-zoomed');
+        // The zoomed region had focus, and it's no region now.
+        expect(document.activeElement).toBe(zoom);
+        fireEvent.click(zoom);
+        expect(stage()).not.toHaveAttribute('data-zoomed');
+        // The arrows still move.
+        fireEvent.keyDown(document, { key: 'ArrowRight' });
+        expect(router.replace).toHaveBeenCalledWith(photoHref(3), { scroll: false });
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(zoom).not.toHaveAttribute('aria-disabled');
+        expect(stage()).not.toHaveAttribute('data-zoomed');
+    });
+
     it('drops Zoom when the photograph changes by any route, Back and Forward included, and when Next is pressed', () => {
         const view = render(<ViewerShell mode="page">{photo(1, true)}</ViewerShell>);
         const zoom = screen.getByRole('button', { name: 'Zoom' });

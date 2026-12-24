@@ -242,7 +242,7 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
             nextHref,
             position,
             total,
-            hasImage: image !== null,
+            hasImage: image !== null && !failed,
             failed,
             namedByPlace: photo.namedByPlace && photo.title === null,
             accent,
@@ -272,7 +272,7 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
     const altShown = image !== null;
     const showDescription = photo.description !== null && (photo.caption === null || !altShown);
     const largest = image === null ? null : image.variants.w1920.webp.width;
-    const zoomedIn = zoomed && largest !== null;
+    const zoomedIn = zoomed && largest !== null && !failed;
     // The neighbors that peek in while the photograph follows the finger (9a), once the shell has them. Never zoomed.
     const peeks = shell?.peeks;
     const peekOf = (photoId: string | null) => (zoomedIn || photoId === null ? undefined : peeks?.get(peekKey(viewer.catalogRevision, photoId)));
@@ -320,7 +320,11 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                             zoomed={zoomedIn}
                             largest={largest ?? image.variants.w1920.webp.width}
                             failed={failed}
-                            setFailed={(value) => setFailedFile(value ? file : null)}
+                            setFailed={(value) => {
+                                setFailedFile(value ? file : null);
+                                // Retry shows the photograph fitted, as it opens. The shell does the same with its own zoom.
+                                setOwnZoom(false);
+                            }}
                         />
                     )}
                     {nextPeek && <Peek key={viewer.nextPhotoId} side="next" peek={nextPeek} />}
