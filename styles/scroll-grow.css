@@ -40,10 +40,10 @@
   --grow-dim-to: 0.96;
 }
 
-/* On a pale ground a fade reads as a washed-out print, so the size carries the effect. */
+/* On a pale ground a fade reads as a washed-out print, so the size alone carries the effect. */
 html:is([data-theme='light'], [data-theme='bright']) [data-grow] {
-  --grow-dim-from: 0.94;
-  --grow-dim-to: 0.98;
+  --grow-dim-from: 1;
+  --grow-dim-to: 1;
 }
 
 /* Black's covers run to the edges of the screen with a hairline between them, so they hold their size. */

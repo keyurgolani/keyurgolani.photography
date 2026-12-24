@@ -42,6 +42,14 @@ describe('scroll-grow', () => {
         expect(rules).toBe(4);
     });
 
+    it('never fades a photograph on a pale ground, where a fade reads as a washed-out print', () => {
+        const dims: string[] = [];
+        css.walkRules((rule) => {
+            if (rule.selector.includes("[data-theme='light']")) rule.walkDecls(/^--grow-dim/, (decl) => void dims.push(`${decl.prop}: ${decl.value}`));
+        });
+        expect(dims).toEqual(['--grow-dim-from: 1', '--grow-dim-to: 1']);
+    });
+
     it("keeps the words' floor where every theme's label still reads at 4.5:1", () => {
         expect(read('styles/scroll-grow.css')).toContain('--grow-copy-from: 0.92;');
         const lin = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
