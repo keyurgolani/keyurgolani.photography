@@ -8,12 +8,13 @@ let phone = true;
 
 function Menu({ on = true }: { on?: boolean }) {
   const nav = useRef<HTMLElement>(null);
-  const place = useReturningMenu(nav, on);
+  const { place, room } = useReturningMenu(nav, on);
   return (
     <>
       <nav ref={nav} data-place={place ?? 'top'}>
         <a href="/work">Work</a>
       </nav>
+      <div data-testid="room">{room}</div>
       <a href="/photo">A photograph</a>
     </>
   );
@@ -70,6 +71,17 @@ describe('the returning menu', () => {
     expect(place()).toBe('back');
     await scrollTo(0);
     expect(place()).toBe('top');
+  });
+
+  it('says the room it leaves, as it was in its own place', async () => {
+    render(<Menu />);
+    const box = at(screen.getByRole('navigation'), 0);
+    await scrollTo(1000);
+    expect(screen.getByTestId('room')).toHaveTextContent('40');
+    box.mockReturnValue({ top: -56, bottom: 0, height: 56 } as DOMRect);
+    await scrollTo(900);
+    expect(place()).toBe('back');
+    expect(screen.getByTestId('room')).toHaveTextContent('40');
   });
 
   it('is for phones, and for the pages that ask', async () => {

@@ -27,10 +27,11 @@ export default function SiteNav({ lost = false }: { lost?: boolean }) {
   const here = currentSection(usePathname(), routes.basePath);
   const section = lost ? null : here;
   const nav = useRef<HTMLElement>(null);
-  const place = useReturningMenu(nav, section === 'work' || section === 'about');
+  const { place, room } = useReturningMenu(nav, section === 'work' || section === 'about');
   return (
     <>
-      <a href="#content" className={styles.skip} onClick={skip}>
+      {/* While the menu is off its place, this is too: at the page's top, Shift+Tab onto it would take the page there. */}
+      <a href="#content" className={styles.skip} style={place && { position: 'fixed', zIndex: 4 }} onClick={skip}>
         Skip to content
       </a>
       <nav ref={nav} aria-label="Primary" className={styles.nav} data-menu={place} data-glass={section === 'home' || place ? 'bar' : undefined}>
@@ -58,6 +59,7 @@ export default function SiteNav({ lost = false }: { lost?: boolean }) {
           <ThemeMenu />
         </div>
       </nav>
+      {place && <div style={{ height: room }} data-menu-room="" />}
       {/* Where the skip lands: past the menu on every page, Home's included, whose <main> holds the menu. Never seen, so it shows no ring. */}
       <span id="content" tabIndex={-1} className="sr-only" />
     </>

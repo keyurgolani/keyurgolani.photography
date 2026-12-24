@@ -14,12 +14,13 @@ export type MenuPlace = 'ready' | 'back' | 'away' | undefined;
 
 /**
  * On a phone, brings the menu back as the visitor scrolls up, anywhere down a long page, and sends it off as they
- * scroll on. The menu keeps its room at the page's top, so the page never moves for it. It stays off while the page is
+ * scroll on. `room` is the height it leaves at the page's top, which SiteNav keeps, so the page never moves for it. It stays off while the page is
  * pinched, when it would cover most of what the visitor zoomed in on, and off whatever holds the keyboard's focus.
  * Focus coming into the menu itself brings it too, and the keyboard's holds it, since a control never has focus unseen.
  */
-export function useReturningMenu(menu: RefObject<HTMLElement | null>, on: boolean): MenuPlace {
+export function useReturningMenu(menu: RefObject<HTMLElement | null>, on: boolean): { place: MenuPlace; room: number } {
     const [place, setPlace] = useState<MenuPlace>(undefined);
+    const [room, setRoom] = useState(0);
     useEffect(() => {
         const nav = menu.current;
         if (!on || !nav || typeof window.matchMedia !== 'function') return;
@@ -31,6 +32,8 @@ export function useReturningMenu(menu: RefObject<HTMLElement | null>, on: boolea
         let frame = 0;
 
         const go = (next: MenuPlace) => {
+            // In its own place still, so this is the room it takes there.
+            if (!now) setRoom(nav.getBoundingClientRect().height);
             now = next;
             setPlace(next);
         };
@@ -84,5 +87,5 @@ export function useReturningMenu(menu: RefObject<HTMLElement | null>, on: boolea
             setPlace(undefined);
         };
     }, [menu, on]);
-    return place;
+    return { place, room };
 }

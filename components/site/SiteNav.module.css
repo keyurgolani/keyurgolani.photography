@@ -176,11 +176,12 @@
 }
 
 /* Down a long page on a phone: above the screen until the visitor scrolls up (returningMenu.ts), then over the page, glass
-   since photographs pass under it. Sticky, so its room at the page's top stays and nothing below moves. */
+   since photographs pass under it. Fixed, not sticky: a browser scrolls the page towards a sticky menu's own place as the
+   keyboard moves in it. SiteNav keeps its room at the page's top, so nothing below moves. */
 nav.nav[data-menu] {
-  position: sticky;
+  position: fixed;
   z-index: 3;
-  top: 0;
+  inset: 0 0 auto;
   translate: 0 -100%;
 }
 
