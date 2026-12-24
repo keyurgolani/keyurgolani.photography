@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from 'next/server';
-import { describe, expect, it } from 'vitest';
-import { proxy, SERIES_CACHE_CONTROL } from '../proxy';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { KEPT_CACHE_CONTROL, proxy, SERIES_CACHE_CONTROL } from '../proxy';
 
 // The series page and the Viewer answer 308s that a rollback can undo (#5, #7), so the proxy sets their
 // Cache-Control itself, as /gallery's does, rather than leave it to force-dynamic: a later `revalidate` or PPR would
@@ -33,7 +33,24 @@ describe('Cache-Control on the series and Viewer paths', () => {
         }
     });
 
-    it.each(['/work', '/', '/about', '/work/harbor/photo', '/work/harbor/photo/x/more', '/work/harbor/extra'])('leaves %s to its own route', async (pathname) => {
+    it.each(['/no-such-page', '/work/harbor/photo', '/work/harbor/photo/x/more', '/work/harbor/extra'])('leaves %s to its own route', async (pathname) => {
         expect((await respond(pathname)).headers.get('cache-control'), pathname).toBeNull();
+    });
+});
+
+// no-store keeps a page out of the browser's back/forward cache, so Back from another site loaded it again.
+describe('Cache-Control on Home, Work and About', () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('lets a browser keep the page, asks the server on every visit, and lets nothing shared store it', async () => {
+        expect(KEPT_CACHE_CONTROL.split(', ').sort()).toEqual(['no-cache', 'private']);
+        for (const pathname of ['/', '/work', '/about', '/?utm_source=mail']) {
+            for (const method of ['GET', 'HEAD']) expect((await respond(pathname, method)).headers.get('cache-control'), `${method} ${pathname}`).toBe(KEPT_CACHE_CONTROL);
+        }
+    });
+
+    it('stays off the curator process', async () => {
+        vi.stubEnv('CURATION_ENABLED', 'true');
+        for (const pathname of ['/', '/work', '/about']) expect((await respond(pathname)).headers.get('cache-control') ?? '', pathname).not.toBe(KEPT_CACHE_CONTROL);
     });
 });

@@ -13,6 +13,7 @@ import '../styles/scroll-grow.css';
 import '../styles/cover-travel.css';
 import '../styles/glass.css';
 import { sans, serif } from './fonts';
+import FreshOnReturn from '../components/site/FreshOnReturn';
 import { ThemeProvider } from '../components/ThemeContext';
 import { SUBMIT_GATE_SCRIPT } from '../components/site/submitGateScript';
 import { THEME_INIT_SCRIPT } from '../components/site/themeScript';
@@ -64,6 +65,7 @@ export default function RootLayout({
       <body className="font-sans">
         <ThemeProvider>{children}</ThemeProvider>
         <GlassLight />
+        <FreshOnReturn />
       </body>
     </html>
   );

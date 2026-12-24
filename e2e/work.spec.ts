@@ -941,3 +941,10 @@ test.describe('with the pointer missing', () => {
         expect(await page.evaluate(() => (window as { workSameDocument?: boolean }).workSameDocument), 'Try again kept the document').toBe(true);
     });
 });
+
+test('Home, Work and About may be kept for Back, and are asked for again on every visit', async ({ page }) => {
+    for (const address of ['/', '/work', '/about']) {
+        const response = await page.request.get(`${origin()}${address}`);
+        expect(response.headers()['cache-control'], address).toBe('private, no-cache');
+    }
+});

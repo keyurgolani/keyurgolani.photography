@@ -107,6 +107,17 @@ const SERIES_PAGE_RE = /^\/work\/[^/]+(?:\/photo\/[^/]+)?$/;
  */
 export const SERIES_CACHE_CONTROL = 'private, no-cache, no-store, max-age=0, must-revalidate';
 
+/** Home, Work and About, whose addresses never redirect. */
+const KEPT_PAGES = new Set(['/', '/work', '/about']);
+
+/**
+ * Their Cache-Control. Next's own for a dynamic page has `no-store`, for which Safari, Firefox and Chrome won't keep a
+ * page ready for Back, so coming back from another site loaded it again and Home started over. This still asks the
+ * server on every visit and lets nothing shared store it. A kept page catches up by itself
+ * (components/site/FreshOnReturn.tsx). The series and Viewer pages keep `no-store`, for their 308s.
+ */
+export const KEPT_CACHE_CONTROL = 'private, no-cache';
+
 /** Methods that only read. Anything else can reach a server action or a mutating handler. */
 const READ_METHODS = new Set(['GET', 'HEAD']);
 
@@ -137,6 +148,8 @@ const READ_METHODS = new Set(['GET', 'HEAD']);
  *   above, so the curator process answers it only on the curator's `Host`.
  * - The series and Viewer pages pass with SERIES_CACHE_CONTROL, so their
  *   308s are never stored.
+ * - Home, Work and About pass with KEPT_CACHE_CONTROL, so a browser may keep
+ *   them for Back. Not on the curator process, which is never cached.
  * - Everything under /assets/photos gets a 404, at any depth: the original
  *   sources, and any legacy basename derivatives a watcher before v1.7.0
  *   wrote and the library still holds. Photos serve only from the
@@ -203,6 +216,11 @@ export function proxy(request: NextRequest): NextResponse {
     if (SERIES_PAGE_RE.test(pathname) && READ_METHODS.has(method)) {
         const response = NextResponse.next();
         response.headers.set('Cache-Control', SERIES_CACHE_CONTROL);
+        return response;
+    }
+    if (KEPT_PAGES.has(pathname) && READ_METHODS.has(method) && !isCurationEnabled(process.env)) {
+        const response = NextResponse.next();
+        response.headers.set('Cache-Control', KEPT_CACHE_CONTROL);
         return response;
     }
     return NextResponse.next();
