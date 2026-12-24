@@ -115,9 +115,9 @@
   text-decoration-thickness: 2px;
 }
 
-/* Pressed, and its page is on the way: lit at once, so a slow connection still answers the press. The underline stays
-   with the page on screen until the new one arrives. */
-.items .item:has([data-pending]) {
+/* Focused by keyboard, lit as under the pointer. Or pressed, and its page is on the way: lit at once, so a slow
+   connection still answers the press. The underline stays with the page on screen until the new one arrives. */
+.nav .items .item:is(:focus-visible, :has([data-pending])) {
   color: var(--gah-ink);
 }
 

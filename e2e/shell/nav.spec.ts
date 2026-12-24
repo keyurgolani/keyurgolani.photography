@@ -93,6 +93,18 @@ test('the labels are visible text at rest, and the wordmark shows KG', async ({ 
     await expect(primary(page).getByRole('link', { name: 'KG, Keyur Golani' }).getByText('KG', { exact: true })).toBeVisible();
 });
 
+for (const path of ['/', '/work', '/about']) {
+    test(`on ${path} a link lights to the full ink under keyboard focus, as it does under the pointer`, async ({ page }) => {
+        await open(page, path);
+        await page.keyboard.press('Tab');
+        const link = primary(page).locator('ul a:not([aria-current])').first();
+        const ink = await primary(page).evaluate((nav) => getComputedStyle(nav).color);
+        await expect(link).not.toHaveCSS('color', ink);
+        await link.focus();
+        await expect(link).toHaveCSS('color', ink);
+    });
+}
+
 for (const theme of ['dark', 'light'] as const) {
     for (const path of ['/work', '/about', '/does-not-exist']) {
         test(`SiteNav passes the #1 checks on ${path} in the ${theme} theme`, async ({ page }) => {
