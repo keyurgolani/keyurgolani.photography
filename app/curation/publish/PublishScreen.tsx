@@ -807,7 +807,7 @@ function ActionBar({ view, facts, pending, sent, ctx, historyParams }: { view: S
             {historyParams?.check ? <input type="hidden" name="historyCheck" value={historyParams.check} /> : null}
             <div className={styles.buttons}>
                 {button('validate', bar.validate, 'Validate revision', 'Validating…', FileCheck2, false, validating)}
-                {button('publish', bar.publish, `Publish revision ${n}`, `Publishing revision ${n}…`, UploadCloud, true, publishing)}
+                {button('publish', bar.publish, `Publish revision ${n}`, 'Publishing…', UploadCloud, true, publishing)}
             </div>
             {bar.reason || publishing ? (
                 <p id="publish-reason" className={styles.reason}>

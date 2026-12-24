@@ -82,7 +82,7 @@ async function open(page: Page): Promise<void> {
 }
 
 const bar = (page: Page) => page.locator('main form[data-sticky-bar]');
-// By value, not name: the name changes to "Validating…" or "Publishing revision 3…" while the press waits.
+// By value, not name: the name changes to "Validating…" or "Publishing…" while the press waits.
 const validate = (page: Page) => bar(page).locator('button[value="validate"]');
 const publishButton = (page: Page) => bar(page).locator('button[value="publish"]');
 const result = (page: Page) => page.locator('#result-heading');
@@ -259,7 +259,7 @@ test('fixes from the rows, validates, and publishes, with the live region speaki
     await expect(publishButton(page)).not.toHaveAttribute('aria-disabled', 'true');
     await publishButton(page).click();
     await expect(page.locator('main > [role="status"]')).toHaveText('Publishing revision 3. Revision 2 stays live until the switch.');
-    await expect(publishButton(page)).toHaveText('Publishing revision 3…');
+    await expect(publishButton(page)).toHaveText('Publishing…');
     // A second press while it waits is ignored.
     await publishButton(page).click({ force: true });
     await expect(result(page)).toHaveText('Revision 3 is live');
