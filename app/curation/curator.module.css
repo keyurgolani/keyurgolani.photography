@@ -611,6 +611,13 @@
   font: inherit;
 }
 
+/* Safari on an iPhone zooms the page in on a field whose letters are under 16 px, and doesn't zoom back out. */
+@media (pointer: coarse) {
+  .page :is(input, select, textarea) {
+    font-size: max(16px, 1rem);
+  }
+}
+
 textarea.control {
   min-height: 5rem;
   resize: vertical;
