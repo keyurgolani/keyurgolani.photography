@@ -17,7 +17,7 @@ import { useLatest } from './useTurn';
 import { basisOf, holdsWords } from './wordsDraft';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
-import { IDLE_ORDER, IDLE_WORDS, NOTHING_PUBLIC, placeLabel, type SeriesOrderView } from '@/lib/curation/series-view';
+import { IDLE_ORDER, IDLE_WORDS, NOTHING_PUBLIC, placeLabel, rowId, type SeriesOrderView } from '@/lib/curation/series-view';
 
 /** The control a row's last press was, so focus can go back to it on the photograph's new row. */
 type Pressed = { photoId: string; control: 'up' | 'down' | 'out' | 'place' | 'name' };
@@ -235,7 +235,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
         const place = placeLabel(index, photo.name);
         const notes = [order.cover?.photoId === photo.id ? 'Cover' : null, order.openingPhotoId === photo.id ? 'Opening photograph' : null, chapter !== undefined ? `Starts the chapter ${chapter}` : null, unsaved.includes(photo.id) ? 'Words not saved yet' : null].filter((note) => note !== null);
         return (
-            <li key={photo.id} className={series.member} data-photo={photo.id}>
+            <li key={photo.id} id={rowId(photo.id)} className={series.member} data-photo={photo.id}>
                 <Thumbnail url={photo.thumbnailUrl} />
                 <div className={series.memberText}>
                     <div className={series.memberLine}>

@@ -279,6 +279,9 @@ describe("a series' page", () => {
         expect(publishNeeds(gallery)).toEqual([]);
         expect(publishNeeds({ ...gallery, statement: 'Words.' }).map(({ label }) => label)).toEqual(['A short statement']);
         expect(publishNeeds(detail({ title: '', statement: '', shortStatement: '', photoCount: 0, hasCover: false, inWorkOrder: false })).map(({ label }) => label)).toEqual(['A title', 'A statement', 'A short statement', 'Photographs', 'A cover', 'A place on Work']);
+        const waiting = (count: number) => publishNeeds(detail({ undescribed: { count, first: 'ph_first' } }));
+        expect(waiting(3)).toEqual([{ label: 'A description for 3 photographs', href: '#row-ph_first' }]);
+        expect(waiting(1)[0].label).toBe('A description for 1 photograph');
     });
 
     it('announces a refused visibility on the chosen radio, and moves focus to it', async () => {

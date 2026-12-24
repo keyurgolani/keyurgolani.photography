@@ -512,6 +512,14 @@ describe('The screens\' reads', { timeout: 30_000 }, () => {
             // 2b's order, from the same read: lib/curation/__tests__/seriesOrder.test.ts reads it in full.
             order: expect.objectContaining({ version: record.version, photos: record.photoIds.map((id) => expect.objectContaining({ id })) }),
         });
+        // A photograph with no description: Gallery's own is named by its place, one in any other series stops a publish.
+        const [first, second] = record.photoIds;
+        for (const id of [first, second]) {
+            const photo = (await readAuthoredRecord(root, 'photo', id))!;
+            await writeAuthoredRecord({ ...photo, alt: null, ...(id === first ? { carryOver: CARRY_OVER } : {}) }, { expectedVersion: photo.version, root, ...(id === first ? { carryOver: true } : {}) });
+        }
+        const counted = await loadSeriesDetail(GALLERY);
+        expect(counted.state === 'ready' && counted.detail.undescribed).toEqual({ count: 1, first: second });
         expect(await loadSeriesDetail('ser_nowhere')).toEqual({ state: 'not-found' });
         expect(await loadSeriesDetail('../site')).toEqual({ state: 'not-found' });
     });
