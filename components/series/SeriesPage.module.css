@@ -601,9 +601,7 @@
 .end {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem 3rem;
+  gap: 1.25rem;
   margin: clamp(3rem, 8vw, 6rem) 0 0;
   padding-top: 1.25rem;
   border-top: 1px solid var(--gah-rule);
@@ -624,11 +622,11 @@
   list-style: none;
 }
 
-/* On the right after the last series too, which has no next one to push them there. Under this they wrap, on the left. */
-@media (min-width: 52rem) {
-  .endLinks {
-    margin-left: auto;
-  }
+/* A row of their own under the next series, on the left under a rule, where Work has them. */
+.next + .endLinks {
+  flex-basis: 100%;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--gah-rule);
 }
 
 .nextLink {
