@@ -657,6 +657,55 @@ describe('Zoom opens on the middle of the photograph', () => {
     });
 });
 
+describe('a zoomed stage that changes size, as when a phone turns', () => {
+    /** The stage and the photograph as laid out, which jsdom doesn't do: each scroll clamps to its range and moves the photograph. */
+    let [wide, tall, photograph] = [390, 600, [780, 520]];
+    let resized: () => void = () => undefined;
+    const range = () => ({ left: Math.max(0, photograph[0] - wide), top: Math.max(0, photograph[1] - tall) });
+
+    it('keeps the place in the middle there, and turning back finds it again, though an edge stopped it short', () => {
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback: () => void) {
+                resized = callback;
+            }
+            observe() {}
+            disconnect() {}
+        });
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => wide);
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => tall);
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => Math.max(wide, photograph[0]));
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => photograph[0]);
+        const at = { left: 0, top: 0 };
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            if (!this.matches('figure')) return new DOMRect(0, 0, wide, tall);
+            return new DOMRect(Math.max(0, (wide - photograph[0]) / 2) - at.left, Math.max(0, (tall - photograph[1]) / 2) - at.top, photograph[0], photograph[1]);
+        });
+        renderShell('page', 2, { withImage: true });
+        for (const [name, side] of [['scrollLeft', 'left'], ['scrollTop', 'top']] as const) {
+            Object.defineProperty(stage(), name, { get: () => at[side], set: (value: number) => (at[side] = Math.min(Math.max(value, 0), range()[side])) });
+        }
+        fireEvent.click(zoom());
+        stage().scrollLeft = 390;
+        fireEvent.scroll(stage());
+        const turn = (to: [number, number], size: number[]) => {
+            [wide, tall] = to;
+            photograph = size;
+            // The browser clamps the scroll first, and says so.
+            stage().scrollLeft += 0;
+            fireEvent.scroll(stage());
+            act(() => resized());
+            fireEvent.scroll(stage());
+        };
+        turn([700, 300], [900, 600]);
+        // Three quarters across is 675 of 900, and the photograph's edge stops it at 200.
+        expect(at).toEqual({ left: 200, top: 150 });
+        turn([390, 600], [780, 520]);
+        expect(at).toEqual({ left: 390, top: 0 });
+        turn([800, 300], [700, 467]);
+        expect(stage()).toHaveAttribute('data-narrow');
+    });
+});
+
 describe('Zoom grows the photograph into its new size', () => {
     const animate = vi.fn<(...args: unknown[]) => { cancel: () => void; onfinish: (() => void) | null }>(() => ({ cancel: vi.fn(), onfinish: null }));
     const boxes = () =>

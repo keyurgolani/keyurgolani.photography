@@ -23,6 +23,7 @@ import { useMousePan } from './useMousePan';
 import { openFrom, returnTo, returnToPage } from './openFrom';
 import { usePullClose, type PullShell } from './usePullClose';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
+import { useZoomPlace } from './useZoomPlace';
 import type { LinkOf } from './viewerShellLoader';
 import { whenIdle } from './whenIdle';
 import { growFrom, zoomStart, type ZoomStart } from './zoomGrow';
@@ -610,6 +611,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         stage.toggleAttribute('data-narrow', !pansSideways(rootRef.current));
         return () => stage.removeAttribute('data-narrow');
     }, [zoomed]);
+
+    useZoomPlace(rootRef, zoomed, chrome);
 
     // The photograph grows into its new size from the one it had. After this task and before the paint, since a double-tap
     // scrolls on to its place once this effect has run.
