@@ -364,6 +364,18 @@ test('a wide cover stands beside the words in a low window, and under them in a 
     expect(cover.y).toBeGreaterThan(title.y + title.height);
 });
 
+test('an upright cover stands beside the words, whole on the first screen, on every wide screen', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.use.isMobile === true, 'It sets its own window sizes, on the desktop project.');
+    for (const size of [{ width: 1024, height: 768 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
+        const { cover, title } = await openingOf(page, 'tall', size);
+        expect(cover.x, `${size.width}x${size.height}`).toBeGreaterThanOrEqual(title.x + title.width);
+        expect(cover.y + cover.height, `${size.width}x${size.height}`).toBeLessThanOrEqual(size.height);
+    }
+    // On a tablet held upright it's under the words, as every cover is.
+    const { cover, title } = await openingOf(page, 'tall', { width: 768, height: 1024 });
+    expect(cover.y).toBeGreaterThan(title.y + title.height);
+});
+
 test('each sequence thumbnail keeps its box, 3:2 or, one across on a phone, its own shape, and shows the whole photograph', async ({ page }, testInfo) => {
     // At rest, where the layout puts it: scroll-grow scales a card by where it sits on the screen.
     await page.emulateMedia({ reducedMotion: 'reduce' });

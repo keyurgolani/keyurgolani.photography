@@ -8,7 +8,7 @@ import SeriesEndLinks from './SeriesEndLinks';
 import SeriesPhoto from './SeriesPhoto';
 import SeriesReturn from './SeriesReturn';
 import SeriesSequence from './SeriesSequence';
-import { coverSizes } from './seriesCopy';
+import { coverSizes, tallCover } from './seriesCopy';
 import { altOf, capturedSource, coverEntryName, placesSource, yearsLabel } from './seriesLabels';
 import { COVER_ID } from './returnPosition';
 import styles from './SeriesPage.module.css';
@@ -101,7 +101,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
     const workHref = `${page.workHref}#${workEntryId(page.slug)}`;
     return (
         <main className={styles.page} data-catalog-revision={page.catalogRevision}>
-            <article aria-labelledby="series-title" style={cover ? ({ '--cover-ratio': `${cover.image.width} / ${cover.image.height}` } as CSSProperties) : undefined}>
+            <article aria-labelledby="series-title" data-cover={cover && tallCover(cover.image) ? 'tall' : undefined} style={cover ? ({ '--cover-ratio': `${cover.image.width} / ${cover.image.height}` } as CSSProperties) : undefined}>
                 <header className={styles.header}>
                     {/* A paragraph, not a nav: SiteNav is the page's one navigation landmark. */}
                     <p className={styles.back}>

@@ -22,6 +22,10 @@ const COVER_BOXES: PhotoBox[] = [
     { vw: 100, lessRem: 2, heightVh: 82 },
 ];
 
+/** A cover taller than it's wide, or as good as square, stands beside the words on every wide screen. */
+export const tallCover = (image: { width: number; height: number }) => image.width / image.height < 1.1;
+const TALL_BOX: PhotoBox = { media: '(min-width: 64rem)', vw: 56, heightVh: 82 };
+
 /**
  * The cover's sizes by #6's size rule: drawn at its own shape, it's shown
  * whole, so it asks for the column until the height cap makes the box
@@ -29,7 +33,7 @@ const COVER_BOXES: PhotoBox[] = [
  * Without its dimensions, the column.
  */
 export const coverSizes = (image: { width: number; height: number } | null) =>
-    image === null ? '(min-width: 485px) 93.4vw, calc(100vw - 2rem)' : photoSizes(image, 'contain', COVER_BOXES);
+    image === null ? '(min-width: 485px) 93.4vw, calc(100vw - 2rem)' : photoSizes(image, 'contain', tallCover(image) ? [TALL_BOX, ...COVER_BOXES] : COVER_BOXES);
 
 /**
  * A sequence frame's width from two across up: a quarter, a third or half of the window, less its share of the gutters
