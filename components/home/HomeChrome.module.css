@@ -150,29 +150,18 @@
   }
 }
 
-/* The prototype's left-weighted scrim, in Gallery After Hours' ground, and bottom-weighted on a narrow screen. It's
-   clipped to the print, so it never paints a theme's margin or Bright's frame line (P1-1). Dark's gradients stay
-   literal: the same gradient built from a custom property rasterizes 1/255 off today's in places, and Dark is
-   today's pixel for pixel. Black writes its own in pure black. */
+/* The wash under an upright phone's copy, below. Wider than that there is none in any theme: a wash across the whole height
+   took the sky and the left third of the photograph with it, where nothing is written, so the title's panel
+   (CatalogHome.module.css, at --gah-panel-alpha) carries the text alone (R2-P2-5). It's clipped to the print, so it
+   never paints a theme's margin or Bright's frame line (P1-1). */
 .vignette {
   position: fixed;
   inset: var(--gah-stage-inset, 0px);
   z-index: 49;
-  background: linear-gradient(90deg, rgb(8 10 9 / 0.9) 0%, rgb(8 10 9 / 0.46) 38%, rgb(8 10 9 / 0.08) 70%);
 }
 
-:global(html[data-theme='black']) .vignette {
-  background: linear-gradient(90deg, rgb(0 0 0 / 0.9) 0%, rgb(0 0 0 / 0.46) 38%, rgb(0 0 0 / 0.08) 70%);
-}
-
-/* A paper or white wash reads as fog, not as dimming. On a wide screen Light and Bright have none: the title's panel
-   (CatalogHome.module.css, at --gah-panel-alpha) carries the text alone (R2-P2-5). */
-:global(html[data-theme='light']) .vignette,
-:global(html[data-theme='bright']) .vignette {
-  background: none;
-}
-
-/* An upright phone's, and any screen too narrow for the panel. Held sideways this wash covered the whole photograph. */
+/* An upright phone's, and any screen too narrow for the panel. Held sideways this wash covered the whole photograph.
+   Dark's gradient stays literal: built from a custom property it rasterizes 1/255 off in places. */
 @media (max-width: 39.99rem) and (orientation: portrait), (max-width: 29.99rem) {
   .vignette {
     background: linear-gradient(0deg, rgb(8 10 9 / 0.92) 0%, rgb(8 10 9 / 0.28) 66%, rgb(8 10 9 / 0.12) 100%);
