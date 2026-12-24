@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useRef, type FormEvent } from 'react';
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
 import styles from '../curator.module.css';
 import { keepPage } from '../keepPage';
 import { bulkItems } from './actions';
@@ -35,7 +35,7 @@ const BULK_HINT = 'For the rows you tick. Leave unassigned approves into the dra
  * belongs to this form by its `form` attribute (BULK_FORM_ID). Its value is the row's item and the version the page
  * showed, so the server checks every item against what the curator saw, as one action does. What went through is said once in the polite region. What was
  * left alone, or a selection the server refused, is an error summary that takes focus and links each record, or the
- * checkboxes. The answers stay until the next press. The form has no plain-post route, so it waits at the submit gate
+ * checkboxes. The answers stay until the next press, but a refused selection's goes with the first tick. The form has no plain-post route, so it waits at the submit gate
  * until it has mounted (useHydrated.ts): with scripts running, a press before that does nothing, never a plain POST.
  */
 export default function BulkActions({ base, rows, canDefer, canUnassign, firstPick }: BulkActionsProps) {
@@ -53,6 +53,16 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
         }
         deferred.current = [];
     }, [state]);
+    // A tick answers "Select at least one item first", so that refusal goes with it. The boxes are the form's own, out in the rows.
+    const [ticked, setTicked] = useState<typeof state | null>(null);
+    useEffect(() => {
+        if (state.status !== 'invalid') return;
+        const heard = ({ target }: Event) => {
+            if (target instanceof HTMLInputElement && target.checked && target.form?.id === BULK_FORM_ID) setTicked(state);
+        };
+        document.addEventListener('change', heard);
+        return () => document.removeEventListener('change', heard);
+    }, [state]);
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         // As ItemActions: while the action is out, aria-disabled, never `disabled`, so a focused button keeps focus.
@@ -68,7 +78,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
         startTransition(() => dispatch(form));
     };
     const off = submitOff(pending);
-    const answered = state.status === 'idle' ? null : state;
+    const answered = state.status === 'idle' || state === ticked ? null : state;
     const left = answered?.results.filter((result) => result.status !== 'done') ?? [];
     const leftTitle = left.length === 1 ? '1 item was left as it is' : `${left.length} items were left as they are`;
     const entries: SummaryEntry[] = left.map((result) => ({ text: rows[result.eventId]?.label ?? 'An item no longer on this page', href: rows[result.eventId]?.href ?? `/curation/inbox?item=${result.eventId}#item`, note: result.message }));
