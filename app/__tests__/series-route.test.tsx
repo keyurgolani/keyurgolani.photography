@@ -467,7 +467,7 @@ describe('the page', () => {
         expect(rows).toEqual([
             { term: 'Photographs', source: 'published-sequence', text: '6Counted from the published sequence' },
             { term: 'Captured', source: 'capture-dates', text: `${years[0]} to ${years[1]}From capture dates, 5 of 6 dated` },
-            { term: 'Locations', source: 'photograph-records', text: 'Fixture location oneFixture location twoFrom the photograph records' },
+            { term: 'Locations', source: 'photograph-records', text: 'Fixture location oneFixture location twoFrom the photograph records, 2 of 6 with a place' },
         ]);
     });
 

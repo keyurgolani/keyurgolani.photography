@@ -9,7 +9,7 @@ import SeriesPhoto from './SeriesPhoto';
 import SeriesReturn from './SeriesReturn';
 import SeriesSequence from './SeriesSequence';
 import { coverSizes } from './seriesCopy';
-import { altOf, capturedSource, coverEntryName, locationLines, yearsLabel } from './seriesLabels';
+import { altOf, capturedSource, coverEntryName, locationLines, placesSource, yearsLabel } from './seriesLabels';
 import { COVER_ID } from './returnPosition';
 import styles from './SeriesPage.module.css';
 
@@ -66,7 +66,7 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
                                     <li key={line}>{line}</li>
                                 ))}
                             </ul>
-                            <span className={styles.source}>From the photograph records</span>
+                            <span className={styles.source}>{placesSource(facts.locations.placedCount, total)}</span>
                         </dd>
                     </div>
                 )}

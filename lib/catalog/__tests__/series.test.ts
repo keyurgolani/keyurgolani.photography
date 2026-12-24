@@ -174,7 +174,7 @@ describe('seriesPageOf on a revision', () => {
                 facts: {
                     photoCount: { value: 6, source: 'published-sequence' },
                     captured: { fromYear: yearOf(content.series[0].derived.capturedFrom), toYear: yearOf(content.series[0].derived.capturedTo), datedCount: 5, source: 'capture-dates' },
-                    locations: { values: ['Fixture location one', 'Fixture location two'], source: 'photograph-records' },
+                    locations: { values: ['Fixture location one', 'Fixture location two'], placedCount: 3, source: 'photograph-records' },
                 },
                 cover: {
                     photoId: P[1],
@@ -683,7 +683,7 @@ describe('derived facts', () => {
     });
 
     it('list each authored location once, trimmed, in sequence order, and none when no member has one', () => {
-        expect(page(readerOf(content).getSeriesPage('fixture-a')).facts.locations).toEqual({ values: ['Fixture location one', 'Fixture location two'], source: 'photograph-records' });
+        expect(page(readerOf(content).getSeriesPage('fixture-a')).facts.locations).toEqual({ values: ['Fixture location one', 'Fixture location two'], placedCount: 3, source: 'photograph-records' });
         expect(page(readerOf(content).getSeriesPage('fixture-b')).facts.locations).toBeNull();
     });
 

@@ -32,3 +32,8 @@ export function yearsLabel(captured: NonNullable<SeriesFacts['captured']>): stri
 export function capturedSource(datedCount: number, total: number): string {
     return datedCount < total ? `From capture dates, ${datedCount} of ${total} dated` : 'From capture dates';
 }
+
+/** Where the places came from, and how many entries name one when not all of them do, so one place never speaks for the whole series. */
+export function placesSource(placedCount: number, total: number): string {
+    return placedCount < total ? `From the photograph records, ${placedCount} of ${total} with a place` : 'From the photograph records';
+}
