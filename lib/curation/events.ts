@@ -420,6 +420,17 @@ export function unplacedApproval(event: Pick<CurationEvent, 'type' | 'status' | 
 }
 
 /**
+ * Whether an approved new photograph's item is open again: what its approval
+ * wrote stays in the draft, and publishing any of it that isn't live waits
+ * until the item is approved again or left for later (inboxReview() in
+ * lib/catalog/review.ts). So it needs a decision wherever its photo is, and
+ * placedItems() doesn't count it as settled by placement.
+ */
+export function approvalReopened(event: Pick<CurationEvent, 'type' | 'status' | 'decisions'>): boolean {
+    return event.type === 'new' && event.status === 'open' && event.decisions.some((decision) => decision.action === 'approve');
+}
+
+/**
  * Whether an event still needs the curator's judgment. An item that is
  * waiting (waitingReason()) doesn't, yet, and neither does one settled by
  * placement (settledByPlacement(), through placedItems() in
@@ -496,6 +507,9 @@ export function watcherCloseOf(event: Pick<CurationEvent, 'status' | 'decisions'
 
 export type CloseCause = 'same-file' | 'other-bytes' | 'merged' | 'archived' | 'built' | 'gone' | 'moved' | 'identified' | 'unheld' | 'superseded' | 'available' | 'readable' | Resolution;
 
+/** The photograph a close for `identified` names, or null for any other reason. */
+export const identifiedAs = (reason: string): string | null => /^These bytes are (.+)'s now, so nothing is in doubt\.$/.exec(reason)?.[1] ?? null;
+
 /** Which of CLOSE_REASONS a watcher's close reason is, or null for any other text. */
 export function closeCauseOf(reason: string): CloseCause | null {
     if (reason === CLOSE_REASONS.reverted) return 'reverted';
@@ -509,7 +523,7 @@ export function closeCauseOf(reason: string): CloseCause | null {
     if (reason === CLOSE_REASONS.moved) return 'moved';
     if (reason === CLOSE_REASONS.unheld) return 'unheld';
     if (reason === CLOSE_REASONS.superseded) return 'superseded';
-    if (/^These bytes are .+'s now, so nothing is in doubt\.$/.test(reason)) return 'identified';
+    if (identifiedAs(reason) !== null) return 'identified';
     const back = /^The source is back .+ with (the same|other) bytes, /.exec(reason);
     if (back) return back[1] === 'the same' ? 'same-file' : 'other-bytes';
     if (reason.startsWith('A bind gave these bytes to ')) return 'merged';

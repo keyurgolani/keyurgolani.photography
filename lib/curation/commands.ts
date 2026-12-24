@@ -29,6 +29,8 @@ import { draftPlanText, readDraftPlan, replacedBy } from './pins';
 import { libraryCauseText } from './library';
 import { archiveMissing, bindAmbiguous, bindReplacement, bindSuggestions, confirmMissing, confirmReplacement, leaveInDraft, linkedNewItems, resolveItem } from './resolutions';
 import { decisionState, pendingMergeOf, type DecisionState } from './binds';
+import { inInboxOrder } from './capture-order';
+import { damagedTwins } from './damaged';
 import { EventUnusableError, listEvents, readEvent, type EventProblem } from './repository';
 import { MAX_DESCRIPTION_LENGTH, MAX_REASON_LENGTH, ownerText } from './text';
 
@@ -347,13 +349,18 @@ function problemLine(problem: EventProblem): string {
 }
 
 async function list(root: string, command: Extract<CurationCommand, { command: 'list' }>): Promise<CommandResult> {
-    const { events, problems } = await listEvents(root);
-    const registry = events.length > 0 ? await readRegistry(root).catch(() => null) : null;
+    const { events: stored, problems } = await listEvents(root);
+    const registry = stored.length > 0 ? await readRegistry(root).catch(() => null) : null;
+    // The order the Inbox lists them in.
+    const ordered = inInboxOrder(stored, registry);
+    // As the Inbox: a file that can't be read is its failure's item alone. --all still lists both.
+    const twins = damagedTwins(ordered, registry);
+    const events = command.filter === 'all' ? ordered : ordered.filter((event) => !twins.has(event.id));
     const profileId = currentProfileId();
     const waiting = new Map(events.map((event) => [event.id, waitingReason(event, registry, profileId)]));
     const { placed, unplaced, unknown } = await placedItems(root, events);
     const shown = events.filter((event) => matches(command.filter, event, placed.has(event.id), unplaced.has(event.id)));
-    const judgment = events.filter((event) => needsJudgment(event, waiting.get(event.id) ?? null, placed.has(event.id))).length;
+    const judgment = events.filter((event) => !twins.has(event.id) && needsJudgment(event, waiting.get(event.id) ?? null, placed.has(event.id))).length;
     const waitingCount = [...waiting.values()].filter((reason) => reason !== null).length;
     if (command.json) {
         const summary = shown.map((event) => ({ id: event.id, version: event.version, type: event.type, status: event.status, photoId: event.photoId, sourcePath: event.derivedFacts.sourcePath, observedAt: event.observedAt, waiting: waiting.get(event.id) ?? null, placed: placed.get(event.id) ?? null, unplaced: unplaced.get(event.id) ?? null }));
@@ -613,7 +620,7 @@ async function show(root: string, command: Extract<CurationCommand, { command: '
     if (event === null) return { exitCode: 1, output: `Error (not-found): There is no event ${command.eventId}.\n` };
     const active = (await readActivePointer(root))?.revisionId ?? null;
     const registry = await readRegistry(root).catch(() => null);
-    const { placed, unplaced, unknown } = await placedItems(root, [event]);
+    const { placed, reopened, unplaced, unknown } = await placedItems(root, [event]);
     if (command.json) {
         const placementUnknown = unknown === null ? null : { file: unknown.file, reason: unknown.reason };
         return { exitCode: 0, output: `${JSON.stringify({ event, activeRevisionId: active, placed: placed.get(event.id) ?? null, unplaced: unplaced.get(event.id) ?? null, placementUnknown }, null, 2)}\n` };
@@ -623,6 +630,7 @@ async function show(root: string, command: Extract<CurationCommand, { command: '
         ...identityLines(event, registry),
         ...((reason) => (reason === null ? [] : [`Waiting: ${reason}. Act on it once the set is ready.`]))(waitingReason(event, registry, currentProfileId())),
         ...((reason) => (reason === undefined ? [] : [`Already placed: ${reason}, so it needs no judgment while it stays there.`]))(placed.get(event.id)),
+        ...((reason) => (reason === undefined ? [] : [`Reopened after its approval: ${reason}. Approve it again, or defer it to keep it as it is. Until then, any change to it that isn't live yet holds up publishing.`]))(reopened.get(event.id)),
         ...((series) => (series === undefined ? [] : unplacedLines(event, series, active)))(unplaced.get(event.id)),
         ...(unknown === null ? [] : [unknownPlacementLine(unknown)]),
         `Asset revision: ${event.assetRevision ?? 'none'}`,

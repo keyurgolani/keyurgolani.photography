@@ -166,7 +166,7 @@ describe('the status and the system response', () => {
 
     it('names a file that produced nothing for what it is', () => {
         expect(statusLabel(item({ type: 'processing-failure', status: 'failed' }))).toEqual({ text: 'Not processed', tone: null });
-        expect(statusLabel(item())).toEqual({ text: 'Draft only', tone: null });
+        expect(statusLabel(item())).toEqual({ text: 'Not placed yet', tone: null });
         expect(systemResponse(item({ status: 'dismissed', group: 'settled' }), labelOf)).toBe('Dismissed, so it needs no decision. Nothing a visitor sees changed.');
         // A dismissed replacement whose draft still uses the new version says the draft keeps it, and what publishing then does (#106).
         const dismissed = (replacement: ReplacementDraft) => systemResponse(item({ type: 'replacement', status: 'dismissed', group: 'settled', replacement }), labelOf);
@@ -248,6 +248,14 @@ describe('the status and the system response', () => {
         // A new photograph's item can stay open after its photograph went live another way.
         expect(statusLabel(item({ references: live }))).toEqual({ text: 'Already live', tone: null });
         expect(statusLabel(item({ references: null }))).toEqual({ text: null, tone: null });
+        // It's in the draft only once an approval put it there (fc-12): in a series, or with a record and in none.
+        const placed = { alt: null, seriesIds: [] };
+        expect(statusLabel({ ...item({ references: [] }), placed: null })).toEqual({ text: 'Not placed yet', tone: null });
+        expect(statusLabel({ ...item({ references: [{ kind: 'series', id: 'ser_draft' }] }), placed: null })).toEqual({ text: 'Draft only', tone: null });
+        expect(statusLabel({ ...item({ references: [] }), placed })).toEqual({ text: 'Draft only', tone: null });
+        // A file that came back waits for Restore, and its photograph is archived.
+        const restores = { name: 'harbor.jpg' };
+        expect(statusLabel({ ...item({ references: [] }), restores })).toEqual({ text: 'Archived', tone: null });
     });
 
     it('says what a pending bind does before any click, ending as the approve refusal does', () => {
@@ -360,7 +368,9 @@ describe('what refers to a photograph', () => {
     });
 
     it('says how to change a placed one that was reopened, rather than that it needs nothing', () => {
-        expect(placedText([{ kind: 'series', id: 'ser_harbor' }], SERIES, true)).toBe('It is in Harbor. Change what you want below and approve it again, or leave it as it is.');
+        expect(placedText([{ kind: 'series', id: 'ser_harbor' }], SERIES, 'decide')).toBe("It is in Harbor. Change what you want below and approve it again, or choose Decide later to keep it as it is. Until you do, any change to it that isn't live yet holds up publishing.");
+        // Reopened with no approval behind it: publishing waits on nothing here.
+        expect(placedText([{ kind: 'series', id: 'ser_harbor' }], SERIES, 'free')).toBe('It is in Harbor. Change what you want below and approve it, or leave it as it is.');
     });
 
     it('says who decided in words, and keeps a name the owner gave', () => {

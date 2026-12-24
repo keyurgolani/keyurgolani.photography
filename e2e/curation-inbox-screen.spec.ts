@@ -261,6 +261,9 @@ test('ticking rows brings their actions to the bottom edge, and Put in series ap
     await bulk.getByRole('button', { name: 'Put in series' }).press('Enter');
     const series = bulk.getByRole('combobox', { name: 'Series for the selected rows' });
     await checkSurface(page, { controls: [bulk.getByRole('button'), series] });
+    // The list keeps its label's space above it, so the two meet at the foot (fc-26).
+    const foot = async (part: typeof series) => (await part.boundingBox().then((box) => box!.y + box!.height));
+    expect(await foot(bulk.getByRole('button', { name: 'Approve selected into this series' }))).toBeCloseTo(await foot(series), 0);
     await series.selectOption(INBOX_SERIES.draft.id);
     await bulk.getByRole('button', { name: 'Approve selected into this series' }).click();
     const answer = page.getByRole('status', { name: 'Bulk answer' });
@@ -296,7 +299,7 @@ test('polls the summary every minute: says new items once, and raises a stale al
     expect((await updates.textContent())?.match(/Refresh the inbox/g)).toHaveLength(1);
     const alert = page.locator('#item [role="alert"][data-state="stale"]');
     await expect(alert).toContainText('changed since the page loaded');
-    await expect(alert).toContainText('Your edits are still in the form');
+    await expect(alert).toContainText('Your words are kept in this tab');
     await expect(page.getByRole('textbox', { name: 'Draft description' })).toHaveValue('Typed while the poll ran.');
     await page.clock.fastForward(60_000);
     await page.waitForTimeout(500);

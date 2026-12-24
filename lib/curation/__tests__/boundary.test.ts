@@ -70,6 +70,8 @@ describe('the public routes', () => {
             'app/curation/inbox/EventBadge.tsx',
             // The list's header and its filters' fold.
             'app/curation/inbox/FilterFold.tsx',
+            // Opens the next item inside the page after an approval.
+            'app/curation/inbox/InPage.tsx',
             'app/curation/inbox/InboxDetailView.tsx',
             'app/curation/inbox/InboxList.tsx',
             'app/curation/inbox/InboxWatch.tsx',

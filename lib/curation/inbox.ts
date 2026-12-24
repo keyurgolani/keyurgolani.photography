@@ -8,12 +8,15 @@ import type { ProfileEntry, Registry } from '../identity/types';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
 import { decisionState, pendingAnswerAt, pendingArchiveOf, pendingBindOf, pendingMergeOf } from './binds';
 import { candidateOf } from './candidates';
+import { inInboxOrder } from './capture-order';
 import { printable, scrub } from './commands';
-import { backAtItsPath, closeCauseOf, EVENT_ID_RE, FAILURE_TEXT, needsJudgment, waitingReason, type CurationEvent } from './events';
+import { cannotBeRead, damagedTwins, movedOn } from './damaged';
+import { backAtItsPath, closeCauseOf, EVENT_ID_RE, FAILURE_TEXT, identifiedAs, needsJudgment, waitingReason, type CurationEvent } from './events';
 import { photoHolderEntries, type ReferenceCache } from './holders';
 import {
     bindWaitingText,
     CONFIRM_UNAVAILABLE,
+    DAMAGED_FILE,
     fileParts,
     humanDate,
     itemName,
@@ -27,7 +30,9 @@ import {
     shortIdOf,
     SUPERSEDED_TITLE,
     unseenByVisitors,
+    type CopyOf,
     type HolderRef,
+    type NamedPhoto,
     type InboxDetail,
     type InboxItem,
     type InboxLibrary,
@@ -101,7 +106,7 @@ const GROUP_ORDER: Record<ItemGroup, number> = { judgment: 0, unplaced: 1, waiti
 /** Items the open library item holds come after all there is to decide or look at again, and before what's done. */
 const orderOf = (item: InboxItem): number => (item.held ? 4 : GROUP_ORDER[item.group]);
 
-function itemOf(event: CurationEvent, registry: Registry | null, waiting: string | null, placed: string | null, unplaced: string | null, held: boolean): InboxItem {
+function itemOf(event: CurationEvent, registry: Registry | null, waiting: string | null, placed: string | null, reopened: string | null, unplaced: string | null, held: boolean): InboxItem {
     const ready = readyProfile(event, registry);
     return {
         id: event.id,
@@ -117,7 +122,7 @@ function itemOf(event: CurationEvent, registry: Registry | null, waiting: string
         sourcePath: printable(event.derivedFacts.sourcePath),
         thumbnailUrl: ready && event.photoId && event.assetRevision ? curatorThumbnailUrl(event.photoId, event.assetRevision, ready) : null,
         waiting,
-        placedBy: placed,
+        placedBy: placed ?? reopened,
         unplacedSeries: unplaced,
         observedAt: event.observedAt,
         // A saved series, not a saved "Leave unassigned", which Leave unassigned keeps.
@@ -307,12 +312,12 @@ function abilities(event: CurationEvent, registry: Registry | null): InboxDetail
     const merged = event.photoId !== null && registry?.photos[event.photoId]?.mergedInto !== undefined;
     const settles = missingSettles(event, registry);
     return {
-        approve: event.type === 'new' && (event.status === 'open' || event.status === 'deferred'),
+        approve: event.type === 'new' && (event.status === 'open' || event.status === 'deferred') && !cannotBeRead(registry, event.photoId, event.assetRevision),
         edit: open,
         defer: event.status === 'open' || event.status === 'failed',
         dismiss: open,
-        // As retryEvent() decides: an identified photograph whose file couldn't be decoded, or whose build failed.
-        retry: open && event.photoId !== null && event.assetRevision !== null && failure !== 'unsupported-format' && failure !== 'digest-collision' && (failure === 'undecodable' || failedBuild),
+        // As retryEvent() decides: an identified photograph still on a file that couldn't be decoded, or whose build failed.
+        retry: open && !movedOn(event, registry) && event.photoId !== null && event.assetRevision !== null && failure !== 'unsupported-format' && failure !== 'digest-collision' && (failure === 'undecodable' || failedBuild),
         // As reopenEvent() decides, which takes #17's resolved items back too, but not a missing item the watcher
         // resolved, or dismissed because the same bytes came back at its path: its source is present again, so
         // reopened it would read as missing and unresolved until the watcher's next start. Nor a new item whose photo
@@ -333,6 +338,7 @@ function abilities(event: CurationEvent, registry: Registry | null): InboxDetail
 function primaryUnavailable(event: CurationEvent, can: InboxDetail['can'], replacement: ReplacementDraft | null, bindWaiting: BindWaiting | null, archiveWaiting: boolean, registry: Registry | null, references: HolderRef[] | null): string | null {
     // #17: a new photograph a pending bind merges can't be approved, so the page says why before any click.
     if (event.type === 'new' && bindWaiting?.kind === 'merge') return bindWaitingText(bindWaiting, printable(event.derivedFacts.sourcePath));
+    if (event.type === 'new' && (event.status === 'open' || event.status === 'deferred') && cannotBeRead(registry, event.photoId, event.assetRevision)) return DAMAGED_FILE;
     if (!can.defer) return null;
     if (event.type === 'replacement') return replacementHint(replacement);
     if (event.type !== 'missing') return null;
@@ -440,6 +446,15 @@ async function replacementOf(root: string, event: CurationEvent, registry: Regis
     };
 }
 
+/** The picture visitors see now and the new file's, for a replacement that isn't live yet, from the same scan as replacementOf(). */
+function versionsOf(event: CurationEvent, registry: Registry | null, cache: ReferenceCache): InboxDetail['versions'] {
+    if (event.type !== 'replacement' || event.photoId === null || event.assetRevision === null) return null;
+    const { photoId, assetRevision } = event;
+    const live = (Array.isArray(cache.list) ? cache.list : []).find((entry) => entry.source === 'active-revision' && entry.photoId === photoId)?.assetRevision;
+    if (!live || live === assetRevision) return null;
+    return { live: photoThumbnail(registry, photoId, live), next: photoThumbnail(registry, photoId, assetRevision) };
+}
+
 /** The photo record and the series holding it, for a photograph an approval already placed. */
 async function placedOf(root: string, event: CurationEvent, series: readonly SeriesOption[]): Promise<InboxDetail['placed']> {
     if (event.type !== 'new' || event.photoId === null) return null;
@@ -463,6 +478,50 @@ async function retryWaitingOf(root: string, event: CurationEvent): Promise<strin
     if (last?.identityDecisionId === undefined) return null;
     const found = await decisionState(root, last.identityDecisionId).catch(() => null);
     return found?.state === 'pending' ? last.at : null;
+}
+
+/**
+ * For a failure, the item about its photograph's file as it is now, once other bytes have taken the failed ones'
+ * place: an undecided one first. The watcher closes a failed build's item then, and leaves one that couldn't be
+ * decoded, which is the curator's to dismiss.
+ */
+function newerOf(event: CurationEvent, registry: Registry | null, events: readonly CurationEvent[]): InboxDetail['newer'] {
+    if (event.type !== 'processing-failure' || event.photoId === null || !movedOn(event, registry)) return null;
+    const now = registry?.photos[event.photoId].source.observedRevision;
+    const about = events.filter((other) => other.photoId === event.photoId && other.assetRevision === now && other.type !== 'missing');
+    const undecided = about.find((other) => other.status === 'open' || other.status === 'failed' || other.status === 'deferred');
+    return { itemId: (undecided ?? about[0])?.id ?? null };
+}
+
+/** Another photograph as the page names it, or null when the registry doesn't hold it. */
+async function namedPhoto(root: string, registry: Registry | null, photoId: string, series: readonly SeriesOption[]): Promise<NamedPhoto | null> {
+    if (registry === null || !Object.hasOwn(registry.photos, photoId)) return null;
+    const record = await readAuthoredRecord(root, 'photo', photoId).catch(() => null);
+    return { name: printable(photoName(record, registry, photoId)), series: series.filter((option) => option.members.some((member) => member.photoId === photoId)).map((option) => option.label) };
+}
+
+/** The photograph the registry says a new one copies, followed through a merge. An archived one is Restore's to say. */
+async function copyOfPhoto(root: string, event: CurationEvent, registry: Registry | null, series: readonly SeriesOption[]): Promise<CopyOf | null> {
+    if (event.type !== 'new' || event.photoId === null || event.assetRevision === null || registry === null || !(event.status === 'open' || event.status === 'deferred')) return null;
+    const held = (id: string | null | undefined) => (id && Object.hasOwn(registry.photos, id) ? registry.photos[id] : undefined);
+    const own = held(event.photoId);
+    const first = held(own?.duplicateOf);
+    const original = held(first?.mergedInto) ?? first;
+    if (own === undefined || original === undefined || original === own || original.sourceHealth === 'archived') return null;
+    const record = await readAuthoredRecord(root, 'photo', original.photoId).catch(() => null);
+    const named = await namedPhoto(root, registry, original.photoId, series);
+    // The registry compares every version it has seen, by bytes and then by pixels, and the picture shown is the current one.
+    const current = record?.assetRevision ?? original.source.observedRevision;
+    const pixels = own.revisions[event.assetRevision]?.pixelDigest ?? null;
+    const match = current === event.assetRevision ? 'file' : pixels !== null && original.revisions[current]?.pixelDigest === pixels ? 'picture' : 'earlier';
+    return named && { ...named, match, thumbnailUrl: photoThumbnail(registry, original.photoId, record?.assetRevision) };
+}
+
+/** The photograph the watcher settled a match on, from its close. One the file was never in doubt with is its own. */
+function matchedPhoto(event: CurationEvent): string | null {
+    if (event.type !== 'ambiguous' || event.status !== 'resolved') return null;
+    const close = event.decisions.findLast((decision) => decision.action === 'close');
+    return close?.by === 'watcher' && close.reason !== undefined ? identifiedAs(close.reason) : null;
 }
 
 async function detailOf(root: string, event: CurationEvent, item: InboxItem, registry: Registry | null, scrubbed: (text: string) => string, series: readonly SeriesOption[], events: readonly CurationEvent[], placed: ReadonlyMap<string, string>): Promise<InboxDetail> {
@@ -498,6 +557,9 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
     const linkedFiles = await linkedFilesOf(root, event, can, registry);
     const suggestedFiles = await suggestedFilesOf(root, event, can, registry);
     const match = await matchOf(root, event, registry, series);
+    const matched = matchedPhoto(event);
+    const matchedName = matched === null ? null : await namedPhoto(root, registry, matched, series);
+    const identified = matchedName && { ...matchedName, own: !(event.derivedFacts.candidates ?? []).includes(matched as string) };
     const suggestedSeries = event.suggestions.series;
     const placement = event.suggestions.placement;
     const held = await placedOf(root, event, series);
@@ -511,7 +573,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         fromPath: event.derivedFacts.fromPath ? printable(event.derivedFacts.fromPath) : null,
         identity: identityText(event, registry),
         derivatives: derivatives.text,
-        previewUrl: derivatives.ready && event.photoId && event.assetRevision ? curatorPreviewUrl(event.photoId, event.assetRevision, derivatives.ready) : matchPreview(event, registry, match),
+        previewUrl: derivatives.ready && event.photoId && event.assetRevision ? curatorPreviewUrl(event.photoId, event.assetRevision, derivatives.ready) : previewOf(event, registry, matched === null ? (match?.candidates ?? []).map((one) => one.photoId) : [matched]),
         facts: factsOf(event),
         failure: event.derivedFacts.failure ? FAILURE_TEXT[event.derivedFacts.failure] : null,
         failureCode: event.derivedFacts.failure ?? null,
@@ -545,6 +607,10 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         arrivalPaths: can.bind ? arrivalPathsOf(events, placed, registry, [...linkedFiles, ...suggestedFiles]) : [],
         restores: restoresOf(event, can, registry),
         retryWaiting,
+        identified,
+        versions: versionsOf(event, registry, cache),
+        copyOf: await copyOfPhoto(root, event, registry, series),
+        newer: newerOf(event, registry, events),
         restoreWaiting: restoreWaitingOf(event, registry),
         // #17: `curation confirm-missing`, which releases a held item, takes one whose photograph is still missing.
         release: item.held && missingSettles(event, registry).bind,
@@ -595,9 +661,9 @@ async function matchOf(root: string, event: CurationEvent, registry: Registry | 
     }
 }
 
-/** The held file's own picture: #10 makes none for it, but a photograph it may be can have a set of the same bytes. */
-function matchPreview(event: CurationEvent, registry: Registry | null, match: InboxDetail['match']): string | null {
-    for (const { photoId } of match?.candidates ?? []) {
+/** The held file's own picture: #10 makes none for it, but a photograph it may be, or was settled on, can have a set of the same bytes. */
+function previewOf(event: CurationEvent, registry: Registry | null, photoIds: readonly string[]): string | null {
+    for (const photoId of photoIds) {
         const profile = readyProfile({ ...event, photoId }, registry);
         if (profile !== null && event.assetRevision !== null) return curatorPreviewUrl(photoId, event.assetRevision, profile);
     }
@@ -648,16 +714,20 @@ async function watcherOf(root: string): Promise<InboxWatcher> {
 async function readItems(root: string) {
     // The sequence first: an item that arrives between the two reads is counted on the next check, never skipped.
     const arrivals = await readArrivals(root);
-    const { events, problems } = await listEvents(root);
+    const { events: stored, problems } = await listEvents(root);
+    const registry = stored.length > 0 ? await readRegistry(root).catch(() => null) : null;
+    // Before the groups are split off, so each keeps it, and the next item and a group's placement follow the list.
+    // A file that can't be read is its failure's item alone.
+    const twins = damagedTwins(stored, registry);
+    const events = inInboxOrder(stored, registry).filter((event) => !twins.has(event.id));
     // #17: the missing items the open library item holds, as `photos status` counts them (lib/curation/alerts.ts).
     const library = events.find((event) => event.id === LIBRARY_EVENT_ID) ?? null;
     const held = new Set(heldMissingIds(events, library));
-    const registry = events.length > 0 ? await readRegistry(root).catch(() => null) : null;
     const profileId = currentProfileId();
     // The same lookup `curation list` and `show` use, so the page and the CLI count alike.
     const placements = await placedItems(root, events);
     const items = events
-        .map((event) => itemOf(event, registry, waitingReason(event, registry, profileId) && 'its new web copies are still being made', placements.placed.get(event.id) ?? null, placements.unplaced.get(event.id) ?? null, held.has(event.id)))
+        .map((event) => itemOf(event, registry, waitingReason(event, registry, profileId) && 'its new web copies are still being made', placements.placed.get(event.id) ?? null, placements.reopened.get(event.id) ?? null, placements.unplaced.get(event.id) ?? null, held.has(event.id)))
         .sort((a, b) => orderOf(a) - orderOf(b));
     const counts = {
         // A held item waits for the library, so it's left out of the judgment count, here and in the summary.
@@ -668,7 +738,7 @@ async function readItems(root: string) {
     };
     // The held count and the banner are the page's alone: the summary the poll reads carries neither.
     const banner: InboxLibrary | null = libraryOpen(library) ? { cause: libraryCauseText(library.derivedFacts.library), held: held.size, itemId: library.id } : null;
-    return { events, problems, registry, placements, items, counts, arrivals, held: held.size, banner };
+    return { events, twins, problems, registry, placements, items, counts, arrivals, held: held.size, banner };
 }
 
 export interface LoadInboxOptions {
@@ -693,18 +763,19 @@ export async function loadInbox(selectedId: string | null, options: LoadInboxOpt
     const root = status.root;
     const readAt = new Date((options.now ?? Date.now)()).toISOString();
     const scrubbed = (text: string) => scrub(text, [root, configuredLibraryRoot()]);
-    const { events, problems, registry, placements, items, counts, arrivals, held, banner } = await readItems(root);
+    const { events, twins, problems, registry, placements, items, counts, arrivals, held, banner } = await readItems(root);
     const active = (await readActivePointer(root))?.revisionId ?? null;
     const { series, problem } = await seriesOptions(root);
 
-    const wanted = selectedId !== null && EVENT_ID_RE.test(selectedId) ? selectedId : null;
+    // A link to an item its failure stands for opens the failure.
+    const wanted = selectedId !== null && EVENT_ID_RE.test(selectedId) ? (twins.get(selectedId) ?? selectedId) : null;
     const query = options.query ?? ANY_QUERY;
     const candidates = items.filter((item) => item.group === 'judgment' && matchesQuery(item, query));
     // A held item waits for the library, so it opens by itself only where a filter leaves nothing else to open.
     const fallback = candidates.find((item) => !item.held) ?? (query.status !== null || query.type !== null ? candidates[0] : undefined) ?? null;
     const chosen = selectedId === null ? fallback : wanted === null ? null : (items.find((item) => item.id === wanted) ?? null);
     const event = chosen ? events.find((entry) => entry.id === chosen.id) ?? null : null;
-    const selected = event && chosen ? await detailOf(root, event, chosen, registry, scrubbed, series, events, placements.placed) : null;
+    const selected = event && chosen ? await detailOf(root, event, chosen, registry, scrubbed, series, events, new Map([...placements.placed, ...placements.reopened])) : null;
 
     return {
         state: 'ready',

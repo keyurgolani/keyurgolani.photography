@@ -22,6 +22,9 @@ export const BADGE_LABELS: Record<CurationEventType, string> = {
     'library-unavailable': 'Library unavailable',
 };
 
+/** Why a photograph whose file can't be decoded can't be placed. */
+export const DAMAGED_FILE = "This file can't be read, so it can't be placed. Put a good copy in its place in the library, and it can be.";
+
 /** The item's title in the list, by type. */
 /** #17: a replacement left in draft whose set the writer refused because the source moved on to a newer file. */
 export const SUPERSEDED_TITLE = 'Superseded by a newer file';
@@ -231,7 +234,7 @@ export interface InboxItem {
     /** A curator-only URL for the row's thumbnail, the ready set's w400 WebP, or null when no set is ready. */
     thumbnailUrl: string | null;
     waiting: string | null;
-    /** What holds its photo, for an item settled by placement, or null. */
+    /** What holds its photo, for an item settled by placement, or one whose approval was reopened, or null. */
     placedBy: string | null;
     /** The series its last approval named, for an approval whose photo nothing holds now, or null. */
     unplacedSeries: string | null;
@@ -272,6 +275,17 @@ export interface SeriesMember {
     /** Its title or its file's name, and its w400 thumbnail or null, both only where the open item offers a position. */
     name?: string;
     thumbnailUrl?: string | null;
+}
+
+/** Another photograph an item is about, as the page names one: by title or file, with the series that hold it. */
+export interface NamedPhoto {
+    name: string;
+    series: string[];
+}
+
+export interface CopyOf extends NamedPhoto {
+    match: 'file' | 'picture' | 'earlier';
+    thumbnailUrl: string | null;
 }
 
 export interface InboxDetail extends InboxItem {
@@ -353,6 +367,20 @@ export interface InboxDetail extends InboxItem {
     restoreWaiting?: { name: string } | null;
     /** When Retry processing was last pressed, while the watcher hasn't taken that try yet, or null. */
     retryWaiting?: string | null;
+    /**
+     * For a failure whose file has been replaced since: the item that's about the file as it is now, or a null ID when
+     * none is. Trying the old one again would make nothing. Null while the file is still the one that failed.
+     */
+    newer?: { itemId: string | null } | null;
+    /** The photograph a match turned out to be, once the watcher settled it: `own` when it became a photograph of its own. */
+    identified?: (NamedPhoto & { own: boolean }) | null;
+    /**
+     * For an undecided new photograph, the one the library already holds it as, unless Restore is what it's offered: the
+     * very same file, the same picture in another file, or an earlier version of it (`match`).
+     */
+    copyOf?: CopyOf | null;
+    /** For a replacement whose photograph visitors see from other bytes: that picture and the new file's, each null while it has no web copies. */
+    versions?: { live: string | null; next: string | null } | null;
     /** #17: a held missing item that `curation confirm-missing` would take, so the page offers Release. */
     release: boolean;
     /** For a replacement of a known photo and revision, what its draft holds and what Decide later does with it. Null otherwise. */
@@ -798,6 +826,19 @@ export function defaultPlacement(detail: Pick<InboxDetail, 'edits' | 'suggestion
     return 'end';
 }
 
+/** The position list's value for leaving a photograph where it is. It sends no position, so an approval keeps its place. */
+export const STAY = 'stay';
+
+/**
+ * The place, from 1, a photograph the series already holds keeps when it's approved with no position picked, as
+ * approveEvent() leaves it, or null when it isn't in the series or a position saved for that series would move it.
+ */
+export function keepsPlace(detail: Pick<InboxDetail, 'edits' | 'suggestions' | 'photoId'>, option: Pick<SeriesOption, 'id' | 'members'>): number | null {
+    if (detail.edits?.placement !== undefined && (detail.edits.seriesId ?? detail.suggestions.series?.value) === option.id) return null;
+    const at = option.members.findIndex((member) => member.photoId === detail.photoId);
+    return at < 0 ? null : at + 1;
+}
+
 /** A position in words, for a select or a message. */
 export function placementLabel(placement: Placement, members: readonly Pick<SeriesMember, 'photoId' | 'shortId' | 'name'>[]): string {
     if (placement === 'start') return 'At the start';
@@ -932,10 +973,10 @@ export function descriptionHint(detail: Pick<InboxDetail, 'edits' | 'placed'>): 
     return 'Publishing waits until the photograph has a description or is marked decorative.';
 }
 
-type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'restoreWaiting' | 'replacement' | 'resolvedBy' | 'sourcePath'>>;
+type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'restoreWaiting' | 'replacement' | 'resolvedBy' | 'sourcePath' | 'identified'>>;
 
 /** The status beside the item's identity, from its status and where it sits now, so an approval nothing holds never reads approved. */
-export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references' | 'restoreWaiting'>>): { text: string | null; tone: 'approved' | 'change' | null } {
+export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references' | 'restoreWaiting' | 'restores' | 'placed'>>): { text: string | null; tone: 'approved' | 'change' | null } {
     // Restore records an approval, but nothing is in the draft until the watcher applies it.
     if (item.restoreWaiting) return { text: 'Restore waiting', tone: 'change' };
     if (item.group === 'unplaced') return { text: 'Approved, no longer placed', tone: 'change' };
@@ -958,7 +999,11 @@ export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<
                 return { text: live ? 'Still live' : item.references.length > 0 ? STATUS_LABELS.open : 'Not shown anywhere', tone: null };
             default:
                 if (item.references === null) return { text: null, tone: null };
+                // The file is an archived photograph's, back again: that one stays archived until Restore.
+                if (item.restores) return { text: 'Archived', tone: null };
                 if (live) return { text: 'Already live', tone: null };
+                // Nothing is in the draft until an approval puts it there.
+                if (!item.placed && !item.references?.length) return { text: 'Not placed yet', tone: null };
         }
     }
     if (item.status === 'approved') return { text: item.type === 'replacement' ? CONFIRMED_LABEL : STATUS_LABELS.approved, tone: 'approved' };
@@ -969,6 +1014,14 @@ export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<
 function joined(names: string[]): string {
     return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
+
+/** "Two camels, in Winter Lights", or the name and that no series holds it. */
+export const namedIn = ({ name, series }: NamedPhoto): string => `${name}, in ${series.length === 0 ? 'no series' : joined(series)}`;
+
+const COPY: Record<CopyOf['match'], string> = { file: 'The same file as', picture: 'The same picture as', earlier: 'The same as an earlier version of' };
+
+/** What a new photograph is a copy of. */
+export const copyText = (copy: CopyOf): string => `${COPY[copy.match]} ${namedIn(copy)}.`;
 
 /** What the system did with the item, from its status as well as its type. Never a claim about what a visitor sees changing. */
 export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => string): string {
@@ -1017,6 +1070,9 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
             : 'Dismissed, so it needs no decision. The draft keeps the new version, and the next publish uses it. Nothing is published until you publish.';
     }
     if (item.status === 'dismissed') return 'Dismissed, so it needs no decision. Nothing a visitor sees changed.';
+    if (item.status === 'resolved' && item.resolvedBy?.kind === 'identified' && item.identified) {
+        return item.identified.own ? 'This is a photograph of its own now, and its own item is where you place it.' : `This is ${namedIn(item.identified)}.`;
+    }
     if (item.status === 'resolved') return resolvedResponse(item.resolvedBy ?? null, item.type, item.sourcePath ?? null);
     if (item.type === 'missing' && unseenByVisitors(item.references)) return "Its file is missing from the library. Visitors don't see this photograph.";
     return SYSTEM_RESPONSE[item.type];
@@ -1029,7 +1085,7 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
  * settled. The formats are lib/identity/scan.ts's SOURCE_EXTENSIONS.
  */
 export function failureNotice(
-    detail: Pick<InboxDetail, 'type' | 'failure' | 'failureCode' | 'status' | 'can' | 'sourcePath'> & Partial<Pick<InboxDetail, 'group' | 'retryWaiting'>>,
+    detail: Pick<InboxDetail, 'type' | 'failure' | 'failureCode' | 'status' | 'can' | 'sourcePath'> & Partial<Pick<InboxDetail, 'group' | 'retryWaiting' | 'newer'>>,
 ): { reason: string; next: string | null } | null {
     if (detail.type !== 'processing-failure') return null;
     // A settled item, dismissed or closed by the watcher (#17), has nothing to warn about: What happened says what
@@ -1040,6 +1096,7 @@ export function failureNotice(
     const reason =
         detail.failureCode === 'unsupported-format' && extension ? `This is a ${extension.toUpperCase()} file, which the watcher doesn't read.` : (detail.failure ?? "The watcher couldn't process the file.");
     if (detail.status !== 'failed' && detail.status !== 'open' && detail.status !== 'deferred') return { reason, next: null };
+    if (detail.newer) return { reason: 'A newer version of this file is in the library.', next: 'This item is about the one it replaced, so there is nothing to try again. Dismiss it with a reason.' };
     // The page says when the try was asked for instead: there's nothing to do until the watcher has made it.
     if (detail.retryWaiting) return { reason, next: null };
     const keep = detail.can.defer ? ' Decide later keeps it here meanwhile.' : '';
@@ -1086,11 +1143,21 @@ export function reopenHint(item: Pick<InboxDetail, 'type' | 'replacement'> & Par
 
 export const visibilityNote = (option: SeriesOption | undefined) => (option && option.visibility !== 'published' ? ` (${option.visibility})` : '');
 
-/** Where an item settled by placement is, by title, and that it needs nothing, or, `reopened` to change it, how to. */
-export function placedText(references: readonly HolderRef[] | null, series: readonly SeriesOption[], reopened = false): string {
+/**
+ * What reopening a placed photograph's item asks for: a decision (`decide`) where it undid an approval, whose changes
+ * publishing then waits on, or nothing (`free`). Null for one that isn't reopened, or can't be approved.
+ */
+export function placedReopened(detail: Pick<InboxDetail, 'can' | 'decisions' | 'group'>): 'decide' | 'free' | null {
+    if (!detail.can.approve || !detail.decisions.some((decision) => decision.action === 'reopen')) return null;
+    return detail.group === 'judgment' ? 'decide' : 'free';
+}
+
+/** Where an item settled by placement is, by title, and that it needs nothing, or, `reopened` to change it, what to do. */
+export function placedText(references: readonly HolderRef[] | null, series: readonly SeriesOption[], reopened: 'decide' | 'free' | null = null): string {
     const names = (references ?? []).filter((ref) => ref.kind === 'series').map((ref) => seriesName(series, ref.id));
     const where = `It is ${names.length > 0 ? `in ${joined(names)}` : references?.length ? 'on the site already' : 'placed already'}`;
-    return reopened ? `${where}. Change what you want below and approve it again, or leave it as it is.` : `${where}, so it needs nothing.`;
+    if (reopened === 'decide') return `${where}. Change what you want below and approve it again, or choose Decide later to keep it as it is. Until you do, any change to it that isn't live yet holds up publishing.`;
+    return reopened === 'free' ? `${where}. Change what you want below and approve it, or leave it as it is.` : `${where}, so it needs nothing.`;
 }
 
 /** Who did something to an item, after what was done or when, in the owner's words where the recorded name is one of ours. */

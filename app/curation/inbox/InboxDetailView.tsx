@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ArrowLeft, Maximize2 } from 'lucide-react';
 import styles from '../curator.module.css';
+import Thumbnail from '../series/Thumbnail';
 import ArrivalStrip from './ArrivalStrip';
 import { WatcherPointer } from './WatcherNotice';
 import EventBadge from './EventBadge';
@@ -10,11 +11,13 @@ import LocalTime from './LocalTime';
 import MoreSummary from './MoreSummary';
 import { ANY_QUERY, inboxQueryString, listPage, type InboxQuery } from '@/lib/curation/inbox-list';
 import {
+    copyText,
     failureNotice,
     fileParts,
     identityLine,
     itemName,
     largerUrl,
+    placedReopened,
     placedText,
     referencedByText,
     seriesMembershipText,
@@ -133,6 +136,17 @@ function TypeBox({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
                 <h3 className={styles.boxTitle} id="type-box">
                     Same photograph, new file
                 </h3>
+                {/* The picture above is the new file's, and visitors still see the other one. */}
+                {detail.versions ? (
+                    <ul className={styles.matches}>
+                        {([['Live now', detail.versions.live], ['New file', detail.versions.next]] as const).map(([label, url]) => (
+                            <li key={label}>
+                                {url === null ? <span aria-hidden="true">No picture yet</span> : <img src={url} alt="" width={400} height={300} decoding="async" />}
+                                <p>{label}</p>
+                            </li>
+                        ))}
+                    </ul>
+                ) : null}
                 <Facts
                     rows={[
                         { label: 'Series', value: seriesMembershipText(detail.photoId, detail.references, view.series) },
@@ -235,8 +249,9 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
         </>
     ) : null;
     return (
-        // `id="item"` is where every row's link lands; a phone shows only this then.
-        <section className={styles.detail} id="item" aria-labelledby="item-heading">
+        // `id="item"` is where every row's link lands; a phone shows only this then. Keyed, so the next item opened inside the
+        // page starts at its own top, with nothing of the last one's: not its photograph, its scroll or what was unfolded.
+        <section key={detail.id} className={styles.detail} id="item" aria-labelledby="item-heading">
             <LandOnItem targetId="item" focusId="item-heading" />
             <BackToInbox itemId={detail.id} query={listQuery} />
             {/* #14: on a phone a deep link lands here, past the watcher warning, so the item points back to it. */}
@@ -259,7 +274,7 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                                 </a>
                             </>
                         ) : (
-                            <p className={styles.noPreview}>{detail.match ? 'No preview: the watcher makes one once it knows whose file this is.' : detail.photoId === null ? 'No photograph: nothing was made from this file.' : 'No preview yet: its web copies aren\'t ready.'}</p>
+                            <p className={styles.noPreview}>{detail.match ? 'No preview: the watcher makes one once it knows whose file this is.' : detail.photoId === null && !detail.identified ? 'No photograph: nothing was made from this file.' : 'No preview yet: its web copies aren\'t ready.'}</p>
                         )}
                     </div>
                 </div>
@@ -288,6 +303,18 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                             <strong>{failure.reason}</strong>
                         </p>
                         {failure.next || retry ? <p>{failure.next ?? retry}</p> : null}
+                        {detail.newer?.itemId ? (
+                            <a className={styles.linkButton} href={`/curation/inbox${inboxQueryString(listQuery, { item: detail.newer.itemId })}#item`}>
+                                Open the newer version
+                            </a>
+                        ) : null}
+                    </div>
+                ) : null}
+                {/* An exact copy looks brand new, so the one it copies is shown before it's placed twice. */}
+                {detail.copyOf ? (
+                    <div className={`${styles.member} ${styles.notice}`} data-tone="change">
+                        <Thumbnail url={detail.copyOf.thumbnailUrl} />
+                        <p>{copyText(detail.copyOf)}</p>
                     </div>
                 ) : null}
                 <Facts
@@ -301,7 +328,7 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                         // A processing failure says it in its strip above.
                         ...(retry && !failure ? [{ label: 'Retry waiting', value: retry }] : []),
                         // From the same placement lookup as `curation show`, which names what holds it by ID.
-                        ...(detail.placedBy ? [{ label: 'Already placed', value: placedText(detail.references, view.series, detail.can.approve && detail.decisions.some((decision) => decision.action === 'reopen')) }] : []),
+                        ...(detail.placedBy ? [{ label: 'Already placed', value: placedText(detail.references, view.series, placedReopened(detail)) }] : []),
                         ...(detail.unplacedSeries ? [{ label: 'No longer placed', value: `To put it back, reopen it and approve it into ${labelOf(detail.unplacedSeries)}.` }] : []),
                     ]}
                 />

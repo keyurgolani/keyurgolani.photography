@@ -1,8 +1,10 @@
 import { REVISION_ID_RE, SERIES_ID_RE } from '../catalog/schema';
 import { readAuthoredRecord } from '../catalog/working-layer';
+import { readRegistry } from '../identity/registry';
 import { dataRootStatus } from '../storage/config';
+import { byCapture } from './capture-order';
 import { printable } from './commands';
-import { EVENT_ID_RE } from './events';
+import { EVENT_ID_RE, type CurationEvent } from './events';
 import { runInboxAction } from './inbox-form';
 import { DONE_ANSWER, type BulkKind, type BulkResult, type InboxBulkState } from './inbox-view';
 import { BULK_DEFER_TYPES, INBOX_PAGE_SIZE } from './inbox-list';
@@ -29,7 +31,8 @@ import { readEvent } from './repository';
  *   series saved on it is refused under the lock (`keepSavedSeries`, S2).
  * - Put in series approves each one into the one series the form names, as its
  *   own form does with no position picked: where its capture date puts it when
- *   that series was suggested, else at the end, in the list's order. An item
+ *   that series was suggested, else at the end, one after another in the order
+ *   they were taken (lib/curation/capture-order.ts). An item
  *   with another series saved on it, or that another series holds, is refused.
  *
  * An item that went through with an answer of its own, such as an approval
@@ -66,6 +69,17 @@ function headline(kind: BulkKind, done: number, total: number, into: string): st
 /** The answer an item gets when nothing more needs saying; any other done answer is a note (S1). */
 const PLAIN: Record<BulkKind, string> = { defer: DONE_ANSWER.defer, unassigned: DONE_ANSWER.approve, series: DONE_ANSWER.approve };
 
+/** The items in the order they were taken, which is the order they go into the series. One that can't be read goes last, for its writer to refuse. */
+async function asTaken<T extends { eventId: string }>(root: string, items: readonly T[]): Promise<T[]> {
+    const registry = await readRegistry(root).catch(() => null);
+    const events = new Map(await Promise.all(items.map(async ({ eventId }) => [eventId, await readEvent(root, eventId).catch(() => null)] as const)));
+    const capture = byCapture(registry);
+    return [...items].sort((a, b) => {
+        const [first, second]: (CurationEvent | null | undefined)[] = [events.get(a.eventId), events.get(b.eventId)];
+        return first && second ? capture(first, second) : Number(!first) - Number(!second);
+    });
+}
+
 /** Run one bulk action from its form. Never throws for anything the form or the data holds. */
 export async function runInboxBulk(kind: BulkKind, form: unknown, options: Parameters<typeof runInboxAction>[2] = {}): Promise<InboxBulkState> {
     serial += 1;
@@ -98,7 +112,7 @@ export async function runInboxBulk(kind: BulkKind, form: unknown, options: Param
         series = wanted;
         into = `into ${printable(record.title.trim()) || 'the series'}, in the draft`;
     }
-    for (const { eventId, version } of items) {
+    for (const { eventId, version } of kind === 'series' && root !== null ? await asTaken(root, items) : items) {
         if (kind === 'defer' && root !== null) {
             // A type never changes, so this read needs no lock: a moved item is still the writer's to call stale.
             const type = await readEvent(root, eventId).then((event) => event?.type ?? null, () => null);

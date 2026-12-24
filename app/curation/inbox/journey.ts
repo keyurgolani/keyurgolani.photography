@@ -53,6 +53,8 @@ export const navigation = {
     replace(url: string): void {
         window.location.replace(url);
     },
+    /** The same without loading a page, while the Inbox's page is there to do it (InPage.tsx): the item on screen stays until the next one is ready. */
+    within: null as ((url: string) => void) | null,
 };
 
 function read(key: string): unknown {
@@ -158,7 +160,9 @@ export function moveOn(arrival: Omit<Arrival, 'at'>): void {
         const row = rememberedRow();
         rememberRow(arrival.to, row?.scrollY ?? 0);
     }
-    navigation.replace(arrival.to === null ? `/curation/inbox${listQuery() ? `?${listQuery().slice(0, -1)}` : ''}` : itemUrl(arrival.to));
+    // The empty inbox is the list again, which starts as a page of its own does.
+    if (arrival.to === null) navigation.replace(`/curation/inbox${listQuery() ? `?${listQuery().slice(0, -1)}` : ''}`);
+    else (navigation.within ?? navigation.replace)(itemUrl(arrival.to));
 }
 
 /** The arrival meant for this page (`to`, the item it shows, or null for none), once: reading it clears it. */
@@ -252,6 +256,20 @@ export function setAside(id: string, basis: string, names: readonly string[]): v
 
 /** Whether this tab holds something typed or chosen on an item and not saved, on whichever version. */
 export const holdsDraft = (id: string): boolean => read(DRAFT_PREFIX + id) !== null || olderWords(id, 'description').length > 0 || olderWords(id, 'title').length > 0;
+
+/** What this tab's draft of an item holds, on whichever version: its words, by field, and whether a series or a position was picked. Null for none. */
+export function draftOf(id: string): { title: string; description: string; picked: boolean } | null {
+    const value = read(DRAFT_PREFIX + id);
+    if (!isObject(value) || typeof value.basis !== 'string') return null;
+    const fields = rememberedDraft(id, value.basis);
+    return fields && { title: fields.title ?? '', description: fields.description ?? '', picked: fields.series !== undefined || fields.placement !== undefined };
+}
+
+/** Whether this tab holds words typed on an item and not saved, other than the ones it has now (`stored`). */
+export function holdsWords(id: string, stored: { title: string; description: string }): boolean {
+    const draft = draftOf(id);
+    return (['title', 'description'] as const).some((name) => [draft?.[name].trim() ?? '', ...olderWords(id, name)].some((text) => text !== '' && text !== stored[name]));
+}
 
 const decorativeKey = (id: string) => `${DRAFT_PREFIX}decorative:${id}`;
 

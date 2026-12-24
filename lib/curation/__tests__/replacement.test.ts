@@ -620,12 +620,16 @@ describe('leave in draft after a confirm', { timeout: 60_000 }, () => {
         const ready = await shown(w);
         expect(ready.replacement).toEqual({ draft: 'other', live: false, decideLater: 'keeps' });
         expect(ready.primaryUnavailable).toBe(REPLACEMENT_HINT.keeps);
+        // Both pictures, each its own version's (fc-27), until the new one is live.
+        const both = { live: expect.stringContaining(`/${w.a}/`), next: expect.stringContaining(`/${w.b}/`) };
+        expect(ready.versions).toEqual(both);
 
         // Confirmed (curation confirm): in the draft only, while the live revision serves A.
         const confirmed = await confirm(w, await w.event());
         expect(confirmed).toMatchObject({ ok: true });
         const done = await shown(w);
         expect(done.replacement).toEqual({ draft: 'new', live: false, decideLater: 'put-back' });
+        expect(done.versions).toEqual(both);
         expect(statusLabel(done)).toEqual({ text: CONFIRMED_LABEL, tone: 'approved' });
         expect(systemResponse(done, labelOf)).toBe('The draft uses the new version. What visitors see stays the same until you publish.');
         // No Decide later on a confirmed item, so no hint to choose it, and Reopen's hint says what it's for.
@@ -651,6 +655,7 @@ describe('leave in draft after a confirm', { timeout: 60_000 }, () => {
         w.revisionId = live.revisionId as string;
         const published = await shown(w);
         expect(published.replacement).toMatchObject({ draft: 'new', live: true });
+        expect(published.versions).toBeNull();
         expect(systemResponse(published, labelOf)).toBe('The draft uses the new version, and so does the live site.');
     });
 

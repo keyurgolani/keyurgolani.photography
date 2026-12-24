@@ -39,6 +39,9 @@ const unanswered = new Set<string>();
 /** What a refused press says then, in place of "changed since the page loaded, so nothing was written". */
 export const EARLIER_PRESS = 'Your earlier press, the one that got no answer, may have been saved. This one wrote nothing.';
 
+/** What one row of a bulk action says then. */
+export const EARLIER_ROW = `${EARLIER_PRESS} Open it to see.`;
+
 /** Whether a press on this record, from this version of it, got no answer. */
 export const pressUnanswered = (id: string, version: number) => unanswered.has(`${id}:${version}`);
 
@@ -60,7 +63,7 @@ function afterUnanswered<State>(state: State, records: string[]): State {
     if (answer?.kind === 'fix-refused' && answer.moved) return { ...state, answer: { ...answer, text: EARLIER_PRESS } };
     if (!results) return state;
     const mine = (id: string) => records.some((record) => record.startsWith(`${id}:`) && unanswered.has(record));
-    return { ...state, results: results.map((result) => (result.status === 'stale' && mine(result.eventId) ? { ...result, message: `${EARLIER_PRESS} Open it to see.` } : result)) };
+    return { ...state, results: results.map((result) => (result.status === 'stale' && mine(result.eventId) ? { ...result, message: EARLIER_ROW } : result)) };
 }
 
 /** The action, with a rejection said by PressLost and the state left as it was. Next's own signals pass through. */

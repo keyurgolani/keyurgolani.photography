@@ -3,6 +3,7 @@ import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BULK_IDLE, type InboxActionState, type InboxBulkState, type InboxDetail, type InboxItem, type InboxView, type ReadyInboxSummary, type SeriesOption } from '@/lib/curation/inbox-view';
+import styles from '../../curator.module.css';
 import { INBOX_WATCH_INTERVAL_MS, INBOX_WATCH_ONLINE_GAP_MS, OFFLINE_TEXT } from '@/lib/curation/inbox-watch';
 import { SUBMIT_GATE_SCRIPT } from '@/components/site/submitGateScript';
 
@@ -635,7 +636,7 @@ describe("an item's answers", () => {
         await press(screen.getByRole('button', { name: 'Approve into draft' }));
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('changed since the page loaded');
-        expect(alert).toHaveTextContent('Your edits are still in the form');
+        expect(alert).toHaveTextContent('Your words are kept in this tab');
         expect(alert.closest('[aria-live="polite"]')).toBeNull();
         expect(within(alert).getByRole('link', { name: 'Refresh and review again' })).toBeInTheDocument();
         expect(screen.getByRole('textbox', { name: 'Draft description' })).toHaveValue('Typed, not saved.');
@@ -651,7 +652,7 @@ describe("an item's answers", () => {
         await act(async () => {
             window.dispatchEvent(new CustomEvent('curation-inbox:item-changed', { detail: { id: EVT(1), version: 2 } }));
         });
-        expect(screen.getByRole('alert')).toHaveTextContent(/changed since the page loaded.*Your edits are still in the form/);
+        expect(screen.getByRole('alert')).toHaveTextContent(/changed since the page loaded.*Your words are kept in this tab/);
         expect(screen.getByRole('textbox', { name: 'Draft description' })).toHaveValue('Still typing.');
     });
 
@@ -837,6 +838,9 @@ describe('the poll', () => {
         });
         const offline = within(region).getByText(OFFLINE_TEXT);
         expect(offline).not.toBe(arrival);
+        // The new-items line stays in sight; the offline strip shows this one.
+        expect(offline).toHaveClass(styles.visuallyHidden);
+        expect(region).not.toHaveClass(styles.visuallyHidden);
         // A check gets through: back online, and the watcher stopped meanwhile.
         fetcher.mockImplementation(async () => ({ status: 200, ok: true, type: 'basic', json: async () => summary({ needsJudgment: 3, arrived: 1, item: null, watcher: { state: 'missing' } }) }) as Response);
         await act(async () => {
@@ -916,7 +920,11 @@ describe('the poll', () => {
         const offline = screen.getByRole('region', { name: 'Offline' });
         // One wording for the notice and the line (N6).
         expect(offline).toHaveTextContent(OFFLINE_TEXT);
-        expect(screen.getByRole('status', { name: 'Inbox updates' })).toHaveTextContent(OFFLINE_TEXT);
+        const updates = screen.getByRole('status', { name: 'Inbox updates' });
+        expect(updates).toHaveTextContent(OFFLINE_TEXT);
+        // Shown once: the live region only says it (fc-9).
+        expect(updates).toHaveClass(styles.visuallyHidden);
+        expect(offline.closest(`.${styles.visuallyHidden}`)).toBeNull();
         await act(async () => {
             window.dispatchEvent(new Event('online'));
         });
@@ -928,7 +936,8 @@ describe('the poll', () => {
         await tick(1);
         expect(fetcher).toHaveBeenCalledTimes(1);
         expect(screen.queryByRole('region', { name: 'Offline' })).toBeNull();
-        expect(screen.getByRole('status', { name: 'Inbox updates' })).toHaveTextContent('Back online.');
+        expect(updates).toHaveTextContent('Back online.');
+        expect(updates).not.toHaveClass(styles.visuallyHidden);
         fetcher.mockImplementation(async () => Promise.reject(new TypeError('Failed to fetch')));
         await tick(INBOX_WATCH_INTERVAL_MS);
         expect(screen.getByRole('region', { name: 'Offline' })).toBeInTheDocument();

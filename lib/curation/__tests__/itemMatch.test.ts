@@ -10,9 +10,10 @@ import { readAuthoredRecord } from '../../catalog/working-layer';
 import { writeAuthoredRecord } from '../../catalog/working-layer-writer';
 import { loadInbox } from '../inbox';
 import { runInboxAction } from '../inbox-form';
-import { MATCH_NOTE, matchAnswer, type InboxView } from '../inbox-view';
+import { MATCH_NOTE, matchAnswer, systemResponse, type InboxView } from '../inbox-view';
 import { listEvents, readEvent } from '../repository';
 import { createCurationSink } from '../sink';
+import { settleSources } from '../sources';
 import { createCurationFixture } from './curationFixtures';
 import { NO_ID } from './itemWorld';
 
@@ -152,5 +153,40 @@ describe('an ambiguous match, answered in the browser (m-257)', () => {
         expect(await runInboxAction('resolve', data)).toMatchObject({ status: 'refused' });
         expect(((await loadInbox(id)) as Extract<InboxView, { state: 'ready' }>).selected!.match).toBeNull();
         expect(w.pending()).toEqual([]);
+    });
+});
+
+describe('a match the watcher settled (fc-16)', () => {
+    /** The watcher's own pass over the answer: the hold ends with the bytes on `photoId`, and its settle closes the item. */
+    async function settled(answer: 'x' | 'new') {
+        const w = await world();
+        await w.send(answer === 'new' ? 'new' : w.x);
+        const photoId = answer === 'new' ? 'ph_00000000-0000-4000-8000-000000000777' : w.x;
+        await w.change((registry) => {
+            registry.holds = [];
+            const from = registry.photos[w.x];
+            const source = { ...from.source, path: HELD, key: HELD, present: true, observedRevision: w.bytes };
+            registry.photos[photoId] = { ...structuredClone(from), photoId, sourceHealth: 'present', source };
+            registry.photos[photoId].revisions[w.bytes].profiles = { [w.f.catalog.profileId]: { state: 'ready', attempts: 1 } } as never;
+        });
+        await settleSources(w.f.root, { logger: quiet });
+        expect(await w.event()).toMatchObject({ status: 'resolved' });
+        return { ...w, photoId };
+    }
+
+    it('shows the photograph it is, and names it with its series', async () => {
+        const w = await settled('x');
+        await writeAuthoredRecord({ kind: 'photo', id: w.x, assetRevision: w.bytes, alt: null, title: 'Pier lamps' }, { expectedVersion: 0, root: w.f.root });
+        const detail = await w.detail();
+        expect(detail.previewUrl).toContain(`/${w.x}/${w.bytes}/`);
+        expect(systemResponse(detail, (id) => id)).toBe('This is Pier lamps, in no series.');
+        expect(systemResponse({ ...detail, identified: { ...detail.identified!, series: ['Harbor', 'Pier'] } }, (id) => id)).toBe('This is Pier lamps, in Harbor and Pier.');
+    });
+
+    it('says a new photograph is one of its own, with its picture', async () => {
+        const w = await settled('new');
+        const detail = await w.detail();
+        expect(detail.previewUrl).toContain(`/${w.photoId}/`);
+        expect(systemResponse(detail, (id) => id)).toBe('This is a photograph of its own now, and its own item is where you place it.');
     });
 });

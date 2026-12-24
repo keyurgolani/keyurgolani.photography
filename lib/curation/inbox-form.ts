@@ -10,7 +10,7 @@ import { printable, scrub } from './commands';
 import { couldntFinish } from './failure';
 import { photoHolderEntries } from './holders';
 import { EVENT_ID_RE, type CurationEvent, type CuratorDescription } from './events';
-import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DONE_ANSWER, MOVED_ANSWER, fileParts, matchAnswer, parsePlacementValue, RELEASED_ANSWER, RELEASED_NO_REASON, restoreAnswer, unseenByVisitors, type InboxActionKind, type InboxActionState } from './inbox-view';
+import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DAMAGED_FILE, DONE_ANSWER, MOVED_ANSWER, fileParts, matchAnswer, parsePlacementValue, RELEASED_ANSWER, RELEASED_NO_REASON, restoreAnswer, unseenByVisitors, type InboxActionKind, type InboxActionState } from './inbox-view';
 import { readDraftPlan } from './pins';
 import { readEvent } from './repository';
 import { archiveMissing, bindAmbiguous, bindReplacement, confirmMissing, confirmReplacement, leaveInDraft, linkedNewItems, resolveItem } from './resolutions';
@@ -269,6 +269,7 @@ const REFUSAL_WORDING: [RegExp, (match: RegExpMatchArray) => string][] = [
     [/ is (open|deferred|dismissed|approved|failed|resolved), so it can't be ([a-z]+)\./, (match) => `This item is ${match[1]}, so it can't be ${match[2]}. Refresh the inbox.`],
     // #17: a bulk approval of a photograph whose bytes are an archived one's, which only its own Restore brings back.
     [/bytes are the archived photograph /, () => 'It matches an archived photograph, so it can only be restored or dismissed. Open it to decide. Nothing was saved.'],
+    [/ can't be decoded, so there is nothing to place/, () => `${DAMAGED_FILE} Nothing was saved.`],
     // Bulk Leave unassigned on a ticked row that isn't a new photograph, as Select all can tick one.
     [/^Only a new photograph is approved into the draft/, () => "Only a new photograph is approved into the draft. Open this item to decide it on its own. Nothing was saved."],
     // #17's approve, while a bind that merges the photograph waits for the watcher.
@@ -276,6 +277,7 @@ const REFUSAL_WORDING: [RegExp, (match: RegExpMatchArray) => string][] = [
     // #17: the page doesn't offer Reopen on a missing item whose source came back, so only an old form reaches this.
     [/ is a missing item the watcher resolved once its source was present again/, () => "Its file is back, so this item stays resolved, and the inbox doesn't reopen it. Nothing was saved."],
     [/ is a missing item the watcher dismissed once the same bytes came back at its path/, () => "The same file is back at its path, so this item stays closed, and the inbox doesn't reopen it. Nothing was saved."],
+    [/ again would make nothing\. Review the newer file/, () => "A newer version of this file is in the library, so there's nothing to try again. Nothing was saved. Refresh to see the newer one."],
     [/^Nothing failed for /, () => "Nothing failed for this photograph, so there's nothing to retry."],
     [/has no photo ID, so there is nothing to retry/, () => "This file has no photo ID, so there's nothing to retry."],
     [/can't be dismissed/, () => "Something still shows this photograph, so it can't be dismissed. Put its file back, or take it out of its series and publish first. Nothing was saved."],

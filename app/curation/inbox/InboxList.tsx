@@ -264,7 +264,7 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
     return (
         // tabIndex 0: on a wide screen the list scrolls on its own (#145), so a keyboard can reach it to scroll it.
         <section className={styles.list} id="inbox-list" aria-labelledby="inbox-heading" tabIndex={0}>
-            <ReturnToRow listView={listView} />
+            <ReturnToRow key={listView ? 'list' : view.selected?.id} listView={listView} />
             <FilterFold
                 filtered={filtered}
                 heading={

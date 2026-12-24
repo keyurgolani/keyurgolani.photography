@@ -176,7 +176,7 @@ describe('loadInbox for the screen', () => {
 
     it('selects the first item a filter keeps, when the URL names none', async () => {
         const f = await served({ fresh: 2 });
-        await createCurationSink({ root: f.root, logger: quiet })([f.fact('new', f.fresh[0]), f.fact('missing', f.catalog.series[0].photoIds[0])]);
+        await createCurationSink({ root: f.root, logger: quiet })([f.fact('new', f.fresh[0]), f.fact('missing', f.catalog.series[0].photoIds[0], { observedAt: '2026-02-01T00:00:05.000Z' })]);
         const missing = ready(await loadInbox(null, { query: { status: null, type: 'missing', page: 1 } }));
         expect(missing.selected?.type).toBe('missing');
         const everything = ready(await loadInbox(null));
@@ -289,7 +289,7 @@ describe('the bulk actions', () => {
         expect(series?.photoIds).not.toContain(f.fresh[0]);
     });
 
-    it('Put in series approves each new photograph into the one series named, at its end in the order sent (m-250)', async () => {
+    it('Put in series approves each new photograph into the one series named, at its end in the order they were taken, not the order sent (m-250, fc-3)', async () => {
         const f = await served({ fresh: 3 });
         await createCurationSink({ root: f.root, logger: quiet })(f.fresh.map((photoId) => f.fact('new', photoId)));
         const [a, b, c] = f.fresh.map((photoId) => newId(f, photoId));
@@ -297,8 +297,8 @@ describe('the bulk actions', () => {
         const state = await runInboxBulk('series', bulkForm(null, [`${c}:1`, `${a}:1`, `${b}:9`], { series: DRAFT }));
         expect(state).toMatchObject({ status: 'partial', kind: 'series', message: expect.stringMatching(/^Approved 2 of 3 new photographs into .+, in the draft\. Nothing is published until you publish\.$/) });
         if (state.status === 'idle') throw new Error('no answer');
-        expect(state.results.map((result) => result.status)).toEqual(['done', 'done', 'stale']);
-        expect((await readAuthoredRecord(f.root, 'series', DRAFT))?.photoIds).toEqual([...before, f.fresh[2], f.fresh[0]]);
+        expect(state.results.map((result) => result.status)).toEqual(['done', 'stale', 'done']);
+        expect((await readAuthoredRecord(f.root, 'series', DRAFT))?.photoIds).toEqual([...before, f.fresh[0], f.fresh[2]]);
         expect((await readEvent(f.root, b))?.status).toBe('open');
     });
 
