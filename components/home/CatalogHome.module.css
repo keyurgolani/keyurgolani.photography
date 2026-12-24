@@ -3,12 +3,15 @@
    that competes with the photograph. HomeChrome alone decides whether any of
    it shows. */
 
-/* Fills the chrome's story region and sits the copy at its bottom left, above the sequence controls. */
+/* Fills the chrome's story region and sits the copy at its bottom left, above the sequence controls. Everything takes a
+   whole row but the two links, which share the last one (.work, below). They stay the grid's own children, since each
+   fades alone (HomeChrome.module.css). */
 .story {
-  display: flex;
+  display: grid;
   min-height: 100%;
-  flex-direction: column;
-  justify-content: flex-end;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: end;
+  justify-items: start;
   /* --home-print-inline (HomeChrome.module.css) keeps the copy inside the print in every theme (P2-2). */
   padding: 1.5rem var(--home-print-inline, var(--site-gutter)) 1rem;
   color: var(--gah-scrim-ink, var(--gah-ink));
@@ -20,8 +23,11 @@
   --panel-fade: 6rem;
   position: relative;
   isolation: isolate;
-  align-self: flex-start;
   max-width: 100%;
+}
+
+.story > :not(.enter) {
+  grid-column: 1 / -1;
 }
 
 /* From 85rem the story yields the badge's lane: the copy ends where the
@@ -85,7 +91,6 @@
 /* "Enter the series", the one primary action. */
 .enter {
   display: inline-flex;
-  align-self: flex-start;
   min-height: 44px;
   align-items: center;
   margin-top: 1.25rem;
@@ -98,8 +103,6 @@
   font-size: var(--gah-type-ui);
   font-weight: 500;
   text-decoration: none;
-  /* All bodies of work sits beside it on a phone (below). */
-  anchor-name: --home-enter;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -117,12 +120,11 @@
   }
 }
 
-/* "All bodies of work", the secondary action under it (#4): the controls' own glass (styles/glass.css) and ink, as Retry,
+/* "All bodies of work", the secondary action after it (#4): the controls' own glass (styles/glass.css) and ink, as Retry,
    Skip and the failure note have, so it holds 4.5:1 over any photograph without competing with Enter's fill. The glass's
    rim is their edge; the border shows for a pointer, and in forced colours. */
 .work {
   display: inline-flex;
-  align-self: flex-start;
   min-height: 44px;
   align-items: center;
   margin-top: 0.5rem;
@@ -135,31 +137,17 @@
   text-decoration: none;
 }
 
-/* On a phone at default text it sits beside Enter the series, top to top and the stacked pair's 0.5rem apart, so the
-   story is no taller than without it (B7's CI fix). Under Enter it lifted the copy 52 px, and Dark's fixed phone wash,
-   which stays today's (HomeChrome.module.css), then left the title at 4.03:1 over a white photograph on Pixel 7. Both fit
-   from 360 px in every theme (Inter's advances: 140 + 8 + 153 px, against Bright's 304 px inside the print, the
-   narrowest). Below 360, or with the text enlarged, it stays under Enter, and Dark's wash follows the copy there as it
-   does today. Without anchoring it rides Enter's row at the story's right edge, its margin taking back its height. Only
-   the link after Enter moves: the empty state has no Enter, so its link stays under the heading. A phone held sideways
-   takes it too: stacked, the pair pushed the slideshow's controls past the bottom of the screen. */
-@media (min-width: 22.5rem) and (max-width: 39.99rem), (min-width: 40rem) and (max-height: 30rem) {
-  @supports (anchor-name: --home-enter) {
-    :global(main:not([data-text-enlarged])) .enter + .work {
-      position: absolute;
-      position-anchor: --home-enter;
-      top: anchor(top);
-      left: anchor(right);
-      margin-top: 0;
-      margin-left: 0.5rem;
-    }
-  }
-
-  @supports not (anchor-name: --home-enter) {
-    :global(main:not([data-text-enlarged])) .enter + .work {
-      align-self: flex-end;
-      margin-top: -44px;
-    }
+/* At default text it sits beside Enter the series, 0.5rem on, so the story is no taller than without it and the photograph
+   keeps the room. Under Enter on a phone it lifted the copy 52 px, and Dark's fixed phone wash, which stays today's
+   (HomeChrome.module.css), then left the title at 4.03:1 over a white photograph on Pixel 7. Both fit from 360 px in every
+   theme (Inter's advances: 140 + 8 + 153 px, against Bright's 304 px inside the print, the narrowest). Below 360, or with
+   the text enlarged, it stays under Enter, and Dark's wash follows the copy there as it does today. Only the link after
+   Enter moves: the empty state has no Enter, so its link stays under the heading. */
+@media (min-width: 22.5rem) {
+  :global(main:not([data-text-enlarged])) .enter + .work {
+    grid-column: 2;
+    align-self: end;
+    margin: 0 0 0 0.5rem;
   }
 }
 

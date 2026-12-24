@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import postcss, { type AtRule, type Container, type Rule } from 'postcss';
 import { describe, expect, it } from 'vitest';
 
-// #4's All bodies of work (v2.0.0 B7's CI fix), from CatalogHome.module.css itself. On a phone at default text it sits
-// beside Enter the series rather than under it, so the story is no taller than next's: under it, the copy rose 52 px
+// #4's All bodies of work (v2.0.0 B7's CI fix), from CatalogHome.module.css itself. At default text it sits beside
+// Enter the series rather than under it, so the story is no taller than next's: under it on a phone, the copy rose 52 px
 // and Dark's fixed phone wash, which stays today's, left the title at 4.03:1 over a white photograph on Pixel 7.
 
 const CSS = fs.readFileSync(fileURLToPath(new URL('../CatalogHome.module.css', import.meta.url)), 'utf8');
@@ -37,53 +37,37 @@ const px = (value: string) => {
   return parseFloat(match[1]) * (match[2] === 'rem' ? 16 : 1);
 };
 
-const PHONE = '(min-width: 22.5rem) and (max-width: 39.99rem), (min-width: 40rem) and (max-height: 30rem)';
+const ROW = '(min-width: 22.5rem)';
 /** Beside Enter only where Enter is: the empty state's link has no Enter to sit beside, so it stays under the heading. */
 const WORK = ':global(main:not([data-text-enlarged])) .enter + .work';
 
-describe('All bodies of work on a phone', () => {
+describe('All bodies of work beside Enter the series', () => {
   const enter = declarations(sheet, '.enter');
   const work = declarations(sheet, '.work');
-  const phone = atRule(sheet, 'media', PHONE);
+  const row = atRule(sheet, 'media', ROW)!;
 
-  it('keeps both a full 44 px target, stacked 0.5rem apart on a screen that is neither narrow nor short', () => {
+  it('keeps both a full 44 px target, stacked 0.5rem apart on the narrowest screens', () => {
     expect(enter['min-height']).toBe('44px');
     expect(work['min-height']).toBe('44px');
     expect(work['margin-top']).toBe('0.5rem');
+    expect(declarations(sheet, '.story > :not(.enter)')['grid-column']).toBe('1 / -1');
   });
 
-  it('sits beside Enter the series from 360 px to the phone breakpoint, and on a phone held sideways, at default text', () => {
-    expect(phone, `@media ${PHONE}`).toBeDefined();
+  it('shares its row from 360 px up, a desktop included, at default text, and adds no height to the story', () => {
     expect(px('22.5rem')).toBe(360);
-    // Beside Enter, top to top, the desktop pair's 0.5rem apart: Enter is the anchor.
-    expect(enter['anchor-name']).toBe('--home-enter');
-    const anchored = declarations(atRule(phone!, 'supports', '(anchor-name: --home-enter)')!, WORK);
-    expect(anchored).toMatchObject({ position: 'absolute', 'position-anchor': '--home-enter', top: 'anchor(top)', left: 'anchor(right)', 'margin-top': '0', 'margin-left': '0.5rem' });
+    // On Enter's row, foot to foot, with no margin above to make the row taller.
+    expect(declarations(row, WORK)).toEqual({ 'grid-column': '2', 'align-self': 'end', margin: '0 0 0 0.5rem' });
   });
 
-  it("adds no height to the story column there, so the copy sits where next's did", () => {
-    // Anchored, it's out of the column's flow.
-    expect(declarations(atRule(phone!, 'supports', '(anchor-name: --home-enter)')!, WORK).position).toBe('absolute');
-    // Where anchoring isn't supported, it rides Enter's row at the column's end: a margin that takes back its height.
-    const fallback = declarations(atRule(phone!, 'supports', 'not (anchor-name: --home-enter)')!, WORK);
-    expect(fallback['align-self']).toBe('flex-end');
-    expect(px(fallback['margin-top']) + px(work['min-height'])).toBe(0);
-  });
-
-  it('keeps it under Enter at enlarged text, where Dark’s wash follows the copy as it does today', () => {
-    // Only `main:not([data-text-enlarged])` moves it, and nothing else in the phone query touches it.
+  it("moves only the link that follows Enter the series at default text, so the empty state's stays under its heading, and enlarged text's under Enter", () => {
     const selectors: string[] = [];
-    phone?.walkRules((rule: Rule) => void selectors.push(...rule.selectors));
-    expect(selectors.filter((selector) => selector.includes('.work'))).toEqual([WORK, WORK]);
+    row.walkRules((rule: Rule) => void selectors.push(...rule.selectors));
+    expect(selectors).toEqual([WORK]);
   });
 
-  it("moves only the link that follows Enter the series, so the empty state's stays in the column under its heading", () => {
-    // Anchored to an Enter that isn't there, it would fall to the column's foot over the heading, or ride its row.
-    const selectors: string[] = [];
-    phone?.walkRules((rule: Rule) => void selectors.push(...rule.selectors));
-    const moving = selectors.filter((selector) => /\.work\b/.test(selector));
-    expect(moving).toHaveLength(2);
-    for (const selector of moving) expect(selector).toMatch(/\.enter \+ \.work$/);
+  it('leaves each piece of the story its own child, so each fades alone and its glass sees the photograph', () => {
+    // The first column is Enter's width: what spans the flexible one never widens it.
+    expect(declarations(sheet, '.story')).toMatchObject({ display: 'grid', 'grid-template-columns': 'auto minmax(0, 1fr)' });
   });
 });
 
