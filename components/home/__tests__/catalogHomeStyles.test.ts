@@ -218,6 +218,19 @@ describe('the shade behind the title', () => {
     expect(declarations(panel, '.panel')['clip-path']).toMatch(/^inset\(\S+ -1rem \S+ 0\)$/);
   });
 
+  it('stops at the menu, however high large text lifts the title', () => {
+    const copy = declarations(sheet, '.copy');
+    // The box runs from the story's top to the words at its foot, and the panel starts at them.
+    expect(declarations(sheet, '.story')['grid-template-rows']).toBe('1fr');
+    expect(copy).toMatchObject({ display: 'grid', 'align-self': 'stretch', 'align-content': 'end' });
+    expect(declarations(panel, '.panel')['grid-row-start']).toBe('1');
+    // Cut the story's own padding above the box, which is the menu's foot, and on no other side.
+    const [top] = declarations(sheet, '.story').padding.split(' ');
+    expect(copy['clip-path']).toBe(`inset(-${top} -100vmax -100vmax)`);
+    // With no series the heading is the story's own child, and stands at the foot too.
+    expect(declarations(sheet, '.title')['align-self']).toBe('end');
+  });
+
   it('passes under Enter the series, not over it', () => {
     expect(declarations(sheet, '.enter').position).toBe('relative');
   });
