@@ -7,12 +7,16 @@ import type { SeriesActionState, SeriesDetail, SeriesRow } from '@/lib/curation/
 // lib/curation/__tests__/seriesForm.test.ts's.
 
 // `answer` is what the next action answers; `hold`, when set, keeps every action pending until the test lets it go.
-const sent = vi.hoisted(() => ({ forms: [] as { action: string; fields: Record<string, string> }[], answer: null as SeriesActionState | null, hold: null as Promise<void> | null }));
+const sent = vi.hoisted(() => ({ forms: [] as { action: string; fields: Record<string, string> }[], answer: null as SeriesActionState | null, lose: false, hold: null as Promise<void> | null }));
 
 vi.mock('../actions', () => {
     const make = (action: 'create' | 'edit') => async (_previous: SeriesActionState, form: FormData): Promise<SeriesActionState> => {
         sent.forms.push({ action, fields: Object.fromEntries([...form.entries()].map(([name, value]) => [name, String(value)])) });
         if (sent.hold) await sent.hold;
+        if (sent.lose) {
+            sent.lose = false;
+            throw new TypeError('Failed to fetch');
+        }
         return sent.answer ?? { status: 'done', action, seriesId: 'ser_harbor', message: 'Done.', serial: sent.forms.length };
     };
     return { createSeries: make('create'), saveSeries: make('edit') };
@@ -28,6 +32,7 @@ beforeEach(() => {
     sent.forms = [];
     sent.answer = null;
     sent.hold = null;
+    sent.lose = false;
     window.sessionStorage.clear();
 });
 
@@ -98,10 +103,26 @@ describe('New series', () => {
         fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Night ferries' } });
         fireEvent.change(screen.getByLabelText(/Web address/), { target: { value: 'ferries-at-night' } });
         await submit(screen.getByRole('button', { name: 'Make series' }));
-        expect(sent.forms).toEqual([{ action: 'create', fields: { base: LIVE, title: 'Night ferries', slug: 'ferries-at-night' } }]);
+        expect(sent.forms).toEqual([{ action: 'create', fields: { base: LIVE, title: 'Night ferries', slug: 'ferries-at-night', key: expect.stringMatching(/^[0-9a-f]{32}$/) } }]);
         // The server counts a title's characters by code point, so the field doesn't cut it short by UTF-16 units.
         expect(screen.getByLabelText('Title')).not.toHaveAttribute('maxLength');
         expect(screen.getByLabelText(/Web address/)).toHaveAccessibleDescription(/Leave it empty to make one from the title/);
+    });
+
+    it('sends one key until a series is made, after a lost answer and after leaving the page too, then another (m-418)', async () => {
+        const press = () => submit(screen.getByRole('button', { name: 'Make series' }));
+        const keys = () => sent.forms.map(({ fields }) => fields.key);
+        const { unmount } = render(<NewSeriesForm activeRevisionId={LIVE} />);
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Night ferries' } });
+        sent.lose = true;
+        await press();
+        unmount();
+        render(<NewSeriesForm activeRevisionId={LIVE} />);
+        await press();
+        expect(keys()[1]).toBe(keys()[0]);
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Night ferries' } });
+        await press();
+        expect(keys()[2]).not.toBe(keys()[0]);
     });
 
     it('announces a made series with a way to open it, takes focus there, and empties the form', async () => {

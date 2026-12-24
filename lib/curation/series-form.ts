@@ -10,6 +10,7 @@ import { LockLostError, LockTimeoutError, withLock } from '../storage/lock';
 import { scrub } from './commands';
 import { photoThumbnail } from './inbox';
 import { WEB_ACTOR } from './inbox-form';
+import { madeBefore, noteMade, SERIES_KEY_RE } from './series-made';
 import { seriesOrderView, workOrderView } from './series-order';
 import {
     BUSY_ANSWER,
@@ -56,6 +57,10 @@ import {
  * and picks its own, and the writer commits, so a publish, a rollback or a
  * series made in between answers `stale` or takes the next free slug.
  * Nothing is public until Publish.
+ *
+ * New series also carries a random key the form keeps until it hears that a
+ * series was made (series-made.ts), so pressing again after a lost answer
+ * gets the series the first press made.
  */
 
 class SeriesFormError extends Error {
@@ -187,11 +192,13 @@ function idFor(slug: string, ids: Set<string>): string {
     return `ser_${firstFree(stem, (candidate) => !ids.has(`ser_${candidate}`))}`;
 }
 
-/** New series' fields, read and cleaned before the lock: the title, and the web address typed, if any. */
-function createFields(form: FormData): { title: string; typed: string } {
+/** New series' fields, read and cleaned before the lock: the title, the web address typed, if any, and the form's key, which one without it, as a script's, does without. */
+function createFields(form: FormData): { title: string; typed: string; key: string | null } {
     const { title } = cleaned({ title: field(form, 'title') ?? '' });
     if (title === '') invalid(`A new series needs a title. ${NOTHING}`, 'title');
-    return { title, typed: (field(form, 'slug') ?? '').trim() };
+    const key = field(form, 'key');
+    if (key !== null && !SERIES_KEY_RE.test(key)) invalid(`The form carries no key of its own. Refresh the page.`);
+    return { title, typed: (field(form, 'slug') ?? '').trim(), key };
 }
 
 /** New series: newSeries()'s draft, with the cleaned title, under a slug and ID free among every series. Run under the authored lock. */
@@ -257,15 +264,20 @@ export async function runSeriesAction(kind: SeriesActionKind, form: unknown, opt
         await options.afterCheck?.();
         // Stamped as the Publish screen's fixes are: the web curator, against the live revision the page showed.
         const review = { baseRevisionId: base, origin: 'curator' as const, actor: options.actor ?? WEB_ACTOR, reviewedAt: new Date().toISOString() };
-        const saved = await withLock(AUTHORED_LOCK, { root, leaseMs: AUTHORED_LEASE_MS, waitMs: options.waitMs ?? AUTHORED_WAIT_MS }, async (lock) => {
+        const { made, record: saved } = await withLock(AUTHORED_LOCK, { root, leaseMs: AUTHORED_LEASE_MS, waitMs: options.waitMs ?? AUTHORED_WAIT_MS }, async (lock) => {
             lock.signal.throwIfAborted();
+            // Before anything else a repeat would be refused for: its web address is taken, by the series it made.
+            const key = fresh?.key ?? null;
+            const before = fresh && key !== null ? await madeBefore(root, { ...fresh, key }) : null;
+            if (before) return { made: false, record: before };
             if ((await liveRevision(root)) !== base) throw new StaleSeries(MOVED);
             const record = edit?.record ?? (await created(root, fresh!));
             seriesId = record.id;
-            return writeAuthoredRecord(record, { expectedVersion: edit?.current.version ?? 0, root, lock, review });
+            if (fresh && key !== null) await noteMade(root, { key, title: fresh.title, typed: fresh.typed, seriesId: record.id, reviewedAt: review.reviewedAt }, lock);
+            return { made: true, record: await writeAuthoredRecord(record, { expectedVersion: edit?.current.version ?? 0, root, lock, review }) };
         });
         if (kind === 'edit') return answer('done', saved.id, DONE_ANSWER.edit);
-        return answer('done', saved.id, DONE_ANSWER.create(saved.title), { href: `/curation/series/${saved.id}`, title: seriesName(saved.title) });
+        return answer('done', saved.id, made ? DONE_ANSWER.create(saved.title) : DONE_ANSWER.repeat(saved.title), { href: `/curation/series/${saved.id}`, title: seriesName(saved.title) });
     } catch (error) {
         if (error instanceof SeriesFormError) return answer('invalid', seriesId, error.message, error.field ? { field: error.field } : {});
         if (error instanceof UnchangedSeries) return answer('unchanged', seriesId, error.message);
