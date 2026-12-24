@@ -112,6 +112,7 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
                     })}
                 </ol>
             )}
+            <SeriesAnswer state={state} regionRef={answerRef} refreshHref="/curation/series" onRefresh={refresh} pinned />
             {work.offWork.length > 0 ? (
                 <form className={series.subform} method="post" onSubmit={(event) => { other(); submit('work-order', { fields: { move: 'on' } })(event); }} aria-labelledby="put-on-work-heading" {...submitGate(ready)}>
                     <h3 id="put-on-work-heading">Put on Work</h3>
@@ -133,7 +134,6 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
                     </div>
                 </form>
             ) : null}
-            <SeriesAnswer state={state} regionRef={answerRef} refreshHref="/curation/series" onRefresh={refresh} />
         </section>
     );
 }

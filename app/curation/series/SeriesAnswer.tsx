@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { RefObject } from 'react';
 import styles from '../curator.module.css';
+import series from './series.module.css';
 import type { OrderActionState, SeriesActionState } from '@/lib/curation/series-view';
 
 const TONE: Record<Exclude<SeriesActionState | OrderActionState, { status: 'idle' }>['status'], 'done' | 'change' | 'alert' | undefined> = {
@@ -22,13 +23,14 @@ const TONE: Record<Exclude<SeriesActionState | OrderActionState, { status: 'idle
  * does each of 2b's ordering sections. It takes focus after every answer
  * that isn't about one field, so focus never drops to the page's body and
  * the way on (Open, Refresh) is next. An answer about a field shows by that
- * field instead, and the field takes focus.
+ * field instead, and the field takes focus. `pinned`, under a list longer
+ * than the screen, holds it at the bottom edge while the list runs past it.
  */
-export default function SeriesAnswer({ state, regionRef, refreshHref, onRefresh }: { state: SeriesActionState | OrderActionState; regionRef: RefObject<HTMLDivElement | null>; refreshHref: string; onRefresh?: () => void }) {
+export default function SeriesAnswer({ state, regionRef, refreshHref, onRefresh, pinned }: { state: SeriesActionState | OrderActionState; regionRef: RefObject<HTMLDivElement | null>; refreshHref: string; onRefresh?: () => void; pinned?: boolean }) {
     const show = state.status !== 'idle' && state.field === undefined;
     const href = state.status !== 'idle' && 'href' in state ? state.href : undefined;
     return (
-        <div role="status" aria-live="polite" ref={regionRef} tabIndex={-1}>
+        <div role="status" aria-live="polite" ref={regionRef} tabIndex={-1} className={pinned ? series.pinned : undefined}>
             {show ? (
                 <div className={styles.notice} data-tone={TONE[state.status]} data-state={state.status}>
                     <p>{state.message}</p>

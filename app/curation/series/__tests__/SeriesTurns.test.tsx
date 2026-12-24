@@ -500,3 +500,21 @@ it('keeps the button in view while its photograph moves at once (m-383)', async 
         delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     }
 });
+
+it('holds what a press on a row did, or was refused for, at the screen edge while the list runs past it (m-283)', async () => {
+    // The stylesheet keeps `pinned` at the bottom edge; e2e/curation-series sees it there.
+    const { unmount } = render(<SeriesPage />);
+    server.next = [{ refuse: 'Not that one.' }];
+    await press('Move down: 1. Photo 1');
+    await answerNext();
+    const said = screen.getByText('Not that one.').closest('[role="status"]')!;
+    expect(said).toHaveFocus();
+    expect(said.className).toMatch(/pinned/);
+    // Straight after the list, in the section that holds both, so it goes no further than the list's end.
+    expect(said.previousElementSibling).toBe(screen.getByRole('list', { name: 'Photographs in order' }));
+    unmount();
+    render(<WorkPage />);
+    await press('Move down: 1. Harbor');
+    await answerNext();
+    expect(screen.getByText('Did work-order.').closest('[role="status"]')!.className).toMatch(/pinned/);
+});
