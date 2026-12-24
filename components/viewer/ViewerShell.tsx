@@ -587,13 +587,15 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     }, [noteZoomFocus, noteZoomBox]);
 
     // A photograph whose file fails while zoomed has nothing left to enlarge, and Retry shows it fitted, as it opens.
+    // Nor is there anything left to look at alone, so what a tap cleared away comes back with the failure.
     const nothingToZoom = chrome !== null && !chrome.hasImage;
     useLayoutEffect(() => {
         if (!nothingToZoom) return;
         noteZoomFocus();
         zoomedRef.current = false;
         setZoomed(false);
-    }, [nothingToZoom, noteZoomFocus]);
+        showAround();
+    }, [nothingToZoom, noteZoomFocus, showAround]);
 
     // The modal: open it once the shell holds the controls (or the unavailable state), so showModal() moves focus inside.
     const ready = chrome !== null || unavailable;

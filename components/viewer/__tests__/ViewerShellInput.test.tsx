@@ -526,6 +526,18 @@ describe('one tap on the photograph', () => {
         expect(bare()).toBe(false);
     });
 
+    it('never leaves a photograph that fails without its controls', () => {
+        renderShell('page', 2, { withImage: true });
+        tap();
+        advance(350);
+        expect(bare()).toBe(true);
+        fail();
+        expect(bare()).toBe(false);
+        tap();
+        advance(1000);
+        expect(bare()).toBe(false);
+    });
+
     it.each([
         ['a key', () => fireEvent.keyDown(document.body, { key: 'Tab' })],
         ['a tap beside the photograph', () => fireEvent.click(root())],
