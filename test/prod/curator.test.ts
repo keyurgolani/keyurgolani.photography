@@ -212,15 +212,16 @@ describe.skipIf(process.env.RUN_PROD_TESTS !== '1')('the curator boundary on the
         const before = snapshot();
         const origin = `http://127.0.0.1:${port}`;
 
-        // Without a session: a page, and its RSC payload, go to the login, and a handler is a 401.
-        for (const [pathname, headers] of [
-            ['/curation', {}],
-            ['/curation', { rsc: '1' }],
-            ['/curation/inbox', { rsc: '1', 'next-router-prefetch': '1' }],
-        ] as [string, Record<string, string>][]) {
+        // Without a session: a page, and its RSC payload, go to the login, which keeps the name of a page to go on to,
+        // and a handler is a 401.
+        for (const [pathname, headers, login] of [
+            ['/curation', {}, '/curation/login'],
+            ['/curation', { rsc: '1' }, '/curation/login'],
+            ['/curation/inbox', { rsc: '1', 'next-router-prefetch': '1' }, '/curation/login?to=inbox'],
+        ] as [string, Record<string, string>, string][]) {
             const anonymous = await send(port, pathname, { headers });
             expect(anonymous.status, `GET ${pathname} ${JSON.stringify(headers)}`).toBe(307);
-            expect(new URL(String(anonymous.headers.location), origin).href).toBe(`${origin}/curation/login`);
+            expect(new URL(String(anonymous.headers.location), origin).href).toBe(`${origin}${login}`);
             expect(anonymous.body).not.toContain('signed in');
             expectCuratorHeaders(anonymous, `GET ${pathname}, anonymous`);
         }
