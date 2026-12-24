@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import LinkPending from '@/components/site/LinkPending';
 import SiteNav from '@/components/site/SiteNav';
 import StatusPage from '@/components/site/StatusPage';
 import { NAV_ITEMS } from '@/components/site/nav';
@@ -15,7 +16,7 @@ export default function NotFound() {
   return (
     <>
       <SiteNav lost />
-      <StatusPage heading="Page not found" actions={<Link href={work?.href ?? '/'}>Browse the work</Link>}>
+      <StatusPage heading="Page not found" actions={<Link href={work?.href ?? '/'}>Browse the work<LinkPending /></Link>}>
         This link may be out of date, or the work it pointed to is no longer published.
       </StatusPage>
     </>

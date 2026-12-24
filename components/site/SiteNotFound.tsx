@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import LinkPending from '@/components/site/LinkPending';
 import SiteNav from '@/components/site/SiteNav';
 import StatusPage from '@/components/site/StatusPage';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
@@ -14,7 +15,7 @@ export default function SiteNotFound() {
   return (
     <>
       <SiteNav lost />
-      <StatusPage heading="Page not found" actions={<Link href={routes.workHref()}>Browse the work</Link>}>
+      <StatusPage heading="Page not found" actions={<Link href={routes.workHref()}>Browse the work<LinkPending /></Link>}>
         This link may be out of date, or the work it pointed to is no longer published.
       </StatusPage>
     </>

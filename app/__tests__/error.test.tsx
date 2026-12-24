@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ErrorPage from '../error';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
-/** Whether a startTransition callback is running, so a call can record that it ran inside one. */
-const transition = vi.hoisted(() => ({ inside: false }));
+/** Whether the page's transition callback is running, so a call can record that it ran inside one, and whether the transition is said to be. */
+const transition = vi.hoisted(() => ({ inside: false, pending: false }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => router,
@@ -14,15 +14,18 @@ vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react')>();
   return {
     ...actual,
-    startTransition: (callback: () => void) =>
-      actual.startTransition(() => {
-        transition.inside = true;
-        try {
-          callback();
-        } finally {
-          transition.inside = false;
-        }
-      }),
+    useTransition: () => [
+      transition.pending,
+      (callback: () => void) =>
+        actual.startTransition(() => {
+          transition.inside = true;
+          try {
+            callback();
+          } finally {
+            transition.inside = false;
+          }
+        }),
+    ],
   };
 });
 
@@ -69,6 +72,16 @@ describe('app/error', () => {
     render(<ErrorPage error={failure} reset={reset} />);
     act(() => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
     expect(calls).toEqual(['refresh inside', 'reset inside']);
+  });
+
+  it('marks Try again busy while the page is on its way, and not before', () => {
+    const { rerender } = render(<ErrorPage error={failure} reset={vi.fn()} />);
+    const button = screen.getByRole('button', { name: 'Try again' });
+    expect(button).not.toHaveAttribute('aria-busy');
+    transition.pending = true;
+    rerender(<ErrorPage error={failure} reset={vi.fn()} />);
+    transition.pending = false;
+    expect(button).toHaveAttribute('aria-busy', 'true');
   });
 
   it('says so when the browser is offline', () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { lazy, startTransition, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState, useTransition } from 'react';
 import QuietBoundary from '@/components/QuietBoundary';
 import StaticSiteNav from '@/components/site/StaticSiteNav';
 import StatusPage from '@/components/site/StatusPage';
@@ -25,6 +25,7 @@ interface ErrorPageProps {
 export default function ErrorPage({ reset }: ErrorPageProps) {
   const router = useRouter();
   const online = useOnline();
+  const [trying, startTransition] = useTransition();
   // A server render that throws sends Next's error shell, which React renders on the client, so the theme script in
   // the layout never runs (CI run 41145321923: Black, Light and Bright all painted System's Dark here).
   useStoredChoice();
@@ -52,7 +53,7 @@ export default function ErrorPage({ reset }: ErrorPageProps) {
       <StatusPage
         heading={ERROR_HEADING}
         actions={
-          <button type="button" onClick={tryAgain}>
+          <button type="button" onClick={tryAgain} aria-busy={trying || undefined}>
             Try again
           </button>
         }
