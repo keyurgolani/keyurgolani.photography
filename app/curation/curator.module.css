@@ -1344,6 +1344,11 @@ main.state {
     scroll-margin-top: -6rem;
   }
 
+  /* Read outdoors at arm's length, so what's written to be read is 14 px. Badges and facts keep the label size. */
+  .page :is(.label, .check, .slot, .hint, .evidence, .fieldError, .failure, .errorSummary, .bulkAnswer, .history) {
+    font-size: var(--gah-type-ui);
+  }
+
   /* The phone's main way out of an item, so it reads as navigation at the controls' size, and stays at the top while the form scrolls. */
   .backToList {
     position: sticky;
