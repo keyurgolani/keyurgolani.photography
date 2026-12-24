@@ -32,6 +32,7 @@ import {
     type ScreenView,
     type UndoPublished,
     type UsePublishedFix,
+    type Way,
     type WatchAnswer,
 } from '@/lib/curation/publish-facts';
 import { createWatch, watchNews } from '@/lib/curation/publish-watch';
@@ -96,6 +97,28 @@ function withHistoryLink(text: string): ReactNode {
             {text.slice(at + phrase.length)}
         </>
     );
+}
+
+/** "2 block publishing", in the count line and under the bar, as a link to the first of them, which can be screens away. */
+function withBlockLink(text: string | undefined, target: string | null): ReactNode {
+    const phrase = target ? /\d+ (?:changes? )?blocks? publishing/.exec(text ?? '') : null;
+    if (!text || !target || !phrase) return text;
+    return (
+        <>
+            {text.slice(0, phrase.index)}
+            <a className={styles.inlineLink} href={`#${target}`} onClick={(event) => jumpTo(event, target)}>
+                {phrase[0]}
+            </a>
+            {text.slice(phrase.index + phrase[0].length)}
+        </>
+    );
+}
+
+/** Where the first thing that blocks is: its row, or the list of what isn't one of the changes. */
+function firstBlock(facts: DisplayFacts): string | null {
+    if (facts.mode !== 'draft') return null;
+    const row = [...facts.ledger.authored, ...facts.ledger.derived].find((entry) => entry.blocks);
+    return row ? `${row.id}-summary` : facts.blockers.length > 0 ? 'others-heading' : null;
 }
 
 /** Spoken between the meta line's badges, so aria-describedby reads "Blocks publishing, Stale review, Moved". */
@@ -437,6 +460,14 @@ function FixAction({ row, fix, ctx }: { row: LedgerRow; fix: Fix; ctx: FixContex
             </div>
         );
     }
+    if (fix.type === 'describe') {
+        return (
+            <a className={curator.linkButton} href={itemUrl(fix.eventId)}>
+                Describe it
+                <span className={curator.visuallyHidden}>: {fix.record}</span>
+            </a>
+        );
+    }
     if (fix.type === 'inbox') {
         return (
             <span className={styles.inboxFix}>
@@ -459,6 +490,15 @@ function FixAction({ row, fix, ctx }: { row: LedgerRow; fix: Fix; ctx: FixContex
             ) : null}
         </p>
     );
+}
+
+/** The links to where a blocker is fixed, on another screen. */
+function Ways({ ways }: { ways: readonly Way[] | undefined }) {
+    return ways?.map((way) => (
+        <a key={`${way.label} ${way.name}`} className={curator.linkButton} href={way.href}>
+            {way.name ? `${way.label}: ${way.name}` : way.label}
+        </a>
+    ));
 }
 
 /** A9: Use the published value, a native submit in its own form, named for the record; the server action is the gate. */
@@ -527,9 +567,10 @@ function Row({ row, facts, ctx }: { row: LedgerRow; facts: DisplayFacts; ctx: Fi
             {row.detail && facts.mode !== 'live' ? <p className={styles.detail}>{localize(row.detail, ctx.zone)}</p> : null}
             {/* While its fix is open, the fix shows the same values beside the photograph. */}
             {row.compare && !fixOpen ? <Comparison compare={row.compare} labels={facts.compareLabels} /> : null}
-            {(row.fix || row.usePublished) && facts.showFixes && blocks ? (
+            {(row.fix || row.ways || row.usePublished) && facts.showFixes && blocks ? (
                 <div className={styles.rowFix}>
                     {row.fix ? <FixAction row={row} fix={row.fix} ctx={ctx} /> : null}
+                    <Ways ways={row.ways} />
                     {row.usePublished ? <UsePublishedAction row={row} fix={row.usePublished} ctx={ctx} /> : null}
                 </div>
             ) : null}
@@ -594,6 +635,13 @@ function BlockerLink({ blocker, ctx }: { blocker: Blocker; ctx: FixContext }) {
         return (
             <a className={curator.linkButton} href={`#${rowId}-summary`} onClick={(event) => jumpTo(event, `${rowId}-summary`)}>
                 Review it: {link.name}
+            </a>
+        );
+    }
+    if (link.type === 'describe') {
+        return (
+            <a className={curator.linkButton} href={itemUrl(link.eventId)}>
+                Describe it: {link.record}
             </a>
         );
     }
@@ -698,6 +746,7 @@ function BlockerList({ blockers, ctx }: { blockers: readonly Blocker[]; ctx: Fix
                     <span>{blocker.message}</span>
                     <span className={styles.errorActions}>
                         <BlockerLink blocker={blocker} ctx={ctx} />
+                        <Ways ways={blocker.ways} />
                     </span>
                 </li>
             ))}
@@ -712,7 +761,7 @@ function OtherBlockers({ answer, facts, ctx }: { answer: Answer | null; facts: D
     if (others.length === 0) return null;
     return (
         <section className={`${curator.notice} ${styles.result}`} data-tone="alert" aria-labelledby="others-heading">
-            <h2 id="others-heading" className={styles.resultHeading}>
+            <h2 id="others-heading" tabIndex={-1} className={styles.resultHeading}>
                 <CircleAlert size={18} aria-hidden="true" />
                 Also blocks publishing
             </h2>
@@ -750,7 +799,7 @@ function ResultSlot({ answer, view, facts, ctx, zone }: { answer: Answer | null;
                     </a>
                     {answer.kind === 'published' ? (
                         <a className={curator.linkButton} href="/curation/publish">
-                            Load the working catalog again
+                            See what is left to publish
                         </a>
                     ) : null}
                 </p>
@@ -807,11 +856,11 @@ function ActionBar({ view, facts, pending, sent, ctx, historyParams }: { view: S
             {historyParams?.check ? <input type="hidden" name="historyCheck" value={historyParams.check} /> : null}
             <div className={styles.buttons}>
                 {button('validate', bar.validate, 'Validate revision', 'Validating…', FileCheck2, false, validating)}
-                {button('publish', bar.publish, `Publish revision ${n}`, `Publishing revision ${n}…`, UploadCloud, true, publishing)}
+                {button('publish', bar.publish, `Publish revision ${n}`, 'Publishing…', UploadCloud, true, publishing)}
             </div>
             {bar.reason || publishing ? (
                 <p id="publish-reason" className={styles.reason}>
-                    {publishing ? `Revision ${view.active.number} stays live until the switch.` : bar.reason}
+                    {publishing ? `Revision ${view.active.number} stays live until the switch.` : withBlockLink(bar.reason, firstBlock(facts))}
                 </p>
             ) : null}
             <noscript>
@@ -851,7 +900,7 @@ function PreviewPanel({ facts }: { facts: DisplayFacts }) {
                 ) : null}
             </header>
             {panel.frameSrc ? (
-                <PreviewFrame src={panel.frameSrc} height="22rem" focusable={false} marker={panel.marker} title={panel.frameTitle} embedded scrollToId={panel.scrollToId} />
+                <PreviewFrame src={panel.frameSrc} height="clamp(22rem, 32vw, 25rem)" focusable={false} marker={panel.marker} title={panel.frameTitle} embedded scrollToId={panel.scrollToId} />
             ) : (
                 <p className={styles.frameNote}>{panel.frameNote}</p>
             )}
@@ -1071,7 +1120,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                     {facts.countLine ? (
                         <p className={styles.countLine} data-tone={facts.countAlert ? 'alert' : undefined}>
                             {facts.countAlert ? <CircleAlert size={16} aria-hidden="true" /> : null}
-                            {facts.countLine}
+                            {withBlockLink(facts.countLine, answerKind === 'blocked' || answerKind === 'blocked-at-publish' ? 'result-heading' : firstBlock(facts))}
                         </p>
                     ) : null}
                 </div>

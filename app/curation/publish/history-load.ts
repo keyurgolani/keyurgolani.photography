@@ -4,6 +4,9 @@ import { changesBetween, readHistory, type History, type RevisionChanges } from 
 import { readRevisionFile } from '@/lib/catalog/repository';
 import { planRollback, type RollbackPlan } from '@/lib/catalog/rollback';
 import type { RevisionContent } from '@/lib/catalog/types';
+import { readRegistry } from '@/lib/identity/registry';
+import type { Registry } from '@/lib/identity/types';
+import { revisionPhotoNames } from '@/lib/curation/publish-view';
 import { damagedText, readVerifyRecord } from '@/lib/catalog/verify';
 import {
     blockingReasons,
@@ -118,9 +121,11 @@ export async function loadHistoryView(root: string, options: HistoryLoadOptions)
     // #181's A7: the verify record, read once for every plan. One that can't be read refuses them all, so the log says why once.
     const verifyRecord = toPlan.length > 0 ? await readVerifyRecord(root) : undefined;
     if (verifyRecord?.state === 'damaged') console.error(`[curation] status/verify.json can't be read: ${damagedText(verifyRecord.cause)} History offers no Restore until photos verify records a new check.`);
+    // The file names an untitled photograph goes by. A registry that can't be read costs the names, not History.
+    const registry = toPlan.length > 0 ? await readRegistry(root).catch(() => null) : null;
     for (const revisionId of toPlan) {
         const plan = await planRollback({ dataRoot: root, to: { revisionId }, verifyRecord });
-        const names = await namesFor(plan, contentOf);
+        const names = await namesFor(plan, contentOf, registry);
         if (plan.outcome === 'READY' && plan.target && plan.active) {
             planned.set(revisionId, { outcome: 'READY' });
             plans[plan.target.revisionNumber ?? 0] = await planView(plan, names, contentOf, options.draftPending);
@@ -159,14 +164,12 @@ interface Names {
     photo: (id: string) => string;
 }
 
-/** Names from the two revisions a plan compares: series titles from the plan, photo titles from their contents. */
-async function namesFor(plan: RollbackPlan, contentOf: (revisionId: string) => Promise<RevisionContent | null>): Promise<Names> {
+/** Names from the two revisions a plan compares: series titles from the plan, photographs as revisionPhotoNames() names them. */
+async function namesFor(plan: RollbackPlan, contentOf: (revisionId: string) => Promise<RevisionContent | null>, registry: Registry | null): Promise<Names> {
     const [target, active] = await Promise.all([plan.target ? contentOf(plan.target.revisionId) : null, plan.active ? contentOf(plan.active.revisionId) : null]);
-    const photos = new Map<string, string>();
-    for (const content of [active, target]) for (const photo of content?.photos ?? []) if (photo.title && !photos.has(photo.id)) photos.set(photo.id, photo.title);
     return {
         series: (id) => plan.seriesTitles[id] || shortId(id),
-        photo: (id) => photos.get(id) ?? `Photograph ${shortId(id)}`,
+        photo: revisionPhotoNames([active, target], registry),
     };
 }
 

@@ -65,6 +65,8 @@ export type Fix =
       }
     | { type: 'restamp'; record: string; label: string; target: ReviewTarget; field: string }
     | { type: 'inbox'; record: string; eventId: string }
+    /** A photograph with no description: its Inbox item, where one is written. No review can stand in for it. */
+    | { type: 'describe'; record: string; eventId: string }
     /** `command`: the photos command with the record's full ID, which a rebase conflict's fix carries (15-4). */
     | { type: 'hint'; text: string; command?: string };
 
@@ -99,6 +101,13 @@ export interface UndoPublished {
     text: string;
 }
 
+/** A link out to the control that clears a blocker: "Put it on Work: Monsoon". */
+export interface Way {
+    label: string;
+    name?: string;
+    href: string;
+}
+
 export interface LedgerRow {
     id: string;
     kind: KindLabel;
@@ -108,6 +117,8 @@ export interface LedgerRow {
     blocks: boolean;
     compare?: Compare;
     fix?: Fix;
+    /** Where to fix what a rule stops on, when that's on another screen. */
+    ways?: Way[];
     usePublished?: UsePublishedFix;
 }
 
@@ -117,7 +128,7 @@ export interface Ledger {
     health: LedgerRow[];
 }
 
-export type BlockerLink = { type: 'description'; name: string } | { type: 'restamp'; name: string } | { type: 'inbox'; record: string; eventId: string } | { type: 'row'; record: string } | { type: 'none' };
+export type BlockerLink = { type: 'description'; name: string } | { type: 'restamp'; name: string } | { type: 'inbox' | 'describe'; record: string; eventId: string } | { type: 'row'; record: string } | { type: 'none' };
 
 export interface Blocker {
     key: string;
@@ -127,6 +138,7 @@ export interface Blocker {
     field: string;
     message: string;
     link: BlockerLink;
+    ways?: Way[];
 }
 
 /**
@@ -444,6 +456,9 @@ function rollbackLine(pending: boolean, active: RevisionFacts, previous: Revisio
     return { rollback: ready.state === 'unknown' ? null : `Revision ${active.number} stays live until you publish, and you can go back to it afterwards.` };
 }
 
+/** The series page's cover (components/series/returnPosition.ts's COVER_ID), which the live site's panel opens on: the photograph, not the words above it. */
+const LIVE_SCROLL_TO = 'series-cover';
+
 const PREVIEW_PANEL_TITLE = 'Visitor preview';
 
 /**
@@ -489,6 +504,7 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
                 marker: `Live, revision ${view.active.number}`,
                 frameTitle: `The live site, revision ${view.active.number}`,
                 frameSrc: view.panel.liveSrc,
+                scrollToId: LIVE_SCROLL_TO,
                 count: view.panel.count,
                 copyLine: 'What visitors see now.',
                 ...rollbackLine(false, view.active, view.previous),
@@ -519,7 +535,7 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
             marker: `Live, revision ${current.number}`,
             frameTitle: `The live site, revision ${current.number}`,
             frameSrc: view.panel.liveSrc,
-            ...(view.panel.scrollToId ? { scrollToId: view.panel.scrollToId } : {}),
+            scrollToId: view.panel.scrollToId ?? LIVE_SCROLL_TO,
             count: view.panel.count.replace(/, was \d+$/, ''),
             copyLine: 'What visitors see now.',
             ...rollbackLine(false, current, previous),

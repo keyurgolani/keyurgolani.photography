@@ -17,8 +17,9 @@ import { canUsePublished } from '@/lib/catalog/use-published-rules';
 import { requireCurator } from '@/lib/curation/auth';
 import { WEB_ACTOR } from '@/lib/curation/inbox-form';
 import { countLine, rollbackStakes, VALIDATE_AGAIN, type Answer, type Intent, type Publisher, type PublishState, type WatchAnswer } from '@/lib/curation/publish-facts';
-import { fieldName } from '@/lib/curation/publish-view';
+import { fieldName, revisionPhotoNames } from '@/lib/curation/publish-view';
 import { blockingReasons, editorialWords, restoreResult, type RestoreAnswer, type RestoreState } from '@/lib/curation/publish-history';
+import { readRegistry } from '@/lib/identity/registry';
 import { dataRootStatus } from '@/lib/storage/config';
 import { loadHistoryView, numberFrom } from './history-load';
 import { ledgerOf, pointerFacts, readinessOf, readSnapshot, revisionFacts, type Snapshot } from './load';
@@ -488,10 +489,9 @@ export async function restoreAction(previous: RestoreState, form: FormData): Pro
     const live = pointer?.activation ?? null;
     let reasons: string[] = [];
     if (result.outcome === 'VALIDATION_FAILED') {
-        const target = await readRevisionFile(root, revisionId).catch(() => null);
-        const titles = new Map((target?.content.photos ?? []).map((photo) => [photo.id, photo.title ?? '']));
+        const [target, registry] = await Promise.all([readRevisionFile(root, revisionId).catch(() => null), readRegistry(root).catch(() => null)]);
         const blocking = result.plan?.blocking ?? result.issues.filter((issue) => issue.severity === 'error');
-        reasons = blockingReasons(blocking, (photoId) => titles.get(photoId) || `Photograph ${photoId.slice(3, 11)}`);
+        reasons = blockingReasons(blocking, revisionPhotoNames([target?.content ?? null], registry));
     }
     if (result.outcome === 'ACCEPTANCE_REQUIRED') {
         const titles = result.plan?.seriesTitles ?? {};

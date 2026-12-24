@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { CatalogChange, CatalogDiff } from '../../catalog/diff';
 import type { FieldReviewReason, FieldReviewState, InboxItem, ReviewContext } from '../../catalog/review';
 import type { CandidateContent, Issue, RevisionContent, WorkingLayer } from '../../catalog/types';
+import type { Registry } from '../../identity/types';
 import { actorPhrase, countLine, displayFacts, orderRuns, resultCopy, rollbackStakes, rollbackWarning, timeOf, type Ledger, type PublishWarning, type ScreenView } from '../publish-facts';
 import { localize } from '../publish-history';
-import { buildLedger, Names, panelLines } from '../publish-view';
+import { buildLedger, Names, panelLines, revisionPhotoNames } from '../publish-view';
 
 // #16's Publish screen (16-3): the join over 16-1's reason list, and the
 // facts each state shows, on hand-made inputs. The real data roots are in
@@ -80,6 +81,32 @@ describe('the join, over 16-1 reasons', () => {
         expect(link).toBe({ description: 'description', restamp: 'restamp', inbox: 'inbox', hint: 'row' }[fix]);
     });
 
+    it('sends a photograph with no description to where one is written, on load and after Validate, and offers no review', () => {
+        const record: Issue['record'] = { kind: 'photo', id: PHOTO };
+        const unstamped: FieldReviewState = { record, field: 'alt', state: 'unreviewed', reason: 'no-stamp' };
+        const added = change('no-stamp', { record, field: '', category: 'new', before: null, review: { state: 'unreviewed', fields: [unstamped] } });
+        const candidate = { ...content, photos: [{ id: PHOTO, variants: {}, alt: { kind: 'pending' } }] } as unknown as CandidateContent;
+        const eventId = 'evt_fedcba9876543210fedcba98';
+        const show = (status: string | null, issues: Issue[] | null) => {
+            const inbox = new Map(status === null ? [] : [[eventId, { id: eventId, photoId: PHOTO, type: 'new', status, lastObservedAt: '2026-10-25T08:30:00.000Z' }]]);
+            const diff: CatalogDiff = { activeRevisionId: REV(2), empty: false, changes: [added] };
+            return buildLedger({ diff, layer, active: content, candidate, registry: null, review: { ...review, inbox }, activations: [], issues, media: { draft: (url) => url, live: (url) => url } });
+        };
+        const refused: Issue[] = [
+            { code: 'review.authored-change', severity: 'error', record, field: 'alt', message: 'Not reviewed.' },
+            { code: 'description.required', severity: 'error', record, field: 'alt', message: 'The photograph has no description.', hint: 'Describe it, or mark it decorative.' },
+        ];
+        for (const issues of [null, refused]) {
+            const { ledger, blockers } = show('approved', issues);
+            expect(ledger.authored).toHaveLength(1);
+            expect(ledger.authored[0]).toMatchObject({ blocks: true, review: 'reviewed', detail: 'It has no description yet. Reopen its Inbox item to write one, or to mark it decorative.', fix: { type: 'describe', eventId } });
+            expect(blockers).toEqual([expect.objectContaining({ record: 'Pier lamps', field: 'description', message: 'It has no description yet.', link: { type: 'describe', record: 'Pier lamps', eventId } })]);
+        }
+        expect(show('deferred', null).ledger.authored[0].detail).toBe('It has no description yet. Write one in its Inbox item, or mark it decorative.');
+        // No item holds it: the command that does it, never a review.
+        expect(show(null, null).ledger.authored[0]).toMatchObject({ detail: 'It has no description yet.', fix: { type: 'hint', command: `photos edit ${PHOTO}` } });
+    });
+
     it('marks the row a diagnostic names after Validate, and lists a diagnostic with no row on its own, with no link', () => {
         const generated = change('generated');
         const { ledger, blockers } = ledgerFor([generated, change('edited', { review: { state: 'reviewed', fields: [{ record: { kind: 'series', id: SERIES }, field: 'statement', state: 'reviewed' }] }, provenance: 'authored' })], [
@@ -108,7 +135,29 @@ describe('the join, over 16-1 reasons', () => {
                 error('order.cover', record, 'cover.photoId', 'The cover, ph_x, is not in the series.'),
             ]);
             expect(blockers).toHaveLength(1);
-            expect(blockers[0]).toMatchObject({ rowId: 'chg-aaaaaaaaaaaaaaaa', record: 'View test', field: 'statement, short statement and cover', message: 'A published series needs a statement and a short statement. The cover, ph_x, is not in the series.', link: { type: 'row' } });
+            expect(blockers[0]).toMatchObject({ rowId: 'chg-aaaaaaaaaaaaaaaa', record: 'View test', field: 'statement, short statement and cover', message: 'A published series needs a statement and a short statement. The cover, ph_x, is not in the series.', link: { type: 'none' } });
+        });
+
+        it('links each error to the control that settles it, and names series and photographs, never their IDs', () => {
+            const record: Issue['record'] = { kind: 'series', id: SERIES };
+            const page = `/curation/series/${SERIES}`;
+            const waysFor = (...errors: Issue[]) => ledgerFor([], errors).blockers.map(({ message, ways }) => [message, ways ?? []]);
+            expect(waysFor(offWork(SERIES))).toEqual([['The published series View test has no place in the Work order.', [{ label: 'Put it on Work', name: 'View test', href: '/curation/series#put-on-work-heading' }]]]);
+            expect(waysFor(error('refs.featured', site, 'featuredSeriesIds[1]', `${SERIES} is not a published series.`))).toEqual([['View test is not a published series.', [{ label: 'Choose what Home features', href: '/curation/series#featured-heading' }]]]);
+            // Both words are on one page, so one link, to the first that's missing.
+            const needs = (field: string, word: string) => error('description.series-copy', record, field, `A published series needs a ${word}.`);
+            expect(waysFor(needs('statement', 'statement'), needs('shortStatement', 'short statement'))[0][1]).toEqual([{ label: 'Write it', name: 'View test', href: `${page}#series-statement` }]);
+            expect(waysFor(error('order.cover', record, 'cover', 'The series has no cover.'))[0][1]).toEqual([{ label: 'Choose its cover', name: 'View test', href: `${page}#cover-heading` }]);
+            // Only a series with a record has a page to open.
+            expect(waysFor(error('refs.membership', { kind: 'photo', id: PHOTO }, 'series', `The photograph is in more than one published series: ${SERIES}, ser_gone.`))[0][1]).toEqual([{ label: 'Open the series', name: 'View test', href: page }]);
+            // An address is changed with photos edit, so no screen is offered.
+            expect(waysFor(error('route.reserved', record, 'slug', "about is reserved for the site's own routes."))[0][1]).toEqual([]);
+        });
+
+        it('puts the same links on the row, in place of a link back to it', () => {
+            const { ledger, blockers } = ledgerFor([seriesRow(SERIES, 'a', 'new')], null, [error('description.series-copy', { kind: 'series', id: SERIES }, 'statement', 'A published series needs a statement.')]);
+            expect(ledger.authored[0].ways).toEqual([{ label: 'Write it', name: 'View test', href: `/curation/series/${SERIES}#series-statement` }]);
+            expect(blockers[0]).toMatchObject({ link: { type: 'none' }, ways: ledger.authored[0].ways });
         });
 
         it('lists each series off Work under its own name, on its own row where it has one', () => {
@@ -136,7 +185,7 @@ describe('the join, over 16-1 reasons', () => {
             const at = (n: number) => error('order.unknown-photo', { kind: 'series', id: 'ser_elsewhere' }, 'photoIds', `Unknown photo ${n}.`);
             const lacks = [at(1), at(2), at(1), offWork('ser_elsewhere')];
             expect(ledgerFor([], lacks).blockers.map(({ record, field, message }) => [record, field, message])).toEqual([
-                ['ser_elsewhere', 'order and Work order', 'Unknown photo 1. Unknown photo 2. The published series ser_elsewhere has no place in the Work order. Add it to seriesOrder.'],
+                ['ser_elsewhere', 'order and Work order', 'Unknown photo 1. Unknown photo 2. The published series ser_elsewhere has no place in the Work order.'],
             ]);
             // The site's own errors aren't about one thing, so each keeps its entry.
             expect(ledgerFor([], [error('refs.featured', site, 'featuredSeriesIds[0]', 'One.'), error('refs.featured', site, 'featuredSeriesIds[1]', 'Two.')]).blockers).toHaveLength(2);
@@ -358,7 +407,7 @@ describe('warnings, which never block a publish', () => {
         const { ledger, blockers } = ledgerFor([gone], null, [issue('order.cover', 'error', record, 'cover', 'The series has no cover.', 'Set a cover from its photographs.'), issue('refs.non-empty', 'error', { kind: 'site', id: 'site' }, 'featuredSeriesIds', 'No featured series would be published.')]);
         expect(ledger.authored[0]).toMatchObject({ blocks: true, review: 'reviewed' });
         expect(localize(ledger.authored[0].detail ?? '')).toBe('The series has no cover. Set a cover from its photographs. Reviewed from this screen on 26 October.');
-        expect(blockers.map((blocker) => [blocker.record, blocker.field, blocker.link.type])).toEqual([['View test', 'cover', 'row'], ['Home', 'featured series', 'none']]);
+        expect(blockers.map((blocker) => [blocker.record, blocker.field, blocker.link.type])).toEqual([['View test', 'cover', 'none'], ['Home', 'featured series', 'none']]);
         const facts = displayFacts(view({ ledger, blockers }), null, null);
         expect(facts.countLine).toBe('1 change for visitors: 1 you made, 0 automatic. 2 block publishing.');
         // A check that passes is the gate's word.
@@ -437,6 +486,18 @@ describe('warnings, which never block a publish', () => {
         expect(body({ kind: 'blocked', lead: 'L', blockers: [], ledger: empty, warnings: all })).toContain("3 warnings, listed above, which don't block publishing.");
         expect(body({ kind: 'blocked-at-publish', lead: 'L', blockers: [], ledger: empty, warnings: one })).toContain("1 warning, listed above, which doesn't block publishing.");
         for (const answer of [{ kind: 'valid' as const, stakes: 'S', warnings: [] }, { kind: 'valid' as const, stakes: 'S' }]) expect(body(answer).join(' ')).not.toMatch(/warning/);
+    });
+});
+
+describe("a photograph's name in History", () => {
+    it("is its title, else its file's name, else how its description starts, and its ID only when nothing else is known", () => {
+        const photo = (title: string | undefined, text: string) => ({ photos: [{ id: PHOTO, title, alt: { kind: 'described', text } }] }) as unknown as RevisionContent;
+        const registry = { photos: { [PHOTO]: { source: { path: 'desert/DSC_8126.jpg' } } } } as unknown as Registry;
+        const long = 'White salt to the horizon, a single set of tyre tracks curving away.';
+        expect(revisionPhotoNames([null, photo('Pier lamps', long)], registry)(PHOTO)).toBe('Pier lamps');
+        expect(revisionPhotoNames([photo(undefined, long)], registry)(PHOTO)).toBe('DSC_8126.jpg');
+        expect(revisionPhotoNames([photo(undefined, long)], null)(PHOTO)).toBe('White salt to the horizon, a single set…');
+        expect(revisionPhotoNames([null], null)(PHOTO)).toBe('Photograph 00000000');
     });
 });
 

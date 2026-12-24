@@ -5,7 +5,7 @@ import { USE_PUBLISHED_REASONS, publishedValueOffer } from '../catalog/use-publi
 import { INBOX_REASONS, isGeneratedAlt, restampReason, type RestampReason } from '../catalog/review-reasons';
 import type { Activation, AuthoredRecord, CandidateContent, CandidatePhotoRecord, Issue, IssueRecord, PublicPhotoRecord, RevisionContent, WorkingLayer } from '../catalog/types';
 import type { Registry } from '../identity/types';
-import { type Blocker, type BlockerLink, type Compare, type Fix, type KindLabel, type Ledger, type LedgerRow, type Picture, type PublishWarning, type ReviewLabel, type ReviewTarget, type UsePublishedFix } from './publish-facts';
+import { type Blocker, type BlockerLink, type Compare, type Fix, type KindLabel, type Ledger, type LedgerRow, type Picture, type PublishWarning, type ReviewLabel, type ReviewTarget, type UsePublishedFix, type Way } from './publish-facts';
 import { textDiff } from './text-diff';
 import { fileParts, shortIdOf } from './inbox-view';
 import { dayToken } from './publish-history';
@@ -128,6 +128,24 @@ export class Names {
     }
 }
 
+/**
+ * A photograph's name where a revision is all there is to read it from, as in History: its title, else its file's name,
+ * as the ledger falls back to, else how its description starts. Its ID's start only when nothing else is known.
+ */
+export function revisionPhotoNames(contents: readonly (Pick<RevisionContent, 'photos'> | null)[], registry: Registry | null): (id: string) => string {
+    const photos = contents.flatMap((content) => content?.photos ?? []);
+    return (id) => {
+        const versions = photos.filter((photo) => photo.id === id);
+        const title = versions.find((photo) => photo.title)?.title;
+        if (title) return title;
+        const source = registry?.photos[id]?.source?.path;
+        if (source) return fileParts(source).name;
+        const alt = versions.flatMap(({ alt }) => (alt.kind === 'described' ? [alt.text.trim()] : [])).find(Boolean);
+        if (alt) return alt.length > 40 ? `${alt.slice(0, 40).replace(/\s+\S*$/, '')}…` : alt;
+        return `Photograph ${id.replace(/^ph_/, '').slice(0, 8)}`;
+    };
+}
+
 /** A revision's number, for an owner's sentence about what a review was made against. */
 function revisionNumberOf(activations: readonly Activation[], revisionId: string | null): number | null {
     if (revisionId === null) return null;
@@ -203,7 +221,7 @@ function rowsOf(input: LedgerInput, names: Names): Built {
         built.rows.set(id, {
             id,
             kind: kindOf(change),
-            review: reviewOf(change),
+            review: reviewOf(change, input),
             summary: summaryOf(change, input, names),
             blocks: false,
             ...detailOf(change, input, names),
@@ -259,9 +277,10 @@ function kindOf(change: CatalogChange): KindLabel {
     }
 }
 
-function reviewOf(change: CatalogChange): ReviewLabel {
+function reviewOf(change: CatalogChange, input: LedgerInput): ReviewLabel {
     if (change.category === 'derived' || change.category === 'missing' || change.review.state === 'not-required') return 'automatic';
-    const entries = change.review.fields;
+    // A description that isn't there waits on being written, not on a review.
+    const entries = change.review.fields.filter((entry) => !(isAlt(entry) && undescribed(change, input)));
     if (entries.some((entry) => entry.state === 'stale')) return 'stale';
     if (entries.some((entry) => entry.state === 'unreviewed' && entry.reason === 'generated')) return 'generated';
     if (entries.some((entry) => entry.state === 'unreviewed')) return 'not-reviewed';
@@ -429,8 +448,10 @@ function reasonDetail(entry: FieldReviewState, activations: readonly Activation[
         case 'cover-replaced':
             return 'The cover photograph has new bytes.';
         case 'edited':
-        case 'no-stamp':
             return 'Changed outside the tools, so nothing reviewed it.';
+        // A hand edit, or a value a restore put back, on this screen included.
+        case 'no-stamp':
+            return 'Nothing on record says it was reviewed.';
         case 'item-reopened':
         case 'newer-item':
         case 'item-unreadable':
@@ -456,11 +477,36 @@ function inboxWaiting(change: CatalogChange, input: LedgerInput): FieldReviewSta
     return null;
 }
 
+const isAlt = (entry: Pick<FieldReviewState, 'record' | 'field'>) => entry.record.kind === 'photo' && entry.field === 'alt';
+
+/** Whether the row adds a photograph, or clears its description, and the draft would publish it with none: what the description.required rule stops on. */
+function undescribed(change: CatalogChange, input: Pick<LedgerInput, 'candidate'>): boolean {
+    if (change.record.kind !== 'photo' || (change.category !== 'new' && change.field !== 'alt')) return false;
+    return input.candidate.photos.some((photo) => photo.id === change.record.id && photo.alt.kind === 'pending');
+}
+
+const NO_DESCRIPTION = 'It has no description yet.';
+
+/** Where a description is written: the photograph's `new` item, the one kind that holds one. A settled item has to be reopened first, and the detail says so. */
+function describeItem(photoId: string, review: ReviewContext): InboxItem | null {
+    const id = inboxItemFor(review, photoId);
+    const item = id === null ? undefined : review.inbox.get(id);
+    return item?.type === 'new' ? item : null;
+}
+
+function undescribedDetail(change: CatalogChange, input: LedgerInput): string {
+    const item = describeItem(change.record.id, input.review);
+    if (!item) return NO_DESCRIPTION;
+    return `${NO_DESCRIPTION} ${item.status === 'open' || item.status === 'deferred' ? 'Write one in its Inbox item, or mark it decorative.' : 'Reopen its Inbox item to write one, or to mark it decorative.'}`;
+}
+
 function detailOf(change: CatalogChange, input: LedgerInput, names: Names): { detail?: string } {
     void names;
     if (change.category === 'missing') return { detail: 'Not a change. Visitors keep the published image. Its Inbox item says what to do.' };
     if (change.category === 'derived') return {};
-    const open = inboxWaiting(change, input) ?? change.review.fields.find((entry) => entry.state !== 'reviewed');
+    const waiting = inboxWaiting(change, input);
+    if (!waiting && undescribed(change, input)) return { detail: undescribedDetail(change, input) };
+    const open = waiting ?? change.review.fields.find((entry) => entry.state !== 'reviewed');
     if (open) return { detail: reasonDetail(open, input.activations, activeNumber(input), (entry) => stampBase(input.layer, entry)) };
     const latest = [...change.review.fields].filter((entry) => entry.at !== undefined && entry.at !== '1970-01-01T00:00:00.000Z').sort((a, b) => ((a.at ?? '') < (b.at ?? '') ? 1 : -1))[0];
     if (!latest?.at) return {};
@@ -496,11 +542,16 @@ function inboxItemFor(review: ReviewContext, photoId: string): string | null {
 
 /** A blocking row's fix, by the first field it waits on (spec, Fixes on a row). */
 function fixOf(change: CatalogChange, input: LedgerInput, names: Names): Fix | undefined {
+    const waiting = inboxWaiting(change, input);
+    if (waiting?.eventId) return { type: 'inbox', record: names.record(change.record), eventId: waiting.eventId };
+    if (undescribed(change, input)) {
+        const item = describeItem(change.record.id, input.review);
+        if (item) return { type: 'describe', record: names.record(change.record), eventId: item.id };
+        return { type: 'hint', text: 'Describe it, or mark it decorative, with photos edit.', command: `photos edit ${change.record.id}` };
+    }
     const open = change.review.fields.filter((entry) => entry.state !== 'reviewed');
     const first = open[0];
     if (!first) return undefined;
-    const waiting = inboxWaiting(change, input);
-    if (waiting?.eventId) return { type: 'inbox', record: names.record(change.record), eventId: waiting.eventId };
     if (isGeneratedAlt(first)) {
         const record = recordIn(input.layer, first.record);
         const alt = record?.kind === 'photo' ? record.alt : null;
@@ -592,7 +643,7 @@ function rowPart(change: CatalogChange, input: Pick<LedgerInput, 'active' | 'can
 function linkOf(fix: Fix | undefined, record: string): BlockerLink {
     if (!fix || fix.type === 'hint') return { type: 'row', record };
     if (fix.type === 'description') return { type: 'description', name: fix.record };
-    if (fix.type === 'inbox') return { type: 'inbox', record: fix.record, eventId: fix.eventId };
+    if (fix.type === 'inbox' || fix.type === 'describe') return { type: fix.type, record: fix.record, eventId: fix.eventId };
     return { type: 'restamp', name: fix.record };
 }
 
@@ -620,13 +671,17 @@ const list = (parts: readonly string[]) => (parts.length < 2 ? parts.join('') : 
 
 const NEEDS_RE = /^A published series needs (a .+)\.$/;
 
+/** A rule's words with each record's own name in place of its ID. */
+const named = (text: string, names: Names) => text.replace(/\b(ser|ph)_[A-Za-z0-9][A-Za-z0-9_-]*/g, (id, kind) => (kind === 'ser' ? names.series(id) : names.photo(id)));
+
 /** Several errors in one message: each in its rule's words, with what a series still needs in one sentence. */
-function issueText(issues: readonly Issue[]): string {
+function issueText(issues: readonly Issue[], names: Names): string {
     const needs = issues.flatMap((issue) => NEEDS_RE.exec(issue.message)?.[1] ?? []);
     const texts = issues.map((issue) => {
         const need = NEEDS_RE.exec(issue.message)?.[1];
         if (need) return need === needs[0] ? `A published series needs ${list(needs)}.` : '';
-        return `${issue.message}${issue.hint ? ` ${issue.hint}` : ''}`;
+        // "Add it to seriesOrder." is for whoever edits the file; here the link beside it says what to do.
+        return named(`${issue.message}${issue.hint && issue.code !== 'refs.series-order' ? ` ${issue.hint}` : ''}`, names);
     });
     return [...new Set(texts)].filter(Boolean).join(' ');
 }
@@ -637,6 +692,47 @@ const baseField = (field: string) => field.split(/[.[]/)[0];
 /** The series a Work order error is about. The rule's record is the site for them all, so only its message names it. */
 function orderedSeries(issue: Issue): string | null {
     return issue.code === 'refs.series-order' ? /^The published series (\S+) has no place/.exec(issue.message)?.[1] ?? null : null;
+}
+
+const SERIES_SCREEN = '/curation/series';
+/** Where on a series' own page each field a rule stops on is set. */
+const SERIES_PLACE: Record<string, [label: string, hash: string]> = {
+    title: ['Write it', ''],
+    statement: ['Write it', '#series-statement'],
+    shortStatement: ['Write it', '#series-short-statement'],
+    cover: ['Choose its cover', '#cover-heading'],
+    openingPhotoId: ['Choose its opening photograph', '#cover-heading'],
+    chapters: ['Set its chapters', '#chapters-heading'],
+    photoIds: ['Choose its photographs', '#sequence-heading'],
+};
+
+/**
+ * Where to fix what these errors stop on: one link for each thing to do, to the control that does it. Nothing for a rule
+ * no screen can settle, such as an address, which `photos edit` changes; nor for a series with no record to open.
+ */
+function waysOf(errors: readonly Issue[], input: LedgerInput, names: Names): Way[] {
+    const ways: Way[] = [];
+    const add = (way: Way) => {
+        if (!ways.some((entry) => entry.label === way.label && entry.name === way.name)) ways.push(way);
+    };
+    const toSeries = (id: string, label: string, hash = '') => {
+        if (SERIES_ID_RE.test(id) && input.layer.series.some((series) => series.id === id)) add({ label, name: names.series(id), href: `${SERIES_SCREEN}/${encodeURIComponent(id)}${hash}` });
+    };
+    for (const issue of errors) {
+        const { code, record } = issue;
+        const field = baseField(issue.field);
+        const offWork = orderedSeries(issue);
+        if (offWork) add({ label: 'Put it on Work', name: names.series(offWork), href: `${SERIES_SCREEN}#put-on-work-heading` });
+        else if (record.kind === 'site' && field === 'seriesOrder') add({ label: 'Open the Work order', href: `${SERIES_SCREEN}#work-order-heading` });
+        else if (record.kind === 'site' && field === 'featuredSeriesIds') add({ label: 'Choose what Home features', href: `${SERIES_SCREEN}#featured-heading` });
+        else if (code === 'refs.membership') for (const [id] of issue.message.matchAll(/\bser_[a-z0-9_-]+/g)) toSeries(id, 'Open the series');
+        else if (record.kind === 'series' && /^(?:order|description)\./.test(code)) toSeries(record.id, ...(SERIES_PLACE[field] ?? ['Open the series', '']));
+        else if (record.kind === 'photo' && code.startsWith('description.')) {
+            const item = describeItem(record.id, input.review);
+            if (item) add({ label: 'Describe it', name: names.photo(record.id), href: `/curation/inbox?item=${item.id}#item` });
+        }
+    }
+    return ways;
 }
 
 /**
@@ -675,7 +771,7 @@ function warningTarget(record: IssueRecord, input: LedgerInput, names: Names, bu
         const shown = built.rows.get(rowId)?.fix;
         if (shown?.type === 'description') return { record: name, link: { type: 'description', rowId, name: shown.record } };
         const fix = shown ?? fixOf(change, input, names);
-        if (fix?.type === 'inbox') inbox ??= { type: 'inbox', eventId: fix.eventId, name: fix.record };
+        if (fix?.type === 'inbox' || fix?.type === 'describe') inbox ??= { type: 'inbox', eventId: fix.eventId, name: fix.record };
         else if (fix?.type === 'description' && fix.inboxItem) inbox ??= { type: 'inbox', eventId: fix.inboxItem, name: fix.record };
     }
     return { record: name, link: inbox };
@@ -686,8 +782,8 @@ function warningTarget(record: IssueRecord, input: LedgerInput, names: Names, bu
  * context and the answer's diagnostics (or, on a page load, what the review
  * state predicts the gate refuses and the load's own check finds). Every blocker that names a changed
  * record and field marks exactly that row, with its label, the badge and its
- * fix; a diagnostic with no row is listed on its own, with no link. A
- * warning never blocks: it is listed apart, in its rule's own words.
+ * fix; a diagnostic with no row is listed on its own. Each error links to the
+ * control that settles it, where a screen has one. A warning never blocks: it is listed apart, in its rule's own words.
  */
 export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blocker[]; warnings: PublishWarning[] } {
     const names = new Names(input);
@@ -725,15 +821,24 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
             blockers.push(seen.blocker);
         }
         // What the row waits on: a conflict, or each review that waits for its own reason, the fix's first.
-        const waits = conflict ? [] : change.review.fields.filter((entry) => entry.state !== 'reviewed').map((entry) => ({ entry, text: reviewMessage(entry, input) }));
+        const lacks = !conflict && undescribed(change, input);
+        const waits = conflict ? [] : change.review.fields.filter((entry) => entry.state !== 'reviewed' && !(lacks && isAlt(entry))).map((entry) => ({ entry, text: reviewMessage(entry, input) }));
         const reasons = waits.filter(({ text }, index) => waits.findIndex((other) => other.text === text) === index);
-        if (issue && !REVIEW_CODES.has(issue.code) && !(issue.code === 'description.required' && waits.some(({ entry }) => isGeneratedAlt(entry)))) seen.errors.push(issue);
+        if (issue && !REVIEW_CODES.has(issue.code) && !(issue.code === 'description.required' && (lacks || waits.some(({ entry }) => isGeneratedAlt(entry))))) seen.errors.push(issue);
         const own = { record: change.record, field: change.field };
-        const fields = conflict || (reasons.length === 0 && seen.errors.length === 0) ? [blockerField(change, own, names)] : reasons.map(({ entry }) => blockerField(change, entry, names));
-        seen.blocker.field = list([...new Set([...fields, ...seen.errors.map((error) => fieldName({ record: error.record, field: baseField(error.field) }))])]);
-        seen.blocker.message = [conflict ? 'This field changed both here and in the live revision, in different ways.' : '', ...reasons.map(({ text }) => text), issueText(seen.errors)].filter(Boolean).join(' ') || 'Review the change, then validate again.';
+        const fields = conflict || (reasons.length === 0 && seen.errors.length === 0 && !lacks) ? [blockerField(change, own, names)] : reasons.map(({ entry }) => blockerField(change, entry, names));
+        seen.blocker.field = list([...new Set([...(lacks ? [PHOTO_FIELD.alt] : []), ...fields, ...seen.errors.map((error) => fieldName({ record: error.record, field: baseField(error.field) }))])]);
+        seen.blocker.message = [conflict ? 'This field changed both here and in the live revision, in different ways.' : '', lacks ? NO_DESCRIPTION : '', ...reasons.map(({ text }) => text), issueText(seen.errors, names)].filter(Boolean).join(' ') || 'Review the change, then validate again.';
+        // The way to each error's fix. A fix already on the row is where its description is settled.
+        const ways = waysOf(seen.errors, input, names).filter((way) => row.fix?.type !== 'description' || way.label !== 'Describe it');
+        if (ways.length > 0) {
+            seen.blocker.ways = ways;
+            row.ways = ways;
+            // The row itself has nothing more to press than these.
+            if (!row.fix) seen.blocker.link = { type: 'none' };
+        }
         // The row says it too: before Validate it's the only place that does.
-        if (seen.errors.length > 0) row.detail = [issueText(seen.errors), seen.detail].filter(Boolean).join(' ');
+        if (seen.errors.length > 0) row.detail = [issueText(seen.errors, names), seen.detail].filter(Boolean).join(' ');
     };
 
     const block = (issue: Issue) => {
@@ -747,7 +852,8 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
         const record: IssueRecord = seriesId ? { kind: 'series', id: seriesId } : issue.record;
         const key = record.kind === 'site' ? `issue:${issue.code}:${issue.field}:${issue.message}` : `issue:${keyOf(record, '')}`;
         const errors = [...(rowless.get(key)?.errors ?? []), issue];
-        const blocker: Blocker = { key, rowId: null, record: names.record(record), field: list([...new Set(errors.map((error) => (error.field ? fieldName({ record: error.record, field: baseField(error.field) }) : error.code)))]), message: issueText(errors), link: { type: 'none' } };
+        const ways = waysOf(errors, input, names);
+        const blocker: Blocker = { key, rowId: null, record: names.record(record), field: list([...new Set(errors.map((error) => (error.field ? fieldName({ record: error.record, field: baseField(error.field) }) : error.code)))]), message: issueText(errors, names), link: { type: 'none' }, ...(ways.length > 0 ? { ways } : {}) };
         const seen = rowless.get(key);
         if (seen) Object.assign(seen.blocker, blocker);
         else blockers.push(blocker);
