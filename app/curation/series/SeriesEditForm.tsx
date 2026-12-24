@@ -195,7 +195,7 @@ export default function SeriesEditForm({ detail, activeRevisionId }: { detail: S
     // The order's sections change the same record, so a save takes its turn with them.
     const version = String(detail.version);
     const base = activeRevisionId ?? 'none';
-    const { busy: pending, unsent, take } = useTurn(`${version} ${base}`, answered, out);
+    const { busy: pending, unsent, take, away } = useTurn(`${version} ${base}`, answered, out);
     const latest = useLatest({ version, base });
     const state: SeriesActionState = useMemo(() => (unsent ? { status: 'busy', action: 'edit', seriesId: null, message: UNSENT, serial: 0 } : answered), [unsent, answered]);
     // The form submits by hand, so it waits at the submit gate until it has mounted.
@@ -216,7 +216,10 @@ export default function SeriesEditForm({ detail, activeRevisionId }: { detail: S
     // Each answer is a new state, so this runs once for each: the field it's about takes focus, or the answer does.
     useEffect(() => {
         if (answered.status === 'idle') return;
-        if (answered.status === 'done') forgetDraft(detail.id);
+        if (answered.status === 'done') {
+            forgetDraft(detail.id);
+            if (away(refs.title.current?.closest('form'))) return;
+        }
         ((answered.field ? focusTarget(refs, answered.field) : null) ?? answerRef.current)?.focus();
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps

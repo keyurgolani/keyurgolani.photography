@@ -27,7 +27,7 @@ type Pressed = { photoId: string; control: 'up' | 'down' | 'out' };
  * out: a press that's refused or lost doesn't take it away. Each change goes to the draft only.
  */
 export default function SequenceEditor({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, send, submit, answerRef, undos, lost, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, send, submit, answerRef, away, undos, lost, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
     // Add and Move to a position submit by hand, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const listRef = useRef<HTMLOListElement>(null);
@@ -79,6 +79,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
         const last = pressed.current;
         pressed.current = null;
         if (answered.status === 'done' && answered.action === 'insert' && !last) addRef.current?.reset();
+        if (away()) return;
         if (answered.status === 'done' && last) {
             const button = listRef.current?.querySelector<HTMLButtonElement>(`[data-photo="${CSS.escape(last.photoId)}"] [data-control="${last.control}"]`);
             if (button) return button.focus();

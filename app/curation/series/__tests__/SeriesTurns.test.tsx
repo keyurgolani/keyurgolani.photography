@@ -220,6 +220,20 @@ describe('two presses in a row, in two sections of a page (m-432)', () => {
         expect(screen.getByRole('button', { name: 'Set cover' })).not.toHaveAttribute('aria-disabled');
     });
 
+    it("leaves focus in the section the owner has gone on to when the first is done, but not when it's refused", async () => {
+        render(<SeriesPage />);
+        await press('Move down: 1. Photo 1');
+        const title = screen.getByLabelText('Chapter title');
+        title.focus();
+        await answerNext();
+        expect(title).toHaveFocus();
+        server.next = [{ refuse: 'Not that one.' }];
+        await press('Move down: 1. Photo 2');
+        title.focus();
+        await answerNext();
+        expect(section('Sequence').getByText('Not that one.').closest('[role="status"]')).toHaveFocus();
+    });
+
     it('takes them in the order they were pressed, a save of the words among them', async () => {
         render(<SeriesPage />);
         await press('Set cover');

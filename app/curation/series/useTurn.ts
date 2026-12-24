@@ -130,5 +130,12 @@ export function useTurn(shown: string, state: { status: string }, pending: boole
         [line, me],
     );
 
-    return { busy: pending || now.out === me || now.waiting.includes(me), unsent: now.unsent.includes(me), old: now.old[me] === state, take };
+    /** Whether the owner has gone on to another section since pressing here, so a finished change here leaves focus, and the page, where they are. */
+    const away = (here: Element | null | undefined) => {
+        if (now.waiting.some((one) => one !== me)) return true;
+        const at = document.activeElement;
+        return at !== null && at !== document.body && !!here && !here.contains(at);
+    };
+
+    return { away, busy: pending || now.out === me || now.waiting.includes(me), unsent: now.unsent.includes(me), old: now.old[me] === state, take };
 }

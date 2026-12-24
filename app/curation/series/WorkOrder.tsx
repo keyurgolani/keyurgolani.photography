@@ -21,7 +21,7 @@ type Pressed = { seriesId: string; control: 'up' | 'down' };
  * order`'s path, so Work order never ends up empty.
  */
 export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, send, submit, answerRef, refresh } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, send, submit, answerRef, away, refresh } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
     // Put on Work submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const listRef = useRef<HTMLOListElement>(null);
@@ -37,6 +37,7 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
         if (answered.status === 'idle') return;
         const last = pressed.current;
         pressed.current = null;
+        if (away()) return;
         if (answered.status === 'done' && last) {
             const button = listRef.current?.querySelector<HTMLButtonElement>(`[data-series="${CSS.escape(last.seriesId)}"] [data-control="${last.control}"]`);
             if (button) return button.focus();
@@ -122,11 +123,11 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
  * order. Through `photos series featured`' path.
  */
 export function FeaturedForm({ work, activeRevisionId }: { work: WorkOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, submit, answerRef, refresh } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, submit, answerRef, away, refresh } = useOrder(orderWork, { version: String(work.version), base: activeRevisionId ?? 'none' });
     // The form submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
     useEffect(() => {
-        if (answered.status === 'idle') return;
+        if (answered.status === 'idle' || away()) return;
         answerRef.current?.focus();
         // The ref is stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps

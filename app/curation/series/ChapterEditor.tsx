@@ -19,7 +19,7 @@ import { placeLabel, type SeriesOrderView } from '@/lib/curation/series-view';
  * shows by that field; a move's refusal shows in the answer.
  */
 export default function ChapterEditor({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
-    const { state, answered, pending, send, submit, answerRef, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, send, submit, answerRef, away, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
     // Each chapter's Move start and Add a chapter submit by hand, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const addRef = useRef<HTMLFormElement>(null);
@@ -31,6 +31,7 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
     useEffect(() => {
         if (answered.status === 'idle') return;
         if (answered.status === 'done' && answered.action === 'chapter-add') addRef.current?.reset();
+        if (away()) return;
         const field = adding && answered.status === 'invalid' ? answered.field : undefined;
         ((field === 'chapterTitle' ? titleRef.current : field === 'chapterStart' ? startRef.current : null) ?? answerRef.current)?.focus();
         // The refs are stable; only a new answer moves focus.

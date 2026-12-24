@@ -81,7 +81,7 @@ export function useOrder(action: OrderAction, carried: Record<string, string>) {
     const [last, dispatch, out] = useActionState(run, NOTHING_YET);
     const answered = last.answer;
     const shown = `${carried.version} ${carried.base}`;
-    const { busy, unsent, old, take } = useTurn(shown, answered, out);
+    const { busy, unsent, old, take, away } = useTurn(shown, answered, out);
     const answerRef = useRef<HTMLDivElement>(null);
     const latest = useLatest({ carried, shown });
     const router = useRouter();
@@ -114,7 +114,7 @@ export function useOrder(action: OrderAction, carried: Record<string, string>) {
     // page has caught up with. `answered` is what the server said last, which focus follows.
     const past = old || (answered.status === 'stale' && last.shown !== shown);
     const state: OrderActionState = useMemo(() => (unsent ? { status: 'busy', action: 'move', message: UNSENT, serial: 0 } : past ? IDLE_ORDER : answered), [unsent, past, answered]);
-    return { state, answered, pending: busy, send, submit, answerRef, undos: last.undos, lost: last.lost, putBack, refresh };
+    return { state, answered, pending: busy, send, submit, answerRef, away: () => answered.status === 'done' && away(answerRef.current?.closest('section')), undos: last.undos, lost: last.lost, putBack, refresh };
 }
 
 /** The answer's words when it's about `name`, shown by that field. */
