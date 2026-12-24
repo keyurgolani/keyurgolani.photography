@@ -289,6 +289,11 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                             <strong>{failure.reason}</strong>
                         </p>
                         {failure.next || retry ? <p>{failure.next ?? retry}</p> : null}
+                        {detail.newer?.itemId ? (
+                            <a className={styles.linkButton} href={`/curation/inbox${inboxQueryString(listQuery, { item: detail.newer.itemId })}#item`}>
+                                Open the newer version
+                            </a>
+                        ) : null}
                     </div>
                 ) : null}
                 <Facts

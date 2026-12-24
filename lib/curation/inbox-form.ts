@@ -277,6 +277,7 @@ const REFUSAL_WORDING: [RegExp, (match: RegExpMatchArray) => string][] = [
     // #17: the page doesn't offer Reopen on a missing item whose source came back, so only an old form reaches this.
     [/ is a missing item the watcher resolved once its source was present again/, () => "Its file is back, so this item stays resolved, and the inbox doesn't reopen it. Nothing was saved."],
     [/ is a missing item the watcher dismissed once the same bytes came back at its path/, () => "The same file is back at its path, so this item stays closed, and the inbox doesn't reopen it. Nothing was saved."],
+    [/ again would make nothing\. Review the newer file/, () => "A newer version of this file is in the library, so there's nothing to try again. Nothing was saved. Refresh to see the newer one."],
     [/^Nothing failed for /, () => "Nothing failed for this photograph, so there's nothing to retry."],
     [/has no photo ID, so there is nothing to retry/, () => "This file has no photo ID, so there's nothing to retry."],
     [/can't be dismissed/, () => "Something still shows this photograph, so it can't be dismissed. Put its file back, or take it out of its series and publish first. Nothing was saved."],

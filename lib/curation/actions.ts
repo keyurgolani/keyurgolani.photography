@@ -10,7 +10,7 @@ import type { Registry } from '../identity/types';
 import { dataRootStatus } from '../storage/config';
 import { LockTimeoutError, withLock, type LockContext } from '../storage/lock';
 import { pendingMergeOf, pendingRestoreOf } from './binds';
-import { cannotBeRead } from './damaged';
+import { cannotBeRead, movedOn } from './damaged';
 import { backAtItsPath, unplacedApproval, type CurationDecision, type CurationEvent, type CurationEventStatus, type CuratorDescription, type CuratorEdits, type Placement } from './events';
 import { mergeBlockers, photoHolders } from './holders';
 import { ownerCopyOf } from './owner-copy';
@@ -324,6 +324,9 @@ export function retryEvent(input: ActionInput & { reason?: string }): Promise<Ac
         const photoId = event.photoId as string;
         const assetRevision = event.assetRevision as string;
         if (!Object.hasOwn(registry.photos, photoId)) fail('refused', `The registry has no photo ${photoId}. Nothing was written.`);
+        if (movedOn(event, registry)) {
+            fail('refused', `The file of ${photoId} is ${registry.photos[photoId].source.observedRevision} now, so trying ${assetRevision} again would make nothing. Review the newer file's own item, and dismiss this one. Nothing was written.`);
+        }
         if (failure !== 'undecodable' && !hasFailedBuild(registry, photoId, assetRevision)) {
             fail('refused', `Nothing failed for ${photoId} at ${assetRevision}, so there is nothing to retry.`);
         }

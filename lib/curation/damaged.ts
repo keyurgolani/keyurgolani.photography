@@ -17,6 +17,12 @@ export function cannotBeRead(registry: Registry | null, photoId: string | null, 
     return revision !== undefined && isUndecodable(revision);
 }
 
+/** Whether the item's photograph has a file with other bytes now, so trying the item's own again would make nothing. */
+export function movedOn(event: Pick<CurationEvent, 'photoId' | 'assetRevision'>, registry: Registry | null): boolean {
+    if (registry === null || event.photoId === null || event.assetRevision === null || !Object.hasOwn(registry.photos, event.photoId)) return false;
+    return registry.photos[event.photoId].source.observedRevision !== event.assetRevision;
+}
+
 /**
  * Each new photograph's item that its own failure stands for, with that failure's ID: the failure is for the same
  * bytes, dismissed or not, so dismissing it settles the file. An item approved once is never one, since what it

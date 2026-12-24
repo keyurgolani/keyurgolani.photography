@@ -10,7 +10,7 @@ import { decisionState, pendingAnswerAt, pendingArchiveOf, pendingBindOf, pendin
 import { candidateOf } from './candidates';
 import { inInboxOrder } from './capture-order';
 import { printable, scrub } from './commands';
-import { cannotBeRead, damagedTwins } from './damaged';
+import { cannotBeRead, damagedTwins, movedOn } from './damaged';
 import { backAtItsPath, closeCauseOf, EVENT_ID_RE, FAILURE_TEXT, needsJudgment, waitingReason, type CurationEvent } from './events';
 import { photoHolderEntries, type ReferenceCache } from './holders';
 import {
@@ -314,8 +314,8 @@ function abilities(event: CurationEvent, registry: Registry | null): InboxDetail
         edit: open,
         defer: event.status === 'open' || event.status === 'failed',
         dismiss: open,
-        // As retryEvent() decides: an identified photograph whose file couldn't be decoded, or whose build failed.
-        retry: open && event.photoId !== null && event.assetRevision !== null && failure !== 'unsupported-format' && failure !== 'digest-collision' && (failure === 'undecodable' || failedBuild),
+        // As retryEvent() decides: an identified photograph still on a file that couldn't be decoded, or whose build failed.
+        retry: open && !movedOn(event, registry) && event.photoId !== null && event.assetRevision !== null && failure !== 'unsupported-format' && failure !== 'digest-collision' && (failure === 'undecodable' || failedBuild),
         // As reopenEvent() decides, which takes #17's resolved items back too, but not a missing item the watcher
         // resolved, or dismissed because the same bytes came back at its path: its source is present again, so
         // reopened it would read as missing and unresolved until the watcher's next start. Nor a new item whose photo
@@ -469,6 +469,19 @@ async function retryWaitingOf(root: string, event: CurationEvent): Promise<strin
     return found?.state === 'pending' ? last.at : null;
 }
 
+/**
+ * For a failure, the item about its photograph's file as it is now, once other bytes have taken the failed ones'
+ * place: an undecided one first. The watcher closes a failed build's item then, and leaves one that couldn't be
+ * decoded, which is the curator's to dismiss.
+ */
+function newerOf(event: CurationEvent, registry: Registry | null, events: readonly CurationEvent[]): InboxDetail['newer'] {
+    if (event.type !== 'processing-failure' || event.photoId === null || !movedOn(event, registry)) return null;
+    const now = registry?.photos[event.photoId].source.observedRevision;
+    const about = events.filter((other) => other.photoId === event.photoId && other.assetRevision === now && other.type !== 'missing');
+    const undecided = about.find((other) => other.status === 'open' || other.status === 'failed' || other.status === 'deferred');
+    return { itemId: (undecided ?? about[0])?.id ?? null };
+}
+
 async function detailOf(root: string, event: CurationEvent, item: InboxItem, registry: Registry | null, scrubbed: (text: string) => string, series: readonly SeriesOption[], events: readonly CurationEvent[], placed: ReadonlyMap<string, string>): Promise<InboxDetail> {
     const derivatives = derivativeText(event, registry);
     let references: HolderRef[] | null = null;
@@ -549,6 +562,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         arrivalPaths: can.bind ? arrivalPathsOf(events, placed, registry, [...linkedFiles, ...suggestedFiles]) : [],
         restores: restoresOf(event, can, registry),
         retryWaiting,
+        newer: newerOf(event, registry, events),
         restoreWaiting: restoreWaitingOf(event, registry),
         // #17: `curation confirm-missing`, which releases a held item, takes one whose photograph is still missing.
         release: item.held && missingSettles(event, registry).bind,

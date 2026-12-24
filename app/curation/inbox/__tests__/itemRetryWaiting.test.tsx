@@ -33,4 +33,11 @@ describe('a retry the watcher has not made yet (m-415)', () => {
         show({});
         expect(screen.getByText('Retry waiting').nextElementSibling?.textContent).toMatch(ASKED);
     });
+
+    it('gives way to the newer version of the file, with a link to its item (fc-15)', () => {
+        show({ id: EVT, type: 'processing-failure', status: 'failed', failure: "The file couldn't be decoded.", failureCode: 'undecodable', retryWaiting: null, newer: { itemId: 'evt_newer' }, can: { ...CAN, approve: false, edit: false } });
+        const strip = document.querySelector('[data-state="failure"]') as HTMLElement;
+        expect(strip).toHaveTextContent('A newer version of this file is in the library.');
+        expect(within(strip).getByRole('link', { name: 'Open the newer version' })).toHaveAttribute('href', '/curation/inbox?item=evt_newer#item');
+    });
 });

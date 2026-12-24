@@ -356,6 +356,11 @@ export interface InboxDetail extends InboxItem {
     restoreWaiting?: { name: string } | null;
     /** When Retry processing was last pressed, while the watcher hasn't taken that try yet, or null. */
     retryWaiting?: string | null;
+    /**
+     * For a failure whose file has been replaced since: the item that's about the file as it is now, or a null ID when
+     * none is. Trying the old one again would make nothing. Null while the file is still the one that failed.
+     */
+    newer?: { itemId: string | null } | null;
     /** #17: a held missing item that `curation confirm-missing` would take, so the page offers Release. */
     release: boolean;
     /** For a replacement of a known photo and revision, what its draft holds and what Decide later does with it. Null otherwise. */
@@ -1049,7 +1054,7 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
  * settled. The formats are lib/identity/scan.ts's SOURCE_EXTENSIONS.
  */
 export function failureNotice(
-    detail: Pick<InboxDetail, 'type' | 'failure' | 'failureCode' | 'status' | 'can' | 'sourcePath'> & Partial<Pick<InboxDetail, 'group' | 'retryWaiting'>>,
+    detail: Pick<InboxDetail, 'type' | 'failure' | 'failureCode' | 'status' | 'can' | 'sourcePath'> & Partial<Pick<InboxDetail, 'group' | 'retryWaiting' | 'newer'>>,
 ): { reason: string; next: string | null } | null {
     if (detail.type !== 'processing-failure') return null;
     // A settled item, dismissed or closed by the watcher (#17), has nothing to warn about: What happened says what
@@ -1060,6 +1065,7 @@ export function failureNotice(
     const reason =
         detail.failureCode === 'unsupported-format' && extension ? `This is a ${extension.toUpperCase()} file, which the watcher doesn't read.` : (detail.failure ?? "The watcher couldn't process the file.");
     if (detail.status !== 'failed' && detail.status !== 'open' && detail.status !== 'deferred') return { reason, next: null };
+    if (detail.newer) return { reason: 'A newer version of this file is in the library.', next: 'This item is about the one it replaced, so there is nothing to try again. Dismiss it with a reason.' };
     // The page says when the try was asked for instead: there's nothing to do until the watcher has made it.
     if (detail.retryWaiting) return { reason, next: null };
     const keep = detail.can.defer ? ' Decide later keeps it here meanwhile.' : '';
