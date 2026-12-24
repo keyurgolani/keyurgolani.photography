@@ -200,7 +200,7 @@ describe('SeriesSequence', () => {
         fireEvent.click(more());
         await flush();
         expect(status()).toBe(failedLabel(101, 200));
-        expect(status()).toBe('Couldn’t load photographs 101 to 200.');
+        expect(status()).toBe('Photographs 101 to 200 didn’t load.');
         const retry = screen.getByRole('button', { name: tryAgainLabel(101, 200) });
         expect(retry).toHaveAccessibleName('Try again: photographs 101 to 200');
         expect(document.activeElement).toBe(retry);
@@ -372,7 +372,7 @@ describe('SeriesSequence', () => {
         fireEvent.click(more());
         await flush();
         expect(status()).toBe(`${failedLabel(101, 200)} ${OFFLINE}`);
-        expect(status()).toBe('Couldn’t load photographs 101 to 200. You appear to be offline.');
+        expect(status()).toBe('Photographs 101 to 200 didn’t load. You’re offline.');
     });
 
     it('formats counts past a thousand with a comma', () => {
@@ -486,6 +486,17 @@ describe('SeriesSequence on a deep entry (?photo=, B5)', () => {
         expect(status()).toBe('Showing photographs 101 to 200 of 250.');
     });
 
+    it('shows its own heading over a run with no chapter, and leaves a chapter that comes first to its title', () => {
+        const heading = () => document.getElementById('series-sequence') as HTMLElement;
+        const view = show();
+        expect(heading()).toHaveTextContent('Photographs');
+        expect(heading()).not.toHaveClass('sr-only');
+        view.unmount();
+        show({ chapters: [{ id: 'ch-one', title: 'Fixture chapter one', startPosition: 1 }] });
+        expect(heading()).toHaveTextContent('Photographs');
+        expect(heading()).toHaveClass('sr-only');
+    });
+
     it('puts a chapter that started before the loaded pages over them, then joins them up when the earlier page arrives', async () => {
         deep({ chapters: [{ id: 'ch-early', title: 'Fixture chapter early', startPosition: 50 }] });
         const heading = screen.getByRole('heading', { name: 'Fixture chapter early' });
@@ -583,9 +594,9 @@ describe('SeriesSequence on a deep entry (?photo=, B5)', () => {
         fireEvent.click(earlier());
         await flush();
         expect(positions()).toHaveLength(100);
-        expect(status()).toBe('Couldn’t load photographs 1 to 100.');
+        expect(status()).toBe('Photographs 1 to 100 didn’t load.');
         // The reason is beside the control too: the status is a whole page of photographs below it.
-        expect(earlierLine()).toHaveTextContent('Couldn’t load photographs 1 to 100.');
+        expect(earlierLine()).toHaveTextContent('Photographs 1 to 100 didn’t load.');
         expect(earlierLine()).toHaveAttribute('aria-hidden', 'true');
         const retry = screen.getByRole('button', { name: 'Try again: photographs 1 to 100' });
         expect(document.activeElement).toBe(retry);

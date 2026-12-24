@@ -6,6 +6,7 @@ import type { MouseEvent } from 'react';
 import { markViewerClose } from '@/components/series/returnPosition';
 import type { ViewerChromeState, ViewerMode } from './viewerContext';
 import type { ViewerStep } from './viewerKeys';
+import { positionRoom } from '../positionLabel';
 import { CLOSE_LABEL, NEXT_LABEL, PREVIOUS_LABEL, ZOOM_LABEL, headingLabel, positionLabel } from './viewerLabels';
 import styles from './StoryViewer.module.css';
 
@@ -99,8 +100,8 @@ export default function ViewerChrome({ state, mode, headingId, zoomed, onZoom, a
                     <h1 className={styles.series} aria-label={headingLabel(seriesTitle, position, total, namedByPlace)}>
                         <span aria-hidden="true">{seriesTitle}</span>
                     </h1>
-                    {/* The padded numbers are for the eye, to the digits of the total: the heading says the place in words. */}
-                    <p className={styles.position}>
+                    {/* The numbers are for the eye: the heading says the place in words. */}
+                    <p className={styles.position} style={positionRoom(total)}>
                         <span aria-hidden="true">{positionLabel(position, total)}</span>
                     </p>
                 </div>

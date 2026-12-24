@@ -11,7 +11,7 @@ import styles from './SeriesPage.module.css';
 
 /**
  * The next series at the end of this one: the cover its page opens with, whole, and its title. On a press the cover
- * travels to its place there (components/coverTravel.ts). It takes the shared name only then, so All work, whose list has
+ * travels to its place there (components/coverTravel.ts). It takes the shared name only then, so All bodies of work, whose list has
  * this cover too, never sends it flying past the series the visitor is leaving.
  */
 export default function NextSeries({ next, label }: { next: SeriesNext; label: string }) {

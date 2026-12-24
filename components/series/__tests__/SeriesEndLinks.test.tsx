@@ -9,7 +9,7 @@ it('goes back up in place: focus on the title, and no new history entry, so a ph
     render(
         <>
             <h1 id="series-title">Fixture</h1>
-            <SeriesEndLinks workHref="/work" allWork="All work" />
+            <SeriesEndLinks workHref="/work" allWork="All bodies of work" />
         </>,
     );
     const entries = window.history.length;

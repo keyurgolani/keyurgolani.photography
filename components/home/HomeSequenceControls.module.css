@@ -79,7 +79,9 @@
 }
 
 .position {
+  min-width: calc((var(--digits) * 2 + 1.7) * 1ch + 0.5rem);
   padding: 0 0.25rem;
+  text-align: center;
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

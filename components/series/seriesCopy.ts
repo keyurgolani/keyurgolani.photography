@@ -64,7 +64,8 @@ export const TALL_SLOT_RATIO = 4 / 5;
 const NEXT_WIDTH = 'clamp(26rem, 33vw, 64rem)';
 export const nextSizes = (image: { width: number; height: number } | null) =>
     `(max-width: 27.99rem) calc(100vw - 2rem), min(${NEXT_WIDTH}, ${image === null ? 90 : Number(((60 * image.width) / image.height).toFixed(2))}vh)`;
-export const SEQUENCE_HEADING = 'Sequence';
+/** Over the photographs. A chapter's title that comes first stands alone, and this is for screen readers only. */
+export const SEQUENCE_HEADING = 'Photographs';
 
 /**
  * #6's continuation copy, final (B5). The buttons keep short names, apart
@@ -77,11 +78,12 @@ export const SHOW_MORE = 'Show more photographs';
 export const SHOW_EARLIER = 'Show earlier photographs';
 export const SERIES_UPDATED = 'This series was updated.';
 export const RELOAD_SERIES = 'Show the updated series';
-export const OFFLINE = 'You appear to be offline.';
+export const OFFLINE = 'You’re offline.';
 
 /** Counts as the site writes them, with a comma past a thousand, the same on the server and in every browser. */
 const count = new Intl.NumberFormat('en-US');
-const span = (from: number, to: number) => `photographs ${count.format(from)} to ${count.format(to)}`;
+const range = (from: number, to: number) => `${count.format(from)} to ${count.format(to)}`;
+const span = (from: number, to: number) => `photographs ${range(from, to)}`;
 
 export const showingLabel = (from: number, to: number, total: number) => `Showing ${span(from, to)} of ${count.format(total)}.`;
 export const addedLabel = (from: number, to: number, total: number) => `Added ${span(from, to)} of ${count.format(total)}.`;
@@ -89,5 +91,5 @@ export const START_OF_SERIES = 'Start of series.';
 export const END_OF_SERIES = 'End of series.';
 /** The line's words while a page is on its way. */
 export const loadingLabel = (from: number, to: number) => `Loading ${span(from, to)}`;
-export const failedLabel = (from: number, to: number) => `Couldn’t load ${span(from, to)}.`;
+export const failedLabel = (from: number, to: number) => `Photographs ${range(from, to)} didn’t load.`;
 export const tryAgainLabel = (from: number, to: number) => `Try again: ${span(from, to)}`;

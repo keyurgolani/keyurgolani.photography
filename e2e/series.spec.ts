@@ -247,7 +247,7 @@ test('the page opens with the title, the statement as text, the derived facts ap
     await expect(main.getByText('The first paragraph of the harbor.')).toBeVisible();
     await expect(main.getByText('A second <b>paragraph</b>.')).toBeVisible();
     await expect(main.locator('b')).toHaveCount(0);
-    const facts = main.getByRole('region', { name: 'From the published photographs' });
+    const facts = main.getByRole('region', { name: 'In this series' });
     await expect(facts.locator('dt')).toHaveText(['Photographs', 'Captured', 'Location']);
     await expect(facts.locator('dd[data-source="published-sequence"]')).toContainText('5');
     await expect(facts.locator('dd[data-source="photograph-records"]')).toContainText('Fixture quay');
@@ -258,13 +258,13 @@ test('the page opens with the title, the statement as text, the derived facts ap
     await expect(main).toHaveAttribute('data-catalog-revision', revisionId ?? '');
 });
 
-test('an All work link sits above the title, and another after the sequence', async ({ page }) => {
+test('an All bodies of work link sits above the title, and another after the sequence', async ({ page }) => {
     await openHarbor(page);
-    const links = page.getByRole('main').getByRole('link', { name: /^All work/ });
+    const links = page.getByRole('main').getByRole('link', { name: /^All bodies of work/ });
     await expect(links).toHaveCount(2);
     // Both go to this series' entry on /work, so the top one's name says where, to keep every name unique (the contract's rule 2).
-    await expect(links.first()).toHaveAccessibleName('All work, back to the series list');
-    await expect(links.last()).toHaveAccessibleName('All work');
+    await expect(links.first()).toHaveAccessibleName('All bodies of work, back to the series list');
+    await expect(links.last()).toHaveAccessibleName('All bodies of work');
     for (const index of [0, 1]) await expect(links.nth(index)).toHaveAttribute('href', '/work#series-harbor');
     const top = await links.first().boundingBox();
     const title = await page.getByRole('main').getByRole('heading', { level: 1 }).boundingBox();
@@ -281,7 +281,7 @@ test('an All work link sits above the title, and another after the sequence', as
 test.describe('with JavaScript disabled', () => {
     test.use({ javaScriptEnabled: false });
 
-    test('the server HTML holds the h1, the statement, the cover, every entry, and both All work links', async ({ page }) => {
+    test('the server HTML holds the h1, the statement, the cover, every entry, and both All bodies of work links', async ({ page }) => {
         await page.goto(`${origin()}/work/harbor`);
         const main = page.getByRole('main');
         await expect(main.getByRole('heading', { level: 1 })).toHaveText('Fixture harbor');
@@ -291,7 +291,7 @@ test.describe('with JavaScript disabled', () => {
         expect(await cover.getAttribute('src')).toMatch(new RegExp(`^/media/${P[1]}/`));
         await expect(entries(page)).toHaveCount(HARBOR.length);
         for (const [index, photoId] of HARBOR.entries()) await expect(entries(page).nth(index)).toHaveAttribute('href', viewerPath(photoId));
-        await expect(main.getByRole('link', { name: /^All work/ })).toHaveCount(2);
+        await expect(main.getByRole('link', { name: /^All bodies of work/ })).toHaveCount(2);
         await expect(main).toHaveAttribute('data-catalog-revision', revisionId ?? '');
     });
 });
@@ -413,7 +413,7 @@ test('the sequence keeps the authored order across its chapter, each entry a lin
     // The owner's note is what shows, so the link's name keeps the description (rule 2).
     await expect(entry(page, P[0]).locator('xpath=..').locator('p')).toContainText('Fixture harbor note');
     await expect(entry(page, P[0])).toHaveAccessibleName(/^Fixture harbor title, .+, photograph 2 of 5$/);
-    const end = page.getByRole('main').getByRole('link', { name: 'All work', exact: true }).last();
+    const end = page.getByRole('main').getByRole('link', { name: 'All bodies of work', exact: true }).last();
     await expect(end).toHaveAttribute('href', '/work#series-harbor');
 });
 
@@ -449,7 +449,7 @@ test('the page passes the #1 checks, with SiteNav outside main, Work current, an
     await openHarbor(page);
     await checkSurface(page, {
         entries: entries(page),
-        controls: [primary(page).locator('a, button'), page.locator('#series-cover'), page.getByRole('main').getByRole('link', { name: /^(All work|Next series|Back to top)/ })],
+        controls: [primary(page).locator('a, button'), page.locator('#series-cover'), page.getByRole('main').getByRole('link', { name: /^(All bodies of work|Next series|Back to top)/ })],
     });
     await expectHoverRulesGated(page);
     await expect(page.locator('main nav')).toHaveCount(0);
@@ -457,7 +457,7 @@ test('the page passes the #1 checks, with SiteNav outside main, Work current, an
     await expect(page.locator('[data-surface]')).toHaveCount(0);
 });
 
-test('Tab reaches All work right after SiteNav, then the cover, Skip the photographs, the entries in order, the next series, then the end links, and Enter opens the focused photograph\'s Viewer URL', async ({ page }) => {
+test('Tab reaches All bodies of work right after SiteNav, then the cover, Skip the photographs, the entries in order, the next series, then the end links, and Enter opens the focused photograph\'s Viewer URL', async ({ page }) => {
     await openHarbor(page);
     // The skip link, the wordmark, Home, Work, About, and the theme toggle come first.
     for (let press = 0; press < 6; press++) await page.keyboard.press('Tab');

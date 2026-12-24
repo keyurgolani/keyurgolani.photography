@@ -1,6 +1,6 @@
 'use client';
 
-import { SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import IntentPrefetchLink from '@/components/IntentPrefetchLink';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
@@ -13,11 +13,9 @@ import { ViewerContext, peekKey, type ViewerChromeState, type ViewerPeek } from 
 import {
     DESCRIPTION_LABEL,
     FAILED_LABEL,
-    HIDE_TECHNICAL,
     NEXT_SERIES_LABEL,
     RETRY_LABEL,
-    SHOW_TECHNICAL,
-    TECHNICAL_SOURCE,
+    TECHNICAL_LABEL,
     UNAVAILABLE_LABEL,
     accentValue,
     positionText,
@@ -171,7 +169,7 @@ function Peek({ side, peek, far = false }: { side: 'previous' | 'next'; peek: Vi
         <div className={styles.peek} style={{ '--slot': (side === 'next' ? 1 : -1) * (far ? 2 : 1) } as CSSProperties} data-viewer-peek={far ? 'far' : side} aria-hidden="true">
             {image === null || failed ? (
                 <div className={styles.missing} style={image === null ? undefined : ({ '--ratio': `${image.width} / ${image.height}` } as CSSProperties)}>
-                    <span className={styles.missingLabel}>{UNAVAILABLE_LABEL}</span>
+                    {failed ? <span className={styles.failedLabel}>{FAILED_LABEL}</span> : <span className={styles.missingLabel}>{UNAVAILABLE_LABEL}</span>}
                 </div>
             ) : (
                 <div className={styles.frame} style={{ '--ratio': `${image.width} / ${image.height}` } as CSSProperties}>
@@ -374,11 +372,10 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                                 setTechnicalOpen(!technicalOpen);
                             }}
                         >
-                            <SlidersHorizontal aria-hidden="true" size={16} />
-                            {technicalOpen ? HIDE_TECHNICAL : SHOW_TECHNICAL}
+                            {TECHNICAL_LABEL}
+                            {technicalOpen ? <ChevronUp aria-hidden="true" size={16} /> : <ChevronDown aria-hidden="true" size={16} />}
                         </button>
                         <div ref={panel} id={technicalId} className={styles.panel} hidden={!technicalOpen}>
-                            <p className={styles.label}>{TECHNICAL_SOURCE}</p>
                             <dl className={styles.facts}>
                                 {facts.map((fact) => (
                                     <div key={fact.key} className={styles.fact}>

@@ -516,7 +516,7 @@ const focusInPlace = async (target: Locator) => {
     // The ring draws only on :focus-visible: a shot without it would compare nothing.
     expect(await target.evaluate((element) => element.matches(':focus-visible')), 'the focused element shows its ring').toBe(true);
 };
-const toSequence = (page: Page) => scrollToWhole(page.getByRole('heading', { name: 'Sequence' }));
+const toSequence = (page: Page) => scrollToWhole(page.locator('#series-sequence'));
 /** A primary nav link other than the current page's. */
 const navLink = (page: Page) => page.locator('nav[aria-label="Primary"] ul a:not([aria-current])').first();
 /** Hovers `target`, which must be there: a state act on nothing would compare nothing. */
@@ -543,7 +543,8 @@ const keyboardFocus = async (page: Page, target: Locator) => {
 };
 const homeNext = (page: Page) => page.getByRole('button', { name: 'Next photograph' });
 const homeEnter = (page: Page) => page.getByRole('link', { name: /^Enter the series/ });
-const homeRetry = (page: Page) => page.getByRole('button', { name: 'Retry', exact: true });
+/** The base may still call it Retry. */
+const homeRetry = (page: Page) => page.getByRole('button', { name: /^(Retry|Try again)$/ });
 /** Next from the keyboard onto the photograph failNext fails, which both builds answer with the notice, Retry and Skip. */
 const failNextFromKeyboard = async (page: Page) => {
     await revealChrome(page);

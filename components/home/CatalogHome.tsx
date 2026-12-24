@@ -5,7 +5,6 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { V110_LANE } from '@/components/badgePlace';
 import HeroReveal from '@/components/HeroReveal';
 import { useDocumentVisible } from '@/components/motion/useDocumentVisible';
-import { padPosition } from '@/components/positionLabel';
 import LinkPending from '@/components/site/LinkPending';
 import SiteNav from '@/components/site/SiteNav';
 import { useWhenBackOnline } from '@/components/site/onlineStatus';
@@ -242,9 +241,9 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
   }, [awaitingFirst]);
 
   const note = unavailable
-    ? 'These photographs can’t be shown right now.'
+    ? 'These photographs didn’t load.'
     : suspended
-      ? 'Some photographs couldn’t load.'
+      ? 'Some photographs didn’t load.'
       : noticeId !== null
         ? noticeText(placeOf(noticeId), series.id)
         : null;
@@ -620,7 +619,7 @@ function RetryButton({ onClick, onLeftWithFocus }: { onClick: () => void; onLeft
   }, [onLeftWithFocus]);
   return (
     <button ref={ref} type="button" className={styles.action} data-glass="control" onClick={onClick}>
-      Retry
+      Try again
     </button>
   );
 }
@@ -631,11 +630,11 @@ function skipsOnItsOwn(playback: Pick<HomePlayback, 'source' | 'advancing'>): bo
 }
 
 /**
- * "Couldn't load photograph 05 of 12", naming the series when it isn't the one on screen. Padded to the digits of its
- * series' total, as the counter is: 005 of 120.
+ * "Photograph 5 of 12 didn’t load.", naming the series when it isn't the one on screen. A sentence, said aloud too, so its
+ * numbers are plain.
  */
 function noticeText({ entry, position, count }: { entry: HomeLoopSeries; position: number; count: number }, seriesOnScreen: string): string {
-  return `Couldn’t load photograph ${padPosition(position + 1, count)} of ${padPosition(count, count)}${entry.id !== seriesOnScreen ? ` in ${entry.title}` : ''}`;
+  return `Photograph ${position + 1} of ${count}${entry.id !== seriesOnScreen ? ` in ${entry.title}` : ''} didn’t load.`;
 }
 
 /** A ref that always holds this render's `value`, for a callback that must stay the same across renders. */

@@ -209,14 +209,14 @@ describe('CatalogHome', () => {
   describe('the authored sequence', () => {
     it('opens on the authored opening photograph at its authored position', async () => {
       await renderHome();
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
       expect(within(shownSlide() as HTMLElement).getByRole('img')).toHaveAttribute('alt', 'Described photograph 3');
     });
 
     it('opens on the first authored photograph when the opening is the first', async () => {
       await renderHome(published({ opening: 4 }));
-      expect(position()).toBe('01 / 04');
+      expect(position()).toBe('1 / 4');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(4));
     });
 
@@ -233,13 +233,13 @@ describe('CatalogHome', () => {
       expect(seen).toEqual([3, 0, 4, 1, 3].map(id));
       click('Previous photograph');
       load(1);
-      expect(position()).toBe('02 / 04');
+      expect(position()).toBe('2 / 4');
       click('Previous photograph');
       load(4);
-      expect(position()).toBe('01 / 04');
+      expect(position()).toBe('1 / 4');
       click('Previous photograph');
       load(0);
-      expect(position()).toBe('04 / 04');
+      expect(position()).toBe('4 / 4');
     });
 
     it('moves with the Left and Right arrow keys, but not with a modifier, in a field, or during the opening', async () => {
@@ -249,14 +249,14 @@ describe('CatalogHome', () => {
           fireEvent.keyDown(target, init);
         });
       press({ key: 'ArrowRight' });
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
       load(3);
       press({ key: 'ArrowRight' });
       load(0);
-      expect(position()).toBe('04 / 04');
+      expect(position()).toBe('4 / 4');
       press({ key: 'ArrowLeft' });
       load(3);
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
       press({ key: 'ArrowLeft', altKey: true });
       press({ key: 'ArrowRight', repeat: true });
       // The theme menu's radios keep their arrows.
@@ -265,7 +265,7 @@ describe('CatalogHome', () => {
       main().append(radio);
       press({ key: 'ArrowRight' }, radio);
       radio.remove();
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
     });
 
@@ -287,7 +287,7 @@ describe('CatalogHome', () => {
       toggle('closed');
       right();
       load(0);
-      expect(position()).toBe('04 / 04');
+      expect(position()).toBe('4 / 4');
     });
 
     describe('a swipe', () => {
@@ -307,10 +307,10 @@ describe('CatalogHome', () => {
         load(3);
         swipe(main(), 400, 200);
         load(0);
-        expect(position()).toBe('04 / 04');
+        expect(position()).toBe('4 / 4');
         swipe(screen.getByRole('heading', { level: 1 }), 200, 400);
         load(3);
-        expect(position()).toBe('03 / 04');
+        expect(position()).toBe('3 / 4');
       });
 
       it('does nothing during the opening, down the page, with a mouse, from the edge, on a control, or when cancelled', async () => {
@@ -325,7 +325,7 @@ describe('CatalogHome', () => {
         touch(main(), 'pointerdown', 400);
         touch(main(), 'pointermove', 200);
         touch(main(), 'pointercancel', 200);
-        expect(position()).toBe('03 / 04');
+        expect(position()).toBe('3 / 4');
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
         expect(mountedIds()).not.toContain(id(1));
       });
@@ -458,7 +458,7 @@ describe('CatalogHome', () => {
       expect(playback()).toBe('not-ready');
       advance(5000);
       expect(loading()).toBe('true');
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
 
       load(3);
       expect(loading()).toBe('false');
@@ -472,11 +472,11 @@ describe('CatalogHome', () => {
       expect(playback()).toBe('advancing');
       advance(HOME_AUTO_ADVANCE_MS - HOME_CHROME_FIRST_MS - 1);
       expect(main()).toHaveAttribute('data-interface-state', 'immersive');
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
       advance(1);
       // The next one was mounted, and loads: the move lands.
       load(0);
-      expect(position()).toBe('04 / 04');
+      expect(position()).toBe('4 / 4');
     });
 
     /** The page opened again in the same tab: the module's memory goes, the tab's own storage stays. */
@@ -498,7 +498,7 @@ describe('CatalogHome', () => {
       expect(screen.queryByTestId('hero-reveal')).toBeNull();
       expect(main()).toHaveAttribute('data-interface-state', 'interactive');
       expect(document.documentElement).not.toHaveAttribute('data-home-return');
-      expect(position()).toBe('04 / 04');
+      expect(position()).toBe('4 / 4');
       load(0);
       expect(playback()).toBe('paused');
       expect(button('Play slideshow')).toBeInTheDocument();
@@ -512,7 +512,7 @@ describe('CatalogHome', () => {
       first.unmount();
       await reload();
       const second = await renderHome(published({ revision: 'b' }));
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
       expect(loading()).toBe('false');
       second.unmount();
       sessionStorage.setItem('home-visit-1', '{');
@@ -560,12 +560,12 @@ describe('CatalogHome', () => {
       expect(loading()).toBe('false');
       expect(screen.queryByTestId('hero-reveal')).toBeNull();
       expect(playback()).toBe('not-ready');
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
       advance(HOME_AUTO_ADVANCE_MS * 2);
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
       expect(position()).toBe('Loading');
       load(3);
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
       expect(playback()).toBe('advancing');
       second.unmount();
     });
@@ -583,7 +583,7 @@ describe('CatalogHome', () => {
       expect(mountedIds()).toEqual([id(8)]);
       expect(shownSlide().querySelector('img')).toHaveAttribute('alt', 'Described photograph 8');
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Fixture series B');
-      expect(position()).toBe('02 / 03');
+      expect(position()).toBe('2 / 3');
       second.unmount();
     });
 
@@ -594,7 +594,7 @@ describe('CatalogHome', () => {
       load(0);
       first.unmount();
       const second = await renderSecondVisit(published({ revision: 'b' }));
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
       second.unmount();
     });
 
@@ -618,7 +618,7 @@ describe('CatalogHome', () => {
       expect(screen.getByRole('status').closest('[data-home-chrome]')).not.toBeNull();
       load(3);
       expect(failure()).toBe('');
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
     });
 
     it('says a first photograph is still loading once the opening is over, and only then', async () => {
@@ -688,7 +688,7 @@ describe('CatalogHome', () => {
         } else {
           // Every image failed before hydration: the opening walk tries the next, which failed too.
           expect(holds()).toBe('no-photo');
-          expect(failure()).toBe('These photographs can’t be shown right now.');
+          expect(failure()).toBe('These photographs didn’t load.');
         }
       });
     }
@@ -699,11 +699,11 @@ describe('CatalogHome', () => {
       click('Pause slideshow');
       expect(playback()).toBe('paused');
       advance(HOME_AUTO_ADVANCE_MS * 3);
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
       click('Play slideshow');
       advance(HOME_AUTO_ADVANCE_MS);
       load(0);
-      expect(position()).toBe('04 / 04');
+      expect(position()).toBe('4 / 4');
     });
 
     it('keyboard focus in the chrome holds the sequence, through the shared holds', async () => {
@@ -719,7 +719,7 @@ describe('CatalogHome', () => {
       expect(playback()).toBe('held');
       expect(holds()).toContain('keyboard-focus');
       advance(HOME_AUTO_ADVANCE_MS * 2);
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
     });
 
     it('a mouse resting on the slideshow controls holds the sequence while the chrome shows them', async () => {
@@ -738,7 +738,7 @@ describe('CatalogHome', () => {
       fireEvent.pointerEnter(group, { pointerType: 'mouse' });
       expect(playback()).toBe('held');
       advance(HOME_AUTO_ADVANCE_MS / 4);
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
       fireEvent.pointerLeave(group, { pointerType: 'mouse' });
       expect(playback()).toBe('advancing');
     });
@@ -778,7 +778,7 @@ describe('CatalogHome', () => {
       });
       advance(HOME_AUTO_ADVANCE_MS);
       load(0);
-      expect(position()).toBe('04 / 04');
+      expect(position()).toBe('4 / 4');
       expect(document.activeElement).toBe(outside);
     });
 
@@ -789,14 +789,14 @@ describe('CatalogHome', () => {
       expect(holds()).toBe('dialog');
       expect(playback()).toBe('held');
       advance(HOME_AUTO_ADVANCE_MS * 2);
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
 
       click('Close menu');
       expect(holds()).toBe('');
       expect(playback()).toBe('advancing');
       advance(HOME_AUTO_ADVANCE_MS);
       load(0);
-      expect(position()).toBe('04 / 04');
+      expect(position()).toBe('4 / 4');
     });
 
     it('fetches nothing while the opening window plays', async () => {
@@ -814,13 +814,13 @@ describe('CatalogHome', () => {
       load(3);
       click('Next photograph');
       // Until the next one loads, the one before stays on screen, and the position with it.
-      expect(position()).toBe('03 / 04');
+      expect(position()).toBe('3 / 4');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
       fail(0);
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
       expect(slideImage(3)).toBeInTheDocument();
-      expect(failure()).toBe('Couldn’t load photograph 04 of 04');
-      expect(button('Retry')).toBeInTheDocument();
+      expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
+      expect(button('Try again')).toBeInTheDocument();
       expect(button('Skip')).toBeInTheDocument();
       expect(loading()).toBe('false');
       expect(holds()).toBe('notice');
@@ -832,16 +832,16 @@ describe('CatalogHome', () => {
       click('Next photograph');
       fail(0);
       const failed = slideImage(0);
-      click('Retry');
+      click('Try again');
       // Retry stays, with its note, until its photograph lands.
-      expect(button('Retry')).toBeInTheDocument();
+      expect(button('Try again')).toBeInTheDocument();
       // A new element, since a failed image's decode() doesn't fetch again.
       expect(slideImage(0)).not.toBe(failed);
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
       load(0);
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(0));
       expect(failure()).toBe('');
-      expect(queryButton('Retry')).toBeNull();
+      expect(queryButton('Try again')).toBeNull();
     });
 
     it('Skip moves on in authored order, and coming back tries the photograph again, offering it once it fails again', async () => {
@@ -851,14 +851,14 @@ describe('CatalogHome', () => {
       fail(0);
       click('Skip');
       load(4);
-      expect(position()).toBe('01 / 04');
+      expect(position()).toBe('1 / 4');
       expect(failure()).toBe('');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(4));
       click('Previous photograph');
       // The failure was that visit's: 0 fetches again, with 4 still on screen.
       expect(failure()).toBe('');
       fail(0);
-      expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+      expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(4));
     });
 
@@ -869,7 +869,7 @@ describe('CatalogHome', () => {
       expect(loading()).toBe('false');
       expect(holds()).toBe('no-photo');
       expect(main()).toHaveAttribute('data-interface-state', 'interactive');
-      click('Retry');
+      click('Try again');
       load(0);
       expect(holds()).toBe('');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(0));
@@ -881,7 +881,7 @@ describe('CatalogHome', () => {
       load(3);
       click('Next photograph');
       fail(0);
-      expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+      expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
       load(0);
       expect(failure()).toBe('');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(0));
@@ -914,10 +914,10 @@ describe('CatalogHome', () => {
       load(3);
       click('Next photograph');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
-      expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+      expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
       expect(button('Skip')).toBeInTheDocument();
       // Nothing to fetch again.
-      expect(queryButton('Retry')).toBeNull();
+      expect(queryButton('Try again')).toBeNull();
     });
 
     it('counts a photograph as failed only once its WebP retry fails too (#6)', async () => {
@@ -927,18 +927,18 @@ describe('CatalogHome', () => {
       const current = vi.spyOn(HTMLImageElement.prototype, 'currentSrc', 'get').mockReturnValue(`http://localhost${image(0).variants.w1200.avif.url}`);
       fail(0);
       expect(failure()).toBe('');
-      expect(queryButton('Retry')).toBeNull();
+      expect(queryButton('Try again')).toBeNull();
       expect(slideImage(0)?.parentElement?.querySelector('source[type="image/avif"]')).toBeNull();
       current.mockReturnValue(`http://localhost${image(0).variants.w1200.webp.url}`);
       fail(0);
-      expect(failure()).toBe('Couldn’t load photograph 04 of 04');
-      expect(button('Retry')).toBeInTheDocument();
+      expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
+      expect(button('Try again')).toBeInTheDocument();
     });
 
     it('a one-photograph series that fails offers Retry alone', async () => {
       await renderHome(published({ order: [3], opening: 3 }));
       fail(3);
-      expect(button('Retry')).toBeInTheDocument();
+      expect(button('Try again')).toBeInTheDocument();
       expect(queryButton('Skip')).toBeNull();
     });
   });
@@ -950,7 +950,7 @@ describe('CatalogHome', () => {
       click('Next photograph');
       load(0);
       view.rerender(published({ revision: 'b', order: [7, 5, 6], opening: 6 }));
-      expect(position()).toBe('03 / 03');
+      expect(position()).toBe('3 / 3');
       expect(mountedIds()).toEqual([id(6)]);
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(6));
       expect(screen.getAllByRole('img', { hidden: true }).every((img) => img.getAttribute('src')!.includes(id(6)))).toBe(true);
@@ -962,7 +962,7 @@ describe('CatalogHome', () => {
       click('Next photograph');
       load(0);
       view.rerender(structuredClone(published()));
-      expect(position()).toBe('04 / 04');
+      expect(position()).toBe('4 / 4');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(0));
     });
   });
@@ -984,7 +984,7 @@ describe('CatalogHome', () => {
     it('opens on the first series with its own chrome, and announces nothing', async () => {
       await renderHome(looped());
       load(3);
-      expect([heading(), enter(), position()]).toEqual(['Fixture series A', '/work/fixture-a', '03 / 04']);
+      expect([heading(), enter(), position()]).toEqual(['Fixture series A', '/work/fixture-a', '3 / 4']);
       expect(screen.getByText('Fixture short statement A.')).toBeInTheDocument();
       expect(status().textContent).toBe('');
       // The opening isn't a crossing: the heading names its series. The region holds nothing until a move of the
@@ -997,18 +997,18 @@ describe('CatalogHome', () => {
       await renderHome(looped());
       load(3);
       next(0, 4, 1);
-      expect([heading(), enter(), position()]).toEqual(['Fixture series A', '/work/fixture-a', '02 / 04']);
+      expect([heading(), enter(), position()]).toEqual(['Fixture series A', '/work/fixture-a', '2 / 4']);
       next(8);
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(8));
-      expect([heading(), enter(), position()]).toEqual(['Fixture series B', '/work/fixture-b', '02 / 03']);
+      expect([heading(), enter(), position()]).toEqual(['Fixture series B', '/work/fixture-b', '2 / 3']);
       expect(screen.getByText('Fixture short statement B.')).toBeInTheDocument();
       expect(screen.queryByText('Fixture short statement A.')).toBeNull();
       next(9, 7);
-      expect([heading(), position()]).toEqual(['Fixture series B', '01 / 03']);
+      expect([heading(), position()]).toEqual(['Fixture series B', '1 / 3']);
       // After the last series, back to the first one's opening photograph.
       next(3);
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
-      expect([heading(), enter(), position()]).toEqual(['Fixture series A', '/work/fixture-a', '03 / 04']);
+      expect([heading(), enter(), position()]).toEqual(['Fixture series A', '/work/fixture-a', '3 / 4']);
     });
 
     it('announces the new series\' name once in the live region at each crossing, and nothing on a move inside a series', async () => {
@@ -1044,11 +1044,11 @@ describe('CatalogHome', () => {
       click('Previous photograph');
       load(7);
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(7));
-      expect([heading(), enter(), position()]).toEqual(['Fixture series B', '/work/fixture-b', '01 / 03']);
+      expect([heading(), enter(), position()]).toEqual(['Fixture series B', '/work/fixture-b', '1 / 3']);
       expect(said().textContent).toBe('Now showing Fixture series B. 1 of 3, Described photograph 7');
       expect(status().textContent).toBe('');
       click('Next photograph');
-      expect([heading(), position()]).toEqual(['Fixture series A', '03 / 04']);
+      expect([heading(), position()]).toEqual(['Fixture series A', '3 / 4']);
     });
 
     it('autoplays across the boundary, a full interval per photograph', async () => {
@@ -1061,16 +1061,16 @@ describe('CatalogHome', () => {
       expect(heading()).toBe('Fixture series A');
       advance(HOME_AUTO_ADVANCE_MS);
       load(8);
-      expect([heading(), position()]).toEqual(['Fixture series B', '02 / 03']);
+      expect([heading(), position()]).toEqual(['Fixture series B', '2 / 3']);
     });
 
     it('shows the controls for a loop of one-photograph series', async () => {
       const one = published({ order: [3], opening: 3, photos: [photo(3), photo(8)] });
       await renderHome({ ...one, followingSeries: [{ ...SERIES_B, photoIds: [id(8)], openingPhotoId: id(8) }] });
       load(3);
-      expect(position()).toBe('01 / 01');
+      expect(position()).toBe('1 / 1');
       next(8);
-      expect([heading(), position()]).toEqual(['Fixture series B', '01 / 01']);
+      expect([heading(), position()]).toEqual(['Fixture series B', '1 / 1']);
     });
 
     it('keeps the chrome on the series of the photograph on screen while the next series\' opening loads, then follows it', async () => {
@@ -1084,9 +1084,9 @@ describe('CatalogHome', () => {
       expect(screen.getByText('Fixture short statement A.')).toBeInTheDocument();
       expect(said().textContent).toBe('2 of 4, Described photograph 1');
       // The position stays with the photograph on screen too (#4's commit model).
-      expect(position()).toBe('02 / 04');
+      expect(position()).toBe('2 / 4');
       load(8);
-      expect(position()).toBe('02 / 03');
+      expect(position()).toBe('2 / 3');
       expect([heading(), enter()]).toEqual(['Fixture series B', '/work/fixture-b']);
       expect(said().textContent).toBe('Now showing Fixture series B. 2 of 3, Described photograph 8');
       expect(status().textContent).toBe('');
@@ -1099,7 +1099,7 @@ describe('CatalogHome', () => {
       click('Next photograph');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(1));
       expect(heading()).toBe('Fixture series A');
-      expect(status().textContent).toBe('Couldn’t load photograph 02 of 03 in Fixture series B');
+      expect(status().textContent).toBe('Photograph 2 of 3 in Fixture series B didn’t load.');
       expect(said().textContent).toBe('2 of 4, Described photograph 1');
       // Skip moves on to 9, which loads: now B is on screen, so the chrome and the announcement follow.
       click('Skip');
@@ -1117,7 +1117,7 @@ describe('CatalogHome', () => {
       expect(status().textContent).toBe('');
       click('Next photograph');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(8));
-      expect(status().textContent).toBe('Couldn’t load photograph 03 of 03');
+      expect(status().textContent).toBe('Photograph 3 of 3 didn’t load.');
       // And it doesn't come back when the note goes: the next move is inside B.
       click('Next photograph');
       load(7);
@@ -1133,7 +1133,7 @@ describe('CatalogHome', () => {
       const { records, ...seriesA } = featuredSeries!;
       view.rerender({ ...rest, featuredSeries: { ...SERIES_B, records }, followingSeries: [seriesA] });
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(8));
-      expect([heading(), position()]).toEqual(['Fixture series B', '02 / 03']);
+      expect([heading(), position()]).toEqual(['Fixture series B', '2 / 3']);
       // The new opening photograph is the one the head preloads and the sequence opens on.
       next(9, 7, 3);
       expect(heading()).toBe('Fixture series A');
@@ -1356,10 +1356,10 @@ describe('CatalogHome', () => {
       load(3);
       click('Next photograph');
       await flush();
-      expect(position()).toBe('04 / 06');
+      expect(position()).toBe('4 / 6');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
       expect(failure()).toBe('');
-      expect(queryButton('Retry')).toBeNull();
+      expect(queryButton('Try again')).toBeNull();
     });
 
     it('shows a record that couldn\'t be fetched as failed, with Retry asking again', async () => {
@@ -1371,11 +1371,11 @@ describe('CatalogHome', () => {
       load(3);
       click('Next photograph');
       await flush();
-      expect(failure()).toBe('Couldn’t load photograph 05 of 06');
+      expect(failure()).toBe('Photograph 5 of 6 didn’t load.');
       expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
       fetch.mockImplementation(async () => ok([3, 4, 5]));
       const before = live(fetch).length;
-      click('Retry');
+      click('Try again');
       await flush();
       expect(live(fetch).slice(before)).toEqual([href(4)]);
       expect(document.querySelector(`[data-photo-id="${id(4)}"] img`)).not.toBeNull();
@@ -1417,7 +1417,7 @@ describe('CatalogHome', () => {
       click('Next photograph');
       await flush();
       expect(document.querySelector(`[data-photo-id="${id(4)}"] img`)).toBeNull();
-      expect(failure()).toBe('Couldn’t load photograph 05 of 06');
+      expect(failure()).toBe('Photograph 5 of 6 didn’t load.');
     });
 
     it('re-renders from the new revision once on a 409, however many requests get one', async () => {
@@ -1438,7 +1438,7 @@ describe('CatalogHome', () => {
       const view = await renderHome(narrowed());
       await flush();
       view.rerender(narrowed('b'));
-      expect(position()).toBe('03 / 06');
+      expect(position()).toBe('3 / 6');
       // The new Home holds only its own server window until it asks the new revision.
       expect(document.querySelector(`[data-photo-id="${id(4)}"] img`)).toBeNull();
     });
@@ -1515,7 +1515,7 @@ describe('CatalogHome', () => {
         click('Next photograph');
         load(0);
         await decodes.reject(0);
-        expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+        expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
       });
 
@@ -1555,9 +1555,9 @@ describe('CatalogHome', () => {
         await renderHome();
         load(3);
         click('Next photograph');
-        expect(position()).toBe('03 / 04');
+        expect(position()).toBe('3 / 4');
         load(0);
-        expect(position()).toBe('04 / 04');
+        expect(position()).toBe('4 / 4');
       });
 
       it('marks the arrow of a move of the visitor\'s that waits on its photograph, and none for Home\'s own', async () => {
@@ -1579,7 +1579,7 @@ describe('CatalogHome', () => {
         fail(4);
         // The note says it now, until Retry waits again.
         expect(busy()).toEqual([]);
-        click('Retry');
+        click('Try again');
         expect(busy()).toEqual(['Next photograph']);
         load(4);
         expect(busy()).toEqual([]);
@@ -1622,15 +1622,15 @@ describe('CatalogHome', () => {
         fail(0);
         fail(4);
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
-        expect(failure()).toBe('Some photographs couldn’t load.');
+        expect(failure()).toBe('Some photographs didn’t load.');
         // A polite notice: in the status region, never an alert.
-        expect(screen.getByText('Some photographs couldn’t load.').closest('[role="status"]')).not.toBeNull();
+        expect(screen.getByText('Some photographs didn’t load.').closest('[role="status"]')).not.toBeNull();
         expect(screen.queryByRole('alert')).toBeNull();
         expect(playback()).toBe('held');
         expect(holds()).toBe('');
         advance(HOME_AUTO_ADVANCE_MS * 3);
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
-        expect(failure()).toBe('Some photographs couldn’t load.');
+        expect(failure()).toBe('Some photographs didn’t load.');
         // Suspended, the button offers Play, and Play takes it up again a full interval later.
         click('Play slideshow');
         expect(playback()).toBe('advancing');
@@ -1657,7 +1657,7 @@ describe('CatalogHome', () => {
         expect(playback()).toBe('advancing');
         fail(4);
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
-        expect(failure()).toBe('Some photographs couldn’t load.');
+        expect(failure()).toBe('Some photographs didn’t load.');
         expect(playback()).toBe('held');
       });
 
@@ -1698,7 +1698,7 @@ describe('CatalogHome', () => {
         load(0);
         expect(loading()).toBe('false');
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(0));
-        expect(position()).toBe('04 / 04');
+        expect(position()).toBe('4 / 4');
         expect(playback()).toBe('advancing');
         expect(homeState()).toBe('ready');
       });
@@ -1721,8 +1721,8 @@ describe('CatalogHome', () => {
         fail(3);
         fail(0);
         expect(homeState()).toBe('image-unavailable');
-        expect(failure()).toBe('These photographs can’t be shown right now.');
-        expect(button('Retry')).toBeInTheDocument();
+        expect(failure()).toBe('These photographs didn’t load.');
+        expect(button('Try again')).toBeInTheDocument();
         expect(queryButton('Skip')).toBeNull();
         // Next stays, the visitor's own way on.
         expect(button('Next photograph')).toBeInTheDocument();
@@ -1732,7 +1732,7 @@ describe('CatalogHome', () => {
         expect(holds()).toBe('no-photo');
         // At most two photographs asked for: the walk stops instead of asking for the whole loop.
         expect(mountedIds()).toEqual([id(0)]);
-        click('Retry');
+        click('Try again');
         load(0);
         expect(homeState()).toBe('ready');
         expect(holds()).toBe('');
@@ -1743,7 +1743,7 @@ describe('CatalogHome', () => {
         await renderHome(published({ order: [3], opening: 3 }));
         fail(3);
         expect(homeState()).toBe('image-unavailable');
-        expect(button('Retry')).toBeInTheDocument();
+        expect(button('Try again')).toBeInTheDocument();
         expect(queryButton('Skip')).toBeNull();
       });
 
@@ -1753,7 +1753,7 @@ describe('CatalogHome', () => {
         fail(3);
         expect(shownSlide()).toHaveAttribute('data-failed');
         expect(slideImage(3)).toHaveAccessibleName('Described photograph 3');
-        click('Retry');
+        click('Try again');
         expect(shownSlide()).not.toHaveAttribute('data-failed');
       });
 
@@ -1762,7 +1762,7 @@ describe('CatalogHome', () => {
         load(3);
         click('Next photograph');
         fail(0);
-        expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+        expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
         click('Skip');
         // Skip's move is on its way: the note and its buttons stay until it lands.
         expect(button('Skip')).toBeInTheDocument();
@@ -1804,7 +1804,7 @@ describe('CatalogHome', () => {
         advance(HOME_LOADING_TIMEOUT_MS - 1);
         expect(main()).toHaveAttribute('data-interface-state', 'immersive');
         advance(1);
-        expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+        expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
         expect(main()).toHaveAttribute('data-interface-state', 'interactive');
         expect(holds()).toBe('notice');
         expect(playback()).toBe('advancing');
@@ -1833,7 +1833,7 @@ describe('CatalogHome', () => {
         load(3);
         click('Next photograph');
         advance(HOME_LOADING_TIMEOUT_MS);
-        expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+        expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
         load(0);
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(0));
         expect(failure()).toBe('');
@@ -1853,7 +1853,7 @@ describe('CatalogHome', () => {
         tick();
         click('Pause slideshow');
         fail(0);
-        expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+        expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
         expect(button('Skip')).toBeInTheDocument();
       });
     });
@@ -1878,8 +1878,8 @@ describe('CatalogHome', () => {
         load(3);
         click('Previous photograph');
         fail(1);
-        focus('Retry');
-        click('Retry');
+        focus('Try again');
+        click('Try again');
         load(1);
         expect(document.activeElement).toBe(button('Previous photograph'));
       });
@@ -1888,8 +1888,8 @@ describe('CatalogHome', () => {
         await renderHome();
         fail(3);
         fail(0);
-        focus('Retry');
-        click('Retry');
+        focus('Try again');
+        click('Try again');
         load(0);
         expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Enter the series' }));
       });
@@ -2010,12 +2010,12 @@ describe('CatalogHome', () => {
         tick();
         fail(0);
         fail(4);
-        expect(failure()).toBe('Some photographs couldn’t load.');
-        click('Retry');
+        expect(failure()).toBe('Some photographs didn’t load.');
+        click('Try again');
         load(4);
         expect(shownSlide()).toHaveAttribute('data-photo-id', id(4));
         expect(failure()).toBe('');
-        expect(queryButton('Retry')).toBeNull();
+        expect(queryButton('Try again')).toBeNull();
         expect(playback()).toBe('advancing');
       });
 
@@ -2036,7 +2036,7 @@ describe('CatalogHome', () => {
           expect(playback()).toBe('held');
           online();
           expect(failure()).toBe('');
-          expect(queryButton('Retry')).toBeNull();
+          expect(queryButton('Try again')).toBeNull();
           expect(button('Pause slideshow')).toBeInTheDocument();
           load(4);
           expect(shownSlide()).toHaveAttribute('data-photo-id', id(4));
@@ -2055,7 +2055,7 @@ describe('CatalogHome', () => {
           online();
           fail(4);
           fail(1);
-          expect(failure()).toBe('Some photographs couldn’t load.');
+          expect(failure()).toBe('Some photographs didn’t load.');
           expect(playback()).toBe('held');
           online();
           load(1);
@@ -2069,7 +2069,7 @@ describe('CatalogHome', () => {
           click('Pause slideshow');
           click('Next photograph');
           fail(0);
-          expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+          expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
           online();
           load(0);
           expect(shownSlide()).toHaveAttribute('data-photo-id', id(0));
@@ -2103,12 +2103,12 @@ describe('CatalogHome', () => {
         fail(0);
         const count = () => within(screen.getByRole('group', { name: 'Slideshow' })).getByText(/^\d+ \/ \d+$/);
         expect(count()).not.toBeVisible();
-        click('Retry');
+        click('Try again');
         fail(0);
         expect(count()).not.toBeVisible();
         load(4);
         expect(count()).toBeVisible();
-        expect(count()).toHaveTextContent('01 / 04');
+        expect(count()).toHaveTextContent('1 / 4');
       });
 
       it('image-unavailable keeps Next, and the visitor\'s Next that lands brings Home back (4)', async () => {
@@ -2134,7 +2134,7 @@ describe('CatalogHome', () => {
         advance(HOME_LOADING_TIMEOUT_MS - 3000 - 1);
         expect(failure()).toBe('');
         advance(1);
-        expect(failure()).toBe('Couldn’t load photograph 04 of 04');
+        expect(failure()).toBe('Photograph 4 of 4 didn’t load.');
       });
 
       it('a focused Skip that lands gives focus to Next, whichever control started the earlier move (6)', async () => {
@@ -2176,12 +2176,12 @@ describe('CatalogHome', () => {
         load(3);
         click('Next photograph');
         await flushAll();
-        expect(failure()).toBe('Couldn’t load photograph 05 of 06');
+        expect(failure()).toBe('Photograph 5 of 6 didn’t load.');
         fetch.mockImplementation(async () => ({ ok: true, status: 200, json: async () => ({ revisionId: REVISION, photos: [photo(3), photo(4, { image: null }), photo(5)] }) }) as unknown as Response);
-        focus('Retry');
-        click('Retry');
+        focus('Try again');
+        click('Try again');
         await flushAll();
-        expect(queryButton('Retry')).toBeNull();
+        expect(queryButton('Try again')).toBeNull();
         expect(document.activeElement).toBe(button('Skip'));
       });
 
@@ -2235,7 +2235,7 @@ describe('CatalogHome', () => {
     });
   });
 
-  describe('framing, the Work link and the padded position (#4, v2.0.0 B7)', () => {
+  describe('framing, the Work link and the position (#4, v2.0.0 B7)', () => {
     const slideOf = (n: number) => document.querySelector<HTMLElement>(`[data-photo-id="${id(n)}"]`)!;
     /** Home opening on 3 framed on (0.25, 0.75), and 0, the one after it, a contain crop. */
     const framed = () =>
@@ -2329,11 +2329,11 @@ describe('CatalogHome', () => {
     const ofSize = (count: number) => published({ order: Array.from({ length: count }, (_, n) => n), opening: 2 });
 
     it.each([
-      [9, '03 / 09', 'Couldn’t load photograph 04 of 09'],
-      [10, '03 / 10', 'Couldn’t load photograph 04 of 10'],
-      [100, '003 / 100', 'Couldn’t load photograph 004 of 100'],
-      [120, '003 / 120', 'Couldn’t load photograph 004 of 120'],
-    ])('pads the counter and the failure line to the digits of %i photographs', async (count, counter, line) => {
+      [9, '3 / 9', 'Photograph 4 of 9 didn’t load.'],
+      [10, '3 / 10', 'Photograph 4 of 10 didn’t load.'],
+      [100, '3 / 100', 'Photograph 4 of 100 didn’t load.'],
+      [120, '3 / 120', 'Photograph 4 of 120 didn’t load.'],
+    ])('says the place among %i photographs in the counter and the failure line', async (count, counter, line) => {
       await renderHome(ofSize(count));
       expect(position()).toBe(counter);
       load(2);
@@ -2342,18 +2342,18 @@ describe('CatalogHome', () => {
       expect(failure()).toBe(line);
     });
 
-    it('pads the failure line in another series to that series\' own total', async () => {
+    it('counts the failure line in another series by that series\' own total', async () => {
       // A one-photograph series A, so Next goes straight into B's 120.
       const home = published({ order: [3], opening: 3 });
       const large = { ...SERIES_B, photoIds: Array.from({ length: 120 }, (_, n) => id(200 + n)), openingPhotoId: id(200) };
       home.followingSeries = [large];
       home.featuredSeries!.records = [...home.featuredSeries!.records, ...large.photoIds.map((_, n) => photo(200 + n))];
       await renderHome(home);
-      expect(position()).toBe('01 / 01');
+      expect(position()).toBe('1 / 1');
       load(3);
       click('Next photograph');
       fail(200);
-      expect(failure()).toBe('Couldn’t load photograph 001 of 120 in Fixture series B');
+      expect(failure()).toBe('Photograph 1 of 120 in Fixture series B didn’t load.');
     });
   });
 });

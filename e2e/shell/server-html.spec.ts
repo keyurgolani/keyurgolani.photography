@@ -57,7 +57,7 @@ test('an unknown path returns 404 with SiteNav and the not-found page', async ({
     expect(html).toMatch(NAV);
     expect(html).toMatch(/<h1[^>]*>Page not found<\/h1>/);
     expect(html).toContain('This link may be out of date, or the work it pointed to is no longer published.');
-    expect(html).toMatch(/<a[^>]*href="\/work"[^>]*>Browse the work<\/a>/);
+    expect(html).toMatch(/<a[^>]*href="\/work"[^>]*>All bodies of work<\/a>/);
 });
 
 test('the fonts come from the site, and headings take the serif at 400', async ({ page }) => {

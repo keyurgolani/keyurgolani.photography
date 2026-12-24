@@ -113,7 +113,7 @@ test.describe('a mouse drag never swipes (bug 4)', () => {
         await page.mouse.down();
         await page.mouse.move(at.x + at.dx, at.y, { steps: 8 });
         await page.mouse.up();
-        await holdsStill(page, SHAPES[1], '02 / 03', 'shapes');
+        await holdsStill(page, SHAPES[1], '2 / 3', 'shapes');
         await expect(viewer(page)).toHaveAttribute('data-gesture', 'idle');
     });
 });
@@ -142,7 +142,7 @@ test.describe('a mouse on the photograph', () => {
         expect(moved.y - zoomed.y).toBeCloseTo(30, 0);
         await page.mouse.dblclick(at.x, at.y);
         await expect(button(page, 'Zoom')).toHaveAttribute('aria-pressed', 'false');
-        await holdsStill(page, HARBOR[0], '01 / 03');
+        await holdsStill(page, HARBOR[0], '1 / 3');
     });
 });
 
@@ -156,7 +156,7 @@ test.describe('keys (#178)', () => {
         // Playwright marks every later down of a held key as a repeat, as the browser's own auto-repeat is.
         for (let i = 0; i < 3; i++) await page.keyboard.down('ArrowRight');
         await page.keyboard.up('ArrowRight');
-        await holdsStill(page, HARBOR[1], '02 / 03');
+        await holdsStill(page, HARBOR[1], '2 / 3');
     });
 
     test('on a page, Escape while zoomed resets the zoom and never leaves', async ({ page }) => {
@@ -166,7 +166,7 @@ test.describe('keys (#178)', () => {
         await page.keyboard.press('Escape');
         await expect(stage(page)).not.toHaveAttribute('data-zoomed');
         await expect(button(page, 'Zoom')).toBeFocused();
-        await holdsStill(page, HARBOR[0], '01 / 03');
+        await holdsStill(page, HARBOR[0], '1 / 3');
     });
 });
 
@@ -212,7 +212,7 @@ test.describe('a move (#178)', () => {
         });
         await button(page, 'Previous photograph').click();
         await expect(page).toHaveURL(`${origin()}${href(HARBOR[0])}`);
-        await expect(header(page)).toContainText('01 / 03');
+        await expect(header(page)).toContainText('1 / 3');
         await expect(stage(page)).not.toHaveAttribute('aria-busy');
         expect(await page.evaluate(() => (window as unknown as { kgBusy: string[] }).kgBusy[0])).toBe('true');
         // The fixture's first photograph has a title and a description, so the whole message is pinned here.
@@ -224,12 +224,12 @@ test.describe('a move (#178)', () => {
         await context.setOffline(true);
         await button(page, 'Next photograph').click();
         const notice = viewer(page).locator('[data-viewer-offline]');
-        await expect(notice).toHaveText("You're offline. The next photograph couldn't load.");
+        await expect(notice).toHaveText("You’re offline. The next photograph didn’t load.");
         await expect(notice).toBeInViewport();
-        await expect(announcer(page)).toHaveText("You're offline. The next photograph couldn't load.");
+        await expect(announcer(page)).toHaveText("You’re offline. The next photograph didn’t load.");
         await page.keyboard.press('ArrowLeft');
-        await expect(notice).toHaveText("You're offline. The previous photograph couldn't load.");
-        await holdsStill(page, HARBOR[1], '02 / 03');
+        await expect(notice).toHaveText("You’re offline. The previous photograph didn’t load.");
+        await holdsStill(page, HARBOR[1], '2 / 3');
         await context.setOffline(false);
         await expect(notice).toHaveCount(0);
         await button(page, 'Next photograph').click();

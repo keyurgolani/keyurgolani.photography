@@ -19,12 +19,12 @@ export function yearsLabel(captured: NonNullable<SeriesFacts['captured']>): stri
     return captured.fromYear === captured.toYear ? String(captured.fromYear) : `${captured.fromYear} to ${captured.toYear}`;
 }
 
-/** Where the capture years came from, and how many entries carry a date when not all of them do. */
-export function capturedSource(datedCount: number, total: number): string {
-    return datedCount < total ? `From capture dates, ${datedCount} of ${total} dated` : 'From capture dates';
+/** How many entries carry a date, when not all of them do. */
+export function datedNote(datedCount: number, total: number): string | null {
+    return datedCount < total ? `${datedCount} of ${total} dated` : null;
 }
 
-/** Where the places came from, and how many entries name one when not all of them do, so one place never speaks for the whole series. */
-export function placesSource(placedCount: number, total: number): string {
-    return placedCount < total ? `From the photograph records, ${placedCount} of ${total} with a place` : 'From the photograph records';
+/** How many entries name a place, when not all of them do, so one place never speaks for the whole series. */
+export function placedNote(placedCount: number, total: number): string | null {
+    return placedCount < total ? `${placedCount} of ${total} with a place` : null;
 }

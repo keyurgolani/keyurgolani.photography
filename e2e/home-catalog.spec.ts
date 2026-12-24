@@ -26,7 +26,7 @@ const play = (page: Page) => page.getByRole('button', { name: 'Play slideshow', 
 const enter = (page: Page) => page.getByRole('link', { name: 'Enter the series', exact: true });
 /** #4's secondary link in the story (v2.0.0 B7). */
 const allWork = (page: Page) => page.getByRole('link', { name: 'All bodies of work', exact: true });
-const position = (page: Page) => page.getByRole('group', { name: 'Slideshow' }).getByText(/^\d{2,} \/ \d{2,}$/);
+const position = (page: Page) => page.getByRole('group', { name: 'Slideshow' }).getByText(/^\d+ \/ \d+$/);
 /** The slide on screen: the one not hidden from assistive technology. */
 const shownSlide = (page: Page) => page.locator('[data-photo-id][aria-hidden="false"]');
 const shownImage = (page: Page) => shownSlide(page).locator('img');
@@ -36,7 +36,9 @@ const runsOn = (testInfo: TestInfo, ...projects: string[]) =>
     test.skip(!projects.includes(testInfo.project.name), `Runs on ${projects.join(' and ')}.`);
 
 /** The authored position of a photograph, as Home shows it. */
-const at = (photoId: string) => `${String(HOME_ORDER.indexOf(photoId as (typeof HOME_ORDER)[number]) + 1).padStart(2, '0')} / ${String(HOME_ORDER.length).padStart(2, '0')}`;
+const at = (photoId: string) => `${HOME_ORDER.indexOf(photoId as (typeof HOME_ORDER)[number]) + 1} / ${HOME_ORDER.length}`;
+/** The same position in a sentence. */
+const inWords = (photoId: string) => `${HOME_ORDER.indexOf(photoId as (typeof HOME_ORDER)[number]) + 1} of ${HOME_ORDER.length}`;
 
 /** Expects `photoId` on screen, loaded, at its authored position. */
 async function expectShown(page: Page, photoId: string) {
@@ -155,7 +157,7 @@ const after = (steps: number) => HOME_ORDER[(HOME_ORDER.indexOf(HOME_OPENING) + 
 const status = (page: Page) => page.locator('[data-chrome-region="sequence"] [role="status"]');
 const homeState = (page: Page) => page.locator('[data-home-state]');
 const skip = (page: Page) => page.getByRole('button', { name: 'Skip', exact: true });
-const retry = (page: Page) => page.getByRole('button', { name: 'Retry', exact: true });
+const retry = (page: Page) => page.getByRole('button', { name: 'Try again', exact: true });
 
 /** Shift+Tab from where focus is until `target` has it, so it's keyboard focus. */
 async function shiftTabTo(page: Page, target: Locator, limit = 4) {
@@ -170,7 +172,7 @@ test('a failed next image keeps the photograph on screen, and a focused Skip tha
     await expectShown(page, HOME_OPENING);
     await tabTo(page, next(page));
     await page.keyboard.press('Enter');
-    await expect(status(page)).toHaveText(`Couldn’t load photograph ${at(after(1)).replace(' / ', ' of ')}`);
+    await expect(status(page)).toHaveText(`Photograph ${inWords(after(1))} didn’t load.`);
     await expectShown(page, HOME_OPENING);
     // The position stays on the photograph on screen.
     await expect(position(page)).toHaveText(at(HOME_OPENING));
@@ -191,7 +193,7 @@ test('two automatic failures in a row suspend playback with a polite note, and P
     await openHome(page);
     await expectShown(page, HOME_OPENING);
     // The first tick finds after(1) failed and skips to after(2) at once, which fails too: playback suspends.
-    await expect(status(page)).toHaveText('Some photographs couldn’t load.', { timeout: 20_000 });
+    await expect(status(page)).toHaveText('Some photographs didn’t load.', { timeout: 20_000 });
     // A polite notice: the status region, never an alert. The app router mounts Next's route announcer on every page
     // once it hydrates, an assertive role="alert" div in <next-route-announcer>'s shadow root that speaks only a route
     // change's title. So: no alert but that one, and nothing in any alert, which says nothing on Home is assertive.
@@ -219,7 +221,7 @@ test('with every photograph failing, Home says so with Retry, and a focused Retr
     await page.goto('/');
     await waitForHydration(page);
     await expect(homeState(page)).toHaveAttribute('data-home-state', 'image-unavailable');
-    await expect(status(page)).toHaveText('These photographs can’t be shown right now.');
+    await expect(status(page)).toHaveText('These photographs didn’t load.');
     await expect(page.locator('main')).toHaveAttribute('data-home-loading', 'false');
     await expect(page.locator('main')).toHaveAttribute('data-chrome-holds', /\bno-photo\b/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(HOME_SERIES.title);
@@ -242,7 +244,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390]]) {
         await openHome(page);
         await tabTo(page, next(page));
         await page.keyboard.press('Enter');
-        await expect(status(page)).toHaveText(/^Couldn’t load/);
+        await expect(status(page)).toHaveText(/didn’t load\.$/);
         for (const target of [status(page), retry(page), skip(page), previous(page), next(page), pause(page), enter(page)]) await expect(target).toBeInViewport({ ratio: 1 });
     });
 }
@@ -252,7 +254,7 @@ test('when the connection returns, a slideshow that failures had stopped plays o
     test.setTimeout(90_000);
     for (const steps of [1, 2]) await page.route(`**/media/${after(steps)}/**`, (route) => route.abort());
     await openHome(page);
-    await expect(status(page)).toHaveText('Some photographs couldn’t load.', { timeout: 20_000 });
+    await expect(status(page)).toHaveText('Some photographs didn’t load.', { timeout: 20_000 });
     await context.setOffline(true);
     await page.unrouteAll();
     await context.setOffline(false);
@@ -589,7 +591,7 @@ async function darkStage(page: Page, testInfo: TestInfo, { viewport, follows, re
     if (failNext) {
         await tabTo(page, next(page));
         await page.keyboard.press('Enter');
-        await expect(status(page)).toHaveText(`Couldn’t load photograph ${at(after(1)).replace(' / ', ' of ')}`);
+        await expect(status(page)).toHaveText(`Photograph ${inWords(after(1))} didn’t load.`);
         await expectShown(page, HOME_OPENING);
     }
     const title = page.getByRole('heading', { level: 1 });

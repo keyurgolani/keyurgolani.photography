@@ -3,7 +3,7 @@
 import React, { useId, useLayoutEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { usePrefersReducedMotion } from '../motion/usePrefersReducedMotion';
-import { positionLabel } from '../positionLabel';
+import { positionLabel, positionRoom } from '../positionLabel';
 import styles from './HomeSequenceControls.module.css';
 
 interface HomeSequenceControlsProps {
@@ -75,8 +75,8 @@ const HomeSequenceControls: React.FC<HomeSequenceControlsProps> = ({
         <button ref={previousRef} type="button" className={styles.button} aria-label="Previous photograph" aria-busy={busy === 'prev' || undefined} onClick={onPrev}>
           <ChevronLeft size={24} aria-hidden="true" />
         </button>
-        {/* Padded to the digits of the total, as the Viewer's is (#4, #7): 07 / 12, 007 / 115. */}
-        <span className={styles.position} hidden={uncounted} aria-hidden={loading || undefined}>
+        {/* As the Viewer's (#4, #7): 7 / 12, 7 / 115, with room for 115 / 115. */}
+        <span className={styles.position} style={positionRoom(count)} hidden={uncounted} aria-hidden={loading || undefined}>
           {loading ? 'Loading' : positionLabel(index + 1, count)}
         </span>
         <button ref={nextRef} type="button" className={styles.button} aria-label="Next photograph" aria-busy={busy === 'next' || undefined} onClick={onNext}>

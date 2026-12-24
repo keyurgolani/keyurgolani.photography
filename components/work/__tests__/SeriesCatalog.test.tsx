@@ -353,8 +353,8 @@ describe('WorkCoverImage', () => {
         expect(container.querySelector('img')).toBeNull();
         expect(container.querySelector('picture')).toBeNull();
         const fallback = container.querySelector('[data-cover="unavailable"]');
-        expect(fallback).toHaveTextContent('Cover unavailable');
-        expect(fallback?.querySelector('[aria-hidden="true"]')).toHaveTextContent('Cover unavailable');
+        expect(fallback).toHaveTextContent('This cover didn’t load.');
+        expect(fallback?.querySelector('[aria-hidden="true"]')).toHaveTextContent('This cover didn’t load.');
     });
 
     it('asks for a failed cover again when the connection returns', () => {

@@ -7,7 +7,7 @@ import type { PublishedViewerPhoto, ViewerImage } from '@/lib/catalog/projection
 import StoryViewer, { type StoryViewerProps } from '../StoryViewer';
 import { fitSizes } from '../viewerSizes';
 import { preloadsIn, serverHtml } from '@/test/helpers/serverHtml';
-import { FAILED_LABEL, HIDE_TECHNICAL, RETRY_LABEL, SHOW_TECHNICAL, TECHNICAL_SOURCE, UNAVAILABLE_LABEL, accentValue, positionLabel, positionText, technicalFacts, viewerTitle } from '../viewerLabels';
+import { FAILED_LABEL, RETRY_LABEL, TECHNICAL_LABEL, UNAVAILABLE_LABEL, accentValue, positionLabel, positionText, technicalFacts, viewerTitle } from '../viewerLabels';
 
 // The props Link gets, as attributes, so a test can see a move replaces the history entry and nothing prefetches.
 vi.mock('next/link', () => ({
@@ -82,10 +82,10 @@ describe('StoryViewer', () => {
         if (!header) throw new Error('No header');
         // The heading says the series and the place in it (#7): "{series title}, photograph 3 of 12".
         expect(within(header).getByRole('heading', { level: 1 })).toHaveAccessibleName('Fixture series, photograph 3 of 12');
-        expect(header).toHaveTextContent('03 / 12');
-        // The padded form is for the eye; a screen reader reads the heading's spelled-out position instead.
-        expect(within(header).getByText('03 / 12')).toHaveAttribute('aria-hidden', 'true');
-        expect(isInaccessible(within(header).getByText('03 / 12'))).toBe(true);
+        expect(header).toHaveTextContent('3 / 12');
+        // The numbers are for the eye; a screen reader reads the heading's spelled-out position instead.
+        expect(within(header).getByText('3 / 12')).toHaveAttribute('aria-hidden', 'true');
+        expect(isInaccessible(within(header).getByText('3 / 12'))).toBe(true);
         expect(within(header).getByRole('link', { name: 'Close' })).toHaveAttribute('href', '/work/fixture');
         expect(within(header).getByRole('button', { name: 'Zoom' })).toHaveAttribute('aria-pressed', 'false');
         // The Viewer is its own surface, with no SiteNav.
@@ -167,12 +167,11 @@ describe('StoryViewer', () => {
         // With a caption the reading area shows only the caption: the description is the image's alt (#7).
         expect(within(reading).queryByText('Description')).toBeNull();
         expect(within(reading).queryByText('A fixture description of the visible scene.')).toBeNull();
-        const toggle = within(reading).getByRole('button', { name: SHOW_TECHNICAL });
+        const toggle = within(reading).getByRole('button', { name: TECHNICAL_LABEL });
         expect(toggle).toHaveAttribute('aria-expanded', 'false');
         const panel = container.querySelector(`#${CSS.escape(toggle.getAttribute('aria-controls') ?? '')}`);
         expect(panel).not.toBeNull();
         expect(panel).not.toBeVisible();
-        expect(panel).toHaveTextContent(TECHNICAL_SOURCE);
         // Camera facts never stand in for authored copy.
         for (const fact of ['Fixture Model', 'f/2.8']) {
             expect(within(reading).getByText(fact).closest('[hidden]')).toBe(panel);
@@ -181,11 +180,11 @@ describe('StoryViewer', () => {
 
     it('shows and hides the technical details without moving focus off the toggle', () => {
         renderViewer();
-        const toggle = screen.getByRole('button', { name: SHOW_TECHNICAL });
+        const toggle = screen.getByRole('button', { name: TECHNICAL_LABEL });
         toggle.focus();
         fireEvent.click(toggle);
         expect(toggle).toHaveAttribute('aria-expanded', 'true');
-        expect(toggle).toHaveAccessibleName(HIDE_TECHNICAL);
+        expect(toggle).toHaveAccessibleName(TECHNICAL_LABEL);
         expect(document.activeElement).toBe(toggle);
         const facts = screen.getAllByRole('term')[0].closest('dl');
         expect(facts).toBeVisible();
@@ -200,7 +199,7 @@ describe('StoryViewer', () => {
     it('brings the technical details into view when a press opens them, not when one closes them', () => {
         const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
         renderViewer();
-        const toggle = screen.getByRole('button', { name: SHOW_TECHNICAL });
+        const toggle = screen.getByRole('button', { name: TECHNICAL_LABEL });
         expect(scrolled, 'at rest').not.toHaveBeenCalled();
         fireEvent.click(toggle);
         expect(scrolled.mock.contexts).toEqual([document.getElementById(toggle.getAttribute('aria-controls')!)]);
@@ -253,7 +252,7 @@ describe('StoryViewer', () => {
         expect(screen.queryByRole('region', { name: 'Photograph 3 of 12' })).toBeNull();
         const header = container.querySelector('header')!;
         // The visible position stays, hidden from a screen reader, which hears the place on the image.
-        expect(within(header).getByText('03 / 12')).toHaveAttribute('aria-hidden', 'true');
+        expect(within(header).getByText('3 / 12')).toHaveAttribute('aria-hidden', 'true');
         expect(header.querySelector('.sr-only')).toBeNull();
         expect(within(header).getByRole('heading', { level: 1 })).toHaveAccessibleName('Fixture series');
         // The reading area keeps its title line, so the layout keeps its height.
@@ -287,7 +286,7 @@ describe('StoryViewer', () => {
         const missing = container.querySelector('[data-photo="unavailable"]');
         // It says what happened, keeps the alt for everyone, and offers Retry (#7).
         expect(missing).toHaveTextContent(FAILED_LABEL);
-        expect(FAILED_LABEL).toBe('This photograph could not be loaded.');
+        expect(FAILED_LABEL).toBe('This photograph didn’t load.');
         expect(within(missing as HTMLElement).getByText(FAILED_LABEL).className).toMatch(/failedLabel/);
         expect(within(missing as HTMLElement).getByText('A fixture description of the visible scene.')).toBeInTheDocument();
         expect(within(missing as HTMLElement).getByRole('button', { name: RETRY_LABEL })).toBeInTheDocument();
@@ -332,7 +331,7 @@ describe('StoryViewer', () => {
         // No image carries the alt, so the reading area keeps the description, caption or not, and a screen reader hears it.
         expect(within(reading).getByText('A fixture description of the visible scene.')).toBeInTheDocument();
         expect(isInaccessible(within(reading).getByText('A fixture description of the visible scene.'))).toBe(false);
-        expect(within(reading).getByRole('button', { name: SHOW_TECHNICAL })).toBeEnabled();
+        expect(within(reading).getByRole('button', { name: TECHNICAL_LABEL })).toBeEnabled();
         expect(container.innerHTML).not.toContain('/media/');
     });
 
@@ -528,10 +527,10 @@ describe('StoryViewer', () => {
         }
     });
 
-    it('pads the header to the digits of the total', () => {
+    it('says the place plainly, whatever the total', () => {
         const { container } = renderViewer({ viewer: model({}, { position: 7, total: 120 }) });
         const header = container.querySelector('header')!;
-        expect(within(header).getByText('007 / 120')).toHaveAttribute('aria-hidden', 'true');
+        expect(within(header).getByText('7 / 120')).toHaveAttribute('aria-hidden', 'true');
         expect(within(header).getByRole('heading', { level: 1 })).toHaveAccessibleName('Fixture series, photograph 7 of 120');
     });
 
@@ -582,8 +581,8 @@ describe('StoryViewer', () => {
 });
 
 describe('viewerLabels', () => {
-    it('pads the visible position to the digits of the total, never under two, and spells it out for a screen reader', () => {
-        expect([positionLabel(3, 12), positionLabel(1, 1), positionLabel(12, 120), positionLabel(7, 120)]).toEqual(['03 / 12', '01 / 01', '012 / 120', '007 / 120']);
+    it('writes the visible position plainly, and spells it out for a screen reader', () => {
+        expect([positionLabel(3, 12), positionLabel(1, 1), positionLabel(12, 120), positionLabel(7, 120)]).toEqual(['3 / 12', '1 / 1', '12 / 120', '7 / 120']);
         expect(positionText(3, 12)).toBe('Photograph 3 of 12');
     });
 
@@ -591,12 +590,17 @@ describe('viewerLabels', () => {
         const rows = (technical: Parameters<typeof technicalFacts>[0]) => technicalFacts(technical).map(({ label, value }) => `${label}: ${value}`);
         expect(rows({ Make: 'Canon', Model: 'Canon EOS R5', LensModel: 'RF24-70mm F2.8 L IS USM', FocalLength: '35', FNumber: '1.8', ExposureTime: '1/200', ISO: '400' })).toEqual([
             'Camera: Canon EOS R5',
-            'Lens: RF24-70mm F2.8 L IS USM',
+            'Lens: RF24–70mm F2.8 L IS USM',
             'Focal length: 35 mm',
             'Aperture: f/1.8',
             'Exposure: 1/200 s',
             'ISO: 400',
         ]);
+        // A lens as a photographer writes it: no needless zeros, and a dash for a range. A real decimal stays.
+        expect(rows({ LensModel: '150.0-600.0 mm f/5.0-6.3' })).toEqual(['Lens: 150–600 mm f/5–6.3']);
+        expect(rows({ LensModel: '105.0 mm f/2.8' })).toEqual(['Lens: 105 mm f/2.8']);
+        expect(rows({ LensModel: 'AF-S Nikkor 24-120mm f/4G ED VR' })).toEqual(['Lens: AF-S Nikkor 24–120mm f/4G ED VR']);
+        expect(rows({ LensModel: '  ' })).toEqual([]);
         // A make the model doesn't start with leads; a corporate make the model shortens is said once.
         expect(rows({ Make: 'SONY', Model: 'ILCE-7M3' })).toEqual(['Camera: SONY ILCE-7M3']);
         expect(rows({ Make: 'NIKON CORPORATION', Model: 'NIKON Z 6' })).toEqual(['Camera: NIKON Z 6']);

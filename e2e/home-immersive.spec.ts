@@ -24,7 +24,7 @@ test.use({ baseURL: CATALOG_ORIGIN });
 function at(steps: number): string {
     const count = HOME_ORDER.length;
     const index = (((HOME_ORDER.indexOf(HOME_OPENING) + steps) % count) + count) % count;
-    return `${String(index + 1).padStart(2, '0')} / ${String(count).padStart(2, '0')}`;
+    return `${index + 1} / ${count}`;
 }
 
 /** HOME_CHROME_IDLE_MS and HOME_CHROME_FADE_MS in components/home/homeChromeConfig.ts. */
@@ -51,7 +51,7 @@ const next = (page: Page) => page.getByRole('button', { name: 'Next photograph',
 const pause = (page: Page) => page.getByRole('button', { name: 'Pause slideshow', exact: true });
 const play = (page: Page) => page.getByRole('button', { name: 'Play slideshow', exact: true });
 const playback = (page: Page) => pause(page).or(play(page));
-const position = (page: Page) => group(page).getByText(/^\d{2,} \/ \d{2,}$/);
+const position = (page: Page) => group(page).getByText(/^\d+ \/ \d+$/);
 const playbackLabel = (page: Page) => playback(page).getByText(/^(Pause|Play)$/);
 const sequenceControls = (page: Page) => previous(page).or(next(page)).or(playback(page));
 /** Every control in the chrome. */
@@ -289,11 +289,11 @@ const chromeFadeMs = (page: Page) =>
         return ms(durations[index % durations.length]) + ms(delays[index % delays.length]);
     });
 
-/** The slideshow position `steps` on from `text`, such as 04 / 04 after 03 / 04. */
+/** The slideshow position `steps` on from `text`, such as 4 / 4 after 3 / 4. */
 function positionAfter(text: string | null, steps: number) {
     const [current, count] = (text ?? '').split(' / ').map(Number);
     const value = ((((current - 1 + steps) % count) + count) % count) + 1;
-    return `${String(value).padStart(2, '0')} / ${String(count).padStart(2, '0')}`;
+    return `${value} / ${count}`;
 }
 
 /** Whether the photograph on screen fills the viewport, within 1 px on every side. */

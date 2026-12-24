@@ -80,7 +80,7 @@ describe('openerOf', () => {
         ['a path below the photograph', `photo-${PHOTO}`, `/work/harbor/photo/${PHOTO}/more`],
         ['the series page itself', COVER_ID, '/work/harbor'],
         ['another origin', `photo-${PHOTO}`, `https://elsewhere.example.test/work/harbor/photo/${PHOTO}`],
-        ['All work', '', '/work'],
+        ['All bodies of work', '', '/work'],
     ])('ignores %s', (_label, id, href) => {
         expect(openerOf(link(id, href), '/work/harbor', BASE)).toBeNull();
     });
@@ -102,7 +102,7 @@ describe('restoreReturn and scheduleRestore', () => {
             <main>
                 <figure><a id="${COVER_ID}" href="/work/harbor/photo/${OTHER}">Cover</a></figure>
                 <section aria-labelledby="series-sequence">
-                    <h2 id="series-sequence">Sequence</h2>
+                    <h2 id="series-sequence">Photographs</h2>
                     <ol><li><a id="photo-${OTHER}" href="/work/harbor/photo/${OTHER}">Other</a></li><li><a id="photo-${PHOTO}" href="/work/harbor/photo/${PHOTO}">Entry</a></li></ol>
                 </section>
             </main>`;
@@ -403,7 +403,7 @@ describe('the heading fallback (#5, B5)', () => {
             <main>
                 <h1 id="${SERIES_TITLE_ID}">Harbor</h1>
                 <section aria-labelledby="series-sequence">
-                    <h2 id="series-sequence">Sequence</h2>
+                    <h2 id="series-sequence">Photographs</h2>
                     <ol><li><a id="photo-${PHOTO}" href="/work/harbor/photo/${PHOTO}">Entry</a></li></ol>
                 </section>
             </main>`;

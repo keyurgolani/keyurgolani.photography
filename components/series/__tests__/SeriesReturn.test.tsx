@@ -28,13 +28,13 @@ const PAGE = `
         <h1 id="${SERIES_TITLE_ID}">Harbor</h1>
         <figure><a id="${COVER_ID}" href="/work/harbor/photo/${B}"><span data-photo="cover"></span></a></figure>
         <section aria-labelledby="series-sequence">
-            <h2 id="series-sequence">Sequence</h2>
+            <h2 id="series-sequence">Photographs</h2>
             <ol>
                 <li><a id="photo-${A}" href="/work/harbor/photo/${A}"><span data-position>1</span></a></li>
                 <li><a id="photo-${B}" href="/work/harbor/photo/${B}"><span data-position>2</span></a></li>
             </ol>
         </section>
-        <a id="all-work" href="/work">All work</a>
+        <a id="all-work" href="/work">All bodies of work</a>
         <a id="elsewhere" href="/work/ridge/photo/${A}">Ridge</a>
     </main>`;
 

@@ -14,7 +14,7 @@ export const ACCEPTANCE = [
   { name: 'Home, one double-tap with VoiceOver', area: 'Home', title: [/double-tap/i, /VoiceOver on iOS Safari/], body: [/Next photograph/, /Work/] },
   { name: 'Home, one double-tap with TalkBack', area: 'Home', title: [/double-tap/i, /TalkBack on Android Chrome/], body: [/Next photograph/] },
   { name: 'Home, Enter in macOS Safari with a mouse', area: 'Home', title: [/Enter/, /macOS Safari, with a mouse/], body: [/does nothing|activates nothing/i, /controls come back/] },
-  { name: 'Home, All bodies of work and All work', area: 'Home', title: [/link/i], body: [/All bodies of work/, /All work/] },
+  { name: 'All bodies of work, on Home and a series', area: 'Home', title: [/link/i], body: [/All bodies of work/, /back to the series list/] },
   { name: 'the navigation and the current page', area: 'Site navigation and the theme menu', title: [/navigation/i, /current page/i, /iOS and macOS Safari/], body: [/Primary/, /current page/] },
   { name: 'the theme menu', area: 'Site navigation and the theme menu', title: [/theme menu/i, /iOS and macOS Safari/], body: [/five/, /radio/, /Escape/, /focus/] },
   { name: "Work's statement and count read twice", area: 'Site navigation and the theme menu', title: [/Work/], body: [/statement and the count/, /again/] },

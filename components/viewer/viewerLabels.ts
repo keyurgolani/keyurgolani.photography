@@ -1,24 +1,22 @@
 // Interface copy and labels for the Viewer (#7). Nothing from the catalog, so
 // the client component and its tests read them without pulling it in.
 
-import { positionLabel as paddedPosition } from '../positionLabel';
-
 export const CLOSE_LABEL = 'Close';
 export const ZOOM_LABEL = 'Zoom';
 /** The series page's missing-image copy (#5), for a photo whose revision holds no usable set. */
 export const UNAVAILABLE_LABEL = 'Photograph unavailable';
-/** A photograph whose file failed, its WebP retry included (#6): said above its alt, with Retry. */
-export const FAILED_LABEL = 'This photograph could not be loaded.';
-export const RETRY_LABEL = 'Retry';
+/** A photograph whose file failed, its WebP retry included (#6): said above its alt, with RETRY_LABEL. */
+export const FAILED_LABEL = 'This photograph didn’t load.';
+
+/** The button under it. */
+export const RETRY_LABEL = 'Try again';
 export const PREVIOUS_LABEL = 'Previous photograph';
 export const NEXT_LABEL = 'Next photograph';
 export const DESCRIPTION_LABEL = 'Description';
-export const SHOW_TECHNICAL = 'Show technical details';
-export const HIDE_TECHNICAL = 'Hide technical details';
+/** The camera panel's button. Its chevron, and aria-expanded, say whether it's open. */
+export const TECHNICAL_LABEL = 'Camera details';
 /** The last photograph's way on, before the next series' title, as the end of the series page says it. */
 export const NEXT_SERIES_LABEL = 'Next series:';
-/** Says where the panel's facts come from, so they never read as authored copy. */
-export const TECHNICAL_SOURCE = 'Read from the camera file';
 
 /** #10's allowlisted keys, as the panel reads them. */
 type TechnicalKey = 'Make' | 'Model' | 'LensModel' | 'FocalLength' | 'FNumber' | 'ExposureTime' | 'ISO';
@@ -59,15 +57,19 @@ function camera(make: string | undefined, model: string | undefined): string | n
     return first(name) === first(brand) ? name : `${brand} ${name}`;
 }
 
+/** A lens as a photographer writes it: `150–600 mm f/5–6.3` from the file's `150.0-600.0 mm f/5.0-6.3`. The stored name stays. */
+function lens(name: string | undefined): string | null {
+    return name?.trim().replace(/(\d)\.0(?!\d)/g, '$1').replace(/(\d)-(?=\d)/g, '$1–') || null;
+}
+
 /** The technical panel's rows (#7): the camera's name, then each fact in its unit, and only what reads as a value. */
 export function technicalFacts(technical: Partial<Record<TechnicalKey, string>>): { key: keyof typeof TECHNICAL_LABELS; label: string; value: string }[] {
     const focal = positiveNumber(technical.FocalLength);
     const aperture = positiveNumber(technical.FNumber);
     const iso = positiveNumber(technical.ISO);
-    const lens = technical.LensModel?.trim() || null;
     const values: Record<keyof typeof TECHNICAL_LABELS, string | null> = {
         camera: camera(technical.Make, technical.Model),
-        LensModel: lens,
+        LensModel: lens(technical.LensModel),
         FocalLength: focal === null ? null : `${focal} mm`,
         FNumber: aperture === null ? null : `f/${aperture}`,
         ExposureTime: exposure(technical.ExposureTime),
@@ -79,10 +81,8 @@ export function technicalFacts(technical: Partial<Record<TechnicalKey, string>>)
     });
 }
 
-/** The mockup's `NN / NN`, padded to the digits of the total (`007 / 120`), through the helper Home shares. */
-export function positionLabel(position: number, total: number): string {
-    return paddedPosition(position, total);
-}
+/** The header's position, `7 / 120`, through the helper Home shares. */
+export { positionLabel } from '../positionLabel';
 
 /**
  * The heading's name, its aria-label (#7): "{series}, photograph N of T", from the same title the heading shows. A
@@ -92,7 +92,7 @@ export function headingLabel(seriesTitle: string, position: number, total: numbe
     return namedByPlace ? seriesTitle : `${seriesTitle}, photograph ${position} of ${total}`;
 }
 
-/** The same position for a screen reader, which would read the padded form as digits and a slash. */
+/** The same position for a screen reader, which would read the header's as digits and a slash. */
 export function positionText(position: number, total: number): string {
     return `Photograph ${position} of ${total}`;
 }
@@ -126,7 +126,7 @@ export function failedText(moved: string | null): string {
 
 /** A move asked for offline, by the controls and in the live region (#178). It doesn't navigate. */
 export function offlineText(step: 'previous' | 'next'): string {
-    return `You're offline. The ${step} photograph couldn't load.`;
+    return `You’re offline. The ${step} photograph didn’t load.`;
 }
 
 /** A photograph unpublished, or moved to another series, while the Viewer had it open or was moving to it (#178). */

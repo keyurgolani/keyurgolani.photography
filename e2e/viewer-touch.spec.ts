@@ -32,7 +32,7 @@ const announcer = (page: Page) => viewer(page).locator('[data-viewer-announcer]'
 const moved = (position: number, total: number) => new RegExp(`^Photograph ${position} of ${total}(\\. |$)`);
 const dialog = (page: Page) => page.getByRole('dialog', { name: /^Fixture harbor/ });
 const entry = (page: Page, photoId: string) => page.locator(`[id="photo-${photoId}"]`);
-const technical = (page: Page) => viewer(page).getByRole('button', { name: /^(Show|Hide) technical details$/ });
+const technical = (page: Page) => viewer(page).getByRole('button', { name: 'Camera details', exact: true });
 
 function runsOn(testInfo: TestInfo, ...projects: string[]): void {
     test.skip(!projects.includes(testInfo.project.name), `Runs on ${projects.join(' and ')}.`);
@@ -149,7 +149,7 @@ async function holdPages(page: Page, photoIds: readonly string[], ms = 1500): Pr
 /** The URL and header still show photograph `n` of 3. */
 async function expectStill(page: Page, photoId: string, n: number): Promise<void> {
     await expect(page).toHaveURL(`${origin()}${href(photoId)}`);
-    await expect(header(page)).toContainText(`0${n} / 03`);
+    await expect(header(page)).toContainText(`${n} / 3`);
 }
 
 test.describe('swipe', () => {
@@ -354,7 +354,7 @@ test.describe('the photograph follows the finger (9a)', () => {
         // The header, the counter, and the reading area stay put while it's held.
         expect(await header(page).boundingBox()).toEqual(before.header);
         expect(await viewer(page).locator('[data-viewer-reading]').boundingBox()).toEqual(before.reading);
-        await expect(header(page)).toContainText('02 / 03');
+        await expect(header(page)).toContainText('2 / 3');
         // Back to 40 px, short of the rule, and lifted there: it slides back, and nothing changes.
         await finger.moveTo({ x: from.x - 40, y: from.y + 3 });
         await page.waitForTimeout(120);
@@ -531,7 +531,7 @@ test.describe('the photograph follows the finger (9a)', () => {
             await openPage(page, P[0]);
             if (press === 'key') await page.keyboard.press('ArrowRight');
             else await button(page, 'Next photograph').tap();
-            await expect(header(page)).toContainText('02 / 03');
+            await expect(header(page)).toContainText('2 / 3');
             // A quick swipe back, as after a tap on Next.
             const from = await centerOf(stage(page));
             const finger = await holdFinger(page, from);
@@ -544,7 +544,7 @@ test.describe('the photograph follows the finger (9a)', () => {
             expect(new URL(page.url()).pathname, `${press}: still on its way`).toBe(href(P[0]));
             expect(await offset(page), `${press}: no settle`).toBe(0);
             await expect(track(page)).not.toHaveAttribute('data-moving');
-            await expect(header(page)).toContainText('02 / 03');
+            await expect(header(page)).toContainText('2 / 3');
             // Both the idle prefetch and the move's own request are held, so give it their time.
             await expect(page).toHaveURL(`${origin()}${href(P[1])}`, { timeout: 10_000 });
             await expectStill(page, P[1], 2);
@@ -560,7 +560,7 @@ test.describe('the photograph follows the finger (9a)', () => {
         await flick(page, await centerOf(stage(page)), -60);
         await expect.poll(held, 'the move asked for photograph 2').toBeGreaterThan(0);
         // On its way: the counter shows the move, and the words under the photograph are the old ones at full opacity.
-        await expect(header(page)).toContainText('02 / 03');
+        await expect(header(page)).toContainText('2 / 3');
         for (let look = 0; look < 5; look++) {
             const words = await reading.evaluate((element) => ({
                 text: element.querySelector('h2')?.textContent,
@@ -904,7 +904,7 @@ test.describe('double-tap', () => {
         // the arrows' row. A 3:2 one zoomed is shorter than the stage, which then keeps its height and covers nothing.
         await page.goto(`${origin()}${href(SHAPES[1], 'shapes')}`);
         await waitForHydration(page);
-        await expect(header(page)).toContainText('02 / 03');
+        await expect(header(page)).toContainText('2 / 3');
         const heard = await recordLive(page, VIEWER_STATUS);
         for (const name of ['Next photograph', 'Previous photograph']) {
             const at = await centerOf(button(page, name));
@@ -918,7 +918,7 @@ test.describe('double-tap', () => {
             await expect(zoom).toHaveAttribute('aria-pressed', 'false');
             await page.waitForTimeout(300);
             await expect(page).toHaveURL(`${origin()}${href(SHAPES[1], 'shapes')}`);
-            await expect(header(page)).toContainText('02 / 03');
+            await expect(header(page)).toContainText('2 / 3');
             await expect(announcer(page)).toHaveText('');
             expect(await heard(), `${name}: nothing announced since the first gesture began`).toEqual([]);
             await settled(page);
@@ -1082,7 +1082,7 @@ test.describe('arrows under the open modal', () => {
         await header(page).evaluate(
             (element) =>
                 new Promise<void>((resolve) => {
-                    const arrived = () => (element.textContent ?? '').includes('01 / 03');
+                    const arrived = () => (element.textContent ?? '').includes('1 / 3');
                     const done = () => requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
                     if (arrived()) return done();
                     const observer = new MutationObserver(() => {

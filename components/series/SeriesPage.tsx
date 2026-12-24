@@ -9,7 +9,7 @@ import SeriesPhoto from './SeriesPhoto';
 import SeriesReturn from './SeriesReturn';
 import SeriesSequence from './SeriesSequence';
 import { coverSizes, tallCover } from './seriesCopy';
-import { altOf, capturedSource, coverEntryName, placesSource, yearsLabel } from './seriesLabels';
+import { altOf, coverEntryName, datedNote, placedNote, yearsLabel } from './seriesLabels';
 import { COVER_ID } from './returnPosition';
 import styles from './SeriesPage.module.css';
 
@@ -20,19 +20,21 @@ export interface SeriesPageProps {
 }
 
 /** Interface copy for the derived facts, apart from the authored text. */
-export const FACTS_HEADING = 'From the published photographs';
-export const ALL_WORK = 'All work';
+export const FACTS_HEADING = 'In this series';
+export const ALL_WORK = 'All bodies of work';
 export const NEXT_SERIES = 'Next series';
 /**
- * The top All work link's name (#5). Both links go to this series' entry on Work, and the contract's rule 2 gives every control a name of
+ * The top All bodies of work link's name (#5). Both links go to this series' entry on Work, and the contract's rule 2 gives every control a name of
  * its own, so the top one says where it goes. It starts with the visible words (WCAG 2.5.3), and the end one keeps
  * plain ALL_WORK.
  */
 export const ALL_WORK_TOP_NAME = `${ALL_WORK}, back to the series list`;
 
-/** The derived facts, each with where it came from, so none reads as authored copy. */
+/** The derived facts, under a heading of their own, so none reads as authored copy. A fact that only some of the photographs carry says how many. */
 function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
     const captured = facts.captured;
+    const dated = captured && datedNote(captured.datedCount, total);
+    const placed = facts.locations && placedNote(facts.locations.placedCount, total);
     return (
         <section className={styles.facts} aria-labelledby="series-facts">
             <h2 id="series-facts" className={styles.factsHeading}>
@@ -41,19 +43,14 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
             <dl className={styles.factList}>
                 <div className={styles.fact}>
                     <dt>Photographs</dt>
-                    <dd data-source={facts.photoCount.source}>
-                        {facts.photoCount.value}
-                        <span className={styles.source}>Counted from the published sequence</span>
-                    </dd>
+                    <dd data-source={facts.photoCount.source}>{facts.photoCount.value}</dd>
                 </div>
                 {captured !== null && (
                     <div className={styles.fact}>
                         <dt>Captured</dt>
                         <dd data-source={captured.source}>
                             {yearsLabel(captured)}
-                            <span className={styles.source}>
-                                {capturedSource(captured.datedCount, total)}
-                            </span>
+                            {dated !== null && <span className={styles.source}>{dated}</span>}
                         </dd>
                     </div>
                 )}
@@ -66,7 +63,7 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
                                     <li key={place}>{place}</li>
                                 ))}
                             </ul>
-                            <span className={styles.source}>{placesSource(facts.locations.placedCount, total)}</span>
+                            {placed !== null && <span className={styles.source}>{placed}</span>}
                         </dd>
                     </div>
                 )}
@@ -79,7 +76,7 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
  * A published series in Gallery After Hours (#5): the title, the authored
  * statement, the cover as the one decisive photograph, the derived facts set
  * apart under it, then the authored sequence, cut into its chapters without
- * reordering. An All work link sits above the title and another at the end,
+ * reordering. An All bodies of work link sits above the title and another at the end,
  * with Work's own end links (SeriesEndLinks), so the way on is there at both ends of a long sequence, and before the
  * end ones a link to the next series in the owner's order, by its cover and
  * its title; after the last series there's none. The sequence is
@@ -148,7 +145,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                             />
                         </Link>
                         <figcaption className={styles.stageNote}>
-                            Photograph {cover.position} of {total}
+                            {cover.title === null ? 'Photograph' : `${cover.title},`} {cover.position} of {total}
                         </figcaption>
                     </figure>
                 )}

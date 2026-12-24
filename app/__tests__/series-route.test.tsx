@@ -452,10 +452,10 @@ describe('the page', () => {
         expect(doc.querySelector('main b')).toBeNull();
     });
 
-    it('sets the derived facts apart under their own heading, each naming its source', async () => {
+    it('sets the derived facts apart under their own heading, and says when only some photographs carry one', async () => {
         const doc = await documentOf();
         const facts = doc.querySelector('section[aria-labelledby="series-facts"]');
-        expect(facts?.querySelector('h2')?.textContent).toBe('From the published photographs');
+        expect(facts?.querySelector('h2')?.textContent).toBe('In this series');
         const rows = [...(facts?.querySelectorAll('dl > div') ?? [])].map((row) => ({
             term: row.querySelector('dt')?.textContent,
             source: row.querySelector('dd')?.getAttribute('data-source'),
@@ -464,9 +464,9 @@ describe('the page', () => {
         const derived = content.series[0].derived;
         const years = [derived.capturedFrom, derived.capturedTo].map((date) => date?.slice(0, 4));
         expect(rows).toEqual([
-            { term: 'Photographs', source: 'published-sequence', text: '6Counted from the published sequence' },
-            { term: 'Captured', source: 'capture-dates', text: `${years[0]} to ${years[1]}From capture dates, 5 of 6 dated` },
-            { term: 'Locations', source: 'photograph-records', text: 'Fixture location oneFixture location twoFrom the photograph records, 2 of 6 with a place' },
+            { term: 'Photographs', source: 'published-sequence', text: '6' },
+            { term: 'Captured', source: 'capture-dates', text: `${years[0]} to ${years[1]}5 of 6 dated` },
+            { term: 'Locations', source: 'photograph-records', text: 'Fixture location oneFixture location two2 of 6 with a place' },
         ]);
     });
 
@@ -488,7 +488,7 @@ describe('the page', () => {
         const terms = [...doc.querySelectorAll('section[aria-labelledby="series-facts"] dt')].map((term) => term.textContent);
         expect(terms).toEqual(['Photographs', 'Captured']);
         const year = content.series[1].derived.capturedFrom?.slice(0, 4);
-        expect(doc.querySelector('dd[data-source="capture-dates"]')?.textContent).toBe(`${year}From capture dates`);
+        expect(doc.querySelector('dd[data-source="capture-dates"]')?.textContent).toBe(String(year));
         const undated = structuredClone(content);
         for (const photo of undated.photos) delete photo.capturedAt;
         delete undated.series[1].derived.capturedFrom;
@@ -570,7 +570,7 @@ describe('the page', () => {
     it('cuts chapters out of the one order: a lead run, then each chapter\'s list starting at its position', async () => {
         const doc = await documentOf();
         const sequence = doc.querySelector('section[aria-labelledby="series-sequence"]');
-        expect(sequence?.querySelector('h2')?.textContent).toBe('Sequence');
+        expect(sequence?.querySelector('h2')?.textContent).toBe('Photographs');
         const lists = [...(sequence?.querySelectorAll('ol') ?? [])].map((list) => ({
             heading: list.closest('section[aria-labelledby^="series-chapter-"]')?.querySelector('h3')?.textContent ?? null,
             start: list.getAttribute('start'),
@@ -644,6 +644,7 @@ describe('the page', () => {
         // The entry leaves the description to its caption. The cover has none, so its name keeps it.
         expect(doc.getElementById(`photo-${P[1]}`)?.getAttribute('aria-label')).toBe('Fixture cover title, photograph 3 of 6');
         const coverName = photoEntryName({ title: 'Fixture cover title', alt: { kind: 'described', text: describedText(P[1]) ?? '' }, position: 3, total: 6 });
+        expect(doc.querySelector('main figure figcaption')?.textContent).toBe('Fixture cover title, 3 of 6');
         expect(doc.getElementById('series-cover')?.getAttribute('aria-label')).toBe(`${coverName}, series cover`);
     });
 
@@ -686,12 +687,12 @@ describe('the page', () => {
         expect(doc.querySelector('main figcaption')?.textContent).toBe('Photograph 1 of 1');
     });
 
-    it('has an All work link to its entry on /work above the title and another after the last entry, among the links Work ends with, with the next series, if any, just before them', async () => {
+    it('has an All bodies of work link to its entry on /work above the title and another after the last entry, among the links Work ends with, with the next series, if any, just before them', async () => {
         const doc = await documentOf();
         const links = [...doc.querySelectorAll('main a')];
-        expect(links.slice(-4).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['Back to top', '#series-title'], ['All work', '/work#series-fixture-a'], ['Home', '/'], ['About', '/about']]);
+        expect(links.slice(-4).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['Back to top', '#series-title'], ['All bodies of work', '/work#series-fixture-a'], ['Home', '/'], ['About', '/about']]);
         // The first link in main, and before the h1 in the header (#5).
-        expect([links[0]?.textContent, links[0]?.getAttribute('href')]).toEqual(['All work', '/work#series-fixture-a']);
+        expect([links[0]?.textContent, links[0]?.getAttribute('href')]).toEqual(['All bodies of work', '/work#series-fixture-a']);
         const header = doc.querySelector('main article header');
         expect(header?.firstElementChild?.querySelector('a')).toBe(links[0]);
         expect(links[0].compareDocumentPosition(doc.querySelector('h1') as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -703,7 +704,7 @@ describe('the page', () => {
         expect(last.filter((link) => !link.getAttribute('href')?.includes('/photo/')).map((link) => link.getAttribute('href'))).toEqual(['/work#series-fixture-b', '#series-after', '#series-title', '/work#series-fixture-b', '/', '/about']);
     });
 
-    it('names the two All work links apart, each name starting with its visible words (contract rule 2)', async () => {
+    it('names the two All bodies of work links apart, each name starting with its visible words (contract rule 2)', async () => {
         const doc = await documentOf();
         const links = [...doc.querySelectorAll('main a[href="/work#series-fixture-a"]')];
         expect(links).toHaveLength(2);
@@ -711,11 +712,11 @@ describe('the page', () => {
         const names = links.map((link) => link.getAttribute('aria-label') ?? link.textContent ?? '');
         expect(new Set(names).size).toBe(2);
         for (const [index, link] of links.entries()) {
-            expect(link.textContent).toBe('All work');
-            expect(names[index].startsWith('All work')).toBe(true);
+            expect(link.textContent).toBe('All bodies of work');
+            expect(names[index].startsWith('All bodies of work')).toBe(true);
         }
         // The top one is #5's new link, so it carries the longer name, and the end one keeps the one it had.
-        expect(names).toEqual(['All work, back to the series list', 'All work']);
+        expect(names).toEqual(['All bodies of work, back to the series list', 'All bodies of work']);
     });
 
     it('marks main with the served revision, as Work and Home do (#5)', async () => {
@@ -726,7 +727,7 @@ describe('the page', () => {
 
     // The server HTML only: renderToStaticMarkup also renders client components' first pass, so it can't show the page
     // works with JavaScript off. e2e/series.spec.ts's "with JavaScript disabled" checks that, in a browser.
-    it('puts the h1, the statement, the cover, every entry, and both All work links in the server HTML', async () => {
+    it('puts the h1, the statement, the cover, every entry, and both All bodies of work links in the server HTML', async () => {
         const page = await html();
         expect(page).toMatch(/<h1[^>]*>Fixture series A<\/h1>/);
         expect(page).toContain('<p>Fixture statement, first paragraph.</p>');
@@ -735,14 +736,14 @@ describe('the page', () => {
         const cover = doc.querySelector('main figure img');
         expect(cover?.getAttribute('src')).toMatch(new RegExp(`^/media/${P[1]}/`));
         expect([...doc.querySelectorAll('main figure picture source')].map((source) => source.getAttribute('srcset'))).toEqual([expect.stringContaining(`/media/${P[1]}/`), expect.stringContaining(`/media/${P[1]}/`)]);
-        // Every entry's link and image are there too, and both All work links, with no client step to add them.
+        // Every entry's link and image are there too, and both All bodies of work links, with no client step to add them.
         expect(entriesOf(doc)).toHaveLength(ORDER_A.length);
         expect([...doc.querySelectorAll('main a[href="/work#series-fixture-a"]')]).toHaveLength(2);
     });
 });
 
 describe('keyboard and touch order', () => {
-    it('makes All work, the cover, the way past the entries, the entries, the next series, and the end links the only focusable things in main, as plain links in DOM order with no tabindex', async () => {
+    it('makes All bodies of work, the cover, the way past the entries, the entries, the next series, and the end links the only focusable things in main, as plain links in DOM order with no tabindex', async () => {
         const doc = await documentOf();
         const all = [...doc.querySelectorAll('main a[href], main button, main input, main select, main textarea, main [tabindex]')];
         // Where "skip the photographs" lands takes focus, but is no stop of its own.

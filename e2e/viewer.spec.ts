@@ -30,7 +30,7 @@ const zoom = (page: Page) => header(page).getByRole('button', { name: 'Zoom' });
 // Buttons that outlive every move (#9), so focus stays on them.
 const previous = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Previous photograph' });
 const next = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Next photograph' });
-const technical = (page: Page) => page.getByRole('main').getByRole('button', { name: /^(Show|Hide) technical details$/ });
+const technical = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Camera details', exact: true });
 const photograph = (page: Page) => page.getByRole('main').locator('picture img');
 
 /** The header's heading as a screen reader hears it (#7), its aria-label: "{series title}, photograph N of T". */
@@ -77,12 +77,12 @@ test('a direct load renders the whole Viewer: series, position, photograph, auth
     expect(response.status()).toBe(200);
     const html = await response.text();
     expect(html).toMatch(/<h1[^>]*aria-label="Fixture harbor, photograph 1 of 3"[^>]*><span aria-hidden="true">Fixture harbor<\/span><\/h1>/);
-    expect(html).toContain('01 / 03');
+    expect(html).toContain('1 / 3');
     expect(html).toContain('Fixture authored caption.');
 
     const images = imageRequests(page);
     await openViewer(page, P[0]);
-    await expect(header(page)).toContainText('01 / 03');
+    await expect(header(page)).toContainText('1 / 3');
     // Close names this photograph, so the series focuses its entry (B5).
     await expect(close(page)).toHaveAttribute('href', `/work/harbor?photo=${P[0]}`);
     await expect(page.getByRole('heading', { level: 2 })).toHaveText('Fixture harbor at dusk');
@@ -197,17 +197,17 @@ test('Previous and Next stay inside the series and stop at the ends', async ({ p
     await expect(previous(page)).not.toHaveAttribute('disabled');
     await next(page).click();
     await expect(page).toHaveURL(`${origin()}${href(P[1])}`);
-    await expect(header(page)).toContainText('02 / 03');
+    await expect(header(page)).toContainText('2 / 3');
     await expect(previous(page)).not.toHaveAttribute('aria-disabled');
     await next(page).click();
     await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
-    await expect(header(page)).toContainText('03 / 03');
+    await expect(header(page)).toContainText('3 / 3');
     await expect(next(page)).toHaveAttribute('aria-disabled', 'true');
     // Pressing an end changes neither the photograph nor the URL. Playwright won't click an aria-disabled
     // control, so the press comes from the keyboard, as it would for anyone who can't reach it otherwise.
     await next(page).press('Enter');
     await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
-    await expect(header(page)).toContainText('03 / 03');
+    await expect(header(page)).toContainText('3 / 3');
     // The one-photo series has neither, and nothing but Close and the next series links anywhere.
     await page.goto(`${origin()}${href(P[3], 'ridge')}`);
     await waitForHydration(page);
@@ -233,7 +233,7 @@ test('the last photograph\'s words end with the next series, from its page and f
         await expect(page.locator('[data-surface="viewer"]')).toHaveCount(0);
         await page.goBack();
         await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
-        await expect(header(page)).toContainText('03 / 03');
+        await expect(header(page)).toContainText('3 / 3');
     }
 });
 
@@ -254,7 +254,7 @@ test('moves replace the history entry, so one Back leaves the Viewer for the pag
     // And Forward comes back to where the visitor left it.
     await page.goForward();
     await expect(page).toHaveURL(`${origin()}${href(P[1])}`);
-    await expect(header(page)).toContainText('02 / 03');
+    await expect(header(page)).toContainText('2 / 3');
 });
 
 // #6 gap 30: a photograph the visitor moves past before it finished stops loading (stopFetching.ts). Its /media
@@ -278,7 +278,7 @@ test('a photograph passed before it finished loading stops loading', async ({ pa
 
     await next(page).click();
     await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
-    await expect(header(page)).toContainText('03 / 03');
+    await expect(header(page)).toContainText('3 / 3');
     await expect
         .poll(() => failed.filter((request) => asked.includes(request.pathname)).map((request) => request.error), 'the passed photograph was stopped')
         .toContainEqual(expect.stringMatching(/ERR_ABORTED/));
@@ -307,7 +307,7 @@ test('with motion on, a photograph passed before it finished loading stops loadi
 
     await next(page).click();
     await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
-    await expect(header(page)).toContainText('03 / 03');
+    await expect(header(page)).toContainText('3 / 3');
     // Its slide out over, the passed photograph isn't beside the stage any more.
     await expect(page.locator('[data-viewer-peek]'), 'no peek once the slide has landed').toHaveCount(0);
     await expect
@@ -423,7 +423,7 @@ test('on a wide screen, the first screen ends on whole elements for every mix of
                 expect(shown[0].top, `${at}: "${shown[0].text}" shows`).toBeLessThan(line.innerHeight);
                 for (const piece of shown) if (!piece.running) expect(piece.bottom, `${at}: "${piece.text}" shows whole`).toBeLessThanOrEqual(line.innerHeight);
                 if (mix.photoId === FACTS_ONLY) {
-                    expect(shown.map((piece) => piece.text), at).toEqual(['Show technical details']);
+                    expect(shown.map((piece) => piece.text), at).toEqual(['Camera details']);
                     // The block takes the title line's height, and the button in it doesn't stretch to it.
                     expect(shown[0].bottom - shown[0].top, `${at}: the toggle keeps its height`).toBeCloseTo(44, 0);
                 } else {
@@ -741,7 +741,7 @@ test('Tab runs Close, Zoom, Previous, Next, and the technical toggle, and Enter 
             return active?.getAttribute('aria-label') ?? active?.textContent?.trim() ?? '';
         }));
     }
-    expect(names).toEqual(['Close', 'Zoom', 'Previous photograph', 'Next photograph', 'Show technical details']);
+    expect(names).toEqual(['Close', 'Zoom', 'Previous photograph', 'Next photograph', 'Camera details']);
 
     // The toggle keeps focus and opens with Enter, closes with Space.
     const toggle = technical(page);
@@ -835,7 +835,7 @@ test('one tap moves to the next photograph, and one tap opens the technical deta
     test.skip(!testInfo.project.use.hasTouch, 'Touch runs on the mobile project.');
     await openViewer(page, P[0]);
     await expectSingleTapActivates(next(page), () => expect(page).toHaveURL(`${origin()}${href(P[1])}`));
-    await expect(header(page)).toContainText('02 / 03');
+    await expect(header(page)).toContainText('2 / 3');
     await waitForHydration(page);
     await expectSingleTapActivates(technical(page), () => expect(technical(page)).toHaveAttribute('aria-expanded', 'true'));
 });
@@ -882,7 +882,7 @@ test('a failed photograph says so, keeps its alt, and Retry loads the same varia
     });
     await openViewer(page, P[1]);
     const missing = page.locator('[data-surface="viewer"] [data-photo="unavailable"]');
-    await expect(missing).toContainText('This photograph could not be loaded.');
+    await expect(missing).toContainText('This photograph didn’t load.');
     await expect(missing).toContainText('Fixture description of photograph 0002.');
     // The failed box carries the alt, so the reading area's copy stays hidden: heard once (bug 9).
     const tree = await page.locator('body').ariaSnapshot();
@@ -891,7 +891,7 @@ test('a failed photograph says so, keeps its alt, and Retry loads the same varia
     const rung = (path: string) => /\/(w\d+)\.(?:avif|webp)$/.exec(path)?.[1];
     const failedRung = rung(asked[asked.length - 1]);
     failing = false;
-    const retry = missing.getByRole('button', { name: 'Retry' });
+    const retry = missing.getByRole('button', { name: 'Try again' });
     await retry.focus();
     await retry.press('Enter');
     await expect.poll(() => photograph(page).evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
@@ -908,10 +908,10 @@ test('on a phone held sideways, a failed photograph says what happened, with Ret
         await page.setViewportSize(size);
         await openViewer(page, P[1]);
         const missing = page.locator('[data-surface="viewer"] [data-photo="unavailable"]');
-        await expect(missing).toContainText('This photograph could not be loaded.');
+        await expect(missing).toContainText('This photograph didn’t load.');
         // A long description, as a real one is.
         await missing.locator('p').nth(1).evaluate((alt) => (alt.textContent = 'An old brick clock tower rises above trees beside a calm channel of the river. '.repeat(4)));
-        const [box, said, retry] = await Promise.all([missing, missing.locator('p').first(), missing.getByRole('button', { name: 'Retry' })].map((part) => part.boundingBox()));
+        const [box, said, retry] = await Promise.all([missing, missing.locator('p').first(), missing.getByRole('button', { name: 'Try again' })].map((part) => part.boundingBox()));
         expect(said!.y, `${size.width} by ${size.height}: the first line`).toBeGreaterThanOrEqual(box!.y);
         expect(retry!.y + retry!.height, `${size.width} by ${size.height}: Retry`).toBeLessThanOrEqual(box!.y + box!.height);
     }

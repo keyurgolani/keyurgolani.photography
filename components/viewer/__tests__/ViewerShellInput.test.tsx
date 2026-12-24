@@ -493,12 +493,12 @@ describe('announcements settle (#178)', () => {
         advance(249);
         expect(announcer()).toHaveTextContent('');
         advance(1);
-        expect(announcer().textContent).toBe(`${words} This photograph could not be loaded.`);
+        expect(announcer().textContent).toBe(`${words} This photograph didn’t load.`);
         // A Retry that fails too is said again, alone.
         advance(LIVE_HOLD_MS);
-        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         fail();
-        expect(announcer().textContent).toBe('This photograph could not be loaded.');
+        expect(announcer().textContent).toBe('This photograph didn’t load.');
     });
 });
 
@@ -711,7 +711,7 @@ describe('arrow keys while zoomed, with focus outside the photograph', () => {
     it('are left to the photograph once it has focus, and to the page from the reading area', () => {
         renderShell('page', 2, { withImage: true, technical: true });
         fireEvent.click(zoom());
-        for (const place of [stage(), screen.getByRole('button', { name: /technical details$/ })]) {
+        for (const place of [stage(), screen.getByRole('button', { name: 'Camera details' })]) {
             place.focus();
             expect(fireEvent.keyDown(place, { key: 'ArrowRight' })).toBe(true);
         }
@@ -851,7 +851,7 @@ describe('a move is busy, one at a time (#178)', () => {
         expect(router.replace).toHaveBeenCalledTimes(2);
         expect(router.replace).toHaveBeenLastCalledWith(photoHref(3), { scroll: false });
         // Nothing slides under reduced motion: the counter still changes only when the photograph arrives.
-        expect(document.querySelector('header p > span[aria-hidden="true"]')?.textContent).toBe('02 / 03');
+        expect(document.querySelector('header p > span[aria-hidden="true"]')?.textContent).toBe('2 / 3');
     });
 });
 
@@ -871,12 +871,12 @@ describe('offline (#178)', () => {
         fireEvent.click(step('Next photograph'));
         expect(router.replace).not.toHaveBeenCalled();
         const notice = document.querySelector('[data-viewer-offline]');
-        expect(notice).toHaveTextContent("You're offline. The next photograph couldn't load.");
+        expect(notice).toHaveTextContent("You’re offline. The next photograph didn’t load.");
         expect(notice?.parentElement).toBe(root());
-        expect(announcer()).toHaveTextContent("You're offline. The next photograph couldn't load.");
+        expect(announcer()).toHaveTextContent("You’re offline. The next photograph didn’t load.");
         fireEvent.keyDown(mode === 'modal' ? root() : document.body, { key: 'ArrowLeft' });
         expect(router.replace).not.toHaveBeenCalled();
-        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You're offline. The previous photograph couldn't load.");
+        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You’re offline. The previous photograph didn’t load.");
         // Back online, the notice goes, and a press moves.
         online = true;
         act(() => {
@@ -892,7 +892,7 @@ describe('offline (#178)', () => {
         online = false;
         drag(-150);
         expect(router.replace).not.toHaveBeenCalled();
-        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You're offline. The next photograph couldn't load.");
+        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You’re offline. The next photograph didn’t load.");
     });
 
     it('an end offline is still the end', () => {
@@ -1004,7 +1004,7 @@ describe('bug 5: the revision check, for every visitor', () => {
     it('on a page no move has left, a 409 under a renamed series asks for the page again, and focus and the zoomed scroll come back on the remounted photograph', async () => {
         vi.useFakeTimers();
         const { move } = renderShell('page', 2, { technical: true });
-        const toggle = () => screen.getByRole('button', { name: /technical details$/ });
+        const toggle = () => screen.getByRole('button', { name: 'Camera details' });
         toggle().focus();
         revised409('renamed');
         advance(30_000);
@@ -1364,7 +1364,7 @@ describe('#246: the status is empty again once its message has been heard', () =
         vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => false);
         renderShell('page', 2);
         fireEvent.click(step('Next photograph'));
-        const offline = "You're offline. The next photograph couldn't load.";
+        const offline = "You’re offline. The next photograph didn’t load.";
         expect(announcer().textContent).toBe(offline);
         advance(1000);
         expect(announcer().textContent).toBe(offline);
