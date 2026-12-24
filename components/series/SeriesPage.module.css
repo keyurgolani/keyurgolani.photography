@@ -727,12 +727,13 @@
   }
 }
 
-/* A phone held sideways: the cover stands beside the words, so a series opens on its photograph there too. In Black it
-   meets the screen's edge on the right alone. */
-@media (min-width: 40rem) and (max-height: 30rem) {
+/* A phone held sideways, or a low window on a laptop: the cover stands beside the words, so a series opens on its
+   photograph there too. Its column is only as wide as the cover needs, and the words take the rest. In Black it meets the
+   screen's edge on the right alone. */
+@media (min-width: 40rem) and (max-height: 30rem), (min-width: 64rem) and (max-height: 44rem) {
   .page > article {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-columns: minmax(0, 1fr) min(56%, 82svh * (var(--cover-ratio, 3 / 2)));
     column-gap: 2rem;
     align-items: start;
   }
@@ -748,12 +749,17 @@
   }
 
   .page > article > .stage {
+    --cover-height: 82svh;
     grid-column: 2;
     margin: 1.25rem 0 0;
   }
 
   :global(html[data-theme='black']) .page > article > .stage {
     margin-right: calc(-1 * var(--site-gutter));
+  }
+
+  :global(html[data-theme='black']) .page > article > .stage > .coverLink {
+    margin-left: auto;
   }
 
   .header > .statement {

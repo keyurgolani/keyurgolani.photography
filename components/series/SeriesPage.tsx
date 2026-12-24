@@ -101,7 +101,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
     const workHref = `${page.workHref}#${workEntryId(page.slug)}`;
     return (
         <main className={styles.page} data-catalog-revision={page.catalogRevision}>
-            <article aria-labelledby="series-title">
+            <article aria-labelledby="series-title" style={cover ? ({ '--cover-ratio': `${cover.image.width} / ${cover.image.height}` } as CSSProperties) : undefined}>
                 <header className={styles.header}>
                     {/* A paragraph, not a nav: SiteNav is the page's one navigation landmark. */}
                     <p className={styles.back}>

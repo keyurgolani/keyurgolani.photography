@@ -7,12 +7,16 @@
 
 import { photoSizes, type PhotoBox } from '@/components/photoSizes';
 
+/** Where the cover stands beside the words, on a phone held sideways and in a low window: 56% of the page at most. */
+const BESIDE = ['(min-width: 40rem) and (max-height: 30rem)', '(min-width: 64rem) and (max-height: 44rem)'];
+
 /**
  * The cover's box: the column, the window less its two gutters, which are
  * clamp(1rem, 3.3vw, 3rem) each (styles/tokens.css), so 2rem off under 485 px
  * and 6.6vw off over it, and at most 82svh tall, or 72svh on a laptop (SeriesPage.module.css).
  */
 const COVER_BOXES: PhotoBox[] = [
+    ...BESIDE.map((media) => ({ media, vw: 56, heightVh: 82 })),
     { media: '(min-width: 64rem) and (max-height: 50rem)', vw: 93.4, heightVh: 72 },
     { media: '(min-width: 485px)', vw: 93.4, heightVh: 82 },
     { vw: 100, lessRem: 2, heightVh: 82 },

@@ -340,6 +340,30 @@ test('each cover keeps its own aspect ratio under the height cap, around its foc
     }
 });
 
+/** Where the cover and the title stand, once the cover has its size. */
+async function openingOf(page: Page, slug: string, size: { width: number; height: number }) {
+    await page.setViewportSize(size);
+    await page.goto(`${origin()}/work/${slug}`);
+    await waitForHydration(page);
+    const { box: cover } = await coverOf(page);
+    const title = await page.getByRole('main').getByRole('heading', { level: 1 }).boundingBox();
+    if (!cover || !title) throw new Error(`No cover or title at ${size.width}x${size.height}`);
+    return { cover, title };
+}
+
+test('a wide cover stands beside the words in a low window, and under them in a taller one', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.use.isMobile === true, 'It sets its own window sizes, on the desktop project.');
+    // A laptop's window, and one at the last height.
+    for (const size of [{ width: 1366, height: 650 }, { width: 1024, height: 704 }]) {
+        const { cover, title } = await openingOf(page, 'harbor', size);
+        const label = `${size.width}x${size.height}`;
+        expect(cover.x, `${label}: the cover starts right of the title`).toBeGreaterThanOrEqual(title.x + title.width);
+        expect(cover.y + cover.height, `${label}: the whole cover is on the first screen`).toBeLessThanOrEqual(size.height);
+    }
+    const { cover, title } = await openingOf(page, 'harbor', { width: 1024, height: 760 });
+    expect(cover.y).toBeGreaterThan(title.y + title.height);
+});
+
 test('each sequence thumbnail keeps its box, 3:2 or, one across on a phone, its own shape, and shows the whole photograph', async ({ page }, testInfo) => {
     // At rest, where the layout puts it: scroll-grow scales a card by where it sits on the screen.
     await page.emulateMedia({ reducedMotion: 'reduce' });
