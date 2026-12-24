@@ -216,6 +216,11 @@
     order: 1;
     flex-basis: 100%;
   }
+
+  /* Their icons grow with the text, and stand closer to it, so the two keep that row at 320 px. */
+  .header .control {
+    gap: 0.125rem;
+  }
 }
 
 /* The serif and its weight come from the global heading rule. */

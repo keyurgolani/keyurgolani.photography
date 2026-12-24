@@ -1,6 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import type { ExternalDestination } from '@/data/artist';
 import ExternalLinkIcon from './ExternalLinkIcon';
+import { WORD_ICON } from './iconSizes';
 import styles from './ExternalLinks.module.css';
 
 /** Only `https:` and `mailto:` hrefs render, which keeps `javascript:` and relative URLs out. */
@@ -36,7 +37,7 @@ export default function ExternalLinks({ destinations }: { destinations: External
                 </span>
               ) : null}
               <span className={styles.label}>{label}</span>
-              <ArrowUpRight size={16} strokeWidth={1.75} className={styles.arrow} aria-hidden="true" focusable="false" />
+              <ArrowUpRight {...WORD_ICON} strokeWidth={1.75} className={styles.arrow} aria-hidden="true" focusable="false" />
             </a>
           </li>
         ))}

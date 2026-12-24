@@ -2,6 +2,7 @@
 
 import React, { useId, useLayoutEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { WORD_ICON } from '../iconSizes';
 import IntentPrefetchLink from '../IntentPrefetchLink';
 import LinkPending from '../site/LinkPending';
 import { usePrefersReducedMotion } from '../motion/usePrefersReducedMotion';
@@ -78,7 +79,7 @@ const HomeSequenceControls: React.FC<HomeSequenceControlsProps> = ({
     >
       <div className={styles.row}>
         <button ref={previousRef} type="button" className={styles.button} aria-label="Previous photograph" aria-busy={busy === 'prev' || undefined} onClick={onPrev}>
-          <ChevronLeft size={24} aria-hidden="true" />
+          <ChevronLeft size="1.5rem" aria-hidden="true" />
         </button>
         {/* As the Viewer's (#4, #7): 7 / 12, 7 / 115, with room for 115 / 115. */}
         <span className={styles.position} style={positionRoom(count)} hidden={uncounted} aria-hidden={loading || undefined}>
@@ -94,7 +95,7 @@ const HomeSequenceControls: React.FC<HomeSequenceControlsProps> = ({
           )}
         </span>
         <button ref={nextRef} type="button" className={styles.button} aria-label="Next photograph" aria-busy={busy === 'next' || undefined} onClick={onNext}>
-          <ChevronRight size={24} aria-hidden="true" />
+          <ChevronRight size="1.5rem" aria-hidden="true" />
         </button>
         {!unplayable && (
           <PlaybackButton wantsPlay={wantsPlay} hintId={reducedMotion ? hintId : undefined} onClick={onTogglePlayback} onLeftWithFocus={onPlaybackLeftWithFocus} />
@@ -133,7 +134,7 @@ function PlaybackButton({ wantsPlay, hintId, onClick, onLeftWithFocus }: { wants
       aria-describedby={hintId}
       onClick={hintId ? undefined : onClick}
     >
-      {wantsPlay ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+      {wantsPlay ? <Pause {...WORD_ICON} aria-hidden="true" /> : <Play {...WORD_ICON} aria-hidden="true" />}
       <span className={styles.label}>
         <span>{wantsPlay ? 'Pause' : 'Play'}</span>
       </span>

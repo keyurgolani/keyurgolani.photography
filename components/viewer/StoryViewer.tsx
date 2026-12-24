@@ -2,6 +2,7 @@
 
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { WORD_ICON } from '@/components/iconSizes';
 import IntentPrefetchLink from '@/components/IntentPrefetchLink';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
@@ -376,7 +377,7 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                             }}
                         >
                             {TECHNICAL_LABEL}
-                            {technicalOpen ? <ChevronUp aria-hidden="true" size={16} /> : <ChevronDown aria-hidden="true" size={16} />}
+                            {technicalOpen ? <ChevronUp aria-hidden="true" {...WORD_ICON} /> : <ChevronDown aria-hidden="true" {...WORD_ICON} />}
                         </button>
                         <div ref={panel} id={technicalId} className={styles.panel} hidden={!technicalOpen}>
                             <dl className={styles.facts}>

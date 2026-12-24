@@ -235,8 +235,9 @@ html[data-theme='bright'] {
 }
 
 .theme-menu-swatch {
-  width: 20px;
-  height: 20px;
+  /* It grows with the text, as every icon does, and fills its button at most. */
+  width: min(1.25rem, 44px);
+  height: min(1.25rem, 44px);
   border-radius: 50%;
   background: linear-gradient(135deg, var(--gah-ground) 0 50%, var(--gah-ink) 50% 100%);
   box-shadow: 0 0 0 1px var(--gah-rule-strong);
