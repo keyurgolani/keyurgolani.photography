@@ -39,13 +39,14 @@ const msOf = (token: string) => {
 
 /**
  * The cover left behind says its travel has begun (its ViewTransition's onShare, before the first frame is drawn). Only
- * the photograph travels, so the frame it's going to would wait there at full size, empty. Its surround comes in over
- * the last third of the way instead, round a photograph that has all but arrived.
+ * the photograph travels, so the frame it's going to would wait there at full size, empty. Its box, and
+ * its surround where the theme has one, come in over the last third of the way instead, round a photograph that has all
+ * but arrived.
  */
 export function arriveInFrame(name: string | null | undefined) {
     const frame = name ? here.get(name)?.closest<HTMLElement>('[data-cover], [data-photo]') : null;
     const duration = msOf('--motion-slow');
-    if (!frame || duration === 0 || getComputedStyle(frame).boxShadow === 'none') return;
+    if (!frame || duration === 0) return;
     // The outline too: the pointer that pressed is often over the new cover, which marks itself with one.
     const bare = { backgroundColor: 'transparent', boxShadow: 'none', outlineColor: 'transparent' };
     frame.animate([bare, { ...bare, offset: 2 / 3 }], duration);

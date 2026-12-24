@@ -65,6 +65,13 @@ describe('arriveInFrame', () => {
         expect(animate.mock.calls).toEqual([[[bare, { ...bare, offset: 2 / 3 }], 600], [[bare, { ...bare, offset: 2 / 3 }], 600]]);
     });
 
+    it("clears the box where the theme has no surround too, so no flat patch marks the cover's place", () => {
+        page('cover-h', 'none');
+        pace('600ms');
+        arriveInFrame('cover-h');
+        expect(animate).toHaveBeenCalledOnce();
+    });
+
     it('does nothing under reduced motion, whose durations are 0, or for a cover that has left the page', () => {
         const { unmount } = page('cover-g', '0 0 0 12px red');
         pace('0ms');
