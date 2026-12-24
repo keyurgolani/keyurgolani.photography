@@ -1312,16 +1312,16 @@ main.state {
 :global(html[data-theme='light']) .page {
   --curator-header: #e2dbcd;
   --curator-list: #e6dfd2;
-  /* Light enough that the muted meta on a selected row keeps 4.5:1 (4.69); P2-8's outline carries the state. */
+  /* Light enough that the muted meta on a selected row keeps 4.5:1 (5.54); P2-8's outline carries the state. */
   --curator-active: #ded6c7;
   --curator-field: #f8f5ee;
   --curator-box: #f2ede3;
   --curator-rule: #c9bfae;
   /* For P2-8's outline on the selected row and tab: Light's strong rule only just clears 3:1 on the active fill
-     (3.02), so the outline takes the muted ink there for margin (4.67). */
-  --curator-selected-rule: #645a4e;
+     (3.02), so the outline takes the muted ink there for margin (5.54). */
+  --curator-selected-rule: #594f44;
   /* Opaque already: the row's outline is the tab's. */
-  --curator-selected-row-rule: #645a4e;
+  --curator-selected-row-rule: #594f44;
   --curator-tone-new-ink: #1d5a42;
   --curator-tone-new-bg: #d3e6da;
   --curator-tone-change-ink: #634e0c;

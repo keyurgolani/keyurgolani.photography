@@ -56,7 +56,7 @@ describe('scroll-grow', () => {
         const luminance = (rgb: number[]) => 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
         const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
         // The faintest words on a card, and their ground: Light's and Bright's label are the ones near the line.
-        for (const [ink, ground] of [['#645a4e', '#ebe5d9'], ['#5c5c5c', '#ffffff'], ['#b7c5c1', '#080a09'], ['#bdbdbd', '#000000']]) {
+        for (const [ink, ground] of [['#594f44', '#ebe5d9'], ['#5c5c5c', '#ffffff'], ['#b7c5c1', '#080a09'], ['#bdbdbd', '#000000']]) {
             const [text, back] = [rgb(ink), rgb(ground)];
             const [light, dark] = [luminance(text.map((v, i) => v * 0.92 + back[i] * 0.08)), luminance(back)].sort((a, b) => b - a);
             expect((light + 0.05) / (dark + 0.05), `${ink} on ${ground}`).toBeGreaterThanOrEqual(4.5);
