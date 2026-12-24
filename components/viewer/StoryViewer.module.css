@@ -125,6 +125,15 @@
   font-family: var(--gah-font-sans);
 }
 
+/* On a very wide screen the arrows, the bar's buttons and the words come in to where the widest photograph ends: a
+   photograph takes at most 80vw (--fit-vw below), so the last 10vw each side, less an arrow and its gap, is never its.
+   No photograph gets smaller. Grows from the site's own 3rem at 1920 px, so nothing jumps. */
+@media (min-width: 120rem) {
+  .viewer {
+    --site-gutter: min(10vw - 5rem, 50vw - 57rem);
+  }
+}
+
 /* The photograph's own pieces join the Viewer's grid. The accent still inherits through it. */
 .content {
   display: contents;
