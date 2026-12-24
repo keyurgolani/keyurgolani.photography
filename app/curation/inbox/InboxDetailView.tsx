@@ -141,11 +141,6 @@ function TypeBox({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
                     Published output protected
                 </h3>
                 <p>The source binding is unresolved. The current catalog and its derivatives keep serving while you choose how to recover it.</p>
-                <ul className={styles.history}>
-                    <li>Locate or restore source file</li>
-                    <li>Bind an intentional replacement</li>
-                    <li>Archive after removing series references</li>
-                </ul>
             </section>
         );
     }

@@ -448,7 +448,8 @@ describe('the detail', () => {
         unmount();
         renderInbox(view({ selected: detail({ type: 'missing', references: [{ kind: 'revision', id: ACTIVE }], can: { ...open, confirm: false, bind: true, archive: true }, primaryUnavailable: MISSING_HINT.open }) }));
         expect(screen.getByRole('heading', { name: 'Published output protected' })).toBeInTheDocument();
-        expect(screen.getByText('Archive after removing series references')).toBeInTheDocument();
+        // Each way to settle it is a control or the hint by Decide later, never a list that only looks like one.
+        expect(within(screen.getByRole('region', { name: 'Published output protected' })).queryByRole('list')).toBeNull();
         expect(screen.getByText('Bind to the file that replaces it')).toBeInTheDocument();
         expect(screen.getByText('Archive and take it down')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Bind' })).toBeInTheDocument();
