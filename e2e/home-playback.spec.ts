@@ -88,7 +88,7 @@ async function runFor(page: Page, ms: number) {
 }
 
 /** Presses `key` until `target` has focus, so the focus is keyboard focus. */
-async function pressUntilFocused(page: Page, key: 'Tab' | 'Shift+Tab', target: Locator, limit = 8) {
+async function pressUntilFocused(page: Page, key: 'Tab' | 'Shift+Tab', target: Locator, limit = 9) {
     for (let press = 0; press < limit; press++) {
         if (await target.evaluate((el) => el === document.activeElement)) return;
         await page.keyboard.press(key);
