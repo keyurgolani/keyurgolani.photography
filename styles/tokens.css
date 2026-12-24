@@ -27,8 +27,13 @@
   --gah-action-ink: #101412;
   --gah-radius: 3px;
 
+  /* The widths the layout changes at, which @media can't read from a token. In rem, so they follow the visitor's own text
+     size: 40rem, where phone styles end; 48rem, where Work pairs its covers and the Viewer's arrows move beside the
+     photograph; 64rem, where a series and About take their wide layout; 85rem, where Home's story
+     makes room for the portrait. */
   --site-nav-height: 3.5rem;
-  --site-gutter: clamp(1rem, 3.3vw, 3rem);
+  /* Never under a phone's notch when it's held sideways: the same room on both sides, so everything stays centred. */
+  --site-gutter: max(clamp(1rem, 3.3vw, 3rem), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   /* From the navigation to a page's first words, on Work, a series and About. */
   --page-top: clamp(1.5rem, 4.5vw, 4rem);
   /* Motion: a control's answer, a surface coming or going, and a slow drift. Every stylesheet takes its durations from

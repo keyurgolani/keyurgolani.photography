@@ -66,6 +66,17 @@ body {
     line-height: 1.6;
 }
 
+/* Selected words take the theme's ink and ground, not the browser's blue. A photograph only takes a tint, so it still
+   shows. A hair under solid, since Safari thins a solid one to grey. */
+::selection {
+    background: color-mix(in srgb, var(--gah-ink) 99%, transparent);
+    color: var(--gah-ground);
+}
+
+img::selection {
+    background: color-mix(in srgb, var(--gah-ink) 30%, transparent);
+}
+
 /* The serif at its one weight. */
 h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-primary);
