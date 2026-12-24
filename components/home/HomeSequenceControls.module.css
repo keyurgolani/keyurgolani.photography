@@ -78,12 +78,19 @@
 }
 
 .position {
-  min-width: calc((var(--digits) * 2 + 1.7) * 1ch + 0.5rem);
-  padding: 0 0.25rem;
+  min-width: calc((var(--digits) * 2 + 1.7) * 1ch + 1.5rem);
+  /* The buttons beside it are wide round their arrows, so it needs no gap of its own. */
+  margin: 0 -0.25rem;
   text-align: center;
   font-size: var(--gah-type-ui);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* As a link it fills that room, so its ring and its patch pass clear of the numbers. */
+.position .button {
+  min-width: 100%;
+  padding: 0 0.75rem;
 }
 
 /* A move still waiting on its photograph, once it's 400 ms late: the count breathes, with nothing over the photograph.

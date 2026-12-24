@@ -78,10 +78,14 @@
   border-radius: var(--gah-radius);
 }
 
-/* One link per entry, the title, which its h2 styles. */
+/* One link per entry, the title, which its h2 styles, but for the line: Safari draws one set outside a link in the link's
+   own ink, so a clear one showed. */
 .link {
   color: inherit;
-  text-decoration: none;
+  /* Always there, with no colour at rest, so the mark below can ease it in, as a photograph's title does. */
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color var(--motion-fast) var(--ease-standard);
 }
 
 /* The whole entry is the link's target: its ::after covers the entry, above the print, so a click or tap anywhere on
@@ -216,10 +220,6 @@
   line-height: var(--gah-title-leading);
   letter-spacing: var(--gah-title-tracking);
   overflow-wrap: anywhere;
-  /* Always there, with no colour at rest, so the mark below can ease it in, as a photograph's title does. */
-  text-decoration: underline 1px transparent;
-  text-underline-offset: 0.2em;
-  transition: text-decoration-color var(--motion-fast) var(--ease-standard);
 }
 
 .statement {
@@ -242,14 +242,13 @@
   letter-spacing: var(--gah-label-tracking);
 }
 
-/* Hover parity: keyboard focus marks the title the same way a pointer does. On the h2, as today, so the line runs
-   under the link's text whichever box holds it. */
-.entry:has(.link:focus-visible, [data-pending]) .seriesTitle {
+/* Hover parity: keyboard focus marks the title the same way a pointer does. */
+.entry:has(.link:focus-visible, [data-pending]) .link {
   text-decoration-color: currentColor;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .entry:hover .seriesTitle {
+  .entry:hover .link {
     text-decoration-color: currentColor;
   }
 }

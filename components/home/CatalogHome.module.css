@@ -137,8 +137,8 @@
   }
 }
 
-/* Black draws its action without a fill, and a clear ground stays clear in forced colours, with the photograph behind the
-   words. The link beside it is the glass's Canvas there. */
+/* Black draws its action on a thin shade, and a ground that lets light through still does in forced colours, with the
+   photograph behind the words. The link beside it is the glass's Canvas there. */
 @media (forced-colors: active) {
   .enter {
     background: Canvas;

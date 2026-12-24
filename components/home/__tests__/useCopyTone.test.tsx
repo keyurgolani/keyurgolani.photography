@@ -171,6 +171,32 @@ describe('useCopyTone', () => {
     expect(root.hasAttribute('data-copy-tone')).toBe(false);
   });
 
+  it('turns the links with it at once, not through the fade they have for a pointer', async () => {
+    withBoxes();
+    const view = render(home('a', false));
+    const root = view.getByTestId('home');
+    // Whichever it isn't in now, as an earlier test may have measured this photograph.
+    root.setAttribute('data-copy-tone', 'light');
+    tone.next = 'dark';
+    const link = document.createElement('a');
+    root.querySelector('[data-chrome-region="story"]')!.append(link);
+    // The fade is off when the tone lands and when the new colours are read, then the stylesheet's again.
+    const seen: string[] = [];
+    const set = root.setAttribute.bind(root);
+    root.setAttribute = (name, value) => {
+      seen.push(`${name} ${link.style.transition}`);
+      set(name, value);
+    };
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      if (element === link) seen.push(`read ${root.getAttribute('data-copy-tone')} ${link.style.transition}`);
+      return real(element, pseudo);
+    });
+    await act(async () => view.rerender(home('b', true)));
+    expect(seen).toEqual(['data-copy-tone none', 'read dark none']);
+    expect(link.style.transition).toBe('');
+  });
+
   it("measures nothing with no copy on the page, so the theme keeps its own scrim", async () => {
     const view = render(home('new-2', true, false));
     await act(async () => undefined);

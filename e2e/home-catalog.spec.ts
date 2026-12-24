@@ -633,8 +633,11 @@ async function darkStage(page: Page, testInfo: TestInfo, { viewport, follows, re
         expect.soft(Number(tops.title), "the title's top, at or under the title's line").toBeGreaterThanOrEqual(65.5);
         expect.soft(Number(tops.statement), "the statement's top, above the statement's line").toBeLessThan(74.75);
     }
-    // Upright, the words stand on the ground, not on a wash.
-    if (viewport.width < viewport.height) await expect.soft(scrim).not.toHaveCSS('background-image', /rgba?\(8, 10, 9/);
+    // Upright, the words stand on Dark's own ground, solid, not on a wash of it.
+    if (viewport.width < viewport.height) {
+        await expect.soft(scrim).toHaveCSS('background-image', /rgb\(8, 10, 9\)/);
+        await expect.soft(scrim).not.toHaveCSS('background-image', /rgba\(8, 10, 9/);
+    }
     else if (follows === false) await expect.soft(scrim).toHaveCSS('background-image', TODAYS_DARK_PHONE_WASH);
     return lines;
 }

@@ -56,6 +56,8 @@
   --gah-scrim-rgb: 0 0 0;
   --gah-scrim-ink: #f5f5f5;
   --gah-control-ink: #f5f5f5;
+  /* Drawn, as everywhere in Black, but on a shade of its own: here a photograph is behind the words. */
+  --gah-action: rgb(0 0 0 / 0.78);
 }
 
 /* A phone takes the small mat, as its covers do. */
@@ -222,9 +224,19 @@
    with them, to the copy's top, in place of every wash above. The words are the ground's ink, and Enter the theme's own
    button, whatever a photograph gave them before the phone was turned or the text enlarged. */
 @media (max-width: 39.99rem) and (orientation: portrait) {
+  /* Bare round the photograph here, so Dark's is its own, not the black behind a full screen. */
+  .root {
+    --home-ground: var(--gah-ground);
+  }
+
   .vignette {
     --home-hold-at: calc(100% - var(--home-copy-top, 66%) + 0.75rem) !important;
     background: linear-gradient(0deg, var(--home-ground, #000) var(--home-hold-at), transparent calc(var(--home-hold-at) + 1rem)) !important;
+  }
+
+  /* Enlarged, the words can cover the whole photograph, so it shows faintly through, as it does behind the washes above. */
+  .root[data-text-enlarged] .vignette {
+    --home-ground: color-mix(in srgb, var(--gah-ground) 86%, transparent);
   }
 
   :global(html:is([data-theme='light'], [data-theme='bright'])) .root[data-copy-tone='dark'] {

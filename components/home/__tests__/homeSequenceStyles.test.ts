@@ -102,8 +102,13 @@ describe("Home's change of photograph", () => {
     expect(inMotion[".carousel:not(:has(.active[data-crop='contain'])) .slide.outgoing"].transition).toBe('opacity var(--motion-fast) linear var(--transition-duration)');
   });
 
-  it('fades one out as the next fades in on an upright phone', () => {
+  it('fades one out as the next fades in on an upright phone, at one pace, and adds their light, so the ground never shows through both', () => {
     expect(whole).toEqual([".carousel:not(:has(.active[data-crop='contain'])) .slide.outgoing transition: opacity var(--transition-duration) var(--transition-ease)"]);
+    expect(declarations('.slide').transition).toBe('opacity var(--transition-duration) var(--transition-ease)');
+    const adds: string[] = [];
+    root.walkDecls(/^(mix-blend-mode|isolation)$/, (decl) => void adds.push(`${(decl.parent!.parent as AtRule).params} ${(decl.parent as Rule).selector} ${decl.value}`));
+    // Among the photographs alone, over a carousel that paints nothing itself there.
+    expect(adds).toEqual(['(max-width: 39.99rem) and (orientation: portrait) .carousel isolate', '(max-width: 39.99rem) and (orientation: portrait) .slide plus-lighter']);
   });
 
   it('leaves Black its dip to black, and changes nothing outside motion', () => {
@@ -129,6 +134,19 @@ describe("Home's controls", () => {
     const ring = found['.row .button:focus-visible'];
     expect(ring['outline-offset']).toBe('calc(-1 * var(--focus-ring-width))');
     expect(ring['box-shadow']).toBe('inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark) !important');
+  });
+});
+
+describe("Home's count", () => {
+  it('keeps 12 px each side of its numbers, where its ring and its patch are drawn, and the same width before it is a link', () => {
+    const controls = postcss.parse(read('HomeSequenceControls.module.css'));
+    const of = (selector: string, prop: string) => {
+      let value: string | undefined;
+      controls.walkRules(selector, (rule: Rule) => rule.walkDecls(prop, (decl) => void (value = decl.value)));
+      return value;
+    };
+    expect(of('.position .button', 'padding')).toBe('0 0.75rem');
+    expect(of('.position', 'min-width')).toBe('calc((var(--digits) * 2 + 1.7) * 1ch + 1.5rem)');
   });
 });
 

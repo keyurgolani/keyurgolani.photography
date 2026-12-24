@@ -71,8 +71,31 @@ describe("Home's chrome fades its pieces, not its layer", () => {
   });
 });
 
+describe('Enter the series in Black', () => {
+  it('stands on a shade that keeps its words at 7:1 over a white photograph', () => {
+    const alpha = Number(/^rgb\(0 0 0 \/ ([\d.]+)\)$/.exec(last(":global(html[data-theme='black']) .root", '--gah-action')!)![1]);
+    const lum = (c: number) => ((c / 255 + 0.055) / 1.055) ** 2.4;
+    expect((lum(245) + 0.05) / (lum(255 * (1 - alpha)) + 0.05)).toBeGreaterThan(7);
+  });
+});
+
 describe("Home on an upright phone", () => {
   const sequence = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../HomeSequence.module.css', import.meta.url)), 'utf8'));
+
+  it("hangs the theme's mat on the photograph itself, in a box of its own shape, but not round one that failed", () => {
+    const of = (selector: string, prop: string) => {
+      let value: string | undefined;
+      sequence.walkRules(selector, (rule) => {
+        if ((rule.parent as AtRule).params === UPRIGHT) rule.walkDecls(prop, (decl) => void (value = decl.value));
+      });
+      return value;
+    };
+    expect(of('.slide:not([data-failed]) > picture', 'box-shadow')).toBe('var(--gah-stage-surround, none)');
+    expect(of('.slide > picture', 'width')).toBe('min(100cqw, 100cqh * var(--shape))');
+    expect(of('.slide > picture', 'height')).toBe('min(100cqh, 100cqw / var(--shape))');
+    // The mat is outside the photograph, so nothing clips it at the carousel's edge.
+    expect(of('.carousel', 'overflow')).toBe('visible');
+  });
 
   it('shows the photograph whole, without the slow zoom that would crop it', () => {
     const decls: string[] = [];
@@ -82,11 +105,20 @@ describe("Home on an upright phone", () => {
     expect(decls).toEqual(['object-fit: contain', 'animation: none']);
   });
 
+  it("stands on the theme's own ground, Dark's too", () => {
+    expect(last('.root', '--home-ground', true)).toBe('var(--gah-ground)');
+  });
+
   it("writes the words in the ground's ink, in place of every wash, whatever the photograph gave them", () => {
     const tone = ":global(html:is([data-theme='light'], [data-theme='bright'])) .root[data-copy-tone='dark']";
     expect(last(tone, '--gah-scrim-ink', true)).toBe('var(--gah-ink)');
     for (const own of ['--gah-action', '--gah-action-ink', '--gah-action-hover']) expect(last(tone, own, true), own).toBe('inherit');
     expect(last('.vignette', 'background', true)).toContain('var(--home-ground, #000) var(--home-hold-at), transparent');
+  });
+
+  it('stands the words on solid ground at the ordinary size, and lets the photograph show faintly behind enlarged ones', () => {
+    expect(last('.vignette', '--home-ground', true)).toBeUndefined();
+    expect(last('.root[data-text-enlarged] .vignette', '--home-ground', true)).toBe('color-mix(in srgb, var(--gah-ground) 86%, transparent)');
   });
 });
 

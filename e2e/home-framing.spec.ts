@@ -116,10 +116,10 @@ test('the server HTML draws the contain opening over its LQIP until it decodes',
 
 for (const theme of Object.keys(MATS) as (keyof typeof MATS)[]) {
     test(`in ${theme}, a contain photograph sits whole on the mat, and a cover one is cut on its focal point`, async ({ page }, testInfo) => {
-        // A phone held upright shows both whole, on the page's own ground.
+        // A phone held upright shows both whole, on the page's own ground, with Light's and Bright's mat on the photograph itself.
         const upright = testInfo.project.name === 'mobile';
         await openHome(page, theme);
-        const around = upright ? await style(page.locator('main'), 'background-color').then((css) => css['background-color']) : MATS[theme];
+        const around = upright && theme === 'dark' ? await style(page.locator('main'), 'background-color').then((css) => css['background-color']) : MATS[theme];
         await expect(page.locator('[data-home-carousel]')).toHaveCSS('background-color', upright ? 'rgba(0, 0, 0, 0)' : around);
         // Paused, so Home's own interval never moves the slide under the checks below.
         await press(page, page.getByRole('button', { name: 'Pause slideshow', exact: true }));
@@ -141,8 +141,8 @@ for (const theme of Object.keys(MATS) as (keyof typeof MATS)[]) {
         });
         // So the mat, and nothing of the LQIP, shows just outside the print. The framing fixture's opening is 1500 by 2400
         // and its LQIP 13 by 20 px, a little wider than the print (0.65 against 0.625): pillarboxed, as at 1280 by 800, its
-        // LQIP would show either side of the print, so this pixel catches it. On Pixel 7 the print fills the width and
-        // that LQIP sits inside it, so there the background-image check above carries it.
+        // LQIP would show either side of the print, so this pixel catches it. On Pixel 7 its box is the print's own
+        // shape, so there the background-image check above carries it.
         const mat = rgbOf(around);
         for (const pixel of await besidePrint(page)) for (const [channel, value] of pixel.entries()) expect(Math.abs(value - mat[channel]), `${pixel} against the mat ${mat}`).toBeLessThanOrEqual(3);
 
@@ -200,6 +200,8 @@ test('on a phone held upright, every photograph is shown whole, above the words'
     expect(photo!.y, 'under the menu').toBeGreaterThanOrEqual(nav!.y + nav!.height - 1);
     expect(photo!.x, 'inside the screen').toBeGreaterThanOrEqual(0);
     expect(photo!.y + photo!.height, 'above the title').toBeLessThanOrEqual(title!.y + 1);
+    const shape = await image.evaluate((el) => Number(el.getAttribute('width')) / Number(el.getAttribute('height')));
+    expect(photo!.width / photo!.height, "in a box of its own shape, which the theme's mat hangs on").toBeCloseTo(shape, 2);
 });
 
 // #4's upright crop: on a tablet held upright, a cover photograph wider than the screen's shape loses its sides,
