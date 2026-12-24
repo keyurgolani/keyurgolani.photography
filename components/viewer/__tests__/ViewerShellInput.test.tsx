@@ -291,7 +291,7 @@ describe('a move after reading on', () => {
         const open = renderShell('page', 1, { technical: true });
         scrolled(120);
         Object.assign(Element.prototype, { scrollIntoView: vi.fn() });
-        fireEvent.click(screen.getByRole('button', { name: 'Show technical details' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Camera details' }));
         fireEvent.click(step('Next photograph'));
         open.move(2);
         expect(scrollTo).not.toHaveBeenCalled();
