@@ -646,30 +646,84 @@ The site keeps serving, and the library isn't touched. Step 2's `chown` needs no
 
 Rolling forward again is steps 1 to 4: `v1.7.x` wrote the data root meanwhile, and a restore brings back the owners its backup had before step 2's `chown`.
 
-### After v2.1.0: the 2560 px files
+### v2.2.0: the 2560 px files
 
-From the release after `v2.1.0`, the watcher builds each new photo wider than 1920 px at 2560 px too, for Home and the photograph page on a tablet, a laptop, or a larger screen. Phones, Work and the series pages keep the four widths. A photo published before keeps its files, and its address, until you move it. Nothing has to be moved: a library with both kinds serves both.
+`v2.2.0` is the fourth round of polish ([#310](https://github.com/keyurgolani/keyurgolani.photography/pull/310)). For the host, three things matter:
 
-To move every photo, first [back up the data root](data-root.md#backing-up), and note the live revision `photos.mjs status` names. A new set is about 1.4 MB for each photo and takes the watcher about half a minute, and the old sets stay beside the new. Then, from the folder with `docker-compose.prod.yml`:
+- **A fifth size.** The watcher builds each new photo wider than 1920 px at 2560 px too, for Home and the photograph page on a tablet, a laptop, or a larger screen. Phones, Work and the series pages keep the four widths. A photo published before keeps its files, and its address, until you move it (steps 5 and 7). Nothing has to be moved: a library with both kinds serves both.
+- **No new setting.** `docker-compose.prod.yml` doesn't change at all since `v2.1.0`, and neither does `.env` but for the tag. A file from before `v2.0.0` differs by the comment [v2.0.0](#v200-one-owner-for-the-data-root) names, and runs as it is.
+- **The way back needs steps first**, once a publish holds a 2560 px file or a cover that takes the wide place on Work. Changing the tag alone then takes the site down. Read [Rolling back to v2.1.0](#rolling-back-to-v210) before step 6.
+
+Run these from the folder with `docker-compose.prod.yml`. With an override, add `-f <override>` after each `-f docker-compose.prod.yml`. `photos` below is this shell function:
 
 ```bash
 photos() { docker compose -f docker-compose.prod.yml run --rm --no-deps image-watcher node dist/scripts/photos.mjs "$@"; }
-photos identity reprofile --all --reason "2560 px files"
-photos identity status
 ```
 
-The watcher builds the sets one at a time while the site serves the old ones. Run `photos identity status` until nothing is pending, and settle any failure with `photos identity retry <photoId>`. Then publish. This also publishes whatever else the draft holds, so read the dry run first:
+1. **Note what runs now.** Keep all three answers: the tag, the exact image, and the live revision. If `.env` says `latest`, the tag alone won't bring `v2.1.0` back once `latest` moves, so also keep the digest the second line prints, as `PHOTOGRAPHY_IMAGE_TAG=v2.1.0@sha256:<digest>`:
 
-```bash
-photos publish --reprofile --dry-run
-photos publish --reprofile --actor <name> --reason "2560 px files"
-```
+   ```bash
+   grep '^PHOTOGRAPHY_IMAGE_TAG=' .env
+   docker image inspect --format '{{index .RepoDigests 0}}' "$(docker inspect --format '{{.Image}}' "$(docker compose -f docker-compose.prod.yml ps -q web)")"
+   photos status --check
+   ```
 
-It names any photo it kept as it was, one whose original the watcher can't find. To undo it, `photos rollback --to <revisionId> --reason <text>` goes back to the revision noted before.
+2. **Back up the data root and `./site-config`**, with the watcher stopped, and the curator if it runs. `web` keeps serving. This release writes nothing in the library, so the library's own backup is enough for it. The block in [Backing up](data-root.md#backing-up) archives the library too, and stops at its first check on a host whose override mounts the library from somewhere other than `./public/assets/photos`. This one runs on both:
+
+   ```bash
+   (
+     mkdir -m 700 -p ~/photography-backups
+     curator="$(docker compose -f docker-compose.prod.yml --profile curator ps -q --status running curator)"
+     docker compose -f docker-compose.prod.yml --profile curator stop image-watcher curator
+     (umask 077 && sudo tar -czf - portfolio-data site-config >~/photography-backups/photography-before-v2.2.0-$(date -u +%Y%m%dT%H%M%SZ).tar.gz) || echo "tar failed: delete that archive and run this again" >&2
+     docker compose -f docker-compose.prod.yml start image-watcher
+     [ -z "$curator" ] || docker compose -f docker-compose.prod.yml --profile curator start curator
+   )
+   ```
+
+3. **Change the image.** Set `PHOTOGRAPHY_IMAGE_TAG=v2.2.0@sha256:<digest>` in `.env`, with the digest from the release's job summary. A host that keeps `latest` there leaves the line alone, and after the pull checks that the image's revision label, as [What's running](#whats-running) says, is the commit the release tags. Then pull, and only once that worked, restart. Visitors get no answer for about 3 seconds while `web` is replaced:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml pull web image-watcher
+   docker compose -f docker-compose.prod.yml up -d --no-deps web image-watcher
+   ```
+
+   Add `curator` to both lines, and `--profile curator` before `pull` and `up`, if it runs. If it's off, don't start its old container with `docker start` later: that one still holds the old version, which can't read what this one writes. Start it with `--profile curator up -d --no-deps curator`, which makes a new one.
+
+4. **Check it.** Both containers are healthy, `/api/ready` names the revision from step 1 with `"state":"ok"`, and `status --check` ends `Check: passed.` The site shows the same photographs as before. Going back from here needs only the old tag:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml ps
+   curl -s http://127.0.0.1:3000/api/ready
+   photos status --check
+   ```
+
+5. **Have the 2560 px files built.** The watcher builds them one at a time, in 5 to 20 seconds each, and the site serves the old files meanwhile. The old sets stay beside the new, so the data root grows: 295 photographs took half an hour and 330 MB, 115 of them wide enough for the new size. Nothing changes for visitors yet, and going back still needs only the old tag:
+
+   ```bash
+   photos identity reprofile --all --reason "2560 px files"
+   photos identity status
+   ```
+
+   Run `photos identity status` until `Pending jobs` is 0. Settle any failure with `photos identity retry <photoId>`.
+
+6. **Make any changes to the draft**, such as covers and focal points, before the publish in step 7. A publish writes a new version of the records it publishes, so a script that checks each record's version has to run before it.
+
+7. **Read the changes, then publish.** `photos diff` lists the draft's changes, but not the move to the new files: only `publish --reprofile` makes that, and without the flag every photo stays on its old files. The dry run needs `--actor` too. This publishes whatever else the draft holds:
+
+   ```bash
+   photos diff
+   photos publish --reprofile --dry-run --actor <name>
+   photos publish --reprofile --actor <name> --reason "2560 px files"
+   ```
+
+   It names any photo it kept as it was, one whose original the watcher can't find. No restart is needed, and no page stops answering. A page left open from before asks for a file or two that are gone, and fetches the new ones itself.
+
+8. **Check it again** as in step 4, `/api/ready` now with the new revision, and run `photos verify`, which reads every file. To undo the publish and stay on `v2.2.0`, `photos rollback --to <revisionId> --reason <text> --actor <name>` goes back to the revision noted in step 1.
 
 #### Rolling back to v2.1.0
 
-`v2.1.0` and older can't read four things this release writes. Everything else, `curation/series-made/` included, they read or never look at.
+`v2.1.0` and older can't read four things `v2.2.0` writes. Everything else, `curation/series-made/` included, they read or never look at.
 
 - **A published revision with a 2560 px file, or with a cover that takes the wide place on Work.** If it's the live one, every page of the site that reads the catalog fails.
 - **A series in the draft with Take the wide place on Work ticked.** The site stays up, but the series reads as invalid and nothing can be published.
@@ -678,7 +732,7 @@ It names any photo it kept as it was, one whose original the watcher can't find.
 
 So clear the first two while this release still runs, before you change the tag:
 
-1. **Note the running tag and the live revision, and back up the data root.** `grep PHOTOGRAPHY_IMAGE_TAG .env` prints the first, and `photos status` names the second, with `photos` as above. Then [back up](data-root.md#backing-up).
+1. **Note the running tag and the live revision, and back up the data root.** `grep PHOTOGRAPHY_IMAGE_TAG .env` prints the first, and `photos status` names the second, with `photos` as above. The line to go back to is the one [v2.2.0](#v220-the-2560-px-files)'s step 1 had you keep, with its digest, not `latest`, which is `v2.2.0` by now. Then [back up](data-root.md#backing-up).
 2. **List what `v2.1.0` can't read**, from the folder with `docker-compose.prod.yml`. It only reads, and needs `sudo` because the data root is private to the app:
 
    ```bash
@@ -693,22 +747,22 @@ So clear the first two while this release still runs, before you change the tag:
    ```
 
 3. **Settle the Inbox items, or leave them.** Open each at `/curation/inbox?item=<eventId>`, with the folder's name for `<eventId>`, and approve it. Its words are then in the draft, which `v2.1.0` reads. One you leave opens again once you roll forward.
-4. **Untick Take the wide place on Work** on the page of each series listed, and save its cover. This counts for a series that was never published too.
+4. **Untick Take the wide place on Work** on the page of each series listed, and press **Set cover**. If step 5 rolls back, do step 5 first and run step 2 again: a rollback puts a published cover back as it was, so there may be nothing left to untick, and the curator isn't needed. This counts for a series that was never published too.
 5. **Move the live revision, if it's listed.** When a wide cover is all it holds, and no photograph is listed, publish the draft, which takes nothing off the site. It publishes whatever else the draft holds, so read the dry run:
 
    ```bash
-   photos publish --dry-run
+   photos publish --dry-run --actor <name>
    photos publish --actor <name> --reason "no wide covers, for v2.1.0"
    ```
 
-   When it holds a 2560 px file, go back to the newest revision that step 2 didn't list. A photograph added since is off the site until you roll forward:
+   When it holds a 2560 px file, go back to the newest revision that step 2 didn't list. A photograph added since is off the site until you roll forward, and so is every other change published since, such as covers and focal points:
 
    ```bash
    photos history --revisions
    photos rollback --to <revisionId> --reason "back to v2.1.0" --actor <name>
    ```
 
-6. **Run step 2 again.** The live revision `photos status` names must not be listed, and neither must any series. A rollback keeps draft edits never published, so a wide place can still be there: untick it as in step 4. Older revisions stay listed, which is fine while none of them is live; don't roll back to one on `v2.1.0`.
+6. **Run step 2 again.** The live revision `photos status` names must not be listed, and neither must any series. A rollback keeps draft edits never published, so a wide place can still be there: untick it as in step 4. Older revisions stay listed. The site is fine while none of them is live; don't roll back to one on `v2.1.0`. While one is listed, `v2.1.0`'s Inbox can't tell which photographs are placed, so it counts those placed without its approval, by a script at the launch say, as needing a decision, and says a revision can't be read. Leave those items alone: nothing in them changed, and they read as placed again once you roll forward. Editing and publishing work.
 7. **Change the tag.** Set `PHOTOGRAPHY_IMAGE_TAG` in `.env` to the `v2.1.0` line, and run the scoped commands, with `-f <override>` as above. Leave `curator` out of both if it doesn't run:
 
    ```bash
