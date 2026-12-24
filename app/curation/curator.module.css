@@ -1191,6 +1191,19 @@ main.state {
     flex: 1;
     justify-content: center;
   }
+
+  /* "Publish" here, so the three tabs match, one line each. Its first words are out of sight, not out of its name. */
+  .screen > span {
+    text-transform: capitalize;
+  }
+
+  .screenLead {
+    position: absolute;
+    width: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* One side at a time, on a phone held either way: sideways it's wide enough for two columns but too short to use them. */

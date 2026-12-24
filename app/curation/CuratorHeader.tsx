@@ -38,7 +38,9 @@ export default function CuratorHeader({ active }: CuratorHeaderProps) {
                 </Link>
                 <Link href="/curation/publish" className={styles.screen} aria-current={active === 'publish' ? 'page' : undefined}>
                     <FileCheck2 size={16} aria-hidden="true" />
-                    Preview &amp; publish
+                    <span>
+                        <span className={styles.screenLead}>Preview &amp; </span>publish
+                    </span>
                 </Link>
             </nav>
             <div className={styles.headerEnd}>
