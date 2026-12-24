@@ -172,7 +172,7 @@ describe('Validate and Publish', () => {
 
         const fixed = await view();
         expect(fixed.blockers).toEqual([]);
-        expect(rowAbout(fixed, 'Pier lamps moves from position 7 to 2 in Salt Roads')).toMatchObject({ review: 'reviewed', blocks: false, detail: expect.stringMatching(/^Reviewed from this screen on /) });
+        expect(rowAbout(fixed, 'Pier lamps moves from position 7 to 2 in Salt Roads')).toMatchObject({ review: 'reviewed', blocks: false, detail: expect.stringMatching(/^Reviewed on /) });
         const valid = await act(fixed, 'validate', restamped);
         expect(valid.answer).toMatchObject({ kind: 'valid', stakes: expect.stringMatching(/^Publishing makes these \d+ changes live on every page\. You can go back to revision 2 afterwards\.$/) });
         expect(displayFacts(fixed, valid.result, null).bar).toMatchObject({ publish: 'available' });

@@ -157,12 +157,6 @@ function revisionNumberOf(activations: readonly Activation[], revisionId: string
     return activations.find((activation) => activation.status === 'committed' && activation.revisionId === revisionId)?.revisionNumber ?? null;
 }
 
-function stampPhrase(by: string | undefined): string {
-    if (by === 'curator:web') return 'from this screen';
-    if (by === undefined || by === 'cli') return 'with the photos command';
-    return `by ${by}`;
-}
-
 /** The smallest WebP (else any) derivative of a photograph, as a picture the screen can show. */
 function pictureOf(photo: PhotoLike | undefined, url: (path: string) => string, alt: string): Picture | null {
     if (!photo) return null;
@@ -526,9 +520,10 @@ function detailOf(change: CatalogChange, input: LedgerInput, names: Names): { de
     if (open) return { detail: reasonDetail(open, input.activations, activeNumber(input), (entry) => stampBase(input.layer, entry), waitsFor(change, open, input, names)) };
     const latest = [...change.review.fields].filter((entry) => entry.at !== undefined && entry.at !== '1970-01-01T00:00:00.000Z').sort((a, b) => ((a.at ?? '') < (b.at ?? '') ? 1 : -1))[0];
     if (!latest?.at) return {};
-    const settled = recordStamp(input.layer, latest)?.event;
-    if (settled) return { detail: `${change.category === 'asset' ? 'Confirmed' : 'Approved'} in the Inbox on ${dayToken(latest.at)}.` };
-    return { detail: `Reviewed ${stampPhrase(latest.by)} on ${dayToken(latest.at)}.` };
+    // No page is named: a review writes the same stamp from the Inbox, a series' page and here, and keeps the Inbox item
+    // an earlier one settled. Only the photos command signs itself, and an Inbox item may have been settled with another.
+    const by = latest.by === 'curator:web' || recordStamp(input.layer, latest)?.event ? '' : latest.by === undefined || latest.by === 'cli' ? ' with the photos command' : ` by ${latest.by}`;
+    return { detail: `${change.category === 'asset' ? 'Confirmed' : 'Reviewed'}${by} on ${dayToken(latest.at)}.` };
 }
 
 function activeNumber(input: Pick<LedgerInput, 'diff' | 'activations'>): number | null {
