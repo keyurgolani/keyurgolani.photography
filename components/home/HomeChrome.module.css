@@ -120,8 +120,10 @@
   flex: none;
 }
 
-/* #4's series identity and entry actions fill the middle. */
+/* #4's series identity and entry actions fill the middle. They start on the menu's own margin in every theme, which is
+   never outside the print: in Bright its edge is a few pixels away. */
 .story {
+  --home-print-inline: var(--site-gutter);
   flex: 1 0 auto;
 }
 

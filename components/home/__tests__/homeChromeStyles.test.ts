@@ -17,7 +17,9 @@ const last = (selector: string, prop: string, upright = false) => {
 };
 
 describe("Home's controls", () => {
-  it("end where the menu's do, on the inline margin the title starts at", () => {
+  it('stay clear of the print\'s edge, while the title starts where the menu does', () => {
+    expect(last('.story', '--home-print-inline')).toBe('var(--site-gutter)');
+    expect(last('.chrome', '--home-print-inline')).toBe('max(var(--site-gutter), calc(var(--gah-stage-inset, 0px) + 0.75rem))');
     expect(last('.sequence', 'padding')).toBe('0 var(--home-print-inline) var(--home-print-corner)');
   });
 });
