@@ -201,13 +201,16 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
     // The list's query with its page as the list shows it: past the end is the last page, as InboxList's listPage().
     const listQuery: InboxQuery = { ...query, page: listPage(view.items, query).page };
     if (detail === null) {
-        // Nothing needs judgment, so nothing is selected: the list says so once. Once items are listed, a wide screen's detail side keeps one quiet line pointing at them; a phone shows the list alone then.
+        // Nothing to pick from: the list says so, once (walkthrough, 018ec79a), and the stylesheet gives it the whole width.
+        if (!view.missingSelection && listPage(view.items, query).total === 0) return null;
+        // Nothing needs judgment, so nothing is selected. A wide screen's detail side says what's next; a phone shows the list alone then.
         if (view.needsJudgment === 0 && !view.missingSelection) {
-            // An empty inbox: the list says so, once, and this side stays empty (walkthrough, 018ec79a).
-            if (view.items.length === 0) return null;
             return (
                 <section className={`${styles.state} ${styles.emptyPane}`} aria-label="Item">
                     <p>Nothing left to decide. Pick an item from the list to look at it again.</p>
+                    <a className={styles.linkButton} href="/curation/publish">
+                        Preview &amp; publish
+                    </a>
                 </section>
             );
         }
@@ -293,7 +296,8 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                     key={detail.id}
                     detail={detail}
                     order={view.items.map((item) => item.id)}
-                    open={view.items.filter((item) => item.group === 'judgment').map((item) => item.id)}
+                    // A held item waits for the library, so only another held one, as when releasing them, moves on to it.
+                    open={view.items.filter((item) => item.group === 'judgment' && (detail.held || !item.held)).map((item) => item.id)}
                     activeRevisionId={view.activeRevisionId}
                     series={view.series}
                     seriesProblem={view.seriesProblem}

@@ -242,6 +242,23 @@ describe('the held count, the Held filter and the library banner (#17)', () => {
         expect(screen.getByText('5 items require judgment, 3 held')).toBeInTheDocument();
     });
 
+    it('folds the held items under a heading of their own, open when one is open or nothing else is listed (m-249)', () => {
+        const items = [item(1), item(2, { type: 'missing', held: true }), item(3, { type: 'missing', held: true })];
+        const fold = () => document.querySelector('#inbox-list details') as HTMLDetailsElement;
+        const { unmount } = render(<InboxList view={view({ items, held: 2, selected: null })} />);
+        expect(fold()).not.toHaveAttribute('open');
+        expect(fold().querySelector('summary')).toHaveTextContent('On hold until the library is back (2)');
+        // Out of the list of what needs judgment, which they waited in before.
+        expect(document.querySelectorAll('ul[aria-label^="Requires judgment"] a[data-row]')).toHaveLength(1);
+        expect(fold().querySelectorAll('a[data-row]')).toHaveLength(2);
+        unmount();
+        const opened = render(<InboxList view={view({ items, held: 2, selected: detail({ ...items[1] }) })} />);
+        expect(fold()).toHaveAttribute('open');
+        opened.unmount();
+        render(<InboxList view={view({ items, held: 2, selected: null })} query={{ status: 'held', type: null, page: 1 }} />);
+        expect(fold()).toHaveAttribute('open');
+    });
+
     it('lists Held last in the Status filter, as ?status=held', () => {
         render(<InboxList view={view()} query={{ status: 'held', type: null, page: 1 }} />);
         const status = screen.getByRole('combobox', { name: 'Status' });

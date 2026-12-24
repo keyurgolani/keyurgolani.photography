@@ -66,6 +66,8 @@ describe('the public routes', () => {
             'app/curation/inbox/EmptyArrival.tsx',
             'app/curation/inbox/ErrorSummary.tsx',
             'app/curation/inbox/EventBadge.tsx',
+            // The list's header and its filters' fold.
+            'app/curation/inbox/FilterFold.tsx',
             'app/curation/inbox/InboxDetailView.tsx',
             'app/curation/inbox/InboxList.tsx',
             'app/curation/inbox/InboxWatch.tsx',

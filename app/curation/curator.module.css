@@ -196,6 +196,20 @@
   text-transform: uppercase;
 }
 
+/* #17's held items, folded while the library is away. The marker and the heading share a line. */
+.heldGroup > summary {
+  min-height: 44px;
+  padding: 0.75rem 1rem 0.25rem;
+  color: var(--gah-label);
+  font-size: var(--gah-type-label);
+  cursor: pointer;
+}
+
+.heldGroup > summary > .groupHeading {
+  display: inline;
+  padding: 0;
+}
+
 .items {
   margin: 0;
   padding: 0;
@@ -212,6 +226,15 @@
   border-bottom: 1px solid var(--curator-rule);
   color: var(--gah-ink);
   text-decoration: none;
+}
+
+/* The folder its rows share, said once above them. */
+.folder {
+  margin: 0;
+  padding: 0.75rem 1rem 0.25rem;
+  color: var(--gah-ink-soft);
+  font-size: var(--gah-type-label);
+  overflow-wrap: anywhere;
 }
 
 /* A fixed square, so a row never shifts as its thumbnail loads, and is the same with none. */
@@ -239,7 +262,8 @@
   gap: 0.3rem;
 }
 
-.item[aria-current='true'] {
+/* The whole row, its tick box too: one row, one shape. */
+.items > :has(> .item[aria-current='true']) {
   background: var(--curator-active);
 }
 
@@ -256,8 +280,11 @@
    the list column's rule down to the bottom corner, and only the left, at the screen's edge, sits inside the row.
    Painted over rules, a translucent strong rule would stack into a different tone per edge (Delta 1's D1-1), so every
    theme sets --curator-selected-row-rule opaque: in Dark and Black, the strong rule's value over the row's fill. */
-.item[aria-current='true'] {
+.items > :has(> .item[aria-current='true']) > * {
   border-bottom-color: var(--curator-selected-row-rule, var(--curator-selected-rule, var(--gah-rule-strong)));
+}
+
+.items > :has(> .item[aria-current='true']) {
   box-shadow:
     0 -1px 0 0 var(--curator-selected-row-rule, var(--curator-selected-rule, var(--gah-rule-strong))),
     1px -1px 0 0 var(--curator-selected-row-rule, var(--curator-selected-rule, var(--gah-rule-strong))),
@@ -301,7 +328,6 @@
   font-size: var(--gah-type-label);
 }
 
-.item small,
 .mono {
   color: var(--gah-ink-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -988,11 +1014,26 @@ main.state {
   padding: 3rem max(var(--site-gutter), calc((100% - 38rem) / 2)) max(4rem, 12svh);
 }
 
-/* The detail side of an empty inbox: one muted line, wide screens only, since the list already says the inbox is empty. */
-.emptyPane p {
-  margin: 0;
-  color: var(--gah-ink-muted);
-  font-size: var(--gah-type-label);
+/* The detail side once nothing is left to decide, wide screens only: composed in the middle, as a whole-page state. */
+.emptyPane {
+  max-width: none;
+  place-self: center;
+}
+
+/* Nothing listed, so there's no detail side: the list takes the page, and what it says stands in the middle. */
+.list:only-child {
+  grid-column: 1 / -1;
+  border: 0;
+}
+
+.list:only-child > .empty {
+  max-width: 38rem;
+  margin: min(12svh, 6rem) auto 0;
+  text-align: center;
+}
+
+.empty > .linkButton {
+  margin-top: 1rem;
 }
 
 .linkButton {
@@ -1099,8 +1140,9 @@ main.state {
 
 /* A tablet held upright: the list keeps a column, and the photograph sits above its form rather than in a sliver beside it. */
 @media (min-width: 768px) and (max-width: 1023px) and (min-height: 30rem) {
+  /* Wide enough for a row's longest badge on one line beside its tick box and thumbnail. */
   .body {
-    grid-template-columns: 17rem minmax(0, 1fr);
+    grid-template-columns: 19rem minmax(0, 1fr);
   }
 
   .detail {
@@ -1227,10 +1269,13 @@ main.state {
   }
 
   /* The list view opens no item, so the row the server selected for a wide screen isn't marked here (ReturnToRow drops its aria-current too). */
-  .body[data-view='list'] .item[aria-current='true'] {
-    border-bottom-color: var(--curator-rule);
+  .body[data-view='list'] .items > :has(> .item[aria-current='true']) {
     background: transparent;
     box-shadow: none;
+  }
+
+  .body[data-view='list'] .items > :has(> .item[aria-current='true']) > * {
+    border-bottom-color: var(--curator-rule);
   }
 
   .photo {
@@ -1293,6 +1338,65 @@ main.state {
 
   .reviewActions .button svg {
     display: none;
+  }
+}
+
+/* A phone held sideways: the open item's photograph stays at the left, under Back to inbox, while its form scrolls past
+   at the right with its actions at the bottom edge, which is one short row here. */
+@media (min-width: 560px) and (max-width: 1023px) and (max-height: 29.99rem) {
+  .list {
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+
+  .detail {
+    display: grid;
+    grid-template-columns: minmax(0, 45%) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .watcherPointer,
+  .arrivalStrip {
+    grid-column: 1 / -1;
+  }
+
+  /* One cell, so each sticks for as long as the form beside them is. */
+  .backToList,
+  .photo {
+    grid-area: 3 / 1;
+  }
+
+  .backToList {
+    align-self: start;
+  }
+
+  .photoFrame {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    padding: 5.75rem 1.125rem 0.75rem max(1.125rem, env(safe-area-inset-left));
+    align-content: center;
+  }
+
+  .photoFrame > .badge {
+    top: 3.5rem;
+  }
+
+  .photoFrame img {
+    max-height: calc(100svh - 6.5rem);
+  }
+
+  .detail > .fields {
+    grid-area: 3 / 2;
+    padding-inline-end: max(1.125rem, env(safe-area-inset-right, 0px));
+  }
+
+  .reviewActions {
+    position: sticky;
+    z-index: 1;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 0.5rem var(--gutter) max(0.5rem, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--curator-rule);
+    background: var(--curator-page, var(--gah-surface));
   }
 }
 
@@ -1453,6 +1557,27 @@ main.state {
   padding-inline: 0.625rem;
 }
 
+/* The filters' own button (FilterFold.tsx), only where the list is narrow: they wait behind it there. */
+.filterToggle {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .filterToggle {
+    display: inline-flex;
+    margin-inline-start: auto;
+    padding-inline: 0.625rem;
+  }
+
+  .filterToggle[aria-expanded='true'] {
+    background: var(--curator-active);
+  }
+
+  .filterFold:not([data-open]) {
+    display: none;
+  }
+}
+
 .range {
   margin: 0;
   padding: 0.5rem 1rem 0;
@@ -1460,31 +1585,125 @@ main.state {
   font-size: var(--gah-type-label);
 }
 
-/* #14 (A8): an item's age, after its ID, in the quiet label size. */
+/* #14 (A8): an item's age, in the quiet label size. */
 .itemAge {
   color: var(--gah-ink-muted);
   font-size: var(--gah-type-label);
 }
 
-/* #14 (A8): the bulk actions, above the rows they act on. */
+/* #14 (A8): the bulk actions, under the rows they act on, held at the bottom edge while those scroll, as an item's own
+   actions are. They show once a row is ticked. A long answer scrolls in itself, so rows stay in view over it. */
 .bulk {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  max-height: 60svh;
   margin: 0;
-  padding-bottom: 0.75rem;
+  overflow-y: auto;
+  background: var(--curator-list);
+}
+
+.bulk[data-picked],
+.bulk:has(> .bulkAnswer:not(:empty)),
+.bulk:has(> .errorSummary) {
+  padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--curator-rule);
+}
+
+.bulk:not([data-picked]) > :is(.bulkBar, .hint) {
+  display: none;
 }
 
 .bulkBar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
-  padding: 0.75rem 1rem 0;
 }
 
-.bulk > .hint {
-  margin: 0.375rem 1rem 0;
+/* On a line of its own over the buttons where the list is narrow. */
+.bulkCount {
+  display: flex;
+  flex: 1 1 20rem;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  font-size: var(--gah-type-label);
 }
 
-.bulkAnswer:not(:empty) {
-  margin: 0.5rem 1rem 0;
+.bulkCount > span {
+  margin-inline-end: auto;
+}
+
+.bulkAll {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--gah-ink);
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+/* The three fit one row on a phone. */
+.bulkBar {
+  column-gap: 0.375rem;
+}
+
+.bulkBar > .button {
+  padding-inline: 0.5rem;
+}
+
+/* Which series, once Put in series asks. */
+.bulkInto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.5rem;
+  font-size: var(--gah-type-label);
+}
+
+.bulkInto > label {
+  grid-column: 1 / -1;
+}
+
+.bulkInto[hidden],
+.bulk:not([data-picked]) > .bulkInto {
+  display: none;
+}
+
+/* The bar stands taller while it asks. */
+.list:has(> .bulk[data-picked] > .bulkInto:not([hidden])) > :not(.bulk) :is(li, .item, .pickBox) {
+  scroll-margin-bottom: 16rem;
+}
+
+/* A row that takes focus scrolls clear of the bar. On the rows, since the page's own padding (app/globals.css) would
+   count the bar's buttons as out of view too, and scroll the list under each press of Tab. */
+.list:has(> .bulk[data-picked]) :is(li, .item, .pickBox, .pager a) {
+  scroll-margin-bottom: 12rem;
+}
+
+:global(html):has(.body[data-view='list'] > .list > .bulk[data-picked]) {
+  scroll-padding-bottom: 0;
+}
+
+.bulk[data-picked] > .bulkAnswer:not(:empty) {
+  margin-top: 0.5rem;
+}
+
+.bulkAnswer .notice {
+  margin: 0;
+}
+
+.bulkAnswer:focus {
+  outline: none;
+}
+
+.bulkAnswer {
   color: var(--gah-ink);
   font-size: var(--gah-type-label);
 }
@@ -1493,8 +1712,8 @@ main.state {
   margin: 0;
 }
 
-.bulk > .errorSummary {
-  margin: 0.5rem 1rem 0;
+.bulk > .errorSummary:not(:first-child) {
+  margin: 0.5rem 0 0;
 }
 
 /* A row with a checkbox: the box in its own 44 px column, beside the row's link, never inside it. The column is as

@@ -1,7 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { readEvent } from '../lib/curation/repository';
 import { signIn } from './support/curatorServer';
-import { actionForms, fillRequired, focusOf, GATE_STATUS, GATE_STATUS_TEXT, holdScripts, PAGES, reveal, useGateWorld } from './support/inbox-gate';
+import { actionForms, fillRequired, focusOf, GATE_STATUS, GATE_STATUS_TEXT, holdScripts, PAGES, reveal, revealBulk, useGateWorld } from './support/inbox-gate';
 import { expect, test } from './support/test';
 
 // The Inbox's forms post by hand, from their handlers. Before a form has mounted, the head's script drops a press on it,
@@ -40,6 +40,7 @@ test.describe('with JavaScript, before the page hydrates', () => {
         for (const where of PAGES) {
             const release = await holdScripts(page);
             await page.goto(urlOf(where.item), { waitUntil: 'domcontentloaded' });
+            if (where.item === null) await revealBulk(page);
             await expect(actionForms(page, where.scope).first()).toBeVisible();
             // The page shows its own item, in the state the press once ready needs, before anything is pressed. A page that
             // shows another item, or this one moved on, fails here by name, not at the last click.
@@ -199,7 +200,8 @@ test.describe('with JavaScript, before the page hydrates', () => {
     test('a form without the gate, as Apply filters, sends the plain way before the page hydrates', async ({ page }) => {
         await signIn(page, origin(), passphrase());
         await holdScripts(page);
-        await page.goto(urlOf(null), { waitUntil: 'domcontentloaded' });
+        // With a filter on, so a phone shows the form too: the button that opens it there needs scripts.
+        await page.goto(`${urlOf(null)}?type=new`, { waitUntil: 'domcontentloaded' });
         const filters = page.getByRole('search', { name: 'Filter the inbox' });
         await expect(filters).toBeVisible();
         expect(await page.locator('html[data-hydrated]').count()).toBe(0);

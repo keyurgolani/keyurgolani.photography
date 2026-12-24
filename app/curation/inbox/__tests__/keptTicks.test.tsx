@@ -17,7 +17,7 @@ beforeEach(freshPage);
 const EVT2 = `evt_${'2'.padStart(24, '0')}`;
 const list = (...values: string[]) => (
     <>
-        <BulkActions base={null} rows={{}} canDefer canUnassign firstPick={null} />
+        <BulkActions base={null} rows={{}} canDefer canUnassign series={[]} firstPick={null} />
         {values.map((value) => <PickBox key={value} id={`pick-${value.split(':')[0]}`} value={value} />)}
     </>
 );

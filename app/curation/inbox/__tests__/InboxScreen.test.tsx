@@ -45,6 +45,7 @@ vi.mock('../actions', () => {
 const { default: InboxList } = await import('../InboxList');
 const { default: InboxDetailView } = await import('../InboxDetailView');
 const { default: InboxWatch } = await import('../InboxWatch');
+const { rememberedPicks } = await import('../journey');
 
 if (typeof Element.prototype.scrollIntoView !== 'function') Element.prototype.scrollIntoView = () => undefined;
 window.scrollTo = (() => undefined) as typeof window.scrollTo;
@@ -152,6 +153,30 @@ describe('the filters, paging and age labels', () => {
         expect(Object.fromEntries(new FormData(refresh))).toMatchObject({ status: 'open', type: 'new' });
     });
 
+    it('that keep nothing leave no detail side to say "Pick an item" (m-255)', () => {
+        const { container } = render(<InboxDetailView view={view({ selected: null })} query={{ status: 'dismissed', type: null, page: 1 }} />);
+        expect(container).toBeEmptyDOMElement();
+    });
+
+    it('wait behind a Filter button where the list is narrow, open from the start while a filter is on (m-245)', () => {
+        const { unmount } = render(<InboxList view={view()} query={ANY} />);
+        const button = screen.getByRole('button', { name: 'Filter' });
+        const fold = document.getElementById('inbox-filters') as HTMLElement;
+        expect(button).toHaveAttribute('aria-controls', 'inbox-filters');
+        expect(button).toHaveAttribute('aria-expanded', 'false');
+        expect(fold).not.toHaveAttribute('data-open');
+        expect(within(fold).getByRole('search', { name: 'Filter the inbox' })).toBeInTheDocument();
+        fireEvent.click(button);
+        expect(button).toHaveAttribute('aria-expanded', 'true');
+        expect(fold).toHaveAttribute('data-open', 'true');
+        unmount();
+        render(<InboxList view={view()} query={{ status: null, type: 'new', page: 1 }} />);
+        expect(screen.getByRole('button', { name: 'Filter' })).toHaveAttribute('aria-expanded', 'true');
+        // An empty inbox has nothing to filter.
+        render(<InboxList view={view({ items: [], selected: null })} query={ANY} />);
+        expect(screen.getAllByRole('button', { name: 'Filter' })).toHaveLength(1);
+    });
+
     it('page 50 items at a time, with Previous and Next page links that keep the filters', () => {
         const items = Array.from({ length: 120 }, (_, index) => item(index + 1));
         render(<InboxList view={view({ items, selected: null })} query={{ status: null, type: 'new', page: 2 }} />);
@@ -218,8 +243,67 @@ describe('the bulk actions', () => {
             expect(box.closest('form')).toBeNull();
             expect(box.form).toBe(bulk);
         }
-        // The form, with its buttons and answers, sits above the rows it acts on.
-        expect(bulk.compareDocumentPosition(rows[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        // The form, with its buttons and answers, comes after the rows it acts on, so Tab goes on from a tick to them (m-247).
+        expect(bulk.compareDocumentPosition(rows[3]) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    });
+
+    it('show their bar once a row is ticked, with how many are, Select all and Clear, and keep each tick in the tab (m-247)', () => {
+        render(<InboxList view={view({ items: three() })} query={ANY} />);
+        const bulk = document.getElementById('inbox-bulk') as HTMLElement;
+        const count = within(bulk).getByRole('status', { name: 'Rows selected' });
+        const boxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+        expect(bulk).not.toHaveAttribute('data-picked');
+        fireEvent.click(boxes[1]);
+        expect(bulk).toHaveAttribute('data-picked', 'true');
+        expect(count).toHaveTextContent('1 selected');
+        fireEvent.click(within(bulk).getByRole('button', { name: 'Select all 2' }));
+        expect(count).toHaveTextContent('2 selected');
+        expect(boxes.map((box) => box.checked)).toEqual([true, true]);
+        expect(rememberedPicks().sort()).toEqual([`${EVT(1)}:2`, `${EVT(2)}:5`]);
+        expect(within(bulk).queryByRole('button', { name: /Select all/ })).toBeNull();
+        fireEvent.click(within(bulk).getByRole('button', { name: 'Clear' }));
+        expect(bulk).not.toHaveAttribute('data-picked');
+        expect(rememberedPicks()).toEqual([]);
+        // The bar went, so the focus is back on the first row that was ticked.
+        expect(boxes[0]).toHaveFocus();
+    });
+
+    it('ask which series Put in series means, offer the last one, and send it with the ticked rows (m-250)', async () => {
+        const series = [
+            { id: 'ser_harbor', label: 'Harbor', visibility: 'published' as const, members: [] },
+            { id: 'ser_kutch', label: 'Kutch', visibility: 'draft' as const, members: [] },
+        ];
+        window.sessionStorage.setItem('curation-inbox:last-series', JSON.stringify('ser_kutch'));
+        sent.bulk = { status: 'invalid', kind: 'series', message: 'Choose a series first. Nothing was written.', field: 'series', results: [], serial: 1 };
+        render(<InboxList view={view({ items: three(), series })} query={ANY} />);
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select photo-1.jpg' }));
+        const ask = screen.getByRole('button', { name: 'Put in series' });
+        expect(ask).toHaveAttribute('aria-expanded', 'false');
+        expect(document.getElementById('bulk-into')).not.toBeVisible();
+        fireEvent.click(ask);
+        const select = screen.getByRole('combobox', { name: 'Series for the selected rows' });
+        expect(select).toHaveValue('ser_kutch');
+        expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Choose a series', 'Harbor', 'Kutch (draft)']);
+        await press(screen.getByRole('button', { name: 'Approve selected into this series' }));
+        expect(sent.forms[0].fields).toEqual(expect.arrayContaining([['items', `${EVT(1)}:2`], ['series', 'ser_kutch'], ['intent', 'series']]));
+        // The refusal links the series, and picking one answers it.
+        expect(screen.getByRole('link', { name: 'The series to put them in' })).toHaveAttribute('href', '#bulk-series');
+        fireEvent.change(select, { target: { value: 'ser_harbor' } });
+        expect(screen.queryByRole('region', { name: /Choose a series/ })).toBeNull();
+    });
+
+    it('take the focus to the answer once every ticked row went through and the bar is gone, and keep it past the last row (m-247)', async () => {
+        sent.bulk = { status: 'done', kind: 'unassigned', message: 'Approved 1 new photograph into the draft, unassigned.', results: [{ eventId: EVT(1), status: 'done', message: '' }], serial: 1 };
+        const { rerender } = render(<InboxList view={view({ items: [item(1)] })} query={ANY} />);
+        fireEvent.click(screen.getByRole('checkbox'));
+        const button = screen.getByRole('button', { name: 'Leave unassigned: selected rows' });
+        button.focus();
+        await press(button);
+        const region = screen.getByRole('status', { name: 'Bulk answer' });
+        expect(region).toHaveFocus();
+        rerender(<InboxList view={view({ items: [item(1, { status: 'approved', group: 'settled', version: 3 })], needsJudgment: 0 })} query={ANY} />);
+        expect(document.getElementById('inbox-bulk')).not.toHaveAttribute('data-picked');
+        expect(screen.getByRole('status', { name: 'Bulk answer' })).toHaveTextContent('Approved 1 new photograph');
     });
 
     it('send one version per checked item, the active revision, and which action', async () => {
@@ -292,7 +376,10 @@ describe('the bulk answers (A8 review)', () => {
         const region = screen.getByRole('status', { name: 'Bulk answer' });
         const noted = within(region).getByRole('link', { name: 'photo-2.jpg' });
         expect(noted).toHaveAttribute('href', `/curation/inbox?item=${EVT(2)}#item`);
-        expect(within(region).getByText(/no description yet/)).toBeInTheDocument();
+        expect(within(region).getByText(/^No description yet, so publishing waits/)).toBeInTheDocument();
+        // In the done tone, with what the headline said not said again (m-251).
+        expect(region.querySelector('[data-tone="done"]')).not.toBeNull();
+        expect(region.textContent?.match(/Nothing is published until you publish/g)).toHaveLength(1);
         expect(within(region).queryByRole('link', { name: 'photo-1.jpg' })).toBeNull();
         expect(screen.queryByRole('region', { name: /left as/ })).toBeNull();
     });
@@ -302,7 +389,7 @@ describe('the bulk answers (A8 review)', () => {
         html.innerHTML = renderToString(<InboxList view={view()} query={ANY} />);
         const form = html.querySelector('#inbox-bulk') as HTMLFormElement;
         const buttons = [...form.querySelectorAll('button[name="intent"]')] as HTMLButtonElement[];
-        expect(buttons.map((button) => button.value)).toEqual(['defer', 'unassigned']);
+        expect(buttons.map((button) => button.value)).toEqual(['defer', 'unassigned', 'series']);
         // Without JavaScript nothing gates, so nothing is disabled for want of it; with it, the head's script drops a
         // press until the form says it's ready.
         for (const button of buttons) expect(button).toBeEnabled();

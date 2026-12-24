@@ -17,6 +17,7 @@ import {
     humanTime,
     descriptionHint,
     MISSING_HINT,
+    bulkNotes,
     DONE_ANSWER,
     fileParts,
     formStart,
@@ -573,5 +574,24 @@ describe('the published statement note', () => {
         expect(hasPublishedStatement({ photoId: P(1), references: [] })).toBe(false);
         expect(hasPublishedStatement({ photoId: P(1), references: null })).toBe(true);
         expect(hasPublishedStatement({ photoId: null, references: [] })).toBe(false);
+    });
+});
+
+describe('what a bulk answer adds to its headline (m-251)', () => {
+    const none = `${DONE_ANSWER.approve} It has no description yet, so publishing it waits until one is added and reviewed.`;
+
+    it('says each thing once, with every item it is about, and leaves out what the headline says', () => {
+        expect(
+            bulkNotes([
+                { eventId: 'a', status: 'done', message: none, note: true },
+                { eventId: 'b', status: 'done', message: DONE_ANSWER.approve },
+                { eventId: 'c', status: 'done', message: none, note: true },
+                { eventId: 'd', status: 'done', message: `${DONE_ANSWER.approve} Its description is not reviewed yet, so publishing it waits until it is.`, note: true },
+                { eventId: 'e', status: 'stale', message: 'It changed.' },
+            ]),
+        ).toEqual([
+            { text: 'No description yet, so publishing waits until one is added and reviewed', eventIds: ['a', 'c'] },
+            { text: 'Its description is not reviewed yet, so publishing it waits until it is', eventIds: ['d'] },
+        ]);
     });
 });

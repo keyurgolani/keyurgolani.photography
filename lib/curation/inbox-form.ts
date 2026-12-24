@@ -231,10 +231,15 @@ const PAGE_WORDING: [RegExp, string][] = [
 const REFUSAL_WORDING: [RegExp, (match: RegExpMatchArray) => string][] = [
     // A8 review S2: bulk Leave unassigned on an item with a series saved on it.
     [/has the series \S+ saved on it, so leaving it unassigned would drop that choice/, () => 'This item has a series saved on it, so Leave unassigned would drop that choice. Open it to approve it into that series, or change it there. Nothing was written.'],
+    [/has the series \S+ saved on it, so putting it in another would drop that choice/, () => 'This item has another series saved on it. Open it to approve it into that series, or change it there. Nothing was written.'],
     [/is already in .*an approval doesn't take a photograph out of a series/, () => "This photograph is already in a series, and approving doesn't take it out of one. Keep its series to approve it. Nothing was written."],
     [/can't be read, so nothing shows whether one holds/, () => "A series can't be read, so nothing shows whether one still holds this photograph. Nothing was written."],
     [/^There is no series /, () => "That series isn't in the working layer any more. Refresh the inbox. Nothing was written."],
     [/ is (open|deferred|dismissed|approved|failed|resolved), so it can't be ([a-z]+)\./, (match) => `This item is ${match[1]}, so it can't be ${match[2]}. Refresh the inbox.`],
+    // #17: a bulk approval of a photograph whose bytes are an archived one's, which only its own Restore brings back.
+    [/bytes are the archived photograph /, () => 'It matches an archived photograph, so it can only be restored or dismissed. Open it to decide. Nothing was written.'],
+    // Bulk Leave unassigned on a ticked row that isn't a new photograph, as Select all can tick one.
+    [/^Only a new photograph is approved into the draft/, () => "Only a new photograph is approved into the draft. Open this item to decide it on its own. Nothing was written."],
     // #17's approve, while a bind that merges the photograph waits for the watcher.
     [/ is merged into .* by the bind decision /, () => `A bind waiting for the watcher's next pass makes this file the new version of another photograph, so it can't be approved. ${BIND_WAITING_NEXT} Nothing was written.`],
     // #17: the page doesn't offer Reopen on a missing item whose source came back, so only an old form reaches this.

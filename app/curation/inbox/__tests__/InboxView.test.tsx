@@ -197,19 +197,23 @@ describe('the list', () => {
         }
     });
 
-    it('leads each row with its file name, then the type, the folder and the ID head and tail', () => {
-        renderInbox(view({ items: [item(), item({ id: EVT(2), photoId: P(10), shortId: SHORT(10), sourcePath: 'trips/harbor-2.jpg' }), item({ id: EVT(3), photoId: P(11), shortId: SHORT(11), sourcePath: 'top.jpg' })] }));
+    it('leads each row with its file name, and says the folder its rows share once, above them (m-252)', () => {
+        renderInbox(view({ items: [item(), item({ id: EVT(2), photoId: P(10), shortId: SHORT(10), sourcePath: 'trips/harbor-2.jpg' }), item({ id: EVT(3), photoId: P(11), shortId: SHORT(11), sourcePath: 'top.jpg' }), item({ id: EVT(4), photoId: P(12), shortId: SHORT(12), sourcePath: 'returned/one.jpg' })] }));
         const links = screen.getAllByRole('link', { name: /New photograph/ });
         // The bold slot is what tells the rows apart. The type's title would only say the badge again, so it isn't there.
-        expect(links.map((link) => link.querySelector('strong')?.textContent)).toEqual(['harbor-1.jpg', 'harbor-2.jpg', 'top.jpg']);
+        expect(links.map((link) => link.querySelector('strong')?.textContent)).toEqual(['harbor-1.jpg', 'harbor-2.jpg', 'top.jpg', 'one.jpg']);
         expect(within(links[0]).queryByText('Uncurated photograph')).toBeNull();
-        expect(within(links[0]).getByText('trips/')).toBeInTheDocument();
-        expect(within(links[0]).getByText('ph_0000…0009')).toBeInTheDocument();
-        expect(within(links[1]).getByText('ph_0000…0010')).toBeInTheDocument();
-        // A file at the top of the library has no folder to show.
-        expect(within(links[2]).queryByText(/\/$/)).toBeNull();
-        // The name, then the badge: what a screen reader hears first is which photograph it is. jsdom runs the parts together, as it lays nothing out.
-        expect(links[0]).toHaveAccessibleName(/^harbor-1\.jpg\s*New photograph\s*trips\//);
+        const shared = within(screen.getByRole('region', { name: 'Curation inbox' })).getByText('trips/');
+        expect(links.some((link) => link.contains(shared))).toBe(false);
+        expect(within(screen.getByRole('list', { name: 'Requires judgment, trips' })).getAllByRole('link')).toEqual(links.slice(0, 2));
+        // A row on its own says its folder itself, and so does a file at the top of the library, which no heading above is about.
+        expect(within(links[2]).getByText('Top folder')).toBeInTheDocument();
+        expect(within(links[3]).getByText('returned/')).toBeInTheDocument();
+        // An ID tells nobody which photograph it is: the item shows it in full.
+        expect(links.map((link) => link.textContent).join()).not.toContain('ph_');
+        // The name, then the type, which only shows where it isn't a new photograph: a screen reader still hears both.
+        expect(links[0]).toHaveAccessibleName(/^harbor-1\.jpg\s*New photograph/);
+        expect(links[0].querySelector('[data-tone]')).toBeNull();
     });
 
     it("keeps a row's title where it says more than the type", () => {
@@ -230,6 +234,8 @@ describe('the list', () => {
         expect(screen.queryByText(/its suggestion shows here/)).toBeNull();
         expect(screen.queryByRole('form')).toBeNull();
         expect(screen.getAllByText(/Nothing requires judgment/)).toHaveLength(1);
+        // What's next, once the last photograph is decided (m-255).
+        expect(screen.getByRole('link', { name: 'Preview & publish' })).toHaveAttribute('href', '/curation/publish');
     });
 
     it('keeps the count and the quiet line on the detail side once items are listed but none needs judgment', () => {

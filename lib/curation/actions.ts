@@ -411,8 +411,9 @@ export function approveEvent(
          */
         keepPlaced?: boolean;
         /**
-         * A8 review S2: refuse "unassigned" for an item with a series saved on it, which the inbox's bulk Leave
-         * unassigned would otherwise drop. Checked under the lock, so a series saved after the page loaded counts.
+         * A8 review S2: refuse any other choice for an item with a series saved on it, which the inbox's bulk Leave
+         * unassigned and Put in series would otherwise drop. Checked under the lock, so a series saved after the page
+         * loaded counts, and so does another series that holds the photograph by then.
          */
         keepSavedSeries?: boolean;
         /**
@@ -431,9 +432,10 @@ export function approveEvent(
 ): Promise<ActionOutcome> {
     return act(input, async (step) => {
         const { event } = step;
-        // A saved "Leave unassigned" (null) is the same choice, so only a saved series is refused.
-        if (input.keepSavedSeries && input.choices.seriesId === null && typeof event.edits?.seriesId === 'string') {
-            fail('refused', `${event.id} has the series ${event.edits.seriesId} saved on it, so leaving it unassigned would drop that choice. Approve it with that series, or change it first. Nothing was written.`);
+        // A saved "Leave unassigned" (null) isn't a series to keep, so only a saved series is refused.
+        if (input.keepSavedSeries && typeof event.edits?.seriesId === 'string' && event.edits.seriesId !== input.choices.seriesId) {
+            const other = input.choices.seriesId === null ? 'leaving it unassigned' : 'putting it in another';
+            fail('refused', `${event.id} has the series ${event.edits.seriesId} saved on it, so ${other} would drop that choice. Approve it with that series, or change it first. Nothing was written.`);
         }
         if (event.type !== 'new') {
             const owner = event.type === 'ambiguous' ? 'curation resolve or curation bind --to' : event.type === 'replacement' || event.type === 'missing' ? "#17's confirm and archive steps" : 'dismiss';
@@ -502,13 +504,14 @@ export function approveEvent(
                 let op: SeriesOp | null = null;
                 let series: AuthoredSeries | null = null;
                 let leaving: AuthoredSeries | null = null;
-                if (seriesId === null && input.keepPlaced) {
-                    // Approving never takes a photograph out of a series, so the page can't record "unassigned" for one a series holds.
+                if ((seriesId === null && input.keepPlaced) || (seriesId !== null && input.keepSavedSeries)) {
+                    // Approving never takes a photograph out of a series, so the page can't record "unassigned" for one a
+                    // series holds, nor its bulk Put in series put one that another series holds in a second.
                     const all = await readAuthoredSeries(root);
                     const unreadable = all.problems.filter((problem) => problem.kind === 'series').map((problem) => problem.id);
                     // As #8's membership check does: a series that can't be read might hold it, so nothing shows it's free.
                     if (unreadable.length > 0) fail('refused', unreadableSeriesMessage(unreadable, photoId));
-                    const holding = all.series.filter((entry) => entry.photoIds.includes(photoId)).map((entry) => entry.id);
+                    const holding = all.series.filter((entry) => entry.id !== seriesId && entry.photoIds.includes(photoId)).map((entry) => entry.id);
                     if (holding.length > 0) fail('refused', `${photoId} is already in ${holding.join(' and ')}, and an approval doesn't take a photograph out of a series. Nothing was written.`);
                 }
                 if (seriesId !== null && placement !== null) {

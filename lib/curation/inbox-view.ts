@@ -1000,7 +1000,7 @@ export function reopenHint(item: Pick<InboxDetail, 'type' | 'replacement'> & Par
     return item.replacement?.draft === 'new' ? 'Reopening it changes nothing in the draft, which keeps the new version.' : 'Reopening it changes nothing in the draft.';
 }
 
-const visibilityNote = (option: SeriesOption | undefined) => (option && option.visibility !== 'published' ? ` (${option.visibility})` : '');
+export const visibilityNote = (option: SeriesOption | undefined) => (option && option.visibility !== 'published' ? ` (${option.visibility})` : '');
 
 /** What holds a photograph, by title: the live revision apart from the working layer's series, and a draft series marked as one. */
 export function referencedByText(references: readonly HolderRef[] | null, series: readonly SeriesOption[]): string {
@@ -1093,7 +1093,7 @@ export interface ReadyInboxSummary {
 export type InboxSummary = ReadyInboxSummary | { state: 'not-ready' } | { state: 'bad-cursor' };
 
 /** #14 (A8): the two bulk actions. `defer` is Decide later (the mockup's "Leave in draft"), `unassigned` approves with no series. */
-export type BulkKind = 'defer' | 'unassigned';
+export type BulkKind = 'defer' | 'unassigned' | 'series';
 
 /** One item's answer inside a bulk action, in the page's words. */
 export interface BulkResult {
@@ -1106,7 +1106,8 @@ export interface BulkResult {
 
 /**
  * #14 (A8): what a bulk action answered. `done`: every item went through. `partial`: some did. `refused`: none did,
- * each with its own answer. `invalid`: the form itself was refused, and nothing ran (`field` is the checkboxes).
+ * each with its own answer. `invalid`: the form itself was refused, and nothing ran (`field`
+ * is the checkboxes, or the series to put them in).
  */
 export type InboxBulkState =
     | { status: 'idle' }
@@ -1115,9 +1116,25 @@ export type InboxBulkState =
           kind: BulkKind;
           message: string;
           results: BulkResult[];
-          field?: 'items';
+          field?: 'items' | 'series';
           serial: number;
       };
+
+const NO_DESCRIPTION = 'It has no description yet, so publishing it waits until one is added and reviewed.';
+
+/**
+ * What a bulk action's own answers add to its headline, each said once with the items it's about. The part of an answer
+ * every item shares is the headline's, so it's left out.
+ */
+export function bulkNotes(results: readonly BulkResult[]): { text: string; eventIds: string[] }[] {
+    const notes = new Map<string, string[]>();
+    for (const result of results) {
+        if (result.status !== 'done' || !result.note) continue;
+        const text = result.message.startsWith(DONE_ANSWER.approve) ? result.message.slice(DONE_ANSWER.approve.length).trim() : result.message;
+        notes.set(text, [...(notes.get(text) ?? []), result.eventId]);
+    }
+    return [...notes].map(([text, eventIds]) => ({ text: text === NO_DESCRIPTION ? 'No description yet, so publishing waits until one is added and reviewed' : text.replace(/\.$/, ''), eventIds }));
+}
 
 export const BULK_IDLE: InboxBulkState = { status: 'idle' };
 

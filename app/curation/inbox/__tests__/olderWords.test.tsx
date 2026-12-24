@@ -30,7 +30,7 @@ describe('Leave unassigned on rows with words typed and not saved (m-412)', () =
     const row = (id: string, label: string) => ({ [id]: { label, href: `/curation/inbox?item=${id}#item` } });
     const list = (rows: Record<string, { label: string; href: string }>) => (
         <>
-            <BulkActions base={null} rows={rows} canDefer canUnassign firstPick={null} />
+            <BulkActions base={null} rows={rows} canDefer canUnassign series={[]} firstPick={null} />
             {Object.keys(rows).map((id) => <PickBox key={id} id={`pick-${id}`} value={`${id}:3`} />)}
         </>
     );

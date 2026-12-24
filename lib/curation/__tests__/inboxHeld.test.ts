@@ -120,6 +120,15 @@ describe('held items on the Inbox (#17)', { timeout: 60_000 }, () => {
         expect(view.selected).toMatchObject({ held: true, release: true });
     });
 
+    it('lists held items after what needs a decision, and opens none by itself with no filter (m-249)', async () => {
+        const { held } = await heldWorld();
+        const view = await ready(await loadInbox(null));
+        const at = view.items.map((item) => item.held);
+        expect(at.slice(at.indexOf(true), at.lastIndexOf(true) + 1)).not.toContain(false);
+        expect(view.items.slice(0, at.indexOf(true)).filter((item) => item.group === 'judgment')).toHaveLength(view.needsJudgment);
+        expect(held).not.toContain(view.selected?.id);
+    });
+
     it('leaves held items out of the summary\'s judgment count and arrivals, and carries no held count in it', async () => {
         const { f } = await heldWorld();
         const summary = await loadInboxSummary(null, { since: 0 });

@@ -1,4 +1,4 @@
-import { actionForms, fillRequired, moveIntoPlace, PAGES, reveal, useGateWorld } from './support/inbox-gate';
+import { actionForms, fillRequired, moveIntoPlace, PAGES, reveal, revealBulk, useGateWorld } from './support/inbox-gate';
 import { expect, test } from './support/test';
 
 // The Inbox with no JavaScript: nothing gates, so the server's markup is all there is. The Inbox shows only its loading
@@ -41,6 +41,7 @@ test.describe('without JavaScript', () => {
                 await expect(page.getByText('Loading the inbox')).toBeVisible();
                 await expect(actionForms(page, where.scope).first()).toBeHidden();
                 await moveIntoPlace(page);
+                if (where.item === null) await revealBulk(page);
                 await expect(actionForms(page, where.scope).first(), `${where.name}: moved into place`).toBeVisible();
                 const count = await actionForms(page, where.scope).count();
                 expect(count, `${where.name} has an action form`).toBeGreaterThan(0);
@@ -95,6 +96,7 @@ test.describe('without JavaScript', () => {
                 expect.arrayContaining([
                     'the list: defer',
                     'the list: unassigned',
+                    'the list: series',
                     'a new photograph: edit',
                     'a new photograph: defer',
                     'a new photograph: approve',
