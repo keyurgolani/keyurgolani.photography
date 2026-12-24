@@ -667,7 +667,66 @@ photos publish --reprofile --actor <name> --reason "2560 px files"
 
 It names any photo it kept as it was, one whose original the watcher can't find. To undo it, `photos rollback --to <revisionId> --reason <text>` goes back to the revision noted before.
 
-**Rolling the image back past this release.** `v2.1.0` and older refuse a revision that holds a 2560 px file, and `/media` there refuses such a set. So before you change the tag, while this release still runs, roll the catalog back to a revision published before the first photo with one. A photo added since is then off the site until you roll forward.
+#### Rolling back to v2.1.0
+
+`v2.1.0` and older can't read four things this release writes. Everything else, `curation/series-made/` included, they read or never look at.
+
+- **A published revision with a 2560 px file, or with a cover that takes the wide place on Work.** If it's the live one, every page of the site that reads the catalog fails.
+- **A series in the draft with Take the wide place on Work ticked.** The site stays up, but the series reads as invalid and nothing can be published.
+- **An Inbox item with a title saved on it, or with words saved over ones the photograph already had, not yet approved.** The Inbox lists it as one that can't be read, by a newer build. Nothing on it is lost.
+- **A photograph's files with a 2560 px one among them.** `/media` refuses the whole set. Once the live revision holds none, only photographs approved and not yet published are left with one, and they can't be published there.
+
+So clear the first two while this release still runs, before you change the tag:
+
+1. **Note the running tag and the live revision, and back up the data root.** `grep PHOTOGRAPHY_IMAGE_TAG .env` prints the first, and `photos status` names the second, with `photos` as above. Then [back up](data-root.md#backing-up).
+2. **List what `v2.1.0` can't read**, from the folder with `docker-compose.prod.yml`. It only reads, and needs `sudo` because the data root is private to the app:
+
+   ```bash
+   sudo bash -c '
+   cd portfolio-data || exit 1
+   newest() { ls "$1" | grep -E "^v[0-9]+\.json$" | sort -V | tail -n 1; }
+   echo "Revisions:"; grep -lE "\"w2560\"|\"wide\": ?true" catalog/revisions/*.json
+   echo "Series in the draft:"; for d in authored/series/*/; do grep -lE "\"wide\": ?true" "$d$(newest "$d")"; done
+   echo "Inbox items:"; for d in curation/events/*/; do grep -lE "\"schemaVersion\": ?3" "$d$(newest "$d")"; done
+   echo "Photographs with a 2560 px file:"; grep -rl --include=manifest.json w2560 assets | cut -d/ -f2 | sort -u
+   '
+   ```
+
+3. **Settle the Inbox items, or leave them.** Open each at `/curation/inbox?item=<eventId>`, with the folder's name for `<eventId>`, and approve it. Its words are then in the draft, which `v2.1.0` reads. One you leave opens again once you roll forward.
+4. **Untick Take the wide place on Work** on the page of each series listed, and save its cover. This counts for a series that was never published too.
+5. **Move the live revision, if it's listed.** When a wide cover is all it holds, and no photograph is listed, publish the draft, which takes nothing off the site. It publishes whatever else the draft holds, so read the dry run:
+
+   ```bash
+   photos publish --dry-run
+   photos publish --actor <name> --reason "no wide covers, for v2.1.0"
+   ```
+
+   When it holds a 2560 px file, go back to the newest revision that step 2 didn't list. A photograph added since is off the site until you roll forward:
+
+   ```bash
+   photos history --revisions
+   photos rollback --to <revisionId> --reason "back to v2.1.0" --actor <name>
+   ```
+
+6. **Run step 2 again.** The live revision `photos status` names must not be listed, and neither must any series. A rollback keeps draft edits never published, so a wide place can still be there: untick it as in step 4. Older revisions stay listed, which is fine while none of them is live; don't roll back to one on `v2.1.0`.
+7. **Change the tag.** Set `PHOTOGRAPHY_IMAGE_TAG` in `.env` to the `v2.1.0` line, and run the scoped commands, with `-f <override>` as above. Leave `curator` out of both if it doesn't run:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml --profile curator pull web image-watcher curator
+   docker compose -f docker-compose.prod.yml --profile curator up -d --no-deps web image-watcher curator
+   ```
+
+   Check that `/api/ready` answers 200 and names the revision from step 5.
+8. **To publish, on `v2.1.0`, a photograph that has a 2560 px file**, build its files again there first, for each ID step 2 listed that you need:
+
+   ```bash
+   photos identity reprofile <photoId> --reason "files v2.1.0 reads"
+   photos identity status
+   ```
+
+If the tag was changed first and the site is failing, set this release's tag back, which reads everything again, and start at step 1.
+
+Rolling forward needs only the tag. The Inbox items read again, and `photos rollback --to` the revision noted in step 1 brings back what step 5 took off, if you published nothing on `v2.1.0` meanwhile; otherwise publish from the draft. Tick the wide places again.
 
 ## About's portrait
 
@@ -782,6 +841,8 @@ Rolling back past the first release with slice C of #13 lists `/api/photos` from
 An image older than the first release with slice A of #10 serves photos the way that release replaced, without its privacy protections. After the catalog launch, roll the image back that far only as a last resort, and prefer `photos rollback` or a data-root restore, as [After the catalog launch](#after-the-catalog-launch) describes.
 
 Rolling the image back past the first release with #16's review stamps keeps the site serving, since the active revision and `/media` don't read the authored records, and `photos rollback` still works. The older image can't read an authored record this release has written, which is every record after its first publish or rollback. So its `validate`, `publish`, `edit`, `sequence`, `series`, `describe --import`, `curation` decisions, and `gc` refuse until you roll forward again. To edit or publish from the older image, restore `authored/` from the data-root backup taken before the upgrade. Edits made since are lost.
+
+Rolling the image back to `v2.1.0` from a later release needs steps taken before the tag changes, or the public site can fail, as [Rolling back to v2.1.0](#rolling-back-to-v210) lists.
 
 Rolling the image back from `v2.0.0` to `v1.7.x` keeps the site serving and the library untouched, and needs no compose file put back. `v1.7.x` reads some Inbox items `v2.0.0` wrote as unreadable, enforces no takedown, and checks neither `photos verify`'s record nor who runs a command, as [Rolling back from v2.0.0](#rolling-back-from-v200) lists.
 
