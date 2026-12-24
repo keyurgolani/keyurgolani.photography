@@ -8,7 +8,7 @@
 import { photoSizes, type PhotoBox } from '@/components/photoSizes';
 
 /** Where the cover stands beside the words, on a phone held sideways and in a low window: 56% of the page at most. */
-const BESIDE = ['(min-width: 40rem) and (max-height: 30rem)', '(min-width: 64rem) and (max-height: 44rem)'];
+const BESIDE = ['(min-width: 35rem) and (max-height: 30rem)', '(min-width: 64rem) and (max-height: 44rem)'];
 
 /**
  * The cover's box: the column, the window less its two gutters, which are

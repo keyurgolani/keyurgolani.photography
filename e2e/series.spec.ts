@@ -353,8 +353,8 @@ async function openingOf(page: Page, slug: string, size: { width: number; height
 
 test('a wide cover stands beside the words in a low window, and under them in a taller one', async ({ page }, testInfo) => {
     test.skip(testInfo.project.use.isMobile === true, 'It sets its own window sizes, on the desktop project.');
-    // A laptop's window, and one at the last height.
-    for (const size of [{ width: 1366, height: 650 }, { width: 1024, height: 704 }]) {
+    // A small phone held sideways, a laptop's window, and one at the last height.
+    for (const size of [{ width: 568, height: 320 }, { width: 1366, height: 650 }, { width: 1024, height: 704 }]) {
         const { cover, title } = await openingOf(page, 'harbor', size);
         const label = `${size.width}x${size.height}`;
         expect(cover.x, `${label}: the cover starts right of the title`).toBeGreaterThanOrEqual(title.x + title.width);
