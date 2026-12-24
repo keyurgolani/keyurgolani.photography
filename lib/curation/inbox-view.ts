@@ -283,6 +283,11 @@ export interface NamedPhoto {
     series: string[];
 }
 
+export interface CopyOf extends NamedPhoto {
+    match: 'file' | 'picture' | 'earlier';
+    thumbnailUrl: string | null;
+}
+
 export interface InboxDetail extends InboxItem {
     assetRevision: string | null;
     lastObservedAt: string;
@@ -369,6 +374,11 @@ export interface InboxDetail extends InboxItem {
     newer?: { itemId: string | null } | null;
     /** The photograph a match turned out to be, once the watcher settled it: `own` when it became a photograph of its own. */
     identified?: (NamedPhoto & { own: boolean }) | null;
+    /**
+     * For an undecided new photograph, the one the library already holds it as, unless Restore is what it's offered: the
+     * very same file, the same picture in another file, or an earlier version of it (`match`).
+     */
+    copyOf?: CopyOf | null;
     /** #17: a held missing item that `curation confirm-missing` would take, so the page offers Release. */
     release: boolean;
     /** For a replacement of a known photo and revision, what its draft holds and what Decide later does with it. Null otherwise. */
@@ -1005,6 +1015,11 @@ function joined(names: string[]): string {
 
 /** "Two camels, in Winter Lights", or the name and that no series holds it. */
 export const namedIn = ({ name, series }: NamedPhoto): string => `${name}, in ${series.length === 0 ? 'no series' : joined(series)}`;
+
+const COPY: Record<CopyOf['match'], string> = { file: 'The same file as', picture: 'The same picture as', earlier: 'The same as an earlier version of' };
+
+/** What a new photograph is a copy of. */
+export const copyText = (copy: CopyOf): string => `${COPY[copy.match]} ${namedIn(copy)}.`;
 
 /** What the system did with the item, from its status as well as its type. Never a claim about what a visitor sees changing. */
 export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => string): string {

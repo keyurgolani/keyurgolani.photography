@@ -51,3 +51,12 @@ describe('a match the watcher settled (fc-16)', () => {
         expect(screen.getByText(/^No preview yet/)).toBeInTheDocument();
     });
 });
+
+describe('a new photograph that copies one the library has (fc-18)', () => {
+    it('says so at the top, with its small picture', () => {
+        show({ retryWaiting: null, copyOf: { name: 'Two camels', series: ['Winter Lights'], match: 'file', thumbnailUrl: '/api/curation/media/a/w400.webp' } });
+        const line = screen.getByText('The same file as Two camels, in Winter Lights.');
+        expect(line.parentElement?.querySelector('img')).toHaveAttribute('src', '/api/curation/media/a/w400.webp');
+        expect(line.compareDocumentPosition(screen.getByRole('form', { name: 'Review' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+});

@@ -30,6 +30,7 @@ import {
     shortIdOf,
     SUPERSEDED_TITLE,
     unseenByVisitors,
+    type CopyOf,
     type HolderRef,
     type NamedPhoto,
     type InboxDetail,
@@ -490,6 +491,23 @@ async function namedPhoto(root: string, registry: Registry | null, photoId: stri
     return { name: printable(photoName(record, registry, photoId)), series: series.filter((option) => option.members.some((member) => member.photoId === photoId)).map((option) => option.label) };
 }
 
+/** The photograph the registry says a new one copies, followed through a merge. An archived one is Restore's to say. */
+async function copyOfPhoto(root: string, event: CurationEvent, registry: Registry | null, series: readonly SeriesOption[]): Promise<CopyOf | null> {
+    if (event.type !== 'new' || event.photoId === null || event.assetRevision === null || registry === null || !(event.status === 'open' || event.status === 'deferred')) return null;
+    const held = (id: string | null | undefined) => (id && Object.hasOwn(registry.photos, id) ? registry.photos[id] : undefined);
+    const own = held(event.photoId);
+    const first = held(own?.duplicateOf);
+    const original = held(first?.mergedInto) ?? first;
+    if (own === undefined || original === undefined || original === own || original.sourceHealth === 'archived') return null;
+    const record = await readAuthoredRecord(root, 'photo', original.photoId).catch(() => null);
+    const named = await namedPhoto(root, registry, original.photoId, series);
+    // The registry compares every version it has seen, by bytes and then by pixels, and the picture shown is the current one.
+    const current = record?.assetRevision ?? original.source.observedRevision;
+    const pixels = own.revisions[event.assetRevision]?.pixelDigest ?? null;
+    const match = current === event.assetRevision ? 'file' : pixels !== null && original.revisions[current]?.pixelDigest === pixels ? 'picture' : 'earlier';
+    return named && { ...named, match, thumbnailUrl: photoThumbnail(registry, original.photoId, record?.assetRevision) };
+}
+
 /** The photograph the watcher settled a match on, from its close. One the file was never in doubt with is its own. */
 function matchedPhoto(event: CurationEvent): string | null {
     if (event.type !== 'ambiguous' || event.status !== 'resolved') return null;
@@ -581,6 +599,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         restores: restoresOf(event, can, registry),
         retryWaiting,
         identified,
+        copyOf: await copyOfPhoto(root, event, registry, series),
         newer: newerOf(event, registry, events),
         restoreWaiting: restoreWaitingOf(event, registry),
         // #17: `curation confirm-missing`, which releases a held item, takes one whose photograph is still missing.

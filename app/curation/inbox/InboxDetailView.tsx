@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ArrowLeft, Maximize2 } from 'lucide-react';
 import styles from '../curator.module.css';
+import Thumbnail from '../series/Thumbnail';
 import ArrivalStrip from './ArrivalStrip';
 import { WatcherPointer } from './WatcherNotice';
 import EventBadge from './EventBadge';
@@ -10,6 +11,7 @@ import LocalTime from './LocalTime';
 import MoreSummary from './MoreSummary';
 import { ANY_QUERY, inboxQueryString, listPage, type InboxQuery } from '@/lib/curation/inbox-list';
 import {
+    copyText,
     failureNotice,
     fileParts,
     identityLine,
@@ -294,6 +296,13 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                                 Open the newer version
                             </a>
                         ) : null}
+                    </div>
+                ) : null}
+                {/* An exact copy looks brand new, so the one it copies is shown before it's placed twice. */}
+                {detail.copyOf ? (
+                    <div className={`${styles.member} ${styles.notice}`} data-tone="change">
+                        <Thumbnail url={detail.copyOf.thumbnailUrl} />
+                        <p>{copyText(detail.copyOf)}</p>
                     </div>
                 ) : null}
                 <Facts
