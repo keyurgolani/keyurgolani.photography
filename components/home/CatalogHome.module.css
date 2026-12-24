@@ -208,7 +208,7 @@
   }
 
   :is(.enter, .work):is(:active, :has([data-pending])) {
-    scale: 0.95;
+    scale: var(--press-scale);
   }
 }
 

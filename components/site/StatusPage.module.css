@@ -70,7 +70,7 @@
 /* Pressed, it gives, and it stays down and underlined while its page is on the way, as Home's buttons do. */
 @media (prefers-reduced-motion: no-preference) {
   .actions > :is(:active, [aria-busy='true'], :has([data-pending])) {
-    scale: 0.95;
+    scale: var(--press-scale);
   }
 }
 
