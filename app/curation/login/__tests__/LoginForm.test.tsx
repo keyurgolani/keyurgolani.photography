@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LoginForm from '../LoginForm';
 
@@ -63,5 +63,42 @@ describe('the sign-in form', () => {
     fireEvent.click(signIn());
     expect(field()).toHaveAttribute('type', 'password');
     expect(posted).toHaveBeenCalledTimes(1);
+  });
+
+  it('during the lock sends nothing, takes no typing and says when it ends, then opens again by itself', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 24, 14, 20, 30));
+    render(<LoginForm failed={false} describedBy="curator-login-notice" refusal={null} lockedFor={12 * 60_000} />);
+    const line = () => screen.getByRole('alert');
+    // 14:32:31 by this screen's clock, so by 14:33.
+    const until = new Date(2026, 11, 24, 14, 33).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    expect(line()).toHaveTextContent(`Sign-in is paused until ${until}, after five wrong passphrases.`);
+    expect(field()).toHaveAccessibleDescription(/^Sign-in is paused/);
+    expect(field()).toHaveAttribute('readonly');
+    expect(field()).not.toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Show' })).toBeNull();
+    // Unavailable but focusable, as while a post is on its way.
+    expect(signIn()).toHaveAttribute('aria-disabled', 'true');
+    expect(signIn()).toBeEnabled();
+    fireEvent.click(signIn());
+    fireEvent.submit(field().form!);
+    expect(posted).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(12 * 60_000));
+    expect(signIn()).toHaveAttribute('aria-disabled', 'true');
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(signIn()).not.toHaveAttribute('aria-disabled');
+    expect(field()).not.toHaveAttribute('readonly');
+    expect(line()).toHaveTextContent("You can sign in again now. If those five wrong tries weren't yours, someone else can reach the curator.");
+    fireEvent.input(field(), { target: { value: 'typed here' } });
+    fireEvent.click(signIn());
+    expect(posted).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens again as a phone that was put away comes back, whose timers stood still', () => {
+    vi.useFakeTimers();
+    render(<LoginForm failed={false} refusal={null} lockedFor={60_000} />);
+    vi.setSystemTime(Date.now() + 61_000);
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(signIn()).not.toHaveAttribute('aria-disabled');
   });
 });
