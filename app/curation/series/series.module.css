@@ -540,13 +540,39 @@ textarea.statement {
     padding: 0;
   }
 
-  /* The name goes under its number there. Its 44 px reach into the space under it, so the rows stay close. */
-  .memberLine {
+  /* The name and its notes go under the number and the icons, across the row. Its 44 px reach into the space around it,
+     so the rows stay close. */
+  :not(.together) > .member {
     row-gap: 0;
   }
 
-  .nameButton {
+  :not(.together) > .member :is(.memberText, .memberLine) {
+    display: contents;
+  }
+
+  :not(.together) > .member > :is(img, [data-thumb]) {
+    grid-row: 1 / span 3;
+  }
+
+  :not(.together) > .member .place {
+    justify-self: start;
+  }
+
+  :not(.together) > .member .memberActions {
+    grid-area: 1 / 3;
+  }
+
+  :not(.together) > .member :is(.memberName, .memberNotes) {
+    grid-column: 2 / -1;
+  }
+
+  .memberName {
     margin-bottom: -0.5rem;
+  }
+
+  .memberName + .memberNotes,
+  .memberLine + .memberNotes {
+    margin-top: 0.5rem;
   }
 
   .actionWord {
