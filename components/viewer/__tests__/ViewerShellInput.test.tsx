@@ -688,6 +688,28 @@ describe('Zoom grows the photograph into its new size', () => {
         expect(stage().style.overflowY).toBe('');
     });
 
+    it('takes the mat along, as thick as it was to start with, and the box keeps its own back while it does', async () => {
+        const box = vi.fn(() => ({ cancel: vi.fn(), onfinish: null }));
+        Object.assign(HTMLElement.prototype, { animate: box });
+        const computed = window.getComputedStyle.bind(window);
+        vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+            const style = computed(element, pseudo);
+            const mat = element.matches('figure') && element.closest('[data-zoomed]') === null ? 'rgb(255, 255, 255) 0px 0px 0px 14px' : 'none';
+            return new Proxy(style, { get: (target, name) => (name === 'boxShadow' ? mat : Reflect.get(target, name, target)) });
+        });
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        await act(async () => undefined);
+        const mats = () => (animate.mock.calls.at(-1)?.[0] as Keyframe[]).map(({ boxShadow }) => boxShadow);
+        expect(mats()).toEqual(['rgb(255, 255, 255) 0px 0px 0px 28px', 'none']);
+        expect(box).not.toHaveBeenCalled();
+        fireEvent.click(zoom());
+        await act(async () => undefined);
+        expect(mats()).toEqual(['none', 'rgb(255, 255, 255) 0px 0px 0px 14px']);
+        expect(box.mock.contexts).toEqual([document.querySelector('figure')]);
+        Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    });
+
     it('shrinks when a move leaves it zoomed, and goes on shrinking as it slides out', async () => {
         // The strip slides too, so the photograph left is beside the stage while it does.
         Object.assign(HTMLElement.prototype, { animate: () => ({ cancel: vi.fn(), onfinish: null }) });

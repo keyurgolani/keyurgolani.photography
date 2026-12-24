@@ -25,7 +25,7 @@ import { usePullClose, type PullShell } from './usePullClose';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
 import type { LinkOf } from './viewerShellLoader';
 import { whenIdle } from './whenIdle';
-import { growFrom, photographBox } from './zoomGrow';
+import { growFrom, zoomStart, type ZoomStart } from './zoomGrow';
 import { UNAVAILABLE_ANNOUNCEMENT, accentValue, boundaryText, failedText, moveText, offlineText } from './viewerLabels';
 import styles from './StoryViewer.module.css';
 
@@ -312,9 +312,9 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const { pinched, drop: dropGesture } = useSwipe(rootRef, { zoomed, shellRef: swipeShell, motionRef, photoId: chrome?.photoId ?? null });
 
     /** Where the photograph was when Zoom was pressed, or a move ended the zoom, for it to grow or shrink from. */
-    const zoomedFrom = useRef<DOMRect | null>(null);
+    const zoomedFrom = useRef<ZoomStart | null>(null);
     /** The same for the photograph a move leaves zoomed, and when, so it goes on shrinking as it slides out. */
-    const leftZoomed = useRef<{ from: DOMRect; at: number } | null>(null);
+    const leftZoomed = useRef<{ from: ZoomStart; at: number } | null>(null);
     const step = useCallback(
         (direction: ViewerStep, settling = false) => {
             if (chrome === null || unavailableRef.current) return;
@@ -347,7 +347,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             }
             clearAnnouncement();
             setOffline(null);
-            if (zoomed && motion !== null) zoomedFrom.current = photographBox(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
+            if (zoomed && motion !== null) zoomedFrom.current = zoomStart(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
             leftZoomed.current = zoomedFrom.current && { from: zoomedFrom.current, at: performance.now() };
             setZoomed(false);
             movedOnce.current = true;
@@ -550,7 +550,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     // Reads the motion setting as it is at the press, so it stays the same function when the setting changes: the open
     // dialog's effect hangs on it (unzoom), and would close the modal and open it again.
     const noteZoomBox = useCallback(() => {
-        zoomedFrom.current = flight.current.reduced ? null : photographBox(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
+        zoomedFrom.current = flight.current.reduced ? null : zoomStart(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
     }, []);
     const unzoom = useCallback(() => {
         noteZoomFocus();
