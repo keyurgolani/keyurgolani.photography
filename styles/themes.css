@@ -1,7 +1,8 @@
 /* The five theme choices (System, Light, Bright, Dark, Black) and the theme control's button.
    The inline theme script (components/site/themeScript.ts) puts the choice on <html data-theme-choice> and what paints
    on <html data-theme>: light, bright, dark or black. System paints light on a light device and dark on a dark one,
-   never bright or black, and a page without JavaScript paints dark, the server's attribute.
+   never bright or black. A page without JavaScript keeps the server's attribute, dark, and on a light device takes
+   Light's rules below from public/no-script-light.css, which the build gathers from here (scripts/noScriptLight.mjs).
 
    The four differ in material, not lightness (docs: the themes spec):
      light   paper: a toned warm sheet, blue-black ink.
@@ -108,7 +109,6 @@ html[data-theme='bright'] {
   /* The ink, not a hue: the menu's check and ring are the accent's only job (P3-2). */
   --gah-accent: #0b0b0b;
   --gah-glass: #ffffff;
-  --gah-glass-blur: 0px;
   /* The strongest tint of the five: a white wall has to stay a wall. */
   --glass-tint: 70%;
   --glass-tint-control: 55%;
@@ -116,7 +116,7 @@ html[data-theme='bright'] {
   --glass-tone: contrast(0.35) brightness(1.5);
   --glass-sheen: linear-gradient(170deg, rgba(255, 255, 255, 0.5), transparent 55%);
   /* The menu stays a framed sheet: a black rule, square, no shadow. */
-  --gah-popover-rule: #111111;
+  --gah-popover-rule: var(--gah-ink);
   --glass-edge: #ffffff;
   --gah-action: #0b0b0b;
   --gah-action-ink: #ffffff;
@@ -164,8 +164,8 @@ html[data-theme='light'] {
 html[data-theme='bright'] {
   --gah-photo-radius: 0px;
   --gah-caption-ink: #1a1a1a;
-  --gah-surround-sm: 0 0 0 5px #ffffff, 0 0 0 6px #111111;
-  --gah-surround-md: 0 0 0 10px #ffffff, 0 0 0 12px #111111;
+  --gah-surround-sm: 0 0 0 5px #ffffff, 0 0 0 6px var(--gah-ink);
+  --gah-surround-md: 0 0 0 10px #ffffff, 0 0 0 12px var(--gah-ink);
   --gah-room-sm: 6px;
   --gah-room-md: 12px;
   --gah-mat-fill: #ffffff;
@@ -180,7 +180,6 @@ html[data-theme='bright'] {
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   html[data-theme] {
     --gah-glass: var(--gah-ground);
-    --gah-glass-blur: 0px;
     --glass-tint: 100%;
     --glass-tint-control: 100%;
     --glass-sheen: none;

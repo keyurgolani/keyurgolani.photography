@@ -1,6 +1,18 @@
 /* Gallery After Hours, on every route. The Light Takes Shape and Chromatic
    Chapters layers live in styles/surfaces/ and apply only under their
    [data-surface]. Shell code takes its colors from here and hard-codes none. */
+/* Android's serif while Newsreader is on its way, set to its width and height, so the lines break where they will. At its
+   own size it runs an eighth wider, and a series' introduction lost a line when the font came. next/font does the same with
+   Times New Roman, which Android hasn't got. */
+@font-face {
+  font-family: 'Newsreader Stand-in';
+  src: local('Noto Serif'), local('NotoSerif'), local('Noto Serif Regular');
+  size-adjust: 87.8%;
+  ascent-override: 83.7%;
+  descent-override: 30.2%;
+  line-gap-override: 0%;
+}
+
 :root {
   --gah-font-serif: var(--font-serif), serif;
   --gah-font-sans: var(--font-sans), sans-serif;
@@ -31,7 +43,6 @@
   --gah-rule: rgba(255, 255, 255, 0.17);
   --gah-rule-strong: rgba(255, 255, 255, 0.38);
   --gah-glass: rgba(5, 7, 6, 0.88);
-  --gah-glass-blur: 12px;
   --gah-action: #eff4f1;
   --gah-action-ink: #101412;
   /* The filled button under the pointer, one answer on every page. Too near white to step up, so Dark steps down. */
@@ -87,7 +98,7 @@
 /* Glass goes solid where the visitor asks for less transparency or more contrast. styles/themes.css repeats this for the
    themes, whose own blocks would otherwise outrank it. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root { --gah-glass: var(--gah-ground); --gah-glass-blur: 0px; --glass-tint: 100%; --glass-tint-control: 100%; --glass-filter: none; --glass-filter-sheet: none; --glass-sheen: none; }
+  :root { --gah-glass: var(--gah-ground); --glass-tint: 100%; --glass-tint-control: 100%; --glass-filter: none; --glass-filter-sheet: none; --glass-sheen: none; }
 }
 
 /* No backdrop to soften, so the tint does the work alone. */

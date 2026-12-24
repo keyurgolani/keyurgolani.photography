@@ -79,8 +79,8 @@ describe('globalSlot()', () => {
             names.push(...keys.values());
         }
         expect(problems).toEqual([]);
-        // The seven slots today: catalog cutover, preview reader, Home's test pick, curator login and sessions, and the About portrait's two.
-        expect(names).toHaveLength(7);
+        // The eight slots today: catalog cutover, preview reader, Home's test pick, curator login and sessions, the About portrait's two, and the sizes files are sent with.
+        expect(names).toHaveLength(8);
         expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
     });
 });

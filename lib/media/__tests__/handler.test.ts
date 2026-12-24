@@ -99,6 +99,8 @@ describe('the media route handler', () => {
             'content-length': String(files['w800.webp'].length),
             'content-type': 'image/webp',
             etag: `"${sha(files['w800.webp'])}"`,
+            // The server's own copy of the size, which never leaves it (lib/http/contentLength.ts).
+            'x-body-bytes': String(files['w800.webp'].length),
             'x-content-type-options': 'nosniff',
         });
         expect(Buffer.from(await response.arrayBuffer()).equals(files['w800.webp'])).toBe(true);

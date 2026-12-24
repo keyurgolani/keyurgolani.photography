@@ -243,6 +243,13 @@ function aroundOf(viewer: HTMLElement): HTMLElement {
         const { opacity } = getComputedStyle(part);
         const copy = part.cloneNode(true) as HTMLElement;
         for (const named of [copy, ...copy.querySelectorAll('[id]')]) named.removeAttribute('id');
+        // Nor the page's heading: Next names a page whose title is still on its way by the first h1 it finds.
+        for (const title of copy.querySelectorAll('h1')) {
+            const words = document.createElement('h2');
+            words.className = title.className;
+            words.append(...title.childNodes);
+            title.replaceWith(words);
+        }
         copy.style.cssText += `;position:absolute;inset:${top}px auto auto ${left}px;width:${width}px;max-width:none;height:${height}px;margin:0;opacity:${opacity};transition:none`;
         around.append(copy);
     }

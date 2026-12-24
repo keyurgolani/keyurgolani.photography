@@ -58,7 +58,9 @@ describe('the page sent ahead of the scripts', () => {
     blocks(read('styles/themes.css'), own);
     const sent: typeof own = {};
     blocks(/<style>(.*?)<\/style>/.exec(earlyNotFound())![1], sent);
-    // Without a script <html> carries no theme, and the page is Dark, as every page is.
+    // Without a script <html> carries no theme, and the page is Dark, or on a light device Light, from the same rules.
+    const light = /html\[data-theme=light\]\{([^}]*)\}/.exec(earlyNotFound())![1];
+    expect(earlyNotFound()).toContain(`@media (prefers-color-scheme:light){html:not([data-theme]){${light}}}`);
     own.html['color-scheme'] = 'dark';
     own['html[data-theme=black]']['color-scheme'] = 'dark';
     for (const theme of ['html', 'html[data-theme=black]', 'html[data-theme=light]', 'html[data-theme=bright]']) {

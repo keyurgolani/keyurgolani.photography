@@ -129,6 +129,13 @@ test.describe('with SITE_URL set for this server only', () => {
             expect(response.headers()['content-type'], name).toContain(type);
             expect((await response.body()).length, `${name} isn't empty`).toBeGreaterThan(0);
         }
+        // Kept for a day, at an address that holds the file's own hash, so a changed icon is asked for at once.
+        const icons = links.filter(({ rel }) => rel === 'icon' || rel === 'apple-touch-icon');
+        expect(icons).toHaveLength(3);
+        for (const { url } of icons) {
+            expect(url.search, url.pathname).toMatch(/^\?.*[0-9a-z_-]{12,}/);
+            expect((await request.get(String(url))).headers()['cache-control'], url.pathname).toBe('public, max-age=86400');
+        }
     });
 });
 

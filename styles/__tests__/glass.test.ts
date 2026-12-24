@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import postcss, { type Rule } from 'postcss';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -66,5 +67,15 @@ describe('glass', () => {
         expect(wearers.sort()).toEqual(['components/site/SiteNav.module.css', 'styles/glass.css']);
         const marked = fs.readdirSync(path.join(ROOT, 'components'), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.tsx') && !file.includes('__tests__') && /data-glass=/.test(read(path.join('components', file))));
         expect(marked.map((file) => file.split(path.sep).join('/')).sort()).toEqual(['ThemeMenu.tsx', 'home/CatalogHome.tsx', 'home/HomeSequenceControls.tsx', 'site/SiteNav.tsx', 'viewer/ViewerChrome.tsx']);
+    });
+});
+
+describe("the menu's bar", () => {
+    it('blurs only as glass, over a photograph: on plain ground there is nothing behind it to soften', () => {
+        const blurred: string[] = [];
+        postcss.parse(read('components/site/SiteNav.module.css')).walkDecls('backdrop-filter', (decl) => {
+            if (decl.value !== 'none') blurred.push((decl.parent as Rule).selector);
+        });
+        expect(blurred).toEqual(['nav.nav[data-glass]']);
     });
 });

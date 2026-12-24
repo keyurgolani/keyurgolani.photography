@@ -60,9 +60,10 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // The server always sends System painting Dark, today's site, which is what a visitor without JavaScript sees. The
-  // inline script puts the stored choice and its theme there before first paint, which is why <html> suppresses the
-  // hydration warning for its own attributes.
+  // The server always sends System painting Dark, which is what a visitor without JavaScript sees on a dark device. On a
+  // light one they get Light from a stylesheet of its own (scripts/noScriptLight.mjs), first in the body, since it has to
+  // come after the page's others. No browser with scripts asks for it. The inline script puts the stored choice and its
+  // theme there before first paint, which is why <html> suppresses the hydration warning for its own attributes.
   return (
     <html lang="en" data-theme="dark" data-theme-choice="system" suppressHydrationWarning className={`${serif.variable} ${sans.variable}`}>
       <head>
@@ -78,6 +79,9 @@ export default function RootLayout({
         </noscript>
       </head>
       <body className="font-sans">
+        <noscript>
+          <link rel="stylesheet" href="/no-script-light.css" media="(prefers-color-scheme: light)" />
+        </noscript>
         <LostConnection />
         <ThemeProvider>{children}</ThemeProvider>
         <GlassLight />

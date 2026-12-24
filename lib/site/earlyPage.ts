@@ -2,6 +2,9 @@ import { NAV_ITEMS } from '@/components/site/nav';
 import { ERROR_HEADING, errorCopy } from '@/components/site/errorWords';
 import { THEME_INIT_SCRIPT } from '@/components/site/themeScript';
 
+/** Light's rules here, for its choice and for a light device with scripts off. */
+const LIGHT =
+  '--gah-ground:#ebe5d9;--gah-glass:rgba(235,229,217,0.9);--gah-ink:#29231d;--gah-ink-soft:#4d443a;--gah-rule:rgba(41,35,29,0.14);--gah-rule-strong:#847767;--gah-action:#2a4a72;--gah-action-ink:#f8f5ee;--gah-radius:2px;color-scheme:light';
 /**
  * The page a dead link, or a page that can't be read, shows from the first byte until its scripts have drawn the real one, and for good where scripts are
  * off (EarlyHtml). Next's error shell links no stylesheet and has none of the layout's scripts, so this brings the
@@ -14,7 +17,9 @@ const STYLE = [
   '@font-face{font-family:n;src:local("Times New Roman");ascent-override:70.13%;descent-override:25.29%;line-gap-override:0%;size-adjust:104.8%}',
   'html{--gah-ground:#080a09;--gah-glass:rgba(5,7,6,0.88);--gah-ink:#f4f6f5;--gah-ink-soft:rgba(244,246,245,0.76);--gah-rule:rgba(255,255,255,0.17);--gah-rule-strong:rgba(255,255,255,0.38);--gah-action:#eff4f1;--gah-action-ink:#101412;--gah-radius:3px;color-scheme:dark}',
   'html[data-theme=black]{--gah-ground:#000000;--gah-glass:rgba(0,0,0,0.94);--gah-ink:#f5f5f5;--gah-ink-soft:rgba(255,255,255,0.76);--gah-rule:transparent;--gah-rule-strong:rgba(255,255,255,0.4);--gah-action:transparent;--gah-action-ink:#f5f5f5;--gah-action-rule:#f5f5f5;--gah-mark-rule:#ffffff;--gah-mark-fill:#ffffff;--gah-mark-ink:#000000}',
-  'html[data-theme=light]{--gah-ground:#ebe5d9;--gah-glass:rgba(235,229,217,0.9);--gah-ink:#29231d;--gah-ink-soft:#4d443a;--gah-rule:rgba(41,35,29,0.14);--gah-rule-strong:#847767;--gah-action:#2a4a72;--gah-action-ink:#f8f5ee;--gah-radius:2px;color-scheme:light}',
+  `html[data-theme=light]{${LIGHT}}`,
+  // Where scripts are off nothing names the theme, and a light device gets Light.
+  `@media (prefers-color-scheme:light){html:not([data-theme]){${LIGHT}}}`,
   'html[data-theme=bright]{--gah-ground:#ffffff;--gah-glass:#ffffff;--gah-ink:#0b0b0b;--gah-ink-soft:#333333;--gah-rule:rgba(0,0,0,0.12);--gah-rule-strong:#767676;--gah-action:#0b0b0b;--gah-action-ink:#ffffff;--gah-radius:0px;color-scheme:light}',
   '*{box-sizing:border-box}',
   'body{--gutter:max(clamp(1rem,3.3vw,3rem),env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));margin:0;background:var(--gah-ground);color:var(--gah-ink);font:1rem/1.6 s,Arial,sans-serif;-webkit-font-smoothing:antialiased}',

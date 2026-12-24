@@ -120,6 +120,9 @@ describe('the modal closes back into its place', () => {
         expect((around.firstElementChild as HTMLElement).style.opacity).toBe('0.4');
         expect((around.firstElementChild as HTMLElement).style.width).toBe('1000px');
         expect(document.querySelectorAll('#name')).toHaveLength(1);
+        // The next page is named by the first h1 there is, when its title is late.
+        expect(document.querySelectorAll('h1')).toHaveLength(1);
+        expect(around.textContent).toBe('Harbor');
         expect(callOn(around)!.keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
     });
 
