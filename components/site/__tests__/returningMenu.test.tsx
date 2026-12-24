@@ -13,6 +13,7 @@ function Menu({ on = true }: { on?: boolean }) {
     <>
       <nav ref={nav} data-place={place ?? 'top'}>
         <a href="/work">Work</a>
+        <div data-testid="end" />
       </nav>
       <div data-testid="room">{room}</div>
       <a href="/photo">A photograph</a>
@@ -106,6 +107,19 @@ describe('the returning menu', () => {
     await scrollTo(4200);
     expect(place()).toBe('ready');
     await scrollTo(4160);
+    expect(place()).toBe('back');
+  });
+
+  it('stays at the top where large text gives it a second row, and comes once it has one again', async () => {
+    render(<Menu />);
+    const [start, end] = [at(screen.getByRole('link', { name: 'Work' }), 0), at(screen.getByTestId('end'), 40)];
+    start.mockReturnValue({ top: 0, bottom: 40, height: 40 } as DOMRect);
+    await scrollTo(1000);
+    await scrollTo(900);
+    expect(place()).toBe('top');
+    end.mockReturnValue({ top: 0, bottom: 40, height: 40 } as DOMRect);
+    await scrollTo(1000);
+    await scrollTo(900);
     expect(place()).toBe('back');
   });
 
