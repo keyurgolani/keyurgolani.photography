@@ -6,6 +6,7 @@ import { expectTabOrderMatchesVisualOrder } from '../support/keyboard';
 import { expectReflow } from '../support/reflow';
 import { CATALOG_ORIGIN } from '../support/catalog-home';
 import { checkSurface } from '../support/surface';
+import { parkPointer } from '../support/synthetic';
 import { expect, test } from '../support/test';
 
 // SiteNav on both #1 projects: order, names, and the current page per route,
@@ -210,6 +211,8 @@ test.describe('on / on a short screen', () => {
                 if (path === '/') continue;
                 await page.goBack();
                 await expect(page).toHaveURL('/');
+                // Off the menu it pressed, which holds the controls up while the pointer rests there.
+                await parkPointer(page);
                 await expectHomeImmersive(page);
             }
         });
