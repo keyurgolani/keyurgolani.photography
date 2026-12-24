@@ -1,13 +1,14 @@
 'use client';
 
-import { startTransition, useActionState, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, startTransition, useActionState, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Check } from 'lucide-react';
 import styles from '../curator.module.css';
 import { keepPage } from '../keepPage';
 import { bulkItems } from './actions';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import { carryDraft, forgetPicks, holdsDraft, rememberedPicks, rememberPick } from './journey';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
-import { BULK_FORM_ID, BULK_IDLE, DEFER_LABEL } from '@/lib/curation/inbox-view';
+import { BULK_FORM_ID, BULK_IDLE, bulkNotes, DEFER_LABEL } from '@/lib/curation/inbox-view';
 
 export interface BulkRow {
     /** The row's name of its own (rowLabels()), which its checkbox says after "Select". */
@@ -37,12 +38,14 @@ const BULK_HINT = 'Leave unassigned approves into the draft, with no series.';
 /**
  * #14 (A8): the list's bulk Decide later (the mockup's "Leave in draft") and Leave unassigned, under the rows it acts
  * on. Its bar shows once a row is ticked, and stays at the bottom edge while the rows scroll, with how many are ticked,
- * so it's there from any row and in nobody's way before. The answer takes its place there. The rows stay in the list's own lists, as before A8, and each one a bulk action can take has a checkbox that
- * belongs to this form by its `form` attribute (BULK_FORM_ID). Its value is the row's item and the version the page
- * showed, so the server checks every item against what the curator saw, as one action does. What went through is said once in the polite region. What was
+ * so it's there from any row and in nobody's way before. The answer takes its place there. The rows stay in the list's
+ * own lists, as before A8, and each one a bulk action can take has a checkbox that belongs to this form by its `form`
+ * attribute (BULK_FORM_ID). Its value is the row's item and the version the page showed, so the server checks every
+ * item against what the curator saw, as one action does. What went through is said once in the polite region. What was
  * left alone, or a selection the server refused, is an error summary that takes focus and links each record, or the
- * checkboxes. The answers stay until the next press, but one with nothing left to look at goes with the next tick. The form has no plain-post route, so it waits at the submit gate
- * until it has mounted (useHydrated.ts): with scripts running, a press before that does nothing, never a plain POST.
+ * checkboxes. The answers stay until the next press, but one with nothing left to look at goes with the next tick. The
+ * form has no plain-post route, so it waits at the submit gate until it has mounted (useHydrated.ts): with scripts
+ * running, a press before that does nothing, never a plain POST.
  */
 export default function BulkActions({ base, rows, canDefer, canUnassign, firstPick }: BulkActionsProps) {
     const [state, dispatch, pending] = useActionState(sendBulk, BULK_IDLE);
@@ -144,8 +147,9 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
     const rowOf = (eventId: string): BulkRow => rows[eventId] ?? press.rows[eventId] ?? { label: 'An item no longer on this page', href: `/curation/inbox?item=${eventId}#item` };
     const leftTitle = left.length === 1 ? '1 item was left as it is' : `${left.length} items were left as they are`;
     const entries: SummaryEntry[] = left.map((result) => ({ text: rowOf(result.eventId).label, href: rowOf(result.eventId).href, note: result.message }));
-    // A8 review S1: items that went through with an answer of their own, said with the headline, once.
-    const noted = answered?.results.filter((result) => result.status === 'done' && result.note) ?? [];
+    // A8 review S1: what items that went through said of their own, with the headline, each thing once.
+    const notes = bulkNotes(answered?.results ?? []);
+    const went = answered?.status === 'done' || answered?.status === 'partial';
     return (
         <form method="post" onSubmit={submit} aria-label="Bulk actions" id={BULK_FORM_ID} ref={formRef} className={styles.bulk} data-picked={picked || undefined} {...submitGate(ready)}>
             <input type="hidden" name="base" value={base ?? 'none'} />
@@ -184,18 +188,23 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
             {/* What went through, said once. A refusal of the whole selection is the summary's alone. */}
             <div role="status" aria-label="Bulk answer" className={styles.bulkAnswer} ref={answerRef} tabIndex={-1}>
                 {answered && answered.status !== 'invalid' ? (
-                    <div key={answered.serial}>
-                        <p>{answered.message}</p>
-                        {noted.length > 0 ? (
-                            <ul className={styles.errorList}>
-                                {noted.map((result) => (
-                                    <li key={result.eventId}>
-                                        <a href={rowOf(result.eventId).href}>{rowOf(result.eventId).label}</a>
-                                        <span>: {result.message}</span>
-                                    </li>
-                                ))}
-                            </ul>
-                        ) : null}
+                    // In the done tone and with its check, as an item's own answer, unless nothing went through.
+                    <div key={answered.serial} className={went ? `${styles.notice} ${styles.arrival}` : undefined} data-tone={went ? 'done' : undefined}>
+                        {went ? <Check size={17} aria-hidden="true" /> : null}
+                        <div>
+                            <p>{answered.message}</p>
+                            {notes.map((note) => (
+                                <p key={note.text}>
+                                    {note.text}:{' '}
+                                    {note.eventIds.map((eventId, index) => (
+                                        <Fragment key={eventId}>
+                                            {index > 0 ? ', ' : null}
+                                            <a href={rowOf(eventId).href}>{rowOf(eventId).label}</a>
+                                        </Fragment>
+                                    ))}
+                                </p>
+                            ))}
+                        </div>
                     </div>
                 ) : null}
             </div>

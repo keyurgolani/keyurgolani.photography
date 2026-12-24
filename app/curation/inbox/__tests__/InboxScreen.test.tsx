@@ -347,7 +347,10 @@ describe('the bulk answers (A8 review)', () => {
         const region = screen.getByRole('status', { name: 'Bulk answer' });
         const noted = within(region).getByRole('link', { name: 'photo-2.jpg' });
         expect(noted).toHaveAttribute('href', `/curation/inbox?item=${EVT(2)}#item`);
-        expect(within(region).getByText(/no description yet/)).toBeInTheDocument();
+        expect(within(region).getByText(/^No description yet, so publishing waits/)).toBeInTheDocument();
+        // In the done tone, with what the headline said not said again (m-251).
+        expect(region.querySelector('[data-tone="done"]')).not.toBeNull();
+        expect(region.textContent?.match(/Nothing is published until you publish/g)).toHaveLength(1);
         expect(within(region).queryByRole('link', { name: 'photo-1.jpg' })).toBeNull();
         expect(screen.queryByRole('region', { name: /left as/ })).toBeNull();
     });

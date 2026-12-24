@@ -7,6 +7,7 @@ import { identityPaths } from '../../identity/registry';
 import { printable, runCurationCli } from '../commands';
 import type { CurationEvent } from '../events';
 import { loadInbox } from '../inbox';
+import { runInboxBulk } from '../inbox-bulk';
 import { runInboxAction } from '../inbox-form';
 import { restoreAnswer, restoreHint, resolvedResponse, suggestedFileLabel, type InboxView } from '../inbox-view';
 import { listEvents } from '../repository';
@@ -84,6 +85,16 @@ describe('Restore on the Inbox (#17)', { timeout: 60_000 }, () => {
         expect(facts.find((entry) => entry.type === 'new')).toMatchObject({ duplicateOf: w.p });
         return { w, item: await newItemAt(w, 'returned/landscape.jpg') };
     }
+
+    it('says what a bulk approval of it needs, and writes nothing (m-251)', async () => {
+        const { w, item } = await archivedBack();
+        const form = new FormData();
+        form.set('base', w.revisionId);
+        form.append('items', `${item.id}:${item.version}`);
+        const state = await runInboxBulk('unassigned', form);
+        expect(state).toMatchObject({ status: 'refused', results: [{ message: 'It matches an archived photograph, so it can only be restored or dismissed. Open it to decide. Nothing was written.' }] });
+        expect((await w.event(item.id)).version).toBe(item.version);
+    });
 
     it('names the archived photograph a new one restores, and restores it with no series, position or description, answering that the restore waits for the watcher', async () => {
         const { w, item } = await archivedBack();

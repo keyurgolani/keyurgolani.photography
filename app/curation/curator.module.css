@@ -1647,6 +1647,10 @@ main.state {
   margin-top: 0.5rem;
 }
 
+.bulkAnswer .notice {
+  margin: 0;
+}
+
 .bulkAnswer:focus {
   outline: none;
 }

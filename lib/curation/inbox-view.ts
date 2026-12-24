@@ -1119,6 +1119,22 @@ export type InboxBulkState =
           serial: number;
       };
 
+const NO_DESCRIPTION = 'It has no description yet, so publishing it waits until one is added and reviewed.';
+
+/**
+ * What a bulk action's own answers add to its headline, each said once with the items it's about. The part of an answer
+ * every item shares is the headline's, so it's left out.
+ */
+export function bulkNotes(results: readonly BulkResult[]): { text: string; eventIds: string[] }[] {
+    const notes = new Map<string, string[]>();
+    for (const result of results) {
+        if (result.status !== 'done' || !result.note) continue;
+        const text = result.message.startsWith(DONE_ANSWER.approve) ? result.message.slice(DONE_ANSWER.approve.length).trim() : result.message;
+        notes.set(text, [...(notes.get(text) ?? []), result.eventId]);
+    }
+    return [...notes].map(([text, eventIds]) => ({ text: text === NO_DESCRIPTION ? 'No description yet, so publishing waits until one is added and reviewed' : text.replace(/\.$/, ''), eventIds }));
+}
+
 export const BULK_IDLE: InboxBulkState = { status: 'idle' };
 
 /**

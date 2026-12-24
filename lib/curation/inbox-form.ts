@@ -235,6 +235,8 @@ const REFUSAL_WORDING: [RegExp, (match: RegExpMatchArray) => string][] = [
     [/can't be read, so nothing shows whether one holds/, () => "A series can't be read, so nothing shows whether one still holds this photograph. Nothing was written."],
     [/^There is no series /, () => "That series isn't in the working layer any more. Refresh the inbox. Nothing was written."],
     [/ is (open|deferred|dismissed|approved|failed|resolved), so it can't be ([a-z]+)\./, (match) => `This item is ${match[1]}, so it can't be ${match[2]}. Refresh the inbox.`],
+    // #17: a bulk approval of a photograph whose bytes are an archived one's, which only its own Restore brings back.
+    [/bytes are the archived photograph /, () => 'It matches an archived photograph, so it can only be restored or dismissed. Open it to decide. Nothing was written.'],
     // Bulk Leave unassigned on a ticked row that isn't a new photograph, as Select all can tick one.
     [/^Only a new photograph is approved into the draft/, () => "Only a new photograph is approved into the draft. Open this item to decide it on its own. Nothing was written."],
     // #17's approve, while a bind that merges the photograph waits for the watcher.
