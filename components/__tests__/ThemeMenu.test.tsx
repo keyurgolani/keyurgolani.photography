@@ -58,7 +58,8 @@ describe('ThemeMenu', () => {
   it('holds a press made before the styles land, marked busy, and opens the menu once they do (R2-P3-3)', async () => {
     render(<ThemeMenu />);
     expect(button()).not.toHaveAttribute('popovertarget');
-    fireEvent.click(button());
+    // The press is the page's alone: the browser's own part of it would close the menu if the styles landed mid-press.
+    expect(fireEvent.click(button())).toBe(false);
     expect(button()).toHaveAttribute('aria-busy', 'true');
     // The styles' module loads lazily, after the press.
     await waitFor(() => expect(styles.ready).not.toBeNull());

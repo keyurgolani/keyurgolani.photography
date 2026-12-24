@@ -157,8 +157,11 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
         onPointerEnter={want}
         onFocus={want}
         onBlur={onBlur}
-        onClick={() => {
+        onClick={(event) => {
           if (!ready) {
+            // React can bring the styles in before the browser acts on this very press: it would then find a popovertarget
+            // and close the menu this press has just opened.
+            event.preventDefault();
             if (failed.current) {
               failed.current = false;
               latest = stylesAttempt(latest.attempt + 1);
