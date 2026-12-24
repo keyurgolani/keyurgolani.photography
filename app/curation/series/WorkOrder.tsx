@@ -202,7 +202,7 @@ export function FeaturedForm({ work, activeRevisionId }: { work: WorkOrderView; 
                 <p className={series.empty}>No series is published yet, so none can be featured.</p>
             ) : (
                 <form key={work.featured.join(' ')} method="post" onSubmit={submit('featured')} aria-labelledby="featured-heading" {...submitGate(ready)}>
-                    <fieldset className={styles.sequence} aria-describedby="featured-hint">
+                    <fieldset className={`${styles.sequence} ${series.featured}`} aria-describedby="featured-hint">
                         <legend>Featured series</legend>
                         {offered.map((entry) => (
                             <label key={entry.id} className={styles.slot}>
@@ -211,7 +211,7 @@ export function FeaturedForm({ work, activeRevisionId }: { work: WorkOrderView; 
                             </label>
                         ))}
                     </fieldset>
-                    <p className={styles.hint} id="featured-hint">
+                    <p className={`${styles.hint} ${series.clear}`} id="featured-hint">
                         Home starts on one of these at random each visit, then plays through them all. Only a published series can be featured.
                     </p>
                     <div className={styles.actions}>

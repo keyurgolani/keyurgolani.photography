@@ -625,6 +625,11 @@ textarea.statement {
   flex-wrap: nowrap;
 }
 
+/* A name of two lines keeps clear of the box and of the next one. */
+.featured label {
+  padding-block: 0.375rem;
+}
+
 /* Taking a series off Work acts at once, so it stands apart from the moves, as Remove does. */
 .workRow .takeOut {
   margin-inline-start: 0.75rem;
