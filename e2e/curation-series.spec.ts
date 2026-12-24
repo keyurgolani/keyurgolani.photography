@@ -391,6 +391,33 @@ test('says what a move did at the screen edge, sends a press in another section 
     expect((await record(HARBOR.id)).photoIds).toEqual(start.photoIds);
 });
 
+test('sends a photograph to a position from its number by keyboard, and puts it back', async ({ page }) => {
+    const start = await record(HARBOR.id);
+    await open(page, `/curation/series/${HARBOR.id}`);
+    const sequence = page.getByRole('list', { name: 'Photographs in order' });
+    const last = sequence.locator(`[data-photo="${start.photoIds[3]}"]`);
+    const number = last.locator('[data-control="place"]');
+    await expect(number).toHaveAccessibleName('4. fixture-0003.jpg: move to a position');
+    await number.focus();
+    await page.keyboard.press('Enter');
+    const form = page.getByRole('form', { name: 'Move 4. fixture-0003.jpg to a position' });
+    await expect(form.getByLabel('Move to position')).toBeFocused();
+    await checkSurface(page, { controls: [form.getByRole('button'), form.getByRole('spinbutton')] });
+    // The place it has is selected, so typing replaces it.
+    await page.keyboard.type('9');
+    await page.keyboard.press('Enter');
+    await expect(form.getByText('Type a position from 1 to 4.')).toBeVisible();
+    await form.getByLabel('Move to position').fill('1');
+    await page.keyboard.press('Enter');
+    await expect(answerIn(page, 'Sequence', 'done')).toHaveText(/^Moved fixture-0003\.jpg to position 1 of 4\./);
+    await expect(number).toBeFocused();
+    await expect(number).toHaveAccessibleName('1. fixture-0003.jpg: move to a position');
+    await expect(number).toBeInViewport({ ratio: 1 });
+    await page.getByRole('button', { name: 'Put it back: fixture-0003.jpg was at position 4 before' }).click();
+    await expect(answerIn(page, 'Sequence', 'done')).toHaveText(/^Put fixture-0003\.jpg back at position 4 of 4\./);
+    expect((await record(HARBOR.id)).photoIds).toEqual(start.photoIds);
+});
+
 test('reorders Work from the Series screen by keyboard, and the draft Preview shows the new order', async ({ page }) => {
     const [first, second, third, , added] = data().photos;
     await open(page, '/curation/series');

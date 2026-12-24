@@ -272,8 +272,8 @@ textarea.statement {
   scroll-margin-bottom: -8rem;
 }
 
-/* And a row's button that takes focus is never under it: the page's padding, and this for words that wrap. */
-.memberActions button {
+/* And a row's control that takes focus is never under it: the page's padding, and this for words that wrap. */
+.member :is(button, input, textarea) {
   scroll-margin-bottom: 4rem;
 }
 
@@ -288,6 +288,41 @@ textarea.statement {
   margin: 0;
   color: var(--gah-ink);
   overflow-wrap: anywhere;
+}
+
+/* The number, then the name, which goes under it where the row leaves too little beside it. */
+.memberLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+}
+
+.memberLine .memberName {
+  flex: 1 1 6rem;
+}
+
+.member .place {
+  min-width: 44px;
+  padding: 0 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.place svg {
+  color: var(--gah-ink-muted);
+}
+
+/* Move to position, across the row it's opened in. */
+.placeForm {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.placeForm input {
+  width: 8rem;
 }
 
 .memberNotes {

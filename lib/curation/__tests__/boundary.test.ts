@@ -104,6 +104,8 @@ describe('the public routes', () => {
             'app/curation/series/NewSeriesForm.tsx',
             // Round four: the photographs under each list that names them.
             'app/curation/series/PhotoStrip.tsx',
+            // Round four: Move to position, in a photograph's own row.
+            'app/curation/series/PlaceForm.tsx',
             'app/curation/series/SequenceEditor.tsx',
             'app/curation/series/SeriesAnswer.tsx',
             'app/curation/series/SeriesEditForm.tsx',
