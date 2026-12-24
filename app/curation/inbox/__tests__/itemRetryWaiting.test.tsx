@@ -60,3 +60,11 @@ describe('a new photograph that copies one the library has (fc-18)', () => {
         expect(line.compareDocumentPosition(screen.getByRole('form', { name: 'Review' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 });
+
+describe('a replacement of a photograph visitors see (fc-27)', () => {
+    it('shows the one that is live beside the new file, each under its name', () => {
+        show({ type: 'replacement', retryWaiting: null, versions: { live: '/live.webp', next: null }, can: { ...CAN, approve: false, edit: false } });
+        const pictures = within(screen.getByRole('region', { name: 'Same photograph, new file' })).getAllByRole('listitem');
+        expect(pictures.map((entry) => [entry.textContent, entry.querySelector('img')?.getAttribute('src') ?? null])).toEqual([['Live now', '/live.webp'], ['No picture yetNew file', null]]);
+    });
+});

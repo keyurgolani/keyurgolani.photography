@@ -136,6 +136,17 @@ function TypeBox({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
                 <h3 className={styles.boxTitle} id="type-box">
                     Same photograph, new file
                 </h3>
+                {/* The picture above is the new file's, and visitors still see the other one. */}
+                {detail.versions ? (
+                    <ul className={styles.matches}>
+                        {([['Live now', detail.versions.live], ['New file', detail.versions.next]] as const).map(([label, url]) => (
+                            <li key={label}>
+                                {url === null ? <span aria-hidden="true">No picture yet</span> : <img src={url} alt="" width={400} height={300} decoding="async" />}
+                                <p>{label}</p>
+                            </li>
+                        ))}
+                    </ul>
+                ) : null}
                 <Facts
                     rows={[
                         { label: 'Series', value: seriesMembershipText(detail.photoId, detail.references, view.series) },

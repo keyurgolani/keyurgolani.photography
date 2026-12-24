@@ -446,6 +446,15 @@ async function replacementOf(root: string, event: CurationEvent, registry: Regis
     };
 }
 
+/** The picture visitors see now and the new file's, for a replacement that isn't live yet, from the same scan as replacementOf(). */
+function versionsOf(event: CurationEvent, registry: Registry | null, cache: ReferenceCache): InboxDetail['versions'] {
+    if (event.type !== 'replacement' || event.photoId === null || event.assetRevision === null) return null;
+    const { photoId, assetRevision } = event;
+    const live = (Array.isArray(cache.list) ? cache.list : []).find((entry) => entry.source === 'active-revision' && entry.photoId === photoId)?.assetRevision;
+    if (!live || live === assetRevision) return null;
+    return { live: photoThumbnail(registry, photoId, live), next: photoThumbnail(registry, photoId, assetRevision) };
+}
+
 /** The photo record and the series holding it, for a photograph an approval already placed. */
 async function placedOf(root: string, event: CurationEvent, series: readonly SeriesOption[]): Promise<InboxDetail['placed']> {
     if (event.type !== 'new' || event.photoId === null) return null;
@@ -599,6 +608,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         restores: restoresOf(event, can, registry),
         retryWaiting,
         identified,
+        versions: versionsOf(event, registry, cache),
         copyOf: await copyOfPhoto(root, event, registry, series),
         newer: newerOf(event, registry, events),
         restoreWaiting: restoreWaitingOf(event, registry),

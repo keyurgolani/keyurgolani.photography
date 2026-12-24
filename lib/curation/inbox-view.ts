@@ -379,6 +379,8 @@ export interface InboxDetail extends InboxItem {
      * very same file, the same picture in another file, or an earlier version of it (`match`).
      */
     copyOf?: CopyOf | null;
+    /** For a replacement whose photograph visitors see from other bytes: that picture and the new file's, each null while it has no web copies. */
+    versions?: { live: string | null; next: string | null } | null;
     /** #17: a held missing item that `curation confirm-missing` would take, so the page offers Release. */
     release: boolean;
     /** For a replacement of a known photo and revision, what its draft holds and what Decide later does with it. Null otherwise. */
