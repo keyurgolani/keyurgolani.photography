@@ -1,5 +1,6 @@
 import React from 'react';
 import ExternalLinks from '../../components/ExternalLinks';
+import { keepRoads } from '../../components/keepRoads';
 import type { ArtistProfile, ExternalDestination } from '../../data/artist';
 import type { AboutPortraitView } from '../../lib/siteConfig/portraitVariants';
 import ArtistPortrait from './ArtistPortrait';
@@ -30,10 +31,10 @@ export default function AboutView({ profile, portrait, destinations }: AboutView
           </h1>
           {profile.statementParagraphs.map((text, index) => (
             <p key={index} className={styles.paragraph}>
-              {text}
+              {keepRoads(text)}
             </p>
           ))}
-          {profile.shortBiography ? <p className={`${styles.paragraph} ${styles.biography}`}>{profile.shortBiography}</p> : null}
+          {profile.shortBiography ? <p className={`${styles.paragraph} ${styles.biography}`}>{keepRoads(profile.shortBiography)}</p> : null}
           <div className={styles.links}>
             <ExternalLinks destinations={destinations} />
           </div>

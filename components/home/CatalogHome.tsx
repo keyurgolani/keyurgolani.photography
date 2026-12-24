@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { V110_LANE } from '@/components/badgePlace';
 import { coverTravelName, homeLeave } from '@/components/coverTravel';
 import HeroReveal from '@/components/HeroReveal';
+import { keepRoads } from '@/components/keepRoads';
 import { useDocumentVisible } from '@/components/motion/useDocumentVisible';
 import { usePrefersReducedMotion } from '@/components/motion/usePrefersReducedMotion';
 import LinkPending from '@/components/site/LinkPending';
@@ -571,8 +572,8 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
               style={portrait ? ({ '--badge-lane': `${V110_LANE}px` } as React.CSSProperties) : undefined}
             >
               <span className={styles.panel} aria-hidden="true" data-chrome-panel="" />
-              <h1 className={styles.title}>{series.title}</h1>
-              {series.shortStatement !== null && <p className={styles.statement}>{series.shortStatement}</p>}
+              <h1 className={styles.title}>{keepRoads(series.title)}</h1>
+              {series.shortStatement !== null && <p className={styles.statement}>{keepRoads(series.shortStatement)}</p>}
             </div>
             <Link ref={enterRef} href={series.href} className={styles.enter} onNavigate={onEnter}>
               Enter the series

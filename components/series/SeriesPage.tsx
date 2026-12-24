@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { coverTravelName } from '@/components/coverTravel';
+import { keepRoads } from '@/components/keepRoads';
 import LinkPending from '@/components/site/LinkPending';
 import type { PublishedSeriesPage, SeriesFacts } from '@/lib/catalog/projections/series';
 import { workEntryId } from '@/components/work/titleId';
@@ -61,7 +62,7 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
                         <dd data-source={facts.locations.source}>
                             <ul role="list">
                                 {facts.locations.values.map((place) => (
-                                    <li key={place}>{place}</li>
+                                    <li key={place}>{keepRoads(place)}</li>
                                 ))}
                             </ul>
                             {placed !== null && <span className={styles.source}>{placed}</span>}
@@ -109,12 +110,12 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                         </Link>
                     </p>
                     <h1 id="series-title" className={styles.title}>
-                        {page.authored.title}
+                        {keepRoads(page.authored.title)}
                     </h1>
                     {page.authored.statement.length > 0 && (
                         <div className={styles.statement}>
                             {page.authored.statement.map((paragraph, index) => (
-                                <p key={index}>{paragraph}</p>
+                                <p key={index}>{keepRoads(paragraph)}</p>
                             ))}
                         </div>
                     )}
@@ -148,7 +149,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                             <LinkPending />
                         </Link>
                         <figcaption className={styles.stageNote}>
-                            {cover.title === null ? 'Photograph' : `${cover.title},`} {cover.position} of {total}
+                            {cover.title === null ? 'Photograph' : keepRoads(`${cover.title},`)} {cover.position} of {total}
                         </figcaption>
                     </figure>
                 )}
