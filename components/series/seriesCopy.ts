@@ -57,8 +57,13 @@ export const entrySizes = (image: { width: number; height: number } | null, slot
 export const SLOT_RATIO = 3 / 2;
 export const TALL_SLOT_RATIO = 4 / 5;
 
-/** The next series' cover at the end: the column on a phone, 26rem from there up (SeriesPage.module.css). */
-export const NEXT_SIZES = '(min-width: 28rem) 26rem, calc(100vw - 2rem)';
+/**
+ * The next series' cover at the end: the column on a phone, and from there up a third of the window, or its shape at 60svh where that's
+ * narrower (SeriesPage.module.css, .nextFrame).
+ */
+const NEXT_WIDTH = 'clamp(26rem, 33vw, 64rem)';
+export const nextSizes = (image: { width: number; height: number } | null) =>
+    `(max-width: 27.99rem) calc(100vw - 2rem), min(${NEXT_WIDTH}, ${image === null ? 90 : Number(((60 * image.width) / image.height).toFixed(2))}vh)`;
 export const SEQUENCE_HEADING = 'Sequence';
 
 /**

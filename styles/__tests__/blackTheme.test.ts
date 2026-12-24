@@ -43,7 +43,7 @@ describe("Black's tokens", () => {
         expect(Object.keys(t).filter((name) => /^--gah-(print|slot)-/.test(name))).toEqual([]);
         const series = allRules('components/series/SeriesPage.module.css');
         expect(series[".thumbFrame[data-photo='contain'] .image"].margin).toBe('var(--gah-print-margin, auto auto 0 0)');
-        expect(series[".entry:focus-visible [data-photo='contain'] .image"]['box-shadow']).toBe('var(--gah-print-edge, 0 0 0 1px var(--gah-rule-strong))');
+        expect(series[":is(.entry, .nextLink):focus-visible [data-photo='contain'] .image"]['box-shadow']).toBe('var(--gah-print-edge, 0 0 0 1px var(--gah-rule-strong))');
         const themes = allRules('styles/themes.css');
         for (const theme of ['light', 'bright']) expect(themes[`html[data-theme='${theme}']`]['--gah-print-margin'], theme).toBe('auto');
     });
