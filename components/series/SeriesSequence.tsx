@@ -111,7 +111,8 @@ const failureText = (from: number, to: number) => (typeof navigator !== 'undefin
  */
 function EntryList({ entries, total, slotRatio }: { entries: SeriesEntry[]; total: number; slotRatio: number }) {
     return (
-        <ol className={styles.entries} start={entries[0]?.position ?? 1}>
+        // The role keeps it a list in Safari, which drops one whose markers are hidden.
+        <ol role="list" className={styles.entries} start={entries[0]?.position ?? 1}>
             {entries.map((entry) => (
                 <li key={entry.photoId} className={styles.item} data-grow="">
                     <Link

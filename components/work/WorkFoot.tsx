@@ -15,7 +15,7 @@ export default function WorkFoot() {
   const routes = useSiteRoutes();
   return (
     <footer className={styles.foot}>
-      <ul className={styles.footLinks}>
+      <ul role="list" className={styles.footLinks}>
         <li>
           <BackToTop titleId={WORK_TITLE_ID} className={styles.footLink} />
         </li>

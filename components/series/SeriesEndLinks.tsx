@@ -17,7 +17,7 @@ export interface SeriesEndLinksProps {
 export default function SeriesEndLinks({ workHref, allWork }: SeriesEndLinksProps) {
     const routes = useSiteRoutes();
     return (
-        <ul className={styles.endLinks}>
+        <ul role="list" className={styles.endLinks}>
             <li>
                 <BackToTop titleId={SERIES_TITLE_ID} className={styles.allWork} />
             </li>
