@@ -143,6 +143,47 @@ describe('PublishScreen', () => {
         expect(screen.getByText('This puts back the whole published order of Salt Roads.')).toBeInTheDocument();
     });
 
+    it('keeps Put it back through other answers, with nothing left to publish too, until it is used or refused for good (left-3)', async () => {
+        const { default: PublishScreen } = await import('../PublishScreen');
+        Element.prototype.scrollIntoView = () => undefined;
+        const undo = { kind: 'series' as const, id: 'ser_salt', field: 'photoIds', version: 9, valueHash: 'a'.repeat(64), active: view.active.revisionId, record: 'order of Salt Roads', text: 'The published order of Salt Roads took the place of yours.' };
+        const answers: PublishState['answer'][] = [
+            { kind: 'reverted', text: 'The published order is back. Validate again before you publish.', undo },
+            { kind: 'fix-refused', rowId: '', text: 'Try again in a moment.', retry: true },
+            { kind: 'finished', text: 'Finished.' },
+            { kind: 'reverted', text: 'Your order is back.' },
+        ];
+        const sent: Record<string, unknown>[] = [];
+        const press = async (previous: PublishState, form: FormData): Promise<PublishState> => {
+            sent.push(Object.fromEntries(form));
+            return { ...previous, serial: previous.serial + 1, intent: form.get('intent') as PublishState['intent'], answer: answers[previous.serial] };
+        };
+        const page = (now: ScreenView) => <PublishScreen view={now} previewHref="/curation/preview/x" openFix={null} action={press} />;
+        const { rerender } = render(page(view));
+        const back = () => screen.queryByRole('button', { name: /^Put it back\s*: your order of Salt Roads$/ });
+        const click = (button: HTMLElement | null) => act(async () => void fireEvent.click(button!));
+        expect(back()).toBeNull();
+        await click(screen.getByRole('button', { name: /^Use the published value/ }));
+        expect(back()).not.toBeNull();
+        // It was the one change, so the ledger is gone; what was done and its way back are still said, and focused.
+        rerender(page({ ...view, kind: 'nothing' }));
+        const notice = screen.getByText('The published order is back.');
+        await vi.waitFor(() => expect(notice).toHaveFocus());
+        await click(back());
+        expect(screen.getByText('Try again in a moment.')).toBeInTheDocument();
+        expect(sent[1]).toEqual({ intent: 'undo-published', kind: 'series', id: 'ser_salt', field: 'photoIds', version: '9', valueHash: 'a'.repeat(64), active: view.active.revisionId });
+        rerender(page({ ...view, unfinished: 'rollback' }));
+        await click(screen.getByRole('button', { name: 'Finish restoring' }));
+        expect(back()).not.toBeNull();
+        // Another revision live is another published value.
+        rerender(page({ ...view, active: { ...view.active, revisionId: `rev_${'d'.repeat(64)}` } }));
+        expect(back()).toBeNull();
+        rerender(page(view));
+        await click(back());
+        expect(screen.getByText('Your order is back.')).toBeInTheDocument();
+        expect(back()).toBeNull();
+    });
+
     it('collapses a group of more than 50 rows into a native disclosure, and leaves 50 open', async () => {
         const { default: PublishScreen } = await import('../PublishScreen');
         const many = (n: number): ScreenView => {
