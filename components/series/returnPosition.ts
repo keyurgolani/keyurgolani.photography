@@ -249,6 +249,17 @@ export function takeViewerClose(path: string, photoId: string | null, now: numbe
     return close !== null && photoId !== null && close.path === path.replace(/\/$/, '') && close.photoId === photoId && now - close.at <= RESTORE_WAIT_MS;
 }
 
+/**
+ * Whether the history entry before this one is the page at `href`, whatever its query: for a photograph reloaded over its
+ * series, the series it was opened from. Only one of this same document's, which a Back shows with no page load. False
+ * where the browser doesn't say (no Navigation API).
+ */
+export function isBefore(href: string): boolean {
+    const { navigation } = window as { navigation?: { currentEntry: { index: number } | null; entries(): { url: string | null; sameDocument: boolean }[] } };
+    const before = navigation?.entries()[(navigation.currentEntry?.index ?? 0) - 1];
+    return before?.url != null && before.sameDocument && new URL(before.url).pathname === new URL(href, window.location.href).pathname;
+}
+
 /** The Viewer URL this series' layout shows, so a series page that mounts in its place knows which photograph was left. */
 let viewerShown: string | null = null;
 

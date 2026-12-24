@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { DURATION_MS } from '@/components/motion/tokens';
 
 /** Each cover's last file that was on screen, by its shared name (coverTravelName()). The browser has it already. */
 const seen = new Map<string, string>();
@@ -59,4 +60,7 @@ export function arriveInFrame(name: string | null | undefined) {
     // The outline too: the pointer that pressed is often over the new cover, which marks itself with one.
     const bare = { backgroundColor: 'transparent', boxShadow: 'none', outlineColor: 'transparent' };
     frame.animate([bare, { ...bare, offset: 2 / 3 }], duration);
+    // It travels at full strength, and Work fades a cover a little away from the middle of the screen: that eases in once it's there.
+    const settled = duration + DURATION_MS.base;
+    if (parseFloat(getComputedStyle(frame).opacity) < 1) frame.animate([{ opacity: 1 }, { opacity: 1, offset: duration / settled }, {}], settled);
 }

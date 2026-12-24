@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -156,6 +156,34 @@ describe('ViewerShell, on a page', () => {
         expect(showModal).not.toHaveBeenCalled();
         expect(announcer()).toHaveAttribute('aria-live', 'polite');
         expect(announcer()).toHaveTextContent('');
+    });
+
+    it('closes with a link in its own place in the history, or with one Back when the series is right before it', () => {
+        renderShell('page', 2);
+        const link = screen.getByRole('link', { name: 'Close' });
+        expect(link).toHaveAttribute('data-replace', 'true');
+        const series = { url: 'http://localhost/work/fixture?photo=x', sameDocument: false };
+        const entries = [{ url: 'http://localhost/work/other', sameDocument: true }, series, { url: window.location.href, sameDocument: true }];
+        const navigation = { currentEntry: { index: 1 }, entries: () => entries };
+        vi.stubGlobal('navigation', navigation);
+        const click = (init = {}) => {
+            const event = createEvent.click(link, init);
+            // Stands in for next/link, which leaves a click someone else took, and keeps jsdom from navigating.
+            link.addEventListener('click', (e) => e.preventDefault(), { once: true });
+            fireEvent(link, event);
+        };
+        click();
+        expect(router.back).not.toHaveBeenCalled();
+        navigation.currentEntry.index = 2;
+        click();
+        expect(router.back, 'a page load away').not.toHaveBeenCalled();
+        series.sameDocument = true;
+        click({ metaKey: true });
+        expect(router.back).not.toHaveBeenCalled();
+        click();
+        click();
+        expect(router.back).toHaveBeenCalledOnce();
+        vi.unstubAllGlobals();
     });
 
     it('moves through the router without scrolling, keeps focus on the same Next, and announces the new position', async () => {
@@ -439,6 +467,19 @@ describe('ViewerShell, as the modal', () => {
         move(3);
         swipe(stage(), 80);
         expect(router.replace).toHaveBeenLastCalledWith(photoHref(2), { scroll: false });
+    });
+
+    it('keeps the series page\'s scroll offset out of its history entry, which a reload would put on the photograph\'s own page', () => {
+        // jsdom has no scrollRestoration, so what's set is read back as a plain property.
+        const { unmount } = renderShell('modal', 2);
+        expect(window.history.scrollRestoration).toBe('manual');
+        unmount();
+        expect(window.history.scrollRestoration).toBe('auto');
+        // Reloaded, the entry is the page's: it keeps its own offset from when it's left.
+        window.history.scrollRestoration = 'manual';
+        renderShell('page', 2);
+        window.dispatchEvent(new Event('pagehide'));
+        expect(window.history.scrollRestoration).toBe('auto');
     });
 
     it('closes the dialog when it unmounts without asking for a Back, and leaves no listener', () => {

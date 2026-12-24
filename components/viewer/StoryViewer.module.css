@@ -382,6 +382,8 @@
   overflow-y: var(--gah-viewer-clip-y, clip);
   /* #9's swipe: the browser keeps vertical scroll and pinch zoom, and leaves a sideways drag to the Viewer. */
   touch-action: pan-y pinch-zoom;
+  /* The second press of a double-click lands here as the photograph opens, and would paint it in the selection's colour. */
+  user-select: none;
 }
 
 /* The next photograph's page is slow: the one still here dims, so the press is seen to have been heard. An ordinary move
@@ -630,6 +632,8 @@
   padding: 0.75rem 0.875rem;
   box-shadow: inset 0 0 0 1px var(--cc-rule);
   background: color-mix(in srgb, var(--cc-ink) 6%, transparent);
+  /* Words, unlike a photograph, can be selected. */
+  user-select: text;
 }
 
 .missingLabel {
@@ -807,6 +811,12 @@
   font-size: var(--viewer-title-size);
   line-height: 1.2;
   overflow-wrap: anywhere;
+}
+
+/* It takes focus so a screen reader starts here, and can't be pressed, so it wears no ring. */
+.unavailable .unavailableHeading:focus-visible {
+  outline: 0;
+  box-shadow: none !important;
 }
 
 .unavailableText {

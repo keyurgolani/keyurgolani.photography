@@ -150,6 +150,9 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
                 const entry = moved ?? (recorded.element.isConnected ? recorded.element : document.getElementById(entryId(recorded.photoId)));
                 if (entry !== null) focusAfterPress(entry, { preventScroll: moved !== null });
                 else if (focusHeading() !== null) holdLanding();
+            } else if (document.getElementById(entryId(shown.current)) === null && (document.activeElement ?? document.body) === document.body) {
+                // Come to by Forward, with nothing pressed, and the photograph is gone: the heading here too.
+                if (focusHeading() !== null) holdLanding();
             }
         }
         wasOpen.current = modalOpen;

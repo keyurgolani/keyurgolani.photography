@@ -141,7 +141,7 @@ describe('StoryViewer', () => {
             expect(screen.getByRole('link', { name })).toHaveAttribute('data-replace', 'true');
             expect(screen.getByRole('link', { name })).toHaveAttribute('data-prefetch', 'false');
         }
-        expect(screen.getByRole('link', { name: 'Close' })).toHaveAttribute('data-replace', 'false');
+        expect(screen.getByRole('link', { name: 'Close' })).toHaveAttribute('data-replace', 'true');
         expect(screen.getByRole('link', { name: 'Close' })).toHaveAttribute('data-prefetch', 'false');
         unmount();
 
