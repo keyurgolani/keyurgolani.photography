@@ -688,6 +688,28 @@ describe('Zoom grows the photograph into its new size', () => {
         expect(stage().style.overflowY).toBe('');
     });
 
+    it('shrinks when a move leaves it zoomed, and goes on shrinking as it slides out', async () => {
+        // The strip slides too, so the photograph left is beside the stage while it does.
+        Object.assign(HTMLElement.prototype, { animate: () => ({ cancel: vi.fn(), onfinish: null }) });
+        const { move } = renderShell('page', 1, { withImage: true });
+        fireEvent.click(zoom());
+        await act(async () => undefined);
+        animate.mockClear();
+        fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+        await act(async () => undefined);
+        expect(from()).toBe('translate(-300px, -200px) scale(2, 2)');
+        animate.mockClear();
+        move(2, { withImage: true });
+        expect(animate.mock.contexts).toEqual([document.querySelector('[data-viewer-peek="previous"] img')]);
+        expect(from()).toBe('translate(-300px, -200px) scale(2, 2)');
+        // The one before last, and any left unzoomed, slide out as they are.
+        animate.mockClear();
+        fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+        move(3, { withImage: true });
+        expect(animate).not.toHaveBeenCalled();
+        Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    });
+
     it('changes size at once under reduced motion', async () => {
         setPrefersReducedMotion(true);
         renderShell('page', 2, { withImage: true });

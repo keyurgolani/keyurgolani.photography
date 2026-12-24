@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { DURATION_MS } from '@/components/motion/tokens';
 import { useDocumentVisible } from '@/components/motion/useDocumentVisible';
 import { usePrefersReducedMotion } from '@/components/motion/usePrefersReducedMotion';
 import { useLiveMessage } from '@/components/liveMessage';
@@ -310,6 +311,10 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const swipeShell = useRef<SwipeShell>({ zoomed: () => false, motion: false, previous: false, next: false, online: () => true, pending: () => false, step: () => undefined, engage: () => undefined });
     const { pinched, drop: dropGesture } = useSwipe(rootRef, { zoomed, shellRef: swipeShell, motionRef, photoId: chrome?.photoId ?? null });
 
+    /** Where the photograph was when Zoom was pressed, or a move ended the zoom, for it to grow or shrink from. */
+    const zoomedFrom = useRef<DOMRect | null>(null);
+    /** The same for the photograph a move leaves zoomed, and when, so it goes on shrinking as it slides out. */
+    const leftZoomed = useRef<{ from: DOMRect; at: number } | null>(null);
     const step = useCallback(
         (direction: ViewerStep, settling = false) => {
             if (chrome === null || unavailableRef.current) return;
@@ -342,6 +347,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             }
             clearAnnouncement();
             setOffline(null);
+            if (zoomed && motion !== null) zoomedFrom.current = photographBox(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
+            leftZoomed.current = zoomedFrom.current && { from: zoomedFrom.current, at: performance.now() };
             setZoomed(false);
             movedOnce.current = true;
             movedWith.current = { direction, held: document.activeElement };
@@ -360,7 +367,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             setPending(next);
             router.replace(href, { scroll: false });
         },
-        [chrome, router, reduced, dropGesture, announce, clearAnnouncement, clearEnd, showAround],
+        [chrome, router, reduced, zoomed, dropGesture, announce, clearAnnouncement, clearEnd, showAround],
     );
 
     /**
@@ -540,8 +547,6 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         const stage = rootRef.current?.querySelector(STAGE_SELECTOR);
         zoomFocus.current = zoomedRef.current && stage != null && stage.contains(document.activeElement);
     }, []);
-    /** Where the photograph was when Zoom was pressed, for it to grow or shrink from. Unset when a move ends the zoom. */
-    const zoomedFrom = useRef<DOMRect | null>(null);
     // Reads the motion setting as it is at the press, so it stays the same function when the setting changes: the open
     // dialog's effect hangs on it (unzoom), and would close the modal and open it again.
     const noteZoomBox = useCallback(() => {
@@ -617,6 +622,16 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             if (stage) growFrom(stage, from);
         });
     }, [zoomed]);
+
+    // Its page came before it had shrunk: it goes on on its way out, once it's beside the stage.
+    useLayoutEffect(() => {
+        const left = leftZoomed.current;
+        const stage = rootRef.current?.querySelector<HTMLElement>(STAGE_SELECTOR);
+        if (left === null || leaving === null || !stage) return;
+        leftZoomed.current = null;
+        const elapsed = performance.now() - left.at;
+        if (elapsed < DURATION_MS.base) growFrom(stage, left.from, `[data-viewer-peek='${leaving.step === 'next' ? 'previous' : 'next'}']`, elapsed);
+    }, [leaving]);
 
     // When the zoomed region resets with focus in it, its tabIndex goes and focus would drop to the body: put it on Zoom.
     const wasZoomed = useRef(false);
