@@ -18,6 +18,9 @@ vi.mock('next/link', () => ({
     ),
 }));
 
+// jsdom has no scrollIntoView, which a press on the technical toggle calls.
+Element.prototype.scrollIntoView = () => undefined;
+
 const PHOTO_ID = 'ph_00000000-0000-4000-8000-000000000003';
 const REF = { photoId: PHOTO_ID, assetRevision: `sha256-${'3'.repeat(64)}`, profileId: 'p_0123456789abcdef' };
 
@@ -194,6 +197,19 @@ describe('StoryViewer', () => {
         expect(document.activeElement).toBe(toggle);
     });
 
+    it('brings the technical details into view when a press opens them, not when one closes them', () => {
+        const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+        renderViewer();
+        const toggle = screen.getByRole('button', { name: SHOW_TECHNICAL });
+        expect(scrolled, 'at rest').not.toHaveBeenCalled();
+        fireEvent.click(toggle);
+        expect(scrolled.mock.contexts).toEqual([document.getElementById(toggle.getAttribute('aria-controls')!)]);
+        expect(scrolled).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' });
+        fireEvent.click(toggle);
+        expect(scrolled).toHaveBeenCalledTimes(1);
+        scrolled.mockRestore();
+    });
+
     it('toggles Zoom as a pressed state, and the zoomed photograph sits in a scroll region the keyboard can reach', () => {
         const { container } = renderViewer();
         const zoom = screen.getByRole('button', { name: 'Zoom' });
@@ -207,6 +223,16 @@ describe('StoryViewer', () => {
         fireEvent.click(zoom);
         expect(zoom).toHaveAttribute('aria-pressed', 'false');
         expect(screen.queryByRole('region', { name: 'Zoomed photograph' })).toBeNull();
+    });
+
+    it('ends the last photograph\'s words with the next series, and says nothing of it elsewhere', () => {
+        const { container, unmount } = renderViewer({ viewer: model({}, { nextPhotoId: null, nextSeries: { slug: 'fixture-b', title: 'Fixture series B' } }), nextHref: null });
+        const link = screen.getByRole('link', { name: 'Next series: Fixture series B' });
+        expect(link).toHaveAttribute('href', '/work/fixture-b');
+        expect(container.querySelector('[data-viewer-reading]')?.lastElementChild).toContainElement(link);
+        unmount();
+        renderViewer();
+        expect(screen.queryByRole('link', { name: /^Next series/ })).toBeNull();
     });
 
     it('drops what the photo lacks: no title heading text, caption, description, or technical toggle', () => {

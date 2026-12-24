@@ -11,6 +11,8 @@ describe('fitSizes', () => {
     it('takes the header and the stage\'s padding off the height cap on a short wide screen, and keeps the share elsewhere', () => {
         expect(fitSizes(2400, 1600)).toBe(
             [
+                '(max-width: 64rem) and (orientation: portrait) and (min-aspect-ratio: 1500/1000) 150vh',
+                '(max-width: 64rem) and (orientation: portrait) 100vw',
                 '(min-width: 48rem) and (height < 40rem) and (min-aspect-ratio: 1875/1000) calc(150vh - 7.125rem)',
                 '(min-width: 48rem) and (height < 40rem) 80vw',
                 '(min-width: 48rem) and (min-aspect-ratio: 1875/1000) 150vh',
@@ -22,13 +24,15 @@ describe('fitSizes', () => {
     });
 
     it('splits wide screens where the CSS does: the title line\'s room starts at 40rem tall, where the offset rule stops', () => {
-        const reserves = new Set<string>();
+        const reserves = new Map<string, string>();
         css.walkAtRules('media', (rule: AtRule) => {
-            rule.walkDecls('--viewer-reading-lead', () => {
-                reserves.add(rule.params);
+            rule.walkDecls('--viewer-reading-lead', (decl) => {
+                reserves.set(rule.params, decl.value);
             });
         });
-        expect([...reserves]).toEqual(['(min-width: 48rem) and (min-height: 40rem)']);
+        // In this order: up to 49rem the second replaces the first, growing from nothing at 40rem, so one more pixel of height never halves the photograph.
+        expect([...reserves.keys()]).toEqual(['(min-width: 48rem) and (min-height: 40rem)', '(min-width: 48rem) and (max-height: 48.99rem)']);
+        expect(reserves.get('(min-width: 48rem) and (max-height: 48.99rem)')).toBe('clamp(0px, 100dvh - 40rem, var(--viewer-reading-allowance))');
         expect(fitSizes(2400, 1600)).toContain('(min-width: 48rem) and (height < 40rem) ');
     });
 
@@ -36,6 +40,8 @@ describe('fitSizes', () => {
         const leads = new Map<string, string>();
         const blocks = new Map<string, string>();
         css.walkAtRules('media', (rule: AtRule) => {
+            // The one a small laptop's window replaces it with, above, is the same for every photograph too.
+            if (rule.params.includes('max-height')) return;
             rule.walkDecls('--viewer-reading-lead', (decl) => {
                 leads.set((decl.parent as Rule).selector, decl.value.replace(/\s+/g, ' '));
             });
@@ -51,17 +57,26 @@ describe('fitSizes', () => {
         css.walkDecls('--viewer-reading-allowance', (decl) => {
             allowance = decl.value.replace(/\s+/g, ' ');
         });
-        // The allowance is the title's line and the caption's first one, with the rule, the padding, and the gaps.
-        expect(allowance).toBe('calc(4px + var(--viewer-reading-pad) + 1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + 0.5rem)');
+        // The allowance is the title's line and the caption's first one, and on a tall screen its second, with the rule, the padding, and the gaps.
+        expect(allowance).toBe('calc(4px + var(--viewer-reading-pad) + 1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + var(--viewer-second-line) + 0.5rem)');
         // Where the lead applies, the title and the caption sit in a block that tall, so what follows starts under the first screen.
-        expect(blocks).toEqual(new Map([['(min-width: 48rem) and (min-height: 40rem)', 'calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement))']]));
+        expect(blocks).toEqual(new Map([['(min-width: 48rem) and (min-height: 40rem)', 'calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + var(--viewer-second-line))']]));
+    });
+
+    it('gives an upright tablet the full width where the CSS puts the arrows under the photograph', () => {
+        const stacked: string[] = [];
+        css.walkAtRules('media', (rule: AtRule) => {
+            if (rule.toString().includes("'previous next'")) stacked.push(rule.params);
+        });
+        expect(stacked).toHaveLength(1);
+        expect(stacked[0]).toContain(', (max-width: 64rem) and (orientation: portrait)');
     });
 
     it('takes off what the CSS box does there: the header and the stage chrome', () => {
         const rem = (property: string) => {
             let value: string | undefined;
             css.walkRules('.viewer', (rule) => {
-                if (rule.parent?.type !== 'atrule' || (rule.parent as AtRule).params !== '(min-width: 48rem) and (max-height: 39.99rem), (min-width: 30rem) and (max-height: 29.99rem)') return;
+                if (rule.parent?.type !== 'atrule' || (rule.parent as AtRule).params !== '(min-width: 48rem) and (max-height: 48.99rem), (min-width: 30rem) and (max-height: 29.99rem)') return;
                 rule.walkDecls(property, (decl) => {
                     value = decl.value;
                 });
@@ -99,6 +114,18 @@ describe('the failed photograph\'s sentence (#7)', () => {
 });
 
 describe("the Viewer's text (#7)", () => {
+    it('sets a description as it sets a caption, so the words keep one voice from photograph to photograph', () => {
+        const voices = (selector: string) => {
+            const found: string[] = [];
+            css.walkRules((rule) => {
+                if (rule.selectors.includes(selector)) rule.walkDecls(/^(font-family|font-size|line-height|color)$/, (decl) => void found.push(`${decl.prop}: ${decl.value}`));
+            });
+            return found;
+        };
+        expect(voices('.descriptionText')).toContain('font-family: var(--gah-font-serif)');
+        expect(voices('.descriptionText')).toEqual(voices('.caption'));
+    });
+
     it('draws no text at no size: the heading is named by its aria-label, not by hidden text', () => {
         const zero: string[] = [];
         css.walkDecls('font-size', (decl) => {

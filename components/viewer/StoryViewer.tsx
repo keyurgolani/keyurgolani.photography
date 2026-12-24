@@ -2,7 +2,9 @@
 
 import { SlidersHorizontal } from 'lucide-react';
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import IntentPrefetchLink from '@/components/IntentPrefetchLink';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
+import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 // Types only: the projection pulls the catalog schema and node:crypto in, which must stay out of the client bundle.
 import type { PublishedViewerPhoto } from '@/lib/catalog/projections/viewer';
 import ViewerChrome from './ViewerChrome';
@@ -11,6 +13,7 @@ import {
     DESCRIPTION_LABEL,
     FAILED_LABEL,
     HIDE_TECHNICAL,
+    NEXT_SERIES_LABEL,
     RETRY_LABEL,
     SHOW_TECHNICAL,
     TECHNICAL_SOURCE,
@@ -20,6 +23,7 @@ import {
     technicalFacts,
 } from './viewerLabels';
 import { fitSizes, zoomWidth } from './viewerSizes';
+import { prefersReducedMotion } from '@/components/motion/usePrefersReducedMotion';
 import styles from './StoryViewer.module.css';
 
 export interface StoryViewerProps {
@@ -185,14 +189,24 @@ function Peek({ side, peek }: { side: 'previous' | 'next'; peek: ViewerPeek }) {
  * Viewer, with its own surface root.
  */
 export default function StoryViewer({ viewer, closeHref, previousHref, nextHref, pendingCopy }: StoryViewerProps) {
-    const { series, photo, position, total } = viewer;
+    const { series, photo, position, total, nextSeries } = viewer;
     const shell = useContext(ViewerContext);
+    const { seriesHref } = useSiteRoutes();
     const [ownZoom, setOwnZoom] = useState(false);
     // In the shell the panel stays open across moves within a visit (#7, decided). Outside one there's one photograph.
     const [ownTechnical, setOwnTechnical] = useState(false);
     const technicalOpen = shell === null ? ownTechnical : shell.technicalOpen;
     const setTechnicalOpen = shell === null ? setOwnTechnical : shell.setTechnicalOpen;
     const technicalId = useId();
+    const panel = useRef<HTMLDivElement>(null);
+    /** Set by a press that opens the panel, not by a move that keeps it open. */
+    const revealPanel = useRef(false);
+    // The panel opens under the fold, so a press that opens it brings it into view: the facts are what it asked for.
+    useEffect(() => {
+        if (!revealPanel.current) return;
+        revealPanel.current = false;
+        if (technicalOpen) panel.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
+    }, [technicalOpen]);
     const readingId = useId();
 
     const accent = accentValue(photo.accent, series.accent);
@@ -316,12 +330,15 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                             aria-expanded={technicalOpen}
                             aria-controls={technicalId}
                             data-viewer-focus="technical"
-                            onClick={() => setTechnicalOpen(!technicalOpen)}
+                            onClick={() => {
+                                revealPanel.current = !technicalOpen;
+                                setTechnicalOpen(!technicalOpen);
+                            }}
                         >
                             <SlidersHorizontal aria-hidden="true" size={16} />
                             {technicalOpen ? HIDE_TECHNICAL : SHOW_TECHNICAL}
                         </button>
-                        <div id={technicalId} className={styles.panel} hidden={!technicalOpen}>
+                        <div ref={panel} id={technicalId} className={styles.panel} hidden={!technicalOpen}>
                             <p className={styles.label}>{TECHNICAL_SOURCE}</p>
                             <dl className={styles.facts}>
                                 {facts.map((fact) => (
@@ -333,6 +350,14 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                             </dl>
                         </div>
                     </div>
+                )}
+                {/* The Viewer stops at the last photograph, so its words end with the way on. Last, so it moves nothing. */}
+                {nextSeries && (
+                    <p>
+                        <IntentPrefetchLink href={seriesHref(nextSeries.slug)} className={styles.control}>
+                            {NEXT_SERIES_LABEL} {nextSeries.title}
+                        </IntentPrefetchLink>
+                    </p>
                 )}
             </section>
         </>

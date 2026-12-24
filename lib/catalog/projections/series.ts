@@ -7,7 +7,7 @@ import { photoParamOf } from '../routes';
 import { SERIES_PAGE_SIZE, sequenceSections, type SequenceSection } from '../series-sections';
 import type { Crop, FocalPoint, SeriesRecord } from '../types';
 import { imageOf, type Ladder } from './ladder';
-import { CENTER, focal, openableSeries, routeSlug, seriesParams, text, type ScreenCatalog } from './shared';
+import { CENTER, focal, nextOpenSeries, openableSeries, routeSlug, seriesParams, text, type ScreenCatalog } from './shared';
 
 export { seriesParams } from './shared';
 
@@ -312,11 +312,10 @@ const framingOf = (series: SeriesRecord, photo: Photo): Pick<SeriesCover, 'focal
     crop: photo.crop === 'contain' ? 'contain' : 'cover',
 });
 
-/** The next series Work lists that its own link opens, in Work's order. Null after the last. */
+/** nextOpenSeries(), with its link and the cover its page opens with. */
 function nextOf(source: SeriesSource, series: SeriesRecord, routes: Routes): PublishedSeriesPage['next'] {
-    const all = source.listSeries();
-    const next = all.slice(all.indexOf(series) + 1).find((record) => openableSeries(source, record) && seriesParams(record.slug) !== null && source.seriesBySlug(record.slug)?.series === record);
-    if (next === undefined) return null;
+    const next = nextOpenSeries(source, series);
+    if (next === null) return null;
     const { photo, image } = coverPhotoOf(next, source.photosOf(next.id), false);
     return { slug: next.slug, title: next.title, href: routes.seriesHref(next.slug), cover: photo && image ? { image, ...framingOf(next, photo) } : null };
 }

@@ -88,6 +88,15 @@ export function openableSeries(source: OpenableSource, series: SeriesRecord): bo
 }
 
 /**
+ * The next series Work lists that its own link opens, in Work's order. Null
+ * after the last. The end of a series page and its last photograph both name it.
+ */
+export function nextOpenSeries(source: OpenableSource & { seriesBySlug(slug: string): { series: SeriesRecord } | null }, series: SeriesRecord): SeriesRecord | null {
+    const all = source.listSeries();
+    return all.slice(all.indexOf(series) + 1).find((record) => openableSeries(source, record) && seriesParams(record.slug) !== null && source.seriesBySlug(record.slug)?.series === record) ?? null;
+}
+
+/**
  * The parts of #13's ActiveCatalog a screen's route reads, with the reader
  * narrowed to what that screen calls (`R`), so a projection stays clear of
  * the server-only public reader. There is no legacy mode since #13's slice E:

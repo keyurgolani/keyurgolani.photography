@@ -96,14 +96,18 @@
   --viewer-reading-pad: clamp(1rem, 2.5vw, 1.75rem);
   --viewer-title-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem);
   /* The reading area's share of the first screen, the same for every photograph whatever it holds (9a's fixed stage):
-     its accent rule and top padding (4 px over the pad), a title's line, the gap, the first line of a caption, and half a rem under it. */
-  --viewer-reading-allowance: calc(4px + var(--viewer-reading-pad) + 1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + 0.5rem);
+     its accent rule and top padding (4 px over the pad), a title's line, the gap, the first line of a caption, and half a rem under it.
+     A tall screen has room for the caption's second line too (below). */
+  --viewer-second-line: 0px;
+  --viewer-reading-allowance: calc(4px + var(--viewer-reading-pad) + 1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + var(--viewer-second-line) + 0.5rem);
   /* Room the first screen keeps under the photograph on a wide, tall enough screen (#9b), set below. Zero elsewhere. */
   --viewer-reading-lead: 0px;
   /* The fixed stage (9a) on a wide screen: the tallest box a photograph takes, whatever its shape, so the stage never
      resizes from one photograph to the next. A wide or a tall one is fitted and centered in it, and the reading area
-     under it stays put. The zoomed box keeps the same cap on a phone too. */
-  --viewer-stage-height: calc(100dvh - var(--viewer-header) - var(--viewer-stage-chrome) - var(--viewer-reading-lead));
+     under it stays put. The zoomed box keeps the same cap on a phone too. What it leaves is sized with the text, so
+     enlarged text would take the photograph's room: it never gets less than 60% of the screen, which ordinary text
+     never reaches. */
+  --viewer-stage-height: max(60dvh, 100dvh - var(--viewer-header) - var(--viewer-stage-chrome) - var(--viewer-reading-lead));
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   /* The reading area takes what the stage leaves, so its ground reaches the foot of the screen under a short one. */
@@ -121,6 +125,15 @@
   color: var(--cc-ink);
   color-scheme: var(--gah-color-scheme, dark);
   font-family: var(--gah-font-sans);
+}
+
+/* On a very wide screen the arrows, the bar's buttons and the words come in to where the widest photograph ends: a
+   photograph takes at most 80vw (--fit-vw below), so the last 10vw each side, less an arrow and its gap, is never its.
+   No photograph gets smaller. Grows from the site's own 3rem at 1920 px, so nothing jumps. */
+@media (min-width: 120rem) {
+  .viewer {
+    --site-gutter: min(10vw - 5rem, 50vw - 57rem);
+  }
 }
 
 /* The photograph's own pieces join the Viewer's grid. The accent still inherits through it. */
@@ -156,10 +169,12 @@
   --viewer-header-inset: max(calc(var(--focus-ring-width) + var(--focus-ring-offset)), calc(var(--site-gutter) - 0.75rem));
   grid-area: header;
   align-self: stretch;
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
+  /* Closer on a small phone, where the buttons' own padding keeps the title clear of them. */
+  gap: 0.5rem clamp(0.25rem, 5vw - 0.75rem, 1rem);
   min-height: var(--viewer-header);
   /* The accent rule is a hairline, so the photograph is the loudest thing on screen. The padding takes the rest of the
      4 px every height here counts for it. */
@@ -199,6 +214,15 @@
   text-align: center;
 }
 
+/* Enlarged text on a phone has no room for the three in a row. Close and Zoom keep the first, and the place takes a
+   whole row under them, centered. In em, so it follows the text: a 320 px phone at the ordinary size stays on one row. */
+@container (max-width: 16em) {
+  .heading {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
 /* The serif and its weight come from the global heading rule. */
 /* One line, between Close and Zoom, so the header keeps its height and the stage under it never moves. A title too long
    for it ends in an ellipsis on screen only: the title is whole in the page, for find in page, and the heading's
@@ -213,6 +237,14 @@
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Under 360 px a name that fits as set can still run out of room with a visitor's own letter spacing, so there it
+   wraps instead of being cut. */
+@media (max-width: 22.4rem) {
+  .series {
+    white-space: normal;
+  }
 }
 
 .position {
@@ -272,6 +304,17 @@
 .header > .control:first-child,
 .header > .zoom {
   padding-inline: calc(var(--site-gutter) - var(--viewer-header-inset) - 1px);
+}
+
+/* The smallest phones at 200% text: the buttons give up their inner padding, so the two still share the first row. */
+@container (max-width: 10em) {
+  .header > .control:first-child {
+    padding-right: 0.25rem;
+  }
+
+  .header > .zoom {
+    padding-left: 0.25rem;
+  }
 }
 
 .zoom[aria-pressed='true'] {
@@ -349,10 +392,10 @@
 }
 
 /* On a wide screen the zoomed stage keeps the fitted one's height, padding included, so Zoom never moves Previous, Next
-   or the words under the photograph. A phone's keeps its own (below). */
+   or the words under the photograph. A phone's keeps its own (below), and an upright tablet's its fixed stage. */
 @media (min-width: 48rem), (min-width: 30rem) and (max-height: 29.99rem) {
   .viewport[data-zoomed] {
-    height: calc(var(--viewer-stage-height) + 2 * var(--viewer-stage-pad));
+    height: var(--viewer-phone-stage, calc(var(--viewer-stage-height) + 2 * var(--viewer-stage-pad)));
     max-height: none;
   }
 }
@@ -388,12 +431,12 @@
   }
 }
 
-/* A wide screen under 40rem tall, mostly a phone held sideways: the photograph is what the visitor turned it for, so the
+/* A wide screen under 49rem tall, a phone held sideways or a small laptop's window: the photograph is what the visitor turned it for, so the
    header and the stage's padding give it all they can. A smaller phone held sideways, under 48rem wide and 30rem tall, is
    the same screen and takes the same layout, Previous and Next beside the photograph (the narrow block below leaves it). The header is its 44 px buttons and the accent rule with 2 px
    each side, 3.25rem, and the stage chrome is exactly the padding, so the reading area starts at the fold. fitSizes()
    in viewerSizes.ts counts both. */
-@media (min-width: 48rem) and (max-height: 39.99rem), (min-width: 30rem) and (max-height: 29.99rem) {
+@media (min-width: 48rem) and (max-height: 48.99rem), (min-width: 30rem) and (max-height: 29.99rem) {
   .viewer {
     --viewer-header: 3.25rem;
     --viewer-stage-chrome: 1.5rem;
@@ -402,6 +445,12 @@
 
   .header {
     padding-block: 0.125rem calc(0.125rem + 3px);
+  }
+
+  /* 2 px over the buttons can't hold the ring, so here it's drawn inside them and stays whole. */
+  .header .control:focus-visible {
+    outline-offset: calc(-1 * var(--focus-ring-width));
+    box-shadow: inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark) !important;
   }
 }
 
@@ -417,21 +466,19 @@
    the block is empty ground, under the stage. */
 @media (min-width: 48rem) and (min-height: 40rem) {
   .viewer {
+    /* Most captions run to two lines. The second comes in as the screen grows from 54.5rem, and is whole by 900 px. */
+    --viewer-second-line: clamp(0px, 100dvh - 54.5rem, 1.5 * var(--gah-type-statement));
     --viewer-reading-lead: calc(var(--viewer-reading-allowance) - (var(--viewer-stage-chrome) - 2 * var(--viewer-stage-pad)));
   }
 
   .lead {
-    min-height: calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement));
+    min-height: calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + var(--viewer-second-line));
   }
 
-  /* A title with no caption: the description takes the caption's place right under it, on the caption's line, so its
+  /* A title with no caption: the description takes the caption's place right under it, so its
      first line shows and the fold falls before its second, never through a line. */
   .lead:has(> .title):not(:has(> .caption)):has(+ .description > .descriptionText) {
     min-height: 0;
-  }
-
-  .lead:has(> .title):not(:has(> .caption)) + .description > .descriptionText {
-    line-height: calc(1.5 * var(--gah-type-statement));
   }
 
   /* With no title or caption the title line's block has nothing to show, so the first block after it takes its room,
@@ -443,7 +490,29 @@
 
   .lead:not(:has(> .title, > .caption)) + * {
     align-content: start;
-    min-height: calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement));
+    min-height: calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + var(--viewer-second-line));
+  }
+
+  /* A description in the caption's place keeps the same two lines' room. */
+  .lead:has(> .title):not(:has(> .caption)) + .description {
+    min-height: calc(1.5 * var(--gah-type-statement) + var(--viewer-second-line));
+  }
+}
+
+/* From 40 to 49rem tall, a small laptop's window, the title line's room comes in as the height grows: the photograph
+   holds its size and gives it only the height past 40rem, so one more pixel never shows a much smaller photograph.
+   After the block above, whose lead it replaces. */
+@media (min-width: 48rem) and (max-height: 48.99rem) {
+  .viewer {
+    --viewer-reading-lead: clamp(0px, 100dvh - 40rem, var(--viewer-reading-allowance));
+  }
+}
+
+/* Until the title fits whole in that room, the stage's ground takes it, so the first screen never cuts through the title. */
+@media (min-width: 48rem) and (min-height: 40rem) and (max-height: 44.59rem) {
+  .viewport,
+  .viewport[data-zoomed] {
+    height: calc(100dvh - var(--viewer-header));
   }
 }
 
@@ -670,7 +739,9 @@
   overflow-wrap: anywhere;
 }
 
-.caption {
+/* A description stands in for a caption that isn't there, so it takes the caption's voice: a visitor can't know there are two. */
+.caption,
+.descriptionText {
   margin: 0;
   font-family: var(--gah-font-serif);
   font-size: var(--gah-type-statement);
@@ -689,24 +760,25 @@
   text-transform: uppercase;
 }
 
-.descriptionText,
 .pending {
-  margin: 0;
-  color: var(--cc-ink-soft);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.pending {
-  margin-top: 0.25rem;
+  margin: 0.25rem 0 0;
   color: var(--cc-label);
   font-style: italic;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .technical {
   display: grid;
   justify-items: start;
   gap: 0.75rem;
+}
+
+/* All six facts on one row, where there's room for them: a reading line's width suits sentences, not a table. */
+@media (min-width: 75rem) {
+  .reading > .technical {
+    max-width: 72rem;
+  }
 }
 
 .panel {
@@ -737,11 +809,12 @@
   overflow-wrap: anywhere;
 }
 
-/* Narrow screens, but not a phone held sideways (above): the photograph takes the width, and Previous and Next sit in a row under it, at the edges.
+/* Narrow screens, but not a phone held sideways (above), and a tablet held upright, whose height is to spare and whose
+   width isn't: the photograph takes the width, and Previous and Next sit in a row under it, at the edges.
    As in the approved mockup, the stage takes the height the screen has left and centers the photograph in it, so the
    arrows and the start of the reading area sit at the foot of the first screen, under the thumb (#9b). The reading area
    runs on from there to the foot of the page, and a long one scrolls. */
-@media (max-width: 29.99rem), (max-width: 47.99rem) and (min-height: 30rem) {
+@media (max-width: 29.99rem), (max-width: 47.99rem) and (min-height: 30rem), (max-width: 64rem) and (orientation: portrait) {
   .viewer {
     /* The arrows' row under the stage: the arrow, and its margins (below). */
     --viewer-step-gap: clamp(0.5rem, 2vw, 1.5rem);
