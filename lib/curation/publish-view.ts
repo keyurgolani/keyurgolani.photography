@@ -819,6 +819,8 @@ export function panelLines(diff: CatalogDiff, candidate: CandidateContent, activ
     const name = names.series(seriesId);
     const nowCount = now?.derived.photoCount ?? 0;
     const count = was && was.derived.photoCount !== nowCount ? `${name}: ${nowCount} ${nowCount === 1 ? 'photograph' : 'photographs'}, was ${was.derived.photoCount}` : `${name}: ${nowCount} ${nowCount === 1 ? 'photograph' : 'photographs'}`;
+    // A series the live revision lacks has published nothing to keep.
+    if (now && !was) return { count, copyLine: /\S/.test(now.statement) ? 'New series.' : 'New series. It has no statement yet.' };
     const touched = (field: string) => diff.changes.some((change) => change.visible && change.record.kind === 'series' && change.record.id === seriesId && change.field === field);
     const statement = touched('statement') ? 'The statement changes.' : 'The statement stays as published.';
     const short = touched('shortStatement') ? ' The short statement changes.' : '';

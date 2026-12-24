@@ -4,7 +4,7 @@ import type { FieldReviewReason, FieldReviewState, InboxItem, ReviewContext } fr
 import type { CandidateContent, Issue, RevisionContent, WorkingLayer } from '../../catalog/types';
 import { actorPhrase, countLine, displayFacts, orderRuns, resultCopy, rollbackStakes, rollbackWarning, timeOf, type Ledger, type PublishWarning, type ScreenView } from '../publish-facts';
 import { localize } from '../publish-history';
-import { buildLedger } from '../publish-view';
+import { buildLedger, Names, panelLines } from '../publish-view';
 
 // #16's Publish screen (16-3): the join over 16-1's reason list, and the
 // facts each state shows, on hand-made inputs. The real data roots are in
@@ -437,5 +437,19 @@ describe('warnings, which never block a publish', () => {
         expect(body({ kind: 'blocked', lead: 'L', blockers: [], ledger: empty, warnings: all })).toContain("3 warnings, listed above, which don't block publishing.");
         expect(body({ kind: 'blocked-at-publish', lead: 'L', blockers: [], ledger: empty, warnings: one })).toContain("1 warning, listed above, which doesn't block publishing.");
         for (const answer of [{ kind: 'valid' as const, stakes: 'S', warnings: [] }, { kind: 'valid' as const, stakes: 'S' }]) expect(body(answer).join(' ')).not.toMatch(/warning/);
+    });
+});
+
+describe("the panel's line on a series' copy", () => {
+    const lines = (statement: string, active: RevisionContent) => {
+        const candidate = { ...content, series: [{ ...content.series[0], statement }] } as CandidateContent;
+        return panelLines({ activeRevisionId: REV(2), empty: false, changes: [] }, candidate, active, SERIES, new Names({ active, candidate, layer, registry: null })).copyLine;
+    };
+
+    it('says a new series is new, and that it has no statement, never that one stays as published', () => {
+        const without = { ...content, series: [] };
+        expect(lines('Words.', without)).toBe('New series.');
+        expect(lines(' ', without)).toBe('New series. It has no statement yet.');
+        expect(lines('S', content)).toBe('The statement stays as published.');
     });
 });
