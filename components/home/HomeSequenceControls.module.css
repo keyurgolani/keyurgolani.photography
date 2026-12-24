@@ -49,7 +49,6 @@
   padding: 0 0.875rem 0 0.75rem;
   font-size: var(--gah-type-ui);
   font-weight: 500;
-  letter-spacing: 0.02em;
 }
 
 .playback[aria-disabled='true'] {

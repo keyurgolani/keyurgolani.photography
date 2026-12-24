@@ -457,7 +457,6 @@
   color: var(--gah-ink);
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-ui);
-  letter-spacing: var(--gah-label-tracking);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
