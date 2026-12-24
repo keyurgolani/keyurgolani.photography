@@ -50,6 +50,9 @@ blob-report/
 *.sln
 *.sw?
 
+# Light for a visitor without scripts, which npm run build gathers from its own stylesheets
+public/no-script-light.css
+
 # Photo assets - ignore images but keep directory structure
 public/assets/photos/*
 !public/assets/photos/.gitkeep

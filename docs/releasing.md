@@ -64,9 +64,9 @@ All four fields are required. `id` is the advisory's GHSA ID, or `npm:<number>` 
 
 Dependabot opens grouped weekly version updates against `next`, as `.github/dependabot.yml` sets up, and they go through the same CI and promotion as any other PR. Security updates, once they're turned on in Code security settings, always open against `main`, and the groups and ignores in `dependabot.yml` don't apply to them. Since `main` only moves by promotion, land a security PR's change through a PR into `next` and close it, and if one does get merged on `main`, merge `main` back into `next` before the next promotion.
 
-### The no-JavaScript 404 on each Next.js bump
+### The 404 before JavaScript on each Next.js bump
 
-With JavaScript off, a series or Viewer address that doesn't resolve answers 404 with the not-found title and `noindex`, but an empty page ([#177](https://github.com/keyurgolani/keyurgolani.photography/issues/177)). The page throws `notFound()`, which Next catches only in a client error boundary, and React's server renderer never runs error boundaries. So Next sends its fixed error shell, `<html id="__next_error__">` with an empty `<body>`, and the not-found page arrives only in its payload, for the browser's JavaScript to draw. An address no route matches, such as `/no-such-page`, renders in full, since nothing throws. Next 16.4.2, which `v2.0.0` ships, 16.4.5 and 16.5.0-canary.44 all still do this, so it's a known limit. `proxy.ts` can't work around it: it reads nothing from the data root, so it can't tell which addresses exist, and Next hides the RSC headers from it, so it can't tell a page load from a soft navigation.
+A series or Viewer address that doesn't resolve answers 404 with the not-found title and `noindex`, and a plain copy of the not-found page, which shows until the browser's JavaScript has drawn the real one, and for good with JavaScript off ([#177](https://github.com/keyurgolani/keyurgolani.photography/issues/177)). The page throws `notFound()`, which Next catches only in a client error boundary, and React's server renderer never runs error boundaries. So Next sends its fixed error shell, `<html id="__next_error__">` with an empty `<body>`, and the not-found page arrives only in its payload, for the browser's JavaScript to draw. An address no route matches, such as `/no-such-page`, renders in full, since nothing throws. Next 16.4.2, which `v2.0.0` ships, 16.4.5 and 16.5.0-canary.44 all still do this. What a client component gives `useServerInsertedHTML` before the throw still goes out with the shell, so the two pages send the plain copy that way (`components/site/Missing.tsx`, `lib/site/earlyPage.ts`), and React clears it from the body as it draws the page, and `e2e/missing-page.spec.ts` fails if a Next upgrade stops it. `proxy.ts` can't work around it: it reads nothing from the data root, so it can't tell which addresses exist, and Next hides the RSC headers from it, so it can't tell a page load from a soft navigation.
 
 Recheck it on every PR that bumps `next`, which Dependabot opens in its `next-react` group. On the PR's branch, after `npm ci`:
 
@@ -118,13 +118,13 @@ With `V=16.4.2`, the version `v2.0.0` ships, this prints:
 2315-    )
 ```
 
-If either answer changes, Next may now render the not-found page on the server. Then the bump goes in a PR of its own, through the full gate, and that PR shows the fix. On a server for `e2e/series.spec.ts`'s catalog, whose `sentinel-draft` series is a draft, this prints `0` today and `1` once it's fixed:
+If either answer changes, Next may now render the not-found page on the server. Then the bump goes in a PR of its own, through the full gate, and that PR shows the fix. On a server for `e2e/series.spec.ts`'s catalog, whose `sentinel-draft` series is a draft, this prints `0` today, since the plain copy's `<main>` has no class, and `1` once it's fixed:
 
 ```bash
-curl -s http://127.0.0.1:<port>/work/sentinel-draft | grep -c '>Browse the work<'
+curl -s http://127.0.0.1:<port>/work/sentinel-draft | grep -c '<main class'
 ```
 
-In the same PR, `e2e/series.spec.ts`'s "every not-found case answers the same status, title, and page" and `e2e/viewer.spec.ts`'s "a former series slug answers 308 to the canonical URL…", which today check only the title in the raw HTML, switch to asserting the not-found page there: its `<main>`, its heading and its "Browse the work" link. The known limit then comes out of the release notes.
+In the same PR, `e2e/series.spec.ts`'s "every not-found case answers the same status, title, and page" and `e2e/viewer.spec.ts`'s "a former series slug answers 308 to the canonical URL…", which today check only the title in the raw HTML, switch to asserting the not-found page there: its `<main>`, its heading and its "All bodies of work" link. `Missing` goes back to a plain `notFound()`, and the known limit comes out of the release notes.
 
 ## Rulesets
 
@@ -646,6 +646,88 @@ The site keeps serving, and the library isn't touched. Step 2's `chown` needs no
 
 Rolling forward again is steps 1 to 4: `v1.7.x` wrote the data root meanwhile, and a restore brings back the owners its backup had before step 2's `chown`.
 
+### After v2.1.0: the 2560 px files
+
+From the release after `v2.1.0`, the watcher builds each new photo wider than 1920 px at 2560 px too, for Home and the photograph page on a tablet, a laptop, or a larger screen. Phones, Work and the series pages keep the four widths. A photo published before keeps its files, and its address, until you move it. Nothing has to be moved: a library with both kinds serves both.
+
+To move every photo, first [back up the data root](data-root.md#backing-up), and note the live revision `photos.mjs status` names. A new set is about 1.4 MB for each photo and takes the watcher about half a minute, and the old sets stay beside the new. Then, from the folder with `docker-compose.prod.yml`:
+
+```bash
+photos() { docker compose -f docker-compose.prod.yml run --rm --no-deps image-watcher node dist/scripts/photos.mjs "$@"; }
+photos identity reprofile --all --reason "2560 px files"
+photos identity status
+```
+
+The watcher builds the sets one at a time while the site serves the old ones. Run `photos identity status` until nothing is pending, and settle any failure with `photos identity retry <photoId>`. Then publish. This also publishes whatever else the draft holds, so read the dry run first:
+
+```bash
+photos publish --reprofile --dry-run
+photos publish --reprofile --actor <name> --reason "2560 px files"
+```
+
+It names any photo it kept as it was, one whose original the watcher can't find. To undo it, `photos rollback --to <revisionId> --reason <text>` goes back to the revision noted before.
+
+#### Rolling back to v2.1.0
+
+`v2.1.0` and older can't read four things this release writes. Everything else, `curation/series-made/` included, they read or never look at.
+
+- **A published revision with a 2560 px file, or with a cover that takes the wide place on Work.** If it's the live one, every page of the site that reads the catalog fails.
+- **A series in the draft with Take the wide place on Work ticked.** The site stays up, but the series reads as invalid and nothing can be published.
+- **An Inbox item with a title saved on it, or with words saved over ones the photograph already had, not yet approved.** The Inbox lists it as one that can't be read, by a newer build. Nothing on it is lost.
+- **A photograph's files with a 2560 px one among them.** `/media` refuses the whole set. Once the live revision holds none, only photographs approved and not yet published are left with one, and they can't be published there.
+
+So clear the first two while this release still runs, before you change the tag:
+
+1. **Note the running tag and the live revision, and back up the data root.** `grep PHOTOGRAPHY_IMAGE_TAG .env` prints the first, and `photos status` names the second, with `photos` as above. Then [back up](data-root.md#backing-up).
+2. **List what `v2.1.0` can't read**, from the folder with `docker-compose.prod.yml`. It only reads, and needs `sudo` because the data root is private to the app:
+
+   ```bash
+   sudo bash -c '
+   cd portfolio-data || exit 1
+   newest() { ls "$1" | grep -E "^v[0-9]+\.json$" | sort -V | tail -n 1; }
+   echo "Revisions:"; grep -lE "\"w2560\"|\"wide\": ?true" catalog/revisions/*.json
+   echo "Series in the draft:"; for d in authored/series/*/; do grep -lE "\"wide\": ?true" "$d$(newest "$d")"; done
+   echo "Inbox items:"; for d in curation/events/*/; do grep -lE "\"schemaVersion\": ?3" "$d$(newest "$d")"; done
+   echo "Photographs with a 2560 px file:"; grep -rl --include=manifest.json w2560 assets | cut -d/ -f2 | sort -u
+   '
+   ```
+
+3. **Settle the Inbox items, or leave them.** Open each at `/curation/inbox?item=<eventId>`, with the folder's name for `<eventId>`, and approve it. Its words are then in the draft, which `v2.1.0` reads. One you leave opens again once you roll forward.
+4. **Untick Take the wide place on Work** on the page of each series listed, and save its cover. This counts for a series that was never published too.
+5. **Move the live revision, if it's listed.** When a wide cover is all it holds, and no photograph is listed, publish the draft, which takes nothing off the site. It publishes whatever else the draft holds, so read the dry run:
+
+   ```bash
+   photos publish --dry-run
+   photos publish --actor <name> --reason "no wide covers, for v2.1.0"
+   ```
+
+   When it holds a 2560 px file, go back to the newest revision that step 2 didn't list. A photograph added since is off the site until you roll forward:
+
+   ```bash
+   photos history --revisions
+   photos rollback --to <revisionId> --reason "back to v2.1.0" --actor <name>
+   ```
+
+6. **Run step 2 again.** The live revision `photos status` names must not be listed, and neither must any series. A rollback keeps draft edits never published, so a wide place can still be there: untick it as in step 4. Older revisions stay listed, which is fine while none of them is live; don't roll back to one on `v2.1.0`.
+7. **Change the tag.** Set `PHOTOGRAPHY_IMAGE_TAG` in `.env` to the `v2.1.0` line, and run the scoped commands, with `-f <override>` as above. Leave `curator` out of both if it doesn't run:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml --profile curator pull web image-watcher curator
+   docker compose -f docker-compose.prod.yml --profile curator up -d --no-deps web image-watcher curator
+   ```
+
+   Check that `/api/ready` answers 200 and names the revision from step 5.
+8. **To publish, on `v2.1.0`, a photograph that has a 2560 px file**, build its files again there first, for each ID step 2 listed that you need:
+
+   ```bash
+   photos identity reprofile <photoId> --reason "files v2.1.0 reads"
+   photos identity status
+   ```
+
+If the tag was changed first and the site is failing, set this release's tag back, which reads everything again, and start at step 1.
+
+Rolling forward needs only the tag. The Inbox items read again, and `photos rollback --to` the revision noted in step 1 brings back what step 5 took off, if you published nothing on `v2.1.0` meanwhile; otherwise publish from the draft. Tick the wide places again.
+
 ## About's portrait
 
 About reads its portrait from the host. It's one file in `./site-config`, next to `docker-compose.prod.yml`, which `web` mounts read-only at `/config/site` (`PHOTOGRAPHY_SITE_CONFIG_DIR`). From `v1.2.1`, `curator` mounts it the same way, so the draft preview's About shows the same portrait ([curator.md](curator.md#preview-and-publish)):
@@ -759,6 +841,8 @@ Rolling back past the first release with slice C of #13 lists `/api/photos` from
 An image older than the first release with slice A of #10 serves photos the way that release replaced, without its privacy protections. After the catalog launch, roll the image back that far only as a last resort, and prefer `photos rollback` or a data-root restore, as [After the catalog launch](#after-the-catalog-launch) describes.
 
 Rolling the image back past the first release with #16's review stamps keeps the site serving, since the active revision and `/media` don't read the authored records, and `photos rollback` still works. The older image can't read an authored record this release has written, which is every record after its first publish or rollback. So its `validate`, `publish`, `edit`, `sequence`, `series`, `describe --import`, `curation` decisions, and `gc` refuse until you roll forward again. To edit or publish from the older image, restore `authored/` from the data-root backup taken before the upgrade. Edits made since are lost.
+
+Rolling the image back to `v2.1.0` from a later release needs steps taken before the tag changes, or the public site can fail, as [Rolling back to v2.1.0](#rolling-back-to-v210) lists.
 
 Rolling the image back from `v2.0.0` to `v1.7.x` keeps the site serving and the library untouched, and needs no compose file put back. `v1.7.x` reads some Inbox items `v2.0.0` wrote as unreadable, enforces no takedown, and checks neither `photos verify`'s record nor who runs a command, as [Rolling back from v2.0.0](#rolling-back-from-v200) lists.
 

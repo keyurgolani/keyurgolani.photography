@@ -31,19 +31,21 @@ const previewFor = cache((draftId: string) => loadPreviewCatalog(draftId));
 
 /**
  * The draft `rawDraftId` names, for a page: a malformed ID is not-found
- * before anything is read, and so is one that isn't the current candidate.
+ * before anything is read. Null when it isn't the current candidate, which
+ * the page says itself: a not-found page can't know why it's shown, and a
+ * link pressed in an open preview shows the one its first page came with.
  * Throws PreviewUnavailableError when the draft can't be read.
  */
-export async function openPreview(rawDraftId: unknown): Promise<OpenPreview> {
+export async function openPreview(rawDraftId: unknown): Promise<OpenPreview | null> {
     const draftId = previewDraftId(rawDraftId);
     if (draftId === null) notFound();
     const catalog = await previewFor(draftId);
-    if (catalog.state === 'not-current') notFound();
+    if (catalog.state === 'not-current') return null;
     if (catalog.state === 'unavailable') throw new PreviewUnavailableError(catalog.reason);
     return { draftId, routes: previewRoutes(draftId), catalog };
 }
 
-/** The same for a page's generateMetadata: null where the page answers not-found or throws, so the metadata says nothing. */
+/** The same for a page's generateMetadata: null where the page answers with anything else, so the metadata says nothing. */
 export async function peekPreview(rawDraftId: unknown): Promise<OpenPreview | null> {
     const draftId = previewDraftId(rawDraftId);
     if (draftId === null) return null;

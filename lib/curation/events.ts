@@ -27,8 +27,13 @@ import { v1Reads } from './events-v1';
  * A6 (v2.0.0) adds the `library-unavailable` type, the `io-error` failure
  * and the build failure codes. Each is a value v1.7.0's schema doesn't know,
  * so an item that holds one is stamped 2 by itself, under the same version.
+ *
+ * Version 3 (m-256) adds a title to an item's saved edits, and what the
+ * photo record held when words were saved over it (`over`). Only an item with
+ * one of them saved and not yet approved is stamped 3, so v2.0 and v2.1, whose
+ * schema is strict, read it as a newer build's rather than as damaged.
  */
-export const CURATION_SCHEMA_VERSION = 2;
+export const CURATION_SCHEMA_VERSION = 3;
 
 /**
  * A6 (#17): `library-unavailable` is the one item the watcher opens when
@@ -101,6 +106,7 @@ const photoId = z.string().regex(PHOTO_ID_RE, 'must be a photo ID');
 const seriesId = z.string().regex(SERIES_ID_RE, 'must be a series ID');
 const timestamp = z.iso.datetime();
 const libraryPath = z.string().min(1);
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 
 /** #8's `Placement`, as the inbox offers it. */
 export const placementSchema = z.union([z.literal('start'), z.literal('end'), z.strictObject({ after: photoId })]);
@@ -134,6 +140,10 @@ export const editsSchema = z.strictObject({
     seriesId: seriesId.nullable().optional(),
     placement: placementSchema.optional(),
     description: descriptionSchema.nullable().optional(),
+    /** Null takes the photo record's title off. */
+    title: z.string().min(1).nullable().optional(),
+    /** The hash of the title and the description the photo record held when each was saved here, absent for none (words.ts). */
+    over: z.strictObject({ title: sha256.optional(), description: sha256.optional() }).optional(),
     editedAt: timestamp,
     editedBy: z.string().min(1),
 });
@@ -267,7 +277,7 @@ export const candidateSchema = z.strictObject({
 export type Candidate = z.infer<typeof candidateSchema>;
 
 export const curationEventSchema = z.strictObject({
-    schemaVersion: z.union([z.literal(1), z.literal(2)]),
+    schemaVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     /** Compare-and-swap counter: the version file it was read from. */
     version: z.number().int().positive(),
     id: z.string().regex(EVENT_ID_RE),
@@ -309,12 +319,13 @@ export function parseEvent(value: unknown): ParsedEvent {
 /**
  * The oldest schema version that reads `event` as it is: 1 only when a
  * frozen copy of v1.7.0's schema (lib/curation/events-v1.ts), enum values
- * included, parses it as version 1, else 2. The repository stamps each
+ * included, parses it as version 1, 3 when it holds a saved title or `over`, else 2. The repository stamps each
  * version file with it, so v1.7.x, after an image rollback, reads what it
  * can, and reads the rest as a newer build's. A new type, status, action,
  * field, or enum value is stamped 2 by itself.
  */
-export function schemaVersionFor(event: CurationEvent): 1 | 2 {
+export function schemaVersionFor(event: CurationEvent): 1 | 2 | 3 {
+    if (event.edits?.title !== undefined || event.edits?.over !== undefined) return 3;
     return v1Reads({ ...event, schemaVersion: 1 }) ? 1 : 2;
 }
 
@@ -409,6 +420,17 @@ export function unplacedApproval(event: Pick<CurationEvent, 'type' | 'status' | 
 }
 
 /**
+ * Whether an approved new photograph's item is open again: what its approval
+ * wrote stays in the draft, and publishing any of it that isn't live waits
+ * until the item is approved again or left for later (inboxReview() in
+ * lib/catalog/review.ts). So it needs a decision wherever its photo is, and
+ * placedItems() doesn't count it as settled by placement.
+ */
+export function approvalReopened(event: Pick<CurationEvent, 'type' | 'status' | 'decisions'>): boolean {
+    return event.type === 'new' && event.status === 'open' && event.decisions.some((decision) => decision.action === 'approve');
+}
+
+/**
  * Whether an event still needs the curator's judgment. An item that is
  * waiting (waitingReason()) doesn't, yet, and neither does one settled by
  * placement (settledByPlacement(), through placedItems() in
@@ -485,6 +507,9 @@ export function watcherCloseOf(event: Pick<CurationEvent, 'status' | 'decisions'
 
 export type CloseCause = 'same-file' | 'other-bytes' | 'merged' | 'archived' | 'built' | 'gone' | 'moved' | 'identified' | 'unheld' | 'superseded' | 'available' | 'readable' | Resolution;
 
+/** The photograph a close for `identified` names, or null for any other reason. */
+export const identifiedAs = (reason: string): string | null => /^These bytes are (.+)'s now, so nothing is in doubt\.$/.exec(reason)?.[1] ?? null;
+
 /** Which of CLOSE_REASONS a watcher's close reason is, or null for any other text. */
 export function closeCauseOf(reason: string): CloseCause | null {
     if (reason === CLOSE_REASONS.reverted) return 'reverted';
@@ -498,7 +523,7 @@ export function closeCauseOf(reason: string): CloseCause | null {
     if (reason === CLOSE_REASONS.moved) return 'moved';
     if (reason === CLOSE_REASONS.unheld) return 'unheld';
     if (reason === CLOSE_REASONS.superseded) return 'superseded';
-    if (/^These bytes are .+'s now, so nothing is in doubt\.$/.test(reason)) return 'identified';
+    if (identifiedAs(reason) !== null) return 'identified';
     const back = /^The source is back .+ with (the same|other) bytes, /.exec(reason);
     if (back) return back[1] === 'the same' ? 'same-file' : 'other-bytes';
     if (reason.startsWith('A bind gave these bytes to ')) return 'merged';

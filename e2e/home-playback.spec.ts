@@ -13,11 +13,11 @@ import { expect, setPhotoFixtures, test } from './support/test';
 // four, and the photographs are painted with the photo fixtures (setPhotoFixtures()) from there on.
 test.use({ baseURL: CATALOG_ORIGIN });
 
-/** The position Home shows `steps` on from the opening photograph, wrapping, such as 04 / 04 one after 03 / 04. */
+/** The position Home shows `steps` on from the opening photograph, wrapping, such as 4 / 4 one after 3 / 4. */
 function at(steps: number): string {
     const count = HOME_ORDER.length;
     const index = (((HOME_ORDER.indexOf(HOME_OPENING) + steps) % count) + count) % count;
-    return `${String(index + 1).padStart(2, '0')} / ${String(count).padStart(2, '0')}`;
+    return `${index + 1} / ${count}`;
 }
 
 /** HOME_AUTO_ADVANCE_MS in components/home/homePlayback.ts. */
@@ -37,7 +37,7 @@ const playback = (page: Page) => pause(page).or(play(page));
 /** The playback button's visible label, whose box sits on the scrim clear of the button's corners. */
 const playbackLabel = (page: Page) => playback(page).getByText(/^(Pause|Play)$/);
 const sequenceControls = (page: Page) => previous(page).or(next(page)).or(playback(page));
-const position = (page: Page) => group(page).getByText(/^\d{2,} \/ \d{2,}$/);
+const position = (page: Page) => group(page).getByText(/^\d+ \/ \d+$/);
 const hint = (page: Page) => group(page).getByText('Off with reduced motion', { exact: true });
 const themeToggle = (page: Page) => page.getByRole('button', { name: /^Theme:/ });
 const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
@@ -88,7 +88,7 @@ async function runFor(page: Page, ms: number) {
 }
 
 /** Presses `key` until `target` has focus, so the focus is keyboard focus. */
-async function pressUntilFocused(page: Page, key: 'Tab' | 'Shift+Tab', target: Locator, limit = 8) {
+async function pressUntilFocused(page: Page, key: 'Tab' | 'Shift+Tab', target: Locator, limit = 9) {
     for (let press = 0; press < limit; press++) {
         if (await target.evaluate((el) => el === document.activeElement)) return;
         await page.keyboard.press(key);
@@ -204,7 +204,8 @@ test.describe('normal motion', () => {
         await expect(position(page)).toHaveText(at(0));
         expect(await runningLongerThan(page, 5000)).toEqual([]);
         const zooms = await zoomStates(page);
-        expect(zooms.length).toBeGreaterThan(0);
+        // An upright phone shows the photograph whole, so nothing zooms there.
+        expect(zooms.length > 0).toBe(!isMobile);
         expect(zooms.every((state) => state === 'paused')).toBe(true);
 
         // The chrome receded during the wait, so a pointer reveals it again first.
@@ -266,11 +267,12 @@ test.describe('normal motion', () => {
         await expect(next(page)).toBeFocused();
     });
 
-    test('Right and Left arrow keys show the controls and move one photograph each', async ({ page, isMobile }) => {
+    test('Right and Left arrow keys show the slideshow controls alone and move one photograph each', async ({ page, isMobile }) => {
         test.skip(isMobile, 'A hardware keyboard runs on the desktop project.');
         await openHome(page);
         await page.keyboard.press('ArrowRight');
-        await expect(home(page)).toHaveAttribute('data-interface-state', 'interactive');
+        await expect(home(page)).toHaveAttribute('data-home-step', 'shown');
+        await expect(home(page)).toHaveAttribute('data-interface-state', 'immersive');
         await expect(position(page)).toHaveText(at(1));
         await page.keyboard.press('ArrowLeft');
         await expect(position(page)).toHaveText(at(0));
@@ -291,7 +293,7 @@ test.describe('normal motion', () => {
         shortScreenChecks('advancing', SHORT_SCREENS);
     });
 
-    test('a Pause survives client navigation away and back, and a reload forgets it', async ({ page }) => {
+    test('a Pause survives client navigation away and back, and a reload', async ({ page }) => {
         await openHome(page);
         await pause(page).focus();
         await page.keyboard.press('Enter');
@@ -308,8 +310,8 @@ test.describe('normal motion', () => {
 
         await page.reload();
         await waitForHydration(page);
-        await expect(stage(page)).toHaveAttribute('data-playback', 'advancing', { timeout: 20_000 });
-        await expect(pause(page)).toHaveCount(1);
+        await expect(stage(page)).toHaveAttribute('data-playback', 'paused', { timeout: 20_000 });
+        await expect(play(page)).toHaveCount(1);
     });
 });
 
@@ -481,10 +483,11 @@ test('static glass keeps its backdrop-filter under reduced motion', async ({ pag
     expect(await glass()).toEqual(normal);
 });
 
-test('a live preference change takes effect both ways without a reload or the intro', async ({ page }) => {
+test('a live preference change takes effect both ways without a reload or the intro', async ({ page, isMobile }) => {
     await openHome(page);
     await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
-    expect((await zoomStates(page)).length).toBeGreaterThan(0);
+    // An upright phone shows the photograph whole, so nothing zooms there.
+    expect((await zoomStates(page)).length > 0).toBe(!isMobile);
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(stage(page)).toHaveAttribute('data-playback', 'reduced-motion');
@@ -495,7 +498,8 @@ test('a live preference change takes effect both ways without a reload or the in
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(stage(page)).toHaveAttribute('data-playback', 'advancing');
     await expect(pause(page)).not.toHaveAttribute('aria-disabled');
-    expect(await zoomStates(page)).toContain('running');
+    if (isMobile) expect(await zoomStates(page)).toEqual([]);
+    else expect(await zoomStates(page)).toContain('running');
     await expect(grainOverlay(page)).toHaveCount(0);
     await expect(page.locator('#grain-filter')).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);

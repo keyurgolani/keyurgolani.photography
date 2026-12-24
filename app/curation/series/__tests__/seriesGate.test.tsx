@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,7 @@ import type { OrderActionState, SeriesActionState, SeriesDetail, SeriesOrderView
 import { disabledSet, gateMarks, serverHtml } from '@/test/helpers/submitGateForms';
 
 // The Series screens' forms at the submit gate (components/site/submitGateScript.ts): New series, Put on Work and
-// Featured on Home on the Series screen; Edit series, Add a photograph, Move to a position, Cover, Opening photograph,
+// Featured on Home on the Series screen; Edit series, Add a photograph, Cover, Opening photograph, Delete, Put it back,
 // each chapter's Move the start and Add a chapter on a series' page. Each submits by hand, from its handler, so the
 // head's script drops a press on it until it has mounted. In the server HTML each waits; once mounted each is ready;
 // nothing is disabled for the gate, so with no JavaScript, where nothing gates, the server's markup is all there is;
@@ -15,12 +15,16 @@ import { disabledSet, gateMarks, serverHtml } from '@/test/helpers/submitGateFor
 
 const sent = vi.hoisted(() => ({ forms: [] as string[] }));
 
+// Refresh reads the page again in place, through the router, which isn't mounted here.
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/navigation', async (original) => ({ ...(await original<typeof import('next/navigation')>()), useRouter: () => router }));
+
 vi.mock('../actions', () => {
     const make = (action: string) => async (previous: OrderActionState | SeriesActionState, form: FormData) => {
         sent.forms.push(`${action}:${String(form.get('op') ?? '')}`);
         return previous;
     };
-    return { createSeries: make('create'), saveSeries: make('edit'), orderSeries: make('series'), orderWork: make('work') };
+    return { createSeries: make('create'), saveSeries: make('edit'), deleteSeries: make('delete'), putBackSeries: make('undelete'), orderSeries: make('series'), savePhotoWords: make('words'), orderWork: make('work') };
 });
 
 const { default: NewSeriesForm } = await import('../NewSeriesForm');
@@ -28,6 +32,8 @@ const { default: SeriesEditForm } = await import('../SeriesEditForm');
 const { default: SequenceEditor } = await import('../SequenceEditor');
 const { default: CoverForm } = await import('../CoverForm');
 const { default: ChapterEditor } = await import('../ChapterEditor');
+const { default: DeletedSeries } = await import('../DeletedSeries');
+const { default: DeleteSeries } = await import('../DeleteSeries');
 const { WorkOrderEditor, FeaturedForm } = await import('../WorkOrder');
 
 const LIVE = `rev_${'b'.repeat(64)}`;
@@ -42,7 +48,7 @@ const ORDER: SeriesOrderView = {
         { id: P(2), name: 'harbor-2.jpg', thumbnailUrl: null },
         { id: P(3), name: 'harbor-3.jpg', thumbnailUrl: null },
     ],
-    cover: { photoId: P(1), focalPoint: { x: 0.4, y: 0.255 } },
+    cover: { photoId: P(1), focalPoint: { x: 0.4, y: 0.255 }, wide: false },
     openingPhotoId: P(2),
     chapters: [
         { id: 'ch_dawn', title: 'Dawn', startPhotoId: P(1) },
@@ -51,7 +57,7 @@ const ORDER: SeriesOrderView = {
     addable: [{ id: P(4), name: 'Night ferry', thumbnailUrl: null, heldBy: null }],
 };
 
-const DETAIL: SeriesDetail = { id: SERIES, version: 4, title: 'Harbor', slug: 'harbor', statement: 'The harbor before the ferries.\n\nA second paragraph.', shortStatement: 'The harbor before the ferries.', visibility: 'published', photoCount: 3, carriedOver: false, inWorkOrder: true };
+const DETAIL: SeriesDetail = { id: SERIES, version: 4, title: 'Harbor', slug: 'harbor', statement: 'The harbor before the ferries.\n\nA second paragraph.', shortStatement: 'The harbor before the ferries.', visibility: 'published', photoCount: 3, carriedOver: false, inWorkOrder: true, hasCover: true };
 
 const WORK: WorkOrderView = {
     version: 3,
@@ -74,8 +80,10 @@ const SCREENS: { name: string; element: () => ReactElement; forms: string[] }[] 
     { name: 'Work order', element: () => <WorkOrderEditor work={WORK} activeRevisionId={LIVE} />, forms: ['Put on Work'] },
     { name: 'Featured on Home', element: () => <FeaturedForm work={WORK} activeRevisionId={LIVE} />, forms: ['Featured on Home'] },
     { name: 'Edit series', element: () => <SeriesEditForm detail={DETAIL} activeRevisionId={LIVE} />, forms: ['Edit series'] },
-    { name: 'the sequence', element: () => <SequenceEditor seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Add a photograph', 'Move to a position'] },
+    { name: 'the sequence', element: () => <SequenceEditor seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Add a photograph'] },
     { name: 'the cover', element: () => <CoverForm seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Cover', 'Opening photograph'] },
+    { name: 'Delete', element: () => <DeleteSeries detail={{ ...DETAIL, photoCount: 0, goes: { live: true, wasPublic: true, onHome: false, onlyOnHome: false } }} activeRevisionId={LIVE} />, forms: ['Delete this series'] },
+    { name: 'Put it back', element: () => <DeletedSeries seriesId={SERIES} title="Harbor" live wasPublic version={5} activeRevisionId={LIVE} canPutBack />, forms: ['Put this series back'] },
     { name: 'the chapters', element: () => <ChapterEditor seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Move the start of Dawn (at 1)', 'Move the start of Dusk (at 3)', 'Add a chapter'] },
 ];
 
@@ -100,8 +108,8 @@ describe("the Series screens' forms at the submit gate", () => {
         });
     }
 
-    it('holds ten form sites in all, a chapter move counted once', () => {
-        expect(new Set(SCREENS.flatMap(({ forms }) => forms.map((form) => form.replace(/^Move the start of .*/, 'Move the start')))).size).toBe(10);
+    it('holds eleven form sites in all, a chapter move counted once', () => {
+        expect(new Set(SCREENS.flatMap(({ forms }) => forms.map((form) => form.replace(/^Move the start of .*/, 'Move the start')))).size).toBe(11);
     });
 });
 
@@ -141,6 +149,8 @@ describe('with the head script, before and after the page hydrates', () => {
             // Once no form waits, the status goes.
             await act(async () => undefined);
             expect(document.querySelector('[data-submit-gate-status]')).toBeNull();
+            // Delete is sent only from its question.
+            if (name === 'Delete') await act(async () => void fireEvent.click(all()[0].querySelector('button')!));
             const first = all()[0];
             await act(async () => {
                 first.requestSubmit();

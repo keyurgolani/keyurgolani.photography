@@ -6,7 +6,7 @@ import { GATE_STATUS, holdScripts } from './support/inbox-gate';
 import { expect, test } from './support/test';
 
 // The Publish screen's forms at the submit gate (components/site/submitGateScript.ts): the description review a fix
-// link opens, Still right, Use the published value, and the bar's Validate and Publish. Each posts through the screen's
+// link opens, Still right, Use the published value, and the bar's Check it and Publish. Each posts through the screen's
 // action, and with no referrer a plain post before hydration lands on the curator's 403. Before the page hydrates,
 // the head's script drops every press on them, and the first drop says the page is still loading; once each form has
 // mounted it says it's ready, and a press posts. With no JavaScript the forms are the server's markup alone, as
@@ -41,7 +41,7 @@ const origin = () => {
 };
 
 test.describe('with JavaScript, before the page hydrates', () => {
-    test("every press on the Publish screen's forms posts nothing and lands on no 403, the status says so, and once ready Validate posts", async ({ page }) => {
+    test("every press on the Publish screen's forms posts nothing and lands on no 403, the status says so, and once ready Check it posts", async ({ page }) => {
         test.setTimeout(5 * 60_000);
         await signIn(page, origin(), (curator as CuratorServer).passphrase);
         // The fix link's own address opens the description review in the server HTML, so all four forms are there.
@@ -69,7 +69,7 @@ test.describe('with JavaScript, before the page hydrates', () => {
         await nothingOnceReady(page, { name: 'Publish', root: data().root, before, watch });
         for (const form of await forms.all()) await expect(form, 'each form is ready').toHaveAttribute('data-submit-gate', 'ready');
 
-        // Once ready, the form works: Validate posts and answers.
+        // Once ready, the form works: Check it posts and answers.
         const sent = page.waitForResponse((response) => response.request().method() === 'POST', { timeout: 15_000 });
         await validate.click();
         expect((await sent).status(), 'Publish: the press once ready').toBe(200);
@@ -83,7 +83,7 @@ test.describe('with JavaScript, before the page hydrates', () => {
                 'Publish: press Still right, mark reviewed: Pier lamps position in Salt Roads',
                 "Publish: press Use the published value: the order of Salt Roads, from Pier lamps' move",
                 `Publish: press Mark description ready: ${BREAKWATER_TITLE}`,
-                'Publish: press Validate revision',
+                'Publish: press Check it',
                 'Publish: press Publish revision 3',
                 'Publish: requestSubmit, form 1',
                 'Publish: requestSubmit, form 4',

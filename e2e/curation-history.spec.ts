@@ -111,7 +111,7 @@ test('anonymous requests get the boundary, the restore action itself included, a
     // The boundary's own answers, exactly: a 404 would also be what an unknown action ID or a disabled curator gives.
     const anonymous = await request.get(`${origin()}/curation/publish`, { maxRedirects: 0 });
     expect(anonymous.status()).toBe(307);
-    expect(anonymous.headers().location).toMatch(/\/curation\/login$/);
+    expect(anonymous.headers().location).toMatch(/\/curation\/login\?to=publish$/);
     expect(await anonymous.text()).not.toContain('Restore revision');
     // Capture the post the dialog sends, with its action ID, from a signed-in page, and stop it there.
     await open(page);
@@ -235,11 +235,11 @@ test('answers lock held at once, keeps the reason, and Restore is the retry', as
     await expect(page.locator('#history-result-heading')).toHaveText('Revision 2 is live again');
 });
 
-test('restores with a draft pending: the dialog warns, the draft stays, and the done notice leads to the conflict', async ({ page }) => {
+test('restores with a draft pending: the dialog says what the draft keeps, and the done notice leads to the conflict', async ({ page }) => {
     fixture = await createPublishFixture({ dir: DIR });
     await open(page);
     await openDialog(page, 1);
-    await expect(dialog(page).getByText(/^Your draft stays, and this screen then compares it against revision 1\./)).toBeVisible();
+    await expect(dialog(page).getByText(/^Your draft goes back to revision 1 as well\. Changes you haven't published stay on top of it\./)).toBeVisible();
     await confirm(page);
     await page.waitForURL(/\?restored=\d+/);
     await expect(page.locator('#history-result-heading')).toHaveText('Revision 1 is live again');

@@ -75,3 +75,23 @@ describe("the status page's secondary action", () => {
     expect(contrast(over(resolve(action.color, tokens), ground), ground), `the label in ${theme}`).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+describe('the filled button under the pointer', () => {
+  // One answer on every page: the status pages, Home's Enter and the curator's Sign in all read it.
+  it.each(['dark', 'black', 'light', 'bright'])('changes where the eye can see it in %s, and its label still reads', (theme) => {
+    const tokens = themeTokens(theme);
+    const ground = rgba(resolve('var(--gah-ground)', tokens));
+    const rest = tokens['--gah-action'] === 'transparent' ? ground : over(tokens['--gah-action'], ground);
+    const hover = over(tokens['--gah-action-hover'], ground);
+    expect(contrast(rest, hover)).toBeGreaterThanOrEqual(1.25);
+    expect(contrast(over(tokens['--gah-action-hover-ink'] ?? tokens['--gah-action-ink'], hover), hover)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(['StatusPage.module.css', '../home/CatalogHome.module.css', '../../app/curation/login/login.module.css'])('is the one token in %s', (file) => {
+    const fills: string[] = [];
+    read(`../${file}`).walkDecls('background', (decl) => {
+      if (/:hover$/.test((decl.parent as Rule).selector) && decl.value.includes('action')) fills.push(decl.value);
+    });
+    expect(fills).toEqual(['var(--gah-action-hover)']);
+  });
+});

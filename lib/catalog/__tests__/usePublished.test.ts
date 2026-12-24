@@ -11,7 +11,7 @@ import { hashValue } from '../review';
 import { readReviewContext } from '../review-context';
 import { ReviewRefusedError } from '../review-write';
 import { assetGuard, authoredFromPublished, publishedValueOffer, USE_PUBLISHED_FIELDS } from '../use-published-rules';
-import { writePublishedValue } from '../use-published';
+import { canUndoPublished, undoPublishedValue, writePublishedValue } from '../use-published';
 import { readActivePointer, readAuthoredRecord, readWorkingLayer } from '../working-layer';
 import { AuthoredWriteError, writeAuthoredRecord } from '../working-layer-writer';
 import { readRegistry } from '../../identity/registry';
@@ -157,6 +157,19 @@ describe('writePublishedValue()', () => {
         expect(after.candidateId).not.toBe(before.candidateId);
     });
 
+    it('answers the same call sent again as done, writing nothing more, so a lost answer still has its undo (left-5)', async () => {
+        const input = await inputFor('photoIds');
+        const written = await writePublishedValue(input);
+        expect(await writePublishedValue(input)).toEqual(written);
+        expect(await series(SALT_ROADS)).toEqual(written);
+        expect(await canUndoPublished(fixture.root, written, 'photoIds')).toBe(true);
+        // Another value than the one shown, or any write since, is a change of someone else's.
+        await expect(writePublishedValue({ ...input, valueHash: hashValue(['ph_other']) })).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+        const { version, ...rest } = await series(SALT_ROADS);
+        await writeAuthoredRecord({ ...rest, version, title: 'Renamed since' }, { expectedVersion: version, root: fixture.root });
+        await expect(writePublishedValue(input)).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+    });
+
     it('refuses and writes nothing when the version, the value or the live revision moved', async () => {
         const input = await inputFor('photoIds');
         const version = (await series(SALT_ROADS)).version;
@@ -188,6 +201,57 @@ describe('writePublishedValue()', () => {
         const settled = await series(LOW_TIDE);
         expect(settled.shortStatement).toBe(live);
         expect(settled.conflicts ?? []).toEqual([]);
+    });
+});
+
+// left-3: taking it back leaves the draft as it was, waiting for the same decision, and never marks anything reviewed.
+describe('undoPublishedValue()', () => {
+    const undoFor = (written: AuthoredSeries, field: 'photoIds' | 'shortStatement') => ({ root: fixture.root, record: { kind: 'series' as const, id: written.id }, field, version: written.version, valueHash: hashValue(written[field]), baseRevisionId: fixture.revisions[1], actor: 'keyur' });
+    const rows = async () => (await read()).diff.changes.map(({ id, review }) => ({ id, review }));
+
+    it("puts the owner's order back with the review it had, so the same rows wait for the same decision", async () => {
+        const [old, before, was] = [await series(SALT_ROADS), await rows(), await read()];
+        const written = (await writePublishedValue(await inputFor('photoIds'))) as AuthoredSeries;
+        expect(await canUndoPublished(fixture.root, written, 'photoIds')).toBe(true);
+        const undone = (await undoPublishedValue(undoFor(written, 'photoIds'))) as AuthoredSeries;
+        expect(undone).toEqual({ ...old, version: old.version + 2, review: undone.review });
+        const [then, now] = [old.review?.fields.photoIds, undone.review?.fields.photoIds];
+        expect(now).toMatchObject({ valueHash: hashValue(old.photoIds), baseRevisionId: fixture.revisions[0] });
+        expect([now?.actor, now?.reviewedAt, now?.event]).toEqual([then?.actor, then?.reviewedAt, then?.event]);
+        expect(await rows()).toEqual(before);
+        const after = await read();
+        expect(after.candidateId).toBe(was.candidateId);
+        // Nothing of it went live, and it can be used again.
+        expect((await readActivePointer(fixture.root))?.revisionId).toBe(fixture.revisions[1]);
+        await writePublishedValue(await inputFor('photoIds'));
+    });
+
+    it('puts a conflict back with both its values, and leaves a value nobody reviewed unreviewed', async () => {
+        const record = await series(LOW_TIDE);
+        const conflicts = [{ field: 'shortStatement', base: 'Base words.', active: 'Live words.' }];
+        await writeAuthoredRecord({ ...record, shortStatement: 'Words nobody reviewed.', conflicts }, { expectedVersion: record.version, root: fixture.root, review: { baseRevisionId: fixture.revisions[1], origin: 'generated', actor: 'keyur', reviewedAt: '2026-10-01T00:00:00.000Z' } });
+        const before = await rows();
+        const written = (await writePublishedValue(await inputFor('shortStatement', LOW_TIDE))) as AuthoredSeries;
+        const undone = (await undoPublishedValue(undoFor(written, 'shortStatement'))) as AuthoredSeries;
+        expect(undone).toMatchObject({ shortStatement: 'Words nobody reviewed.', conflicts });
+        expect(undone.review?.fields.shortStatement.origin).toBe('generated');
+        expect(await rows()).toEqual(before);
+    });
+
+    it('refuses and writes nothing once anything wrote the record, the live revision moved or the value before is gone', async () => {
+        const written = (await writePublishedValue(await inputFor('photoIds'))) as AuthoredSeries;
+        const input = undoFor(written, 'photoIds');
+        await expect(undoPublishedValue({ ...input, baseRevisionId: fixture.revisions[0] })).rejects.toMatchObject({ code: 'active-moved' });
+        await expect(undoPublishedValue({ ...input, valueHash: hashValue(['ph_other']) })).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+        await expect(undoPublishedValue({ ...input, field: 'slug', valueHash: hashValue(written.slug) })).rejects.toMatchObject({ code: 'not-clearable' });
+        // The last write was another one, so it's not this undo's to take back.
+        const renamed = (await writeAuthoredRecord({ ...written, title: 'Renamed since' }, { expectedVersion: written.version, root: fixture.root })) as AuthoredSeries;
+        await expect(undoPublishedValue(input)).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+        expect(await canUndoPublished(fixture.root, renamed, 'photoIds')).toBe(false);
+        await expect(undoPublishedValue(undoFor(renamed, 'photoIds'))).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+        expect(await series(SALT_ROADS)).toEqual(renamed);
+        // Pruned, as KEEP_VERSIONS leaves only two.
+        expect(await canUndoPublished(fixture.root, { ...renamed, version: 1 }, 'photoIds')).toBe(false);
     });
 });
 

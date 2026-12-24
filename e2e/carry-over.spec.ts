@@ -80,7 +80,7 @@ test('the series page has the h1 and the facts, no statement, and names each pho
     await page.goto(`${origin()}/work/gallery`);
     await waitForHydration(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Gallery');
-    // The header holds the All work link above the title (#173: "A second All work link sits above the title"),
+    // The header holds the All bodies of work link above the title (#173: "A second All work link sits above the title"),
     // then the h1 only: no statement block, so no empty band under the h1. The facts follow the cover.
     await expect(page.locator('article > header > *')).toHaveCount(2);
     await expect(page.locator('article > header > p:first-child > a[href^="/work#series-"]')).toBeVisible();
@@ -111,7 +111,7 @@ test('the Inbox asks about the photograph added after the launch and the ones no
     await page.goto(`${curator.origin}/curation/inbox`);
     await waitForHydration(page);
     await expect(page.getByRole('region', { name: 'Watcher' })).toHaveCount(0);
-    const list = page.getByRole('list', { name: 'Requires judgment' });
+    const list = page.getByRole('list', { name: 'Needs a decision' });
     // later.jpg came after the launch. unready.jpg and thumbless.jpg were accepted by name, and broken.jpg wasn't on the
     // site, so the carry-over left their items as they were.
     await expect(list.getByRole('link').filter({ hasText: 'later.jpg' })).toHaveCount(1);

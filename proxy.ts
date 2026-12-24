@@ -7,9 +7,13 @@ import {
     isCuratorPath,
     isLoginRequest,
     loginRedirectPath,
+    pageName,
     redirectScheme,
 } from './lib/curation/auth/policy';
+import { SIGNED_OUT_ANSWER } from './lib/curation/auth/answers';
 import { UNAVAILABLE_HEADERS, UNAVAILABLE_HTML } from './lib/curation/auth/unavailable';
+import { PHOTO_ADDRESS_HEADER, photoAddress } from './lib/site/photoAddress';
+import { redirectLocation } from './lib/site/redirect';
 import { hasEncodedSeparator, isUnderPhotos, resolvedPathname } from './utils/publicDerivatives';
 
 /** The body Next's /_next/image sends for a `url` images.localPatterns doesn't allow. */
@@ -62,34 +66,37 @@ function reachesPhotos(url: string): boolean {
     return hasEncodedSeparator(pathname) || isUnderPhotos(pathname);
 }
 
-const DENIAL_TEXT: Record<number, string> = { 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 421: 'Misdirected Request' };
+const DENIAL_TEXT: Record<number, string> = { 401: SIGNED_OUT_ANSWER, 403: 'Forbidden', 404: 'Not Found', 421: 'Misdirected Request' };
 
 /**
  * A refused curator request, with every curator response header. A 503,
  * the curator's setup incomplete, is the one fixed page in
- * lib/curation/auth/unavailable.ts, the same on every path and method.
+ * lib/curation/auth/unavailable.ts, the same on every path and method. A
+ * server action's is `text/plain` and nothing more, the one type whose words
+ * Next's client passes on to the page.
  */
-function curatorDenial(status: number): NextResponse {
+function curatorDenial(status: number, action = false): NextResponse {
     if (status === 503) return new NextResponse(UNAVAILABLE_HTML, { status, headers: UNAVAILABLE_HEADERS });
     return new NextResponse(DENIAL_TEXT[status], {
         status,
-        headers: { ...CURATOR_RESPONSE_HEADERS, ...CURATOR_FRAME_POLICY, ...PLAIN_TEXT },
+        headers: { ...CURATOR_RESPONSE_HEADERS, ...CURATOR_FRAME_POLICY, ...PLAIN_TEXT, ...(action ? { 'Content-Type': 'text/plain' } : {}) },
     });
 }
 
 /**
  * A curator page asked for without a session: on to the login page, with
  * every curator header, and `?ended=1` when the request sent a session
- * cookie that no longer counts (loginRedirectPath()). Next takes only an
- * absolute Location from a proxy, so it's built on `host`, which has passed
- * the allowlist by now, and on `scheme`, `https` only behind a TLS proxy on
- * a LAN-mode name (redirectScheme()), and never on anything else the request
- * sent. Next sends it on as a relative one when it's the request's own origin.
+ * cookie that no longer counts, and `to=` the page's name when it's one a
+ * sign-in goes back to (loginRedirectPath()). Next takes only an absolute
+ * Location from a proxy, so it's built on `host`, which has passed the
+ * allowlist by now, and on `scheme`, `https` only behind a TLS proxy on a
+ * LAN-mode name (redirectScheme()). Of what else the request sent it holds
+ * only that name, which pageName() has matched whole. Next sends it on as a relative one when it's the request's own origin.
  */
-function toLogin(host: string, scheme: 'http' | 'https', cookie: string | null): NextResponse {
+function toLogin(host: string, scheme: 'http' | 'https', cookie: string | null, name: string | null): NextResponse {
     return new NextResponse(null, {
         status: 307,
-        headers: { Location: new URL(loginRedirectPath(cookie), `${scheme}://${host}`).toString(), ...CURATOR_RESPONSE_HEADERS, ...CURATOR_FRAME_POLICY },
+        headers: { Location: new URL(loginRedirectPath(cookie, name), `${scheme}://${host}`).toString(), ...CURATOR_RESPONSE_HEADERS, ...CURATOR_FRAME_POLICY },
     });
 }
 
@@ -97,7 +104,7 @@ function toLogin(host: string, scheme: 'http' | 'https', cookie: string | null):
  * The series page and the Viewer: `/work/<slug>` and `/work/<slug>/photo/<photoId>`, one segment each, whatever their
  * case. Their 308s (#5, #7) follow the active revision, so a rollback can undo one.
  */
-const SERIES_PAGE_RE = /^\/work\/[^/]+(?:\/photo\/[^/]+)?$/;
+const SERIES_PAGE_RE = /^\/work\/[^/]+(?:\/photo\/[^/]+)?$/i;
 
 /**
  * Their Cache-Control, set here rather than left to force-dynamic, as /gallery's is: a later `revalidate` or PPR
@@ -106,6 +113,46 @@ const SERIES_PAGE_RE = /^\/work\/[^/]+(?:\/photo\/[^/]+)?$/;
  * alike. It's the value Next gives a dynamic page, so a 200 reads as it did.
  */
 export const SERIES_CACHE_CONTROL = 'private, no-cache, no-store, max-age=0, must-revalidate';
+
+/** Home, Work and About, whose addresses never redirect. */
+const KEPT_PAGES = new Set(['/', '/work', '/about']);
+
+/**
+ * Their Cache-Control. Next's own for a dynamic page has `no-store`, for which Safari, Firefox and Chrome won't keep a
+ * page ready for Back, so coming back from another site loaded it again and Home started over. This still asks the
+ * server on every visit and lets nothing shared store it. A kept page catches up by itself
+ * (components/site/FreshOnReturn.tsx). The series and Viewer pages keep `no-store`, for their 308s.
+ */
+export const KEPT_CACHE_CONTROL = 'private, no-cache';
+
+/**
+ * The page an address with capitals in it means: `/About` is `/about`. Only an address that is a page in lower case has
+ * one, and it's taken from this list, never from the request, so nothing a visitor types can send them off the site.
+ */
+function pageInLowerCase(pathname: string): string | null {
+    const folded = pathname.toLowerCase();
+    if (folded === pathname) return null;
+    if (folded === GALLERY_PATH) return GALLERY_TO;
+    return KEPT_PAGES.has(folded) ? folded : null;
+}
+
+/** Its 308, with the visitor's query kept, as the series pages' own 308s keep it, and not stored, as theirs aren't. */
+function lowerCaseMoved(request: NextRequest, to: string): NextResponse {
+    const response = NextResponse.redirect(new URL(redirectLocation(to, request.nextUrl.searchParams), request.nextUrl.origin), 308);
+    response.headers.set('Cache-Control', 'no-store');
+    return response;
+}
+
+/**
+ * A series or photograph under `/Work/`, whose own page already sends a slug in another case to the right one, and
+ * alone knows which exist. It's handed the address with the slug in capitals, so it answers a published one with that
+ * 308 and anything else with the not-found page. Null when the address's own words are in lower case already.
+ */
+function askSeriesPage(pathname: string): string | null {
+    const [, work, slug, photo, photoId] = pathname.split('/');
+    if (work.toLowerCase() === work && (photo === undefined || photo.toLowerCase() === photo)) return null;
+    return ['', work.toLowerCase(), slug.toUpperCase(), ...(photo === undefined ? [] : [photo.toLowerCase(), photoId])].join('/');
+}
 
 /** Methods that only read. Anything else can reach a server action or a mutating handler. */
 const READ_METHODS = new Set(['GET', 'HEAD']);
@@ -135,8 +182,14 @@ const READ_METHODS = new Set(['GET', 'HEAD']);
  *   for the action.
  * - `/gallery` gets a 308 to `/work` (galleryMoved()), behind the two checks
  *   above, so the curator process answers it only on the curator's `Host`.
+ * - Home, Work and About typed with capitals, and /gallery, get a 308 to the
+ *   page itself; a series or a photograph under `/Work/` goes on to its own
+ *   page, which answers with its 308 when it's published (askSeriesPage()).
  * - The series and Viewer pages pass with SERIES_CACHE_CONTROL, so their
- *   308s are never stored.
+ *   308s are never stored, and a photograph's address goes on in a request
+ *   header, for the not-found page to offer its series.
+ * - Home, Work and About pass with KEPT_CACHE_CONTROL, so a browser may keep
+ *   them for Back. Not on the curator process, which is never cached.
  * - Everything under /assets/photos gets a 404, at any depth: the original
  *   sources, and any legacy basename derivatives a watcher before v1.7.0
  *   wrote and the library still holds. Photos serve only from the
@@ -172,9 +225,9 @@ export function proxy(request: NextRequest): NextResponse {
             const host = request.headers.get('host');
             if (denial.reason === 'session' && !mutation && page && host) {
                 const scheme = redirectScheme({ host, forwardedProto: request.headers.get('x-forwarded-proto') }, process.env);
-                return toLogin(host.toLowerCase(), scheme, request.headers.get('cookie'));
+                return toLogin(host.toLowerCase(), scheme, request.headers.get('cookie'), pageName(pathname, searchParams.get('item')));
             }
-            return curatorDenial(denial.status);
+            return curatorDenial(denial.status, action);
         }
         const response = NextResponse.next();
         for (const [name, value] of Object.entries(CURATOR_RESPONSE_HEADERS)) response.headers.set(name, value);
@@ -200,9 +253,21 @@ export function proxy(request: NextRequest): NextResponse {
     if (!READ_METHODS.has(method) && method !== 'OPTIONS') return notFound();
     if (pathname === GALLERY_PATH && READ_METHODS.has(method)) return galleryMoved(request);
     if (isUnderPhotos(pathname)) return notFound();
+    const lower = READ_METHODS.has(method) ? pageInLowerCase(pathname) : null;
+    if (lower !== null) return lowerCaseMoved(request, lower);
     if (SERIES_PAGE_RE.test(pathname) && READ_METHODS.has(method)) {
-        const response = NextResponse.next();
+        const headers = new Headers(request.headers);
+        const asked = askSeriesPage(pathname);
+        const address = asked ?? pathname;
+        if (photoAddress(address)) headers.set(PHOTO_ADDRESS_HEADER, address);
+        else headers.delete(PHOTO_ADDRESS_HEADER);
+        const response = asked === null ? NextResponse.next({ request: { headers } }) : NextResponse.rewrite(new URL(asked + request.nextUrl.search, request.nextUrl.origin), { request: { headers } });
         response.headers.set('Cache-Control', SERIES_CACHE_CONTROL);
+        return response;
+    }
+    if (KEPT_PAGES.has(pathname) && READ_METHODS.has(method) && !isCurationEnabled(process.env)) {
+        const response = NextResponse.next();
+        response.headers.set('Cache-Control', KEPT_CACHE_CONTROL);
         return response;
     }
     return NextResponse.next();

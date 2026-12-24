@@ -9,6 +9,9 @@ export async function register() {
       console.error(`WRONG_OWNER: ${wrongOwner} Stopping.`);
       process.exit(1);
     }
+    // Before the first photograph is asked for: every file is sent with its size (lib/http/contentLength.ts).
+    const { installContentLength } = await import('./lib/http/contentLength');
+    installContentLength();
     const { checkSiteUrl } = await import('./lib/site/config');
     checkSiteUrl();
     // With CURATION_ENABLED=true, a server told to listen, or listening, beyond loopback, or

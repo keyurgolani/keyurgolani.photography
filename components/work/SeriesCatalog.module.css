@@ -9,10 +9,22 @@
   color: var(--gah-ink);
 }
 
+/* The page's words stop growing at about 1500 px and its photographs don't. From 1920 px the words grow with the window
+   again, by the steps Home's take (HomeChrome.module.css). The page's own title and the menu keep their size. */
+@media (min-width: 120rem) {
+  .page,
+  .foot {
+    --gah-type-title: clamp(2.25rem, 1.875vw, 3rem);
+    --gah-type-statement: clamp(1.1875rem, 1vw, 1.5rem);
+    --gah-type-ui: clamp(0.875rem, 0.73vw, 1rem);
+    --gah-type-label: clamp(0.75rem, 0.625vw, 0.875rem);
+  }
+}
+
 .header {
   max-width: 40rem;
   /* Short: the heading is a label here, so the first entry fits a laptop's first screen, count and all. */
-  padding: clamp(2rem, 4.5vw, 4rem) 0 clamp(1.5rem, 2.5vw, 2.25rem);
+  padding: var(--page-top) 0 clamp(1.5rem, 2.5vw, 2.25rem);
 }
 
 /* The serif and its weight come from the global heading rule. */
@@ -21,7 +33,7 @@
   font-size: var(--gah-type-display);
   line-height: var(--gah-display-leading);
   letter-spacing: var(--gah-display-tracking);
-  /* Back to top lands on the title and shows the navigation above it too. */
+  /* Top lands on the title and shows the navigation above it too. */
   scroll-margin-top: 50vh;
 }
 
@@ -29,7 +41,7 @@
   margin: 0;
   color: var(--gah-ink-soft);
   font-family: var(--gah-font-sans);
-  font-size: var(--gah-type-statement);
+  font-size: var(--gah-type-body);
   line-height: 1.5;
 }
 
@@ -49,7 +61,7 @@
   min-width: 0;
 }
 
-/* A series page's All work links land on its entry, clear of the screen's top by html's scroll padding. The first row
+/* A series page's All bodies of work links land on its entry, clear of the screen's top by html's scroll padding. The first row
    lands on the page's top instead, title and navigation in view. */
 .item:first-child {
   scroll-margin-top: 100vh;
@@ -61,27 +73,31 @@
 .entry {
   --work-surround: var(--gah-surround-md, none);
   --work-room: var(--gah-room-md, 0px);
+  --work-reach: calc(max(var(--work-room), var(--focus-ring-width) + var(--focus-ring-offset)) + 0.5rem);
   position: relative;
   border-radius: var(--gah-radius);
 }
 
-/* One link per entry, the title, which its h2 styles. */
+/* One link per entry, the title, which its h2 styles, but for the line: Safari draws one set outside a link in the link's
+   own ink, so a clear one showed. */
 .link {
   color: inherit;
-  text-decoration: none;
+  /* Always there, with no colour at rest, so the mark below can ease it in, as a photograph's title does. */
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color var(--motion-fast) var(--ease-standard);
 }
 
 /* The whole entry is the link's target: its ::after covers the entry, above the print, so a click or tap anywhere on
    the cover or the copy opens the series. It reaches past the entry by the cover's surround, or by what the ring
-   paints (its width and offset) where that's more, so the inset ring rings the print from outside and never paints
-   over the copy, which has no side padding (B3's review, 1). That's Dark's 6 px; Light's and Bright's rooms are 6 px
-   or more already. It stays inside the 16 px gutter at 375, and two neighbours' never meet: the column gap is at
-   least 19 px plus both rooms. */
+   paints (its width and offset) where that's more, and half a rem over, so the inset ring rings the print from outside
+   with air between it and the copy, which has no side padding (B3's review, 1). It stays inside the 16 px gutter at
+   375, and two neighbours' never meet: side by side, each stops a pixel short of the middle of the column gap (below). */
 .link::after {
   content: '';
   position: absolute;
   z-index: 1;
-  inset: calc(-1 * max(var(--work-room), var(--focus-ring-width) + var(--focus-ring-offset)));
+  inset: calc(-1 * var(--work-reach));
   border-radius: var(--gah-radius);
 }
 
@@ -100,6 +116,11 @@
   transition: none;
 }
 
+/* In Bright the ring is the frame while it shows: the cover's own dark line would run close inside it as a second one. */
+:global(html[data-theme='bright']) .entry:has(.link:focus-visible) .frame {
+  box-shadow: none;
+}
+
 /* The cover's reserved box: it holds its shape on the ground while the image loads, fails, or is missing. */
 .frame {
   position: relative;
@@ -108,6 +129,8 @@
   border-radius: var(--gah-photo-radius, var(--gah-radius));
   background: var(--gah-surface);
   box-shadow: var(--work-surround);
+  /* The first covers' soft preview, cropped where the photograph will be (components/ResponsivePhoto.tsx). */
+  --photo-lqip-position: var(--focal-x, 50%) var(--focal-y, 50%);
 }
 
 /* The photograph's own box, which travels to the series page without its surround (components/coverTravel.ts). */
@@ -143,7 +166,6 @@
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-label);
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
 .copy {
@@ -159,8 +181,8 @@
 }
 
 /* On a phone every cover is the column wide, so an upright one takes an upright frame: 4:3 would keep 60% of its height
-   and cut a portrait off at the chin. Above 768 px the row sets the shape (below). */
-@media (max-width: 767.98px) {
+   and cut a portrait off at the chin. From 48rem up the row sets the shape (below). */
+@media (max-width: 47.99rem) {
   /* No taller than 82svh, as a series page's cover is, by its width so its crop stays: a phone held sideways sees all of it. */
   .frame {
     width: min(100%, calc(82svh * 4 / 3));
@@ -172,12 +194,31 @@
   }
 }
 
+/* A phone held sideways: the height limit makes the cover narrow, so its words stand beside it, as a series page's do.
+   From 48rem the entries pair up instead. */
+@media (min-width: 35rem) and (max-width: 47.99rem) and (max-height: 30rem) {
+  .entry {
+    display: flex;
+    align-items: flex-start;
+    gap: calc(1.25rem + var(--work-room));
+  }
+
+  .frame {
+    flex: none;
+    max-width: 58%;
+  }
+
+  .copy {
+    padding-top: 0;
+  }
+}
+
 /* Authored: the title and the short statement. */
 .seriesTitle {
   margin: 0;
-  font-size: clamp(1.625rem, 1.2rem + 1.4vw, 2.5rem);
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+  font-size: var(--gah-type-title);
+  line-height: var(--gah-title-leading);
+  letter-spacing: var(--gah-title-tracking);
   overflow-wrap: anywhere;
 }
 
@@ -185,8 +226,9 @@
   max-width: 48ch;
   margin: 0.5rem 0 0;
   color: var(--gah-ink-soft);
-  font-family: var(--gah-font-sans);
-  font-size: 0.9375rem;
+  /* The same words, in the same voice, as on Home and at the head of the series. */
+  font-family: var(--gah-font-serif);
+  font-size: var(--gah-type-statement);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -198,22 +240,16 @@
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-label);
   letter-spacing: var(--gah-label-tracking);
-  text-transform: uppercase;
 }
 
-/* Hover parity: keyboard focus marks the title the same way a pointer does. On the h2, as today, so the line runs
-   under the link's text whichever box holds it. */
-.entry:has(.link:focus-visible) .seriesTitle {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.15em;
+/* Hover parity: keyboard focus marks the title the same way a pointer does. */
+.entry:has(.link:focus-visible, [data-pending]) .link {
+  text-decoration-color: currentColor;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .entry:hover .seriesTitle {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.15em;
+  .entry:hover .link {
+    text-decoration-color: currentColor;
   }
 }
 
@@ -222,7 +258,7 @@
    opacity, which scroll-grow drives, and only their photographs do, so no words lose contrast. The arrow is drawn, not
    said. At rest nothing here changes the page. */
 .frame {
-  transition: filter var(--motion-base) var(--ease-standard);
+  transition: filter var(--motion-base) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 
 .cover {
@@ -295,8 +331,20 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .entry:active .frame[data-cover='cover'] .cover {
-    transform: scale(0.995);
+  .entry:is(:active, :has([data-pending])) .frame {
+    transform: scale(0.98);
+  }
+}
+
+/* Its page is on the way: the entry stays pressed and underlined, and a wait the eye would notice dims the cover too. The
+   picture, since its frame's opacity follows the scroll (scroll-grow.css). */
+.entry:has([data-pending]) .frame > picture {
+  animation: waiting var(--motion-base) 400ms forwards;
+}
+
+@keyframes waiting {
+  to {
+    opacity: 0.5;
   }
 }
 
@@ -307,14 +355,18 @@
   }
 }
 
-/* Above 768 px the entries pair up, wide and narrow, alternating by row, so
+/* From 48rem up the entries pair up, wide and narrow, alternating by row, so
    they read as separate bodies of work rather than a uniform grid. Both covers in a row are one height, so they end on
    one line and the titles start on one. */
-@media (min-width: 768px) {
+@media (min-width: 48rem) {
   /* The column gap reserves both neighbours' surrounds, so two frames never read as one double line. */
   .list {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     --work-gap: calc(clamp(1rem, 2.5vw, 2rem) + 2 * var(--gah-room-md, 0px));
+  }
+
+  .link::after {
+    inset-inline: max(-1 * var(--work-reach), 1px - 0.5 * var(--work-gap));
   }
 
   .item {
@@ -325,8 +377,8 @@
     scroll-margin-top: 100vh;
   }
 
-  .item:nth-child(4n + 1),
-  .item:nth-child(4n) {
+  /* The 1st and 4th of every four, or the one of a pair the owner gave the wide place (coverSpans()). */
+  .wide {
     grid-column: span 7;
   }
 
@@ -337,21 +389,18 @@
     max-height: 82svh;
   }
 
-  .item:nth-child(4n + 1) .frame,
-  .item:nth-child(4n) .frame {
+  .wide .frame {
     aspect-ratio: 4 / 3;
   }
 
-  .item:nth-child(4n + 2),
-  .item:nth-child(4n + 3) {
+  .item:not(.wide) {
     container-type: inline-size;
   }
 
   /* The wide cover's height, from the narrow column's width. With c a grid column and g the gap, wide is 7c + 6g across
      and narrow 5c + 4g, so three quarters of the wide is 1.05 of the narrow plus 0.3g. A browser without cqi keeps the
      shape, which comes close. */
-  .item:nth-child(4n + 2) .frame,
-  .item:nth-child(4n + 3) .frame {
+  .item:not(.wide) .frame {
     aspect-ratio: 12 / 13;
     width: 100%;
     height: calc(105cqi + 0.3 * var(--work-gap));
@@ -360,6 +409,7 @@
   /* An upright cover with no focal point of its own loses its foot to the row's height, not its head, and grows from its
      top edge. */
   .frame[data-cover='cover'][data-keep='top'] .cover {
+    --photo-lqip-position: 50% 0;
     object-position: 50% 0;
     transform-origin: 50% 0;
   }
@@ -385,16 +435,16 @@
    copy keeps the gutter there anyway. The ring rings the print from inside, so the target grows below only, past the
    count. */
 :global(html[data-theme='black']) .link::after {
-  inset: 0 0 calc(-1 * (var(--focus-ring-width) + var(--focus-ring-offset)));
+  inset: 0 0 calc(-1 * var(--work-reach));
 }
 
-@media (min-width: 768px) {
+@media (min-width: 48rem) {
   :global(html[data-theme='black']) .list {
     --work-gap: 2px;
   }
 }
 
-/* The page's end (WorkFoot.tsx), as a series page ends: a rule, then links in the look of its All work link. */
+/* The page's end (WorkFoot.tsx), as a series page ends: a rule, then links in the look of its All bodies of work link. */
 .foot {
   padding: 0 var(--site-gutter) 1.25rem;
   background: var(--gah-ground);
@@ -418,15 +468,19 @@
   color: var(--gah-ink);
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-ui);
-  letter-spacing: var(--gah-label-tracking);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
-  transition: text-underline-offset var(--motion-base) var(--ease-standard);
+  transition: text-underline-offset var(--motion-fast) var(--ease-standard);
 }
 
-.footLink:focus-visible {
+.footLink:is(:focus-visible, :has([data-pending])) {
   text-underline-offset: 0.4em;
+}
+
+/* Pressed, and while its page is on the way: the menu's 2 px line. */
+.footLink:is(:active, :has([data-pending])) {
+  text-decoration-thickness: 2px;
 }
 
 @media (hover: hover) and (pointer: fine) {

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { ASSET_REVISION_RE, canonicalJson, PHOTO_ID_RE, PROFILE_ID_RE } from '../identity/ids';
 import { TECHNICAL_KEYS } from '../identity/metadata';
-import { VARIANT_FORMATS, VARIANT_WIDTHS } from '../identity/variants';
+import { VARIANT_FORMATS, WIDE_VARIANT } from '../identity/variants';
 
 /**
  * Catalog schema v1: the revision files visitors are served from, candidates,
@@ -43,7 +43,9 @@ export const focalPointSchema = z.strictObject({ x: z.number().min(0).max(1), y:
 export const cropSchema = z.enum(['cover', 'contain']);
 const technicalSchema = z.partialRecord(z.enum(TECHNICAL_KEYS), z.string().min(1));
 const variantFileSchema = z.strictObject({ url: z.string().min(1), width: positiveInt, height: positiveInt, bytes: positiveInt });
-const variantsSchema = z.record(z.enum(VARIANT_WIDTHS), z.record(z.enum(VARIANT_FORMATS), variantFileSchema));
+const formatsSchema = z.record(z.enum(VARIANT_FORMATS), variantFileSchema);
+/** The fifth width is there or not, as the set has it (lib/identity/variants.ts). A release before it refuses a revision that has one. */
+const variantsSchema = z.strictObject({ w400: formatsSchema, w800: formatsSchema, w1200: formatsSchema, w1920: formatsSchema, [WIDE_VARIANT]: formatsSchema.optional() });
 
 const decorativeAlt = z.strictObject({ kind: z.literal('decorative') });
 /**
@@ -93,7 +95,8 @@ export const publicPhotoRecordSchema = z.strictObject({ ...photoFields, alt: pub
 export const candidatePhotoRecordSchema = z.strictObject({ ...photoFields, alt: candidateAltSchema });
 
 const chapterSchema = z.strictObject({ id: z.string().min(1), title: z.string().min(1), startPhotoId: photoId });
-const coverSchema = z.strictObject({ photoId, focalPoint: focalPointSchema.optional() });
+/** `wide`: side by side with its neighbour on Work, this one takes the wide place, for a cover that needs its width. */
+const coverSchema = z.strictObject({ photoId, focalPoint: focalPointSchema.optional(), wide: z.literal(true).optional() });
 
 export const seriesRecordSchema = z.strictObject({
     id: seriesRef,

@@ -1,5 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderInAppRouter } from '@/test/helpers/appRouter';
 import SiteNav from '../SiteNav';
 import SiteRoutesProvider from '../SiteRoutes';
 
@@ -36,6 +37,26 @@ describe('SiteNav', () => {
     expect(within(primary()).getByRole('link', { name: 'KG, Keyur Golani' })).toHaveTextContent(/^KG/);
   });
 
+  it('leads with a skip link, which puts focus just past the menu and leaves the address alone', () => {
+    render(<SiteNav />);
+    const skip = screen.getByRole('link', { name: 'Skip to content' });
+    expect(skip.compareDocumentPosition(primary())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    fireEvent.click(skip);
+    expect(document.activeElement).toBe(document.getElementById('content'));
+    expect(primary().compareDocumentPosition(document.activeElement!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(window.location.hash).toBe('');
+  });
+
+  it("fetches no link's page on sight, and each on a visitor's intent", () => {
+    const router = { prefetch: vi.fn(), push: vi.fn(), replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn() };
+    renderInAppRouter(router, <SiteNav />);
+    expect(router.prefetch).not.toHaveBeenCalled();
+    fireEvent.pointerEnter(screen.getByRole('link', { name: 'Work' }));
+    fireEvent.touchStart(screen.getByRole('link', { name: 'About' }));
+    fireEvent.focus(screen.getByRole('link', { name: 'KG, Keyur Golani' }));
+    expect(router.prefetch.mock.calls.map(([href]) => href)).toEqual(['/work', '/about', '/']);
+  });
+
   it('keeps the wordmark text as separate words, so its visible label sits inside its name', () => {
     render(<SiteNav />);
     // Without the space the text reads "KGKeyur Golani", which axe's label-content-name-mismatch fails.
@@ -60,6 +81,12 @@ describe('SiteNav', () => {
   it('marks nothing on a path outside the sections', () => {
     navigation.pathname = '/does-not-exist';
     render(<SiteNav />);
+    expect(within(primary()).getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))).toEqual([]);
+  });
+
+  it('marks nothing on a page that was not found, even under /work/', () => {
+    navigation.pathname = '/work/no-such-series';
+    render(<SiteNav lost />);
     expect(within(primary()).getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))).toEqual([]);
   });
 
@@ -95,16 +122,10 @@ describe('SiteNav', () => {
     expect(links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual(['Work']);
   });
 
-  it('puts data-surface="about" on the nav only for the paper variant', () => {
-    const { unmount } = render(<SiteNav />);
+  it.each(['/work', '/about'])('is the same bar on %s: no surface of its own, and no glass', (pathname) => {
+    navigation.pathname = pathname;
+    render(<SiteNav />);
     expect(primary()).not.toHaveAttribute('data-surface');
-    unmount();
-    render(<SiteNav surface="gallery" />);
-    expect(primary()).not.toHaveAttribute('data-surface');
-  });
-
-  it('paints the paper variant with surface="about"', () => {
-    render(<SiteNav surface="about" />);
-    expect(primary()).toHaveAttribute('data-surface', 'about');
+    expect(primary()).not.toHaveAttribute('data-glass');
   });
 });

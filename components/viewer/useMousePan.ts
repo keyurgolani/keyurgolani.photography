@@ -11,7 +11,8 @@ export const DRAG_SLOP = 4;
  * The mouse's own way to what a finger already does on the photograph: a double-click is Zoom at the place clicked, as
  * a double-tap is, and dragging the zoomed photograph moves it. A mouse only: touch and pen keep the browser's pan, the
  * swipe and the double-tap (useSwipe, useDoubleTap). Unzoomed, a drag still does nothing (#178, bug 4). Zoom, its
- * keyboard scroll and the wheel all stay, so nobody needs to drag (WCAG 2.5.7).
+ * keyboard scroll and the wheel all stay, so nobody needs to drag (WCAG 2.5.7). The photograph's own menu and the
+ * browser's drag of it are off, the owner's choice, so neither offers to save it.
  *
  * `toggleRef` is the shell's, kept current by it, and does nothing where Zoom does nothing.
  */
@@ -53,9 +54,14 @@ export function useMousePan(rootRef: RefObject<HTMLElement | null>, toggleRef: R
         const onEnd = (event: PointerEvent) => {
             if (event.pointerId === drag?.pointerId) drag = null;
         };
-        // The browser's own drag of the image would take the pointer over.
+        // The browser's own drag of the image would take the pointer over, and carry the file out of the page.
         const onDragStart = (event: DragEvent) => {
-            if (drag !== null) event.preventDefault();
+            if (drag !== null || event.target instanceof HTMLImageElement) event.preventDefault();
+        };
+        // Nor does the browser offer to save the photograph: a right click or a long press on it, and on nothing else,
+        // opens no menu. An iPhone sends no such event, and StoryViewer.module.css's .image asks it the same.
+        const onMenu = (event: Event) => {
+            if (event.target instanceof HTMLImageElement) event.preventDefault();
         };
         const onDoubleClick = (event: MouseEvent) => {
             if (mouse && event.button === 0 && photographAt(event) !== null) zoomAt(root, toggleRef.current, { x: event.clientX, y: event.clientY });
@@ -65,6 +71,7 @@ export function useMousePan(rootRef: RefObject<HTMLElement | null>, toggleRef: R
         root.addEventListener('pointerup', onEnd);
         root.addEventListener('pointercancel', onEnd);
         root.addEventListener('dragstart', onDragStart);
+        root.addEventListener('contextmenu', onMenu);
         root.addEventListener('dblclick', onDoubleClick);
         return () => {
             root.removeEventListener('pointerdown', onDown);
@@ -72,6 +79,7 @@ export function useMousePan(rootRef: RefObject<HTMLElement | null>, toggleRef: R
             root.removeEventListener('pointerup', onEnd);
             root.removeEventListener('pointercancel', onEnd);
             root.removeEventListener('dragstart', onDragStart);
+            root.removeEventListener('contextmenu', onMenu);
             root.removeEventListener('dblclick', onDoubleClick);
         };
     }, [rootRef, toggleRef]);

@@ -26,6 +26,6 @@ export async function readReviewContext(root: string, layer: WorkingLayer, activ
         if (revision) bases.set(revisionId, revision.content);
     }
     const { events, problems } = await listEvents(root);
-    const inbox = new Map<string, InboxItem>(events.map((event) => [event.id, { id: event.id, type: event.type, photoId: event.photoId, status: event.status, lastObservedAt: event.lastObservedAt }]));
+    const inbox = new Map<string, InboxItem>(events.map((event) => [event.id, { id: event.id, type: event.type, photoId: event.photoId, status: event.status, lastObservedAt: event.lastObservedAt, ...(event.type === 'ambiguous' ? { sourcePath: event.derivedFacts.sourcePath, candidates: event.derivedFacts.candidates } : {}) }]));
     return { bases, inbox, unreadable: new Set(problems.map((problem) => problem.id)), backfill };
 }

@@ -59,7 +59,6 @@ const SENTINELS = [
     'sentinel-hidden',
     'sentinel-old-hidden',
     'old-harbor',
-    'SENTINEL caption',
     'SENTINEL credit',
     'private/SENTINEL-source.jpg',
     '#5e7173',
@@ -87,7 +86,7 @@ test.beforeAll(async () => {
         seed: 51,
         withAssets: true,
         photos: [
-            { ...photo(0), title: 'Fixture harbor title', location: 'Fixture quay', caption: 'SENTINEL caption', credit: 'SENTINEL credit', sourcePath: 'private/SENTINEL-source.jpg', capturedAt: CAPTURE_DAY },
+            { ...photo(0), title: 'Fixture harbor title', location: 'Fixture quay', caption: 'Fixture harbor note', credit: 'SENTINEL credit', sourcePath: 'private/SENTINEL-source.jpg', capturedAt: CAPTURE_DAY },
             photo(1),
             { ...photo(2), alt: { kind: 'decorative' } },
             photo(3),
@@ -228,7 +227,8 @@ test('the series has its title, statement, canonical link, and share metadata on
     expect(meta(html, 'og:site_name')).toBe(SITE_NAME);
     expect(meta(html, 'og:type')).toBe('website');
     const image = meta(html, 'og:image') ?? '';
-    expect(image).toMatch(new RegExp(`^${SITE_URL.replaceAll('.', '\\.')}/media/${P[1]}/sha256-[0-9a-f]{64}/p_[0-9a-f]+/w1200\\.webp$`));
+    expect(image).toMatch(new RegExp(`^${SITE_URL.replaceAll('.', '\\.')}/media/${P[1]}/sha256-[0-9a-f]{64}/p_[0-9a-f]+/share1-(?:whole|\\d+-\\d+)\\.jpg$`));
+    expect([meta(html, 'og:image:width'), meta(html, 'og:image:height')]).toEqual(['1200', '630']);
     expect(meta(html, 'og:image:alt')).toBeTruthy();
     expect(meta(html, 'twitter:card')).toBe('summary_large_image');
     expect(meta(html, 'twitter:image')).toBe(image);
@@ -237,7 +237,7 @@ test('the series has its title, statement, canonical link, and share metadata on
     // The share image is a real file /media serves.
     const share = await request.get(`${origin()}${new URL(image).pathname}`);
     expect(share.status()).toBe(200);
-    expect(share.headers()['content-type']).toContain('image/webp');
+    expect(share.headers()['content-type']).toBe('image/jpeg');
 });
 
 test('the page opens with the title, the statement as text, the derived facts apart, and the cover', async ({ page }) => {
@@ -247,7 +247,7 @@ test('the page opens with the title, the statement as text, the derived facts ap
     await expect(main.getByText('The first paragraph of the harbor.')).toBeVisible();
     await expect(main.getByText('A second <b>paragraph</b>.')).toBeVisible();
     await expect(main.locator('b')).toHaveCount(0);
-    const facts = main.getByRole('region', { name: 'From the published photographs' });
+    const facts = main.getByRole('region', { name: 'In this series' });
     await expect(facts.locator('dt')).toHaveText(['Photographs', 'Captured', 'Location']);
     await expect(facts.locator('dd[data-source="published-sequence"]')).toContainText('5');
     await expect(facts.locator('dd[data-source="photograph-records"]')).toContainText('Fixture quay');
@@ -258,13 +258,13 @@ test('the page opens with the title, the statement as text, the derived facts ap
     await expect(main).toHaveAttribute('data-catalog-revision', revisionId ?? '');
 });
 
-test('an All work link sits above the title, and another after the sequence', async ({ page }) => {
+test('an All bodies of work link sits above the title, and another after the sequence', async ({ page }) => {
     await openHarbor(page);
-    const links = page.getByRole('main').getByRole('link', { name: /^All work/ });
+    const links = page.getByRole('main').getByRole('link', { name: /^All bodies of work/ });
     await expect(links).toHaveCount(2);
     // Both go to this series' entry on /work, so the top one's name says where, to keep every name unique (the contract's rule 2).
-    await expect(links.first()).toHaveAccessibleName('All work, back to the series list');
-    await expect(links.last()).toHaveAccessibleName('All work');
+    await expect(links.first()).toHaveAccessibleName('All bodies of work, back to the series list');
+    await expect(links.last()).toHaveAccessibleName('All bodies of work');
     for (const index of [0, 1]) await expect(links.nth(index)).toHaveAttribute('href', '/work#series-harbor');
     const top = await links.first().boundingBox();
     const title = await page.getByRole('main').getByRole('heading', { level: 1 }).boundingBox();
@@ -278,10 +278,22 @@ test('an All work link sits above the title, and another after the sequence', as
     await expect(page.locator('#series-harbor')).toBeInViewport();
 });
 
+test("the four end links keep to one row, down to a 320 px phone, each with its 44 px target", async ({ page }) => {
+    for (const width of [320, 344, 360, 390, 430]) {
+        await page.setViewportSize({ width, height: 780 });
+        await openHarbor(page);
+        const links = page.getByRole('main').getByRole('list').last().getByRole('link');
+        await expect(links).toHaveText(['Top', 'All bodies of work', 'Home', 'About']);
+        const boxes = await links.evaluateAll((all) => all.map((link) => link.getBoundingClientRect().toJSON() as DOMRect));
+        expect(new Set(boxes.map((box) => Math.round(box.top))).size, `rows at ${width}`).toBe(1);
+        for (const box of boxes) expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+});
+
 test.describe('with JavaScript disabled', () => {
     test.use({ javaScriptEnabled: false });
 
-    test('the server HTML holds the h1, the statement, the cover, every entry, and both All work links', async ({ page }) => {
+    test('the server HTML holds the h1, the statement, the cover, every entry, and both All bodies of work links', async ({ page }) => {
         await page.goto(`${origin()}/work/harbor`);
         const main = page.getByRole('main');
         await expect(main.getByRole('heading', { level: 1 })).toHaveText('Fixture harbor');
@@ -291,7 +303,7 @@ test.describe('with JavaScript disabled', () => {
         expect(await cover.getAttribute('src')).toMatch(new RegExp(`^/media/${P[1]}/`));
         await expect(entries(page)).toHaveCount(HARBOR.length);
         for (const [index, photoId] of HARBOR.entries()) await expect(entries(page).nth(index)).toHaveAttribute('href', viewerPath(photoId));
-        await expect(main.getByRole('link', { name: /^All work/ })).toHaveCount(2);
+        await expect(main.getByRole('link', { name: /^All bodies of work/ })).toHaveCount(2);
         await expect(main).toHaveAttribute('data-catalog-revision', revisionId ?? '');
     });
 });
@@ -341,7 +353,43 @@ test('each cover keeps its own aspect ratio under the height cap, around its foc
     }
 });
 
-test('each sequence thumbnail keeps its 3:2 box and shows the whole photograph', async ({ page }) => {
+/** Where the cover and the title stand, once the cover has its size. */
+async function openingOf(page: Page, slug: string, size: { width: number; height: number }) {
+    await page.setViewportSize(size);
+    await page.goto(`${origin()}/work/${slug}`);
+    await waitForHydration(page);
+    const { box: cover } = await coverOf(page);
+    const title = await page.getByRole('main').getByRole('heading', { level: 1 }).boundingBox();
+    if (!cover || !title) throw new Error(`No cover or title at ${size.width}x${size.height}`);
+    return { cover, title };
+}
+
+test('a wide cover stands beside the words in a low window, and under them in a taller one', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.use.isMobile === true, 'It sets its own window sizes, on the desktop project.');
+    // A small phone held sideways, a laptop's window, and one at the last height.
+    for (const size of [{ width: 568, height: 320 }, { width: 1366, height: 650 }, { width: 1024, height: 704 }]) {
+        const { cover, title } = await openingOf(page, 'harbor', size);
+        const label = `${size.width}x${size.height}`;
+        expect(cover.x, `${label}: the cover starts right of the title`).toBeGreaterThanOrEqual(title.x + title.width);
+        expect(cover.y + cover.height, `${label}: the whole cover is on the first screen`).toBeLessThanOrEqual(size.height);
+    }
+    const { cover, title } = await openingOf(page, 'harbor', { width: 1024, height: 760 });
+    expect(cover.y).toBeGreaterThan(title.y + title.height);
+});
+
+test('an upright cover stands beside the words, whole on the first screen, on every wide screen', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.use.isMobile === true, 'It sets its own window sizes, on the desktop project.');
+    for (const size of [{ width: 1024, height: 768 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
+        const { cover, title } = await openingOf(page, 'tall', size);
+        expect(cover.x, `${size.width}x${size.height}`).toBeGreaterThanOrEqual(title.x + title.width);
+        expect(cover.y + cover.height, `${size.width}x${size.height}`).toBeLessThanOrEqual(size.height);
+    }
+    // On a tablet held upright it's under the words, as every cover is.
+    const { cover, title } = await openingOf(page, 'tall', { width: 768, height: 1024 });
+    expect(cover.y).toBeGreaterThan(title.y + title.height);
+});
+
+test('each sequence thumbnail keeps its box, 3:2 or, one across on a phone, its own shape, and shows the whole photograph', async ({ page }, testInfo) => {
     // At rest, where the layout puts it: scroll-grow scales a card by where it sits on the screen.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHarbor(page);
@@ -350,7 +398,10 @@ test('each sequence thumbnail keeps its 3:2 box and shows the whole photograph',
         await link.scrollIntoViewIfNeeded();
         const box = await link.locator('[data-photo]').boundingBox();
         expect(box?.height ?? 0, `${photoId} has a height`).toBeGreaterThan(0);
-        expect((box?.width ?? 0) / (box?.height ?? 1), `${photoId} keeps 3:2`).toBeCloseTo(3 / 2, 1);
+        // The missing photograph's box has no shape of its own, so it's 3:2 everywhere.
+        const own = testInfo.project.use.isMobile && photoId !== BROKEN;
+        const shape = own ? await link.locator('img').evaluate((image) => Number(image.getAttribute('width')) / Number(image.getAttribute('height'))) : 3 / 2;
+        expect((box?.width ?? 0) / (box?.height ?? 1), `${photoId} keeps its shape`).toBeCloseTo(shape, 1);
         if (photoId === BROKEN) continue;
         expectFillsFrame(await link.locator('img').boundingBox(), box, photoId);
         expect(await link.locator('img').evaluate((image) => getComputedStyle(image).objectFit), photoId).toBe('contain');
@@ -364,16 +415,17 @@ test('the sequence keeps the authored order across its chapter, each entry a lin
         await expect(link).toHaveAttribute('href', viewerPath(photoId));
         await expect(link).toHaveAttribute('id', `photo-${photoId}`);
         await expect(link).toHaveAccessibleName(new RegExp(`photograph ${index + 1} of ${HARBOR.length}$`, 'i'));
-        await expect(link.locator('[data-position]')).toHaveText(String(index + 1));
+        await expect(link.locator('xpath=..').locator('[data-position]')).toHaveText(String(index + 1));
     }
     const chapter = page.getByRole('main').getByRole('region', { name: 'Fixture tide' });
     await expect(chapter.getByRole('heading', { level: 3 })).toHaveText('Fixture tide');
     await expect(chapter.locator('ol')).toHaveAttribute('start', '3');
     await expect(chapter.locator('ol > li > a')).toHaveCount(3);
     await expect(entry(page, P[0]).locator('xpath=..').locator('p')).toContainText('Fixture harbor title');
-    // A titled photograph's name leads with its title (#5).
-    await expect(entry(page, P[0])).toHaveAccessibleName(/^Fixture harbor title, .*photograph 2 of 5$/);
-    const end = page.getByRole('main').getByRole('link', { name: 'All work', exact: true }).last();
+    // The owner's note is what shows, so the link's name keeps the description (rule 2).
+    await expect(entry(page, P[0]).locator('xpath=..').locator('p')).toContainText('Fixture harbor note');
+    await expect(entry(page, P[0])).toHaveAccessibleName(/^Fixture harbor title, .+, photograph 2 of 5$/);
+    const end = page.getByRole('main').getByRole('link', { name: 'All bodies of work', exact: true }).last();
     await expect(end).toHaveAttribute('href', '/work#series-harbor');
 });
 
@@ -409,7 +461,7 @@ test('the page passes the #1 checks, with SiteNav outside main, Work current, an
     await openHarbor(page);
     await checkSurface(page, {
         entries: entries(page),
-        controls: [primary(page).locator('a, button'), page.locator('#series-cover'), page.getByRole('main').getByRole('link', { name: /^(All work|Next series|Back to top)/ })],
+        controls: [primary(page).locator('a, button'), page.locator('#series-cover'), page.getByRole('main').getByRole('link', { name: /^(All bodies of work|Next series|Top of the page)/ })],
     });
     await expectHoverRulesGated(page);
     await expect(page.locator('main nav')).toHaveCount(0);
@@ -417,16 +469,16 @@ test('the page passes the #1 checks, with SiteNav outside main, Work current, an
     await expect(page.locator('[data-surface]')).toHaveCount(0);
 });
 
-test('Tab reaches All work right after SiteNav, then the cover, the entries in order, the next series, then the end links, and Enter opens the focused photograph\'s Viewer URL', async ({ page }) => {
+test('Tab reaches All bodies of work right after SiteNav, then the cover, Skip the photographs, the entries in order, the next series, then the end links, and Enter opens the focused photograph\'s Viewer URL', async ({ page }) => {
     await openHarbor(page);
-    // The wordmark, Home, Work, About, and the theme toggle come first.
-    for (let press = 0; press < 5; press++) await page.keyboard.press('Tab');
+    // The skip link, the wordmark, Home, Work, About, and the theme toggle come first.
+    for (let press = 0; press < 6; press++) await page.keyboard.press('Tab');
     const hrefs: (string | null)[] = [];
-    for (let press = 0; press <= HARBOR.length + 6; press++) {
+    for (let press = 0; press <= HARBOR.length + 7; press++) {
         await page.keyboard.press('Tab');
         hrefs.push(await page.evaluate(() => document.activeElement?.getAttribute('href') ?? null));
     }
-    expect(hrefs).toEqual(['/work#series-harbor', viewerPath(P[1]), ...HARBOR.map(viewerPath), '/work/single', '#series-title', '/work#series-harbor', '/', '/about']);
+    expect(hrefs).toEqual(['/work#series-harbor', viewerPath(P[1]), '#series-after', ...HARBOR.map(viewerPath), '/work/single', '#series-title', '/work#series-harbor', '/', '/about']);
     await entry(page, P[0]).focus();
     await page.keyboard.press('Enter');
     // e2e/series-return.spec.ts covers the Viewer this opens and the return from it.

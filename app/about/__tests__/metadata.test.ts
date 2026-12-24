@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ResolvingMetadata } from 'next';
 import { artist } from '@/data/artist';
 
 // About's own metadata (#12): the title, the approved statement heading as the
@@ -15,22 +16,27 @@ vi.mock('@/lib/site/config', async (importOriginal) => {
 
 const { generateMetadata } = await import('../page');
 
+// The layout's share image, which Next hands a page as its parent's.
+const SITE_IMAGES = [{ url: 'https://photos.example.test/opengraph-image' }];
+const metadataOf = () => generateMetadata({}, Promise.resolve({ openGraph: { images: SITE_IMAGES } }) as unknown as ResolvingMetadata);
+
 afterEach(() => {
   state.origin = null;
 });
 
 describe('the /about metadata', () => {
-  it('with SITE_URL set gives the title, the statement heading as the description, and the canonical path /about', async () => {
+  it('with SITE_URL set gives the title, the statement heading as the description, the address /about twice, and the site\'s share image', async () => {
     state.origin = new URL('https://photos.example.test');
-    expect(await generateMetadata()).toEqual({
+    expect(await metadataOf()).toEqual({
       title: 'About',
       description: artist.profile.statementHeading,
       alternates: { canonical: '/about' },
+      openGraph: { siteName: 'Keyur Golani Photography', type: 'website', url: '/about', images: SITE_IMAGES },
     });
   });
 
   it('leaves the canonical link out without a valid SITE_URL, instead of pointing it at localhost', async () => {
-    const metadata = await generateMetadata();
+    const metadata = await metadataOf();
     expect(metadata).toEqual({ title: 'About', description: artist.profile.statementHeading });
     expect(JSON.stringify(metadata)).not.toMatch(/localhost|https?:/);
   });

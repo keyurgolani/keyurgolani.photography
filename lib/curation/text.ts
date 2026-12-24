@@ -29,3 +29,19 @@ export function ownerText(value: string, { field, max }: { field: string; max: n
     if (MARKUP.test(text)) return { ok: false, problem: `${field} is plain text, so it can't hold markup.` };
     return { ok: true, text };
 }
+
+/**
+ * A refusal of `value` in a photographer's words, for the page: where the character is by the words before it, not by
+ * its code, and how much to take out. The commands keep the code, which helps in a file. Any other refusal stays as it is.
+ */
+export function plainer(problem: string, value: string): string {
+    const said = (count: string | number) => Number(count).toLocaleString('en-US');
+    const kept = (_: string, index: string) => {
+        const before = [...value.replace(/\r\n?/g, '\n').trim()].slice(0, Number(index) - 1).join('').trim().split(/\s+/).slice(-3).join(' ').slice(-40);
+        return ` has a character that can't be kept, ${before === '' ? 'at its start' : `right after “${before}”`}. Delete it, or type that part again.`;
+    };
+    return problem
+        .replace(/ can't hold .* \(U\+[0-9A-F]+ at character (\d+)\)\./, kept)
+        .replace(/ has U\+[0-9A-F]+, .*, at character (\d+)\./, kept)
+        .replace(/ is (\d+) characters, and the most is (\d+)\./, (_, length: string, limit: string) => ` is ${said(length)} characters, and the most is ${said(limit)}. Take ${said(Number(length) - Number(limit))} out.`);
+}

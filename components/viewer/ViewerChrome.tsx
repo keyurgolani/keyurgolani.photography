@@ -1,11 +1,13 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, X, ZoomIn } from 'lucide-react';
+import { ArrowLeft, ArrowRight, X, ZoomIn, ZoomOut } from 'lucide-react';
 import Link from 'next/link';
 import type { MouseEvent } from 'react';
-import { markViewerClose } from '@/components/series/returnPosition';
+import { isBefore, markViewerClose } from '@/components/series/returnPosition';
 import type { ViewerChromeState, ViewerMode } from './viewerContext';
 import type { ViewerStep } from './viewerKeys';
+import { LONE_ICON, WORD_ICON } from '../iconSizes';
+import { positionRoom } from '../positionLabel';
 import { CLOSE_LABEL, NEXT_LABEL, PREVIOUS_LABEL, ZOOM_LABEL, headingLabel, positionLabel } from './viewerLabels';
 import styles from './StoryViewer.module.css';
 
@@ -25,8 +27,8 @@ export interface ViewerChromeProps {
 }
 
 const STEPS = {
-    previous: { label: PREVIOUS_LABEL, className: styles.previous, icon: <ArrowLeft aria-hidden="true" size={20} /> },
-    next: { label: NEXT_LABEL, className: styles.next, icon: <ArrowRight aria-hidden="true" size={20} /> },
+    previous: { label: PREVIOUS_LABEL, hint: 'Previous', className: styles.previous, icon: <ArrowLeft aria-hidden="true" {...LONE_ICON} /> },
+    next: { label: NEXT_LABEL, hint: 'Next', className: styles.next, icon: <ArrowRight aria-hidden="true" {...LONE_ICON} /> },
 } as const;
 
 /**
@@ -38,7 +40,16 @@ const STEPS = {
  * the history entry, so the page moves even before it hydrates.
  */
 function Step({ step, href, actions }: { step: ViewerStep; href: string | null; actions: ViewerChromeActions | null }) {
-    const { label, className, icon } = STEPS[step];
+    const { label, hint, className, icon: arrow } = STEPS[step];
+    const icon = (
+        <>
+            {arrow}
+            {/* For a resting mouse alone (.hint): its name says it to everyone else. */}
+            <span className={styles.hint} aria-hidden="true">
+                {hint}
+            </span>
+        </>
+    );
     const classes = `${styles.step} ${className}`;
     if (actions === null && href !== null) {
         return (
@@ -64,11 +75,16 @@ function Step({ step, href, actions }: { step: ViewerStep; href: string | null; 
 
 /**
  * A plain activation of Close on the photograph's own page (#256), a click or Enter: the series page it lands on puts
- * focus on the photograph's entry, or its heading, as the modal's Close does. A modified click opens elsewhere.
+ * focus on the photograph's entry, or its heading, as the modal's Close does. The link takes the photograph's place in
+ * the history, so the browser's Back leads on from the series and not back into what was closed. Reloaded over its series,
+ * the photograph has that page right before it, so Close is a Back to it, as the modal's is. A modified click opens elsewhere.
  */
-function onPageClose(event: MouseEvent<HTMLAnchorElement>, closeHref: string): void {
+function onPageClose(event: MouseEvent<HTMLAnchorElement>, closeHref: string, actions: ViewerChromeActions | null): void {
     if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     markViewerClose(closeHref);
+    if (actions === null || !isBefore(closeHref)) return;
+    event.preventDefault();
+    actions.close();
 }
 
 /**
@@ -84,12 +100,12 @@ export default function ViewerChrome({ state, mode, headingId, zoomed, onZoom, a
             <header className={styles.header}>
                 {mode === 'modal' && actions !== null ? (
                     <button type="button" className={styles.control} onClick={actions.close} data-viewer-close="">
-                        <X aria-hidden="true" size={18} />
+                        <X aria-hidden="true" {...WORD_ICON} />
                         {CLOSE_LABEL}
                     </button>
                 ) : (
-                    <Link href={closeHref} prefetch={false} className={styles.control} onClick={mode === 'page' ? (event) => onPageClose(event, closeHref) : undefined}>
-                        <X aria-hidden="true" size={18} />
+                    <Link href={closeHref} replace prefetch={false} className={styles.control} onClick={mode === 'page' ? (event) => onPageClose(event, closeHref, actions) : undefined}>
+                        <X aria-hidden="true" {...WORD_ICON} />
                         {CLOSE_LABEL}
                     </Link>
                 )}
@@ -99,12 +115,12 @@ export default function ViewerChrome({ state, mode, headingId, zoomed, onZoom, a
                     <h1 className={styles.series} aria-label={headingLabel(seriesTitle, position, total, namedByPlace)}>
                         <span aria-hidden="true">{seriesTitle}</span>
                     </h1>
-                    {/* The padded numbers are for the eye, to the digits of the total: the heading says the place in words. */}
-                    <p className={styles.position}>
+                    {/* The numbers are for the eye: the heading says the place in words. */}
+                    <p className={styles.position} style={positionRoom(total)}>
                         <span aria-hidden="true">{positionLabel(position, total)}</span>
                     </p>
                 </div>
-                {/* With no usable set there's nothing to enlarge. aria-disabled keeps focus on Zoom when a move lands on such a photo. */}
+                {/* With no usable set, or a file that failed, there's nothing to enlarge. aria-disabled keeps focus on Zoom when a move lands on such a photo. */}
                 <button
                     type="button"
                     className={`${styles.control} ${styles.zoom}`}
@@ -112,9 +128,11 @@ export default function ViewerChrome({ state, mode, headingId, zoomed, onZoom, a
                     data-viewer-zoom=""
                     aria-pressed={zoomed && hasImage}
                     aria-disabled={hasImage ? undefined : 'true'}
+                    // The server's form, which nothing answers until the page wakes.
+                    data-asleep={hasImage && onZoom === undefined ? '' : undefined}
                     onClick={hasImage ? onZoom : undefined}
                 >
-                    <ZoomIn aria-hidden="true" size={18} />
+                    {zoomed && hasImage ? <ZoomOut aria-hidden="true" {...WORD_ICON} /> : <ZoomIn aria-hidden="true" {...WORD_ICON} />}
                     {ZOOM_LABEL}
                 </button>
             </header>

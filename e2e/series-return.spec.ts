@@ -189,6 +189,22 @@ test.describe('Back to the series from a Viewer page', () => {
         await expectReturned(page, entry(page, DEEP), offset);
     });
 
+    test('Back, Forward, a reload on the Viewer, and Back again still find the photograph', async ({ page }) => {
+        await openSeries(page);
+        await scrollTo(page, entry(page, DEEP));
+        const offset = await enter(page, entry(page, DEEP), DEEP);
+        await page.goBack();
+        await expectReturned(page, entry(page, DEEP), offset);
+        await page.goForward();
+        await expect(page).toHaveURL(`${origin()}${viewerPath(DEEP)}`);
+        await page.reload();
+        await waitForHydration(page);
+        await page.goBack();
+        await expect(page).toHaveURL(`${origin()}${SERIES}`);
+        await expect(entry(page, DEEP)).toBeFocused();
+        await expect(entry(page, DEEP)).toBeInViewport({ ratio: 0.4 });
+    });
+
     test('opened from the cover, a reload on the Viewer and Back put focus back on the cover', async ({ page }) => {
         await openSeries(page);
         const offset = await enter(page, cover(page), COVER);

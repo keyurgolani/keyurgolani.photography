@@ -54,16 +54,15 @@ const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const enter = (page: Page) => page.getByRole('link', { name: 'Enter the series', exact: true });
 const next = (page: Page) => page.getByRole('button', { name: 'Next photograph', exact: true });
 const previous = (page: Page) => page.getByRole('button', { name: 'Previous photograph', exact: true });
-const position = (page: Page) => page.getByRole('group', { name: 'Slideshow' }).getByText(/^\d{2,} \/ \d{2,}$/);
+const position = (page: Page) => page.getByRole('group', { name: 'Slideshow' }).getByText(/^\d+ \/ \d+$/);
 const status = (page: Page) => page.locator('[data-chrome-region="sequence"] [role="status"]');
 /** The carousel's visually hidden live region: Home's one announcement, the series' name only at a crossing (#4). */
 const said = (page: Page) => page.locator('[data-home-carousel] > p[aria-live]');
 const stage = (page: Page) => page.locator('[data-playback]');
 const shownSlide = (page: Page) => page.locator('[data-photo-id][aria-hidden="false"]');
-const pad = (n: number) => String(n).padStart(2, '0');
 /** An attribute of one HTML tag, by its lowercase name, unescaped as far as the checks here need. */
 const attribute = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`, 'i'))?.[1]?.replaceAll('&amp;', '&');
-const at = (series: Series, photoId: string) => `${pad((series.photoIds as readonly string[]).indexOf(photoId) + 1)} / ${pad(series.photoIds.length)}`;
+const at = (series: Series, photoId: string) => `${(series.photoIds as readonly string[]).indexOf(photoId) + 1} / ${series.photoIds.length}`;
 /** What the carousel's live region says with `photoId` on screen: the slide and its description, after the series' name if it crossed. */
 const line = (series: Series, photoId: string, { crossed = false } = {}) =>
     `${crossed ? `Now showing ${series.title}. ` : ''}${(series.photoIds as readonly string[]).indexOf(photoId) + 1} of ${series.photoIds.length}, ${varietyAltOf(photoId)}`;
@@ -127,7 +126,11 @@ const settle = (page: Page) =>
     );
 
 test('each load starts on the exact featured series the scripted pick names, on its own opening photograph', async ({ page }) => {
-    for (const expected of [THREE, ONE, TWO, TWO]) await load(page, expected);
+    for (const expected of [THREE, ONE, TWO, TWO]) {
+        await load(page, expected);
+        // The tab remembers where it left Home (utils/homeHeroCache.ts): the next load is another visitor's.
+        await page.evaluate(() => sessionStorage.clear());
+    }
 });
 
 test('Next past a series\' last photograph shows the next series\' opening photograph, and the title, link and announcement change', async ({ page }) => {

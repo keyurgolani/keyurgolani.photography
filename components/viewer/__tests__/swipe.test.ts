@@ -137,6 +137,13 @@ describe('reduceSwipe', () => {
         expect(run([down(1, 200, 300), cancel(1), up(1, 100, 300)]).steps).toEqual([]);
     });
 
+    it('never moves on one that set off down the page and curved across, which is the pull\'s where the browser has no scroll for it', () => {
+        const curved: SwipeInput[] = [down(1, 200, 300), { type: 'move', pointerId: 1, x: 200, y: 330 }, { type: 'move', pointerId: 1, x: 60, y: 385 }, up(1, 60, 385)];
+        const { steps, state } = run(curved);
+        expect(steps).toEqual([]);
+        expect(state).toEqual(SWIPE_IDLE);
+    });
+
     it('never moves after a cancel or a lost capture, and lets the next touch start fresh', () => {
         const { steps, state } = run([down(1, 200, 300), cancel(1)]);
         expect(steps).toEqual([]);

@@ -228,7 +228,7 @@ test('nothing unpublished reaches the served HTML or the RSC payload of a client
 
 test('Work passes the #1 checks, with SiteNav outside main, Work current, and no data-surface', async ({ page }) => {
     await openWork(page);
-    await checkSurface(page, { entries: entries(page), pseudo: '::after', controls: [primary(page).locator('a, button'), page.getByRole('link', { name: 'Back to top' })] });
+    await checkSurface(page, { entries: entries(page), pseudo: '::after', controls: [primary(page).locator('a, button'), page.getByRole('link', { name: 'Top of the page' })] });
     await expectHoverRulesGated(page);
     await expect(page.locator('main nav')).toHaveCount(0);
     await expect(primary(page).locator('[aria-current="page"]')).toHaveText(['Work']);
@@ -334,6 +334,11 @@ for (const theme of THEMES) {
             expect(lines.length, `${series.slug} has copy to check`).toBeGreaterThan(0);
             const covered = lines.filter((line) => !holds(clear, line)).map((line) => `"${line.text}" at ${JSON.stringify(line)} against ${JSON.stringify(clear)}`);
             expect(covered, `${series.slug}: the ring paints over none of the copy`).toEqual([]);
+            // Air under the count, and beside the words: half a rem, or what the column gap leaves two neighbours at 768.
+            const last = Math.max(...lines.map((line) => line.bottom));
+            const first = Math.min(...lines.map((line) => line.left));
+            expect(clear.bottom - last, `${series.slug}: air under the count`).toBeGreaterThanOrEqual(7);
+            expect(first - clear.left, `${series.slug}: air beside the words`).toBeGreaterThanOrEqual(3);
         }
     });
 }
@@ -390,8 +395,8 @@ test('the series list carries the served revision, the one /api/ready names', as
 
 test('Tab reaches the entries right after SiteNav, in order, and Enter opens the focused series', async ({ page }) => {
     await openWork(page);
-    // The wordmark, Home, Work, About, and the theme toggle come first.
-    for (let press = 0; press < 5; press++) await page.keyboard.press('Tab');
+    // The skip link, the wordmark, Home, Work, About, and the theme toggle come first.
+    for (let press = 0; press < 6; press++) await page.keyboard.press('Tab');
     const hrefs: (string | null)[] = [];
     for (let press = 0; press < PUBLISHED.length; press++) {
         await page.keyboard.press('Tab');
@@ -403,11 +408,11 @@ test('Tab reaches the entries right after SiteNav, in order, and Enter opens the
     await expect(page).toHaveURL(`${origin()}/work/${PUBLISHED[1].slug}`);
 });
 
-test('Back to top, after the last entry, brings back the navigation and puts focus on the title', async ({ page }) => {
+test('Top, after the last entry, brings back the navigation and puts focus on the title', async ({ page }) => {
     await openWork(page);
     await entry(page, PUBLISHED[PUBLISHED.length - 1].slug).focus();
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('link', { name: 'Back to top' })).toBeFocused();
+    await expect(page.getByRole('link', { name: 'Top of the page' })).toBeFocused();
     const entries = await page.evaluate(() => history.length);
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
@@ -428,7 +433,7 @@ test.describe('Tab down and Shift+Tab back up Work', () => {
 
     /**
      * Where the focused entry sits once its reveal has run, two frames after the focus, with no wait for a scroll: its
-     * target and ring, the link's ::after (B3), which reaches past the entry by max(--work-room, 6 px), its cover's
+     * target and ring, the link's ::after (B3), which reaches past the entry by --work-reach, its cover's
      * top, its title, and the room between the root scroll paddings, as expectNotObscured() measures it.
      */
     async function placed(page: Page, slug: string) {
@@ -682,6 +687,27 @@ test('pointing at or focusing an entry prefetches that series, and only once the
 
 // #171's request check, moved from B1 to B10: it can't pass while each entry's Link prefetches its series as it
 // comes into view, since this build prefetches force-dynamic pages.
+test.describe('on a phone held sideways', () => {
+    test.skip(({ isMobile }) => isMobile, 'It sets its own sizes. The desktop project covers it.');
+
+    for (const size of [{ width: 568, height: 320 }, { width: 740, height: 360 }]) {
+        test(`at ${size.width} by ${size.height}, each cover stands whole beside its words, and both share the screen`, async ({ page }) => {
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+            await page.setViewportSize(size);
+            await openWork(page);
+            for (const series of PUBLISHED) {
+                const li = item(page, series.slug);
+                const [cover, title, whole] = await Promise.all([li.locator('[data-cover]').boundingBox(), li.locator('h2').boundingBox(), li.boundingBox()]);
+                if (!cover || !title || !whole) throw new Error(`${series.slug} is not rendered`);
+                expect(title.x, `${series.slug}: its title is beside its cover`).toBeGreaterThanOrEqual(cover.x + cover.width + 16);
+                expect(Math.abs(title.y - cover.y), `${series.slug}: they start on one line`).toBeLessThan(8);
+                expect(cover.height, `${series.slug}: its cover fits the screen`).toBeLessThanOrEqual(size.height * 0.82 + 1);
+                expect(whole.x + whole.width, `${series.slug}: nothing runs past the screen`).toBeLessThanOrEqual(size.width + 0.5);
+            }
+        });
+    }
+});
+
 test.describe('at 375 by 812', () => {
     test.skip(({ isMobile }) => isMobile, 'It sets its own size. The desktop project covers it.');
     test.use({ viewport: { width: 375, height: 812 } });
@@ -940,4 +966,11 @@ test.describe('with the pointer missing', () => {
         await expect(page).toHaveURL(`${missing.origin}/work`);
         expect(await page.evaluate(() => (window as { workSameDocument?: boolean }).workSameDocument), 'Try again kept the document').toBe(true);
     });
+});
+
+test('Home, Work and About may be kept for Back, and are asked for again on every visit', async ({ page }) => {
+    for (const address of ['/', '/work', '/about']) {
+        const response = await page.request.get(`${origin()}${address}`);
+        expect(response.headers()['cache-control'], address).toBe('private, no-cache');
+    }
 });

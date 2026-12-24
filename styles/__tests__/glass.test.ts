@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import postcss, { type Rule } from 'postcss';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -18,6 +19,7 @@ describe('glass', () => {
         const tokens = read('styles/tokens.css');
         expect(tokens).toContain('--glass-tint: 66%;');
         expect(tokens).toContain('--glass-tint-control: 45%;');
+        expect(read('styles/themes.css')).toMatch(/html\[data-theme='light'\] \{[^}]*--glass-tint-control: 66%;/);
         expect(tokens).toContain('--glass-tone: brightness(0.5);');
         expect(read('styles/themes.css').match(/--glass-tone: contrast\(0\.35\) brightness\(1\.5\);/g)).toHaveLength(2);
         const lin = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
@@ -39,7 +41,10 @@ describe('glass', () => {
             ["Black's controls", '#000000', 0.45, '#f5f5f5', 1, dim, LIGHT],
             ["Light's menu", '#f5f1e8', 0.66, '#4d443a', 1, lift, 0],
             ["Light's nav", '#ebe5d9', 0.66, '#4d443a', 1, lift, 0],
-            ["Light's controls", '#ebe5d9', 0.45, '#29231d', 1, lift, 0],
+            ["Light's controls", '#ebe5d9', 0.66, '#29231d', 1, lift, 0],
+            // A browser that draws nothing behind the glass: the tint alone, over the photograph itself.
+            ["Light's controls, the photograph as it is", '#ebe5d9', 0.66, '#29231d', 1, (v) => v, 0],
+            ["Bright's controls, the photograph as it is", '#ffffff', 0.55, '#0b0b0b', 1, (v) => v, 0],
             ["Bright's sheets", '#ffffff', 0.7, '#333333', 1, lift, 0],
             ["Bright's controls", '#ffffff', 0.55, '#0b0b0b', 1, lift, 0],
         ];
@@ -62,5 +67,15 @@ describe('glass', () => {
         expect(wearers.sort()).toEqual(['components/site/SiteNav.module.css', 'styles/glass.css']);
         const marked = fs.readdirSync(path.join(ROOT, 'components'), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.tsx') && !file.includes('__tests__') && /data-glass=/.test(read(path.join('components', file))));
         expect(marked.map((file) => file.split(path.sep).join('/')).sort()).toEqual(['ThemeMenu.tsx', 'home/CatalogHome.tsx', 'home/HomeSequenceControls.tsx', 'site/SiteNav.tsx', 'viewer/ViewerChrome.tsx']);
+    });
+});
+
+describe("the menu's bar", () => {
+    it('blurs only as glass, over a photograph: on plain ground there is nothing behind it to soften', () => {
+        const blurred: string[] = [];
+        postcss.parse(read('components/site/SiteNav.module.css')).walkDecls('backdrop-filter', (decl) => {
+            if (decl.value !== 'none') blurred.push((decl.parent as Rule).selector);
+        });
+        expect(blurred).toEqual(['nav.nav[data-glass]']);
     });
 });

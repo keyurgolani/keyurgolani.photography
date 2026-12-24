@@ -25,6 +25,8 @@ test.describe.configure({ mode: 'default', timeout: 5 * 60_000 });
 
 const HOOK_TIMEOUT = READY_TIMEOUT + 3 * 60_000;
 const KIB = 1024;
+/** The fifth width's, on the growth from w1200 to w1920 carried on. */
+const WIDE_BYTES = { avif: 520 * KIB, webp: 730 * KIB };
 const id = (n: number) => `ph_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 type Shape = 'landscape' | 'portrait' | 'panorama';
@@ -83,6 +85,8 @@ test.beforeAll(async () => {
     catalog = await createTestCatalog({
         seed: 174,
         withAssets: true,
+        // The landscape and panorama photographs have the fifth width, as a set built now does.
+        wide: true,
         photos: [...lookOf.entries()].map(([photoId, look]) => spec(photoId, look)),
         series,
         featuredSeriesIds: ['ser_e2e-sizes-long'],
@@ -181,7 +185,8 @@ async function readImages(page: Page, selector: string): Promise<Seen[]> {
         };
         const rungOf = (url: string) => Number(/\/w(\d+)\.(?:avif|webp)(?:$|\?)/.exec(new URL(url, location.href).pathname)?.[1] ?? NaN);
         const seen = [...document.querySelectorAll<HTMLImageElement>(target)].map((img) => {
-            const source = img.parentElement?.querySelector<HTMLSourceElement>('source[type="image/avif"]');
+            // The first AVIF source this screen matches, as the browser takes it: the fifth width's has a media condition.
+            const source = [...(img.parentElement?.querySelectorAll<HTMLSourceElement>('source[type="image/avif"]') ?? [])].find((each) => each.media === '' || window.matchMedia(each.media).matches);
             const sizes = source?.getAttribute('sizes') ?? img.getAttribute('sizes') ?? '';
             const candidates = (source?.getAttribute('srcset') ?? '')
                 .split(',')
@@ -255,10 +260,10 @@ for (const screen of Object.keys(PATHS) as Screen[]) {
                 const { page, images, media } = await open(browser, width, path, TARGETS[screen]);
                 try {
                     expect(images.length, `${path} at ${width} px has images to check`).toBeGreaterThan(0);
-                    // Home's check covers a contain slide and a cover one, both mounted (#4, v2.0.0 B7).
+                    // Home's check covers a contain slide and a cover one, both mounted (#4, v2.0.0 B7), and an upright phone's, whole.
                     if (screen === 'home') {
-                        expect(images.map((image) => [image.photoId, image.fit]), `Home at ${width} px mounts its contain opening and the cover one after it`).toEqual(
-                            expect.arrayContaining([[HOME_OPENING, 'contain'], [HOME_NEXT, 'cover']]),
+                        expect(images.map((image) => [image.photoId, image.fit]), `Home at ${width} px mounts its contain opening and the one after it`).toEqual(
+                            expect.arrayContaining([[HOME_OPENING, 'contain'], [HOME_NEXT, width === 390 ? 'contain' : 'cover']]),
                         );
                     }
                     const rows = images.map((image) => {
@@ -266,7 +271,7 @@ for (const screen of Object.keys(PATHS) as Screen[]) {
                         const asked = rungFor(image.candidates, image.sizesPx * dpr);
                         return { image, rule, asked };
                     });
-                    const bytes = media.reduce((sum, request) => sum + BUDGET_VARIANT_BYTES[`w${request.rung}` as 'w400'][request.format as 'avif'], 0);
+                    const bytes = media.reduce((sum, request) => sum + (BUDGET_VARIANT_BYTES[`w${request.rung}` as 'w400'] ?? WIDE_BYTES)[request.format as 'avif'], 0);
                     report[`${screen} ${path} @${width}`] = {
                         sizes: [...new Set(images.map((image) => image.sizes))],
                         images: rows.map(({ image, rule, asked }) => ({
@@ -303,6 +308,41 @@ for (const screen of Object.keys(PATHS) as Screen[]) {
         expect(failures, failures.join('\n')).toEqual([]);
     });
 }
+
+test('the fifth width goes to Home and the photograph page on a large screen, and never to a phone, a cover or a sequence', async ({ browser }) => {
+    const LARGE = { ...screenOf({ width: 2560, height: 1440 }), deviceScaleFactor: 1, colorScheme: 'dark' } satisfies BrowserContextOptions;
+    const SIDEWAYS = { ...WIDTHS[390], ...screenOf({ width: 844, height: 390 }) } satisfies BrowserContextOptions;
+    const rungs = async (options: BrowserContextOptions, path: string) => {
+        const context = await browser.newContext(options);
+        const page = await context.newPage();
+        const seen: number[] = [];
+        page.on('request', (request) => seen.push(Number(/^\/media\/.*\/w(\d+)\.(?:avif|webp)$/.exec(new URL(request.url()).pathname)?.[1] ?? 0)));
+        try {
+            await page.goto(`${origin()}${path}`);
+            await waitForHydration(page);
+            await page.waitForLoadState('networkidle');
+            return Math.max(...seen);
+        } finally {
+            await context.close();
+        }
+    };
+    const photograph = `/work/sizes-long/photo/${HOME_NEXT}`;
+    // The photograph leaves room for the bar and the words, so there it's a sharp large screen that draws that wide.
+    expect([await rungs(LARGE, '/'), await rungs({ ...LARGE, deviceScaleFactor: 2 }, photograph)]).toEqual([2560, 2560]);
+    for (const path of ['/work', '/work/sizes-long']) expect(await rungs(LARGE, path), path).toBeLessThanOrEqual(1920);
+    for (const phone of [WIDTHS[390], SIDEWAYS]) for (const path of ['/', photograph]) expect(await rungs(phone, path), `${path} at ${phone.viewport.width}`).toBeLessThanOrEqual(1920);
+});
+
+test("a photograph's file says its size, so a browser can tell how much is left", async ({ request }) => {
+    const html = await (await request.get(`${origin()}/work`)).text();
+    const file = /\/media\/[^" ,]+\.avif/.exec(html)![0];
+    // Next drops a handler's own Content-Length (lib/http/contentLength.ts).
+    for (const answer of [await request.get(`${origin()}${file}`), await request.head(`${origin()}${file}`)]) {
+        const headers = answer.headers();
+        expect(Number(headers['content-length'])).toBe((await (await request.get(`${origin()}${file}`)).body()).length);
+        expect([headers['transfer-encoding'], headers['x-body-bytes']]).toEqual([undefined, undefined]);
+    }
+});
 
 test('Work: the first two covers load at once, only the first at high priority, the rest lazily (#3)', async ({ browser }) => {
     const { page } = await open(browser, 1280, '/work', TARGETS.work);
@@ -386,6 +426,24 @@ for (const width of [1280, 1440] as const) {
         }
     });
 }
+
+test('the photograph page fetches a file as wide as the photograph is drawn, on every size of screen', async ({ browser }) => {
+    test.slow();
+    for (const [w, h, dpr] of [[768, 1024, 2], [1024, 768, 1], [1024, 1366, 1], [1280, 720, 2], [1280, 800, 1], [1440, 900, 1], [1920, 1080, 1], [2560, 1440, 1]]) {
+        const context = await browser.newContext({ ...screenOf({ width: w, height: h }), deviceScaleFactor: dpr, colorScheme: 'dark' });
+        const page = await context.newPage();
+        try {
+            await page.goto(`${origin()}/work/sizes-long/photo/${HOME_NEXT}`);
+            await waitForHydration(page);
+            const [image] = await readImages(page, '[data-viewer-current] img');
+            const drawn = needed(image, dpr);
+            const picked = image.candidates.find((candidate) => candidate.rung === image.picked)!.width;
+            expect(picked, `${w}x${h} at ${dpr}: drawn at ${Math.round(drawn)} device px`).toBeGreaterThanOrEqual(Math.min(drawn - 0.5, Math.max(...image.candidates.map((candidate) => candidate.width))));
+        } finally {
+            await context.close();
+        }
+    }
+});
 
 /** Collects layout shifts from the first paint, each with whether input came just before it. */
 async function watchShifts(page: Page): Promise<void> {

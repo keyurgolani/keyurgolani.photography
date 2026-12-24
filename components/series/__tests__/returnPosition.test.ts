@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COVER_ID, RESTORE_WAIT_MS, RETURN_KEY, SERIES_TITLE_ID, clearReturn, focusHeading, openerOf, readReturn, restoreReturn, scheduleRestore, withReturn } from '../returnPosition';
+import { COVER_ID, RESTORE_WAIT_MS, RETURN_KEY, SERIES_TITLE_ID, clearReturn, focusHeading, openerOf, readReturn, restoreReturn, revealOnBack, scheduleRestore, withReturn } from '../returnPosition';
 import { SERIES_PAGES_KEY, SERIES_RESTORED_EVENT } from '../seriesContinuation';
 
 // The series page's return record (#5): what goes into the series' history
@@ -80,7 +80,7 @@ describe('openerOf', () => {
         ['a path below the photograph', `photo-${PHOTO}`, `/work/harbor/photo/${PHOTO}/more`],
         ['the series page itself', COVER_ID, '/work/harbor'],
         ['another origin', `photo-${PHOTO}`, `https://elsewhere.example.test/work/harbor/photo/${PHOTO}`],
-        ['All work', '', '/work'],
+        ['All bodies of work', '', '/work'],
     ])('ignores %s', (_label, id, href) => {
         expect(openerOf(link(id, href), '/work/harbor', BASE)).toBeNull();
     });
@@ -102,7 +102,7 @@ describe('restoreReturn and scheduleRestore', () => {
             <main>
                 <figure><a id="${COVER_ID}" href="/work/harbor/photo/${OTHER}">Cover</a></figure>
                 <section aria-labelledby="series-sequence">
-                    <h2 id="series-sequence">Sequence</h2>
+                    <h2 id="series-sequence">Photographs</h2>
                     <ol><li><a id="photo-${OTHER}" href="/work/harbor/photo/${OTHER}">Other</a></li><li><a id="photo-${PHOTO}" href="/work/harbor/photo/${PHOTO}">Entry</a></li></ol>
                 </section>
             </main>`;
@@ -403,7 +403,7 @@ describe('the heading fallback (#5, B5)', () => {
             <main>
                 <h1 id="${SERIES_TITLE_ID}">Harbor</h1>
                 <section aria-labelledby="series-sequence">
-                    <h2 id="series-sequence">Sequence</h2>
+                    <h2 id="series-sequence">Photographs</h2>
                     <ol><li><a id="photo-${PHOTO}" href="/work/harbor/photo/${PHOTO}">Entry</a></li></ol>
                 </section>
             </main>`;
@@ -493,6 +493,28 @@ describe('the heading fallback (#5, B5)', () => {
         heading().remove();
         expect(focusHeading()).toBeNull();
         expect(document.activeElement).toBe(document.body);
+    });
+});
+
+describe('revealOnBack', () => {
+    const at = (top: number, bottom: number) => {
+        const target = document.createElement('a');
+        target.getBoundingClientRect = () => ({ top, bottom, height: bottom - top }) as DOMRect;
+        target.scrollIntoView = vi.fn();
+        return target;
+    };
+
+    it.each([
+        ['off the screen', 2000, 2200, 1, 1],
+        ['partly in view, its middle showing', -40, 200, 1, 0],
+        ['wholly in view', 100, 300, 0, 0],
+    ])('brings back a photograph %s', (_, top, bottom, anywhere, pressed) => {
+        vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+        const [other, own] = [at(top, bottom), at(top, bottom)];
+        revealOnBack(other);
+        revealOnBack(own, true);
+        expect(other.scrollIntoView).toHaveBeenCalledTimes(anywhere);
+        expect(own.scrollIntoView).toHaveBeenCalledTimes(pressed);
     });
 });
 

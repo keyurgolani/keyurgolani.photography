@@ -5,7 +5,7 @@ import { openFrom, returnTo, returnToPage } from '../openFrom';
 interface Call {
     element: Element;
     keyframes: Keyframe[];
-    animation: { playState: string; finish: () => void; onfinish: (() => void) | null };
+    animation: { playState: string; finish: () => void; cancel: () => void; onfinish: (() => void) | null };
 }
 let calls: Call[] = [];
 
@@ -41,7 +41,7 @@ beforeEach(() => {
     vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => (run(0), 0));
     Object.assign(Element.prototype, {
         animate(this: Element, keyframes: Keyframe[]) {
-            const animation: Call['animation'] = { playState: 'running', onfinish: null, finish: vi.fn(() => animation.onfinish?.()) };
+            const animation: Call['animation'] = { playState: 'running', onfinish: null, cancel: vi.fn(), finish: vi.fn(() => animation.onfinish?.()) };
             calls.push({ element: this, keyframes, animation });
             return animation;
         },
@@ -104,6 +104,28 @@ describe('the modal closes back into its place', () => {
         expect(layer.isConnected).toBe(false);
     });
 
+    it('fades the bar and the words from where they were, with no name twice on the page and nothing to press', () => {
+        const dialog = modal(imageAt(new DOMRect(200, 100, 600, 400)));
+        dialog.className = 'viewer';
+        const header = dialog.querySelector('header')!;
+        header.innerHTML = '<h1 id="name">Harbor</h1>';
+        header.style.opacity = '0.4';
+        header.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 56);
+        // Read past the foot of the screen, the words have nothing to fade.
+        dialog.querySelector<HTMLElement>('[data-viewer-reading]')!.getBoundingClientRect = () => new DOMRect(0, window.innerHeight + 10, 1000, 300);
+        returnTo(dialog, link(new DOMRect(20, 300, 300, 200)));
+        const around = document.body.querySelector<HTMLElement>('body > [aria-hidden="true"] > .viewer')!;
+        expect(around.inert).toBe(true);
+        expect(around.children).toHaveLength(1);
+        expect((around.firstElementChild as HTMLElement).style.opacity).toBe('0.4');
+        expect((around.firstElementChild as HTMLElement).style.width).toBe('1000px');
+        expect(document.querySelectorAll('#name')).toHaveLength(1);
+        // The next page is named by the first h1 there is, when its title is late.
+        expect(document.querySelectorAll('h1')).toHaveLength(1);
+        expect(around.textContent).toBe('Harbor');
+        expect(callOn(around)!.keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+    });
+
     it('goes in its mat, which ends as the one its place has', () => {
         const dialog = modal(imageAt(new DOMRect(200, 100, 600, 400)));
         dialog.querySelector('figure')!.style.boxShadow = '0px 0px 0px 14px white';
@@ -113,6 +135,22 @@ describe('the modal closes back into its place', () => {
         const flight = callOn(document.body.querySelector('body > [aria-hidden="true"] img'))!;
         expect(flight.keyframes[0].boxShadow).toContain('7.000px');
         expect(flight.keyframes[1].boxShadow).toContain('5px');
+    });
+
+    it('lands at the strength the series page shows it at, and opens from that', () => {
+        const anchor = link(new DOMRect(20, 300, 300, 200));
+        anchor.style.opacity = '0.9';
+        const dialog = modal(imageAt(new DOMRect(200, 100, 600, 400)));
+        openFrom(dialog, anchor);
+        expect(callOn(dialog.querySelector('figure'))!.keyframes.map(({ opacity }) => opacity)).toEqual([0.9, 1]);
+        returnTo(dialog, anchor);
+        const copy = callOn(document.body.querySelector('body > [aria-hidden="true"] img'))!;
+        expect(copy.keyframes.map(({ opacity }) => opacity)).toEqual([1, 0.9]);
+        // Never both at once: its own is hidden until the copy goes.
+        const own = calls.filter((call) => call.element === anchor.querySelector('img')).at(-1)!;
+        expect(own.animation.cancel).not.toHaveBeenCalled();
+        copy.animation.onfinish!();
+        expect(own.animation.cancel).toHaveBeenCalledOnce();
     });
 
     it('waits over a place whose own file is still loading, then goes', () => {
@@ -130,8 +168,26 @@ describe('the modal closes back into its place', () => {
         expect(layer.isConnected).toBe(false);
     });
 
+    it('is put in the page afresh when it changes place, so the browser logs no shift', () => {
+        const places: string[] = [];
+        const append = vi.spyOn(document.body, 'append').mockImplementation(function (this: HTMLElement, ...nodes) {
+            for (const node of nodes) {
+                if (node instanceof HTMLElement && node.ariaHidden !== null) places.push(node.style.position);
+                this.appendChild(node as Node);
+            }
+        });
+        const anchor = link(new DOMRect(20, 300, 300, 200));
+        const dialog = modal(imageAt(new DOMRect(200, 100, 600, 400)));
+        places.length = 0;
+        returnTo(dialog, anchor);
+        append.mockRestore();
+        expect(places.filter(Boolean)).toEqual(['fixed', 'absolute']);
+        expect(document.body.querySelectorAll('body > [aria-hidden="true"]')).toHaveLength(1);
+    });
+
     it('starts cut where the stage cuts it, as when it is zoomed, and opens up on the way', () => {
         const dialog = modal(imageAt(new DOMRect(0, 0, 1200, 800)));
+        Object.defineProperty(dialog, 'clientWidth', { value: 1200 });
         dialog.querySelector('[data-viewer-stage]')!.getBoundingClientRect = () => new DOMRect(100, 50, 1000, 600);
         const cuts: string[] = [];
         const steps = [0, 0.5, 1];
@@ -151,6 +207,23 @@ describe('the modal closes back into its place', () => {
         expect(copy.style.clipPath).toBe('');
     });
 
+    it('comes in whole from past the edge of the screen, part way through a move, while the one sliding out fades', () => {
+        vi.stubGlobal('innerWidth', 1200);
+        const dialog = modal(imageAt(new DOMRect(1100, 100, 600, 400)));
+        Object.defineProperty(dialog, 'clientWidth', { value: 1200 });
+        const stage = dialog.querySelector('[data-viewer-stage]')!;
+        stage.getBoundingClientRect = () => new DOMRect(0, 50, 1200, 600);
+        stage.insertAdjacentHTML('beforeend', '<div data-viewer-peek="previous"></div><div data-viewer-peek="next"></div>');
+        const [before, after] = stage.querySelectorAll('[data-viewer-peek]');
+        before.append(imageAt(new DOMRect(-100, 100, 600, 400)));
+        after.append(imageAt(new DOMRect(2300, 100, 600, 400)));
+        returnTo(dialog, link(new DOMRect(20, 300, 300, 200)));
+        const images = [...document.body.querySelectorAll<HTMLElement>('body > [aria-hidden="true"] img')];
+        expect(images).toHaveLength(2);
+        expect(images[0].style.left).toBe('-100px');
+        expect(images[1].style.clipPath).toBe('');
+    });
+
     it('goes with the page once it has its place, so a scroll takes both', () => {
         returnTo(modal(imageAt(new DOMRect(200, 100, 600, 400))), link(new DOMRect(20, 300, 300, 200)));
         expect(document.body.querySelector<HTMLElement>('body > [aria-hidden="true"]')!.style.position).toBe('absolute');
@@ -159,6 +232,18 @@ describe('the modal closes back into its place', () => {
     it('fades a photograph with no place on screen where it is', () => {
         returnTo(modal(imageAt(new DOMRect(200, 100, 600, 400))), null);
         expect(callOn(document.body.querySelector('body > [aria-hidden="true"] img'))!.keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+    });
+
+    it('keeps the ring off its empty place until it lands', () => {
+        const anchor = link(new DOMRect(20, 300, 300, 200));
+        returnTo(modal(imageAt(new DOMRect(200, 100, 600, 400))), anchor);
+        expect(anchor).toHaveAttribute('data-landing');
+        callOn(document.body.querySelector('body > [aria-hidden="true"] img'))!.animation.onfinish!();
+        expect(anchor).not.toHaveAttribute('data-landing');
+        // Nowhere to fly to, so nothing to wait for.
+        const far = link(new DOMRect(20, 5000, 300, 200));
+        returnTo(modal(imageAt(new DOMRect(200, 100, 600, 400))), far);
+        expect(far).not.toHaveAttribute('data-landing');
     });
 });
 
@@ -188,6 +273,57 @@ describe("the photograph's own page closes into its place on the series page", (
         entry.focus();
         frame();
         expect(callOn(layer()!.querySelector('img'))!.keyframes[0].transform).toBe('translate(180px, -200px) scale(2, 2)');
+    });
+
+    it('goes to its place after 150 ms, however few frames those were, when nothing there takes focus', () => {
+        const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+        returnToPage(page(), 'ph_a');
+        const entry = link(new DOMRect(20, 300, 300, 200));
+        entry.id = 'photo-ph_a';
+        entry.href = '/work/harbor/photo/ph_a';
+        now.mockReturnValue(1100);
+        frame();
+        expect(calls).toHaveLength(0);
+        now.mockReturnValue(1160);
+        frame();
+        expect(callOn(layer()!.querySelector('img'))).toBeDefined();
+        now.mockRestore();
+    });
+
+    it('keeps the ground up until the photographs on screen there are ready to paint, for 250 ms at most', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const arrive = (decode: () => Promise<void>) => {
+            calls = [];
+            document.body.innerHTML = '';
+            returnToPage(page(), 'ph_a');
+            const entry = link(new DOMRect(20, 300, 300, 200));
+            entry.id = 'photo-ph_a';
+            entry.href = '/work/harbor/photo/ph_a';
+            const beside = document.createElement('span');
+            beside.dataset.photo = 'cover';
+            beside.append(Object.assign(imageAt(new DOMRect(20, 520, 300, 200)), { decode }));
+            document.body.append(beside);
+            entry.focus();
+            frame();
+        };
+        const gone = () => callOn(layer()!.querySelector('img')) !== undefined;
+        let ready = () => {};
+        arrive(() => new Promise((resolve) => (ready = resolve)));
+        await vi.advanceTimersByTimeAsync(100);
+        expect(gone()).toBe(false);
+        ready();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(gone()).toBe(true);
+        // One that fails holds nothing up, and one that never comes only so long.
+        arrive(() => Promise.reject(new Error('broken')));
+        await vi.advanceTimersByTimeAsync(1);
+        expect(gone()).toBe(true);
+        arrive(() => new Promise(() => {}));
+        await vi.advanceTimersByTimeAsync(249);
+        expect(gone()).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(gone()).toBe(true);
+        vi.useRealTimers();
     });
 
     it('shows any other page at once', () => {

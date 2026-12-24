@@ -27,8 +27,8 @@ function swapRules() {
     return found;
 }
 
-describe('a theme swap under reduced motion', () => {
-    it('turns every transition off under data-theme-swap, and only under reduced motion', () => {
+describe('a theme swap', () => {
+    it('turns every transition off under reduced motion, and only there', () => {
         expect(swapRules()).toEqual([{ media: '(prefers-reduced-motion: reduce)', transition: 'none', important: true }]);
     });
 
@@ -37,6 +37,17 @@ describe('a theme swap under reduced motion', () => {
         // specific, so its !important `none` wins whatever the order. Both must stay !important for that.
         const css = read('app/globals.css');
         expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\*,\s*\*::before,\s*\*::after \{[^}]*transition-duration: 0\.01ms !important;/);
+    });
+
+    it('with motion, stops links and buttons alone, so the crossfade carries no box in the old colours and Home keeps its slides', () => {
+        const found: { selectors: string[]; parent?: string; transition?: string; important?: boolean }[] = [];
+        postcss.parse(read('styles/theme-menu-popover.css')).walkDecls('transition', (decl) => {
+            const rule = decl.parent as Rule;
+            if (rule.selector.includes('data-theme-swap')) found.push({ selectors: rule.selectors, parent: rule.parent?.type, transition: decl.value, important: decl.important });
+        });
+        expect(found).toEqual([
+            { selectors: ['[data-theme-swap] :is(a, button)', '[data-theme-swap] :is(a, button) *'], parent: 'root', transition: 'none', important: true },
+        ]);
     });
 
     it('names the attribute ThemeProvider sets', () => {

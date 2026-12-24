@@ -39,6 +39,15 @@ describe("Black's tokens", () => {
         expect(t['--gah-photo-radius']).toBe('0px');
     });
 
+    it("leave a sequence print in the slot's lower left corner, on its title, with the hover mark on the print, as Dark does; a mat centres it", () => {
+        expect(Object.keys(t).filter((name) => /^--gah-(print|slot)-/.test(name))).toEqual([]);
+        const series = allRules('components/series/SeriesPage.module.css');
+        expect(series[".thumbFrame[data-photo='contain'] .image"].margin).toBe('var(--gah-print-margin, auto auto 0 0)');
+        expect(series[":is(.entry, .nextLink):focus-visible [data-photo='contain'] .image"]['box-shadow']).toBe('var(--gah-print-edge, 0 0 0 1px var(--gah-rule-strong))');
+        const themes = allRules('styles/themes.css');
+        for (const theme of ['light', 'bright']) expect(themes[`html[data-theme='${theme}']`]['--gah-print-margin'], theme).toBe('auto');
+    });
+
     it("draw the action, keep the focus ring's dark band, and fill the KG mark", () => {
         expect([t['--gah-action'], t['--gah-action-rule'], t['--gah-action-ink']]).toEqual(['transparent', '#f5f5f5', '#f5f5f5']);
         expect([t['--focus-ring-light'], t['--focus-ring-dark']]).toEqual(['#ffffff', '#000000']);
@@ -79,18 +88,19 @@ describe("Black's pages", () => {
     it("draws the focus ring on Work and the series cover inside, above the print, with the outline kept for forced colours", () => {
         // Work's is every theme's since #171 (B3): the token, inset on the title link's ::after over the whole entry, a
         // layer above the print. The target reaches past the copy by the ring's width and offset at least, or by the
-        // surround's room where that's more, so the ring never paints over the text (B3's review, 1). Black's covers
+        // surround's room where that's more, and half a rem, so the ring never paints over the text (B3's review, 1). Black's covers
         // meet the screen's edge, so its target can't grow sideways: it clears the copy below only, and adds no ring.
         const work = blackRules('components/work/SeriesCatalog.module.css');
         expect(Object.keys(work).filter((selector) => /focus|::after/.test(selector))).toEqual([":global(html[data-theme='black']) .link::after"]);
-        expect(work[":global(html[data-theme='black']) .link::after"]).toEqual({ inset: '0 0 calc(-1 * (var(--focus-ring-width) + var(--focus-ring-offset)))' });
+        expect(work[":global(html[data-theme='black']) .link::after"]).toEqual({ inset: '0 0 calc(-1 * var(--work-reach))' });
         const shared = allRules('components/work/SeriesCatalog.module.css');
         expect(shared['.link::after']).toMatchObject({
             content: "''",
             position: 'absolute',
             'z-index': '1',
-            inset: 'calc(-1 * max(var(--work-room), var(--focus-ring-width) + var(--focus-ring-offset)))',
+            inset: 'calc(-1 * var(--work-reach))',
         });
+        expect(shared['.entry']['--work-reach']).toBe('calc(max(var(--work-room), var(--focus-ring-width) + var(--focus-ring-offset)) + 0.5rem)');
         expect(shared['.entry .link:focus-visible']).toEqual({ outline: 'none', 'box-shadow': 'none' });
         expect(shared['.entry .link:focus-visible::after']).toMatchObject({
             outline: 'var(--focus-ring-width) solid var(--focus-ring-light)',

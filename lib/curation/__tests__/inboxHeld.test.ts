@@ -9,7 +9,7 @@ import { eventIdOf, eventKey, type CurationEvent } from '../events';
 import { loadInbox, loadInboxSummary } from '../inbox';
 import { runInboxAction } from '../inbox-form';
 import { listPage, parseInboxQuery, STATUS_FILTERS } from '../inbox-list';
-import { RELEASE_HINT, RELEASED_ANSWER, summaryText, type InboxView } from '../inbox-view';
+import { RELEASE_HINT, RELEASED_ANSWER, RELEASED_NO_REASON, summaryText, type InboxView } from '../inbox-view';
 import { heldMissingIds, LIBRARY_EVENT_ID, readLibraryItem } from '../library';
 import { listEvents, readEvent } from '../repository';
 import { createCurationSink } from '../sink';
@@ -104,8 +104,8 @@ describe('held items on the Inbox (#17)', { timeout: 60_000 }, () => {
         // The two new photographs, the missing item from before the outage, and the library item itself.
         expect(view.needsJudgment).toBe(4);
         expect(view.held).toBe(20);
-        expect(summaryText({ needsJudgment: 5, held: 3, waiting: 0 })).toBe('5 items require judgment, 3 held');
-        expect(summaryText(view)).toMatch(/^4 of \d+ items require judgment, 20 held/);
+        expect(summaryText({ needsJudgment: 5, held: 3, waiting: 0 })).toBe('5 items need a decision, 3 held');
+        expect(summaryText(view)).toMatch(/^4 of \d+ items need a decision, 20 held/);
     });
 
     it('lists the held items under the Status filter\'s Held, which the URL takes as ?status=held', async () => {
@@ -118,6 +118,15 @@ describe('held items on the Inbox (#17)', { timeout: 60_000 }, () => {
         // With no item in the URL, the first held item opens, with Release on it.
         expect(held).toContain(view.selected?.id);
         expect(view.selected).toMatchObject({ held: true, release: true });
+    });
+
+    it('lists held items after what needs a decision, and opens none by itself with no filter (m-249)', async () => {
+        const { held } = await heldWorld();
+        const view = await ready(await loadInbox(null));
+        const at = view.items.map((item) => item.held);
+        expect(at.slice(at.indexOf(true), at.lastIndexOf(true) + 1)).not.toContain(false);
+        expect(view.items.slice(0, at.indexOf(true)).filter((item) => item.group === 'judgment')).toHaveLength(view.needsJudgment);
+        expect(held).not.toContain(view.selected?.id);
     });
 
     it('leaves held items out of the summary\'s judgment count and arrivals, and carries no held count in it', async () => {
@@ -153,7 +162,8 @@ describe('held items on the Inbox (#17)', { timeout: 60_000 }, () => {
         expect(after.needsJudgment).toBe(5);
         // With no reason, as the CLI's confirm-missing takes none.
         const other = (await readEvent(f.root, second)) as CurationEvent;
-        expect(await runInboxAction('release', itemForm(other, base))).toMatchObject({ status: 'done', message: RELEASED_ANSWER });
+        expect(await runInboxAction('release', itemForm(other, base))).toMatchObject({ status: 'done', message: RELEASED_NO_REASON });
+        expect(RELEASED_NO_REASON).toBe('Released, with no reason given. It counts as missing now, and Bind or Archive settles it.');
         expect((await readEvent(f.root, second))?.decisions.at(-1)).toMatchObject({ action: 'confirm-missing' });
         expect((await readEvent(f.root, second))?.decisions.at(-1)).not.toHaveProperty('reason');
         expect(RELEASE_HINT).toBe("This item is on hold because the library can't be reached. Release it only if its file is really gone: it then counts as missing, and Bind or Archive settles it.");

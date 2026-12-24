@@ -137,8 +137,19 @@ export const fillRequired = (form: Locator) =>
         for (const field of element.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input[required], textarea[required]')) if (field.value === '') field.value = 'Held back.';
     });
 
+/**
+ * Shows the bulk form's bar and its series, which wait for a tick and a press that need scripts, so a press made anyway
+ * is still tried on every one of its buttons.
+ */
+export const revealBulk = (page: Page) =>
+    page.locator('#inbox-bulk').evaluate((form) => {
+        form.setAttribute('data-picked', 'true');
+        form.querySelector('#bulk-into')?.removeAttribute('hidden');
+    });
+
 /** Opens the <details> that holds `control`, if it's closed, with its summary, which needs no script. */
 export async function reveal(control: Locator) {
+    if (await control.evaluate((element) => element.closest('#inbox-bulk') !== null)) await revealBulk(control.page());
     const details = control.locator('xpath=ancestor::details[1]');
     if ((await details.count()) && !(await details.evaluate((element) => (element as HTMLDetailsElement).open))) await details.locator('summary').click();
 }

@@ -177,6 +177,8 @@ describe('one featured series', () => {
                 title: 'Loop series Z',
                 shortStatement: 'Statement Z.',
                 photoIds: Z,
+                // Round four (m-43): the photograph its series page opens with.
+                coverPhotoId: seriesIn(held, 'ser_loop-z').cover!.photoId,
                 // The opening photograph and its neighbor on each side, in the series' own order.
                 records: [Z[1], Z[2], Z[3]],
                 openingPhotoId: Z[2],
@@ -230,7 +232,7 @@ describe('the loop', () => {
             ['ser_loop-x', X[1], X],
         ]);
         for (const series of home.followingSeries!) {
-            expect(Object.keys(series).sort(), series.id).toEqual(['href', 'id', 'openingPhotoId', 'photoIds', 'shortStatement', 'slug', 'title']);
+            expect(Object.keys(series).sort(), series.id).toEqual(['coverPhotoId', 'href', 'id', 'openingPhotoId', 'photoIds', 'shortStatement', 'slug', 'title']);
         }
         // The LQIP rides on the opening photograph alone.
         expect(home.featuredSeries!.records.map((photo) => photo.image !== null && 'lqip' in photo.image)).toEqual([false, true, false]);

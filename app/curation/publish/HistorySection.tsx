@@ -3,7 +3,10 @@
 import { useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Check, CircleAlert, CircleDashed, Clock, ExternalLink, RefreshCw, Undo2, type LucideIcon } from 'lucide-react';
 import curator from '../curator.module.css';
+import DraftNote from '../inbox/DraftNote';
+import { forgetDraft } from '../inbox/journey';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
+import { useKeptText } from '../inbox/useKeptText';
 import { useKeptAction } from '../keepPage';
 import { usePublishAnswer } from './HistoryContext';
 import { jumpTo } from './jump';
@@ -157,13 +160,14 @@ interface DialogProps {
     onClose: () => void;
 }
 
-/** The restore dialog: one mounted dialog across its phases, the typed reason kept in state. */
+/** The restore dialog: one mounted dialog across its phases, the typed reason kept in this tab, for its revision, until a restore saves it. */
 function RestoreDialog({ plan, zone, staticOpen, action, onClose }: DialogProps) {
     const ref = useRef<HTMLDialogElement>(null);
     const [state, dispatch, pending] = useActionState(useKeptAction(action), RESTORE_IDLE);
     // The form posts through the restore action, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
-    const [reason, setReason] = useState('');
+    const reasonKey = `reason:restore:${plan.revisionId}`;
+    const { text: reason, setText: setReason, kept } = useKeptText(reasonKey);
     // An empty reason caught here, before any post; the server's own check answers `reason-missing` too.
     const [missing, setMissing] = useState(0);
     // #117: the editorial rules checked so far, and the presses made before every one was.
@@ -194,9 +198,15 @@ function RestoreDialog({ plan, zone, staticOpen, action, onClose }: DialogProps)
         }
     }, []);
 
+    // Saved with an entry, the reason is no longer waiting for one. The field goes on showing it.
+    const reasonSaved = answer?.kind === 'restored' || result?.reason === 'saved';
+    useEffect(() => {
+        if (reasonSaved) forgetDraft(reasonKey);
+    }, [reasonSaved, reasonKey]);
+
     // A done restore loads the page that shows it.
     useEffect(() => {
-        if (answer?.kind === 'restored') window.location.assign(`${PUBLISH_PAGE}?restored=${answer.sequence}${answer.rebased ? '' : '&rebased=0'}#history-result-heading`);
+        if (answer?.kind === 'restored') window.location.assign(`${PUBLISH_PAGE}?restored=${answer.sequence}#history-result-heading`);
     }, [answer]);
 
     // Focus by phase: the first unchecked box, the empty reason, the pending button, or the answer's heading with its whole box in view.
@@ -348,7 +358,8 @@ function RestoreDialog({ plan, zone, staticOpen, action, onClose }: DialogProps)
                             </ul>
                         </>
                     )}
-                    {plan.draftNote ? (
+                    {/* It says what a restore will do, so an answer with none left to make takes it away. */}
+                    {plan.draftNote && !moved && !settledReason ? (
                         <div className={`${curator.notice} ${styles.draftNote}`} data-tone="change">
                             <p>
                                 <CircleAlert size={15} aria-hidden="true" />
@@ -390,7 +401,7 @@ function RestoreDialog({ plan, zone, staticOpen, action, onClose }: DialogProps)
                     <div className={styles.field}>
                         <label htmlFor="restore-reason">Why are you restoring it?</label>
                         <p id="restore-reason-hint" className={styles.hint}>
-                            {settledReason ? 'Not saved: nothing was restored.' : 'Saved with this entry in History.'}
+                            {settledReason && result?.reason !== 'saved' ? (result?.reason === 'unused' ? 'Not saved: it was already live.' : 'Not saved: nothing was restored.') : settledReason ? 'Saved with this entry in History.' : 'Needed. A few words, saved with this entry in History.'}
                         </p>
                         <textarea
                             id="restore-reason"
@@ -410,6 +421,7 @@ function RestoreDialog({ plan, zone, staticOpen, action, onClose }: DialogProps)
                                 Say why in a few words. It&apos;s saved with the entry.
                             </p>
                         ) : null}
+                        {kept === null || settledReason || reasonSaved ? null : <DraftNote kept={kept} />}
                     </div>
                     {result ? <ResultBlock result={result} zone={zone} /> : null}
                 </div>
@@ -466,7 +478,7 @@ export default function HistorySection({ view: loaded, action, openRestore }: Hi
             <p className={styles.lead}>{view.lead}</p>
             {publishing ? (
                 <p id="history-paused" className={styles.paused}>
-                    {sent === 'publish' ? 'You can restore again once this publish finishes.' : sent === 'validate' ? 'You can restore again once this check finishes.' : 'You can restore again once this review is saved.'}
+                    {sent === 'publish' ? 'You can restore again once this publish finishes.' : sent === 'validate' ? 'You can restore again once this check finishes.' : sent === 'finish' ? 'You can restore again once this finishes.' : 'You can restore again once this review is saved.'}
                 </p>
             ) : null}
             {view.done ? (

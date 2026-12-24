@@ -4,6 +4,10 @@ import { changesBetween, readHistory, type History, type RevisionChanges } from 
 import { readRevisionFile } from '@/lib/catalog/repository';
 import { planRollback, type RollbackPlan } from '@/lib/catalog/rollback';
 import type { RevisionContent } from '@/lib/catalog/types';
+import { readAuthoredRecord } from '@/lib/catalog/working-layer';
+import { readRegistry } from '@/lib/identity/registry';
+import type { Registry } from '@/lib/identity/types';
+import { revisionPhotoNames } from '@/lib/curation/publish-view';
 import { damagedText, readVerifyRecord } from '@/lib/catalog/verify';
 import {
     blockingReasons,
@@ -40,9 +44,9 @@ export interface HistoryLoadOptions {
     check?: number | null;
     /** `?restored=`: the sequence of the restore the page shows as done. */
     restored?: number | null;
-    /** `?rebased=0`: that restore's rebase waited for the next publish. Only its done notice reads it. */
+    /** False while the draft hasn't moved onto the live revision yet. Only the done notice reads it. */
     rebased?: boolean;
-    /** A draft is pending, so the dialog says what happens to it. */
+    /** A draft is pending, so the dialog says a change in it can clash. */
     draftPending: boolean;
     /** The conflicted ledger rows a restore left, for the done notice. */
     conflicts?: { rowId: string; record: string }[];
@@ -118,12 +122,14 @@ export async function loadHistoryView(root: string, options: HistoryLoadOptions)
     // #181's A7: the verify record, read once for every plan. One that can't be read refuses them all, so the log says why once.
     const verifyRecord = toPlan.length > 0 ? await readVerifyRecord(root) : undefined;
     if (verifyRecord?.state === 'damaged') console.error(`[curation] status/verify.json can't be read: ${damagedText(verifyRecord.cause)} History offers no Restore until photos verify records a new check.`);
+    // The file names an untitled photograph goes by. A registry that can't be read costs the names, not History.
+    const registry = toPlan.length > 0 ? await readRegistry(root).catch(() => null) : null;
     for (const revisionId of toPlan) {
         const plan = await planRollback({ dataRoot: root, to: { revisionId }, verifyRecord });
-        const names = await namesFor(plan, contentOf);
+        const names = await namesFor(plan, contentOf, registry);
         if (plan.outcome === 'READY' && plan.target && plan.active) {
             planned.set(revisionId, { outcome: 'READY' });
-            plans[plan.target.revisionNumber ?? 0] = await planView(plan, names, contentOf, options.draftPending);
+            plans[plan.target.revisionNumber ?? 0] = await planView(plan, names, contentOf, options.draftPending, await hiddenBy(root, plan));
         } else if (plan.outcome === 'VALIDATION_FAILED') {
             planned.set(revisionId, { outcome: 'VALIDATION_FAILED', reasons: blockingReasons(plan.blocking, names.photo) });
         } else if (plan.outcome === 'VERIFY_FAILED') {
@@ -159,18 +165,23 @@ interface Names {
     photo: (id: string) => string;
 }
 
-/** Names from the two revisions a plan compares: series titles from the plan, photo titles from their contents. */
-async function namesFor(plan: RollbackPlan, contentOf: (revisionId: string) => Promise<RevisionContent | null>): Promise<Names> {
+/** Names from the two revisions a plan compares: series titles from the plan, photographs as revisionPhotoNames() names them. */
+async function namesFor(plan: RollbackPlan, contentOf: (revisionId: string) => Promise<RevisionContent | null>, registry: Registry | null): Promise<Names> {
     const [target, active] = await Promise.all([plan.target ? contentOf(plan.target.revisionId) : null, plan.active ? contentOf(plan.active.revisionId) : null]);
-    const photos = new Map<string, string>();
-    for (const content of [active, target]) for (const photo of content?.photos ?? []) if (photo.title && !photos.has(photo.id)) photos.set(photo.id, photo.title);
     return {
         series: (id) => plan.seriesTitles[id] || shortId(id),
-        photo: (id) => photos.get(id) ?? `Photograph ${shortId(id)}`,
+        photo: revisionPhotoNames([active, target], registry),
     };
 }
 
-async function planView(plan: RollbackPlan, names: Names, contentOf: (revisionId: string) => Promise<RevisionContent | null>, draftPending: boolean): Promise<PlanView> {
+/** The series a restore of the plan's target hides in the draft: published there and live, and not in the target. One deleted in the draft stays deleted. */
+async function hiddenBy(root: string, plan: RollbackPlan): Promise<string[]> {
+    const removed = plan.impact?.series.removed ?? [];
+    const records = await Promise.all(removed.map((id) => readAuthoredRecord(root, 'series', id).catch(() => null)));
+    return removed.filter((_, index) => records[index]?.visibility === 'published');
+}
+
+async function planView(plan: RollbackPlan, names: Names, contentOf: (revisionId: string) => Promise<RevisionContent | null>, draftPending: boolean, hidden: readonly string[]): Promise<PlanView> {
     const target = plan.target as NonNullable<RollbackPlan['target']>;
     const active = plan.active as NonNullable<RollbackPlan['active']>;
     const [targetContent, activeContent] = await Promise.all([contentOf(target.revisionId), contentOf(active.revisionId)]);
@@ -196,6 +207,6 @@ async function planView(plan: RollbackPlan, names: Names, contentOf: (revisionId
         impact: impact.lines,
         ...(impact.note ? { impactNote: impact.note } : {}),
         ...(editorial ? { editorial } : {}),
-        ...(draftPending ? { draftNote: draftNoteFor(target.revisionNumber ?? 0) } : {}),
+        draftNote: draftNoteFor(target.revisionNumber ?? 0, active.revisionNumber ?? 0, { pending: draftPending, activeProblem: plan.activeProblem !== undefined, hidden: hidden.map(names.series) }),
     };
 }

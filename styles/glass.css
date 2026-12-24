@@ -96,7 +96,7 @@
   }
 
   [data-glass='control']:not([aria-disabled='true']):active {
-    scale: 0.94;
+    scale: var(--press-scale);
     transition-duration: var(--motion-fast);
   }
 }

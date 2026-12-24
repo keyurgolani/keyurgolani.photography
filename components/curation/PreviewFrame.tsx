@@ -39,7 +39,8 @@ export interface PreviewFrameProps {
      * A9 (#182): the full preview's toolbar. `presets` adds Fit the window,
      * Desktop (1440 × 900) and Mobile (390 × 844), which change the frame's
      * size only, scaled down to fit; `draftHash` shows the draft's short hash;
-     * `backHref` is "Back to Publish". The Publish screen's panel has none.
+     * `backHref` is "Back to Publish". The Publish screen's panel has none,
+     * and a phone's window has the marker and the way back alone.
      */
     presets?: boolean;
     draftHash?: string;
@@ -52,6 +53,9 @@ const SIZES: Record<Exclude<Preset, 'fit'>, { width: number; height: number; lab
     mobile: { width: 390, height: 844, label: 'Mobile' },
 };
 
+/** Where the toolbar has no presets: a phone's window, held either way (PreviewFrame.module.css). */
+const PHONE = '(max-width: 39.99rem), (max-height: 29.99rem)';
+
 /** How far a preset's frame scales down to fit `box`, never up. */
 function fitScale(box: { width: number; height: number }, size: { width: number; height: number }): number {
     if (box.width <= 0 || box.height <= 0) return 1;
@@ -60,6 +64,22 @@ function fitScale(box: { width: number; height: number }, size: { width: number;
 
 /** How long a framed page may take to render the element it should show, such as a series page fetching its next entries. */
 const SCROLL_WAIT_MS = 5000;
+
+/**
+ * Ends the picture under the last photograph and words that show whole, so its lower edge never cuts through a line or
+ * a print. Only what's drawn is clipped: the frame keeps its size, so nothing on either page moves. A photograph taller
+ * than the frame has nothing whole to end on, and stays as it is.
+ */
+function endOnWholeRow(frame: HTMLIFrameElement): void {
+    const doc = frame.contentDocument;
+    const height = frame.clientHeight;
+    if (!doc || height === 0) return;
+    const boxes = [...doc.querySelectorAll('[id^="photo-"], #series-cover')].map((entry) => (entry.closest('li, figure') ?? entry).getBoundingClientRect());
+    const cut = Math.min(height, ...boxes.filter((box) => box.top < height && box.bottom > height).map((box) => box.top));
+    const end = Math.max(0, ...boxes.filter((box) => box.top >= 0 && box.bottom <= cut).map((box) => box.bottom));
+    // The words' own room under them, so a letter's tail isn't shaved.
+    frame.style.clipPath = end > 0 && end + 8 < height ? `inset(0 0 ${Math.floor(height - end - 8)}px)` : '';
+}
 
 /** Scrolls the frame's own window to `id`, now or once the framed page renders it. Returns a cleanup. */
 function scrollFrameTo(frame: HTMLIFrameElement, id: string): () => void {
@@ -70,9 +90,14 @@ function scrollFrameTo(frame: HTMLIFrameElement, id: string): () => void {
         const element = doc.getElementById(id);
         if (!element) return false;
         win.scrollTo({ top: element.getBoundingClientRect().top + win.scrollY - 16, behavior: 'instant' });
+        endOnWholeRow(frame);
         return true;
     };
-    if (place()) return () => undefined;
+    // Its fonts, more of the page or a turned phone can move the rows once it's placed.
+    const settle = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => void place());
+    settle?.observe(frame);
+    settle?.observe(doc.body);
+    if (place()) return () => settle?.disconnect();
     // The framed page's own MutationObserver, so it watches that document from its own realm.
     const Observer = (win as Window & typeof globalThis).MutationObserver;
     const observer = new Observer(() => {
@@ -81,6 +106,7 @@ function scrollFrameTo(frame: HTMLIFrameElement, id: string): () => void {
     observer.observe(doc.body, { childList: true, subtree: true });
     const timer = win.setTimeout(() => observer.disconnect(), SCROLL_WAIT_MS);
     return () => {
+        settle?.disconnect();
         observer.disconnect();
         win.clearTimeout(timer);
     };
@@ -102,6 +128,16 @@ export default function PreviewFrame({ src, height, focusable = true, marker = '
     const [preset, setPreset] = useState<Preset>('fit');
     const [scale, setScale] = useState(1);
     const size = preset === 'fit' ? null : SIZES[preset];
+    // A window made a phone's keeps no size its bar can't change back.
+    useEffect(() => {
+        const phone = window.matchMedia?.(PHONE);
+        if (!phone) return;
+        const fit = () => {
+            if (phone.matches) setPreset('fit');
+        };
+        phone.addEventListener('change', fit);
+        return () => phone.removeEventListener('change', fit);
+    }, []);
     useEffect(() => {
         const box = stage.current;
         if (!size || !box) return;

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { framedBy } from '../framedBy';
 import SameOriginPostForm from '../SameOriginPostForm';
 
 afterEach(() => {
@@ -77,5 +78,25 @@ describe('SameOriginPostForm', () => {
   it('keeps that line after the button otherwise, as Sign out has it', async () => {
     const { alert, button } = await failOnce(false);
     expect(button.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('posts nothing when asked first and told no', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const { container } = render(<SameOriginPostForm action="/api/curation/logout" submitLabel="Sign out" confirm={() => false} />);
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled());
+    fireEvent.submit(container.querySelector('form')!);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("takes the page around it with it only in a frame of this site's own", () => {
+    const at = (origin: string, top?: unknown) => ({ location: { origin }, top }) as unknown as Window;
+    const own = at('http://127.0.0.1:3001');
+    expect(framedBy(window)).toBeNull();
+    expect(framedBy(at('http://127.0.0.1:3001', own))).toBe(own);
+    expect(framedBy(at('http://127.0.0.1:3001', at('https://elsewhere.example')))).toBeNull();
+    // A browser throws on reading another site's location.
+    const barred = Object.defineProperty({}, 'location', { get: () => { throw new DOMException('Blocked', 'SecurityError'); } });
+    expect(framedBy(at('http://127.0.0.1:3001', barred))).toBeNull();
   });
 });

@@ -1,26 +1,30 @@
 'use client';
 
 import { Check } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { type FocusEvent, lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { WORD_ICON } from './iconSizes';
 import QuietBoundary from './QuietBoundary';
 import { useThemeChoice } from './ThemeContext';
 import { THEME_CHOICES, type ThemeChoice } from './themeChoices';
 
 /** Each choice's name and the one line that says what it looks like. */
 const THEME_LABELS: Record<ThemeChoice, { name: string; note: string }> = {
-  system: { name: 'System', note: 'Light or Dark, as your device is set' },
+  system: { name: 'System', note: 'Follows your device' },
   light: { name: 'Light', note: 'Soft paper, matted prints' },
   bright: { name: 'Bright', note: 'White wall, framed prints' },
   // Quoted, so the key never reads as Tailwind's dark variant (styles/__tests__/shellTheme.test.ts).
   'dark': { name: 'Dark', note: 'Dark wall, unframed prints' },
-  black: { name: 'Black', note: 'Pure black, nothing but the photograph' },
+  black: { name: 'Black', note: 'Pure black, only the print' },
 };
 
 // The popover's styles, off every page's first-load CSS (the CSS budget): they load once the page is idle after
 // hydration, or as soon as the pointer or focus reaches the button. They mount only after hydration (`wanted`), so the
 // server never renders them. React's lazy, not next/dynamic, whose loader runtime would ride in every chunk that holds
 // the menu, the not-found page's included (perf5's JS budget).
-const ThemeMenuPopoverStyles = lazy(() => import('./ThemeMenuPopoverStyles'));
+/** React's lazy keeps a rejection for good, so each attempt at the styles gets a lazy, and an import(), of its own. */
+const stylesAttempt = (attempt: number) => ({ attempt, Styles: lazy(() => import('./ThemeMenuPopoverStyles')) });
+// Shared by every page's menu, so once they're in, the next page's menu has them at once.
+let latest = stylesAttempt(0);
 
 /**
  * The theme control: a 44 by 44 button in `SiteNav` (and the curator's header)
@@ -33,7 +37,7 @@ const ThemeMenuPopoverStyles = lazy(() => import('./ThemeMenuPopoverStyles'));
  * (`data-theme-control`, the root layout's noscript rule), since nothing in the
  * menu could work.
  *
- * The popover is the native `popover` API: Escape and a click outside close it, as does scrolling its button away,
+ * The popover is the native `popover` API: Escape and a click outside close it, as do scrolling its button away and tabbing on,
  * it sits in the top layer (so no nav or chrome clips it), and focus returns
  * to the button. Inside, the radios behave natively: Tab enters the group on the
  * checked choice, the arrow keys move and choose, and a screen reader announces
@@ -49,14 +53,20 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
   const [ready, setReady] = useState(false);
   // A press before the styles land waits for them, marked busy (R2-P3-3).
   const [pending, setPending] = useState(false);
+  const [styles, setStyles] = useState(latest);
+  const failed = useRef(false);
   const button = useRef<HTMLButtonElement>(null);
   const popover = useRef<HTMLDivElement>(null);
   // Set by a press in the menu, read by the change it causes, and cleared once the press is over.
   const byPointer = useRef(false);
   const want = useCallback(() => setWanted(true), []);
   const onReady = useCallback(() => setReady(true), []);
-  // A press waiting on styles that will never come stops waiting, so the button isn't left busy (D5).
-  const onFailed = useCallback(() => setPending(false), []);
+  // A press waiting on styles that didn't come stops waiting, so the button isn't left busy (D5). The next press asks
+  // for them again.
+  const onFailed = useCallback(() => {
+    failed.current = true;
+    setPending(false);
+  }, []);
 
   useEffect(() => {
     if (typeof window.requestIdleCallback === 'function') {
@@ -74,6 +84,31 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
     }
   }, [ready, pending]);
 
+  // A finger's tap beside the open menu closes it and does nothing else: covers fill a phone, so it would land on one
+  // and leave the page. The browser closes the menu before the click, so the press remembers whether it was open. A
+  // mouse aims, so its click goes through.
+  useEffect(() => {
+    const over = new AbortController();
+    const options = { capture: true, signal: over.signal };
+    let dismissing = false;
+    const onDown = ({ pointerType, target }: PointerEvent) => {
+      const menu = popover.current;
+      const outside = !menu?.contains(target as Node) && !button.current?.contains(target as Node);
+      dismissing = pointerType === 'touch' && outside && !!menu?.matches(':popover-open');
+    };
+    const onClick = (event: MouseEvent) => {
+      if (!dismissing) return;
+      dismissing = false;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    window.addEventListener('pointerdown', onDown, options);
+    // The press became a scroll, so no click follows it.
+    window.addEventListener('pointercancel', () => (dismissing = false), options);
+    window.addEventListener('click', onClick, options);
+    return () => over.abort();
+  }, []);
+
   // The menu belongs to its button, so it goes when the page scrolls the button out of view, instead of floating over
   // the photographs. Watching the button, not the scroll, leaves the menu open for a scroll inside it, or for the pixel
   // or two a new theme shifts the page. Closing hands focus back to the button without scrolling to it.
@@ -86,14 +121,20 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
     return () => observer.disconnect();
   }, []);
 
+  // Tabbing on from the button or the menu closes it, so it never covers what the keyboard has reached. Focus that goes
+  // nowhere (another window, a press on the page) isn't leaving.
+  const onBlur = ({ relatedTarget }: FocusEvent) => {
+    if (relatedTarget && !button.current?.contains(relatedTarget) && !popover.current?.contains(relatedTarget)) popover.current?.hidePopover();
+  };
+
   return (
     <>
       {wanted && (
-        // A failed load of the styles' chunk renders nothing, so the button stays inert, as without JavaScript,
-        // instead of the route's error page taking over.
-        <QuietBoundary onFailed={onFailed}>
+        // A failed load of the styles' chunk renders nothing, and the button waits for another press, instead of the
+        // route's error page taking over.
+        <QuietBoundary key={styles.attempt} onFailed={onFailed}>
           <Suspense fallback={null}>
-            <ThemeMenuPopoverStyles onReady={onReady} />
+            <styles.Styles onReady={onReady} />
           </Suspense>
         </QuietBoundary>
       )}
@@ -106,16 +147,33 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
         popoverTarget={ready ? popoverId : undefined}
         // No CSS reads it yet; the curator PR's anchor rule will (P2-4).
         data-placement={placement}
+        // An arrow key on the open menu's button goes to the checked choice, where the arrows choose, instead of
+        // scrolling the page, which would carry the button off and close the menu, or changing Home's photograph.
+        onKeyDown={(event) => {
+          if (!event.key.startsWith('Arrow') || event.altKey || event.ctrlKey || event.metaKey || !popover.current?.matches(':popover-open')) return;
+          event.preventDefault();
+          popover.current.querySelector<HTMLInputElement>('input:checked')?.focus();
+        }}
         onPointerEnter={want}
         onFocus={want}
-        onClick={() => {
+        onBlur={onBlur}
+        onClick={(event) => {
           if (!ready) {
+            // React can bring the styles in before the browser acts on this very press: it would then find a popovertarget
+            // and close the menu this press has just opened.
+            event.preventDefault();
+            if (failed.current) {
+              failed.current = false;
+              latest = stylesAttempt(latest.attempt + 1);
+              setStyles(latest);
+            }
             setPending(true);
             want();
           }
         }}
       >
-        <span className="theme-menu-swatch" aria-hidden="true" />
+        {/* The tooltip is the swatch's, not the button's, whose name already says Theme: a screen reader would hear it twice. */}
+        <span className="theme-menu-swatch" title="Theme" aria-hidden="true" />
         <span className="sr-only">Theme: </span>
         {THEME_CHOICES.map((value) => (
           <span key={value} className="sr-only" data-name-for={value}>
@@ -131,7 +189,7 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
           (Dark now)
         </span>
       </button>
-      <div ref={popover} id={popoverId} popover="auto" className="theme-menu-popover" data-glass="sheet" data-placement={placement}>
+      <div ref={popover} id={popoverId} popover="auto" className="theme-menu-popover" data-glass="sheet" data-placement={placement} onBlur={onBlur}>
         <div className="theme-menu-scroll">
           {/* A pointer's choice crossfades; the arrow keys' don't, since they pass every theme on the way. */}
           <fieldset
@@ -169,7 +227,7 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
                   <span className="theme-menu-name">{THEME_LABELS[value].name}</span>
                   <span className="theme-menu-note">{THEME_LABELS[value].note}</span>
                 </span>
-                <Check size={16} strokeWidth={2} className="theme-menu-check" aria-hidden="true" />
+                <Check {...WORD_ICON} className="theme-menu-check" aria-hidden="true" />
               </label>
             ))}
           </fieldset>

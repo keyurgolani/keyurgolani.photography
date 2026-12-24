@@ -118,7 +118,9 @@ export function useHomePlayback({ photoIds, ready, intervalMs = HOME_AUTO_ADVANC
         return () => clearTimeout(timer);
     }, [ticking, state.index, state.restart, interval, idsKey]);
 
+    // Until the visitor uses the button there's nothing to remember, and a visit about to be restored isn't overwritten.
     useEffect(() => {
+        if (state.intent === 'none') return;
         rememberHomePlaybackPaused(state.intent === 'paused');
     }, [state.intent]);
 

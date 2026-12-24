@@ -10,11 +10,15 @@ import { describe, expect, it } from 'vitest';
 const CSS = fs.readFileSync(fileURLToPath(new URL('../StoryViewer.module.css', import.meta.url)), 'utf8');
 const SURFACE = fs.readFileSync(fileURLToPath(new URL('../../../styles/surfaces/chromatic-chapters.css', import.meta.url)), 'utf8');
 const THEMES_CSS = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../../../styles/themes.css', import.meta.url)), 'utf8'));
+const TOKENS_CSS = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../../../styles/tokens.css', import.meta.url)), 'utf8'));
 const root = postcss.parse(CSS);
 
-/** The theme's own tokens in styles/themes.css, which the Viewer's blocks alias. */
+/** The theme's tokens, which the Viewer's blocks alias: styles/tokens.css's, and its own over them in styles/themes.css. */
 function siteTokens(theme: string) {
   const found: Record<string, string> = {};
+  TOKENS_CSS.walkRules(':root', (rule: Rule) => {
+    if (rule.parent?.type === 'root') rule.walkDecls((decl: Declaration) => void (found[decl.prop] = decl.value));
+  });
   THEMES_CSS.walkRules((rule: Rule) => {
     if (rule.parent?.type === 'root' && rule.selector === `html[data-theme='${theme}']`) rule.walkDecls((decl: Declaration) => void (found[decl.prop] = decl.value));
   });
@@ -30,11 +34,12 @@ function resolve(value: string, ...scopes: Record<string, string>[]): string {
   });
 }
 
-/** Every custom property a theme's rules declare, the shared rule included. */
-function tokens(theme: string, scope: '.viewer' | ':has') {
+/** Every custom property the Viewer has in a theme: the surface's own, then what the theme's rules declare over them. */
+function tokens(theme: string, scope: '.viewer') {
   const found: Record<string, string> = {};
+  postcss.parse(SURFACE).walkDecls((decl) => void (found[decl.prop] = decl.value));
   root.walkRules((rule: Rule) => {
-    const mine = rule.selectors.some((selector) => selector.includes(`[data-theme='${theme}']`) && (scope === ':has' ? selector.includes(':has(') : selector.endsWith(' .viewer')));
+    const mine = rule.selectors.some((selector) => selector.includes(`[data-theme='${theme}']`) && selector.endsWith(` ${scope}`));
     if (mine) rule.walkDecls((decl: Declaration) => void (found[decl.prop] = decl.value));
   });
   return found;
@@ -79,27 +84,28 @@ describe('the Viewer in Dark', () => {
     expect(CSS).not.toMatch(/data-theme=['"]?dark|:not\(\[data-theme/);
   });
 
-  it("falls back to v1.2.0's own values", () => {
-    expect(value(':global(body):has(.viewer)', 'background-color')).toBe('var(--gah-viewer-ground, #111513)');
-    expect(value('.viewer::backdrop', 'background')).toBe('var(--gah-viewer-ground, #111513)');
+  it("takes the site's own ground, inks and rules, on the backdrop too, and leaves the body's ground alone", () => {
+    for (const [name, gah] of [['ground', 'ground'], ['ink', 'ink'], ['ink-soft', 'ink-soft'], ['label', 'label'], ['rule', 'rule'], ['rule-strong', 'rule-strong']]) {
+      expect(SURFACE).toContain(`--cc-${name}: var(--gah-${gah});`);
+    }
+    expect(value('.viewer::backdrop', 'background')).toBe('var(--gah-ground)');
+    expect(CSS).not.toMatch(/body\)?:has\(\.viewer\)/);
     expect(value('.viewer', 'color-scheme')).toBe('var(--gah-color-scheme, dark)');
     expect(value('.image', 'outline')).toBe('var(--gah-viewer-image-outline, 1px solid var(--cc-rule))');
     expect(value('.image', 'object-fit')).toBe('var(--gah-viewer-fit, fill)');
     expect(value('.frame', 'box-shadow')).toBe('var(--viewer-surround)');
     expect(value('.caption', 'color')).toBe('var(--cc-caption-ink, inherit)');
     // One plain ground, as in every other theme.
-    expect(SURFACE).toContain('--cc-bands: none;');
+    expect(value('.viewer', 'background')).toBe('var(--cc-ground)');
   });
 });
 
 describe('the Viewer in Black (OLED)', () => {
   const site = siteTokens('black');
   const viewer = Object.fromEntries(Object.entries(tokens('black', '.viewer')).map(([name, set]) => [name, resolve(set, tokens('black', '.viewer'), site)]));
-  const html = tokens('black', ':has');
 
   it("is the print alone on the screen's black: no bands, solid black bars, no rules, no mat, a bare print", () => {
-    expect([viewer['--cc-ground'], viewer['--cc-chrome'], resolve(html['--gah-viewer-ground'], site)]).toEqual(['#000000', '#000000', '#000000']);
-    expect(viewer['--cc-bands']).toBe('none');
+    expect([viewer['--cc-ground'], viewer['--cc-chrome']]).toEqual(['#000000', '#000000']);
     expect(viewer['--cc-rule']).toBe('transparent');
     expect(viewer['--gah-surround-lg'], 'no mat').toBeUndefined();
     expect(viewer['--gah-room-lg'], 'no room for one').toBeUndefined();
@@ -108,7 +114,7 @@ describe('the Viewer in Black (OLED)', () => {
     expect(viewer['--gah-viewer-fit']).toBe('contain');
     // Its own ground, ink, label and strong rule are the site's Black, aliased.
     for (const [name, gah] of [['--cc-ground', '--gah-ground'], ['--cc-ink', '--gah-ink'], ['--cc-label', '--gah-label'], ['--cc-rule-strong', '--gah-rule-strong']]) {
-      expect(viewer[name], name).toBe(site[gah]);
+      expect(viewer[name], name).toBe(resolve(site[gah], site));
     }
   });
 
@@ -124,21 +130,26 @@ describe('the Viewer in Black (OLED)', () => {
   });
 });
 
+it.each(['dark', 'black', ...THEMES])('an arrow with nowhere to go still reads, at 3:1, in %s', (theme) => {
+  const share = /^color-mix\(in srgb, var\(--cc-label\) (\d+)%, transparent\)$/.exec(value(".step[aria-disabled='true']", 'color') ?? '')?.[1];
+  const site = siteTokens(theme);
+  const ground = rgba(site['--gah-ground']);
+  const [r, g, b, a] = rgba(resolve('var(--gah-label)', site));
+  expect(contrast(over(`rgba(${r}, ${g}, ${b}, ${(a * Number(share)) / 100})`, ground), ground)).toBeGreaterThanOrEqual(3);
+});
+
 describe.each(THEMES)('the Viewer in %s', (theme) => {
   const viewer = tokens(theme, '.viewer');
-  const html = tokens(theme, ':has');
 
   it('sets its whole room: no bands, its own inks, a solid panel, a matted print and no hairline', () => {
     for (const name of CC) expect(viewer[name], name).toBeDefined();
-    expect(viewer['--cc-bands']).toBe('none');
     // A transparent hairline, which forced colours paint in a system colour once they drop the surround.
     expect(viewer['--gah-viewer-image-outline']).toBe('1px solid transparent');
     expect(viewer['--gah-viewer-fit']).toBe('contain');
     expect(viewer['--gah-surround-lg']).toBeDefined();
     const site = siteTokens(theme);
     expect(rgba(resolve(viewer['--cc-chrome'], viewer, site))[3], 'the bars are solid').toBe(1);
-    // The body and the modal's backdrop are the same ground, the theme's own.
-    expect(resolve(html['--gah-viewer-ground'], site)).toBe(resolve(viewer['--cc-ground'], viewer, site));
+    // The body's and the modal's backdrop's too.
     expect(resolve(viewer['--cc-ground'], viewer, site)).toBe(site['--gah-ground']);
   });
 

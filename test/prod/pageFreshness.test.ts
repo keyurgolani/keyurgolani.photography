@@ -398,7 +398,7 @@ describe.skipIf(process.env.RUN_PROD_TESTS !== '1')('the pages in production mod
             expect(found.headings, `${where}: the h1`).toEqual([{ label: `${TITLE}${position}`, text: TITLE }]);
             expect(found.hiddenText.filter((text) => text === TITLE), `${where}: the shown title, aria-hidden`).toHaveLength(1);
             // The padded counter is for the eye alone.
-            expect(found.hiddenText.filter((text) => /^\d+ \/ \d+$/.test(text)), `${where}: the aria-hidden counter`).toEqual(['02 / 03']);
+            expect(found.hiddenText.filter((text) => /^\d+ \/ \d+$/.test(text)), `${where}: the aria-hidden counter`).toEqual(['2 / 3']);
             expect(found.paragraphs.filter((text) => text === CAPTION), `${where}: the caption`).toHaveLength(1);
             expect(found.alts, `${where}: the photograph's one img`).toEqual([viewerAlt]);
             expect(viewerAlt, 'the fixture describes the photograph').not.toBe('');
@@ -422,7 +422,7 @@ describe.skipIf(process.env.RUN_PROD_TESTS !== '1')('the pages in production mod
             expect(meta(head, 'og:url'), where).toEqual([`${SITE_URL}${viewerPath}`]);
             const images = meta(head, 'og:image');
             expect(images, `${where}: og:image`).toHaveLength(1);
-            expect(images[0], where).toMatch(new RegExp(`^${SITE_URL.replace(/\./g, '\\.')}/media/${viewerPhotoId}/\\S+/w1200\\.webp$`));
+            expect(images[0], where).toMatch(new RegExp(`^${SITE_URL.replace(/\./g, '\\.')}/media/${viewerPhotoId}/\\S+/share1-\\S+\\.jpg$`));
             expect(meta(head, 'catalog-revision'), where).toEqual([r2]);
             expect(markers(page.html).revisions, `${where}: every rev_ in it`).toEqual([r2]);
             // Nothing of it streamed in after </head>.

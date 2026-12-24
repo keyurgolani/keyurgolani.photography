@@ -174,7 +174,7 @@ describe('seriesPageOf on a revision', () => {
                 facts: {
                     photoCount: { value: 6, source: 'published-sequence' },
                     captured: { fromYear: yearOf(content.series[0].derived.capturedFrom), toYear: yearOf(content.series[0].derived.capturedTo), datedCount: 5, source: 'capture-dates' },
-                    locations: { values: ['Fixture location one', 'Fixture location two'], source: 'photograph-records' },
+                    locations: { values: ['Fixture location one', 'Fixture location two'], placedCount: 3, source: 'photograph-records' },
                 },
                 cover: {
                     photoId: P[1],
@@ -196,6 +196,7 @@ describe('seriesPageOf on a revision', () => {
                     position: index + 1,
                     title: photoId === P[0] ? 'Fixture title one' : null,
                     description: described(photoId),
+                    caption: photoId === P[0] ? 'Fixture caption one.' : null,
                     href: `/work/fixture-a/photo/${photoId}`,
                     image: entryImage(photoId),
                 })),
@@ -207,7 +208,7 @@ describe('seriesPageOf on a revision', () => {
                     canonicalPath: '/work/fixture-a',
                     title: 'Fixture series 01',
                     description: 'Fixture short statement for series 01.',
-                    shareImage: { path: cover.variants.w1200.webp.url, width: cover.variants.w1200.webp.width, height: cover.variants.w1200.webp.height, alt: described(P[1]) },
+                    shareImage: { path: expect.stringMatching(new RegExp(`^${cover.variants.w1200.webp.url.replace('w1200.webp', 'share1-')}(whole|\\d+-\\d+)\\.jpg$`)), width: 1200, height: 630, alt: described(P[1]) },
                 },
             },
         });
@@ -682,7 +683,7 @@ describe('derived facts', () => {
     });
 
     it('list each authored location once, trimmed, in sequence order, and none when no member has one', () => {
-        expect(page(readerOf(content).getSeriesPage('fixture-a')).facts.locations).toEqual({ values: ['Fixture location one', 'Fixture location two'], source: 'photograph-records' });
+        expect(page(readerOf(content).getSeriesPage('fixture-a')).facts.locations).toEqual({ values: ['Fixture location one', 'Fixture location two'], placedCount: 3, source: 'photograph-records' });
         expect(page(readerOf(content).getSeriesPage('fixture-b')).facts.locations).toBeNull();
     });
 
@@ -722,22 +723,22 @@ describe('the authored copy and metadata inputs', () => {
         decorative.series[0].shortStatement = '  ';
         const result = page(readerOf(decorative).getSeriesPage('fixture-a'));
         expect(result.metadata.shareImage?.alt).toBe('Fixture series 01, cover photograph');
-        expect(result.metadata.shareImage?.path).toBe(photoOf(content, P[3]).variants.w1200.webp.url);
+        expect(result.metadata.shareImage?.path).toContain(photoOf(content, P[3]).variants.w1200.webp.url.replace('w1200.webp', 'share1-'));
         expect(result.metadata.description).toBeNull();
     });
 
     it('gives paths only, never an origin, so the page makes them absolute or leaves them out', () => {
         const json = JSON.stringify(page(readerOf(content).getSeriesPage('fixture-a')).metadata);
         expect(json).not.toMatch(/https?:|localhost|\/\/[a-z]/);
-        expect(page(readerOf(content).getSeriesPage('fixture-a')).metadata.shareImage?.path).toMatch(/^\/media\/ph_[^/]+\/sha256-[0-9a-f]{64}\/p_[0-9a-f]{16}\/w1200\.webp$/);
+        expect(page(readerOf(content).getSeriesPage('fixture-a')).metadata.shareImage?.path).toMatch(/^\/media\/ph_[^/]+\/sha256-[0-9a-f]{64}\/p_[0-9a-f]{16}\/share1-(whole|\d+-\d+)\.jpg$/);
     });
 });
 
 describe('the allowlist', () => {
-    it('returns only the approved fields: no accent, aliases, caption, credit, per-photo date, camera facts, profile, or source', () => {
+    it('returns only the approved fields: no accent, aliases, credit, per-photo date, camera facts, profile, or source', () => {
         const result = page(readerOf(revisionContent()).getSeriesPage('fixture-a'));
         expect(Object.keys(result).sort()).toEqual(['authored', 'catalogRevision', 'chapters', 'cover', 'entries', 'facts', 'focusPhotoId', 'href', 'id', 'metadata', 'next', 'nextHref', 'prevHref', 'slug', 'total', 'workHref']);
-        expect(Object.keys(result.entries[0]).sort()).toEqual(['description', 'href', 'image', 'photoId', 'position', 'title']);
+        expect(Object.keys(result.entries[0]).sort()).toEqual(['caption', 'description', 'href', 'image', 'photoId', 'position', 'title']);
         expect(Object.keys(result.cover ?? {}).sort()).toEqual(['crop', 'description', 'focalPoint', 'href', 'image', 'photoId', 'position', 'title']);
         expect(Object.keys(result.metadata).sort()).toEqual(['canonicalPath', 'description', 'shareImage', 'title']);
         // The next series is its cover, its title and its link, never a record.
@@ -746,7 +747,7 @@ describe('the allowlist', () => {
         expect(Object.keys(result.next?.cover?.image ?? {}).sort()).toEqual(['height', 'variants', 'width']);
         // The cover's own files carry its photograph's ID, so its image is left out of the search below.
         const json = JSON.stringify({ ...result, next: { ...result.next, cover: null } });
-        for (const leak of ['#a0b0c0', '#c08040', 'accent', 'old-fixture-a', 'slugAliases', 'Fixture caption', 'Fixture credit', 'Fixture Make', 'Fixture Model', 'technical', 'profileId', 'assetRevision', 'fixture-source-one', 'openingPhotoId', 'ser_fixture-b', 'fixture-draft', 'fixture-hidden', P[7], P[8], P[9]]) {
+        for (const leak of ['#a0b0c0', '#c08040', 'accent', 'old-fixture-a', 'slugAliases', 'Fixture credit', 'Fixture Make', 'Fixture Model', 'technical', 'profileId', 'assetRevision', 'fixture-source-one', 'openingPhotoId', 'ser_fixture-b', 'fixture-draft', 'fixture-hidden', P[7], P[8], P[9]]) {
             expect(json).not.toContain(leak);
         }
     });

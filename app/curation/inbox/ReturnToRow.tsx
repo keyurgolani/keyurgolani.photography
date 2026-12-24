@@ -36,6 +36,9 @@ function restore(fromCache: boolean) {
         if (asked !== null) document.getElementById('inbox-heading')?.focus();
         return;
     }
+    // The row may be in the held group, which is folded on the list view.
+    const fold = target.closest('details');
+    if (fold) fold.open = true;
     if (row?.id === id) window.scrollTo(0, row.scrollY);
     // The list can change while the item is open (a decision moves its row to another group), so the row has to end up in view.
     const box = target.getBoundingClientRect();

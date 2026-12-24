@@ -508,13 +508,53 @@ export function evaluateCuratorRequest(
 export const LOGIN_PAGE = '/curation/login';
 
 /**
+ * The curator pages a sign-in may go on to, each by a name of its own. The
+ * login's address carries the name as `to`, never a path, so nothing in that
+ * address can lead off this site, or to a page that isn't one of these: a
+ * name that isn't here leads to /curation, as no name does.
+ */
+const NAMED_PAGES: ReadonlyMap<string, string> = new Map([
+    ['inbox', '/curation/inbox'],
+    ['series', '/curation/series'],
+    ['publish', '/curation/publish'],
+]);
+/** One series' page (catalog/schema.ts's SERIES_ID_RE), and one Inbox item (events.ts's EVENT_ID_RE). */
+const SERIES_NAME_RE = /^ser_[a-z0-9][a-z0-9_-]{1,62}$/;
+const ITEM_NAME_RE = /^evt_[0-9a-f]{24}$/;
+
+/** Where a sign-in goes: the page `name` names, else /curation. */
+export function pageAfterLogin(name: unknown): string {
+    if (typeof name !== 'string') return '/curation';
+    if (SERIES_NAME_RE.test(name)) return `/curation/series/${name}`;
+    if (ITEM_NAME_RE.test(name)) return `/curation/inbox?item=${name}`;
+    return NAMED_PAGES.get(name) ?? '/curation';
+}
+
+/** The name of the page asked for, or null for one a sign-in doesn't go on to. Its query is left behind but for an Inbox item. */
+export function pageName(pathname: string, item: string | null): string | null {
+    if (pathname === '/curation/inbox' && item !== null && ITEM_NAME_RE.test(item)) return item;
+    for (const [name, page] of NAMED_PAGES) if (page === pathname) return name;
+    const series = pathname.startsWith('/curation/series/') ? pathname.slice('/curation/series/'.length) : '';
+    return SERIES_NAME_RE.test(series) ? series : null;
+}
+
+/** The login page with `notice`, keeping where the sign-in goes, when `name` is one it can go to. */
+export function loginPath(notice: 'ended' | 'failed' | null, name: unknown): string {
+    const kept = typeof name === 'string' && pageAfterLogin(name) !== '/curation' ? `to=${name}` : null;
+    const query = [notice && `${notice}=1`, kept].filter(Boolean).join('&');
+    return query ? `${LOGIN_PAGE}?${query}` : LOGIN_PAGE;
+}
+
+/**
  * Where a page read without a live session goes: the login page, with
  * `?ended=1` when the request did send a `curator_session` cookie, so the
- * page can say the session ended. That tells the browser only that it sent
- * a cookie, which it already knows: not why the cookie stopped counting.
+ * page can say the session ended, and the page's own name (pageName()), so
+ * signing in goes back to it. That tells the browser only what it asked for
+ * and that it sent a cookie, which it already knows: not why the cookie
+ * stopped counting.
  */
-export function loginRedirectPath(cookieHeader: string | null): string {
-    return sessionCookieValues(cookieHeader).some((value) => value !== '') ? `${LOGIN_PAGE}?ended=1` : LOGIN_PAGE;
+export function loginRedirectPath(cookieHeader: string | null, name: string | null = null): string {
+    return loginPath(sessionCookieValues(cookieHeader).some((value) => value !== '') ? 'ended' : null, name);
 }
 
 /** Where logout sends the browser, so the login page can say it worked. */

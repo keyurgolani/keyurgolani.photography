@@ -114,7 +114,8 @@ describe('the curator in Dark', () => {
 
 // The design review's P2-1: the selected row's outline lies on the rules around it, so no edge reads as two lines.
 describe("the selected row's outline", () => {
-    const rule = [...curator.matchAll(/\n\.item\[aria-current='true'\] \{([^}]*)\}/g)].map((m) => m[1]).find((body) => body.includes('box-shadow')) ?? '';
+    // On the row, not its link, so the tick box is inside it (m-254): the row's own rules, and those of what's in it.
+    const rule = [...curator.matchAll(/\n\.items > :has\(> \.item\[aria-current='true'\]\)(?: > \*)? \{([^}]*)\}/g)].map((m) => m[1]).join('');
     const outline = 'var(--curator-selected-row-rule, var(--curator-selected-rule, var(--gah-rule-strong)))';
 
     it("takes the row's own separator as its bottom edge", () => {
@@ -144,25 +145,34 @@ describe("the selected row's outline", () => {
     });
 
     it("gives the phone's list view its plain separator back", () => {
-        expect(curator).toMatch(/\.body\[data-view='list'\] \.item\[aria-current='true'\] \{\s*border-bottom-color: var\(--curator-rule\);/);
+        expect(curator).toMatch(/\.body\[data-view='list'\] \.items > :has\(> \.item\[aria-current='true'\]\) > \* \{\s*border-bottom-color: var\(--curator-rule\);/);
     });
 });
 
 const login = read('app/curation/login/login.module.css');
+/** The sign-in's field, as its rule draws it: the theme's mat, or Dark's own fill where there is none. */
+const loginField = (theme: string) => (theme === 'dark' ? /\.input \{[^}]*background: var\(--gah-mat-fill, (#[0-9a-f]{6})\);/.exec(login)![1] : block(themes, `html[data-theme='${theme}']`, '--gah-mat-fill')['--gah-mat-fill']);
 const LOGIN: Record<string, Record<string, string>> = {
     dark: { ...today, ...block(login, '.page', '--login-header') },
     light: { ...THEMES.light, ...block(login, '.page', '--login-header'), ...block(login, ":global(html[data-theme='light']) .page") },
     bright: { ...THEMES.bright, ...block(login, '.page', '--login-header'), ...block(login, ":global(html[data-theme='bright']) .page") },    black: { ...THEMES.black, ...block(login, '.page', '--login-header'), ...block(login, ":global(html[data-theme='black']) .page") },
 };
 
-describe.each(Object.entries(LOGIN))('the sign-in in %s', (_, t) => {
+describe.each(Object.entries(LOGIN))('the sign-in in %s', (theme, t) => {
     const page = parse(t['--curator-page'] ?? t['--gah-surface']);
     const on = (fg: string, ground: Rgba) => ratio(over(parse(fg), ground), ground);
 
     it('reads: the ink on its header, its ground and its field; the field\'s edge at 3:1', () => {
-        for (const surface of ['--login-header', '--login-field']) expect(on(t['--gah-ink'], over(parse(t[surface]), page)), surface).toBeGreaterThanOrEqual(4.5);
+        for (const surface of [t['--login-header'], loginField(theme)]) expect(on(t['--gah-ink'], over(parse(surface), page)), surface).toBeGreaterThanOrEqual(4.5);
+        expect(on(t['--gah-ink-soft'], over(parse(loginField(theme)), page)), "the field's Show").toBeGreaterThanOrEqual(4.5);
         expect(on(t['--gah-ink-soft'], page), 'soft ink on the ground').toBeGreaterThanOrEqual(4.5);
-        expect(on(t['--gah-rule-strong'], over(parse(t['--login-field']), page)), "the field's edge").toBeGreaterThanOrEqual(3);
+        expect(on(t['--gah-rule-strong'], over(parse(loginField(theme)), page)), "the field's edge").toBeGreaterThanOrEqual(3);
+    });
+
+    it("stands on the other screens' ground, the canvas under it too, so signing in changes no shade", () => {
+        const themed = theme === 'light' || theme === 'bright' ? block(login, ":global(html[data-theme='light']):has(.page),\n:global(html[data-theme='bright']):has(.page)")['--login-ground'] : undefined;
+        expect(themed ? parse(t[/var\((.+)\)/.exec(themed)![1]]) : parse(t['--gah-surface'])).toEqual(page);
+        expect(login.match(/background: var\(--login-ground, var\(--gah-surface\)\);/g)).toHaveLength(2);
     });
 
     it('reads its notices', () => {
@@ -229,7 +239,7 @@ describe('the sign-in in Black', () => {
 
     it("has no header rule and no surfaces (C2-5): the header and the field are the screen's own black", () => {
         expect(t['--login-rule']).toBe('transparent');
-        expect([t['--login-header'], t['--login-field']]).toEqual(['#000000', '#000000']);
+        expect([t['--login-header'], loginField('black')]).toEqual(['#000000', '#000000']);
     });
 });
 
@@ -248,5 +258,13 @@ describe('the 503 in Black', () => {
 
     it('fills the KG mark', () => {
         expect(source).toContain("'html[data-theme=black] .mark{border-color:#fff;background:#fff;color:#000}'");
+    });
+});
+
+describe("the Publish screen's headings", () => {
+    it.each(['.groupHeading', '.warningsHeading', '.resultHeading'])('sets %s in the sans, as every other heading there (gc-11)', (selector) => {
+        const css = read('app/curation/publish/publish.module.css');
+        const rule = new RegExp(`\\n\\${selector} \\{([^}]*)\\}`).exec(css);
+        expect(rule?.[1]).toContain('font-family: var(--gah-font-sans)');
     });
 });

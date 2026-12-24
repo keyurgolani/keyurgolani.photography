@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { restampable, STAMPED_FIELDS } from '../catalog/review';
-import { applySequenceOp, applySeriesOp, sequenceContext, type SeriesOp } from '../catalog/sequence';
+import { applySequenceOp, applySeriesOp, sequenceContext, type Consequence, type SeriesOp } from '../catalog/sequence';
 import type { AuthoredAlt, AuthoredPhoto, AuthoredSeries } from '../catalog/types';
+import { isDeletedSeries } from '../catalog/deleted-series';
 import { readActivePointer, readAuthoredRecord, readAuthoredSeries } from '../catalog/working-layer';
 import { AUTHORED_LEASE_MS, AUTHORED_LOCK, AUTHORED_WAIT_MS, AuthoredWriteError, writeAuthoredRecord } from '../catalog/working-layer-writer';
 import { createDecision, writeDecision } from '../identity/decisions';
@@ -10,6 +11,7 @@ import type { Registry } from '../identity/types';
 import { dataRootStatus } from '../storage/config';
 import { LockTimeoutError, withLock, type LockContext } from '../storage/lock';
 import { pendingMergeOf, pendingRestoreOf } from './binds';
+import { cannotBeRead, movedOn } from './damaged';
 import { backAtItsPath, unplacedApproval, type CurationDecision, type CurationEvent, type CurationEventStatus, type CuratorDescription, type CuratorEdits, type Placement } from './events';
 import { mergeBlockers, photoHolders } from './holders';
 import { ownerCopyOf } from './owner-copy';
@@ -17,6 +19,7 @@ import { placementIndex } from './placement';
 import { draftPlanText, readDraftPlan, replacedBy } from './pins';
 import { EventMovedError, EventUnusableError, readEvent, withCurationLock, writeEvent } from './repository';
 import { PLACEMENT_PRODUCER, placementFor } from './suggest';
+import { currentEdits, outdatedWords, recordWords, savedOver, typedOverOlder, unseenNewer, type ItemWords, type WordsName } from './words';
 
 /**
  * The curator's actions on an inbox event: edit, approve, defer, dismiss,
@@ -76,9 +79,14 @@ export interface Choices {
     placement?: Placement;
     /** Null clears an edited description. */
     description?: CuratorDescription | null;
+    /** Null takes the title off. */
+    title?: string | null;
+    /** The title and description the page showed, null for none: one typed over what the photo record no longer holds is refused. */
+    shown?: Partial<ItemWords>;
 }
 
-class ActionFailure extends Error {
+/** Exported for the resolutions' matchRefusal(), which reads one without acting. */
+export class ActionFailure extends Error {
     readonly code: ActionErrorCode;
     readonly writes?: WrittenRecord[];
 
@@ -162,6 +170,10 @@ export function decided(step: Step, input: ActionInput, decision: Omit<CurationD
     };
 }
 
+/** The photo record's title or description changed after the page showed it, as from the series' page, so nothing is written over it. */
+const wordsMoved = (photoId: string | null, name: WordsName): never =>
+    fail('stale', `${photoId}'s ${name} changed since the item was shown. Show it again and review it. Nothing was written.`);
+
 const OPEN_STATES: readonly CurationEventStatus[] = ['open', 'deferred', 'failed'];
 
 /** Save the curator's edits to the suggestions. Writes only the event. */
@@ -170,8 +182,8 @@ export function editEvent(input: ActionInput & { choices: Choices }): Promise<Ac
         const { event } = step;
         requireStatus(event, OPEN_STATES, 'edited');
         const { choices } = input;
-        if (choices.seriesId === undefined && choices.placement === undefined && choices.description === undefined) {
-            fail('needs-choice', 'edit needs a series, a position, or a description to save.');
+        if (choices.seriesId === undefined && choices.placement === undefined && choices.description === undefined && choices.title === undefined) {
+            fail('needs-choice', 'edit needs a series, a position, a title, or a description to save.');
         }
         if ((choices.seriesId !== undefined || choices.placement !== undefined) && event.type !== 'new') {
             fail('refused', `A ${event.type} event keeps its series and position. Only a new photograph's can be edited.`);
@@ -181,13 +193,19 @@ export function editEvent(input: ActionInput & { choices: Choices }): Promise<Ac
             if (series === null) fail('needs-choice', 'A position needs a series: pass --series <id> with it.');
         }
         const before = event.edits;
+        const words = choices.title === undefined && choices.description === undefined ? null : recordWords(event.photoId === null ? null : await readAuthored<AuthoredPhoto>(path.resolve(/*turbopackIgnore: true*/ input.root), 'photo', event.photoId));
+        const older = words && typedOverOlder(choices, choices.shown, currentEdits(before, outdatedWords(before, words)), words);
+        if (older) wordsMoved(event.photoId, older);
         const edits: CuratorEdits = {
             ...(before?.seriesId === undefined ? {} : { seriesId: before.seriesId }),
             ...(before?.placement === undefined ? {} : { placement: before.placement }),
             ...(before?.description === undefined ? {} : { description: before.description }),
+            ...(before?.title === undefined ? {} : { title: before.title }),
             ...(choices.seriesId === undefined ? {} : { seriesId: choices.seriesId }),
             ...(choices.placement === undefined ? {} : { placement: choices.placement }),
             ...(choices.description === undefined ? {} : { description: choices.description }),
+            ...(choices.title === undefined ? {} : { title: choices.title }),
+            ...(words === null ? (before?.over === undefined ? {} : { over: before.over }) : savedOver(choices, before, words)),
             editedAt: step.at,
             editedBy: input.actor,
         };
@@ -230,8 +248,16 @@ export function dismissEvent(input: ActionInput & { reason: string }): Promise<A
                 fail('refused', `${event.photoId}'s source is missing, and ${holders.join(' and ')} still ${holders.length === 1 ? 'references' : 'reference'} it, so it can't be dismissed. Restore the source, or remove it from the series and publish first. Nothing was written.`);
             }
         }
-        return { event: decided(step, input, { action: 'dismiss', reason: input.reason }, 'dismissed'), notes: ['Dismissed.'] };
+        return { event: decided(step, input, { action: 'dismiss', reason: input.reason }, 'dismissed'), notes: ['Dismissed.', ...(await stillHeld(path.resolve(/*turbopackIgnore: true*/ input.root), event))] };
     });
+}
+
+/** That a dismissal takes a photograph an approval placed out of no series, naming each that holds it (gc-1). */
+async function stillHeld(root: string, event: CurationEvent): Promise<string[]> {
+    if (event.type !== 'new' || event.photoId === null || !event.decisions.some((decision) => decision.action === 'approve')) return [];
+    const index = await placementIndex(root);
+    if ('unknown' in index) return ["Can't tell whether a series still holds this photograph."];
+    return (index.get(event.photoId)?.seriesIds ?? []).map((id) => `${id} still holds this photograph, since dismissing takes it out of no series.`);
 }
 
 /**
@@ -307,6 +333,9 @@ export function retryEvent(input: ActionInput & { reason?: string }): Promise<Ac
         const photoId = event.photoId as string;
         const assetRevision = event.assetRevision as string;
         if (!Object.hasOwn(registry.photos, photoId)) fail('refused', `The registry has no photo ${photoId}. Nothing was written.`);
+        if (movedOn(event, registry)) {
+            fail('refused', `The file of ${photoId} is ${registry.photos[photoId].source.observedRevision} now, so trying ${assetRevision} again would make nothing. Review the newer file's own item, and dismiss this one. Nothing was written.`);
+        }
         if (failure !== 'undecodable' && !hasFailedBuild(registry, photoId, assetRevision)) {
             fail('refused', `Nothing failed for ${photoId} at ${assetRevision}, so there is nothing to retry.`);
         }
@@ -367,6 +396,20 @@ function suggestedPlacementNow(event: CurationEvent, series: AuthoredSeries, reg
     return typeof stored === 'object' && !members.includes(stored.after) ? 'end' : stored;
 }
 
+/** What taking a photograph out of a series changed besides, by ID. Archive's notes and a move's both say it. */
+export function consequenceText(consequence: Consequence): string {
+    switch (consequence.kind) {
+        case 'cover-cleared':
+            return `${consequence.seriesId} has no cover now. A published series needs one, so set another before publishing.`;
+        case 'focal-point-dropped':
+            return `${consequence.seriesId}'s cover focal point went with it.`;
+        case 'opening-cleared':
+            return `${consequence.seriesId} has no opening photograph now.`;
+        case 'chapter-anchor-moved':
+            return `${consequence.seriesId}'s chapter ${consequence.chapterId} starts at ${consequence.toPhotoId} now.`;
+    }
+}
+
 /** The refusal for "unassigned" while a series that might hold the photo can't be read. The page words it through lib/curation/inbox-form.ts. */
 function unreadableSeriesMessage(unreadable: readonly string[], photoId: string): string {
     return `The series ${unreadable.join(' and ')} can't be read, so nothing shows whether one holds ${photoId}. Fix the series first. Nothing was written.`;
@@ -380,6 +423,8 @@ function unreadableSeriesMessage(unreadable: readonly string[], photoId: string)
 export interface ApproveFaults {
     /** After the photo record is written, before the placement. A test can commit the series here as a writer past its lease would. */
     beforePlacement?(): void | Promise<void>;
+    /** After a move's new place is written, before the photograph leaves the old series. */
+    beforeLeaving?(): void | Promise<void>;
 }
 
 export function approveEvent(
@@ -395,8 +440,9 @@ export function approveEvent(
          */
         keepPlaced?: boolean;
         /**
-         * A8 review S2: refuse "unassigned" for an item with a series saved on it, which the inbox's bulk Leave
-         * unassigned would otherwise drop. Checked under the lock, so a series saved after the page loaded counts.
+         * A8 review S2: refuse any other choice for an item with a series saved on it, which the inbox's bulk Leave
+         * unassigned and Put in series would otherwise drop. Checked under the lock, so a series saved after the page
+         * loaded counts, and so does another series that holds the photograph by then.
          */
         keepSavedSeries?: boolean;
         /**
@@ -405,13 +451,20 @@ export function approveEvent(
          * which a page loaded earlier offered Restore for, is stale and nothing is written.
          */
         restoreOnly?: boolean;
+        /**
+         * The series the photograph moves out of, as the inbox page showed it, when the approval puts it in another
+         * one. The page sets it; the CLI leaves it off, so its approve only ever adds. Every step is checked before
+         * anything is written, and the new place is written first. A series that no longer holds it has nothing to leave.
+         */
+        moveFrom?: string;
     },
 ): Promise<ActionOutcome> {
     return act(input, async (step) => {
         const { event } = step;
-        // A saved "Leave unassigned" (null) is the same choice, so only a saved series is refused.
-        if (input.keepSavedSeries && input.choices.seriesId === null && typeof event.edits?.seriesId === 'string') {
-            fail('refused', `${event.id} has the series ${event.edits.seriesId} saved on it, so leaving it unassigned would drop that choice. Approve it with that series, or change it first. Nothing was written.`);
+        // A saved "Leave unassigned" (null) isn't a series to keep, so only a saved series is refused.
+        if (input.keepSavedSeries && typeof event.edits?.seriesId === 'string' && event.edits.seriesId !== input.choices.seriesId) {
+            const other = input.choices.seriesId === null ? 'leaving it unassigned' : 'putting it in another';
+            fail('refused', `${event.id} has the series ${event.edits.seriesId} saved on it, so ${other} would drop that choice. Approve it with that series, or change it first. Nothing was written.`);
         }
         if (event.type !== 'new') {
             const owner = event.type === 'ambiguous' ? 'curation resolve or curation bind --to' : event.type === 'replacement' || event.type === 'missing' ? "#17's confirm and archive steps" : 'dismiss';
@@ -446,10 +499,14 @@ export function approveEvent(
         if (original !== undefined && original.sourceHealth === 'archived' && original.mergedInto === undefined) {
             return restoreArchived(step, input, root, photoId, original.photoId, photo.source.path);
         }
+        if (!input.restoreOnly && cannotBeRead(registry, photoId, assetRevision)) {
+            fail('refused', `${photoId}'s file can't be decoded, so there is nothing to place. Put a good copy in its place in the library. Nothing was written.`);
+        }
         if (input.restoreOnly) fail('stale', `${photoId}'s bytes are no archived photograph's now, so there is nothing to restore. Nothing was written.`);
 
         const writes: WrittenRecord[] = [];
         const notes: string[] = [];
+        let moved: string[] = [];
         try {
             await withLock(AUTHORED_LOCK, { root, leaseMs: AUTHORED_LEASE_MS, waitMs: input.waitMs ?? AUTHORED_WAIT_MS }, async (authored) => {
                 // A publish may have moved the active revision while this waited for the hold.
@@ -471,25 +528,31 @@ export function approveEvent(
                         choices = { ...choices, seriesId: null };
                     }
                 }
-                resolved = resolveChoices(event, choices);
+                const existing = await readAuthored<AuthoredPhoto>(root, 'photo', photoId);
+                const words = recordWords(existing);
+                const outdated = outdatedWords(event.edits, words);
+                // Words saved here before the photo record's own changed give way to them.
+                const edits = currentEdits(event.edits, outdated);
+                resolved = resolveChoices({ ...event, edits }, choices);
                 const { seriesId, picked, description } = resolved;
                 let placement = resolved.placement;
-                const existing = await readAuthored<AuthoredPhoto>(root, 'photo', photoId);
                 // Check the placement before writing anything, so a refused one leaves the working layer as it was.
                 let op: SeriesOp | null = null;
                 let series: AuthoredSeries | null = null;
-                if (seriesId === null && input.keepPlaced) {
-                    // Approving never takes a photograph out of a series, so the page can't record "unassigned" for one a series holds.
+                let leaving: AuthoredSeries | null = null;
+                if ((seriesId === null && input.keepPlaced) || (seriesId !== null && input.keepSavedSeries)) {
+                    // Approving never takes a photograph out of a series, so the page can't record "unassigned" for one a
+                    // series holds, nor its bulk Put in series put one that another series holds in a second.
                     const all = await readAuthoredSeries(root);
                     const unreadable = all.problems.filter((problem) => problem.kind === 'series').map((problem) => problem.id);
                     // As #8's membership check does: a series that can't be read might hold it, so nothing shows it's free.
                     if (unreadable.length > 0) fail('refused', unreadableSeriesMessage(unreadable, photoId));
-                    const holding = all.series.filter((entry) => entry.photoIds.includes(photoId)).map((entry) => entry.id);
+                    const holding = all.series.filter((entry) => entry.id !== seriesId && entry.photoIds.includes(photoId)).map((entry) => entry.id);
                     if (holding.length > 0) fail('refused', `${photoId} is already in ${holding.join(' and ')}, and an approval doesn't take a photograph out of a series. Nothing was written.`);
                 }
                 if (seriesId !== null && placement !== null) {
                     series = await readAuthored<AuthoredSeries>(root, 'series', seriesId);
-                    if (series === null) fail('refused', `There is no series ${seriesId}. Nothing was written.`);
+                    if (series === null || isDeletedSeries(series)) fail('refused', `There is no series ${seriesId}. Nothing was written.`);
                     const target = series as AuthoredSeries;
                     // A8 review S3: a suggested position was worked out when the item opened, so it's worked out again
                     // here, against the series as the authored lock holds it: a batch then lands in date order, and an
@@ -498,6 +561,14 @@ export function approveEvent(
                         placement = suggestedPlacementNow(event, target, registry, placement as Placement, step.at);
                         resolved = { ...resolved, placement };
                     }
+                    if (input.moveFrom !== undefined && input.moveFrom !== seriesId) {
+                        const from = await readAuthored<AuthoredSeries>(root, 'series', input.moveFrom);
+                        leaving = from?.photoIds.includes(photoId) ? from : null;
+                    }
+                    if (leaving !== null) {
+                        const checked = applySeriesOp(leaving, { kind: 'remove', seriesId: leaving.id, photoId }, sequenceContext({ registry, series: [leaving] }));
+                        if (!checked.ok) fail('refused', `${photoId} can't leave ${leaving.id}: ${checked.error.message} (${checked.error.code}). Nothing was written.`);
+                    }
                     const member = target.photoIds.includes(photoId);
                     if (member && !picked) {
                         // Already placed, and nobody picked a position: it keeps its place.
@@ -505,7 +576,7 @@ export function approveEvent(
                     } else {
                         op = member ? { kind: 'move', seriesId, photoId, at: placement } : { kind: 'insert', seriesId, photoId, at: placement };
                         const all = await readAuthoredSeries(root);
-                        const context = sequenceContext({ registry, series: all.series, unreadable: all.problems.filter((problem) => problem.kind === 'series').map((problem) => problem.id) });
+                        const context = sequenceContext({ registry, series: all.series.filter((entry) => entry.id !== leaving?.id), unreadable: all.problems.filter((problem) => problem.kind === 'series').map((problem) => problem.id) });
                         const checked = applySeriesOp(target, op, context);
                         if (!checked.ok) fail('refused', `${checked.error.message} (${checked.error.code}). Nothing was written.`);
                         if (checked.ok && !checked.changed) op = null;
@@ -515,16 +586,25 @@ export function approveEvent(
                 if (existing && existing.assetRevision !== assetRevision) {
                     fail('refused', `${photoId}'s photo record pins ${existing.assetRevision}, not this event's ${assetRevision}. Confirming new bytes for a photograph is #17's. Nothing was written.`);
                 }
+                const unseen = unseenNewer(choices, choices.shown, outdated, words);
+                const older = typedOverOlder(choices, choices.shown, edits, words) ?? (choices.shown ? unseen : null);
+                if (older) wordsMoved(photoId, older);
+                // With no page to have shown them, as from the list's bulk actions or the CLI, the curator chooses on the item.
+                if (unseen) fail('stale', `${photoId}'s ${unseen} changed after one was saved on this item, so approving it would use the older one or drop it. Open the item in the Inbox to choose. Nothing was written.`);
+                // As the description's: the command's, then the saved edit's, then what the photo record holds. Null takes it off.
+                const wanted = choices.title !== undefined ? choices.title : edits?.title;
+                const title = wanted === undefined ? existing?.title : wanted ?? undefined;
                 // A clear wins over what the photo record holds, so a reopened item can withdraw a description or the decorative flag.
                 const alt: AuthoredAlt = description === null ? null : description ? altOf(description) : existing?.alt ?? null;
-                const unchanged = existing !== null && JSON.stringify(existing.alt) === JSON.stringify(alt);
+                const unchanged = existing !== null && JSON.stringify(existing.alt) === JSON.stringify(alt) && existing.title === title;
                 // #16: what the curator reviewed, stamped on every field these writes change. The approval also vouches
                 // again for the photo record it places, so each field reviewed against another base, as after a
                 // rollback, is stamped against this one. A hand edit, a suggestion, or a confirm's bytes stay as they were.
                 const restamp = existing ? restampable(existing, STAMPED_FIELDS.photo, step.active) : [];
                 const review = { baseRevisionId: step.active, event: { id: event.id, version: event.version }, actor: input.actor, reviewedAt: step.at, ...(restamp.length > 0 ? { restamp } : {}) };
                 if (!unchanged || restamp.length > 0) {
-                    const record = existing ? { ...existing, alt } : { kind: 'photo' as const, id: photoId, assetRevision, alt };
+                    const record = { ...(existing ?? { kind: 'photo' as const, id: photoId, assetRevision }), alt, title };
+                    if (title === undefined) delete record.title;
                     const written = await writeAuthoredRecord(record, { expectedVersion: existing?.version ?? 0, lock: authored, root, review });
                     writes.push({ record: `photo:${photoId}`, version: written.version });
                 }
@@ -533,7 +613,7 @@ export function approveEvent(
 
                 if (op !== null && series !== null) {
                     await input.faults?.beforePlacement?.();
-                    const result = await applySequenceOp({ dataRoot: root }, op, { expectedVersion: series.version, actor: { kind: 'inbox-approval', ref: event.id }, lock: authored, review });
+                    const result = await applySequenceOp({ dataRoot: root }, op, { expectedVersion: series.version, actor: { kind: 'inbox-approval', ref: event.id }, lock: authored, review, ...(leaving ? { leaving: leaving.id } : {}) });
                     if (!result.ok) {
                         const code = result.error.code === 'version-conflict' || result.error.code === 'authored-locked' ? 'stale' : 'refused';
                         // The placement was checked before anything was written, so only a writer past its lease or a hand edit gets here.
@@ -543,6 +623,19 @@ export function approveEvent(
                         fail(code, landed, writes);
                     }
                     if (result.ok && result.changed) writes.push({ record: `series:${op.seriesId}`, version: result.version });
+                }
+                if (leaving !== null) {
+                    await input.faults?.beforeLeaving?.();
+                    const result = await applySequenceOp({ dataRoot: root }, { kind: 'remove', seriesId: leaving.id, photoId }, { expectedVersion: leaving.version, actor: { kind: 'inbox-approval', ref: event.id }, lock: authored, review });
+                    if (!result.ok) {
+                        // Checked before anything was written, so only a hand edit or a writer past its lease gets here.
+                        const landed = writes.length > 0 ? `${writes.map((entry) => `${entry.record} v${entry.version}`).join(', ')} landed, but ${leaving.id} still lists ${photoId}` : `${leaving.id} still lists ${photoId}`;
+                        fail(result.error.code === 'version-conflict' ? 'stale' : 'refused', `${landed}: ${result.error.message} (${result.error.code}). The event is unchanged. Approve again to finish it.`, writes);
+                    }
+                    if (result.ok) {
+                        writes.push({ record: `series:${leaving.id}`, version: result.version });
+                        moved = [`Moved from ${leaving.id} to ${seriesId}.`, ...result.consequences.map(consequenceText)];
+                    }
                 }
             });
         } catch (error) {
@@ -555,6 +648,7 @@ export function approveEvent(
         }
 
         const { seriesId, placement } = resolved;
+        notes.unshift(...moved);
         if (seriesId === null) notes.unshift('Approved and left unassigned: the photo record is in the draft, in no series.');
         else if (kept) notes.unshift(`Approved into ${seriesId}, where it kept its place, in the draft. Nothing is published until photos publish runs.`);
         else notes.unshift(`Approved into ${seriesId} at ${placementText(placement as Placement)}, in the draft. Nothing is published until photos publish runs.`);
@@ -562,10 +656,12 @@ export function approveEvent(
         // working layer, and a reopen and approve keeps any hand reorder.
         let edits = event.edits;
         if (edits !== null) {
-            const { placement: _placement, seriesId: _series, description: _description, ...rest } = edits;
+            const { placement: _placement, seriesId: _series, description: _description, title: _title, over: _over, ...rest } = edits;
             void _placement;
             void _series;
             void _description;
+            void _title;
+            void _over;
             edits = rest;
         }
         const next = decided(step, input, { action: 'approve', seriesId, ...(placement && !kept ? { placement } : {}), writes }, 'approved', { edits });
@@ -586,8 +682,8 @@ export function approveEvent(
  */
 async function restoreArchived(step: Step, input: ActionInput & { choices: Choices }, root: string, photoId: string, archived: string, at: string): Promise<Change> {
     const { choices } = input;
-    if (choices.seriesId !== undefined || choices.placement !== undefined || choices.description !== undefined) {
-        fail('needs-choice', `${photoId}'s bytes are the archived photograph ${archived}'s, so approving it restores ${archived} under its old ID, with its own photo record and copy. Approve it with no series, position, or description, then place ${archived} from its own item once the watcher restores it. Nothing was written.`);
+    if (choices.seriesId !== undefined || choices.placement !== undefined || choices.description !== undefined || choices.title !== undefined) {
+        fail('needs-choice', `${photoId}'s bytes are the archived photograph ${archived}'s, so approving it restores ${archived} under its old ID, with its own photo record and copy. Approve it with no series, position, title, or description, then place ${archived} from its own item once the watcher restores it. Nothing was written.`);
     }
     // One restore of a photograph at a time: a second duplicate's would only be refused by the watcher.
     const waiting = await pendingRestoreOf(root, archived).catch((error: unknown) => fail('damaged', `${(error as Error).message}. Nothing was written.`));
@@ -609,7 +705,7 @@ async function restoreArchived(step: Step, input: ActionInput & { choices: Choic
         }
     }
     const edits = step.event.edits;
-    const saved = edits !== null && (edits.seriesId !== undefined || edits.placement !== undefined || edits.description !== undefined);
+    const saved = edits !== null && (edits.seriesId !== undefined || edits.placement !== undefined || edits.description !== undefined || edits.title !== undefined);
     const decision = createDecision({ type: 'restore', path: at, photoId: archived, merge: photoId, actor: input.actor, reason: `curation ${step.event.id}` }, { clock: input.clock });
     await writeDecision(root, decision);
     return {

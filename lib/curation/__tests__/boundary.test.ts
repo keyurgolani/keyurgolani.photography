@@ -57,6 +57,8 @@ describe('the public routes', () => {
             'app/api/curation/logout/route.ts',
             'app/api/curation/media/[photoId]/[assetRevision]/[profileId]/[variant]/route.ts',
             'app/curation/CuratorHeader.tsx',
+            // Round four: a submit button that says what its press is doing.
+            'app/curation/PressButton.tsx',
             'app/curation/PressLost.tsx',
             'app/curation/SignOut.tsx',
             'app/curation/inbox/ArrivalStrip.tsx',
@@ -66,6 +68,10 @@ describe('the public routes', () => {
             'app/curation/inbox/EmptyArrival.tsx',
             'app/curation/inbox/ErrorSummary.tsx',
             'app/curation/inbox/EventBadge.tsx',
+            // The list's header and its filters' fold.
+            'app/curation/inbox/FilterFold.tsx',
+            // Opens the next item inside the page after an approval.
+            'app/curation/inbox/InPage.tsx',
             'app/curation/inbox/InboxDetailView.tsx',
             'app/curation/inbox/InboxList.tsx',
             'app/curation/inbox/InboxWatch.tsx',
@@ -74,18 +80,29 @@ describe('the public routes', () => {
             // #17: the library banner, which only the Inbox page loads, beside the watcher warning.
             'app/curation/inbox/LibraryNotice.tsx',
             'app/curation/inbox/LocalTime.tsx',
+            'app/curation/inbox/MoreSummary.tsx',
+            // Round four: words typed before an item changed, offered above the field they were typed in.
+            'app/curation/inbox/OlderWords.tsx',
             'app/curation/inbox/ReturnToRow.tsx',
             // #14 (v2.0.0 A2): the watcher warning and its item pointer, which only the Inbox page and its item view load.
             'app/curation/inbox/WatcherNotice.tsx',
             'app/curation/inbox/actions.ts',
+            // Round four: where the arrival strip takes the form's "Put it in … too".
+            'app/curation/inbox/arrivalSlot.ts',
             'app/curation/inbox/journey.ts',
             'app/curation/inbox/loading.tsx',
             'app/curation/inbox/page.tsx',
             // #14: the wait for hydration that the Inbox's bulk and item forms share.
             'app/curation/inbox/useHydrated.ts',
+            // Round four: what this tab keeps of a reason, a path or a new series' title.
+            'app/curation/inbox/useKeptText.ts',
             // A press that got no answer: the page stays, and PressLost says so.
             'app/curation/keepPage.ts',
+            // Round four: the sign-in form's browser half, and how long a pause has left.
+            'app/curation/login/LockLine.tsx',
+            'app/curation/login/LoginForm.tsx',
             'app/curation/login/page.tsx',
+            'app/curation/login/useLock.ts',
             'app/curation/page.tsx',
             'app/curation/publish/HistoryContext.tsx',
             'app/curation/publish/HistorySection.tsx',
@@ -95,19 +112,39 @@ describe('the public routes', () => {
             'app/curation/publish/jump.ts',
             'app/curation/publish/load.ts',
             'app/curation/publish/page.tsx',
+            // What Put it back did, on the page of the series it brought back.
+            'app/curation/series/BackNotice.tsx',
             'app/curation/series/ChapterEditor.tsx',
             'app/curation/series/CoverForm.tsx',
+            'app/curation/series/DeleteSeries.tsx',
+            'app/curation/series/DeletedSeries.tsx',
             'app/curation/series/NewSeriesForm.tsx',
+            // Round four: the photographs under each list that names them.
+            'app/curation/series/PhotoStrip.tsx',
+            // Round four: a placed photograph's words, in its own row.
+            'app/curation/series/PhotoWordsForm.tsx',
+            // Round four: Move to position, in a photograph's own row.
+            'app/curation/series/PlaceForm.tsx',
             'app/curation/series/SequenceEditor.tsx',
             'app/curation/series/SeriesAnswer.tsx',
             'app/curation/series/SeriesEditForm.tsx',
             'app/curation/series/SeriesList.tsx',
             'app/curation/series/Thumbnail.tsx',
+            'app/curation/series/Turns.tsx',
             'app/curation/series/WorkOrder.tsx',
             'app/curation/series/[seriesId]/page.tsx',
             'app/curation/series/actions.ts',
+            'app/curation/series/deletePressed.ts',
             'app/curation/series/page.tsx',
+            'app/curation/series/useMoves.ts',
             'app/curation/series/useOrder.ts',
+            'app/curation/series/usePhotoWords.ts',
+            // Keeps a step button where it was pressed.
+            'app/curation/series/useStep.ts',
+            'app/curation/series/useTurn.ts',
+            'app/curation/series/wordsDraft.ts',
+            // Round four: a required field left empty, said in the curator's own words.
+            'app/curation/useMissing.ts',
         ]);
     });
 });

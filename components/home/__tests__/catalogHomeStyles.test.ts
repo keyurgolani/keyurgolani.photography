@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import postcss, { type AtRule, type Container, type Rule } from 'postcss';
 import { describe, expect, it } from 'vitest';
 
-// #4's All bodies of work (v2.0.0 B7's CI fix), from CatalogHome.module.css itself. On a phone at default text it sits
-// beside Enter the series rather than under it, so the story is no taller than next's: under it, the copy rose 52 px
+// #4's All bodies of work (v2.0.0 B7's CI fix), from CatalogHome.module.css itself. At default text it sits beside
+// Enter the series rather than under it, so the story is no taller than next's: under it on a phone, the copy rose 52 px
 // and Dark's fixed phone wash, which stays today's, left the title at 4.03:1 over a white photograph on Pixel 7.
 
 const CSS = fs.readFileSync(fileURLToPath(new URL('../CatalogHome.module.css', import.meta.url)), 'utf8');
@@ -37,53 +37,37 @@ const px = (value: string) => {
   return parseFloat(match[1]) * (match[2] === 'rem' ? 16 : 1);
 };
 
-const PHONE = '(min-width: 22.5rem) and (max-width: 39.99rem), (min-width: 40rem) and (max-height: 30rem)';
+const ROW = '(min-width: 22.5rem)';
 /** Beside Enter only where Enter is: the empty state's link has no Enter to sit beside, so it stays under the heading. */
 const WORK = ':global(main:not([data-text-enlarged])) .enter + .work';
 
-describe('All bodies of work on a phone', () => {
+describe('All bodies of work beside Enter the series', () => {
   const enter = declarations(sheet, '.enter');
   const work = declarations(sheet, '.work');
-  const phone = atRule(sheet, 'media', PHONE);
+  const row = atRule(sheet, 'media', ROW)!;
 
-  it('keeps both a full 44 px target, stacked 0.5rem apart on a screen that is neither narrow nor short', () => {
+  it('keeps both a full 44 px target, stacked 0.5rem apart on the narrowest screens', () => {
     expect(enter['min-height']).toBe('44px');
     expect(work['min-height']).toBe('44px');
     expect(work['margin-top']).toBe('0.5rem');
+    expect(declarations(sheet, '.story > :not(.enter)')['grid-column']).toBe('1 / -1');
   });
 
-  it('sits beside Enter the series from 360 px to the phone breakpoint, and on a phone held sideways, at default text', () => {
-    expect(phone, `@media ${PHONE}`).toBeDefined();
+  it('shares its row from 360 px up, a desktop included, at default text, and adds no height to the story', () => {
     expect(px('22.5rem')).toBe(360);
-    // Beside Enter, top to top, the desktop pair's 0.5rem apart: Enter is the anchor.
-    expect(enter['anchor-name']).toBe('--home-enter');
-    const anchored = declarations(atRule(phone!, 'supports', '(anchor-name: --home-enter)')!, WORK);
-    expect(anchored).toMatchObject({ position: 'absolute', 'position-anchor': '--home-enter', top: 'anchor(top)', left: 'anchor(right)', 'margin-top': '0', 'margin-left': '0.5rem' });
+    // On Enter's row, foot to foot, with no margin above to make the row taller.
+    expect(declarations(row, WORK)).toEqual({ 'grid-column': '2', 'align-self': 'end', margin: '0 0 0 0.5rem' });
   });
 
-  it("adds no height to the story column there, so the copy sits where next's did", () => {
-    // Anchored, it's out of the column's flow.
-    expect(declarations(atRule(phone!, 'supports', '(anchor-name: --home-enter)')!, WORK).position).toBe('absolute');
-    // Where anchoring isn't supported, it rides Enter's row at the column's end: a margin that takes back its height.
-    const fallback = declarations(atRule(phone!, 'supports', 'not (anchor-name: --home-enter)')!, WORK);
-    expect(fallback['align-self']).toBe('flex-end');
-    expect(px(fallback['margin-top']) + px(work['min-height'])).toBe(0);
-  });
-
-  it('keeps it under Enter at enlarged text, where Dark’s wash follows the copy as it does today', () => {
-    // Only `main:not([data-text-enlarged])` moves it, and nothing else in the phone query touches it.
+  it("moves only the link that follows Enter the series at default text, so the empty state's stays under its heading, and enlarged text's under Enter", () => {
     const selectors: string[] = [];
-    phone?.walkRules((rule: Rule) => void selectors.push(...rule.selectors));
-    expect(selectors.filter((selector) => selector.includes('.work'))).toEqual([WORK, WORK]);
+    row.walkRules((rule: Rule) => void selectors.push(...rule.selectors));
+    expect(selectors).toEqual([WORK]);
   });
 
-  it("moves only the link that follows Enter the series, so the empty state's stays in the column under its heading", () => {
-    // Anchored to an Enter that isn't there, it would fall to the column's foot over the heading, or ride its row.
-    const selectors: string[] = [];
-    phone?.walkRules((rule: Rule) => void selectors.push(...rule.selectors));
-    const moving = selectors.filter((selector) => /\.work\b/.test(selector));
-    expect(moving).toHaveLength(2);
-    for (const selector of moving) expect(selector).toMatch(/\.enter \+ \.work$/);
+  it('leaves each piece of the story its own child, so each fades alone and its glass sees the photograph', () => {
+    // The first column is Enter's width: what spans the flexible one never widens it.
+    expect(declarations(sheet, '.story')).toMatchObject({ display: 'grid', 'grid-template-columns': 'auto minmax(0, 1fr)' });
   });
 });
 
@@ -103,6 +87,25 @@ describe('the failure notice on a large screen', () => {
   });
 });
 
+describe('the failure notice on a phone held sideways', () => {
+  const FAILED = ':global(main:not([data-text-enlarged])) .sequence:has(.failure[data-failed])';
+
+  it('stands in a row with its actions and the controls, never in a stack taller than the screen', () => {
+    expect(declarations(atRule(sheet, 'media', '(max-height: 30rem)')!, FAILED)['flex-flow']).toBe('wrap');
+  });
+
+  it('folds a long note, not the row, where the row fits', () => {
+    const wide = atRule(sheet, 'media', '(min-width: 46rem) and (max-height: 30rem)')!;
+    expect(declarations(wide, FAILED)['flex-wrap']).toBe('nowrap');
+    expect(declarations(wide, ':global(main:not([data-text-enlarged])) .sequence > :not(.failure)').flex).toBe('none');
+  });
+
+  it("takes the statement's place on the smallest, only while it shows", () => {
+    const small = atRule(sheet, 'media', '(max-width: 45.99rem) and (max-height: 24rem)')!;
+    expect(small.nodes!.map((rule) => (rule as Rule).selector)).toEqual([':global(main:not([data-text-enlarged])):has(.failure[data-failed]) :is(.statement, :global([data-home-badge]))']);
+  });
+});
+
 // Dark's phone wash, from HomeChrome.module.css. From 380 px it's today's fixed wash at default text on a taller stage,
 // pixel for pixel (Dark parity). Under 380 px that wash left the title at 4.319:1 over a white photograph at 360 px, so there it
 // follows the copy at every text size, as it does at enlarged text everywhere on a phone.
@@ -110,6 +113,47 @@ const CHROME = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../HomeChrom
 
 const DARK = ":global(html[data-theme='dark'])";
 const TODAY = 'linear-gradient(0deg, rgb(8 10 9 / 0.92) 0%, rgb(8 10 9 / 0.28) 66%, rgb(8 10 9 / 0.12) 100%)';
+
+/** Where the phone's wash paints: the title's panel takes over everywhere else. */
+const UPRIGHT = '(max-width: 39.99rem) and (orientation: portrait), (max-width: 29.99rem)';
+
+describe('the wash and the panel behind the title', () => {
+  it('leave no screen without one: the panel shows wherever the upright phone’s wash does not', () => {
+    expect(atRule(CHROME, 'media', UPRIGHT)).toBeDefined();
+    const panel = atRule(sheet, 'media', '(min-width: 40rem), (min-width: 30rem) and (orientation: landscape)')!;
+    expect(declarations(panel, '.panel').display).toBe('block');
+    expect(declarations(sheet, '.panel').display).toBe('none');
+  });
+
+  it('leave the rest of the photograph clear in every theme: no wash at all where the panel shows', () => {
+    const washes: string[] = [];
+    CHROME.each((node) => {
+      if (node.type === 'rule' && (node as Rule).selector.endsWith('.vignette')) (node as Rule).walkDecls(/^background/, (decl) => void washes.push(decl.value));
+    });
+    expect(washes).toEqual([]);
+  });
+
+  it('hold the soft ink at 4.5:1 over a white photograph on the shade alone, in Dark and in Black', () => {
+    const panel = atRule(sheet, 'media', '(min-width: 40rem), (min-width: 30rem) and (orientation: landscape)')!;
+    const alpha = Number(/--gah-panel-alpha, ([\d.]+)\)/.exec(declarations(panel, '.panel::before').background)![1]);
+    const lum = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+    for (const scrim of [9, 0]) {
+      const ground = scrim * alpha + 255 * (1 - alpha);
+      // Dark's soft ink: --gah-ink at 0.76 (styles/tokens.css).
+      const ink = 245 * 0.76 + ground * 0.24;
+      expect((lum(ink) + 0.05) / (lum(ground) + 0.05)).toBeGreaterThan(4.5);
+    }
+  });
+});
+
+describe("the title on a wide screen", () => {
+  it("keeps its own width where that's one line, and only the statement makes room for the portrait", () => {
+    const wide = atRule(sheet, 'media', '(min-width: 85rem)')!;
+    expect(declarations(wide, '.copy[data-badge-lane]')['--copy-lane']).toContain('var(--badge-lane)');
+    expect(declarations(wide, '.copy[data-badge-lane]:not([data-one-line])')['max-width']).toBe('var(--copy-lane)');
+    expect(declarations(wide, '.copy[data-one-line] .statement')['max-width']).toBe('min(39ch, var(--copy-lane, 39ch))');
+  });
+});
 
 /** Every top-level `@media (max-width: …)` query's width in px. */
 const maxWidths = () => {
@@ -122,7 +166,7 @@ const maxWidths = () => {
 };
 
 describe("Dark's phone wash under 380 px", () => {
-  const phone = atRule(CHROME, 'media', '(max-width: 39.99rem)')!;
+  const phone = atRule(CHROME, 'media', UPRIGHT)!;
   const enlarged = declarations(phone, `${DARK} .root[data-text-enlarged] .vignette`);
   const narrow = maxWidths().filter(({ px: width }) => width >= 379 && width < 380);
 
@@ -152,7 +196,7 @@ describe("Dark's phone wash under 380 px", () => {
 // sat where it has thinned. HeroReveal says so on Home's root (data-copy-high, badgePlace.ts's copyAboveDarkWash()),
 // and there Dark's wash follows the copy. Everywhere else Dark keeps today's wash.
 describe("Dark's phone wash on a short stage", () => {
-  const phone = atRule(CHROME, 'media', '(max-width: 39.99rem)')!;
+  const phone = atRule(CHROME, 'media', UPRIGHT)!;
   const enlarged = declarations(phone, `${DARK} .root[data-text-enlarged] .vignette`);
 
   it('follows the copy where the copy sits above the fixed wash, as at enlarged text', () => {
@@ -167,5 +211,54 @@ describe("Dark's phone wash on a short stage", () => {
     phone.walkRules((rule: Rule) => void (rule.selectors.some((selector) => selector.includes('[data-copy-high]')) && rules.push(rule)));
     expect(rules).toHaveLength(1);
     expect(rules[0].selectors).toEqual([`${DARK} .root[data-text-enlarged] .vignette`, `${DARK} .root[data-copy-high] .vignette`]);
+  });
+});
+
+describe('the shade behind the title', () => {
+  // Whichever screens the panel shows on.
+  let panel!: Container;
+  sheet.walkRules('.panel::before', (rule) => void (panel ??= rule.parent as Container));
+
+  it('fades all round, out of a box that stays as it was, which the portrait keeps clear of', () => {
+    expect(declarations(panel, '.panel').inset).toMatch(/^-3rem calc\(-1 \* var\(--panel-fade\)\) -1\.5rem /);
+    expect(declarations(panel, '.panel').background).toBeUndefined();
+    expect(declarations(panel, '.panel::before').filter).toMatch(/^blur\(/);
+    // Nothing of it past the 16 px the portrait keeps, nor over a theme's margin on the left.
+    expect(declarations(panel, '.panel')['clip-path']).toMatch(/^inset\(\S+ -1rem \S+ 0\)$/);
+  });
+
+  it('stops at the menu, however high large text lifts the title', () => {
+    const copy = declarations(sheet, '.copy');
+    // The box runs from the story's top to the words at its foot, and the panel starts at them.
+    expect(declarations(sheet, '.story')['grid-template-rows']).toBe('1fr');
+    expect(copy).toMatchObject({ display: 'grid', 'align-self': 'stretch', 'align-content': 'end' });
+    expect(declarations(panel, '.panel')['grid-row-start']).toBe('1');
+    // Cut the story's own padding above the box, which is the menu's foot, and on no other side.
+    const [top] = declarations(sheet, '.story').padding.split(' ');
+    expect(copy['clip-path']).toBe(`inset(-${top} -100vmax -100vmax)`);
+    // With no series the heading is the story's own child, and stands at the foot too.
+    expect(declarations(sheet, '.title')['align-self']).toBe('end');
+  });
+
+  it('passes under Enter the series, not over it', () => {
+    expect(declarations(sheet, '.enter').position).toBe('relative');
+  });
+});
+
+describe('the shade behind the title', () => {
+  // Whichever screens the panel shows on.
+  let panel!: Container;
+  sheet.walkRules('.panel::before', (rule) => void (panel ??= rule.parent as Container));
+
+  it('fades all round, out of a box that stays as it was, which the portrait keeps clear of', () => {
+    expect(declarations(panel, '.panel').inset).toMatch(/^-3rem calc\(-1 \* var\(--panel-fade\)\) -1\.5rem /);
+    expect(declarations(panel, '.panel').background).toBeUndefined();
+    expect(declarations(panel, '.panel::before').filter).toMatch(/^blur\(/);
+    // Nothing of it past the 16 px the portrait keeps, nor over a theme's margin on the left.
+    expect(declarations(panel, '.panel')['clip-path']).toMatch(/^inset\(\S+ -1rem \S+ 0\)$/);
+  });
+
+  it('passes under Enter the series, not over it', () => {
+    expect(declarations(sheet, '.enter').position).toBe('relative');
   });
 });

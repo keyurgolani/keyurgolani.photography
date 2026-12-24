@@ -25,7 +25,7 @@ export default async function CurationPage() {
         </>
       }
     >
-      The curator is on, and you&apos;re signed in.
+      The curator is on, and you&apos;re signed in. If you came from another tab, go back to it: that page is as you left it.
     </StatusPage>
   );
 }

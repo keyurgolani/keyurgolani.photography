@@ -3,13 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashValue } from '@/lib/catalog/review';
-import { readRevisionFile, writeActivePointer } from '@/lib/catalog/repository';
+import { listActivations, readRevisionFile, writeActivePointer } from '@/lib/catalog/repository';
 import { rollback } from '@/lib/catalog/rollback';
 import { runVerifyCommand } from '@/lib/catalog/verify-cli';
 import { mediaFilePath } from '@/lib/media/path';
 import { createTestCatalog } from '@/lib/catalog/testing';
 import { readActivePointer, readAuthoredRecord } from '@/lib/catalog/working-layer';
 import { writeAuthoredRecord } from '@/lib/catalog/working-layer-writer';
+import { dismissEvent } from '@/lib/curation/actions';
 import { readEvent } from '@/lib/curation/repository';
 import { displayFacts, IDLE_STATE, resultCopy, type Answer, type LedgerRow, type PublishState, type ScreenView } from '@/lib/curation/publish-facts';
 import { setDataDir } from '@/test/helpers/tempDataRoot';
@@ -111,7 +112,7 @@ describe('the page read', () => {
         const moved = rowAbout(screen, 'Pier lamps moves from position 7 to 2 in Salt Roads');
         expect(moved).toMatchObject({ kind: 'Moved', review: 'stale', blocks: true, detail: 'Reviewed against revision 1. Revision 2 published it differently.', fix: { type: 'restamp', label: 'Still right, mark reviewed', record: 'Pier lamps position in Salt Roads' } });
         expect(moved.compare).toMatchObject({ type: 'list', moved: 'Pier lamps', from: 7, to: 2 });
-        expect(rowAbout(screen, 'Home features Salt Roads first')).toMatchObject({ review: 'reviewed', blocks: false });
+        expect(rowAbout(screen, 'Home features Salt Roads and Low Tide Hours')).toMatchObject({ review: 'reviewed', blocks: false });
         expect(rowAbout(screen, 'Low Tide Hours: the short statement changes')).toMatchObject({ review: 'reviewed', compare: { type: 'text', before: expect.stringMatching(/^Five/), after: expect.stringMatching(/^Six/) } });
         // No row names a raw ID or a hash.
         for (const row of rowsOf(screen)) expect(row.summary).not.toMatch(/ph_|rev_|sha256-/);
@@ -120,13 +121,25 @@ describe('the page read', () => {
         expect(screen.blockers.map((blocker) => blocker.link.type).sort()).toEqual(['description', 'restamp']);
         const facts = displayFacts(screen, null, '/curation/preview/x');
         expect(facts.countLine).toMatch(/^\d+ changes for visitors: \d+ you made, \d+ automatic\. 2 block publishing\.$/);
-        expect(facts.bar).toMatchObject({ validate: 'available', publish: 'unavailable', reason: '2 changes block publishing. Fix them, then validate.' });
+        expect(facts.bar).toMatchObject({ validate: 'available', publish: 'unavailable', reason: '2 changes block publishing. Fix them, then check it.' });
         // The frame opens on the most affected series page and scrolls its own window to the new photograph, never by a fragment.
         expect(screen.panel.draftSrc).toBe(`/curation/preview/${screen.draftId}/site/work/low-tide-hours`);
         expect(screen.panel.liveSrc).toBe('/work/low-tide-hours');
         expect(screen.panel.scrollToId).toBe(`photo-${BREAKWATER}`);
         expect(screen.panel.count).toBe('Low Tide Hours: 6 photographs, was 5');
         expect(facts.panel.rollback).toBe('Revision 2 stays live until you publish, and you can go back to it afterwards.');
+    });
+
+    it('says a photograph its owner dismissed still publishes, with the way to take it out (gc-1)', async () => {
+        await fixBoth(fixture);
+        const about = `Add ${BREAKWATER_TITLE} to Low Tide Hours after photograph 04`;
+        expect(rowAbout(await view(), about).ways).toBeUndefined();
+        await reopenBreakwater(fixture);
+        const { version } = (await readEvent(fixture.root, fixture.breakwaterEvent))!;
+        expect(await dismissEvent({ root: fixture.root, eventId: fixture.breakwaterEvent, expectedVersion: version, actor: 'curator:web', reason: 'Not good enough' })).toMatchObject({ ok: true });
+        const row = rowAbout(await view(), about);
+        expect(row.detail).toMatch(/You dismissed its Inbox item, but Low Tide Hours still holds it, so this publishes it\.$/);
+        expect(row).toMatchObject({ blocks: false, ways: [{ label: 'Open it in Low Tide Hours', name: BREAKWATER_TITLE, href: `/curation/series/${LOW_TIDE}#row-${BREAKWATER}` }] });
     });
 
     it('says nothing to publish once the working catalog is the live revision, with the rollback line one back', async () => {
@@ -136,6 +149,32 @@ describe('the page read', () => {
         expect(screen.kind).toBe('nothing');
         const facts = displayFacts(screen, null, null);
         expect(facts).toMatchObject({ mode: 'nothing', heading: 'Nothing to publish', bar: null, panel: { title: 'Live site', marker: 'Live, revision 3', rollback: 'Revision 2 is kept. Restore it from History, below.' } });
+        expect(facts.keptBack).toBeUndefined();
+    });
+
+    it('names each draft series that holds photographs when there is nothing to publish, and links to its visibility', async () => {
+        await fixBoth(fixture);
+        const roads = await readAuthoredRecord(fixture.root, 'series', SALT_ROADS);
+        const site = await readAuthoredRecord(fixture.root, 'site', 'site');
+        if (!roads || !site) throw new Error('No Salt Roads');
+        const review = { root: fixture.root, review: { baseRevisionId: fixture.revisions[1], origin: 'curator' as const, actor: 'curator:web', reviewedAt: new Date().toISOString() } };
+        await writeAuthoredRecord({ ...site, featuredSeriesIds: [LOW_TIDE], seriesOrder: [LOW_TIDE] }, { ...review, expectedVersion: site.version });
+        await writeAuthoredRecord({ ...roads, visibility: 'draft' }, { ...review, expectedVersion: roads.version });
+        expect((await view()).keptBack).toBeUndefined();
+        await publishFromCli(fixture);
+        const screen = await view();
+        expect(screen.kind).toBe('nothing');
+        const facts = displayFacts(screen, null, null);
+        expect(facts.keptBack).toEqual([{ name: 'Salt Roads', visibility: 'draft', photoCount: roads.photoIds.length, href: `/curation/series/${SALT_ROADS}#series-visibility-legend` }]);
+        expect(facts.lead).toContain('once you approve them into a published series');
+        // Published again, it still waits for its place on Work, which puts it on the site (gc-2).
+        const drafted = (await readAuthoredRecord(fixture.root, 'series', SALT_ROADS))!;
+        const live = { ...review.review, baseRevisionId: drafted.baseRevisionId };
+        await writeAuthoredRecord({ ...drafted, visibility: 'published' }, { root: fixture.root, review: live, expectedVersion: drafted.version });
+        const offWork = await view();
+        expect(offWork).toMatchObject({ kind: 'nothing', keptBack: [{ name: 'Salt Roads', visibility: 'published', photoCount: roads.photoIds.length, href: '/curation/series#put-on-work-heading' }] });
+        // Until a stopped publish is finished, what's waiting isn't known.
+        expect(displayFacts({ ...screen, unfinished: 'publish' }, null, null).keptBack).toBeUndefined();
     });
 });
 
@@ -172,7 +211,7 @@ describe('Validate and Publish', () => {
 
         const fixed = await view();
         expect(fixed.blockers).toEqual([]);
-        expect(rowAbout(fixed, 'Pier lamps moves from position 7 to 2 in Salt Roads')).toMatchObject({ review: 'reviewed', blocks: false, detail: expect.stringMatching(/^Reviewed from this screen on /) });
+        expect(rowAbout(fixed, 'Pier lamps moves from position 7 to 2 in Salt Roads')).toMatchObject({ review: 'reviewed', blocks: false, detail: expect.stringMatching(/^Reviewed on /) });
         const valid = await act(fixed, 'validate', restamped);
         expect(valid.answer).toMatchObject({ kind: 'valid', stakes: expect.stringMatching(/^Publishing makes these \d+ changes live on every page\. You can go back to revision 2 afterwards\.$/) });
         expect(displayFacts(fixed, valid.result, null).bar).toMatchObject({ publish: 'available' });
@@ -185,6 +224,27 @@ describe('Validate and Publish', () => {
         const live = displayFacts(fixed, published.result, null);
         expect(live).toMatchObject({ mode: 'live', heading: 'Revision 3 is live', bar: null, groups: { authored: 'Your changes', derived: 'Automatic changes' }, compareLabels: { before: 'Before', after: 'Now live' }, panel: { title: 'Live site', marker: 'Live, revision 3', rollback: 'Revision 2 is kept. Restore it from History, below.' } });
         expect(JSON.stringify({ ...live, ledger: undefined })).not.toMatch(/draft|preview/i);
+    });
+
+    it('knows on load, on the right rows, everything Validate would stop on', async () => {
+        await fixBoth(fixture);
+        const base = fixture.revisions[1];
+        const edit = async (kind: 'series', id: string, change: object) => {
+            const record = await readAuthoredRecord(fixture.root, kind, id);
+            if (record === null) throw new Error(`No ${id}`);
+            await writeAuthoredRecord({ ...record, ...change }, { expectedVersion: record.version, root: fixture.root, review: { baseRevisionId: base, origin: 'curator', actor: 'curator:web', reviewedAt: new Date().toISOString() } });
+        };
+        // One published series loses its cover, and another both its statements.
+        await edit('series', SALT_ROADS, { cover: null });
+        await edit('series', LOW_TIDE, { statement: '', shortStatement: '' });
+        const screen = await view();
+        const gone = rowAbout(screen, /^Salt Roads leaves the site/);
+        expect(gone).toMatchObject({ blocks: true, detail: expect.stringMatching(/^The series has no cover\. Set a cover from its photographs\./) });
+        expect(screen.blockers.map((blocker) => blocker.message)).toEqual(expect.arrayContaining(['A published series needs a statement.', 'A published series needs a short statement.']));
+        const answer = answerOf(await act(screen, 'validate'));
+        if (answer.kind !== 'blocked') throw new Error(answer.kind);
+        expect(answer.blockers).toEqual(screen.blockers);
+        expect(answer.lead).toMatch(new RegExp(`^${screen.blockers.length} changes need you`));
     });
 
     it("won't publish without a passing validation of this candidate, even when the form skips the page's gate", async () => {
@@ -203,12 +263,12 @@ describe('Validate and Publish', () => {
         const stopped = await act(screen, 'publish', valid);
         const answer = answerOf(stopped);
         if (answer.kind !== 'blocked-at-publish') throw new Error(`Publish answered ${answer.kind}`);
-        expect(answer.lead).toBe('1 change went stale since you validated. Revision 2 stays live.');
+        expect(answer.lead).toBe('1 change went stale since you checked it. Revision 2 stays live.');
         const row = rowAbout(answer, `Add ${BREAKWATER_TITLE} to Low Tide Hours after photograph 04`);
         expect(row).toMatchObject({ review: 'stale', blocks: true, detail: 'Its Inbox item needs a decision again.', fix: { type: 'inbox', eventId: fixture.breakwaterEvent } });
         expect(answer.blockers).toEqual([expect.objectContaining({ rowId: row.id, record: BREAKWATER_TITLE, field: 'place in Low Tide Hours', link: { type: 'inbox', record: BREAKWATER_TITLE, eventId: fixture.breakwaterEvent } })]);
         expect((await readActivePointer(fixture.root))?.revisionId).toBe(fixture.revisions[1]);
-        expect(displayFacts(screen, stopped.result, null).bar).toMatchObject({ publish: 'unavailable', reason: 'Fix the change above, then validate again.' });
+        expect(displayFacts(screen, stopped.result, null).bar).toMatchObject({ publish: 'unavailable', reason: 'Fix the change above, then check it again.' });
     });
 
     it('stops with the working catalog changed, and keeps revision 2 on every line', async () => {
@@ -288,6 +348,51 @@ describe('Validate and Publish', () => {
     });
 });
 
+describe('a publish that stopped after visitors got it, on the page loaded again', () => {
+    const quietly = async <T,>(run: () => Promise<T>): Promise<T> => {
+        const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            return await run();
+        } finally {
+            errors.mockRestore();
+        }
+    };
+
+    it.each([11, 12])('says so after step %i, and Finish publishing settles it with no new entry', async (step) => {
+        await fixBoth(fixture);
+        const screen = await view();
+        expect(screen.unfinished).toBeUndefined();
+        const valid = await act(screen, 'validate');
+        crash.after = step;
+        expect((await quietly(() => act(screen, 'publish', valid))).answer).toMatchObject({ kind: 'failed', heading: "Revision 3 is live, but the publish didn't finish" });
+        const entries = (await listActivations(fixture.root)).length;
+
+        const again = await view();
+        expect(again).toMatchObject({ unfinished: 'publish', kind: 'nothing', active: { number: 3 } });
+        expect(displayFacts(again, null, null)).toMatchObject({ heading: 'Finish the publish', countLine: "Revision 3 is live, but the publish didn't finish.", countAlert: true });
+
+        const press = () => publishAction(IDLE_STATE, form({ intent: 'finish', active: again.active.revisionId }));
+        const release = await holdCatalogLock(fixture);
+        expect((await press()).answer).toEqual({ kind: 'finish-refused', text: 'Another publish or restore is running, so nothing was written. Try again once it finishes.' });
+        await release();
+        expect((await press()).answer).toEqual({ kind: 'finished', text: 'Revision 3 is finished. Your draft and History have caught up with it.' });
+        expect(revalidated).toContain('/curation/publish');
+        const done = await view();
+        expect(done).toMatchObject({ kind: 'nothing', active: { number: 3 } });
+        expect(done.unfinished).toBeUndefined();
+        const after = await listActivations(fixture.root);
+        expect(after).toHaveLength(entries);
+        expect(after.every((entry) => entry.status === 'committed')).toBe(true);
+    });
+
+    it("refuses to finish a revision that's no longer live, and writes nothing", async () => {
+        const answer = (await quietly(() => publishAction(IDLE_STATE, form({ intent: 'finish', active: fixture.revisions[0] })))).answer;
+        expect(answer?.kind).toBe('finish-refused');
+        expect((await readActivePointer(fixture.root))?.revisionId).toBe(fixture.revisions[1]);
+        expect((await publishAction(IDLE_STATE, form({ intent: 'finish', active: 'nonsense' }))).answer?.kind).toBe('finish-refused');
+    });
+});
+
 describe('the review fixes', () => {
     it('refuses Mark description ready with nothing written once the description moved, and keeps the result in place', async () => {
         const screen = await view();
@@ -298,7 +403,7 @@ describe('the review fixes', () => {
         if (record === null) throw new Error('No photo record');
         await writeAuthoredRecord({ ...record, alt: { kind: 'described', text: 'Changed in the Inbox meanwhile.', reviewed: false } }, { expectedVersion: record.version, root: fixture.root });
         const refused = await publishAction(blocked, form({ intent: 'mark-description', rowId: added.id, photoId: BREAKWATER, version: added.fix.version, valueHash: added.fix.valueHash, active: screen.active.revisionId }));
-        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: added.id, text: 'The description changed since the page loaded, so nothing was written.' });
+        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: added.id, text: 'The description changed since the page loaded, so nothing was written.', moved: true });
         expect(refused.result).toBe(blocked.result);
         expect((await readAuthoredRecord(fixture.root, 'photo', BREAKWATER))?.alt).toMatchObject({ text: 'Changed in the Inbox meanwhile.', reviewed: false });
         expect(revalidated).not.toContain('/curation/publish');
@@ -314,9 +419,22 @@ describe('the review fixes', () => {
         await writeAuthoredRecord({ ...series, photoIds: reordered }, { expectedVersion: series.version, root: fixture.root });
         const stamped = (await readAuthoredRecord(fixture.root, 'series', SALT_ROADS))?.review?.fields.photoIds;
         const refused = await publishAction(IDLE_STATE, form({ intent: 'mark-reviewed', rowId: moved.id, kind: 'series', id: SALT_ROADS, version: moved.fix.target.version, hashes: JSON.stringify(moved.fix.target.hashes), field: moved.fix.field, active: screen.active.revisionId }));
-        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: moved.id, text: 'The order changed since the page loaded, so nothing was written.' });
+        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: moved.id, text: 'The order changed since the page loaded, so nothing was written.', moved: true });
         expect((await readAuthoredRecord(fixture.root, 'series', SALT_ROADS))?.review?.fields.photoIds).toEqual(stamped);
     });
+
+    it('says a review refused by a busy catalog can be pressed again, and the same press then goes through', async () => {
+        const { AUTHORED_LOCK } = await import('@/lib/catalog/working-layer-writer');
+        const { withLock } = await import('@/lib/storage/lock');
+        const screen = await view();
+        const moved = rowAbout(screen, 'Pier lamps moves from position 7 to 2 in Salt Roads');
+        if (moved.fix?.type !== 'restamp') throw new Error('No restamp fix');
+        const { target, field } = moved.fix;
+        const press = (previous: PublishState) => publishAction(previous, form({ intent: 'mark-reviewed', rowId: moved.id, kind: 'series', id: SALT_ROADS, version: target.version, hashes: JSON.stringify(target.hashes), field, active: screen.active.revisionId }));
+        const busy = await withLock(AUTHORED_LOCK, { root: fixture.root, leaseMs: 60_000, waitMs: 0 }, () => press(IDLE_STATE));
+        expect(busy.answer).toEqual({ kind: 'fix-refused', rowId: moved.id, text: 'Another write holds the working catalog, so nothing was written. Try again in a moment.', retry: true });
+        expect((await press(busy)).answer).toEqual({ kind: 'fixed', rowId: moved.id });
+    }, 60_000);
 
     it("refuses a stamp for a value the screen didn't show, even at the version it read", async () => {
         const screen = await view();
@@ -359,7 +477,7 @@ describe('the fixes keep the Inbox in charge of what it settled', () => {
         const series = await readAuthoredRecord(fixture.root, 'series', LOW_TIDE);
         if (series === null) throw new Error('No Low Tide Hours');
         const refused = await publishAction(IDLE_STATE, form({ intent: 'mark-reviewed', rowId: 'chg-0000000000000000', kind: 'series', id: LOW_TIDE, version: series.version, hashes: JSON.stringify({ photoIds: hashValue(series.photoIds) }), field: 'order', active: screen.active.revisionId }));
-        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: 'chg-0000000000000000', text: 'Its Inbox item needs a decision again, so nothing was written. Decide it in the Inbox first.' });
+        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: 'chg-0000000000000000', text: 'An Inbox item it rests on needs a decision again, so nothing was written. Decide it in the Inbox first.' });
         expect(await readAuthoredRecord(fixture.root, 'series', LOW_TIDE)).toEqual(series);
     });
 
@@ -371,7 +489,7 @@ describe('the fixes keep the Inbox in charge of what it settled', () => {
         expect((await stillRight(screen, moved)).answer).toEqual({ kind: 'fixed', rowId: moved.id });
         expect((await readAuthoredRecord(fixture.root, 'series', SALT_ROADS))?.review?.fields.photoIds).toMatchObject({ baseRevisionId: fixture.revisions[1], actor: 'curator:web', event: { id: fixture.breakwaterEvent } });
         await reopenBreakwater(fixture);
-        expect(rowAbout(await view(), 'Pier lamps moves from position 7 to 2 in Salt Roads')).toMatchObject({ review: 'stale', blocks: true, detail: 'Its Inbox item needs a decision again.', fix: { type: 'inbox', eventId: fixture.breakwaterEvent } });
+        expect(rowAbout(await view(), 'Pier lamps moves from position 7 to 2 in Salt Roads')).toMatchObject({ review: 'stale', blocks: true, detail: `Waits for ${BREAKWATER_TITLE}, whose Inbox item needs a decision again.`, fix: { type: 'inbox', eventId: fixture.breakwaterEvent } });
     });
 
     it('refuses Still right once the Inbox item is reopened, where the stale base would have hidden it, and writes nothing', async () => {
@@ -381,7 +499,7 @@ describe('the fixes keep the Inbox in charge of what it settled', () => {
         await reopenBreakwater(fixture);
         const before = await readAuthoredRecord(fixture.root, 'series', SALT_ROADS);
         const refused = await stillRight(screen, moved);
-        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: moved.id, text: 'Its Inbox item needs a decision again, so nothing was written. Decide it in the Inbox first.' });
+        expect(refused.answer).toEqual({ kind: 'fix-refused', rowId: moved.id, text: 'An Inbox item it rests on needs a decision again, so nothing was written. Decide it in the Inbox first.' });
         expect(await readAuthoredRecord(fixture.root, 'series', SALT_ROADS)).toEqual(before);
     });
 
@@ -390,7 +508,7 @@ describe('the fixes keep the Inbox in charge of what it settled', () => {
         await reopenBreakwater(fixture);
         const screen = await view();
         const moved = rowAbout(screen, 'Pier lamps moves from position 7 to 2 in Salt Roads');
-        expect(moved).toMatchObject({ blocks: true, detail: 'Its Inbox item needs a decision again.', fix: { type: 'inbox', eventId: fixture.breakwaterEvent } });
+        expect(moved).toMatchObject({ blocks: true, detail: `Waits for ${BREAKWATER_TITLE}, whose Inbox item needs a decision again.`, fix: { type: 'inbox', eventId: fixture.breakwaterEvent } });
         expect(screen.blockers.find((blocker) => blocker.rowId === moved.id)?.link).toMatchObject({ type: 'inbox', eventId: fixture.breakwaterEvent });
     });
 

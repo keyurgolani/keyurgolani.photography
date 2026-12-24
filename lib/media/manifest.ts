@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AssetManifest } from '../identity/types';
-import { VARIANT_FORMATS, VARIANT_WIDTHS } from '../identity/variants';
+import { VARIANT_FORMATS, VARIANT_WIDTHS, WIDE_VARIANT, widthsOf } from '../identity/variants';
 import { dataRootStatus } from '../storage/config';
 import { hasErrorCode } from '../storage/fsx';
 import { MANIFEST_FILE } from '../storage/publish';
@@ -35,8 +35,11 @@ export function parseAssetManifest(value: unknown, ref: AssetRef): AssetManifest
     if (typeof value.lqip !== 'string' || !LQIP_RE.test(value.lqip)) return null;
     if (typeof value.createdAt !== 'string' || Number.isNaN(Date.parse(value.createdAt))) return null;
     const { variants } = value;
-    if (!isObject(variants) || Object.keys(variants).length !== VARIANT_WIDTHS.length) return null;
-    for (const width of VARIANT_WIDTHS) {
+    if (!isObject(variants)) return null;
+    // The four widths, and the fifth or nothing more.
+    const widths = WIDE_VARIANT in variants ? [...VARIANT_WIDTHS, WIDE_VARIANT] : VARIANT_WIDTHS;
+    if (Object.keys(variants).length !== widths.length) return null;
+    for (const width of widths) {
         const formats = variants[width];
         if (!isObject(formats) || Object.keys(formats).length !== VARIANT_FORMATS.length) return null;
         for (const format of VARIANT_FORMATS) {
@@ -142,7 +145,7 @@ export async function resolveAsset(ref: AssetRef, { root }: { root?: string } = 
     if (status.state !== 'ready' || status.root === null) return { state: 'unavailable', reason: 'data-root' };
     const read = await readManifestFile(ref, status.root);
     if (!('manifest' in read)) return { state: 'unavailable', reason: read.reason };
-    for (const width of VARIANT_WIDTHS) {
+    for (const width of widthsOf(read.manifest.variants)) {
         for (const format of VARIANT_FORMATS) {
             let stats: fs.Stats;
             try {
@@ -152,7 +155,7 @@ export async function resolveAsset(ref: AssetRef, { root }: { root?: string } = 
                 if (hasErrorCode(error, 'ENOENT', 'ENOTDIR')) return { state: 'unavailable', reason: 'missing-file' };
                 throw error;
             }
-            if (!stats.isFile() || stats.size !== read.manifest.variants[width][format].bytes) return { state: 'unavailable', reason: 'missing-file' };
+            if (!stats.isFile() || stats.size !== read.manifest.variants[width]![format].bytes) return { state: 'unavailable', reason: 'missing-file' };
         }
     }
     return { state: 'ready', manifest: read.manifest };

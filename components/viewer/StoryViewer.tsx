@@ -1,25 +1,32 @@
 'use client';
 
-import { SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { WORD_ICON } from '@/components/iconSizes';
+import IntentPrefetchLink from '@/components/IntentPrefetchLink';
+import { keepRoads } from '@/components/keepRoads';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
+import Copyright from '@/components/site/Copyright';
+import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 // Types only: the projection pulls the catalog schema and node:crypto in, which must stay out of the client bundle.
 import type { PublishedViewerPhoto } from '@/lib/catalog/projections/viewer';
+import { useWhenBackOnline } from '@/components/site/onlineStatus';
 import ViewerChrome from './ViewerChrome';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerPeek } from './viewerContext';
 import {
     DESCRIPTION_LABEL,
     FAILED_LABEL,
-    HIDE_TECHNICAL,
+    NEXT_SERIES_LABEL,
     RETRY_LABEL,
-    SHOW_TECHNICAL,
-    TECHNICAL_SOURCE,
+    TECHNICAL_LABEL,
     UNAVAILABLE_LABEL,
     accentValue,
     positionText,
     technicalFacts,
 } from './viewerLabels';
 import { fitSizes, zoomWidth } from './viewerSizes';
+import { useZoomFile } from './useZoomFile';
+import { prefersReducedMotion } from '@/components/motion/usePrefersReducedMotion';
 import styles from './StoryViewer.module.css';
 
 export interface StoryViewerProps {
@@ -36,18 +43,28 @@ export interface StoryViewerProps {
 
 type ViewerImage = NonNullable<PublishedViewerPhoto['photo']['image']>;
 
+interface PhotographProps {
+    photoId: string;
+    image: ViewerImage;
+    alt: string;
+    zoomed: boolean;
+    largest: number;
+    /** Whether its file has failed, which StoryViewer keeps, since the shell's controls answer to it too. */
+    failed: boolean;
+    setFailed(failed: boolean): void;
+}
+
 /**
  * The photograph in its fitted box, reserved from the record's shape before
  * the file arrives. If the file fails (ResponsivePhoto retries a failed AVIF
  * file with WebP first, and catches a failure from before hydration), the box
  * keeps its place and shape and says so, with the alt, so the description is
  * still there for everyone, and Retry, which loads the same files again in a
- * new image. Previous, Next, Close, and the reading area stay where they were.
+ * new image, as the connection's return does on its own. Previous, Next, Close, and the reading area stay where they were.
  */
-function Photograph({ photoId, image, alt, zoomed, largest }: { photoId: string; image: ViewerImage; alt: string; zoomed: boolean; largest: number }) {
+function Photograph({ photoId, image, alt, zoomed, largest, failed, setFailed }: PhotographProps) {
     const frame = useRef<HTMLElement>(null);
     const retryButton = useRef<HTMLButtonElement>(null);
-    const [failed, setFailed] = useState(false);
     /** Each Retry is a new image: a failed one doesn't fetch again. */
     const [attempt, setAttempt] = useState(0);
     /** Set by Retry, whose button goes with the failure, so focus lands on the photograph's box instead of the page. */
@@ -58,11 +75,14 @@ function Photograph({ photoId, image, alt, zoomed, largest }: { photoId: string;
      * later reads are the ones that count.
      */
     const [fitted, setFitted] = useState<number | null>(null);
+    /** Its zoomed width as it is, which grows with the window, so the file asked for keeps up. */
+    const [enlarged, setEnlarged] = useState(0);
     useLayoutEffect(() => {
         const element = frame.current;
-        if (zoomed || failed || element === null) return;
+        if (failed || element === null) return;
+        if (!zoomed) setEnlarged(0);
         const take = (width: number) => {
-            if (width > 0) setFitted(width);
+            if (width > 0) (zoomed ? setEnlarged : setFitted)(width);
         };
         take(element.getBoundingClientRect().width);
         if (typeof ResizeObserver === 'undefined') {
@@ -90,6 +110,15 @@ function Photograph({ photoId, image, alt, zoomed, largest }: { photoId: string;
         if (failed) retryButton.current?.focus({ preventScroll: true });
         else frame.current?.focus({ preventScroll: true });
     }, [refocus, failed, attempt]);
+    // The connection is back: ask again, as Retry does, but leave focus alone unless it's on Retry, which goes.
+    useWhenBackOnline(failed, () => {
+        setRefocus(document.activeElement === retryButton.current);
+        setAttempt((value) => value + 1);
+        setFailed(false);
+    });
+    const zoomedWidth = zoomed ? Math.max(zoomWidth(fitted, largest), Math.ceil(enlarged)) : null;
+    // The box grows at once, and the file on screen fills it until the larger one is in.
+    const zoomFile = useZoomFile(frame, zoomedWidth);
     const shape = { '--ratio': `${image.width} / ${image.height}` } as CSSProperties;
     if (failed) {
         return (
@@ -111,12 +140,11 @@ function Photograph({ photoId, image, alt, zoomed, largest }: { photoId: string;
             </div>
         );
     }
-    const zoomedWidth = zoomed ? zoomWidth(fitted, largest) : null;
     return (
         <figure
             ref={frame}
             className={styles.frame}
-            style={zoomedWidth === null ? shape : ({ ...shape, '--zoom-width': `${zoomedWidth}px` } as CSSProperties)}
+            style={zoomedWidth === null ? shape : ({ ...shape, '--zoom-file': `${largest}px` } as CSSProperties)}
             tabIndex={refocus ? -1 : undefined}
             data-viewer-current=""
         >
@@ -124,7 +152,7 @@ function Photograph({ photoId, image, alt, zoomed, largest }: { photoId: string;
                 key={attempt}
                 asset={image}
                 alt={alt}
-                sizes={zoomedWidth === null ? fitSizes(image.width, image.height) : `${zoomedWidth}px`}
+                sizes={zoomedWidth === null || zoomFile === null ? fitSizes(image.width, image.height) : `${zoomFile}px`}
                 loading="eager"
                 fetchPriority="high"
                 preload={zoomedWidth === null}
@@ -140,16 +168,17 @@ function Photograph({ photoId, image, alt, zoomed, largest }: { photoId: string;
  * (9a), in its own fitted box, at the same sizes the photograph asks for, so
  * the file it loads is the one the photograph shows once the move lands.
  * Decorative: it's the next photograph's picture, not its content, so it's
- * hidden from assistive technology, and its box isn't a figure.
+ * hidden from assistive technology, and its box isn't a figure. `far` puts
+ * it one place further out.
  */
-function Peek({ side, peek }: { side: 'previous' | 'next'; peek: ViewerPeek }) {
+function Peek({ side, peek, far = false }: { side: 'previous' | 'next'; peek: ViewerPeek; far?: boolean }) {
     const { image } = peek;
     const [failed, setFailed] = useState(false);
     return (
-        <div className={styles.peek} data-viewer-peek={side} aria-hidden="true">
+        <div className={styles.peek} style={{ '--slot': (side === 'next' ? 1 : -1) * (far ? 2 : 1) } as CSSProperties} data-viewer-peek={far ? 'far' : side} aria-hidden="true">
             {image === null || failed ? (
                 <div className={styles.missing} style={image === null ? undefined : ({ '--ratio': `${image.width} / ${image.height}` } as CSSProperties)}>
-                    <span className={styles.missingLabel}>{UNAVAILABLE_LABEL}</span>
+                    {failed ? <span className={styles.failedLabel}>{FAILED_LABEL}</span> : <span className={styles.missingLabel}>{UNAVAILABLE_LABEL}</span>}
                 </div>
             ) : (
                 <div className={styles.frame} style={{ '--ratio': `${image.width} / ${image.height}` } as CSSProperties}>
@@ -185,19 +214,33 @@ function Peek({ side, peek }: { side: 'previous' | 'next'; peek: ViewerPeek }) {
  * Viewer, with its own surface root.
  */
 export default function StoryViewer({ viewer, closeHref, previousHref, nextHref, pendingCopy }: StoryViewerProps) {
-    const { series, photo, position, total } = viewer;
+    const { series, photo, position, total, nextSeries } = viewer;
     const shell = useContext(ViewerContext);
+    const { seriesHref } = useSiteRoutes();
     const [ownZoom, setOwnZoom] = useState(false);
     // In the shell the panel stays open across moves within a visit (#7, decided). Outside one there's one photograph.
     const [ownTechnical, setOwnTechnical] = useState(false);
     const technicalOpen = shell === null ? ownTechnical : shell.technicalOpen;
     const setTechnicalOpen = shell === null ? setOwnTechnical : shell.setTechnicalOpen;
     const technicalId = useId();
+    const panel = useRef<HTMLDivElement>(null);
+    /** Set by a press that opens the panel, not by a move that keeps it open. */
+    const revealPanel = useRef(false);
+    // The panel opens under the fold, so a press that opens it brings it into view: the facts are what it asked for.
+    useEffect(() => {
+        if (!revealPanel.current) return;
+        revealPanel.current = false;
+        if (technicalOpen) panel.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
+    }, [technicalOpen]);
     const readingId = useId();
 
     const accent = accentValue(photo.accent, series.accent);
     const placeOnly = photo.namedByPlace && photo.title === null;
     const { image } = photo;
+    /** The file that failed, by its URL, so the next photograph starts without the last one's failure. */
+    const file = image?.variants.w1200.webp.url ?? null;
+    const [failedFile, setFailedFile] = useState<string | null>(null);
+    const failed = file !== null && failedFile === file;
     const chrome = useMemo<ViewerChromeState>(
         () => ({
             photoId: photo.id,
@@ -207,7 +250,8 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
             nextHref,
             position,
             total,
-            hasImage: image !== null,
+            hasImage: image !== null && !failed,
+            failed,
             namedByPlace: photo.namedByPlace && photo.title === null,
             accent,
             seriesSlug: series.slug,
@@ -218,7 +262,7 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
             title: photo.title,
             description: photo.description,
         }),
-        [photo.id, photo.namedByPlace, photo.title, photo.description, series.title, series.slug, closeHref, previousHref, nextHref, position, total, image, accent, viewer.catalogRevision, viewer.previousPhotoId, viewer.nextPhotoId],
+        [photo.id, photo.namedByPlace, photo.title, photo.description, series.title, series.slug, closeHref, previousHref, nextHref, position, total, image, failed, accent, viewer.catalogRevision, viewer.previousPhotoId, viewer.nextPhotoId],
     );
     const report = shell?.report;
     // Before paint, so the shell's controls replace these in the same frame and show this photograph's state.
@@ -235,13 +279,15 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
     // set no element carries it, and the reading area says it. A caption takes the reading area's place for it.
     const altShown = image !== null;
     const showDescription = photo.description !== null && (photo.caption === null || !altShown);
-    const largest = image === null ? null : image.variants.w1920.webp.width;
-    const zoomedIn = zoomed && largest !== null;
+    // On a phone, which isn't offered the fifth width, twice the fitted width stays under w1920 too.
+    const largest = image === null ? null : (image.variants.w2560 ?? image.variants.w1920).webp.width;
+    const zoomedIn = zoomed && largest !== null && !failed;
     // The neighbors that peek in while the photograph follows the finger (9a), once the shell has them. Never zoomed.
     const peeks = shell?.peeks;
     const peekOf = (photoId: string | null) => (zoomedIn || photoId === null ? undefined : peeks?.get(peekKey(viewer.catalogRevision, photoId)));
     const previousPeek = peekOf(viewer.previousPhotoId);
     const nextPeek = peekOf(viewer.nextPhotoId);
+    const farther = zoomedIn ? null : (shell?.farther ?? null);
 
     const content: ReactNode = (
         <>
@@ -275,10 +321,24 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                             <span className={styles.missingLabel}>{UNAVAILABLE_LABEL}</span>
                         </div>
                     ) : (
-                        // Keyed on the file, so the next photograph starts without the last one's failure.
-                        <Photograph key={image.variants.w1200.webp.url} photoId={photo.id} image={image} alt={photo.alt} zoomed={zoomedIn} largest={largest ?? image.variants.w1920.webp.width} />
+                        // Keyed on the file, so the next photograph starts afresh.
+                        <Photograph
+                            key={file}
+                            photoId={photo.id}
+                            image={image}
+                            alt={photo.alt}
+                            zoomed={zoomedIn}
+                            largest={largest ?? image.variants.w1920.webp.width}
+                            failed={failed}
+                            setFailed={(value) => {
+                                setFailedFile(value ? file : null);
+                                // Retry shows the photograph fitted, as it opens. The shell does the same with its own zoom.
+                                setOwnZoom(false);
+                            }}
+                        />
                     )}
                     {nextPeek && <Peek key={viewer.nextPhotoId} side="next" peek={nextPeek} />}
+                    {farther && <Peek side={farther.side} peek={farther.peek} far />}
                 </div>
             </div>
 
@@ -288,16 +348,16 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                 <div className={styles.lead}>
                     {!placeOnly && (
                         <h2 id={readingId} className={photo.title === null ? 'sr-only' : styles.title}>
-                            {photo.title ?? positionText(position, total)}
+                            {keepRoads(photo.title ?? positionText(position, total))}
                         </h2>
                     )}
-                    {photo.caption !== null && <p className={styles.caption}>{photo.caption}</p>}
+                    {photo.caption !== null && <p className={styles.caption}>{keepRoads(photo.caption)}</p>}
                 </div>
                 {(showDescription || (photo.description === null && pendingCopy !== null)) && (
                     // The words follow the title as they are. Only the pending copy, a note and not the photograph's words, takes the label.
                     <div className={styles.description} aria-hidden={showDescription && altShown ? true : undefined}>
                         {showDescription ? (
-                            <p className={styles.descriptionText}>{photo.description}</p>
+                            <p className={styles.descriptionText}>{keepRoads(photo.description ?? '')}</p>
                         ) : (
                             <>
                                 <p className={styles.label}>{DESCRIPTION_LABEL}</p>
@@ -316,13 +376,15 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                             aria-expanded={technicalOpen}
                             aria-controls={technicalId}
                             data-viewer-focus="technical"
-                            onClick={() => setTechnicalOpen(!technicalOpen)}
+                            onClick={() => {
+                                revealPanel.current = !technicalOpen;
+                                setTechnicalOpen(!technicalOpen);
+                            }}
                         >
-                            <SlidersHorizontal aria-hidden="true" size={16} />
-                            {technicalOpen ? HIDE_TECHNICAL : SHOW_TECHNICAL}
+                            {TECHNICAL_LABEL}
+                            {technicalOpen ? <ChevronUp aria-hidden="true" {...WORD_ICON} /> : <ChevronDown aria-hidden="true" {...WORD_ICON} />}
                         </button>
-                        <div id={technicalId} className={styles.panel} hidden={!technicalOpen}>
-                            <p className={styles.label}>{TECHNICAL_SOURCE}</p>
+                        <div ref={panel} id={technicalId} className={styles.panel} hidden={!technicalOpen}>
                             <dl className={styles.facts}>
                                 {facts.map((fact) => (
                                     <div key={fact.key} className={styles.fact}>
@@ -334,6 +396,15 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                         </div>
                     </div>
                 )}
+                {/* The Viewer stops at the last photograph, so its words end with the way on. After them, so it moves nothing. */}
+                {nextSeries && (
+                    <p>
+                        <IntentPrefetchLink href={seriesHref(nextSeries.slug)} className={styles.control}>
+                            {NEXT_SERIES_LABEL} {keepRoads(nextSeries.title)}
+                        </IntentPrefetchLink>
+                    </p>
+                )}
+                <Copyright />
             </section>
         </>
     );

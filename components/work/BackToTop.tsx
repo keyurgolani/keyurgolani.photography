@@ -2,7 +2,7 @@
 
 import type { MouseEvent } from 'react';
 import { focusableHeading } from '@/components/series/returnPosition';
-import { BACK_TO_TOP } from './titleId';
+import { TOP, TOP_NAME } from './titleId';
 
 /**
  * Up to the title in place, with focus on it, so the next Tab is the page's first photograph. The link's own jump would add
@@ -17,8 +17,8 @@ export default function BackToTop({ titleId, className }: { titleId: string; cla
         window.scrollTo({ top: 0, behavior: 'instant' });
     };
     return (
-        <a href={`#${titleId}`} className={className} onClick={toTop}>
-            {BACK_TO_TOP}
+        <a href={`#${titleId}`} className={className} aria-label={TOP_NAME} onClick={toTop}>
+            {TOP}
         </a>
     );
 }

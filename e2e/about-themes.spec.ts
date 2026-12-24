@@ -5,8 +5,9 @@ import { expect, test } from './support/test';
 
 // About in every theme, rendered (#126's Delta 1, M2'): the page's ground under the body too, the nav's bottom line,
 // the portrait's frame ground and its caption, and the link boxes at rest and lit. aboutThemes.test.ts parses the
-// tokens; this reads what the browser paints from them. Dark is the shell's own dark, as on Home and Work. Black draws no line (the OLED spec §3, C2-5): no hairline under the nav, and no box or
-// resting glow round a link until it lights.
+// tokens; this reads what the browser paints from them. Dark is the shell's own dark, as on Home and Work. No theme lights
+// a link until it is pointed at. Black draws no line (the OLED spec §3, C2-5): no hairline under the nav, and no box round
+// a link until it lights.
 
 test.describe.configure({ mode: 'serial' });
 test.skip(({ isMobile }) => isMobile, 'Each test sets the 1440, 1024 and 390 viewports itself, on the desktop project.');
@@ -21,7 +22,7 @@ const alpha = (color: string) => {
     return color.startsWith('rgba(') ? Number(parts[3]) : 1;
 };
 const ABOUT_THEMES = {
-    dark: { paints: 'dark', ground: 'rgb(8, 10, 9)', frame: 'rgb(17, 20, 18)', lines: true },
+    dark: { paints: 'dark', ground: 'rgb(8, 10, 9)', frame: 'rgb(8, 10, 9)', lines: true },
     light: { paints: 'light', ground: 'rgb(235, 229, 217)', frame: FRAME, lines: true },
     bright: { paints: 'bright', ground: 'rgb(255, 255, 255)', frame: FRAME, lines: true },
     // Black: the screen's own black under the page and the print, and no line anywhere at rest.
@@ -37,10 +38,7 @@ const tiles = (page: Page) => page.getByRole('navigation', { name: /^External pr
 
 /** What About paints, each colour as the browser computes it, and the caption's WCAG contrast on what it sits on. */
 function paint(page: Page) {
-    return page.evaluate(async () => {
-        // The links' first light is an arrival pass; read them at rest, once it has settled.
-        const passes = document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect | null)?.target?.closest('a[data-brand]'));
-        await Promise.all(passes.map((animation) => animation.finished.catch(() => undefined)));
+    return page.evaluate(() => {
         const rgb = (color: string) => color.match(/[\d.]+/g)!.slice(0, 4).map(Number);
         const flat = (color: string, under: number[]) => {
             const [r, g, b, a = 1] = rgb(color);
@@ -82,17 +80,14 @@ function expectAbout(seen: Awaited<ReturnType<typeof paint>>, want: (typeof ABOU
     expect(seen.frame, "the portrait's frame ground").toBe(want.frame);
     expect(seen.caption, 'the caption on what it sits on').toBeGreaterThanOrEqual(4.5);
     expect(seen.tiles.length, 'the link tiles').toBeGreaterThan(0);
+    for (const tile of seen.tiles) expect(tile.glow, `${tile.brand}: no resting glow`).toBe('0');
     if (want.lines) {
         expect(seen.navLine, 'the line under the nav').not.toBe(NONE);
         for (const tile of seen.tiles) expect(alpha(tile.edge), `${tile.brand}: its box at rest`).toBeGreaterThan(0);
         return;
     }
     expect(seen.navLine, 'no line under the nav (C2-5)').toBe(NONE);
-    for (const tile of seen.tiles) {
-        expect(alpha(tile.edge), `${tile.brand}: no box at rest`).toBe(0);
-        // The mark's light rests at 0, so the link's clip draws no ghost box (L2').
-        expect(tile.glow, `${tile.brand}: no resting glow`).toBe('0');
-    }
+    for (const tile of seen.tiles) expect(alpha(tile.edge), `${tile.brand}: no box at rest`).toBe(0);
 }
 
 async function openAbout(page: Page, viewport: { width: number; height: number }, choice?: string) {
@@ -125,6 +120,18 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(page.locator('html')).toHaveAttribute('data-theme-choice', 'system');
         await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
         expectAbout(await paint(page), ABOUT_THEMES[scheme]);
+    });
+}
+
+// Black's boxes can't be seen until they light, so its marks line up with the words. Forced colours draw the boxes.
+for (const { width, height } of VIEWPORTS) {
+    test(`in Black at ${width} the link marks start with the words, and in forced colours the boxes do`, async ({ page }) => {
+        await openAbout(page, { width, height }, 'black');
+        const left = (selector: string) => page.locator(selector).first().evaluate((el) => el.getBoundingClientRect().left);
+        const words = await left('main h1');
+        expect(await left('a[data-brand] > span')).toBeCloseTo(words, 0);
+        await page.emulateMedia({ forcedColors: 'active' });
+        expect(await left('a[data-brand]')).toBeCloseTo(words, 0);
     });
 }
 

@@ -7,7 +7,8 @@
   align-items: flex-end;
   max-width: 100%;
   padding: 0.25rem;
-  border-radius: 26px;
+  /* Bright is square, as its menu is. */
+  border-radius: var(--gah-popover-radius, 26px);
   /* The sheet itself is styles/glass.css's dock. */
   color: var(--gah-control-ink, #fff);
 }
@@ -18,10 +19,10 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.25rem;
+  gap: 0.5rem;
 }
 
-/* The buttons draw no fill or border of their own. The focus token draws the ring. */
+/* The buttons draw no fill or border of their own. The focus token draws the ring, below. */
 .button {
   display: inline-flex;
   align-items: center;
@@ -38,15 +39,33 @@
   cursor: pointer;
 }
 
+/* Inside the button, as the theme menu's: outside, it ran into the count beside it. globals.css's band is !important. */
+.row .button:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  box-shadow: inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark) !important;
+}
+
 .playback {
   padding: 0 0.875rem 0 0.75rem;
-  font-size: 0.875rem;
+  font-size: var(--gah-type-ui);
   font-weight: 500;
-  letter-spacing: 0.02em;
+}
+
+/* Bright's margins leave the smallest phone 264 px, and the bar is as wide with the count's room for its ring. */
+@media (max-width: 22.49rem) {
+  .playback {
+    padding: 0 0.5rem 0 0.375rem;
+  }
 }
 
 .playback[aria-disabled='true'] {
   cursor: default;
+}
+
+/* Under reduced motion it does nothing, and the note under it, at full strength, says why. The word keeps 4.5:1 over a
+   white photograph, and the ring stays whole. */
+.playback[aria-disabled='true'] > * {
+  opacity: 0.7;
 }
 
 /* The label shares one cell with an invisible Pause, so Play keeps Pause's
@@ -66,23 +85,52 @@
 }
 
 .position {
-  padding: 0 0.25rem;
-  font-size: 0.875rem;
+  min-width: calc((var(--digits) * 2 + 1.7) * 1ch + 1.5rem);
+  /* The buttons beside it are wide round their arrows, so it needs no gap of its own. */
+  margin: 0 -0.5rem;
+  text-align: center;
+  font-size: var(--gah-type-ui);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* As a link it fills that room, so its ring and its patch pass clear of the numbers. */
+.position .button {
+  min-width: 100%;
+  padding: 0 0.75rem;
+}
+
+/* A move still waiting on its photograph, once it's 400 ms late: the count breathes, with nothing over the photograph.
+   Reduced motion runs it once and at once (app/globals.css), so there it just stays soft; the wait isn't a token,
+   which would be zero there and blink on every quick move. */
+.row:has([aria-busy]) .position {
+  animation: home-waiting var(--motion-slow) 400ms ease-in-out infinite alternate forwards;
+}
+
+@keyframes home-waiting {
+  to {
+    opacity: 0.6;
+  }
 }
 
 /* Margins rather than padding keep the hint's box on its text, inside the scrim's rounded corner. */
 .hint {
   margin: 0 0.875rem 0.375rem;
-  font-size: 0.75rem;
+  font-size: var(--gah-type-label);
   text-align: right;
+}
+
+/* The menu's own patch, with reduced motion too, where nothing grows. */
+@media (hover: hover) and (pointer: fine) {
+  .button:not([aria-disabled='true']):hover {
+    background: color-mix(in srgb, currentcolor 9%, transparent);
+  }
 }
 
 /* Scale feedback only with motion allowed, and hover only for a fine pointer. */
 @media (prefers-reduced-motion: no-preference) {
   .button {
-    transition: transform var(--motion-base) var(--ease-spring);
+    transition: background-color var(--motion-fast) var(--ease-standard), transform var(--motion-base) var(--ease-spring);
   }
 }
 
@@ -94,6 +142,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .button:active {
-    transform: scale(0.94);
+    transform: scale(var(--press-scale));
   }
 }

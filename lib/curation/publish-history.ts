@@ -104,6 +104,7 @@ export interface PlanView {
     impactNote?: string;
     /** #117: the editorial rules the restore brings back, one box each to accept. */
     editorial?: EditorialView;
+    /** What the restore does to the draft (draftNoteFor). */
     draftNote?: string;
 }
 
@@ -145,9 +146,11 @@ export interface RestoreResult {
     actions: ResultAction[];
     /** The answer found the pointer moved: the dialog's fixed facts follow it (spec, Facts after the answer). */
     moved?: { impact: 'past' | 'hide' };
+    /** What became of the typed reason when the revision was already live: an earlier press from here saved it, or it was never needed. */
+    reason?: 'saved' | 'unused';
 }
 
-/** `rebased: false`: the working layer was busy, so the draft moves onto the restored revision at the next publish. */
+/** `rebased: false`: the working layer was busy, so the page it loads offers to finish the restore. */
 export type RestoreAnswer = { kind: 'restored'; sequence: number; rebased: boolean } | { kind: 'reason-missing' } | { kind: 'result'; result: RestoreResult };
 
 /** What the restore action returns. `serial` grows with every answer, so the dialog moves focus once per answer. */
@@ -477,8 +480,21 @@ export function impactLines(input: ImpactInput): { lines: ImpactLine[]; note?: s
     return { lines };
 }
 
-export const draftNoteFor = (target: number) =>
-    `Your draft stays, and this screen then compares it against revision ${target}. If a change in it clashes with revision ${target}, Publish stays locked until you settle that change.`;
+/**
+ * What a restore of `target` does to the draft, which the dialog always says:
+ * the rebase moves it onto the restored revision, so what `active` published
+ * leaves it too. `pending`: a change waits, which can clash. With a live
+ * revision that can't be read, nothing tells its changes from the owner's,
+ * so the draft keeps them all and each difference waits for a decision.
+ */
+export function draftNoteFor(target: number, active: number, { pending, activeProblem, hidden = [] }: { pending: boolean; activeProblem: boolean; /** The published series of the draft that the target doesn't have, by name. */ hidden?: readonly string[] }): string {
+    if (activeProblem) return `Your draft stays as it is, because revision ${active} can't be read. Publish stays locked until you settle where it differs from revision ${target}.`;
+    // A revision doesn't say why a series isn't in it, so one whose delete it published isn't deleted again (rebase.ts).
+    const one = hidden.length === 1;
+    const kept = hidden.length === 0 ? '' : ` ${new Intl.ListFormat('en').format(hidden)} ${one ? 'stays in it as Hidden, with its' : 'stay in it as Hidden, with their'} photographs, even if you had deleted ${one ? 'it' : 'them'}.`;
+    const note = `Your draft goes back to revision ${target} as well.${kept} Changes you haven't published stay on top of it. Restoring revision ${active} brings the rest back.`;
+    return pending ? `${note} If one of your changes clashes with revision ${target}, Publish stays locked until you settle it.` : note;
+}
 
 /**
  * What a restore accepted, in the owner's words, with no rule IDs (spec,
@@ -639,6 +655,8 @@ export interface OutcomeFacts {
     reasons: string[];
     /** NO_CHANGES settled an interrupted record on the way. */
     settled: boolean;
+    /** NO_CHANGES, and the entry that made it live is a restore from this screen with the reason just typed. */
+    reasonSaved?: boolean;
     /** VERIFY_FAILED's cause. A failed entry when absent. */
     verify?: VerifyRefusal;
 }
@@ -709,7 +727,7 @@ export function restoreResult(outcome: RollbackOutcome, facts: OutcomeFacts): Re
         case 'NO_CHANGES': {
             const body = [`${liveByLine(facts.liveBy)} Nothing more to do.`];
             if (facts.settled) body.push('History now records the restore that was interrupted.');
-            return { tone: 'done', heading: `Revision ${n} is already live`, body, actions: ['reload'], moved: { impact: 'hide' } };
+            return { tone: 'done', heading: `Revision ${n} is already live`, body, actions: ['reload'], moved: { impact: 'hide' }, reason: facts.reasonSaved ? 'saved' : 'unused' };
         }
         case 'DATA_ROOT_NOT_READY':
             return { tone: 'alert', heading: "The catalog folder isn't ready", body: ['Nothing was restored. The server log names what failed.'], actions: ['close'] };
@@ -736,8 +754,8 @@ export function doneView(row: EntryInput | undefined, replacedNumber: number | n
     if (!row || row.state !== 'committed' || !row.live || row.activation.kind !== 'rollback') return undefined;
     const n = row.activation.revisionNumber;
     const body = [`Visitors see it on their next page load.${replacedNumber === null ? '' : ` Revision ${replacedNumber} is kept in History.`}`];
-    // The page's `?rebased=0`, which only ever changes this line: the restore itself is read from History.
-    if (!rebased) body.push(`Your draft moves onto revision ${n} at the next publish.`);
+    // Read from the draft itself, so the line goes once it's finished (Finish restoring, at the top of the page).
+    if (!rebased) body.push(`Your draft moves onto revision ${n} once you finish the restore, at the top of this page.`);
     if (conflicts > 0) body.push(`${conflicts === 1 ? '1 change in your draft clashes' : `${conflicts} changes in your draft clash`} with revision ${n}.`);
     return {
         heading: `Revision ${n} is live again`,

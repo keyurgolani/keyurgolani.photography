@@ -1,5 +1,5 @@
 import type { CuratorOnlyMetadata, DerivedMetadata } from './metadata';
-import type { VariantFormat, VariantWidth } from './variants';
+import type { ByWidth, VariantFormat } from './variants';
 
 /**
  * The identity registry, the version folder `identity/registry/` in the data
@@ -176,7 +176,7 @@ export interface AssetManifest {
     photoId: string;
     assetRevision: string;
     profileId: string;
-    variants: Record<VariantWidth, Record<VariantFormat, VariantFile>>;
+    variants: ByWidth<Record<VariantFormat, VariantFile>>;
     /** A 20 px WebP as a data URI. */
     lqip: string;
     createdAt: string;

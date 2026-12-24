@@ -4,8 +4,9 @@ import styles from '../curator.module.css';
 import InboxDetailView from './InboxDetailView';
 import InboxList from './InboxList';
 import InboxWatch from './InboxWatch';
+import InPage from './InPage';
 import { requireCurator } from '@/lib/curation/auth';
-import { loadInbox } from '@/lib/curation/inbox';
+import { loadInbox, loadItemName } from '@/lib/curation/inbox';
 import { parseInboxQuery } from '@/lib/curation/inbox-list';
 import type { InboxView } from '@/lib/curation/inbox-view';
 
@@ -20,10 +21,16 @@ import type { InboxView } from '@/lib/curation/inbox-view';
  */
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Curation inbox', robots: { index: false, follow: false } };
-
 interface InboxPageProps {
     searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/** The open item's file leads the title, so tabs and the Back list can be told apart. */
+export async function generateMetadata({ searchParams }: InboxPageProps): Promise<Metadata> {
+    await requireCurator({ read: true });
+    const { item } = await searchParams;
+    const name = typeof item === 'string' ? await loadItemName(item) : null;
+    return { title: name === null ? 'Curation inbox' : `${name} · Inbox`, robots: { index: false, follow: false } };
 }
 
 export default async function InboxPage({ searchParams }: InboxPageProps) {
@@ -45,7 +52,7 @@ export default async function InboxPage({ searchParams }: InboxPageProps) {
             {view === 'failed' ? (
                 <main className={styles.state}>
                     <h1>The inbox can&apos;t be read right now</h1>
-                    <p>Something in the data root couldn&apos;t be read, so nothing is shown and nothing was written. The server log names what failed.</p>
+                    <p>A file in the data folder couldn&apos;t be read, so nothing is shown and nothing was changed. The server log names it.</p>
                     <a className={styles.linkButton} href="/curation/inbox">
                         Try again
                     </a>
@@ -62,6 +69,7 @@ export default async function InboxPage({ searchParams }: InboxPageProps) {
                 <>
                     {/* #14: new photographs don't arrive while the watcher is down, so the Inbox says so above both sides. A8's poll
                         keeps that strip current, and says what changed since the page loaded. Keyed by the read, so a refresh starts it anew. */}
+                    <InPage />
                     <InboxWatch
                         key={view.readAt}
                         watcher={view.watcher}

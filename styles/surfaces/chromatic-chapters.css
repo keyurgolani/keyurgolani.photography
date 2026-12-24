@@ -1,17 +1,16 @@
 /* Chromatic Chapters, Viewer only: custom properties under
    [data-surface='viewer'] and nothing else. #7 maps the rule accents and may
-   retune these. */
+   retune these. The ground, the inks and the rules are the site's, so a photograph hangs in the same room as its series. */
 [data-surface='viewer'] {
-  --cc-ground: #111513;
+  --cc-ground: var(--gah-ground);
+  /* Painted nowhere: the ground is one plain colour. They stay because Publish checks an accent against them
+     (lib/catalog/rules.ts). */
   --cc-band-edge: #101413;
   --cc-band-mid: #151918;
-  /* One plain ground: the bands' edges lined up with neither the photograph nor the controls. The two band colors stay,
-     since Publish still checks an accent against them (lib/catalog/rules.ts). */
-  --cc-bands: none;
-  --cc-ink: #f6f4ee;
-  --cc-ink-soft: #d3d6d1;
-  --cc-label: #a9b3ae;
-  --cc-chrome: rgba(8, 11, 10, 0.9);
-  --cc-rule: rgba(255, 255, 255, 0.17);
-  --cc-rule-strong: rgba(255, 255, 255, 0.38);
+  --cc-ink: var(--gah-ink);
+  --cc-ink-soft: var(--gah-ink-soft);
+  --cc-label: var(--gah-label);
+  --cc-chrome: var(--gah-ground);
+  --cc-rule: var(--gah-rule);
+  --cc-rule-strong: var(--gah-rule-strong);
 }

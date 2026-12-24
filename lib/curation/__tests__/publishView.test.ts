@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { CatalogChange, CatalogDiff } from '../../catalog/diff';
 import type { FieldReviewReason, FieldReviewState, InboxItem, ReviewContext } from '../../catalog/review';
 import type { CandidateContent, Issue, RevisionContent, WorkingLayer } from '../../catalog/types';
-import { actorPhrase, countLine, displayFacts, orderRuns, resultCopy, rollbackStakes, rollbackWarning, timeOf, type Ledger, type PublishWarning, type ScreenView } from '../publish-facts';
+import type { Registry } from '../../identity/types';
+import { actorPhrase, countLine, displayFacts, keptBackLine, orderRuns, resultCopy, rollbackStakes, rollbackWarning, timeOf, type Ledger, type PublishWarning, type ScreenView } from '../publish-facts';
 import { localize } from '../publish-history';
-import { buildLedger } from '../publish-view';
+import { buildLedger, Names, panelLines, revisionPhotoNames } from '../publish-view';
 
 // #16's Publish screen (16-3): the join over 16-1's reason list, and the
 // facts each state shows, on hand-made inputs. The real data roots are in
@@ -80,6 +81,66 @@ describe('the join, over 16-1 reasons', () => {
         expect(link).toBe({ description: 'description', restamp: 'restamp', inbox: 'inbox', hint: 'row' }[fix]);
     });
 
+    it('blames only the photograph whose Inbox item was reopened, and names it on the rows that rest on the same order', () => {
+        const eventId = 'evt_0123456789abcdef01234567';
+        const other = 'ph_00000000-0000-4000-8000-000000000002';
+        const order: FieldReviewState = { record: { kind: 'series', id: SERIES }, field: 'photoIds', state: 'stale', reason: 'item-reopened', eventId };
+        const adds = (id: string, digit: string) => change('item-reopened', { id: digit.repeat(16), record: { kind: 'photo', id }, field: '', category: 'new', review: { state: 'stale', fields: [order] } });
+        const moves = (id: string, digit: string) => change('item-reopened', { id: digit.repeat(16), record: { kind: 'series', id: SERIES }, field: `photoIds[${id}]`, category: 'moved', before: { position: 1 }, after: { position: 2 }, review: { state: 'stale', fields: [order] } });
+        const twoPhotos = { ...layer, photos: [...layer.photos, { ...layer.photos[0], id: other, title: 'Salt lines' }] } as unknown as WorkingLayer;
+        const inbox = new Map([[eventId, { id: eventId, type: 'new', photoId: PHOTO, status: 'open', lastObservedAt: '2026-10-25T08:30:00.000Z' }]]);
+        const diff: CatalogDiff = { activeRevisionId: REV(2), empty: false, changes: [adds(PHOTO, 'a'), adds(other, 'b'), moves(PHOTO, 'c'), moves(other, 'd')] };
+        const { ledger, blockers } = buildLedger({ diff, layer: twoPhotos, active: content, candidate: content as CandidateContent, registry: null, review: { ...review, inbox }, activations: [], issues: null, media: { draft: (url) => url, live: (url) => url } });
+        const own = 'Its Inbox item needs a decision again.';
+        const waits = 'Waits for Pier lamps, whose Inbox item needs a decision again.';
+        expect(ledger.authored.map((row) => row.detail)).toEqual([own, waits, own, waits]);
+        // They all still block, and each link says whose item it opens.
+        expect(ledger.authored.every((row) => row.blocks)).toBe(true);
+        expect(blockers.map((blocker) => blocker.message)).toEqual([own, waits, own, waits].map((text) => `Stale review: ${text.charAt(0).toLowerCase()}${text.slice(1)}`));
+        expect([ledger.authored[1].fix, ledger.authored[3].fix, blockers[1].link]).toEqual(Array(3).fill({ type: 'inbox', record: 'Pier lamps', eventId }));
+    });
+
+    it("lists a series' photographs by their place in it, and those that leave by the place they had (gc-8)", () => {
+        const id = (n: number) => `ph_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+        const [order, was] = [[id(4), id(2), id(5), id(1)], [id(9), id(3), id(1), id(4)]];
+        const at = (photoIds: string[]) => ({ ...content, series: [{ ...content.series[0], photoIds }] });
+        const reviewed = { state: 'reviewed' as const, fields: [] };
+        const photo = (n: number, category: CatalogChange['category'], field = '') => change('edited', { id: `${category}${n}`, record: { kind: 'photo', id: id(n) }, field, category, review: reviewed });
+        const moves = (n: number) => change('edited', { id: `moves${n}`, record: { kind: 'series', id: SERIES }, field: `photoIds[${id(n)}]`, category: 'moved', review: reviewed });
+        // As diffCatalog() gives them: the site, then series by ID and field, then photographs by ID.
+        const site = change('edited', { id: 'site', record: { kind: 'site', id: 'site' }, field: 'seriesOrder', review: reviewed });
+        const words = change('edited', { id: 'words', record: { kind: 'series', id: SERIES }, field: 'title', review: reviewed });
+        const changes = [site, moves(1), moves(4), words, photo(1, 'authored', 'title'), photo(2, 'new'), photo(3, 'removed'), photo(5, 'new'), photo(9, 'removed')];
+        const { ledger } = buildLedger({ diff: { activeRevisionId: REV(2), empty: false, changes }, layer, active: at(was), candidate: at(order) as unknown as CandidateContent, registry: null, review, activations: [], issues: [], media: { draft: (url) => url, live: (url) => url } });
+        expect(ledger.authored.map((row) => row.id.slice(4))).toEqual(['site', 'moves4', 'moves1', 'words', 'new2', 'new5', 'authored1', 'removed9', 'removed3']);
+    });
+
+    it('sends a photograph with no description to where one is written, on load and after Validate, and offers no review', () => {
+        const record: Issue['record'] = { kind: 'photo', id: PHOTO };
+        const unstamped: FieldReviewState = { record, field: 'alt', state: 'unreviewed', reason: 'no-stamp' };
+        const added = change('no-stamp', { record, field: '', category: 'new', before: null, review: { state: 'unreviewed', fields: [unstamped] } });
+        const candidate = { ...content, photos: [{ id: PHOTO, variants: {}, alt: { kind: 'pending' } }] } as unknown as CandidateContent;
+        const eventId = 'evt_fedcba9876543210fedcba98';
+        const show = (status: string | null, issues: Issue[] | null) => {
+            const inbox = new Map(status === null ? [] : [[eventId, { id: eventId, photoId: PHOTO, type: 'new', status, lastObservedAt: '2026-10-25T08:30:00.000Z' }]]);
+            const diff: CatalogDiff = { activeRevisionId: REV(2), empty: false, changes: [added] };
+            return buildLedger({ diff, layer, active: content, candidate, registry: null, review: { ...review, inbox }, activations: [], issues, media: { draft: (url) => url, live: (url) => url } });
+        };
+        const refused: Issue[] = [
+            { code: 'review.authored-change', severity: 'error', record, field: 'alt', message: 'Not reviewed.' },
+            { code: 'description.required', severity: 'error', record, field: 'alt', message: 'The photograph has no description.', hint: 'Describe it, or mark it decorative.' },
+        ];
+        for (const issues of [null, refused]) {
+            const { ledger, blockers } = show('approved', issues);
+            expect(ledger.authored).toHaveLength(1);
+            expect(ledger.authored[0]).toMatchObject({ blocks: true, review: 'reviewed', detail: 'It has no description yet. Reopen its Inbox item to write one, or to mark it decorative.', fix: { type: 'describe', eventId } });
+            expect(blockers).toEqual([expect.objectContaining({ record: 'Pier lamps', field: 'description', message: 'It has no description yet.', link: { type: 'describe', record: 'Pier lamps', eventId } })]);
+        }
+        expect(show('deferred', null).ledger.authored[0].detail).toBe('It has no description yet. Write one in its Inbox item, or mark it decorative.');
+        // No item holds it: the command that does it, never a review.
+        expect(show(null, null).ledger.authored[0]).toMatchObject({ detail: 'It has no description yet.', fix: { type: 'hint', command: `photos edit ${PHOTO}` } });
+    });
+
     it('marks the row a diagnostic names after Validate, and lists a diagnostic with no row on its own, with no link', () => {
         const generated = change('generated');
         const { ledger, blockers } = ledgerFor([generated, change('edited', { review: { state: 'reviewed', fields: [{ record: { kind: 'series', id: SERIES }, field: 'statement', state: 'reviewed' }] }, provenance: 'authored' })], [
@@ -93,17 +154,89 @@ describe('the join, over 16-1 reasons', () => {
         expect(blockers[1]).toMatchObject({ rowId: null, record: 'ser_elsewhere', link: { type: 'none' }, message: 'An unknown photo. Remove it.' });
     });
 
+    describe('every error in one round', () => {
+        const error = (code: string, record: Issue['record'], field: string, message: string, hint?: string): Issue => ({ code, severity: 'error', record, field, message, ...(hint ? { hint } : {}) });
+        const site: Issue['record'] = { kind: 'site', id: 'site' };
+        const stamped = (record: Issue['record'], field: string): FieldReviewState => ({ record, field, state: 'reviewed' });
+        const seriesRow = (id: string, digit: string, category: CatalogChange['category']): CatalogChange => change('edited', { id: digit.repeat(16), record: { kind: 'series', id }, field: '', category, review: { state: 'reviewed', fields: [stamped(site, 'seriesOrder'), stamped({ kind: 'series', id }, 'visibility')] } });
+        const offWork = (id: string) => error('refs.series-order', site, 'seriesOrder', `The published series ${id} has no place in the Work order.`, 'Add it to seriesOrder.');
+
+        it('says everything a new series lacks in its one blocker', () => {
+            const record: Issue['record'] = { kind: 'series', id: SERIES };
+            const { blockers } = ledgerFor([seriesRow(SERIES, 'a', 'new')], [
+                error('description.series-copy', record, 'statement', 'A published series needs a statement.'),
+                error('description.series-copy', record, 'shortStatement', 'A published series needs a short statement.'),
+                error('order.cover', record, 'cover.photoId', 'The cover, ph_x, is not in the series.'),
+            ]);
+            expect(blockers).toHaveLength(1);
+            expect(blockers[0]).toMatchObject({ rowId: 'chg-aaaaaaaaaaaaaaaa', record: 'View test', field: 'statement, short statement and cover', message: 'A published series needs a statement and a short statement. The cover, ph_x, is not in the series.', link: { type: 'none' } });
+        });
+
+        it('links each error to the control that settles it, and names series and photographs, never their IDs', () => {
+            const record: Issue['record'] = { kind: 'series', id: SERIES };
+            const page = `/curation/series/${SERIES}`;
+            const waysFor = (...errors: Issue[]) => ledgerFor([], errors).blockers.map(({ message, ways }) => [message, ways ?? []]);
+            expect(waysFor(offWork(SERIES))).toEqual([["View test is set to Published but isn't on Work. Put it on Work, or make it a draft.", [{ label: 'Put it on Work', name: 'View test', href: '/curation/series#put-on-work-heading' }]]]);
+            expect(waysFor(error('refs.featured', site, 'featuredSeriesIds[1]', `${SERIES} is not a published series.`))).toEqual([['View test is not a published series.', [{ label: 'Choose what Home features', href: '/curation/series#featured-heading' }]]]);
+            // Both words are on one page, so one link, to the first that's missing.
+            const needs = (field: string, word: string) => error('description.series-copy', record, field, `A published series needs a ${word}.`);
+            expect(waysFor(needs('statement', 'statement'), needs('shortStatement', 'short statement'))[0][1]).toEqual([{ label: 'Write it', name: 'View test', href: `${page}#series-statement` }]);
+            expect(waysFor(error('order.cover', record, 'cover', 'The series has no cover.'))[0][1]).toEqual([{ label: 'Choose its cover', name: 'View test', href: `${page}#cover-heading` }]);
+            // Only a series with a record has a page to open.
+            expect(waysFor(error('refs.membership', { kind: 'photo', id: PHOTO }, 'series', `The photograph is in more than one published series: ${SERIES}, ser_gone.`))[0][1]).toEqual([{ label: 'Open the series', name: 'View test', href: page }]);
+            // An address is changed with photos edit, so no screen is offered.
+            expect(waysFor(error('route.reserved', record, 'slug', "about is reserved for the site's own routes."))[0][1]).toEqual([]);
+        });
+
+        it('puts the same links on the row, in place of a link back to it', () => {
+            const { ledger, blockers } = ledgerFor([seriesRow(SERIES, 'a', 'new')], null, [error('description.series-copy', { kind: 'series', id: SERIES }, 'statement', 'A published series needs a statement.')]);
+            expect(ledger.authored[0].ways).toEqual([{ label: 'Write it', name: 'View test', href: `/curation/series/${SERIES}#series-statement` }]);
+            expect(blockers[0]).toMatchObject({ link: { type: 'none' }, ways: ledger.authored[0].ways });
+        });
+
+        it('lists each series off Work under its own name, on its own row where it has one', () => {
+            const { ledger, blockers } = ledgerFor([seriesRow(SERIES, 'a', 'removed'), seriesRow('ser_other', 'b', 'removed')], [offWork('ser_other'), offWork(SERIES), offWork('ser_unlisted')]);
+            expect(blockers.map(({ rowId, record, field }) => [rowId, record, field])).toEqual([
+                ['chg-aaaaaaaaaaaaaaaa', 'View test', 'Work order'],
+                ['chg-bbbbbbbbbbbbbbbb', 'ser_other', 'Work order'],
+                [null, 'ser_unlisted', 'Work order'],
+            ]);
+            expect(ledger.authored.every((row) => row.blocks)).toBe(true);
+        });
+
+        it('names what else is wrong beside a review the row waits on, and says the review once', () => {
+            const { blockers } = ledgerFor([change('generated')], [
+                error('description.required', { kind: 'photo', id: PHOTO }, 'alt', 'Nobody has reviewed this suggested description yet.', 'Read it.'),
+                error('description.filename', { kind: 'photo', id: PHOTO }, 'alt.text', "The description is the source file's name.", 'Say what it shows.'),
+            ]);
+            expect(blockers).toHaveLength(1);
+            expect(blockers[0].field).toBe('description');
+            expect(blockers[0].message).toBe(`${ledgerFor([change('generated')]).blockers[0].message} The description is the source file's name. Say what it shows.`);
+            expect(blockers[0].message).not.toContain('Read it.');
+        });
+
+        it('lists a record no change is about once, with every error it has', () => {
+            const at = (n: number) => error('order.unknown-photo', { kind: 'series', id: 'ser_elsewhere' }, 'photoIds', `Unknown photo ${n}.`);
+            const lacks = [at(1), at(2), at(1), offWork('ser_elsewhere')];
+            expect(ledgerFor([], lacks).blockers.map(({ record, field, message }) => [record, field, message])).toEqual([
+                ['ser_elsewhere', 'order and Work order', "Unknown photo 1. Unknown photo 2. ser_elsewhere is set to Published but isn't on Work. Put it on Work, or make it a draft."],
+            ]);
+            // The site's own errors aren't about one thing, so each keeps its entry.
+            expect(ledgerFor([], [error('refs.featured', site, 'featuredSeriesIds[0]', 'One.'), error('refs.featured', site, 'featuredSeriesIds[1]', 'Two.')]).blockers).toHaveLength(2);
+        });
+    });
+
     it('never blocks a reviewed row, and lists source health apart, as no change', () => {
         const reviewed = change('edited', { review: { state: 'reviewed', fields: [{ record: { kind: 'series', id: SERIES }, field: 'statement', state: 'reviewed', by: 'curator:web', at: '2026-10-26T14:05:00.000Z' }] } });
         const missing = change('edited', { id: 'aaaaaaaaaaaaaaaa', category: 'missing', field: 'source', record: { kind: 'photo', id: PHOTO }, visible: false, provenance: 'derived', review: { state: 'not-required', fields: [] } });
         const { ledger, blockers } = ledgerFor([reviewed, missing]);
         expect(blockers).toEqual([]);
-        expect(localize(ledger.authored[0].detail ?? '')).toBe('Reviewed from this screen on 26 October.');
+        expect(localize(ledger.authored[0].detail ?? '')).toBe('Reviewed on 26 October.');
         // The day is named where it's rendered, in the owner's zone, as History's are (15-4 build design review P2-2).
         const late = change('edited', { review: { state: 'reviewed', fields: [{ record: { kind: 'series', id: SERIES }, field: 'statement', state: 'reviewed', by: 'curator:web', at: '2026-10-28T00:27:00.000Z' }] } });
         const lateRow = ledgerFor([late]).ledger.authored[0];
-        expect(localize(lateRow.detail ?? '', 'America/Los_Angeles')).toBe('Reviewed from this screen on 27 October.');
-        expect(localize(lateRow.detail ?? '')).toBe('Reviewed from this screen on 28 October.');
+        expect(localize(lateRow.detail ?? '', 'America/Los_Angeles')).toBe('Reviewed on 27 October.');
+        expect(localize(lateRow.detail ?? '')).toBe('Reviewed on 28 October.');
         expect(ledger.authored[0]).toMatchObject({ review: 'reviewed', blocks: false });
         expect(ledger.health[0]).toMatchObject({ kind: 'Source health', summary: 'Pier lamps: source missing; last published image kept' });
     });
@@ -144,7 +277,7 @@ describe('facts by state', () => {
             groups: { authored: 'Your changes', derived: 'Automatic changes' },
             compareLabels: { before: 'Published', after: 'This draft' },
             panel: { title: 'Visitor preview', link: { label: 'Open full preview' }, marker: 'Preview · not public', rollback: 'Revision 18 stays live until you publish, and you can go back to it afterwards.' },
-            bar: { validate: 'available', publish: 'unavailable', reason: '1 change blocks publishing. Fix it, then validate.' },
+            bar: { validate: 'available', publish: 'unavailable', reason: '1 change blocks publishing. Fix it, then check it.' },
         });
     });
 
@@ -179,7 +312,7 @@ describe('facts by state', () => {
     });
 
     it('keeps the approved result lines word for word', () => {
-        expect(resultCopy({ kind: 'valid', stakes: 'x' }, view())).toEqual({ tone: 'done', heading: 'Ready to publish', body: ['Every check passed. Nothing is public yet.', 'x'] });
+        expect(resultCopy({ kind: 'valid', stakes: 'x' }, view())).toEqual({ tone: 'done', heading: 'Ready to publish', body: ['Every check passed. Checking made nothing public.', 'x'] });
         expect(resultCopy({ kind: 'published', live: live19, previous: was18 }, view())).toEqual({ tone: 'done', heading: 'Revision 19 is live', body: ['Visitors get it on their next page load.'] });
     });
 
@@ -213,9 +346,16 @@ describe('facts by state', () => {
     it('names the lock that is held, and says the times in the zone it is given', () => {
         const at = '2026-10-27T14:05:00.000Z';
         expect(resultCopy({ kind: 'busy', lock: 'catalog', since: at, retry: 'publish' }, view())).toEqual({ tone: 'change', heading: 'Another publish or restore is running', body: ['It started at 14:05. Nothing changed here. Publish again when it finishes.'] });
-        expect(resultCopy({ kind: 'busy', lock: 'authored', since: null, retry: 'validate' }, view())).toEqual({ tone: 'change', heading: 'Another change to the working catalog is being saved', body: ['Nothing changed here. Validate again when it finishes.'] });
+        expect(resultCopy({ kind: 'busy', lock: 'authored', since: null, retry: 'validate' }, view())).toEqual({ tone: 'change', heading: 'Another change to the working catalog is being saved', body: ['Nothing changed here. Check it again when it finishes.'] });
         expect(timeOf(at, 'America/Los_Angeles')).toBe('07:05');
         expect(resultCopy({ kind: 'busy', lock: 'catalog', since: at, retry: 'publish' }, view(), 'Asia/Kolkata')?.body).toEqual(['It started at 19:35. Nothing changed here. Publish again when it finishes.']);
+    });
+
+    it("says why a draft or hidden series' photographs aren't on the site", () => {
+        const kept = { name: 'Kutch', visibility: 'draft' as const, photoCount: 10, href: '/' };
+        expect(keptBackLine(kept)).toBe("Kutch is a draft, so its 10 photographs aren't on the site.");
+        expect(keptBackLine({ ...kept, visibility: 'published', photoCount: 14 })).toBe("Kutch is set to Published but isn't on Work, so its 14 photographs aren't on the site.");
+        expect(keptBackLine({ ...kept, visibility: 'hidden', photoCount: 1 })).toBe("Kutch is hidden, so its photograph isn't on the site.");
     });
 
     it('says No visitor-visible changes for a candidate visitors would see no difference in, with no bar', () => {
@@ -295,16 +435,64 @@ describe('warnings, which never block a publish', () => {
         expect(listed(mixed.warnings)).toEqual(expected);
     });
 
-    it("lists a page load's warnings from its own check of the draft, whose errors the review state predicts instead", () => {
+    it("lists a page load's warnings and errors from its own check of the draft, as Validate would", () => {
         const { blockers, warnings } = ledgerFor([], null, [...three, blocking]);
-        expect(blockers).toEqual([]);
+        expect(blockers).toEqual(ledgerFor([], [...three, blocking]).blockers);
+        expect(blockers).toHaveLength(1);
         expect(listed(warnings)).toEqual(expected);
+    });
+
+    it('marks a reviewed row on load when the check would stop on it, says why on the row, and counts one with no row', () => {
+        const record: Issue['record'] = { kind: 'series', id: SERIES };
+        const gone = change('edited', { field: '', category: 'removed', review: { state: 'reviewed', fields: [{ record, field: 'cover', state: 'reviewed', by: 'curator:web', at: '2026-10-26T14:05:00.000Z' }] } });
+        const { ledger, blockers } = ledgerFor([gone], null, [issue('order.cover', 'error', record, 'cover', 'The series has no cover.', 'Set a cover from its photographs.'), issue('refs.non-empty', 'error', { kind: 'site', id: 'site' }, 'featuredSeriesIds', 'No featured series would be published.')]);
+        expect(ledger.authored[0]).toMatchObject({ blocks: true, review: 'reviewed' });
+        expect(localize(ledger.authored[0].detail ?? '')).toBe('The series has no cover. Set a cover from its photographs. Reviewed on 26 October.');
+        expect(blockers.map((blocker) => [blocker.record, blocker.field, blocker.link.type])).toEqual([['View test', 'cover', 'none'], ['Home', 'featured series', 'none']]);
+        const facts = displayFacts(view({ ledger, blockers }), null, null);
+        expect(facts.countLine).toBe('1 change for visitors: 1 you made, 0 automatic. 2 block publishing.');
+        // A check that passes is the gate's word.
+        expect(displayFacts(view({ ledger, blockers }), { kind: 'valid', stakes: '' }, null).countLine).toBe('1 change for visitors: 1 you made, 0 automatic.');
     });
 
     it('lists none when there are none, or no check has run', () => {
         expect(ledgerFor([], []).warnings).toEqual([]);
         expect(ledgerFor([], null, null).warnings).toEqual([]);
         expect(ledgerFor([], [blocking]).warnings).toEqual([]);
+    });
+
+    it('puts a file in doubt plainly, and links the Inbox item that settles it, never the series (gc-4)', () => {
+        const other = 'ph_00000000-0000-4000-8000-000000000002';
+        const both = { ...layer, photos: [...layer.photos, { ...layer.photos[0], id: other, title: 'Salt lines' }] } as unknown as WorkingLayer;
+        const doubt = (id: string, at: number) => issue('order.unpublishable-member', 'error', { kind: 'series', id: SERIES }, `photoIds[${at}]`, `${id} is ambiguous: its source could be more than one file.`);
+        const item = (id: string, status: string, candidates: string[]) => [id, { id, type: 'ambiguous', photoId: null, status, lastObservedAt: '2026-10-25T08:30:00.000Z', sourcePath: 'trips/DSC_4008.jpg', candidates }] as const;
+        const [asked, settled] = ['evt_0123456789abcdef01234567', 'evt_fedcba9876543210fedcba98'];
+        const blockersWith = (inbox: ReviewContext['inbox'], issues: Issue[]) => buildLedger({ diff: { activeRevisionId: REV(2), empty: false, changes: [] }, layer: both, active: content, candidate: content as CandidateContent, registry: null, review: { ...review, inbox }, activations: [], issues, media: { draft: (url) => url, live: (url) => url } }).blockers;
+        const inbox = new Map([item(settled, 'dismissed', [PHOTO, other]), item(asked, 'open', [PHOTO, other])]);
+        const way = { label: 'Say which photograph it is', name: 'DSC_4008.jpg', href: `/curation/inbox?item=${asked}#item` };
+        expect(blockersWith(inbox, [doubt(PHOTO, 0), doubt(other, 1)])).toEqual([expect.objectContaining({ message: 'The Inbox holds a file that could be Pier lamps or Salt lines. Say which photograph it is there.', ways: [way] })]);
+        expect(blockersWith(inbox, [doubt(PHOTO, 0)])[0]).toMatchObject({ message: 'The Inbox holds a file that may or may not be Pier lamps. Say which photograph it is there.', ways: [way] });
+        // Still a blocker with no item to open, and an archived one is still taken out of its series.
+        expect(blockersWith(new Map(), [doubt(PHOTO, 0)])[0]).toMatchObject({ message: 'The library holds a file that may or may not be Pier lamps, and the Inbox has no item for it yet.' });
+        expect(blockersWith(inbox, [{ ...doubt(PHOTO, 0), message: `${PHOTO} is archived.` }])[0].ways).toEqual([{ label: 'Choose its photographs', name: 'View test', href: `/curation/series/${SERIES}#sequence-heading` }]);
+    });
+
+    it("names a missing file's photograph and links its Inbox item, never the series its rule read", () => {
+        const item = (id: string, type: string) => [id, { id, type, photoId: PHOTO, status: 'open', lastObservedAt: '2026-10-25T08:30:00.000Z' }] as const;
+        const rule = issue('order.source-missing', 'warning', { kind: 'series', id: SERIES }, 'photoIds[0]', `The source file of ${PHOTO} is missing. Its published derivatives still serve it, but they can't be rebuilt.`);
+        const diff: CatalogDiff = { activeRevisionId: REV(2), empty: false, changes: [] };
+        const warningsWith = (inbox: ReviewContext['inbox']) => buildLedger({ diff, layer, active: content, candidate: content as CandidateContent, registry: null, review: { ...review, inbox }, activations: [], issues: [rule], media: { draft: (url) => url, live: (url) => url } }).warnings;
+        const missing = 'evt_0123456789abcdef01234567';
+        const [warning] = warningsWith(new Map([item('evt_fedcba9876543210fedcba98', 'new'), item(missing, 'missing')]));
+        expect(warning).toMatchObject({ record: 'Pier lamps', field: 'source file', link: { type: 'inbox', eventId: missing, name: 'Pier lamps' } });
+        expect(JSON.stringify(warning.message)).not.toMatch(/ph_|derivative/);
+        // Before the watcher opens the item there's nothing to send anyone to.
+        expect(warningsWith(new Map())[0]).toMatchObject({ record: 'Pier lamps', link: null });
+    });
+
+    it("puts a record's own name where a rule's words hold its ID", () => {
+        const { warnings } = ledgerFor([], [issue('some.rule', 'warning', { kind: 'series', id: SERIES }, 'photoIds', `${PHOTO} is odd.`, `Look at ${SERIES}.`)]);
+        expect(warnings[0]).toMatchObject({ message: 'Pier lamps is odd.', hint: 'Look at View test.' });
     });
 
     it('tells two series of one title apart by their slugs, in the label and the link', () => {
@@ -373,5 +561,43 @@ describe('warnings, which never block a publish', () => {
         expect(body({ kind: 'blocked', lead: 'L', blockers: [], ledger: empty, warnings: all })).toContain("3 warnings, listed above, which don't block publishing.");
         expect(body({ kind: 'blocked-at-publish', lead: 'L', blockers: [], ledger: empty, warnings: one })).toContain("1 warning, listed above, which doesn't block publishing.");
         for (const answer of [{ kind: 'valid' as const, stakes: 'S', warnings: [] }, { kind: 'valid' as const, stakes: 'S' }]) expect(body(answer).join(' ')).not.toMatch(/warning/);
+    });
+});
+
+describe("a photograph's name in History", () => {
+    it("is its title, else its file's name, else how its description starts, and its ID only when nothing else is known", () => {
+        const photo = (title: string | undefined, text: string) => ({ photos: [{ id: PHOTO, title, alt: { kind: 'described', text } }] }) as unknown as RevisionContent;
+        const registry = { photos: { [PHOTO]: { source: { path: 'desert/DSC_8126.jpg' } } } } as unknown as Registry;
+        const long = 'White salt to the horizon, a single set of tyre tracks curving away.';
+        expect(revisionPhotoNames([null, photo('Pier lamps', long)], registry)(PHOTO)).toBe('Pier lamps');
+        expect(revisionPhotoNames([photo(undefined, long)], registry)(PHOTO)).toBe('DSC_8126.jpg');
+        expect(revisionPhotoNames([photo(undefined, long)], null)(PHOTO)).toBe('White salt to the horizon, a single set…');
+        expect(revisionPhotoNames([null], null)(PHOTO)).toBe('Photograph 00000000');
+    });
+});
+
+describe("the ledger's names", () => {
+    it('knows an untitled photograph by its file, with its folders only when two share a name, and an untitled series as one', () => {
+        const other = PHOTO.replace(/.$/, 'f');
+        const registryOf = (path: string) => ({ photos: { [PHOTO]: { source: { path: 'desert/DSC_8126.jpg' } }, [other]: { source: { path } } } }) as unknown as Registry;
+        const none = { ...content, photos: [], series: [{ ...content.series[0], title: ' ' }] };
+        const names = (path: string) => new Names({ active: none as RevisionContent, candidate: none as unknown as CandidateContent, layer: { ...layer, photos: [], series: [] }, registry: registryOf(path) });
+        expect(names('coast/DSC_8127.jpg').photo(PHOTO)).toBe('DSC_8126.jpg');
+        expect(names('coast/DSC_8126.jpg').photo(PHOTO)).toBe('desert/DSC_8126.jpg');
+        expect(names('x.jpg').series(SERIES)).toBe('Untitled series');
+    });
+});
+
+describe("the panel's line on a series' copy", () => {
+    const lines = (statement: string, active: RevisionContent) => {
+        const candidate = { ...content, series: [{ ...content.series[0], statement }] } as CandidateContent;
+        return panelLines({ activeRevisionId: REV(2), empty: false, changes: [] }, candidate, active, SERIES, new Names({ active, candidate, layer, registry: null })).copyLine;
+    };
+
+    it('says a new series is new, and that it has no statement, never that one stays as published', () => {
+        const without = { ...content, series: [] };
+        expect(lines('Words.', without)).toBe('New series.');
+        expect(lines(' ', without)).toBe('New series. It has no statement yet.');
+        expect(lines('S', content)).toBe('The statement stays as published.');
     });
 });

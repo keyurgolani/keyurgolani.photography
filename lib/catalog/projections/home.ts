@@ -5,8 +5,9 @@ import { PHOTO_ID_RE } from '../../identity/ids';
 import type { CatalogContent, CatalogReader, RouteBuilder } from '../reader';
 import { REVISION_ID_RE, SERIES_ID_RE } from '../schema';
 import type { Crop, FocalPoint, SeriesRecord, SiteRecord } from '../types';
+import { curly } from '../../site/curly';
 import { imageOf, type Ladder } from './ladder';
-import { CENTER, focal, openableSeries, seriesParams, text, type ScreenCatalog } from './shared';
+import { CENTER, focal, openableSeries, seriesParams, words, type ScreenCatalog } from './shared';
 
 /**
  * #4's Home read model: the featured series' authored sequence, from one
@@ -76,6 +77,8 @@ export interface HomeLoopSeries {
     photoIds: string[];
     /** The series' `openingPhotoId` when it resolves (#8's `order.opening` keeps it in the series), else the first photograph. Always in `photoIds`. */
     openingPhotoId: string;
+    /** The photograph the series page opens with, which travels there from Home when it's the one on screen. Left out when none of `photoIds` is it. */
+    coverPhotoId?: string;
 }
 
 /** The featured series Home opens on, with the only records the page ships. */
@@ -149,7 +152,7 @@ export interface HomeSource {
  */
 function altOf(alt: Photo['alt'] | undefined, position: number, total: number): string {
     if (alt?.kind === 'position') return photoImageAlt({ position, total });
-    return alt?.kind === 'described' ? text(alt.text) ?? '' : '';
+    return alt?.kind === 'described' ? words(alt.text) ?? '' : '';
 }
 
 /** One featured series that resolves, with its members in authored order and where its opening photograph sits among them. */
@@ -229,14 +232,16 @@ function slotsOf(loop: readonly LoopEntry[]): Slot[] {
 }
 
 function loopSeriesOf({ series, members, openingIndex }: LoopEntry, routes: Pick<RouteBuilder, 'seriesHref'>): HomeLoopSeries {
+    const cover = members.find((photo) => photo.id === series.cover?.photoId);
     return {
         id: series.id,
         slug: series.slug,
         href: routes.seriesHref(series.slug),
-        title: series.title,
-        shortStatement: text(series.shortStatement),
+        title: curly(series.title),
+        shortStatement: words(series.shortStatement),
         photoIds: members.map((photo) => photo.id),
         openingPhotoId: members[openingIndex].id,
+        ...(cover && { coverPhotoId: cover.id }),
     };
 }
 
@@ -254,7 +259,7 @@ function recordOf({ photo, entry }: Slot, withLqip: boolean): HomePhoto {
         alt: altOf(photo.alt, entry.members.indexOf(photo) + 1, entry.members.length),
         focalPoint: { ...(focal(photo.focalPoint) ?? CENTER) },
         crop: photo.crop === 'contain' ? 'contain' : 'cover',
-        image: imageOf(photo, withLqip),
+        image: imageOf(photo, withLqip, true),
     };
 }
 

@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { ERROR_HEADING } from '../components/site/onlineStatus';
+import { ERROR_HEADING } from '../components/site/errorWords';
 import { waitForHydration } from './support/hydration';
 import { expect, test } from './support/test';
 import { P, href, useViewerCatalog } from './support/viewerCatalog';
@@ -334,18 +334,20 @@ test.describe("when the Viewer's styles can't load, a photo opens as its own pag
         expect(errors.filter((text) => /hydrat|did not match|mismatch/i.test(text)), 'no hydration mismatch').toEqual([]);
     });
 
-    test("offline: the click goes to the photo's URL, and the series never shows the error page", async ({ page, context }) => {
+    // Round four: a press with no connection stays here with a line that says why, and opens once it's back.
+    test('offline: the click waits on the series, which never shows the error page, then opens', async ({ page, context }) => {
         const seen = await watchSeries(page);
         await page.goto(`${origin()}/work/harbor`);
         await waitForHydration(page);
         await context.setOffline(true);
         try {
-            const navigation = page.waitForRequest((request) => request.isNavigationRequest() && request.url() === `${origin()}${href(P[1])}`, { timeout: FALLBACK_TIMEOUT });
             await entry(page, P[1]).click();
-            await navigation;
+            await expect(page.locator('[data-offline-notice]')).toBeVisible();
+            await expect(page).toHaveURL(`${origin()}/work/harbor`);
             expect(seen).toEqual([]);
         } finally {
             await context.setOffline(false);
         }
+        await expect(page).toHaveURL(`${origin()}${href(P[1])}`, { timeout: FALLBACK_TIMEOUT });
     });
 });

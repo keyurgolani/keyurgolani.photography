@@ -16,4 +16,10 @@ describe('the curator header', () => {
         ]);
         expect(links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual([current]);
     });
+
+    it('has a way to the site that says so', () => {
+        render(<CuratorHeader active="inbox" />);
+        expect(screen.getByRole('link', { name: 'View site' })).toHaveAttribute('href', '/');
+        expect(screen.queryByText(/self-hosted/)).toBeNull();
+    });
 });

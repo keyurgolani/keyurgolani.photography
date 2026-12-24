@@ -8,7 +8,7 @@ import type { SeriesDetail } from '@/lib/curation/series-view';
 
 vi.mock('../actions', () => {
     const make = (action: string) => async (_previous: InboxActionState, form: FormData) => ({ status: 'done', action, eventId: String(form.get('eventId')), message: 'Done.', serial: 1 });
-    return Object.fromEntries(['approve', 'edit', 'defer', 'dismiss', 'retry', 'reopen', 'confirm', 'bind', 'archive', 'restore', 'release'].map((name) => [`${name}Item`, make(name)]));
+    return Object.fromEntries(['approve', 'edit', 'defer', 'dismiss', 'retry', 'reopen', 'confirm', 'bind', 'archive', 'restore', 'release', 'resolve'].map((name) => [`${name}Item`, make(name)]));
 });
 vi.mock('../../series/actions', () => ({ saveSeries: async () => ({ status: 'done', action: 'edit', seriesId: 'ser_harbor', message: 'Saved.', serial: 1 }) }));
 
@@ -27,7 +27,7 @@ const SERIES = [
 const detail = (overrides: Partial<InboxDetail> = {}) =>
     ({
         id: EVT, version: 3, type: 'new', status: 'open', group: 'judgment', title: 'Uncurated photograph', photoId: P(9), shortId: 'ph_9', sourcePath: 'trips/harbor-1.jpg',
-        suggestions: { series: null, placement: null }, edits: null, placed: null, lastApprovedSeries: null, decisions: [], linkedFiles: [], suggestedFiles: [], restores: null, release: false,
+        suggestions: { series: null, placement: null }, edits: null, placed: null, lastApprovedSeries: null, decisions: [], linkedFiles: [], suggestedFiles: [], arrivalPaths: [], restores: null, release: false,
         replacement: null, primaryUnavailable: null, confirmUnavailable: null,
         can: { approve: true, edit: true, defer: true, dismiss: true, retry: false, reopen: false, confirm: false, bind: false, archive: false },
         ...overrides,
@@ -35,7 +35,7 @@ const detail = (overrides: Partial<InboxDetail> = {}) =>
 
 const item = (overrides: Partial<InboxDetail> = {}) => {
     const shown = detail(overrides);
-    return <ItemActions key={shown.id} detail={shown} order={[EVT]} open={[]} activeRevisionId={null} series={SERIES} seriesProblem={null} note={null} />;
+    return <ItemActions key={shown.id} detail={shown} order={[EVT]} open={[]} activeRevisionId={null} series={SERIES} seriesProblem={null} />;
 };
 const description = () => screen.getByLabelText('Draft description');
 const type = (text: string) => fireEvent.change(description(), { target: { value: text } });
@@ -52,7 +52,7 @@ describe('the series the last approval went to', () => {
     const approve = async () => {
         const move = vi.spyOn(navigation, 'replace').mockImplementation(() => undefined);
         const { rerender, unmount } = render(item());
-        fireEvent.change(screen.getByLabelText('Suggested series'), { target: { value: 'ser_harbor' } });
+        fireEvent.change(screen.getByLabelText('Series'), { target: { value: 'ser_harbor' } });
         expect(offer()).toBeNull();
         await press('Approve into draft');
         rerender(item({ version: 4 }));
@@ -65,10 +65,10 @@ describe('the series the last approval went to', () => {
         await approve();
         const { container } = render(item({ id: `evt_${'2'.padStart(24, '0')}` }));
         // Offered, never chosen for the curator.
-        expect(screen.getByLabelText('Suggested series')).not.toHaveValue('ser_harbor');
+        expect(screen.getByLabelText('Series')).not.toHaveValue('ser_harbor');
         await press('Put it in Harbor too');
-        expect(screen.getByLabelText('Suggested series')).toHaveValue('ser_harbor');
-        expect(screen.getByLabelText('Suggested series')).toHaveFocus();
+        expect(screen.getByLabelText('Series')).toHaveValue('ser_harbor');
+        expect(screen.getByLabelText('Series')).toHaveFocus();
         expect(container.querySelector('input[name="series"]')).toHaveValue('ser_harbor');
         expect(offer()).toBeNull();
     });
@@ -88,13 +88,13 @@ describe('an item left before Save edits', () => {
         const { unmount } = render(item());
         expect(screen.queryByText(NOTE)).toBeNull();
         type('Three boats rest on wet sand.');
-        fireEvent.change(screen.getByLabelText('Suggested series'), { target: { value: 'ser_harbor' } });
-        fireEvent.change(screen.getByLabelText('Proposed sequence position'), { target: { value: 'start' } });
+        fireEvent.change(screen.getByLabelText('Series'), { target: { value: 'ser_harbor' } });
+        fireEvent.change(screen.getByLabelText('Position in the series'), { target: { value: 'start' } });
         expect(screen.getByText(NOTE)).toBeInTheDocument();
         unmount();
         const { container } = render(item());
         expect(description()).toHaveValue('Three boats rest on wet sand.');
-        expect(screen.getByLabelText('Suggested series')).toHaveValue('ser_harbor');
+        expect(screen.getByLabelText('Series')).toHaveValue('ser_harbor');
         // The form sends them as if they had just been chosen.
         expect(container.querySelector('input[name="seriesTouched"]')).toHaveValue('1');
         expect(container.querySelector('input[name="placement"]')).toHaveValue('start');
@@ -122,15 +122,15 @@ describe('an item left before Save edits', () => {
         const { unmount } = render(item());
         type('Old words');
         unmount();
-        render(item({ placed: { alt: { kind: 'described', text: 'Newer words' } } as unknown as InboxDetail['placed'] }));
+        render(item({ placed: { alt: { kind: 'described', text: 'Newer words' }, seriesIds: [] } as unknown as InboxDetail['placed'] }));
         expect(description()).toHaveValue('Newer words');
     });
 
     it('leaves a position with the series it was chosen in', () => {
         rememberDraft(EVT, itemBasis(3, null), { description: '', decorative: 'off', series: 'ser_gone', placement: 'start' });
         render(item({ suggestions: { series: { value: 'ser_harbor', confidence: 'high', producedBy: 'folder', evidence: [] }, placement: null } as unknown as InboxDetail['suggestions'] }));
-        expect(screen.getByLabelText('Suggested series')).toHaveValue('ser_harbor');
-        expect(screen.getByLabelText('Proposed sequence position')).toHaveValue('end');
+        expect(screen.getByLabelText('Series')).toHaveValue('ser_harbor');
+        expect(screen.getByLabelText('Position in the series')).toHaveValue('end');
     });
 
     it('says so when the browser will not keep it', () => {
@@ -151,7 +151,7 @@ describe('an item left before Save edits', () => {
         rememberDraft(EVT, itemBasis(3, null), { description: 'Boats', decorative: 'off', series: 'ser_gone', placement: `after:${P(1)}` });
         render(item());
         expect(description()).toHaveValue('Boats');
-        expect(screen.getByLabelText('Suggested series')).toHaveValue('');
+        expect(screen.getByLabelText('Series')).toHaveValue('');
     });
 
     it('forgets it once Save edits is done', async () => {
@@ -178,7 +178,7 @@ describe('an item left before Save edits', () => {
 
 describe('a series left before Save', () => {
     const series = (overrides: Partial<SeriesDetail> = {}) => {
-        const shown = { id: 'ser_harbor', version: 4, title: 'Harbor', slug: 'harbor', statement: 'Before the ferries.', shortStatement: 'Before.', visibility: 'published', photoCount: 1, carriedOver: false, inWorkOrder: true, ...overrides } as SeriesDetail;
+        const shown = { id: 'ser_harbor', version: 4, title: 'Harbor', slug: 'harbor', statement: 'Before the ferries.', shortStatement: 'Before.', visibility: 'published', photoCount: 1, carriedOver: false, inWorkOrder: true, hasCover: true, ...overrides } as SeriesDetail;
         return <SeriesEditForm detail={shown} activeRevisionId={null} />;
     };
 

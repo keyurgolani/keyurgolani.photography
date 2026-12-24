@@ -6,6 +6,7 @@ import {
     blockedText,
     blockingReasons,
     doneView,
+    draftNoteFor,
     editorialView,
     editorialWords,
     historyView,
@@ -440,7 +441,7 @@ describe("the dialog's answers", () => {
 
     it('already live: moved facts, nothing more to do, and Load the updated page', () => {
         const result = local(restoreResult('NO_CHANGES', facts({ pointer: { revisionId: rev(5), number: 5 }, liveBy: { actor: 'curator:web', kind: 'rollback', at: '2026-10-27T09:11:00.000Z' }, settled: true })));
-        expect(result).toEqual({ tone: 'done', heading: 'Revision 5 is already live', body: ['You restored it from this screen at 09:11. Nothing more to do.', 'History now records the restore that was interrupted.'], actions: ['reload'], moved: { impact: 'hide' } });
+        expect(result).toEqual({ tone: 'done', heading: 'Revision 5 is already live', body: ['You restored it from this screen at 09:11. Nothing more to do.', 'History now records the restore that was interrupted.'], actions: ['reload'], moved: { impact: 'hide' }, reason: 'unused' });
     });
 
     it('interrupted: before the switch, the retry; after it, Finish restoring', () => {
@@ -464,7 +465,7 @@ describe('the done notice', () => {
         // Two clashes: the link goes to the first; a rebase that waited says when the draft moves.
         expect(doneView(restore, 6, { rowId: 'chg-1', record: 'Salt Roads' }, 2, false)).toEqual({
             heading: 'Revision 5 is live again',
-            body: ['Visitors see it on their next page load. Revision 6 is kept in History.', 'Your draft moves onto revision 5 at the next publish.', '2 changes in your draft clash with revision 5.'],
+            body: ['Visitors see it on their next page load. Revision 6 is kept in History.', 'Your draft moves onto revision 5 once you finish the restore, at the top of this page.', '2 changes in your draft clash with revision 5.'],
             jump: { label: 'Go to the first change: Salt Roads', target: 'chg-1-summary' },
         });
         expect(doneView({ ...restore, live: false }, 6, null, 0)).toBeUndefined();
@@ -512,5 +513,13 @@ describe('a revision a photos verify failed (A7)', () => {
     it('words an override the command line recorded', () => {
         expect(acceptedWords(['verify.failed'])).toBe('a failed check from photos verify');
         expect(acceptedWords(['accent.contrast', 'verify.failed'])).toBe("an accent color that's hard to read on the Viewer's dark ground and a failed check from photos verify");
+    });
+});
+
+describe('what the restore dialog says of the draft', () => {
+    it('says it moves back, and says it stays only when the live revision can\'t be read, where the rebase keeps every value', () => {
+        expect(draftNoteFor(2, 3, { pending: false, activeProblem: false })).toBe("Your draft goes back to revision 2 as well. Changes you haven't published stay on top of it. Restoring revision 3 brings the rest back.");
+        expect(draftNoteFor(2, 3, { pending: true, activeProblem: false })).toMatch(/ If one of your changes clashes with revision 2, Publish stays locked until you settle it\.$/);
+        expect(draftNoteFor(2, 3, { pending: true, activeProblem: true })).toBe("Your draft stays as it is, because revision 3 can't be read. Publish stays locked until you settle where it differs from revision 2.");
     });
 });

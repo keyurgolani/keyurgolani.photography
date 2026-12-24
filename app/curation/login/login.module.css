@@ -1,5 +1,5 @@
 /* The curator login: the Inbox's header row (the mark and "Portfolio
-   curation" only), then one form on the Gallery After Hours ground, centred
+   curation" only), then one form on the curator's own page ground, centred
    in the window as one block, a little above the middle, with its text left
    aligned inside it. The ground fills the window, with no SiteNav above it,
    and it's dark in both themes, as the rest of the curator is. The notice
@@ -11,7 +11,6 @@
 .page {
   --login-header: #171a18;
   --login-rule: #343936;
-  --login-field: #0f1210;
   --login-alert-ink: #e3b2aa;
   --login-alert-bg: #452923;
   --login-done-rule: #385146;
@@ -20,10 +19,16 @@
   display: flex;
   min-height: 100svh;
   flex-direction: column;
-  background: var(--gah-ground);
+  background: var(--login-ground, var(--gah-surface));
   color: var(--gah-ink);
   color-scheme: var(--gah-color-scheme, dark);
   font-family: var(--gah-font-sans);
+}
+
+/* The canvas under it too, as the rest of the curator has it (curator.module.css), so signing in changes no shade. */
+:global(html):has(.page),
+:global(body):has(.page) {
+  background: var(--login-ground, var(--gah-surface));
 }
 
 .header {
@@ -82,12 +87,13 @@
   }
 }
 
-/* The serif and its weight come from the global heading rule. A working
-   screen's heading, smaller than a visitor status page's display size. */
+/* The heading the other working screens have (publish.module.css .heading h1). */
 .heading {
   margin: 0;
-  font-size: clamp(2rem, 1.6rem + 1.6vw, 2.75rem);
-  line-height: 1.05;
+  font-family: var(--gah-font-sans);
+  font-size: clamp(1.625rem, 2.4vw, 2.125rem);
+  font-weight: 500;
+  line-height: 1.15;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
@@ -128,10 +134,40 @@
   padding: 0 0.75rem;
   border: 1px solid var(--gah-rule-strong);
   border-radius: var(--gah-radius);
-  background: var(--login-field);
+  /* A print's mat, as the Inbox's fields are in each theme. Dark has no mat. */
+  background: var(--gah-mat-fill, #0f1210);
   color: var(--gah-ink);
   font: inherit;
   font-size: 1rem;
+}
+
+/* Show stands in the field's own end, which the passphrase stops short of. */
+.field {
+  position: relative;
+  display: grid;
+}
+
+.field .input {
+  /* Its own width is more than a 320 px phone's, with that room in it. */
+  min-width: 0;
+  padding-right: 4rem;
+}
+
+.show {
+  position: absolute;
+  inset: 0 0 0 auto;
+  padding: 0 0.75rem;
+  border: 0;
+  background: none;
+  color: var(--gah-ink-soft);
+  font: inherit;
+  font-size: var(--gah-type-ui);
+  cursor: pointer;
+}
+
+/* Edge's own eye, which would be a second one. */
+.input::-ms-reveal {
+  display: none;
 }
 
 .input[aria-invalid='true'] {
@@ -174,7 +210,7 @@
   min-width: 7.5rem;
   min-height: 44px;
   margin-top: 0.75rem;
-  padding: 0 1.125rem;
+  padding: 0 1rem;
   /* Black draws its action in a white line (--gah-action-rule); the others fill it. */
   border: 1px solid var(--gah-action-rule, var(--gah-action));
   border-radius: var(--gah-radius);
@@ -197,7 +233,7 @@
   border-color: var(--gah-rule-strong);
   background: transparent;
   color: var(--gah-ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .form[aria-busy='true'] .button[aria-disabled='true'] {
@@ -205,10 +241,9 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  /* The action's near-white is too close to the ink to step up to, so hover steps down toward the ground. */
   .button:enabled:not([aria-disabled='true']):hover {
-    border-color: var(--gah-action-hover, color-mix(in srgb, var(--gah-action) 82%, var(--gah-ground)));
-    background: var(--gah-action-hover, color-mix(in srgb, var(--gah-action) 82%, var(--gah-ground)));
+    border-color: var(--gah-action-hover);
+    background: var(--gah-action-hover);
     color: var(--gah-action-hover-ink, var(--gah-action-ink));
   }
 
@@ -219,10 +254,14 @@
 }
 
 /* The login's surfaces and notices per theme, as the Inbox's (curator.module.css). Dark is the block at the top. */
+:global(html[data-theme='light']):has(.page),
+:global(html[data-theme='bright']):has(.page) {
+  --login-ground: var(--gah-ground);
+}
+
 :global(html[data-theme='light']) .page {
   --login-header: #e2dbcd;
   --login-rule: #c9bfae;
-  --login-field: #f8f5ee;
   --login-alert-ink: #8c2618;
   --login-alert-bg: #f2d6cd;
   --login-done-rule: #8db3a0;
@@ -232,7 +271,6 @@
 :global(html[data-theme='bright']) .page {
   --login-header: #ffffff;
   --login-rule: #d4d4d4;
-  --login-field: #ffffff;
   --login-alert-ink: #a1121e;
   --login-alert-bg: #fde0e0;
   --login-done-rule: #8cc0a6;
@@ -245,7 +283,6 @@
 :global(html[data-theme='black']) .page {
   --login-header: #000000;
   --login-rule: transparent;
-  --login-field: #000000;
 }
 
 .header > button:first-of-type {

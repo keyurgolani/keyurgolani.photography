@@ -17,16 +17,21 @@ const stylesheets = ['app', 'components', 'styles'].flatMap((dir) =>
 const SET_PIECES: Record<string, number> = {
     // The reduced-motion baseline's near-zero durations.
     'app/globals.css': 3,
+    // Zoom waits a second for a slow page before it dims, and the photograph 400 ms for a slow move, under reduced motion too.
+    'components/viewer/StoryViewer.module.css': 2,
+    // A pressed photograph dims once its page is 400 ms late, under reduced motion too.
+    'components/work/SeriesCatalog.module.css': 1,
+    'components/series/SeriesPage.module.css': 1,
     // The opening: the portrait and its ring.
     'components/HeroReveal.module.css': 1,
     'components/ProfilePicture.module.css': 2,
     'components/ParallaxCard.module.css': 1,
-    // Home's slow zoom and its crossfade.
-    'components/home/HomeSequence.module.css': 2,
+    // Home's slow zoom.
+    'components/home/HomeSequence.module.css': 1,
     // A loading page stays blank for its first second.
     'components/site/LoadingState.module.css': 1,
-    // About's first light.
-    'components/ExternalLinks.module.css': 2,
+    // Home's count holds still until a move is 400 ms late, under reduced motion too.
+    'components/home/HomeSequenceControls.module.css': 1,
 };
 
 /** Every declaration in `file` that times motion with a number instead of a token. */

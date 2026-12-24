@@ -45,6 +45,8 @@ export default async function OpenGraphImage() {
             justifyContent: 'center',
             width: 112,
             height: 112,
+            // The line box is what's centred, and capitals stand 5.5 px above its middle.
+            paddingTop: 11,
             borderRadius: 56,
             border: '2px solid rgba(255, 255, 255, 0.38)',
             fontSize: 44,

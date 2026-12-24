@@ -101,23 +101,20 @@ export async function buildPurgeFixture(seed: number, root: string): Promise<Omi
 }
 
 const templates = new Map<number, Promise<Omit<PurgeFixture, 'root'> & { root: string }>>();
-const templateDirs: string[] = [];
 
 /**
  * Forget the templates this file built. Call it from afterAll. It deletes
- * nothing: these tests make no delete call of their own, so every temp folder
- * stays where the run's TMPDIR put it, for the owner to move to the Trash.
+ * nothing: these tests make no delete call of their own, and every temp folder
+ * goes with the test file's own (test/helpers/runTemp.ts).
  */
 export function cleanupPurgeTemplates(): void {
-    templateDirs.splice(0);
     templates.clear();
 }
 
-/** A fresh copy of the fixture for `seed`, built once per test file. Its cleanup() leaves the folder in place, as cleanupPurgeTemplates() does. */
+/** A fresh copy of the fixture for `seed`, built once per test file. Its cleanup() leaves the folder for the end of the test file, as cleanupPurgeTemplates() does. */
 export async function purgeFixture(seed: number): Promise<PurgeFixture & { cleanup(): void }> {
     if (!templates.has(seed)) {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'purge-template-'));
-        templateDirs.push(dir);
         templates.set(seed, buildPurgeFixture(seed, path.join(dir, 'data')));
     }
     const template = await (templates.get(seed) as Promise<PurgeFixture>);

@@ -474,22 +474,22 @@ describe('what the watch says', () => {
         expect(inboxNews(page, { kind: 'summary', summary: summary() }, new Set())).toEqual({ arrival: '', line: '', keys: [], forget: [], itemChanged: false, changedFrom: null, offline: false, watcher: { state: 'running' } });
     });
 
-    it('says new items need judgment once per count, and points to Refresh', () => {
+    it('says new items need a decision once per count, and points to Refresh', () => {
         const news = inboxNews(page, { kind: 'summary', summary: summary({ arrived: 3 }) }, new Set());
-        expect(news).toMatchObject({ arrival: '3 new items need judgment.', line: '' });
-        expect(inboxNews(page, { kind: 'summary', summary: summary({ arrived: 1 }) }, new Set()).arrival).toBe('1 new item needs judgment.');
+        expect(news).toMatchObject({ arrival: '3 new items need a decision.', line: '' });
+        expect(inboxNews(page, { kind: 'summary', summary: summary({ arrived: 1 }) }, new Set()).arrival).toBe('1 new item needs a decision.');
         expect(inboxNews(page, { kind: 'summary', summary: summary({ arrived: 3 }) }, new Set(news.keys)).arrival).toBe('');
         // Arrivals, not the net count (A8 review B4): one came in while another was decided elsewhere.
-        expect(inboxNews(page, { kind: 'summary', summary: summary({ needsJudgment: 2, arrived: 1 }) }, new Set()).arrival).toBe('1 new item needs judgment.');
+        expect(inboxNews(page, { kind: 'summary', summary: summary({ needsJudgment: 2, arrived: 1 }) }, new Set()).arrival).toBe('1 new item needs a decision.');
         // And a count that went up only because the page's own count was out of date says nothing.
         expect(inboxNews(page, { kind: 'summary', summary: summary({ needsJudgment: 9, arrived: 0 }) }, new Set())).toMatchObject({ arrival: '', line: '' });
     });
 
     it('gives the new-items sentence apart from the rest of the answer, so the Inbox keeps it with its link alone', () => {
         const news = inboxNews(page, { kind: 'summary', summary: summary({ arrived: 2, watcher: { state: 'missing' } }) }, new Set(['offline']));
-        expect(news.arrival).toBe('2 new items need judgment.');
+        expect(news.arrival).toBe('2 new items need a decision.');
         expect(news.line).toBe("Back online. The inbox is checking for changes again. The watcher stopped checking in, so new photographs won't appear here until it runs.");
-        expect(inboxNews(page, { kind: 'summary', summary: summary({ arrived: 1 }) }, new Set())).toMatchObject({ arrival: '1 new item needs judgment.', line: '' });
+        expect(inboxNews(page, { kind: 'summary', summary: summary({ arrived: 1 }) }, new Set())).toMatchObject({ arrival: '1 new item needs a decision.', line: '' });
         expect(inboxNews(page, { kind: 'summary', summary: summary({ watcher: { state: 'missing' } }) }, new Set())).toMatchObject({ arrival: '', line: expect.stringMatching(/watcher stopped checking in/) });
         expect(inboxNews(page, { kind: 'offline' }, new Set())).toMatchObject({ arrival: '', line: OFFLINE_TEXT });
     });
@@ -503,7 +503,7 @@ describe('what the watch says', () => {
         // A count from the new cursor is said, even one said before the restore, after the sentence that the page is stale,
         // which stays until it refreshes.
         const counted = inboxNews(page, { kind: 'summary', summary: summary({ arrived: 3 }) }, after);
-        expect(counted).toMatchObject({ arrival: 'The inbox has changed since this page loaded. 3 new items need judgment.', keys: ['arrived:3'], forget: [] });
+        expect(counted).toMatchObject({ arrival: 'The inbox has changed since this page loaded. 3 new items need a decision.', keys: ['arrived:3'], forget: [] });
         // Another refusal after a count says the inbox changed again, alone, and forgets the count; one with no count since says nothing.
         expect(inboxNews(page, { kind: 'summary', summary: summary({ arrived: null }), rebased: true }, new Set(['rebased', 'arrived:3']))).toMatchObject({ arrival: 'The inbox has changed since this page loaded.', forget: ['arrived:3'] });
     });

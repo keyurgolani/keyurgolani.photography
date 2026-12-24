@@ -1,8 +1,11 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState, ViewTransition } from 'react';
+import { COVER_TRAVEL } from '@/components/coverTravel';
 import { useLiveMessage } from '@/components/liveMessage';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
+import { stopFetching } from '@/components/stopFetching';
+import { arriveInFrame, useCoverStandIn } from '@/components/useCoverStandIn';
 import type { HomePhoto as CatalogPhoto } from '@/lib/catalog/projections/home';
 import type { PlaybackState } from './homePlayback';
 import styles from './HomeSequence.module.css';
@@ -20,6 +23,8 @@ interface CatalogSequenceProps {
   photos: ReadonlyMap<string, CatalogPhoto>;
   /** The photos whose record failed to arrive, so the live region doesn't wait for a description that isn't coming. */
   recordsFailed: ReadonlySet<string>;
+  /** The photos whose image couldn't be shown. */
+  failed: ReadonlySet<string>;
   /** The position useHomePlayback is on: the photograph Home is moving to, or has committed. */
   index: number;
   /** The photograph Home opens on, the one the document head preloads. */
@@ -42,6 +47,8 @@ interface CatalogSequenceProps {
   onImageFailed: (photoId: string) => void;
   /** Called with the photograph on screen whenever that changes, which lags `index` while the next one loads. */
   onShownChange?: (photoId: string | undefined) => void;
+  /** Set as the visitor enters the series whose cover is on screen: the name the photograph travels to that page by (coverTravelName()). */
+  travelName?: string;
 }
 
 const addTo = (set: ReadonlySet<string>, id: string) => (set.has(id) ? set : new Set(set).add(id));
@@ -68,7 +75,7 @@ const removeFrom = (set: ReadonlySet<string>, id: string) => {
  * stops fetching (ResponsivePhoto). It keeps no timer, renders no control,
  * and never moves focus.
  */
-export default function CatalogSequence({ photoIds, photos, recordsFailed, index, openingId, playbackState, attempts, label, slideLabel, seriesOf, announce, onImageReady, onImageFailed, onShownChange }: CatalogSequenceProps) {
+export default function CatalogSequence({ photoIds, photos, recordsFailed, failed, index, openingId, playbackState, attempts, label, slideLabel, seriesOf, announce, onImageReady, onImageFailed, onShownChange, travelName }: CatalogSequenceProps) {
   // The mounted slides whose image has decoded. A slide leaves it when it unmounts, so a remount decodes again.
   const [decoded, setDecoded] = useState<ReadonlySet<string>>(new Set());
   const [anyDecoded, setAnyDecoded] = useState(false);
@@ -171,7 +178,8 @@ export default function CatalogSequence({ photoIds, photos, recordsFailed, index
             data-photo-id={id}
             data-crop={crop}
             data-decoded={decoded.has(id) ? '' : undefined}
-            style={frameOf(record?.focalPoint)}
+            data-failed={failed.has(id) ? '' : undefined}
+            style={frameOf(record)}
             onTransitionEnd={(event) => {
               if (outgoing && event.propertyName === 'opacity' && event.target === event.currentTarget) {
                 setStage((current) => (current.outgoing.includes(id) ? { ...current, outgoing: current.outgoing.filter((other) => other !== id) } : current));
@@ -187,9 +195,11 @@ export default function CatalogSequence({ photoIds, photos, recordsFailed, index
                 alt={record?.alt ?? ''}
                 priority={id === activeId}
                 lead={id === openingId}
+                first={on && !anyDecoded}
                 onDecoded={markDecoded}
                 onGone={markGone}
                 onFailed={onImageFailed}
+                travelName={on ? travelName : undefined}
               />
             )}
           </div>
@@ -210,14 +220,16 @@ export default function CatalogSequence({ photoIds, photos, recordsFailed, index
 /**
  * A slide's frame (#4): its photograph's focal point as `--focal-x` and
  * `--focal-y`, which HomeSequence.module.css cuts a cover crop on, its LQIP
- * included. On the slide, so the server HTML frames the opening photograph as
- * the client does. A contain crop is shown whole and centred instead.
+ * included, and its shape as `--shape`, which an upright phone draws it in. On
+ * the slide, so the server HTML frames the opening photograph as the client
+ * does. A contain crop is shown whole and centred instead.
  */
-function frameOf(focalPoint: CatalogPhoto['focalPoint'] | undefined): React.CSSProperties {
-  const { x, y } = focalPoint ?? { x: 0.5, y: 0.5 };
+function frameOf(record: CatalogPhoto | undefined): React.CSSProperties {
+  const { x, y } = record?.focalPoint ?? { x: 0.5, y: 0.5 };
+  const image = record?.image;
   // To two places, so floating point never writes 7.000000000000001%.
   const percent = (value: number) => `${Math.round(value * 10000) / 100}%`;
-  return { '--focal-x': percent(x), '--focal-y': percent(y) } as React.CSSProperties;
+  return { '--focal-x': percent(x), '--focal-y': percent(y), ...(image && { '--shape': Number((image.width / image.height).toFixed(4)) }) } as React.CSSProperties;
 }
 
 interface SlideImageProps {
@@ -229,10 +241,13 @@ interface SlideImageProps {
   priority: boolean;
   /** The opening photograph: preloaded from the head, with the srcset and sizes its <picture> has. */
   lead: boolean;
+  /** It's on screen with nothing decoded yet, so its blur, or nothing, is all there is to see. */
+  first: boolean;
   onDecoded: (photoId: string) => void;
   /** It unmounted, so its decode no longer counts. */
   onGone: (photoId: string) => void;
   onFailed: (photoId: string) => void;
+  travelName?: string;
 }
 
 /**
@@ -258,9 +273,13 @@ function decodeThen(element: HTMLImageElement, live: () => boolean, onDecoded: (
   );
 }
 
+/** How long the first photograph may take before a small copy of it stands in. */
+export const STAND_IN_MS = 1500;
+
 /** One attempt at a photograph's image. Retry remounts it with a new key, since a failed image's decode() doesn't fetch again. */
-function SlideImage({ id, image, crop, alt, priority, lead, onDecoded, onGone, onFailed }: SlideImageProps) {
+function SlideImage({ id, image, crop, alt, priority, lead, first, onDecoded, onGone, onFailed, travelName }: SlideImageProps) {
   const ref = useRef<HTMLImageElement>(null);
+  useCoverStandIn(travelName, ref);
   const mounted = useRef(false);
   const settle = useCallback(() => {
     const element = ref.current;
@@ -279,19 +298,44 @@ function SlideImage({ id, image, crop, alt, priority, lead, onDecoded, onGone, o
     // Only the settled state at mount matters. Later loads and errors arrive as events.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // On a slow connection the smallest file stands in for the first photograph, over its 20 px blur, as the Viewer's does.
+  // Later photographs need none: the one before stays up.
+  const small = image.variants.w400.webp.url;
+  useEffect(() => {
+    if (!first) return;
+    const copy = new Image();
+    const timer = setTimeout(() => {
+      if (ref.current?.complete !== false) return;
+      copy.onload = () => {
+        const element = ref.current;
+        if (!element || element.complete) return;
+        element.style.backgroundImage = [`url("${small}")`, element.style.backgroundImage].filter(Boolean).join(', ');
+        element.style.backgroundSize = 'cover';
+        element.style.backgroundPosition = 'var(--photo-lqip-position, center)';
+      };
+      copy.src = small;
+    }, STAND_IN_MS);
+    return () => {
+      clearTimeout(timer);
+      copy.onload = null;
+      if (!copy.complete) stopFetching(copy);
+    };
+  }, [first, small]);
   return (
-    <ResponsivePhoto
-      ref={ref}
-      asset={image}
-      alt={alt}
-      // #6's size rule for the slide's crop, so a contain one asks for the smaller rung it needs. The preload takes it too.
-      sizes={heroSizes(image, crop)}
-      loading="eager"
-      fetchPriority={priority ? 'high' : 'auto'}
-      preload={lead}
-      onLoad={settle}
-      onError={() => onFailed(id)}
-      className={styles.slideImage}
-    />
+    <ViewTransition name={travelName} {...COVER_TRAVEL} onShare={() => arriveInFrame(travelName)}>
+      <ResponsivePhoto
+        ref={ref}
+        asset={image}
+        alt={alt}
+        // #6's size rule for the slide's crop, so a contain one asks for the smaller rung it needs. The preload takes it too.
+        sizes={heroSizes(image, crop)}
+        loading="eager"
+        fetchPriority={priority ? 'high' : 'auto'}
+        preload={lead}
+        onLoad={settle}
+        onError={() => onFailed(id)}
+        className={styles.slideImage}
+      />
+    </ViewTransition>
   );
 }

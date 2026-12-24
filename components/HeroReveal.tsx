@@ -24,10 +24,14 @@ interface HeroRevealProps {
    * the copy's top are measured again on the new copy.
    */
   copyKey?: string;
+  /** Leaves out the ripples' minimum: the exit starts as soon as loading ends. */
+  brief?: boolean;
+  /** The visitor pressed during the intro: the exit starts now, if loading is over. */
+  pressed?: boolean;
 }
 
-/** At least two ripple cycles play before the reveal. */
-const MIN_RIPPLE_MS = 2400;
+/** At least one ripple cycle plays before the reveal. A photograph that's ready isn't held back for more. */
+const MIN_RIPPLE_MS = 1200;
 /** The ripples fade this long before the mask starts to open. */
 const RIPPLE_FADE_LEAD_MS = 300;
 /** How long the mask takes to open from the portrait to the whole viewport. */
@@ -69,7 +73,7 @@ const landingTransform = (p: number) =>
  * badge in place, and reduced motion fades it in there once loading ends.
  * With no usable portrait the intro plays without one and there's no badge.
  */
-export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portrait = null, copyKey }: HeroRevealProps) {
+export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portrait = null, copyKey, brief = false, pressed = false }: HeroRevealProps) {
   const reducedMotion = usePrefersReducedMotion();
   // Settled is terminal: once there, no preference change replays the intro.
   const [phase, setPhase] = useState<HeroRevealPhase>(() => (isLoading && !reducedMotion ? 'loading' : 'settled'));
@@ -239,16 +243,21 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
     revealEndRef.current = setTimeout(settle, EXIT_MS);
   }, [clearIntroTimers, revealProgress, landing, settle]);
 
-  // Loading ending starts the exit once at least two ripple cycles have played.
+  // Loading ending starts the exit once a ripple cycle has played, or at once when it's brief.
   useEffect(() => {
     if (isLoading || reducedMotion || revealInitiatedRef.current || settledRef.current) return;
-    const waitForRipples = Math.max(0, MIN_RIPPLE_MS - (Date.now() - mountTimeRef.current));
+    const waitForRipples = brief ? 0 : Math.max(0, MIN_RIPPLE_MS - (Date.now() - mountTimeRef.current));
     rippleWaitRef.current = setTimeout(beginExit, waitForRipples);
     return () => {
       if (rippleWaitRef.current) clearTimeout(rippleWaitRef.current);
       rippleWaitRef.current = null;
     };
-  }, [isLoading, reducedMotion, beginExit]);
+  }, [isLoading, reducedMotion, brief, beginExit]);
+
+  // The visitor's own press doesn't wait for the ripples.
+  useEffect(() => {
+    if (pressed && !isLoading && !reducedMotion) beginExit();
+  }, [pressed, isLoading, reducedMotion, beginExit]);
 
   // Loaded or not, the exit starts by the deadline, so nothing of the intro paints after 6 s.
   useEffect(() => {
@@ -296,6 +305,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
             return box && element.hasAttribute('data-chrome-panel') ? { ...box, panel: true } : box;
           })
           .filter((box): box is StoryBox => box !== null),
+        boxOf(root.querySelector('[data-chrome-region="sequence"] [role="group"]')),
       );
       if (place === null) {
         for (const name of ['--badge-dx', '--badge-dy', '--badge-scale']) element.style.removeProperty(name);
@@ -310,7 +320,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
     void document.fonts?.ready.then(measure);
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     observer?.observe(root);
-    for (const region of root.querySelectorAll('[data-chrome-region="nav"], [data-chrome-region="story"]')) observer?.observe(region);
+    for (const region of root.querySelectorAll('[data-chrome-region="nav"], [data-chrome-region="story"], [data-chrome-panel]')) observer?.observe(region);
     return () => {
       current = false;
       observer?.disconnect();
@@ -392,6 +402,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
           {/* Grain Overlay — covers viewport, hole expands via mask-image */}
           <motion.div
             className={styles.grainOverlay}
+            data-home-opening=""
             style={{
               WebkitMaskImage: maskImage,
               maskImage: maskImage,
@@ -406,6 +417,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
           {/* Ripple Glows — soft radial pulses, faded out as a group on exit */}
           <div
             className={styles.ripples}
+            data-home-opening=""
             style={{
               opacity: ripplesExiting ? 0 : 1,
               transition: 'opacity 0.5s ease-out',
@@ -423,7 +435,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
                   marginLeft: -profileRadius,
                   marginTop: -profileRadius,
                   borderRadius: '50%',
-                  background: 'radial-gradient(circle, transparent 40%, var(--primary-color) 55%, transparent 70%)',
+                  background: 'radial-gradient(circle, transparent 40%, var(--gah-ink) 55%, transparent 70%)',
                   filter: 'blur(8px)',
                   zIndex: 41,
                   pointerEvents: 'none' as const,
@@ -445,7 +457,11 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
           className={phase === 'settled' ? styles.badge : styles.portrait}
           style={{ transform: portraitTransform }}
           data-badge-place={placeKind ?? 'v1.1.0'}
+          data-home-opening={phase === 'settled' ? undefined : ''}
           data-home-badge={phase === 'settled' ? '' : undefined}
+          // Once the opening is over it's decoration: About has the portrait with its description, and here a screen reader
+          // met it before the photograph, faded or not.
+          aria-hidden={phase === 'settled' || undefined}
           data-landed={phase === 'settled' && landed ? '' : undefined}
           data-lingering={phase === 'settled' && landed && lingering ? '' : undefined}
         >

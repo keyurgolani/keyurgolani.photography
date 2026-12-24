@@ -3,6 +3,7 @@
 import { createContext } from 'react';
 // Types only: the projection pulls the catalog schema and node:crypto in, which must stay out of the client bundle.
 import type { ViewerImage } from '@/lib/catalog/projections/viewer';
+import type { ViewerStep } from './viewerKeys';
 
 export type ViewerMode = 'page' | 'modal';
 
@@ -19,8 +20,10 @@ export interface ViewerChromeState {
     nextHref: string | null;
     position: number;
     total: number;
-    /** False when the revision holds no usable set, so Zoom has nothing to enlarge. */
+    /** False when the revision holds no usable set, or its file failed, so Zoom has nothing to enlarge. */
     hasImage: boolean;
+    /** True while its file has failed to load, until Retry. */
+    failed: boolean;
     /** An untitled photograph whose image is named by its place, so the header doesn't say the position again. */
     namedByPlace: boolean;
     /** The photo's accent, else the series', already checked as `#rrggbb`. */
@@ -65,6 +68,8 @@ export interface ViewerShellContext {
      * motion, where nothing follows the finger, and until then, so a first load shows one photograph (#6).
      */
     peeks: ReadonlyMap<string, ViewerPeek>;
+    /** After two quick moves the same way, the photograph left first, beyond its neighbor, until the slide lands. */
+    farther: { side: ViewerStep; peek: ViewerPeek } | null;
     /** True from a move's press to its photograph's arrival, so the stage says it's busy (#178). */
     busy: boolean;
     /** ViewerUnavailable says it's showing (true) and gone (false), so the shell drops the controls for a photograph that isn't there (#178). */

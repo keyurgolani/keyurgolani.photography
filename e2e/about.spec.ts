@@ -1,11 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
 import sharp from 'sharp';
 import { artist } from '../data/artist';
+import { curly } from '../lib/site/curly';
 import { expectNoA11yViolations } from './support/a11y';
 import { STAND_IN_PORTRAIT } from './support/aboutPortrait';
 import { expectFocusRingVisible, expectNoFadeOnBlur, expectRingNotClipped } from './support/focus';
 import { waitForHydration } from './support/hydration';
 import { expectReflow } from './support/reflow';
+import { expectMinTargetSize } from './support/targets';
 import { expect, test } from './support/test';
 
 // The About subset of #1: the navigation links and theme control in full,
@@ -19,7 +21,7 @@ const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' }
 const navLinks = (page: Page) => primary(page).getByRole('link');
 const themeControl = (page: Page) => page.getByRole('button', { name: /^Theme:/ });
 const links = (page: Page) => page.getByRole('navigation', { name: /^External profiles( and contact)?$/ }).getByRole('link');
-const source = (page: Page) => links(page).filter({ hasText: /^Site source$/ });
+const source = (page: Page) => links(page).filter({ hasText: /^Site source \(opens in a new tab\)$/ });
 
 /** Stops with an aria-label report it, links without one their href, and the theme control its rendered name. */
 const focusedStop = (page: Page) =>
@@ -39,9 +41,9 @@ test('passes axe', async ({ page }) => {
     await expectNoA11yViolations(page);
 });
 
-test('Tab goes through SiteNav, its theme control last, then the external links, and Shift+Tab walks back', async ({ page }) => {
+test('Tab goes through the skip link and SiteNav, its theme control last, then the external links and a phone\'s foot, and Shift+Tab walks back', async ({ page, isMobile }) => {
     await openAbout(page);
-    const stops = ['KG, Keyur Golani', '/', '/work', '/about', 'Theme: System (Dark now)', ...ENABLED.map((destination) => destination.href)];
+    const stops = ['#content', 'KG, Keyur Golani', '/', '/work', '/about', 'Theme: System (Dark now)', ...ENABLED.map((destination) => destination.href), ...(isMobile ? ['/', '/work'] : [])];
     const forward: (string | undefined)[] = [];
     for (let press = 0; press < stops.length; press++) {
         await page.keyboard.press('Tab');
@@ -54,6 +56,19 @@ test('Tab goes through SiteNav, its theme control last, then the external links,
         back.push(await focusedStop(page));
     }
     expect(back).toEqual(stops.slice(0, -1).reverse());
+});
+
+test('a phone ends on Home and Work, close under the links, and a wider window has only whose photographs these are', async ({ page, isMobile }) => {
+    await openAbout(page);
+    const foot = page.getByRole('contentinfo').getByRole('link');
+    await expect(page.getByRole('contentinfo').getByText('© Keyur Golani')).toBeVisible();
+    if (!isMobile) return expect(foot).toHaveCount(0);
+    await expect(foot).toHaveText(['Home', 'Work']);
+    await expectMinTargetSize(foot, 44);
+    const [last, first] = [await links(page).last().boundingBox(), await foot.first().boundingBox()];
+    expect(first!.y - (last!.y + last!.height), 'the gap from the links to the foot').toBeLessThan(80);
+    await foot.last().click();
+    await expect(page).toHaveURL('/work');
 });
 
 test('Enter on the theme control opens its menu on the checked choice, an arrow chooses, and Escape closes it', async ({ page }) => {
@@ -71,6 +86,13 @@ test('Enter on the theme control opens its menu on the checked choice, an arrow 
     await expect(html).toHaveAttribute('data-theme', 'light');
     await page.keyboard.press('Escape');
     await expect(themeControl(page)).toBeFocused();
+    // Tabbing on past the menu closes it, and focus stays where it went.
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('radio', { name: /^Light/ })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(links(page).first()).toBeFocused();
+    await expect(page.locator('.theme-menu-popover')).toBeHidden();
 });
 
 // Work links to /work, which this server, with nothing published, answers with #21's error page at that URL.
@@ -138,7 +160,8 @@ test('the Site source link and the rest drop their focus ring at once on blur', 
 // The portrait is the generated stand-in the servers read from their site
 // config folder (e2e/support/write-site-config.ts), never a committed file.
 
-const { profile } = artist;
+/** The profile as a visitor reads it: typed with straight marks, shown with curled ones. */
+const profile = { ...artist.profile, statementHeading: curly(artist.profile.statementHeading), statementParagraphs: artist.profile.statementParagraphs.map(curly) };
 /** Absorbs subpixel layout. */
 const SLACK = 0.5;
 
@@ -231,9 +254,15 @@ async function expectClearOfPinned(page: Page) {
             const visible = (el: Element) => {
                 const style = getComputedStyle(el);
                 const box = el.getBoundingClientRect();
-                return style.display !== 'none' && style.visibility !== 'hidden' && box.width > 0 && box.height > 0;
+                // The skip link is clipped away whole, drawn nowhere and taking no press, until the keyboard is on it.
+                return style.display !== 'none' && style.visibility !== 'hidden' && style.clipPath !== 'inset(50%)' && box.width > 0 && box.height > 0;
             };
-            const pinned = Array.from(document.querySelectorAll('body *')).filter((el) => /^(fixed|sticky)$/.test(getComputedStyle(el).position) && visible(el));
+            // A phone's menu waits above the screen until a visitor scrolls up (m-395), where it covers nothing.
+            const onScreen = (el: Element) => {
+                const { top, bottom } = el.getBoundingClientRect();
+                return bottom > 0 && top < innerHeight;
+            };
+            const pinned = Array.from(document.querySelectorAll('body *')).filter((el) => /^(fixed|sticky)$/.test(getComputedStyle(el).position) && visible(el) && onScreen(el));
             const parts = Array.from(
                 document.querySelectorAll('[data-testid="about-portrait"], [data-testid="about-portrait"] figcaption, main h1, main article > p, main nav[aria-label^="External profiles"] a'),
             );
@@ -266,12 +295,14 @@ async function expectFrameRatio(page: Page, layout: 'stacked' | 'side by side') 
     const { width, height, cap } = await portrait(page).locator(':scope > div').first().evaluate((el) => {
         const box = el.getBoundingClientRect();
         const probe = document.createElement('div');
-        probe.style.cssText = 'position:absolute;visibility:hidden;height:min(45svh, 28rem)';
+        probe.style.cssText = 'position:absolute;visibility:hidden;height:max(12rem, min(45svh, 28rem))';
         document.body.append(probe);
         const cap = probe.getBoundingClientRect().height;
         probe.remove();
         return { width: box.width, height: box.height, cap };
     });
+    const room = await portrait(page).evaluate((el) => el.clientWidth);
+    expect(Math.abs(width - room), 'the photo fills its frame from side to side').toBeLessThanOrEqual(1);
     if (layout === 'side by side') {
         expect(width / height, 'the frame is 4:5 side by side').toBeCloseTo(4 / 5, 2);
     } else if ((width * 3) / 4 <= cap + SLACK) {
@@ -300,7 +331,7 @@ test.describe('the statement and portrait', () => {
         await expect(main(page).getByRole('heading')).toHaveCount(1);
         await expect(portrait(page).locator('figcaption')).toHaveText(caption);
         await expect(page.locator('main[data-surface="about"]')).toHaveCount(1);
-        await expect(primary(page)).toHaveAttribute('data-surface', 'about');
+        await expect(primary(page)).not.toHaveAttribute('data-surface');
     });
 
     test("the portrait loads from the host's site config folder, content-hashed, upright, and stripped, with portrait.json's alt and focal point", async ({ page }) => {
@@ -397,6 +428,17 @@ test.describe('the statement and portrait', () => {
 test.describe('the statement and portrait at set sizes', () => {
     test.skip(({ isMobile }) => isMobile, 'Each test sets its own size. The checks above run on both projects.');
 
+    // The site's own gutter, up to the 90rem the layout stops at.
+    for (const [width, height] of [[390, 844], [768, 1024], [1280, 800], [1440, 900]] as const) {
+        test(`start on the menu's own left edge at ${width} by ${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await openAbout(page);
+            const edge = await primary(page).evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+            const start = await portrait(page).locator(':scope > div').first().evaluate((el) => el.getBoundingClientRect().left);
+            expect(Math.abs(start - edge), `the photo at ${start}, the menu at ${edge}`).toBeLessThanOrEqual(SLACK);
+        });
+    }
+
     // #12's matrix. At every size the heading starts inside the first viewport, under the portrait.
     for (const [width, height] of [[320, 568], [390, 844], [768, 1024]] as const) {
         test(`stack portrait, statement, then links at ${width} by ${height}`, async ({ page }) => {
@@ -408,13 +450,15 @@ test.describe('the statement and portrait at set sizes', () => {
             await expectClearOfPinned(page);
             await expectFrameRatio(page, 'stacked');
             expect((await boxOf(heading(page))).top, "the heading's top is inside the first viewport").toBeLessThan(height);
+            const [figure, last] = [await boxOf(portrait(page)), await boxOf(links(page).last())];
+            expect(Math.abs(last.right - figure.right), 'the links end where the portrait does').toBeLessThanOrEqual(12);
         });
     }
 
-    // A phone on its side, and 640 by 400, which is also 1280 by 800 at 200% zoom. Stacked, the photo was a strip that
+    // A phone on its side, 640 by 400, which is also 1280 by 800 at 200% zoom, and small windows wider than they are high. Stacked, the photo was a strip that
     // cropped the face at the eyes.
-    for (const [width, height] of [[844, 390], [667, 375], [640, 400]] as const) {
-        test(`sit side by side on a short window at ${width} by ${height}, with the photo 4:5`, async ({ page }) => {
+    for (const [width, height] of [[844, 390], [667, 375], [640, 400], [900, 600], [1000, 700], [1000, 800]] as const) {
+        test(`sit side by side in a window wider than it is high at ${width} by ${height}, with the photo 4:5`, async ({ page }) => {
             await page.setViewportSize({ width, height });
             await openAbout(page);
             await expectSideBySide(page);
@@ -423,6 +467,7 @@ test.describe('the statement and portrait at set sizes', () => {
             await expectClearOfPinned(page);
             await expectFrameRatio(page, 'side by side');
             expect((await boxOf(heading(page))).top, "the heading's top is inside the first viewport").toBeLessThan(height);
+            expect((await boxOf(portrait(page))).bottom, 'the portrait and its name end inside the window').toBeLessThanOrEqual(height);
         });
     }
 
@@ -436,16 +481,17 @@ test.describe('the statement and portrait at set sizes', () => {
         expect((await boxOf(heading(page))).top, "the heading's top is inside the first viewport").toBeLessThan(800);
     });
 
-    for (const [width, height] of [[1024, 768], [1440, 900]] as const) {
-        test(`frame the portrait 4:5 beside the statement at ${width} by ${height}`, async ({ page }) => {
+    for (const [width, height] of [[1024, 768], [1280, 640], [1366, 768], [1440, 900]] as const) {
+        test(`frame the portrait 4:5 beside the statement, whole with its name on the first screen, at ${width} by ${height}`, async ({ page }) => {
             await page.setViewportSize({ width, height });
             await openAbout(page);
             await expectSideBySide(page);
             await expectFrameRatio(page, 'side by side');
+            expect((await boxOf(portrait(page))).bottom, 'the portrait and its name end inside the window').toBeLessThanOrEqual(height);
         });
     }
 
-    test('keep the portrait as large on a wider screen as at 1440, centred under the nav on a tall one', async ({ page }) => {
+    test('keep the portrait as large on a wider screen as at 1440, larger on a very large one, centred under the nav on a tall one', async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await openAbout(page);
         const widthOf = ({ left, right }: Box) => right - left;
@@ -453,7 +499,8 @@ test.describe('the statement and portrait at set sizes', () => {
         for (const [width, height] of [[1920, 1080], [2560, 1440]] as const) {
             await page.setViewportSize({ width, height });
             const frame = await boxOf(portrait(page));
-            expect(Math.abs(widthOf(frame) - at1440), `the portrait's width at ${width}`).toBeLessThanOrEqual(1);
+            if (width < 2560) expect(Math.abs(widthOf(frame) - at1440), `the portrait's width at ${width}`).toBeLessThanOrEqual(1);
+            else expect(widthOf(frame) / at1440, `the portrait's width at ${width}`).toBeCloseTo(1664 / 1345, 1);
             const nav = await boxOf(primary(page));
             expect(Math.abs(frame.top - nav.bottom - (height - frame.bottom)), `the room above and below it at ${height}`).toBeLessThanOrEqual(2);
         }
@@ -470,6 +517,8 @@ test.describe('the statement and portrait at set sizes', () => {
     // nothing moves when the photo is missing or fails mid-load.
     for (const [width, height] of [[1440, 900], [390, 844]] as const) {
         test(`keep the photo frame's box, tone, and the statement's place when the photo fails mid-load at ${width} by ${height}`, async ({ page }) => {
+            // Light, which has a mat to read the tone of. Dark and Black have none.
+            await page.addInitScript(() => localStorage.setItem('theme', 'light'));
             await page.setViewportSize({ width, height });
             // The image request hangs, then fails, after the frame has painted.
             let fail: () => void = () => undefined;
@@ -603,7 +652,7 @@ test.describe('with JavaScript disabled', () => {
         await expect(paragraphs(page)).toHaveText(profile.statementParagraphs);
         await expect(portrait(page).getByRole('img', { name: STAND_IN_PORTRAIT.alt, exact: true })).toBeVisible();
         await expect(portrait(page).locator('figcaption')).toHaveText(caption);
-        await expect(links(page)).toHaveText(ENABLED.map((destination) => destination.label));
+        await expect(links(page)).toHaveText(ENABLED.map((destination) => `${destination.label} (opens in a new tab)`));
         await expect(page).toHaveTitle('About · Keyur Golani Photography');
         await expect(page.locator('head meta[name="description"]')).toHaveAttribute('content', profile.statementHeading);
         expect(await readabilityProblems(page)).toEqual([]);

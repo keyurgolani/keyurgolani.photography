@@ -5,8 +5,12 @@ import { photoSizes, type Fit } from '@/components/photoSizes';
  * rule gives a cover crop the wider of the viewport and the photograph at
  * the viewport's height, and a contain one the narrower. Light's and
  * Bright's margin draws the box a few percent smaller, which this leaves out.
+ * An upright phone shows each one whole, across the screen, or as tall as
+ * the room above the words, about 55% of it, where that's narrower.
  * A plain module, so the tests and the client slide read the same value.
  */
 export function heroSizes(image: { width: number; height: number }, fit: Fit = 'cover'): string {
-    return photoSizes(image, fit, [{ vw: 100, heightVh: 100 }]);
+    const shape = image.width / image.height;
+    const upright = shape < 0.8 ? `${Number((55 * shape).toFixed(2))}vh` : '100vw';
+    return `(max-width: 39.99rem) and (orientation: portrait) ${upright}, ${photoSizes(image, fit, [{ vw: 100, heightVh: 100 }])}`;
 }

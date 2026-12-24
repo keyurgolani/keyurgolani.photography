@@ -43,7 +43,7 @@ describe('PublishScreen', () => {
         expect(regions[0]).toHaveTextContent('');
         const form = container.querySelector('form[data-sticky-bar]');
         expect(form).not.toBeNull();
-        expect(within(form as HTMLElement).getByRole('button', { name: 'Validate revision' })).toBeInTheDocument();
+        expect(within(form as HTMLElement).getByRole('button', { name: 'Check it' })).toBeInTheDocument();
         expect(within(form as HTMLElement).getByRole('button', { name: 'Publish revision 3' })).toHaveAttribute('aria-disabled', 'true');
         expect(within(form as HTMLElement).getByRole('button', { name: 'Publish revision 3' })).toHaveAttribute('aria-describedby', 'publish-reason');
         expect(container.querySelector('iframe')).toHaveAttribute('inert');
@@ -72,6 +72,72 @@ describe('PublishScreen', () => {
         expect(screen.getByText(/^Suggested by the Inbox on 25 October\. Nobody has reviewed it\.$/)).toBeInTheDocument();
     });
 
+    it('lists on load what blocks and is none of the changes, and nothing when there is none', async () => {
+        const { default: PublishScreen } = await import('../PublishScreen');
+        const other = { key: 'issue:x', rowId: null, record: 'Winter Lights', field: 'Work order', message: 'It has no place.', link: { type: 'none' as const }, ways: [{ label: 'Put it on Work', name: 'Winter Lights', href: '/curation/series#put-on-work-heading' }] };
+        const { unmount } = render(<PublishScreen view={{ ...view, blockers: [...view.blockers, other] }} previewHref="/curation/preview/x" openFix={null} action={action} />);
+        const region = screen.getByRole('region', { name: 'Also blocks publishing' });
+        expect(within(region).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Winter Lights · Work orderIt has no place.Put it on Work: Winter Lights']);
+        expect(within(region).getByRole('link', { name: 'Put it on Work: Winter Lights' })).toHaveAttribute('href', '/curation/series#put-on-work-heading');
+        expect(screen.getByRole('link', { name: '3 block publishing' })).toBeInTheDocument();
+        unmount();
+        render(<PublishScreen view={view} previewHref="/curation/preview/x" openFix={null} action={action} />);
+        expect(screen.queryByRole('region', { name: 'Also blocks publishing' })).toBeNull();
+    });
+
+    it('links what blocks publishing, at the top and under the bar, to the first of it', async () => {
+        const { default: PublishScreen } = await import('../PublishScreen');
+        const show = (over: Partial<ScreenView>) => render(<PublishScreen view={{ ...view, ...over }} previewHref="/curation/preview/x" openFix={null} action={action} />);
+        const first = [...view.ledger.authored, ...view.ledger.derived].find((row) => row.blocks) as LedgerRow;
+        const { container, unmount } = show({});
+        for (const name of ['2 block publishing', '2 changes block publishing']) expect(screen.getByRole('link', { name })).toHaveAttribute('href', `#${first.id}-summary`);
+        expect(container.querySelector('#publish-reason')).toHaveTextContent('2 changes block publishing. Fix them, then check it.');
+        const target = container.querySelector(`#${first.id}-summary`) as HTMLElement;
+        target.scrollIntoView = () => undefined;
+        fireEvent.click(screen.getByRole('link', { name: '2 changes block publishing' }));
+        expect(target).toHaveFocus();
+        unmount();
+        // Nothing in the changes blocks, only a rule beside them.
+        const clear = (rows: LedgerRow[]) => rows.map((row) => ({ ...row, blocks: false }));
+        show({ ledger: { ...view.ledger, authored: clear(view.ledger.authored), derived: clear(view.ledger.derived) }, blockers: [{ key: 'issue:x', rowId: null, record: 'Home', field: 'featured series', message: 'It features none.', link: { type: 'none' } }] });
+        expect(screen.getByRole('link', { name: '1 blocks publishing' })).toHaveAttribute('href', '#others-heading');
+    });
+
+    it('leaves a review button on after a refusal that passes, and turns it off once the change moved', async () => {
+        const { default: PublishScreen } = await import('../PublishScreen');
+        const row = [...view.ledger.authored, ...view.ledger.derived].find((entry) => entry.fix?.type === 'restamp') as LedgerRow;
+        const answers = [
+            { kind: 'fix-refused' as const, rowId: row.id, text: 'Try again in a moment.', retry: true as const },
+            { kind: 'fix-refused' as const, rowId: row.id, text: 'The order changed since the page loaded, so nothing was written.' },
+        ];
+        const press = vi.fn(async (previous: PublishState): Promise<PublishState> => ({ ...previous, serial: previous.serial + 1, intent: 'mark-reviewed', answer: answers[previous.serial] }));
+        const { container } = render(<PublishScreen view={view} previewHref="/curation/preview/x" openFix={null} action={press} />);
+        const button = () => container.querySelector(`#${row.id} form:has(input[value="mark-reviewed"]) button`) as HTMLButtonElement;
+        await act(async () => fireEvent.click(button()));
+        const strip = await screen.findByText('Try again in a moment.');
+        expect(strip.parentElement?.querySelector('a')).toBeNull();
+        expect(button()).not.toHaveAttribute('aria-disabled');
+        expect(button()).not.toHaveAttribute('data-off');
+        await act(async () => fireEvent.click(button()));
+        await screen.findByText(/^The order changed since/);
+        expect(press).toHaveBeenCalledTimes(2);
+        expect(button()).toHaveAttribute('aria-disabled', 'true');
+        expect(screen.getByRole('link', { name: 'Load the latest changes' })).toBeInTheDocument();
+    });
+
+    it('offers to finish a restore that stopped halfway, and says why when it is refused', async () => {
+        const { default: PublishScreen } = await import('../PublishScreen');
+        const press = vi.fn(async (previous: PublishState, form: FormData): Promise<PublishState> => ({ ...previous, serial: 1, intent: 'finish', answer: { kind: 'finish-refused', text: `Refused ${String(form.get('intent'))}.` } }));
+        render(<PublishScreen view={{ ...view, kind: 'nothing', unfinished: 'rollback' }} previewHref="/curation/preview/x" openFix={null} action={press} />);
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Finish the restore');
+        expect(screen.getByText("Revision 2 is live, but the restore didn't finish.")).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Open the Inbox' })).toBeNull();
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish restoring' })));
+        const notice = await screen.findByText('Refused finish.');
+        expect(notice).toHaveAttribute('id', 'finish-notice');
+        expect(screen.getByRole('button', { name: 'Finish restoring' })).not.toHaveAttribute('aria-disabled');
+    });
+
     // A9 (#182).
     it('shows a text change with <del> and <ins>, each with a hidden word a screen reader says', async () => {
         const { default: PublishScreen } = await import('../PublishScreen');
@@ -94,6 +160,47 @@ describe('PublishScreen', () => {
         expect(new FormData(formElement).get('intent')).toBe('use-published');
         expect(new FormData(formElement).get('field')).toBe('photoIds');
         expect(screen.getByText('This puts back the whole published order of Salt Roads.')).toBeInTheDocument();
+    });
+
+    it('keeps Put it back through other answers, with nothing left to publish too, until it is used or refused for good (left-3)', async () => {
+        const { default: PublishScreen } = await import('../PublishScreen');
+        Element.prototype.scrollIntoView = () => undefined;
+        const undo = { kind: 'series' as const, id: 'ser_salt', field: 'photoIds', version: 9, valueHash: 'a'.repeat(64), active: view.active.revisionId, record: 'order of Salt Roads', text: 'The published order of Salt Roads took the place of yours.' };
+        const answers: PublishState['answer'][] = [
+            { kind: 'reverted', text: 'The published order is back. Check it again before you publish.', undo },
+            { kind: 'fix-refused', rowId: '', text: 'Try again in a moment.', retry: true },
+            { kind: 'finished', text: 'Finished.' },
+            { kind: 'reverted', text: 'Your order is back.' },
+        ];
+        const sent: Record<string, unknown>[] = [];
+        const press = async (previous: PublishState, form: FormData): Promise<PublishState> => {
+            sent.push(Object.fromEntries(form));
+            return { ...previous, serial: previous.serial + 1, intent: form.get('intent') as PublishState['intent'], answer: answers[previous.serial] };
+        };
+        const page = (now: ScreenView) => <PublishScreen view={now} previewHref="/curation/preview/x" openFix={null} action={press} />;
+        const { rerender } = render(page(view));
+        const back = () => screen.queryByRole('button', { name: /^Put it back\s*: your order of Salt Roads$/ });
+        const click = (button: HTMLElement | null) => act(async () => void fireEvent.click(button!));
+        expect(back()).toBeNull();
+        await click(screen.getByRole('button', { name: /^Use the published value/ }));
+        expect(back()).not.toBeNull();
+        // It was the one change, so the ledger is gone; what was done and its way back are still said, and focused.
+        rerender(page({ ...view, kind: 'nothing' }));
+        const notice = screen.getByText('The published order is back.');
+        await vi.waitFor(() => expect(notice).toHaveFocus(), 10_000);
+        await click(back());
+        expect(screen.getByText('Try again in a moment.')).toBeInTheDocument();
+        expect(sent[1]).toEqual({ intent: 'undo-published', kind: 'series', id: 'ser_salt', field: 'photoIds', version: '9', valueHash: 'a'.repeat(64), active: view.active.revisionId });
+        rerender(page({ ...view, unfinished: 'rollback' }));
+        await click(screen.getByRole('button', { name: 'Finish restoring' }));
+        expect(back()).not.toBeNull();
+        // Another revision live is another published value.
+        rerender(page({ ...view, active: { ...view.active, revisionId: `rev_${'d'.repeat(64)}` } }));
+        expect(back()).toBeNull();
+        rerender(page(view));
+        await click(back());
+        expect(screen.getByText('Your order is back.')).toBeInTheDocument();
+        expect(back()).toBeNull();
     });
 
     it('collapses a group of more than 50 rows into a native disclosure, and leaves 50 open', async () => {
@@ -167,7 +274,7 @@ describe('the warnings on the Publish screen', () => {
         const { default: PublishScreen } = await import('../PublishScreen');
         render(<PublishScreen view={{ ...view, blockers: [] }} previewHref="/curation/preview/x" openFix={null} action={validated(warnings)} />);
         await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Validate revision' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Check it' }));
         });
         const section = screen.getByRole('region', { name: "3 warnings, which don't block publishing" });
         // A warning, not an error: the change tone, never the alert's, and an icon with the words, never colour alone.
@@ -196,7 +303,7 @@ describe('the warnings on the Publish screen', () => {
         const { default: PublishScreen } = await import('../PublishScreen');
         render(<PublishScreen view={{ ...view, blockers: [] }} previewHref="/curation/preview/x" openFix={null} action={validated([warnings[2]])} />);
         await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Validate revision' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Check it' }));
         });
         expect(screen.getByRole('heading', { name: "1 warning, which doesn't block publishing" })).toBeInTheDocument();
         expect(screen.getByText("1 warning, listed above, which doesn't block publishing.")).toBeInTheDocument();

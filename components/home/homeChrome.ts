@@ -20,9 +20,11 @@ export const PRESS = 'press';
 export const MENU = 'menu';
 /** No photograph on screen once loading ends, so navigation has to stay up. */
 export const NO_PHOTO = 'no-photo';
+/** A photograph the visitor asked for couldn't load, and the note saying so, with Retry and Skip, is up. */
+export const NOTICE = 'notice';
 
-/** Holds the controller sets itself that leave the slideshow running. */
-export const BUILT_IN_HOLDS: ReadonlySet<string> = new Set([KEYBOARD_FOCUS, HOVER, PRESS, NO_PHOTO]);
+/** Holds that leave the slideshow running. */
+export const BUILT_IN_HOLDS: ReadonlySet<string> = new Set([KEYBOARD_FOCUS, HOVER, PRESS, NO_PHOTO, NOTICE]);
 
 /** A hidden document drops these, since the pointer can't be resting or pressing anymore. */
 const POINTER_HOLDS = [HOVER, PRESS] as const;

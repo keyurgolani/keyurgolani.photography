@@ -90,11 +90,11 @@ test.describe('a directly loaded Viewer is a page', () => {
         await markFocused(page);
         await page.keyboard.press('Enter');
         await expect(page).toHaveURL(`${origin()}${href(P[1])}`);
-        await expect(position(page)).toContainText('02 / 03');
+        await expect(position(page)).toContainText('2 / 3');
         await expect(announcer(page)).toHaveText(moved(2, 3));
         expect(await focusIsMarked(page), 'focus stays on the same Next, never a copy').toBe(true);
         await page.keyboard.press('Enter');
-        await expect(position(page)).toContainText('03 / 03');
+        await expect(position(page)).toContainText('3 / 3');
         await expect(announcer(page)).toHaveText(moved(3, 3));
         expect(await focusIsMarked(page)).toBe(true);
         // The end: focusable, aria-disabled, and pressing it moves nothing.
@@ -120,7 +120,7 @@ test.describe('a directly loaded Viewer is a page', () => {
         await expect(announcer(page)).toHaveText(moved(2, 3));
         for (const chord of ['Alt+ArrowRight', 'Shift+ArrowRight', 'Control+ArrowRight', 'Meta+ArrowRight', 'Shift+ArrowLeft']) {
             await page.keyboard.press(chord);
-            await expect(position(page), chord).toContainText('02 / 03');
+            await expect(position(page), chord).toContainText('2 / 3');
         }
         await expect(page).toHaveURL(`${origin()}${href(P[1])}`);
         // Focus on Zoom stays on Zoom across an arrow move, since Zoom outlives the photograph too.
@@ -154,7 +154,7 @@ test.describe('a directly loaded Viewer is a page', () => {
         await expect(page).toHaveURL(`${origin()}${href(P[1])}`);
         await page.reload();
         await waitForHydration(page);
-        await expect(position(page)).toContainText('02 / 03');
+        await expect(position(page)).toContainText('2 / 3');
         await expect(viewer(page)).toHaveAttribute('data-viewer-mode', 'page');
         await expect(page.locator('dialog')).toHaveCount(0);
     });

@@ -21,6 +21,8 @@ class Redirected extends Error {
 class NotFound extends Error {}
 
 vi.mock('next/navigation', () => ({
+    // Only Next's own render collects it (e2e/missing-page.spec.ts).
+    useServerInsertedHTML: () => undefined,
     permanentRedirect: (location: string) => {
         throw new Redirected(location);
     },
@@ -36,7 +38,8 @@ vi.mock('@/lib/catalog/public-reader', async (importOriginal) => {
 
 const route = await import('../work/[slug]/photo/[photoId]/page');
 const { default: ViewerRoute, generateMetadata } = route;
-const { default: InterceptedRoute } = await import('../work/[slug]/@modal/(.)photo/[photoId]/page');
+const { default: InterceptedRoute, generateMetadata: generateInterceptedMetadata } = await import('../work/[slug]/@modal/(.)photo/[photoId]/page');
+const { seriesLeftFor } = await import('../work/[slug]/photo/[photoId]/viewerLookup');
 const { CatalogUnavailableError } = await import('@/lib/catalog/public-reader');
 
 const id = (n: number) => `ph_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -155,7 +158,7 @@ describe('the Viewer route', () => {
         expect(page).not.toContain('aria-label="Primary"');
         // "{series title}, photograph 1 of 3" (#7), with the padded numbers for the eye only.
         expect(page).toMatch(/<h1[^>]*aria-label="Route A, photograph 1 of 3"[^>]*><span aria-hidden="true">Route A<\/span><\/h1>/);
-        expect(page).toMatch(/<span aria-hidden="true">01 \/ 03<\/span>/);
+        expect(page).toMatch(/<span aria-hidden="true">1 \/ 3<\/span>/);
         // With a caption the reading area shows only the caption, and the image's alt says the description.
         expect(page).toMatch(/<img[^>]*alt="Route description one\."/);
         expect(page).not.toMatch(/>Route description one\.</);
@@ -168,7 +171,7 @@ describe('the Viewer route', () => {
         expect(page).toContain(`href="/work/route-a/photo/${P[1]}"`);
         expect(page).toContain('--cc-accent:#c08040');
         // The camera facts ship collapsed.
-        expect(page).toMatch(/aria-expanded="false"[^>]*>.*Show technical details/);
+        expect(page).toMatch(/aria-expanded="false"[^>]*>.*Camera details/);
         expect(page).toMatch(/<div[^>]*hidden=""[^>]*>.*Route Model/);
         expect(page).toMatch(/<img[^>]*src="\/media\/[^"]+\/w1200\.webp"/);
     });
@@ -187,7 +190,7 @@ describe('the Viewer route', () => {
 
     it('serves a degraded catalog\'s revision the same way', async () => {
         state.catalog = served('degraded');
-        expect(html(await answer('route-a', P[2]))).toContain('03 / 03');
+        expect(html(await answer('route-a', P[2]))).toContain('3 / 3');
     });
 
     it('stops at the ends of the series, with each end a focusable button marked aria-disabled', async () => {
@@ -201,7 +204,7 @@ describe('the Viewer route', () => {
         expect(last).toMatch(link('Previous'));
         expect(last).toMatch(end('Next'));
         const only = html(await answer('route-b', P[3]));
-        expect(only).toContain('01 / 01');
+        expect(only).toContain('1 / 1');
         expect(only).toMatch(end('Previous'));
         expect(only).toMatch(end('Next'));
         expect(only).not.toMatch(/<a[^>]*aria-label="(Previous|Next) photograph"/);
@@ -223,7 +226,7 @@ describe('the Viewer route', () => {
         photo.caption = 'Route caption two.';
         state.catalog = served('ok', broken);
         const page = html(await answer('route-a', P[1]));
-        expect(page).toContain('02 / 03');
+        expect(page).toContain('2 / 3');
         expect(page).toContain('Route caption two.');
         expect(page).toMatch(new RegExp(`<a(?=[^>]*aria-label="Previous photograph")(?=[^>]*href="/work/route-a/photo/${P[0]}")`));
         expect(page).toMatch(new RegExp(`<a(?=[^>]*aria-label="Next photograph")(?=[^>]*href="/work/route-a/photo/${P[2]}")`));
@@ -327,6 +330,19 @@ describe('the Viewer route', () => {
         for (const [slug, photoId] of cases) expect(await answer(slug, photoId), `${slug} ${photoId}`).toEqual({ notFound: true });
     });
 
+    it('offers the series a dead link names only when it is published, so a draft or hidden one reads as an unknown one', async () => {
+        const routeA = { href: '/work/route-a', title: 'Route A' };
+        expect(await seriesLeftFor('route-a', id(99))).toEqual(routeA);
+        // A malformed photograph, another case, and a former slug find it too.
+        for (const [slug, photoId] of [['route-a', 'IMG_0001.jpg'], ['Route-A', id(99)], ['sentinel-old-slug', id(99)]]) expect(await seriesLeftFor(slug, photoId), slug).toEqual(routeA);
+        for (const slug of ['route-draft', 'route-hidden', 'no-such-series', '..']) expect(await seriesLeftFor(slug, id(99)), slug).toBeNull();
+        // Nothing is lost when the photograph is there, or answers from another series.
+        expect(await seriesLeftFor('route-a', P[0])).toBeNull();
+        expect(await seriesLeftFor('route-b', P[0])).toBeNull();
+        state.catalog = { state: 'unavailable', reason: 'not-published' } satisfies ActiveCatalog;
+        expect(await seriesLeftFor('route-a', id(99))).toBeNull();
+    });
+
     it('throws CatalogUnavailableError while the catalog is unavailable, nothing published included, so the error page answers', async () => {
         for (const reason of ['revision-unreadable', 'not-published'] as const) {
             state.catalog = { state: 'unavailable', reason } satisfies ActiveCatalog;
@@ -338,11 +354,10 @@ describe('the Viewer route', () => {
 });
 
 describe('the Viewer\'s share metadata', () => {
-    it('titles and describes the photo from authored copy, with the canonical URL and the 1200 px WebP on SITE_URL', async () => {
+    it('titles and describes the photo from authored copy, with the canonical URL and the 1200 by 630 share picture on SITE_URL', async () => {
         process.env.SITE_URL = 'https://photos.example.test';
         const metadata = await generateMetadata(props('route-a', P[0]));
-        const record = catalog.content.photos.find((photo) => photo.id === P[0]);
-        const share = record?.variants.w1200.webp;
+        const file = catalog.content.photos.find((photo) => photo.id === P[0])?.variants.w1200.webp.url;
         expect(metadata).toEqual({
             title: 'Route title one, Route A',
             description: 'Route caption one.',
@@ -353,10 +368,10 @@ describe('the Viewer\'s share metadata', () => {
                 siteName: 'Keyur Golani Photography',
                 type: 'website',
                 url: `/work/route-a/photo/${P[0]}`,
-                images: [{ url: share?.url, width: share?.width, height: share?.height, alt: 'Route description one.' }],
+                images: [{ url: file?.replace('w1200.webp', 'share1-50-50.jpg'), width: 1200, height: 630, alt: 'Route description one.' }],
             },
         });
-        expect(share?.url).toMatch(/^\/media\/.+\/w1200\.webp$/);
+        expect(file).toMatch(/^\/media\/.+\/w1200\.webp$/);
     });
 
     it('falls back to the series and position, and leaves out an empty alt', async () => {
@@ -383,9 +398,20 @@ describe('the Viewer\'s share metadata', () => {
         }
     });
 
-    it('gives every answer but a render no metadata of its own', async () => {
+    it('titles every not-found as the page it shows, and nothing else, so the tab keeps saying it', async () => {
         process.env.SITE_URL = 'https://photos.example.test';
-        for (const [slug, photoId] of [['route-a', P[3]], ['sentinel-old-slug', P[1]], ['route-draft', P[4]], ['Route-A', P[0]]]) {
+        for (const [slug, photoId] of [['route-draft', P[4]], ['route-hidden', P[5]], ['route-a', id(99)], ['no-such-series', id(99)], ['..', P[0]]]) {
+            expect(await generateMetadata(props(slug, photoId)), `${slug} ${photoId}`).toEqual({ title: { absolute: 'Page not found · Keyur Golani Photography' } });
+        }
+        // Inside the Viewer it's the photograph that is gone, a photograph moved out of the series among them.
+        expect(await generateInterceptedMetadata(props('route-b', P[0]))).toEqual({ title: { absolute: 'This photograph is no longer here · Keyur Golani Photography' } });
+        // Its whole series gone, the not-found page takes the Viewer's place.
+        expect(await generateInterceptedMetadata(props('route-hidden', P[5]))).toEqual({ title: { absolute: 'Page not found · Keyur Golani Photography' } });
+    });
+
+    it('gives a redirect, or a catalog that can\'t be read, no metadata of its own', async () => {
+        process.env.SITE_URL = 'https://photos.example.test';
+        for (const [slug, photoId] of [['route-a', P[3]], ['sentinel-old-slug', P[1]], ['Route-A', P[0]]]) {
             expect(await generateMetadata(props(slug, photoId)), `${slug} ${photoId}`).toEqual({});
         }
         state.catalog = { state: 'unavailable', reason: 'not-published' } satisfies ActiveCatalog;

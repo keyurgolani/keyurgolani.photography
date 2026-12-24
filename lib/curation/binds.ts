@@ -53,6 +53,19 @@ export async function pendingBindOf(root: string, photoId: string): Promise<Pend
 }
 
 /**
+ * m-257: the answer already waiting for the file at `at`, or null: the photograph a bind gives it to, or `to` null for
+ * one that makes it a new photograph. A decision file that can't be read could be one, so it throws.
+ */
+export async function pendingAnswerAt(root: string, at: string): Promise<{ to: string | null } | null> {
+    for (const file of await readPendingDecisions(root)) {
+        if (file.raw === null) throw new Error(`The identity decision ${file.name} can't be read, so nothing shows whether it answers for ${at}`);
+        const decision = file.decision;
+        if ((decision?.type === 'bind' || decision?.type === 'new') && decision.path === at) return { to: decision.type === 'bind' ? decision.photoId : null };
+    }
+    return null;
+}
+
+/**
  * A5: the pending restore decision that brings `photoId` back, or null, so a
  * second duplicate's approval isn't written beside it. A decision file that
  * can't be read could be one, so it throws.

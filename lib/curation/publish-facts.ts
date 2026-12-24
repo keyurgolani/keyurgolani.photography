@@ -65,6 +65,8 @@ export type Fix =
       }
     | { type: 'restamp'; record: string; label: string; target: ReviewTarget; field: string }
     | { type: 'inbox'; record: string; eventId: string }
+    /** A photograph with no description: its Inbox item, where one is written. No review can stand in for it. */
+    | { type: 'describe'; record: string; eventId: string }
     /** `command`: the photos command with the record's full ID, which a rebase conflict's fix carries (15-4). */
     | { type: 'hint'; text: string; command?: string };
 
@@ -84,6 +86,28 @@ export interface UsePublishedFix {
     note?: string;
 }
 
+/** Ends what Use the published value says, but not when it left nothing to publish. */
+export const VALIDATE_AGAIN = ' Check it again before you publish.';
+
+/** What takes a Use the published value back: the version it wrote, the published value's hash and the live revision then. `text` says whose value it replaced. */
+export interface UndoPublished {
+    kind: UsePublishedFix['kind'];
+    id: string;
+    field: string;
+    version: number;
+    valueHash: string;
+    active: string;
+    record: string;
+    text: string;
+}
+
+/** A link out to the control that clears a blocker: "Put it on Work: Monsoon". */
+export interface Way {
+    label: string;
+    name?: string;
+    href: string;
+}
+
 export interface LedgerRow {
     id: string;
     kind: KindLabel;
@@ -93,7 +117,11 @@ export interface LedgerRow {
     blocks: boolean;
     compare?: Compare;
     fix?: Fix;
+    /** Where to fix what a rule stops on, when that's on another screen, or to take a dismissed photograph out of its series. */
+    ways?: Way[];
     usePublished?: UsePublishedFix;
+    /** On the row of a series the curator deleted: what puts it back, until this publishes. */
+    putBack?: { seriesId: string; version: number; name: string };
 }
 
 export interface Ledger {
@@ -102,7 +130,7 @@ export interface Ledger {
     health: LedgerRow[];
 }
 
-export type BlockerLink = { type: 'description'; name: string } | { type: 'restamp'; name: string } | { type: 'inbox'; record: string; eventId: string } | { type: 'row'; record: string } | { type: 'none' };
+export type BlockerLink = { type: 'description'; name: string } | { type: 'restamp'; name: string } | { type: 'inbox' | 'describe'; record: string; eventId: string } | { type: 'row'; record: string } | { type: 'none' };
 
 export interface Blocker {
     key: string;
@@ -112,6 +140,7 @@ export interface Blocker {
     field: string;
     message: string;
     link: BlockerLink;
+    ways?: Way[];
 }
 
 /**
@@ -177,6 +206,19 @@ export type RollbackReadiness =
     | { state: 'failed'; reason: 'live-check' | 'last-verify' | 'record-damaged' | 'chain' };
 
 /** Everything a page load knows: Unvalidated, or one of the Nothing states. */
+/** A series that holds photographs and isn't on the site: why, and where that's changed, its Visibility or its place on Work. */
+export interface KeptBack {
+    name: string;
+    /** `published` for one the Work order doesn't list yet. */
+    visibility: 'draft' | 'hidden' | 'published';
+    photoCount: number;
+    href: string;
+}
+
+/** "Kutch is a draft, so its 10 photographs aren't on the site." */
+export const keptBackLine = ({ name, visibility, photoCount }: KeptBack): string =>
+    `${name} is ${{ draft: 'a draft', hidden: 'hidden', published: "set to Published but isn't on Work" }[visibility]}, so its ${photoCount === 1 ? "photograph isn't" : `${photoCount} photographs aren't`} on the site.`;
+
 export interface ScreenView {
     draftId: string;
     draftNumber: number;
@@ -187,11 +229,15 @@ export interface ScreenView {
     /** 'ledger' with changes, or one of the Nothing states. */
     kind: 'ledger' | 'nothing' | 'no-visible-change';
     ledger: Ledger;
-    /** The blockers the review context shows on load, before any Validate. */
+    /** The blockers the review context and the load's own check show, before any Validate. */
     blockers: Blocker[];
     /** The warnings this load's own check of the draft found, current with the draft and the registry's source health. */
     warnings?: PublishWarning[];
     panel: PanelView;
+    /** With nothing to publish: the series that hold photographs and that a publish leaves out. */
+    keptBack?: KeptBack[];
+    /** The live revision's publish or restore stopped after visitors got it, so the draft and History haven't caught up. */
+    unfinished?: Publisher['kind'];
     /** Whether the active revision is rollback-ready (#117), which the line while a draft is pending says. */
     rollbackReady: RollbackReadiness;
 }
@@ -212,8 +258,12 @@ export type Answer =
     | { kind: 'not-validated' }
     | { kind: 'fixed'; rowId: string }
     /** A9: Use the published value wrote the live value back; the row leaves the ledger, so this says what happened. */
-    | { kind: 'reverted'; text: string }
-    | { kind: 'fix-refused'; rowId: string; text: string };
+    /** `undo`: what puts the draft's own value back. An undo's own answer has none. */
+    | { kind: 'reverted'; text: string; undo?: UndoPublished }
+    /** `retry`: what refused it passes, a busy catalog or a write that failed, so the same press may go through. `moved`: the record isn't the one the page showed. */
+    | { kind: 'fix-refused'; rowId: string; text: string; retry?: true; moved?: true }
+    /** Finishing what a publish or restore left: done, or why not. */
+    | { kind: 'finished' | 'finish-refused'; text: string };
 
 /** Who made the active revision live, read from its activation: a publish or a rollback, by an actor, at a time. */
 export interface Publisher {
@@ -222,7 +272,7 @@ export interface Publisher {
     at: string;
 }
 
-export type Intent = 'validate' | 'publish' | 'mark-description' | 'mark-reviewed' | 'use-published';
+export type Intent = 'validate' | 'publish' | 'mark-description' | 'mark-reviewed' | 'use-published' | 'undo-published' | 'put-back-series' | 'finish';
 
 /**
  * A9's watch (lib/curation/publish-watch.ts): what the server says when the
@@ -260,6 +310,8 @@ export interface DisplayFacts {
     mode: 'draft' | 'out-of-date' | 'live' | 'nothing';
     heading: string;
     lead?: string;
+    /** Under the lead: what a publish leaves out, and why. */
+    keptBack?: KeptBack[];
     countLine?: string;
     /** Failed with the pointer moved: the count line says so in the alert tone. */
     countAlert?: boolean;
@@ -423,6 +475,9 @@ function rollbackLine(pending: boolean, active: RevisionFacts, previous: Revisio
     return { rollback: ready.state === 'unknown' ? null : `Revision ${active.number} stays live until you publish, and you can go back to it afterwards.` };
 }
 
+/** The series page's cover (components/series/returnPosition.ts's COVER_ID), which the live site's panel opens on: the photograph, not the words above it. */
+const LIVE_SCROLL_TO = 'series-cover';
+
 const PREVIEW_PANEL_TITLE = 'Visitor preview';
 
 /**
@@ -446,12 +501,17 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
     const hashes = (live: RevisionFacts, draft: boolean) => (draft ? `Draft ${view.draftHash} · Live ${live.hash}` : `Live ${live.hash}`);
 
     if (view.kind !== 'ledger') {
+        const stopped = view.unfinished && (view.unfinished === 'rollback' ? 'restore' : 'publish');
         return {
             mode: 'nothing',
-            heading: 'Nothing to publish',
-            lead: view.kind === 'nothing'
-                ? `The working catalog matches revision ${view.active.number}, which is live. New photographs reach this screen once you approve them in the Inbox.`
+            heading: stopped ? `Finish the ${stopped}` : 'Nothing to publish',
+            ...(stopped ? { countLine: `Revision ${view.active.number} is live, but the ${stopped} didn't finish.`, countAlert: true } : {}),
+            lead: stopped
+                ? `Visitors already see revision ${view.active.number}. Your draft and History still have to catch up, and any changes you have waiting show here once they do.`
+                : view.kind === 'nothing'
+                ? `The working catalog matches revision ${view.active.number}, which is live. New photographs reach this screen once you approve them into a published series.`
                 : 'No visitor-visible changes. Edits to hidden or draft series stay saved and publish when the series becomes visible.',
+            ...(stopped || !view.keptBack?.length ? {} : { keptBack: view.keptBack }),
             revision: { current: `Current public revision ${view.active.number}`, hashes: hashes(view.active, false) },
             ledgerHeading: '',
             groups: liveGroups,
@@ -464,6 +524,7 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
                 marker: `Live, revision ${view.active.number}`,
                 frameTitle: `The live site, revision ${view.active.number}`,
                 frameSrc: view.panel.liveSrc,
+                scrollToId: LIVE_SCROLL_TO,
                 count: view.panel.count,
                 copyLine: 'What visitors see now.',
                 ...rollbackLine(false, view.active, view.previous),
@@ -494,7 +555,7 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
             marker: `Live, revision ${current.number}`,
             frameTitle: `The live site, revision ${current.number}`,
             frameSrc: view.panel.liveSrc,
-            ...(view.panel.scrollToId ? { scrollToId: view.panel.scrollToId } : {}),
+            scrollToId: view.panel.scrollToId ?? LIVE_SCROLL_TO,
             count: view.panel.count.replace(/, was \d+$/, ''),
             copyLine: 'What visitors see now.',
             ...rollbackLine(false, current, previous),
@@ -555,11 +616,11 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
     // A draft is pending: Unvalidated to Failed with the pointer unmoved.
     // A busy or failed Publish leaves the validation it ran on standing, so Publish itself is the retry. A busy or failed Validate doesn't.
     const validated = answer?.kind === 'valid' || (answer?.kind === 'busy' && answer.retry === 'publish') || (answer?.kind === 'failed' && answer.live === null && answer.retry === 'publish');
-    const blocking = fresh ? blockers.length : blockingRows(ledger);
+    const blocking = fresh ? blockers.length : blockingRows(ledger) + blockers.filter((blocker) => blocker.rowId === null).length;
     let reason: string | undefined;
-    if (fresh) reason = blockers.length === 1 ? 'Fix the change above, then validate again.' : 'Fix the changes above, then validate again.';
-    else if (answer?.kind === 'not-validated') reason = 'Validate revision first. Publish unlocks once it passes.';
-    else if (!validated) reason = blocking > 0 ? `${blocking === 1 ? '1 change blocks' : `${blocking} changes block`} publishing. ${blocking === 1 ? 'Fix it' : 'Fix them'}, then validate.` : 'Publish unlocks after Validate revision passes.';
+    if (fresh) reason = blockers.length === 1 ? 'Fix the change above, then check it again.' : 'Fix the changes above, then check it again.';
+    else if (answer?.kind === 'not-validated') reason = 'Check it first. Publish unlocks after the check.';
+    else if (!validated) reason = blocking > 0 ? `${blocking === 1 ? '1 change blocks' : `${blocking} changes block`} publishing. ${blocking === 1 ? 'Fix it' : 'Fix them'}, then check it.` : 'Publish unlocks after the check, which makes nothing public.';
     return {
         mode: 'draft',
         heading: `Review revision ${n}`,
@@ -600,7 +661,7 @@ export function resultCopy(answer: Answer, view: ScreenView, timeZone = 'UTC'): 
         case 'blocked-at-publish':
             return { tone: 'alert', heading: 'Nothing was published', body: [answer.lead, ...warningsLine(answer.warnings)] };
         case 'valid':
-            return { tone: 'done', heading: 'Ready to publish', body: ['Every check passed. Nothing is public yet.', answer.stakes, ...warningsLine(answer.warnings)] };
+            return { tone: 'done', heading: 'Ready to publish', body: ['Every check passed. Checking made nothing public.', answer.stakes, ...warningsLine(answer.warnings)] };
         case 'published':
             // The owner's words (v1.2.1), in place of the mockup's "published atomically" and its ETag line.
             return { tone: 'done', heading: `Revision ${answer.live.number} is live`, body: ['Visitors get it on their next page load.'] };
@@ -612,14 +673,14 @@ export function resultCopy(answer: Answer, view: ScreenView, timeZone = 'UTC'): 
             return { tone: 'change', heading: someoneHeading(answer.live, answer.by), body: [`${publisherLine(answer.by, timeZone, true)} Nothing was published from here.`] };
         case 'busy': {
             const since = answer.since ? `It started at ${timeOf(answer.since, timeZone)}. ` : '';
-            const again = answer.retry === 'validate' ? 'Validate again when it finishes.' : 'Publish again when it finishes.';
+            const again = answer.retry === 'validate' ? 'Check it again when it finishes.' : 'Publish again when it finishes.';
             const heading = answer.lock === 'catalog' ? 'Another publish or restore is running' : 'Another change to the working catalog is being saved';
             return { tone: 'change', heading, body: [`${since}Nothing changed here. ${again}`] };
         }
         case 'failed':
             return { tone: 'alert', heading: answer.heading, body: [answer.body] };
         case 'not-validated':
-            return { tone: 'change', heading: `Revision ${n} isn't validated yet`, body: ['Nothing was published. Validate revision first; Publish unlocks once it passes.'] };
+            return { tone: 'change', heading: `Revision ${n} isn't checked yet`, body: ['Nothing was published. Check it first; Publish unlocks after the check.'] };
         default:
             return null;
     }

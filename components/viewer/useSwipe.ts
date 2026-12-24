@@ -1,19 +1,30 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import type { StageMotion } from './stageMotion';
+import { READING_SELECTOR, type StageMotion } from './stageMotion';
 import { SWIPE_IDLE, caughtBase, claimsTouch, clearOfEdges, followOffset, followTravel, gesturePhase, isPinched, reduceSwipe, swipesWith, type SwipeInput, type SwipeState } from './swipe';
 import type { ViewerStep } from './viewerKeys';
 
 /**
  * The photograph's stage, where a swipe or a double-tap can start: the photograph and, on a phone, where the stage takes
  * the spare height (#9b), the dark ground above and below it, which gives a thumb more room. Controls sit outside it.
+ * A swipe can start under it too (besideStage).
  */
 export const STAGE_SELECTOR = '[data-viewer-stage]';
 
+/**
+ * The ground between the arrows and the words under the photograph take a swipe too: on a phone they're where the thumb
+ * of the hand that holds it rests. Never a button or a link, or words the visitor is selecting.
+ */
+function besideStage(root: HTMLElement, target: Element): boolean {
+    if (target !== root && target.closest(READING_SELECTOR) === null) return false;
+    return target.closest('a, button') === null && (window.getSelection()?.isCollapsed ?? true);
+}
+
 /** What the swipe reads from the shell as it goes, kept current there. */
 export interface SwipeShell {
-    zoomed: boolean;
+    /** Whether the photograph is zoomed with more of it to either side, which a sideways drag shows. */
+    zoomed(): boolean;
     /** False under reduced motion: nothing follows the finger, and a move is the cut at the lift. */
     motion: boolean;
     /** Whether there's a photograph each way, so a pull toward an end meets the rubber band. */
@@ -25,16 +36,17 @@ export interface SwipeShell {
     pending(): boolean;
     /** The move the swipe asks for, at the lift. `settling` when the photograph is already settling into it. */
     step(step: ViewerStep, settling: boolean): void;
-    /** A finger went down on the photograph: the shell starts fetching the neighbors that peek in. */
+    /** A finger went down on the photograph, or its swipe began beside it: the shell starts fetching the neighbors that peek in. */
     engage(): void;
 }
 
 /**
  * Swipes on the Viewer's shell root (#9), which outlives every move, so a
  * gesture survives the photograph under it and its listeners go once. A
- * gesture starts on the photograph's stage while it isn't zoomed and the
- * page isn't pinch-zoomed, and the root takes the pointer's capture, so the
- * lift comes back to it wherever the finger ends. The rule is reduceSwipe's.
+ * gesture starts on the photograph's stage, or on the ground and the words
+ * under it (besideStage), while it isn't zoomed wider than the stage and the page isn't
+ * pinch-zoomed, and the root takes the pointer's capture, so the lift
+ * comes back to it wherever the finger ends. The rule is reduceSwipe's.
  * The stage's `touch-action: pan-y pinch-zoom` (StoryViewer.module.css)
  * leaves vertical scroll and pinch zoom to the browser, which cancels the
  * pointer when it takes one, and a cancel never moves. Only a touch or a
@@ -97,7 +109,7 @@ export function useSwipe(
             const motion = shell.motion ? motionRef.current : null;
             const step = release.step;
             // Toward an end there's nothing to bring in: the photograph slides back, and the step announces the end.
-            // Offline nothing can come either, so it slides back the same way, and the step says it couldn't load.
+            // Offline nothing can come either, so it slides back the same way, and the step says so.
             const toward = step === null ? false : (step === 'next' ? shell.next : shell.previous) && shell.online();
             const settles = motion !== null && (release.followed || motion.heldOffset() !== 0);
             if (settles) motion.release(toward ? step : null, release.velocity);
@@ -115,8 +127,8 @@ export function useSwipe(
             const eligible =
                 swipesWith(event.pointerType) &&
                 clearOfEdges(event.clientX, window.innerWidth) &&
-                onStage &&
-                !shell.zoomed &&
+                (onStage || (target !== null && besideStage(root, target))) &&
+                !shell.zoomed() &&
                 !isPinched(window.visualViewport?.scale) &&
                 !shell.pending() &&
                 motion?.pendingStep() == null;
@@ -124,7 +136,8 @@ export function useSwipe(
             if (state.current.start?.pointerId !== event.pointerId) return;
             // Caught past an end, the drag picks up the pull the rubber band gave, so the photograph stays where it was caught.
             base.current = motion === null ? 0 : caughtBase(motion.catch(), motion.width(), { previous: shell.previous, next: shell.next });
-            shell.engage();
+            // From the words, only once it's a swipe (onMove): scrolling them asks for no neighbor.
+            if (onStage) shell.engage();
             try {
                 root.setPointerCapture?.(event.pointerId);
             } catch {
@@ -136,11 +149,13 @@ export function useSwipe(
             if (start === null || start.pointerId !== event.pointerId) return;
             // Every sample the browser took since the last event, so a quick flick, which it coalesces into a frame or two,
             // still has its speed (releaseVelocity). WebKit has no coalesced events, and there the event is the one sample.
+            const unclaimed = start.claimedAt === null;
             const coalesced = typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : [];
             for (const sample of coalesced.length > 0 ? coalesced : [event]) {
                 apply({ type: 'move', pointerId: event.pointerId, x: sample.clientX, y: sample.clientY, t: sample.timeStamp });
             }
             const shell = shellRef.current;
+            if (unclaimed && state.current.start?.claimedAt != null) shell.engage();
             const motion = shell.motion ? motionRef.current : null;
             const travel = followTravel(state.current.start, event.clientX);
             if (motion === null || travel === null) return;

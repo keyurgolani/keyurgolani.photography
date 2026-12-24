@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ARRIVAL_KEY, COVER_ID, RESTORE_WAIT_MS, RETURN_KEY, SERIES_TITLE_ID } from '../returnPosition';
+import { ARRIVAL_KEY, COVER_ID, markViewerClose, noteViewer, RESTORE_WAIT_MS, RETURN_KEY, SERIES_TITLE_ID } from '../returnPosition';
 import { SERIES_PAGES_KEY, SERIES_RESTORED_EVENT } from '../seriesContinuation';
 import SeriesReturn from '../SeriesReturn';
 
@@ -28,13 +28,13 @@ const PAGE = `
         <h1 id="${SERIES_TITLE_ID}">Harbor</h1>
         <figure><a id="${COVER_ID}" href="/work/harbor/photo/${B}"><span data-photo="cover"></span></a></figure>
         <section aria-labelledby="series-sequence">
-            <h2 id="series-sequence">Sequence</h2>
+            <h2 id="series-sequence">Photographs</h2>
             <ol>
                 <li><a id="photo-${A}" href="/work/harbor/photo/${A}"><span data-position>1</span></a></li>
                 <li><a id="photo-${B}" href="/work/harbor/photo/${B}"><span data-position>2</span></a></li>
             </ol>
         </section>
-        <a id="all-work" href="/work">All work</a>
+        <a id="all-work" href="/work">All bodies of work</a>
         <a id="elsewhere" href="/work/ridge/photo/${A}">Ridge</a>
     </main>`;
 
@@ -184,6 +184,35 @@ describe('a series page that mounts again', () => {
         scrollTo.mockClear();
         mount();
         expect(scrollTo).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(document.body);
+    });
+
+    it('lands on the photograph whose own page it replaces, when an earlier return used the record up', () => {
+        noteViewer(`/work/harbor/photo/${B}`);
+        setScrollY(116);
+        mount();
+        noteViewer(null);
+        expect(scrollTo).toHaveBeenCalledWith({ top: 116, left: 0, behavior: 'instant' });
+        expect(document.activeElement).toBe(byId(`photo-${B}`));
+    });
+
+    it.each([
+        ['closed on another photograph on its own page, lands on that one', true, B],
+        ["left by the browser's Back, lands on the one that opened the Viewer", false, A],
+    ])('%s', (_name, close, landing) => {
+        stored({ photoId: A, opener: 'entry', scrollY: 900 });
+        noteViewer(`/work/harbor/photo/${B}`);
+        if (close) markViewerClose(`/work/harbor?photo=${B}`);
+        mount();
+        noteViewer(null);
+        expect(document.activeElement).toBe(byId(`photo-${landing}`));
+        expect(returnState()).toBeUndefined();
+    });
+
+    it("moves nothing after another series' photograph", () => {
+        noteViewer(`/work/ridge/photo/${B}`);
+        mount();
+        noteViewer(null);
         expect(document.activeElement).toBe(document.body);
     });
 
@@ -382,6 +411,14 @@ describe('?photo= (#5, #6 deep entry, B5)', () => {
         at(`?photo=${A}`);
         mount({ focusPhotoId: A });
         expect(document.activeElement).toBe(byId(`photo-${A}`));
+    });
+
+    it('lands on the photograph just left when Forward comes back to a page whose ?photo= was used', () => {
+        at(`?photo=${A}`, { ...NEXT_KEYS, [ARRIVAL_KEY]: A });
+        noteViewer(`/work/harbor/photo/${B}`);
+        mount({ focusPhotoId: A });
+        noteViewer(null);
+        expect(document.activeElement).toBe(byId(`photo-${B}`));
     });
 
     it.each([

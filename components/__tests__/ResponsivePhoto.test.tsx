@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PublicAssetProjection } from '../../lib/identity/metadata';
 import { VARIANT_FORMATS, VARIANT_WIDTHS } from '../../lib/identity/variants';
 import { mediaUrl } from '../../lib/media/url';
-import ResponsivePhoto from '../ResponsivePhoto';
+import ResponsivePhoto, { WIDE_SCREEN } from '../ResponsivePhoto';
 import { stopFetching } from '../stopFetching';
 import { preloadsIn, serverHtml } from '@/test/helpers/serverHtml';
 
@@ -52,6 +52,49 @@ describe('ResponsivePhoto', () => {
     expect(img.style.backgroundSize).toBe('cover');
     // Centered, unless the page crops the photo elsewhere and says so in --photo-lqip-position.
     expect(img.style.backgroundPosition).toBe('var(--photo-lqip-position, center)');
+  });
+
+  describe('a set with the fifth width', () => {
+    const wideAsset = () => {
+      const base = asset(3000, 2000);
+      const files = Object.fromEntries(VARIANT_FORMATS.map((format) => [format, { url: mediaUrl(REF, 'w2560', format), width: 2560, height: 1707, bytes: 1_000 }]));
+      return { ...base, variants: { ...base.variants, w2560: files } } as ReturnType<typeof asset>;
+    };
+    const largest = (source: Element | null) => source?.getAttribute('srcset')?.split(', ').at(-1);
+
+    it('offers it to a large screen alone, first, and a phone the four it had', () => {
+      const { container } = render(<ResponsivePhoto asset={wideAsset()} alt="Fog" sizes="100vw" />);
+      expect([...container.querySelectorAll('source')].map((source) => [source.getAttribute('type'), source.getAttribute('media'), largest(source)])).toEqual([
+        ['image/avif', WIDE_SCREEN, `${url('w2560', 'avif')} 2560w`],
+        ['image/avif', null, `${url('w1920', 'avif')} 1920w`],
+        ['image/webp', WIDE_SCREEN, `${url('w2560', 'webp')} 2560w`],
+        ['image/webp', null, `${url('w1920', 'webp')} 1920w`],
+      ]);
+    });
+
+    it('preloads for each kind of screen what its <picture> has there, and never both', () => {
+      const html = serverHtml(<ResponsivePhoto asset={wideAsset()} alt="Lead" sizes="100vw" loading="eager" preload />);
+      const host = document.createElement('div');
+      host.innerHTML = html;
+      const sources = [...host.querySelectorAll('source[type="image/avif"]')];
+      expect(preloadsIn(html).map((link) => [link.getAttribute('media'), link.getAttribute('imagesrcset')])).toEqual([
+        [WIDE_SCREEN, sources[0].getAttribute('srcset')],
+        [`not all and ${WIDE_SCREEN}`, sources[1].getAttribute('srcset')],
+      ]);
+    });
+
+    it('takes a failed AVIF file of it for an AVIF failure, and offers WebP on both kinds of screen', () => {
+      const onError = vi.fn();
+      const { container } = render(<ResponsivePhoto asset={wideAsset()} alt="Fog" sizes="100vw" onError={onError} />);
+      vi.spyOn(HTMLImageElement.prototype, 'currentSrc', 'get').mockReturnValue(`http://localhost${url('w2560', 'avif')}`);
+      fireEvent.error(container.querySelector('img')!);
+      vi.restoreAllMocks();
+      expect(onError).not.toHaveBeenCalled();
+      expect([...container.querySelectorAll('source')].map((source) => [source.getAttribute('type'), source.getAttribute('media')])).toEqual([
+        ['image/webp', WIDE_SCREEN],
+        ['image/webp', null],
+      ]);
+    });
   });
 
   it('lists each width once when a small photo makes several variants the same size', () => {

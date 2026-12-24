@@ -4,7 +4,7 @@ import { setDataDir } from '../../../test/helpers/tempDataRoot';
 import { readRegistry, writeRegistry } from '../../identity/registry';
 import { readAuthoredRecord } from '../../catalog/working-layer';
 import { writeWatcherHeartbeat } from '../../identity/heartbeat';
-import { editEvent, deferEvent } from '../actions';
+import { editEvent, reopenEvent, deferEvent } from '../actions';
 import { EVENT_STATUSES, EVENT_TYPES, eventIdOf, eventKey, type CurationEvent } from '../events';
 import { loadInbox, loadInboxSummary } from '../inbox';
 import { MAX_BULK_ITEMS, runInboxBulk } from '../inbox-bulk';
@@ -176,7 +176,7 @@ describe('loadInbox for the screen', () => {
 
     it('selects the first item a filter keeps, when the URL names none', async () => {
         const f = await served({ fresh: 2 });
-        await createCurationSink({ root: f.root, logger: quiet })([f.fact('new', f.fresh[0]), f.fact('missing', f.catalog.series[0].photoIds[0])]);
+        await createCurationSink({ root: f.root, logger: quiet })([f.fact('new', f.fresh[0]), f.fact('missing', f.catalog.series[0].photoIds[0], { observedAt: '2026-02-01T00:00:05.000Z' })]);
         const missing = ready(await loadInbox(null, { query: { status: null, type: 'missing', page: 1 } }));
         expect(missing.selected?.type).toBe('missing');
         const everything = ready(await loadInbox(null));
@@ -287,6 +287,40 @@ describe('the bulk actions', () => {
         expect((await readAuthoredRecord(f.root, 'photo', f.fresh[0]))?.alt).toMatchObject({ kind: 'described', text: 'Harbor wall at dawn.', reviewed: true });
         const series = await readAuthoredRecord(f.root, 'series', DRAFT);
         expect(series?.photoIds).not.toContain(f.fresh[0]);
+    });
+
+    it('Put in series approves each new photograph into the one series named, at its end in the order they were taken, not the order sent (m-250, fc-3)', async () => {
+        const f = await served({ fresh: 3 });
+        await createCurationSink({ root: f.root, logger: quiet })(f.fresh.map((photoId) => f.fact('new', photoId)));
+        const [a, b, c] = f.fresh.map((photoId) => newId(f, photoId));
+        const before = (await readAuthoredRecord(f.root, 'series', DRAFT))?.photoIds ?? [];
+        const state = await runInboxBulk('series', bulkForm(null, [`${c}:1`, `${a}:1`, `${b}:9`], { series: DRAFT }));
+        expect(state).toMatchObject({ status: 'partial', kind: 'series', message: expect.stringMatching(/^Approved 2 of 3 new photographs into .+, in the draft\. Nothing is published until you publish\.$/) });
+        if (state.status === 'idle') throw new Error('no answer');
+        expect(state.results.map((result) => result.status)).toEqual(['done', 'stale', 'done']);
+        expect((await readAuthoredRecord(f.root, 'series', DRAFT))?.photoIds).toEqual([...before, f.fresh[0], f.fresh[2]]);
+        expect((await readEvent(f.root, b))?.status).toBe('open');
+    });
+
+    it('Put in series leaves alone a photograph with another series saved on it, or in another one already, and refuses a series that is not there (m-250)', async () => {
+        const f = await served({ fresh: 2 });
+        const other = f.catalog.series.find((series) => series.id !== DRAFT)!.id;
+        await createCurationSink({ root: f.root, logger: quiet })(f.fresh.map((photoId) => f.fact('new', photoId)));
+        const [a, b] = f.fresh.map((photoId) => newId(f, photoId));
+        for (const series of [undefined, 'nope', 'ser_gone']) {
+            expect(await runInboxBulk('series', bulkForm(null, [`${a}:1`], series ? { series } : {}))).toMatchObject({ status: 'invalid', field: 'series', results: [] });
+        }
+        expect(await editEvent({ root: f.root, eventId: a, expectedVersion: 1, expectedBase: null, actor: 'curator:web', choices: { seriesId: other } })).toMatchObject({ ok: true });
+        const saved = await runInboxBulk('series', bulkForm(null, [`${a}:2`], { series: DRAFT }));
+        expect(saved).toMatchObject({ status: 'refused', results: [{ message: 'This item has another series saved on it. Open it to approve it into that series, or change it there. Nothing was saved.' }] });
+        // b is placed in the other series, then reopened, so it's in that one while its item asks again.
+        expect(await runInboxBulk('series', bulkForm(null, [`${b}:1`], { series: other }))).toMatchObject({ status: 'done' });
+        expect(await reopenEvent({ root: f.root, eventId: b, expectedVersion: 2, expectedBase: null, actor: 'curator:web' })).toMatchObject({ ok: true });
+        const placed = await runInboxBulk('series', bulkForm(null, [`${b}:3`], { series: DRAFT }));
+        expect(placed).toMatchObject({ status: 'refused' });
+        if (placed.status !== 'idle') expect(placed.results[0].message).not.toMatch(/evt_|ph_|ser_|--/);
+        expect((await readAuthoredRecord(f.root, 'series', DRAFT))?.photoIds).not.toContain(f.fresh[1]);
+        expect((await readAuthoredRecord(f.root, 'series', other))?.photoIds).toContain(f.fresh[1]);
     });
 
     it('lets the server refuse an item Leave unassigned cannot take, in the page words', async () => {

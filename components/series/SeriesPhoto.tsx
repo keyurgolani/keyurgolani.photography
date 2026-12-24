@@ -3,7 +3,8 @@
 import { useState, ViewTransition, type CSSProperties } from 'react';
 import { COVER_TRAVEL } from '@/components/coverTravel';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
-import { useCoverStandIn } from '@/components/useCoverStandIn';
+import { useWhenBackOnline } from '@/components/site/onlineStatus';
+import { arriveInFrame, useCoverStandIn } from '@/components/useCoverStandIn';
 // Types only: the projection pulls node:crypto in through lib/media/url.ts, which must stay out of the client bundle.
 import type { SeriesImage } from '@/lib/catalog/projections/series';
 import styles from './SeriesPage.module.css';
@@ -42,10 +43,11 @@ export interface SeriesPhotoProps {
  * fallback instead of a broken image, and whatever surrounds it (position,
  * text, Viewer link) stays put. ResponsivePhoto reports the failure, once a
  * failed AVIF file's WebP retry fails too, and catches one that failed before
- * hydration.
+ * hydration. When the connection returns, a new image asks again.
  */
 export default function SeriesPhoto({ image, alt, sizes, priority = false, focalPoint, crop = 'cover', fallbackLabel, frameClassName, intrinsic = false, travelName }: SeriesPhotoProps) {
     const [failed, setFailed] = useState(false);
+    useWhenBackOnline(failed, () => setFailed(false));
     const standIn = useCoverStandIn(travelName);
 
     if (image === null || failed) {
@@ -79,7 +81,7 @@ export default function SeriesPhoto({ image, alt, sizes, priority = false, focal
     );
     return (
         <span className={frameClassName} style={style} data-photo={crop}>
-            {travelName === undefined ? photo : <ViewTransition name={travelName ?? undefined} {...COVER_TRAVEL}>{photo}</ViewTransition>}
+            {travelName === undefined ? photo : <ViewTransition name={travelName ?? undefined} {...COVER_TRAVEL} onShare={() => arriveInFrame(travelName)}>{photo}</ViewTransition>}
         </span>
     );
 }

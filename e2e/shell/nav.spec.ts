@@ -47,17 +47,37 @@ const boxOf = (target: Locator) =>
 const overlap = (a: Box, b: Box) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
 
 for (const [path, current] of [['/work', 'Work'], ['/about', 'About'], ['/does-not-exist', null]] as const) {
-    test(`on ${path} Tab goes wordmark, Home, Work, About, then the toggle, and ${current ?? 'no link'} is the current page`, async ({ page }) => {
+    test(`on ${path} Tab goes skip link, wordmark, Home, Work, About, then the toggle, and ${current ?? 'no link'} is the current page`, async ({ page }) => {
         await open(page, path);
         const stops: string[] = [];
-        for (let press = 0; press < 5; press++) {
+        for (let press = 0; press < 6; press++) {
             await page.keyboard.press('Tab');
             stops.push(await focusedName(page));
         }
-        expect(stops.slice(0, 4)).toEqual(['KG, Keyur Golani', 'Home', 'Work', 'About']);
-        expect(stops[4]).toMatch(TOGGLE);
+        expect(stops.slice(0, 5)).toEqual(['Skip to content', 'KG, Keyur Golani', 'Home', 'Work', 'About']);
+        expect(stops[5]).toMatch(TOGGLE);
         await expect(primary(page).locator('[aria-current="page"]')).toHaveText(current ? [current] : []);
         await expect(toggles(page)).toHaveCount(1);
+    });
+}
+
+for (const path of ['/', '/work', '/about']) {
+    test(`on ${path} the skip link shows under focus alone, and the next Tab after it is past the menu`, async ({ page }) => {
+        await open(page, path);
+        const skip = page.getByRole('link', { name: 'Skip to content' });
+        await expect(skip).toHaveCSS('clip-path', 'inset(50%)');
+        await page.keyboard.press('Tab');
+        await expect(skip).toBeFocused();
+        await expect(skip).toHaveCSS('clip-path', 'none');
+        const { width, height } = (await skip.boundingBox())!;
+        expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+        const entries = await page.evaluate(() => history.length);
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#content')).toBeFocused();
+        await expect(skip).toHaveCSS('clip-path', 'inset(50%)');
+        expect(await page.evaluate(() => [history.length, location.hash])).toEqual([entries, '']);
+        await page.keyboard.press('Tab');
+        expect(await primary(page).evaluate((nav) => Boolean(nav.compareDocumentPosition(document.activeElement!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     });
 }
 
@@ -66,11 +86,39 @@ test('SiteNav reads left to right in DOM and Tab order', async ({ page }) => {
     await expectTabOrderMatchesVisualOrder(page, navControls(page));
 });
 
+test('the theme circle stands on the page edge on a wide screen, and its ring stays on a phone, with the links centred', async ({ page }) => {
+    await open(page, '/work');
+    for (const [width, inset] of [[1440, 0], [390, 2]] as const) {
+        await page.setViewportSize({ width, height: 800 });
+        const { edge, circle, button, centre } = await primary(page).evaluate((nav) => {
+            const right = (selector: string) => nav.querySelector(selector)!.getBoundingClientRect().right;
+            const list = nav.querySelector('ul')!.getBoundingClientRect();
+            return { edge: nav.clientWidth - parseFloat(getComputedStyle(nav).paddingRight), circle: right('.theme-menu-swatch'), button: right('button'), centre: (list.left + list.right) / 2 };
+        });
+        expect(edge - circle, `the circle's inset at ${width}`).toBeCloseTo(inset, 0);
+        expect(width - button, `room for the ring at ${width}`).toBeGreaterThanOrEqual(6);
+        // On a phone the wordmark is 44 px wide, as the button is.
+        if (width === 390) expect(Math.abs(centre - width / 2)).toBeLessThan(1);
+    }
+});
+
 test('on / Home is the current page', async ({ page }) => {
     await open(page, '/');
     await expect(primary(page).locator('[aria-current="page"]')).toHaveText(['Home']);
     await expect(toggles(page)).toHaveCount(1);
 });
+
+for (const path of ['/', '/work', '/about']) {
+    test(`on ${path} a link lights to the full ink under the pointer`, async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name === 'mobile', 'Hover styles only apply to fine pointers.');
+        await open(page, path);
+        const link = primary(page).locator('ul a:not([aria-current])').first();
+        const ink = await primary(page).evaluate((nav) => getComputedStyle(nav).color);
+        await expect(link).not.toHaveCSS('color', ink);
+        await link.hover();
+        await expect(link).toHaveCSS('color', ink);
+    });
+}
 
 test('the labels are visible text at rest, and the wordmark shows KG', async ({ page }) => {
     await open(page, '/work');
@@ -80,6 +128,18 @@ test('the labels are visible text at rest, and the wordmark shows KG', async ({ 
     }
     await expect(primary(page).getByRole('link', { name: 'KG, Keyur Golani' }).getByText('KG', { exact: true })).toBeVisible();
 });
+
+for (const path of ['/', '/work', '/about']) {
+    test(`on ${path} a link lights to the full ink under keyboard focus, as it does under the pointer`, async ({ page }) => {
+        await open(page, path);
+        await page.keyboard.press('Tab');
+        const link = primary(page).locator('ul a:not([aria-current])').first();
+        const ink = await primary(page).evaluate((nav) => getComputedStyle(nav).color);
+        await expect(link).not.toHaveCSS('color', ink);
+        await link.focus();
+        await expect(link).toHaveCSS('color', ink);
+    });
+}
 
 for (const theme of ['dark', 'light'] as const) {
     for (const path of ['/work', '/about', '/does-not-exist']) {
@@ -102,6 +162,32 @@ test('SiteNav reflows at 320 px with 200% text, with no horizontal scroll', asyn
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 });
 
+test('at 320 px the row stands with room to spare, since Safari and Firefox set the words 3 px wider than Chromium', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await open(page, '/work');
+    const { height, spare } = await primary(page).evaluate((nav) => {
+        const items = nav.children[1].getBoundingClientRect();
+        const inner = nav.clientWidth - 2 * parseFloat(getComputedStyle(nav).paddingLeft);
+        return { height: nav.getBoundingClientRect().height, spare: inner - items.width - 2 * 44 - 2 * 8 };
+    });
+    expect(height).toBe(56);
+    expect(spare).toBeGreaterThanOrEqual(8);
+});
+
+for (const [width, rows] of [[390, 2], [320, 3]] as const) {
+    test(`at ${width} px and 200% text the three links share a row, and the menu takes ${rows}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await open(page, '/work');
+        await page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%'));
+        const centres = await navControls(page).evaluateAll((controls) =>
+            controls.map((control) => control.getBoundingClientRect()).map(({ top, bottom }) => Math.round((top + bottom) / 2)),
+        );
+        expect(new Set(centres.slice(1, 4)).size, 'Home, Work and About').toBe(1);
+        // The rows' centres, 1 px of rounding apart at most.
+        expect(centres.filter((centre, i) => i === 0 || centre - centres[i - 1] > 2).length).toBe(rows);
+    });
+}
+
 for (const path of ['/work', '/about']) {
     test(`SiteNav sits in normal flow on ${path}`, async ({ page }) => {
         await open(page, path);
@@ -117,6 +203,11 @@ for (const path of ['/work', '/about']) {
     });
 }
 
+test('a missing page under /work/ marks no link as the current page', async ({ page }) => {
+    await open(page, '/work/does-not-exist');
+    await expect(primary(page).locator('[aria-current]')).toHaveCount(0);
+});
+
 for (const width of [320, 1280]) {
     test(`on / the revealed SiteNav and the slideshow controls don't overlap at ${width} px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 });
@@ -128,6 +219,26 @@ for (const width of [320, 1280]) {
         await expect(toggles(page)).toHaveCount(1);
     });
 }
+
+test('the KG mark answers the pointer and the keyboard alike', async ({ page }, testInfo) => {
+    await open(page, '/work');
+    const wordmark = primary(page).getByRole('link', { name: 'KG, Keyur Golani' });
+    const mark = wordmark.getByText('KG', { exact: true });
+    await expect(mark).toHaveCSS('box-shadow', 'none');
+    if (testInfo.project.name !== 'mobile') {
+        await wordmark.hover();
+        await expect(mark).not.toHaveCSS('box-shadow', 'none');
+        await parkPointer(page);
+        await expect(mark).toHaveCSS('box-shadow', 'none');
+    }
+    // By keyboard its ring turns full ink too, with no halo, which would run under the focus ring.
+    const resting = await mark.evaluate((el) => getComputedStyle(el).borderTopColor);
+    await page.keyboard.press('Tab');
+    await wordmark.focus();
+    await expect(mark).not.toHaveCSS('border-top-color', resting);
+    await expect(mark).toHaveCSS('border-top-color', await mark.evaluate((el) => getComputedStyle(el).color));
+    await expect(mark).toHaveCSS('box-shadow', 'none');
+});
 
 test.describe('on /about at short screens, over the in-flow portrait', () => {
     // The legacy About's fixed bottom portrait reached up behind SiteNav on short screens and painted over the links.
@@ -181,7 +292,7 @@ test.describe('on / on a short screen', () => {
 
     /** Presses Tab until `target` has focus, so the focus is keyboard focus. */
     async function tabTo(page: Page, target: Locator) {
-        for (let press = 0; press < 10; press++) {
+        for (let press = 0; press < 14; press++) {
             if (await target.evaluate((el) => el === document.activeElement)) return;
             await page.keyboard.press('Tab');
         }
