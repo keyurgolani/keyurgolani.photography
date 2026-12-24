@@ -159,13 +159,14 @@
   color: var(--gah-control-ink, #fff);
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-ui);
+  font-weight: 500;
   text-decoration: none;
 }
 
 /* At default text it sits beside Enter the series, 0.5rem on, so the story is no taller than without it and the photograph
    keeps the room. Under Enter on a phone it lifted the copy 52 px, and Dark's fixed phone wash, which stays today's
    (HomeChrome.module.css), then left the title at 4.03:1 over a white photograph on Pixel 7. Both fit from 360 px in every
-   theme (Inter's advances: 140 + 8 + 153 px, against Bright's 304 px inside the print, the narrowest). Below 360, or with
+   theme (Inter's advances: 138 + 8 + 156 px, against Bright's 304 px inside the print, the narrowest). Below 360, or with
    the text enlarged, it stays under Enter, and Dark's wash follows the copy there as it does today. Only the link after
    Enter moves: the empty state has no Enter, so its link stays under the heading. */
 @media (min-width: 22.5rem) {
@@ -253,6 +254,7 @@
   color: var(--gah-control-ink, #fff);
   font: inherit;
   font-size: var(--gah-type-ui);
+  font-weight: 500;
   cursor: pointer;
 }
 

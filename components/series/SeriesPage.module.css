@@ -572,6 +572,7 @@
   background: transparent;
   color: var(--gah-ink);
   font-family: var(--gah-font-sans);
+  font-weight: 500;
   font-size: var(--gah-type-ui);
   cursor: pointer;
 }
