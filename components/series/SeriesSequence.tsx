@@ -118,7 +118,8 @@ function EntryList({ entries, total, slotRatio }: { entries: SeriesEntry[]; tota
                         id={`photo-${entry.photoId}`}
                         href={entry.href}
                         prefetch={false}
-                        aria-label={photoEntryName({ title: entry.title, alt: altOf(entry.description), position: entry.position, total })}
+                        // The caption right after the link says the description, so a titled entry's name leaves it out (rule 2).
+                        aria-label={photoEntryName({ title: entry.title, alt: altOf(entry.title === null ? entry.description : null), position: entry.position, total })}
                         className={styles.entry}
                         // The focus ring clears the thumbnail's surround (--ring-room, SeriesPage.module.css).
                         data-ring-room=""

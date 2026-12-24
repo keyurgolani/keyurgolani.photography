@@ -551,12 +551,14 @@ describe('the page', () => {
         expect(names).toEqual(
             ORDER_A.map((photoId, index) => {
                 const text = describedText(photoId);
-                return photoEntryName({ title: photoOf(photoId).title ?? null, alt: text === null ? { kind: 'decorative' } : { kind: 'described', text }, position: index + 1, total: 6 });
+                // A titled one leaves its description to the caption under it (rule 2).
+                const title = photoOf(photoId).title ?? null;
+                return photoEntryName({ title, alt: text === null || title !== null ? { kind: 'decorative' } : { kind: 'described', text }, position: index + 1, total: 6 });
             }),
         );
         expect(names[1]).toBe('Photograph 2 of 6');
         // P[0] is titled, so its name leads with the title (#5).
-        expect(names[0]).toBe(`Fixture title one, ${describedText(P[0])?.replace(/[\s.,;:]+$/, '')}, photograph 1 of 6`);
+        expect(names[0]).toBe('Fixture title one, photograph 1 of 6');
         expect(new Set(names).size).toBe(names.length);
         for (const entry of entries) for (const img of entry.querySelectorAll('img')) expect(img.getAttribute('alt')).toBe('');
     });
@@ -652,10 +654,10 @@ describe('the page', () => {
         photo.title = 'Fixture cover title';
         state.catalog = served(titled);
         const doc = await documentOf();
-        const entryName = photoEntryName({ title: 'Fixture cover title', alt: { kind: 'described', text: describedText(P[1]) ?? '' }, position: 3, total: 6 });
-        expect(entryName.startsWith('Fixture cover title, ')).toBe(true);
-        expect(doc.getElementById(`photo-${P[1]}`)?.getAttribute('aria-label')).toBe(entryName);
-        expect(doc.getElementById('series-cover')?.getAttribute('aria-label')).toBe(`${entryName}, series cover`);
+        // The entry leaves the description to its caption. The cover has none, so its name keeps it.
+        expect(doc.getElementById(`photo-${P[1]}`)?.getAttribute('aria-label')).toBe('Fixture cover title, photograph 3 of 6');
+        const coverName = photoEntryName({ title: 'Fixture cover title', alt: { kind: 'described', text: describedText(P[1]) ?? '' }, position: 3, total: 6 });
+        expect(doc.getElementById('series-cover')?.getAttribute('aria-label')).toBe(`${coverName}, series cover`);
     });
 
     it('names a decorative cover by its position, still apart from its entry', async () => {

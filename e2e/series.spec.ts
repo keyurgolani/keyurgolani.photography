@@ -371,8 +371,8 @@ test('the sequence keeps the authored order across its chapter, each entry a lin
     await expect(chapter.locator('ol')).toHaveAttribute('start', '3');
     await expect(chapter.locator('ol > li > a')).toHaveCount(3);
     await expect(entry(page, P[0]).locator('xpath=..').locator('p')).toContainText('Fixture harbor title');
-    // A titled photograph's name leads with its title (#5).
-    await expect(entry(page, P[0])).toHaveAccessibleName(/^Fixture harbor title, .*photograph 2 of 5$/);
+    // A titled photograph's name is its title and place: its description is in the caption right after it (rule 2).
+    await expect(entry(page, P[0])).toHaveAccessibleName('Fixture harbor title, photograph 2 of 5');
     const end = page.getByRole('main').getByRole('link', { name: 'All work', exact: true }).last();
     await expect(end).toHaveAttribute('href', '/work#series-harbor');
 });
