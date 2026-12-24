@@ -42,3 +42,23 @@ describe("the parity walk's control slot", () => {
         expect(compare(before, after).structural).toEqual([]);
     });
 });
+
+describe("the parity walk's elements", () => {
+    const main = '<main><h1>Fixture title</h1></main>';
+    const structural = async (base: string, head: string) => {
+        const { before, after } = await walkBoth(base, head, []);
+        return compare(before, after).structural;
+    };
+
+    it('leave out what Next leaves in the body when the metadata streams in late: its <title>, and the empty segments', async () => {
+        expect(await structural(main, `${main}<title>Fixture</title><div hidden="" id="S:1"></div><div hidden="" id="S:0"></div>`)).toEqual([]);
+    });
+
+    it('hold a segment with anything in it, and any other empty element', async () => {
+        expect(await structural(main, `${main}<div hidden="" id="S:1"><p>Late</p></div>`)).toHaveLength(2);
+        expect(await structural(main, `${main}<div hidden="" id="S:1">Late</div>`)).toHaveLength(1);
+        expect(await structural(main, `${main}<div hidden=""></div>`)).toHaveLength(1);
+        expect(await structural(main, `${main}<div id="S:1"></div>`)).toHaveLength(1);
+        expect(await structural(main, '<main><h1>Fixture title</h1><div hidden="" id="S:1"></div></main>')).toHaveLength(1);
+    });
+});
