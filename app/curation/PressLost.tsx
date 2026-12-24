@@ -19,9 +19,24 @@ const SIGNED_IN = {
     'signed-out-since': "You're signed in again. This page is as you left it. Press the button again: if your press was saved, the answer will say so.",
 } as const;
 
+/** Between the notice and the action bar it stands on, as its inset from the screen's other edges. */
+const GAP = 12;
+
+/**
+ * Stands the notice on a phone's action bar, by the thumb that pressed it, where the top of the screen would hide the
+ * photograph's name and the header. Only a bar that spans the screen in its lower half: it's never over what comes
+ * after the bar, such as Dismiss's reason.
+ */
+function standOnBar(notice: HTMLElement) {
+    const bar = document.querySelector(`.${styles.reviewActions}`)?.getBoundingClientRect();
+    const onBar = bar !== undefined && bar.width >= document.documentElement.clientWidth - 1 && bar.top > window.innerHeight / 2 && bar.top < window.innerHeight;
+    notice.style.top = onBar ? 'auto' : '';
+    notice.style.bottom = onBar ? `${window.innerHeight - bar.top + GAP}px` : '';
+}
+
 /**
  * What a press that got no answer says (keepPage.ts), over the top of the screen, since the button can be anywhere
- * down the page. A popover, so it also shows over the restore dialog. It goes with its close button, or when a button
+ * down the page, or on a phone's action bar while that's in sight. A popover, so it also shows over the restore dialog. It goes with its close button, or when a button
  * on the page is pressed again. Signing in again in another tab changes what it says, once this one is back in view.
  */
 export default function PressLost() {
@@ -37,7 +52,13 @@ export default function PressLost() {
         return () => window.removeEventListener(PRESS_LOST_EVENT, heard);
     }, []);
     useEffect(() => {
-        if (lost) ref.current?.showPopover?.();
+        const notice = ref.current;
+        if (!lost || !notice) return;
+        const place = () => standOnBar(notice);
+        place();
+        notice.showPopover?.();
+        window.addEventListener('resize', place);
+        return () => window.removeEventListener('resize', place);
     }, [lost]);
     const signedOut = lost === 'signed-out' || lost === 'signed-out-since' ? lost : null;
     // One look each time this tab comes back, never a timer.

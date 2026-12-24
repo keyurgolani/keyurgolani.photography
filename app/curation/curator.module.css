@@ -915,7 +915,8 @@ p.fieldError {
   margin-top: 0.5rem;
 }
 
-/* A press that got no answer (PressLost.tsx): over the top of the screen, wherever down the page the button was. */
+/* A press that got no answer (PressLost.tsx): over the top of the screen, wherever down the page the button was, or
+   on a phone's action bar, which PressLost measures. */
 .pressLost {
   position: fixed;
   inset: 0.75rem 0.75rem auto;

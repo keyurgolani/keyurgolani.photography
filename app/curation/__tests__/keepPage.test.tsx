@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { notFound } from 'next/navigation';
 import { UnrecognizedActionError } from 'next/dist/client/components/unrecognized-action-error';
 import { keepPage } from '../keepPage';
+import styles from '../curator.module.css';
 import PressLost from '../PressLost';
 import { SIGNED_OUT_ANSWER } from '@/lib/curation/auth/answers';
 
@@ -28,6 +29,28 @@ describe('a press that got no answer', () => {
         // The next press takes it away.
         await act(async () => expect(await keepPage(async () => 'answered')('as it was', null)).toBe('answered'));
         expect(screen.queryByRole('alert', SHOWN)).toBeNull();
+    });
+
+    it("stands on a phone's action bar while that is in sight, and otherwise at the top", async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
+        const place = async (bar: { top: number; width: number } | null) => {
+            const { unmount } = render(
+                <>
+                    {bar ? <div className={styles.reviewActions} ref={(element) => void (element && (element.getBoundingClientRect = () => bar as DOMRect))} /> : null}
+                    <PressLost />
+                </>,
+            );
+            await press(refused);
+            const { top, bottom } = screen.getByRole('alert', SHOWN).style;
+            unmount();
+            return [top, bottom];
+        };
+        vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(390);
+        const high = window.innerHeight;
+        expect(await place({ top: high - 68, width: 390 })).toEqual(['auto', '80px']);
+        // Scrolled past, not there yet, a wide screen's, which is its panel's width, or none on the page.
+        for (const bar of [{ top: -200, width: 390 }, { top: high + 40, width: 390 }, { top: high - 68, width: 320 }, null]) expect(await place(bar)).toEqual(['', '']);
+        vi.restoreAllMocks();
     });
 
     it('offers Sign in, in a new tab, when the server turned the press away', async () => {
