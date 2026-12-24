@@ -117,7 +117,7 @@ export interface LedgerRow {
     blocks: boolean;
     compare?: Compare;
     fix?: Fix;
-    /** Where to fix what a rule stops on, when that's on another screen. */
+    /** Where to fix what a rule stops on, when that's on another screen, or to take a dismissed photograph out of its series. */
     ways?: Way[];
     usePublished?: UsePublishedFix;
 }

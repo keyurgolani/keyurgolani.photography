@@ -8,7 +8,7 @@ import type { Registry } from '../identity/types';
 import { type Blocker, type BlockerLink, type Compare, type Fix, type KindLabel, type Ledger, type LedgerRow, type Picture, type PublishWarning, type ReviewLabel, type ReviewTarget, type UsePublishedFix, type Way } from './publish-facts';
 import { textDiff } from './text-diff';
 import { fileParts, shortIdOf } from './inbox-view';
-import { seriesName } from './series-view';
+import { rowId as photoRowId, seriesName } from './series-view';
 import { dayToken } from './publish-history';
 
 /**
@@ -227,10 +227,24 @@ function rowsOf(input: LedgerInput, names: Names): Built {
             ...compareOf(change, input, names),
             ...(usePublished ? { usePublished } : {}),
         });
+        dismissedStill(built.rows.get(id)!, change, input, names);
         built.group.set(id, group);
         built.change.set(id, change);
     }
     return built;
+}
+
+/**
+ * A photograph whose Inbox item was dismissed after an approval placed it: its series still holds it, so this publish
+ * shows it. Its reviews stand, and the row says so rather than reading as any other addition (gc-1).
+ */
+function dismissedStill(row: LedgerRow, change: CatalogChange, input: LedgerInput, names: Names): void {
+    if (change.record.kind !== 'photo' || change.category !== 'new' || describeItem(change.record.id, input.review)?.status !== 'dismissed') return;
+    const at = placementOf(input.candidate, change.record.id);
+    if (!at) return;
+    const series = names.series(at.seriesId);
+    row.detail = [row.detail, `You dismissed its Inbox item, but ${series} still holds it, so this publishes it.`].filter(Boolean).join(' ');
+    if (SERIES_ID_RE.test(at.seriesId)) row.ways = [{ label: `Open it in ${series}`, name: names.photo(change.record.id), href: `${SERIES_SCREEN}/${encodeURIComponent(at.seriesId)}#${photoRowId(change.record.id)}` }];
 }
 
 /**
@@ -867,7 +881,7 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
         const ways = waysOf(seen.errors, input, names).filter((way) => row.fix?.type !== 'description' || way.label !== 'Describe it');
         if (ways.length > 0) {
             seen.blocker.ways = ways;
-            row.ways = ways;
+            row.ways = [...ways, ...(row.ways ?? []).filter((way) => !ways.some((one) => one.href === way.href))];
             // The row itself has nothing more to press than these.
             if (!row.fix) seen.blocker.link = { type: 'none' };
         }

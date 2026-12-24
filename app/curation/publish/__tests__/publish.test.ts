@@ -10,6 +10,7 @@ import { mediaFilePath } from '@/lib/media/path';
 import { createTestCatalog } from '@/lib/catalog/testing';
 import { readActivePointer, readAuthoredRecord } from '@/lib/catalog/working-layer';
 import { writeAuthoredRecord } from '@/lib/catalog/working-layer-writer';
+import { dismissEvent } from '@/lib/curation/actions';
 import { readEvent } from '@/lib/curation/repository';
 import { displayFacts, IDLE_STATE, resultCopy, type Answer, type LedgerRow, type PublishState, type ScreenView } from '@/lib/curation/publish-facts';
 import { setDataDir } from '@/test/helpers/tempDataRoot';
@@ -127,6 +128,18 @@ describe('the page read', () => {
         expect(screen.panel.scrollToId).toBe(`photo-${BREAKWATER}`);
         expect(screen.panel.count).toBe('Low Tide Hours: 6 photographs, was 5');
         expect(facts.panel.rollback).toBe('Revision 2 stays live until you publish, and you can go back to it afterwards.');
+    });
+
+    it('says a photograph its owner dismissed still publishes, with the way to take it out (gc-1)', async () => {
+        await fixBoth(fixture);
+        const about = `Add ${BREAKWATER_TITLE} to Low Tide Hours after photograph 04`;
+        expect(rowAbout(await view(), about).ways).toBeUndefined();
+        await reopenBreakwater(fixture);
+        const { version } = (await readEvent(fixture.root, fixture.breakwaterEvent))!;
+        expect(await dismissEvent({ root: fixture.root, eventId: fixture.breakwaterEvent, expectedVersion: version, actor: 'curator:web', reason: 'Not good enough' })).toMatchObject({ ok: true });
+        const row = rowAbout(await view(), about);
+        expect(row.detail).toMatch(/You dismissed its Inbox item, but Low Tide Hours still holds it, so this publishes it\.$/);
+        expect(row).toMatchObject({ blocks: false, ways: [{ label: 'Open it in Low Tide Hours', name: BREAKWATER_TITLE, href: `/curation/series/${LOW_TIDE}#row-${BREAKWATER}` }] });
     });
 
     it('says nothing to publish once the working catalog is the live revision, with the rollback line one back', async () => {

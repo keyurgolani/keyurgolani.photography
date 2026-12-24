@@ -7,6 +7,7 @@
  */
 
 import type { CurationEventStatus, CurationEventType, Placement } from './events';
+import { rowId } from './series-view';
 
 /** The watcher's reasons for making nothing from a file, as lib/curation/events.ts's FAILURE_REASONS names them. */
 /** A6 adds `io-error`. */
@@ -1069,6 +1070,15 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
             ? 'Dismissed, so it needs no decision. The draft keeps the new version, and so does the live site.'
             : 'Dismissed, so it needs no decision. The draft keeps the new version, and the next publish uses it. Nothing is published until you publish.';
     }
+    // Nor does it take a photograph an approval placed out of its series (gc-1).
+    if (item.status === 'dismissed' && item.type === 'new') {
+        const head = 'Dismissed, so it needs no decision.';
+        if (item.references === null) return `${head} Can't tell what shows it now: a file that says so can't be read.`;
+        const live = item.references.some((ref) => ref.kind === 'revision');
+        const held = item.references.filter((ref) => ref.kind === 'series').map((ref) => labelOf(ref.id));
+        if (held.length > 0) return `${head} It is still in ${joined(held)}, and ${live ? 'live on the site' : `goes live with ${held.length === 1 ? 'it' : 'them'}`}.`;
+        if (live) return `${head} The live site shows it until you publish.`;
+    }
     if (item.status === 'dismissed') return 'Dismissed, so it needs no decision. Nothing a visitor sees changed.';
     if (item.status === 'resolved' && item.resolvedBy?.kind === 'identified' && item.identified) {
         return item.identified.own ? 'This is a photograph of its own now, and its own item is where you place it.' : `This is ${namedIn(item.identified)}.`;
@@ -1186,6 +1196,23 @@ export function nowInText(references: readonly HolderRef[] | null, series: reado
     const names = references.filter((ref) => ref.kind === 'series').map((ref) => `${seriesName(series, ref.id)}${visibilityNote(series.find((option) => option.id === ref.id))}`);
     if (names.length > 0) return `Now in ${joined(names)}, ${live ? 'and live on the site' : 'not live yet'}.`;
     return live ? 'Now in no series in the draft, but still live on the site.' : 'Now in no series, and not live.';
+}
+
+/**
+ * What dismissing a placed photograph leaves as it is, before the press and after it, and the way to its row in each
+ * series, where Remove is (gc-1). Dismiss settles the question alone, so the owner who meant "not in the series" is told
+ * how. Null when no series holds it.
+ */
+export function dismissLeaves(detail: Pick<InboxDetail, 'type' | 'status' | 'photoId' | 'references'>, series: readonly SeriesOption[]): { text: string; ways: { name: string; href: string }[] } | null {
+    const { photoId } = detail;
+    const holders = detail.references?.filter((ref) => ref.kind === 'series') ?? [];
+    if (detail.type !== 'new' || photoId === null || holders.length === 0) return null;
+    const ways = holders.map((ref) => ({ name: seriesName(series, ref.id), href: `/curation/series/${encodeURIComponent(ref.id)}#${rowId(photoId)}` }));
+    const live = detail.references?.some((ref) => ref.kind === 'revision') ?? false;
+    const out = (where: string) => (live ? `To take it off the site, take it out ${where} and publish.` : `To keep it off the site, take it out ${where}.`);
+    if (detail.status === 'dismissed') return { text: out(`of ${joined(ways.map((way) => way.name))}`), ways };
+    const names = holders.map((ref) => `${seriesName(series, ref.id)}${visibilityNote(series.find((option) => option.id === ref.id))}`);
+    return { text: `Dismissing leaves it in ${joined(names)}, and ${live ? 'live on the site' : `it goes live with ${names.length === 1 ? 'it' : 'them'}`}. ${out('there')}`, ways };
 }
 
 /** A replacement's series, by title and position, as the mockup words it ("At the Waterline, position 05"). */

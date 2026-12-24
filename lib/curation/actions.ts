@@ -247,8 +247,16 @@ export function dismissEvent(input: ActionInput & { reason: string }): Promise<A
                 fail('refused', `${event.photoId}'s source is missing, and ${holders.join(' and ')} still ${holders.length === 1 ? 'references' : 'reference'} it, so it can't be dismissed. Restore the source, or remove it from the series and publish first. Nothing was written.`);
             }
         }
-        return { event: decided(step, input, { action: 'dismiss', reason: input.reason }, 'dismissed'), notes: ['Dismissed.'] };
+        return { event: decided(step, input, { action: 'dismiss', reason: input.reason }, 'dismissed'), notes: ['Dismissed.', ...(await stillHeld(path.resolve(/*turbopackIgnore: true*/ input.root), event))] };
     });
+}
+
+/** That a dismissal takes a photograph an approval placed out of no series, naming each that holds it (gc-1). */
+async function stillHeld(root: string, event: CurationEvent): Promise<string[]> {
+    if (event.type !== 'new' || event.photoId === null || !event.decisions.some((decision) => decision.action === 'approve')) return [];
+    const index = await placementIndex(root);
+    if ('unknown' in index) return ["Can't tell whether a series still holds this photograph."];
+    return (index.get(event.photoId)?.seriesIds ?? []).map((id) => `${id} still holds this photograph, since dismissing takes it out of no series.`);
 }
 
 /**

@@ -648,7 +648,8 @@ export async function runInboxAction(
         if (kind === 'release') return answer('done', outcome.event.id, outcome.event.decisions.at(-1)?.reason ? DONE.release : RELEASED_NO_REASON);
         if (kind === 'archive') return answer('done', outcome.event.id, [(await unseen(input.root, outcome.event)) ? DONE_ANSWER.archiveUnseen : DONE.archive, ...(await namedNotes(input.root, outcome.notes.slice(1, -1)))].join(' '));
         // An approval's later notes say what a move changed, and what still holds publishing back, such as a missing or unreviewed description.
-        const extra = kind === 'approve' ? await namedNotes(input.root, outcome.notes.slice(1)) : [];
+        // A dismissal's say which series still hold the photograph.
+        const extra = kind === 'approve' || kind === 'dismiss' ? await namedNotes(input.root, outcome.notes.slice(1)) : [];
         // Decide later that put an earlier revision back changed the draft, so it can't say nothing did. One that kept a
         // replacement's new version in the draft says the next publish uses it, as the CLI's defer does.
         const head = kind === 'defer' && (outcome.event.decisions.at(-1)?.writes?.length ?? 0) > 0 ? DONE_ANSWER.putBack : ((await replacementAnswer(input.root, kind, outcome.event)) ?? DONE[kind]);

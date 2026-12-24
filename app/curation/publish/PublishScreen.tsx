@@ -574,6 +574,10 @@ function Row({ row, facts, ctx }: { row: LedgerRow; facts: DisplayFacts; ctx: Fi
                     <Ways ways={row.ways} />
                     {row.usePublished ? <UsePublishedAction row={row} fix={row.usePublished} ctx={ctx} /> : null}
                 </div>
+            ) : row.ways && facts.showFixes && !row.blocks ? (
+                <div className={styles.rowFix}>
+                    <Ways ways={row.ways} />
+                </div>
             ) : null}
         </li>
     );
