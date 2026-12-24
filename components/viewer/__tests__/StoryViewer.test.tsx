@@ -590,12 +590,17 @@ describe('viewerLabels', () => {
         const rows = (technical: Parameters<typeof technicalFacts>[0]) => technicalFacts(technical).map(({ label, value }) => `${label}: ${value}`);
         expect(rows({ Make: 'Canon', Model: 'Canon EOS R5', LensModel: 'RF24-70mm F2.8 L IS USM', FocalLength: '35', FNumber: '1.8', ExposureTime: '1/200', ISO: '400' })).toEqual([
             'Camera: Canon EOS R5',
-            'Lens: RF24-70mm F2.8 L IS USM',
+            'Lens: RF24–70mm F2.8 L IS USM',
             'Focal length: 35 mm',
             'Aperture: f/1.8',
             'Exposure: 1/200 s',
             'ISO: 400',
         ]);
+        // A lens as a photographer writes it: no needless zeros, and a dash for a range. A real decimal stays.
+        expect(rows({ LensModel: '150.0-600.0 mm f/5.0-6.3' })).toEqual(['Lens: 150–600 mm f/5–6.3']);
+        expect(rows({ LensModel: '105.0 mm f/2.8' })).toEqual(['Lens: 105 mm f/2.8']);
+        expect(rows({ LensModel: 'AF-S Nikkor 24-120mm f/4G ED VR' })).toEqual(['Lens: AF-S Nikkor 24–120mm f/4G ED VR']);
+        expect(rows({ LensModel: '  ' })).toEqual([]);
         // A make the model doesn't start with leads; a corporate make the model shortens is said once.
         expect(rows({ Make: 'SONY', Model: 'ILCE-7M3' })).toEqual(['Camera: SONY ILCE-7M3']);
         expect(rows({ Make: 'NIKON CORPORATION', Model: 'NIKON Z 6' })).toEqual(['Camera: NIKON Z 6']);

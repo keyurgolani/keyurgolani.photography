@@ -59,15 +59,19 @@ function camera(make: string | undefined, model: string | undefined): string | n
     return first(name) === first(brand) ? name : `${brand} ${name}`;
 }
 
+/** A lens as a photographer writes it: `150–600 mm f/5–6.3` from the file's `150.0-600.0 mm f/5.0-6.3`. The stored name stays. */
+function lens(name: string | undefined): string | null {
+    return name?.trim().replace(/(\d)\.0(?!\d)/g, '$1').replace(/(\d)-(?=\d)/g, '$1–') || null;
+}
+
 /** The technical panel's rows (#7): the camera's name, then each fact in its unit, and only what reads as a value. */
 export function technicalFacts(technical: Partial<Record<TechnicalKey, string>>): { key: keyof typeof TECHNICAL_LABELS; label: string; value: string }[] {
     const focal = positiveNumber(technical.FocalLength);
     const aperture = positiveNumber(technical.FNumber);
     const iso = positiveNumber(technical.ISO);
-    const lens = technical.LensModel?.trim() || null;
     const values: Record<keyof typeof TECHNICAL_LABELS, string | null> = {
         camera: camera(technical.Make, technical.Model),
-        LensModel: lens,
+        LensModel: lens(technical.LensModel),
         FocalLength: focal === null ? null : `${focal} mm`,
         FNumber: aperture === null ? null : `f/${aperture}`,
         ExposureTime: exposure(technical.ExposureTime),
