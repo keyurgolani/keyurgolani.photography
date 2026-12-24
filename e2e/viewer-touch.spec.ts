@@ -576,6 +576,30 @@ test.describe('the photograph follows the finger (9a)', () => {
         await expect(viewer(page).locator('[data-viewer-leaving]')).toBeEmpty();
     });
 
+    test('in the modal, a pull down past the rule takes the photograph along and closes, and a shorter one goes back', async ({ page }, testInfo) => {
+        test.skip(!realTouches(page), 'WebKit gets synthetic pointer events here, and the pull reads touch events.');
+        await openFromSeries(page, P[1], testInfo);
+        const photograph = stage(page).locator('[data-viewer-current]');
+        await expect.poll(() => photograph.evaluate((element) => element.getAnimations({ subtree: true }).length), 'the photograph has opened').toBe(0);
+        const from = await centerOf(stage(page));
+        const rest = (await photograph.boundingBox())!.y;
+        const short = await holdFinger(page, from);
+        await short.moveTo({ x: from.x, y: from.y + 20 });
+        await short.moveTo({ x: from.x, y: from.y + 90 });
+        await expect.poll(async () => (await photograph.boundingBox())!.y).toBeCloseTo(rest + 70, 0);
+        // Held still, so it isn't a flick.
+        await page.waitForTimeout(120);
+        await short.lift();
+        await expect.poll(async () => (await photograph.boundingBox())!.y).toBeCloseTo(rest, 0);
+        await expect(dialog(page)).toBeVisible();
+        const long = await holdFinger(page, from);
+        await long.moveTo({ x: from.x, y: from.y + 20 });
+        await long.moveTo({ x: from.x, y: from.y + 170 });
+        await long.lift();
+        await expect(page).toHaveURL(`${origin()}/work/harbor`);
+        await expect(entry(page, P[1])).toBeFocused();
+    });
+
     test('under reduced motion the photograph stays still under the finger and the move is a cut at the lift', async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await openPage(page, P[1]);

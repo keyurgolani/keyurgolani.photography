@@ -15,10 +15,12 @@ import ViewerChrome, { type ViewerChromeActions } from './ViewerChrome';
 import { focusAfterPress } from './pressFocus';
 import { quietRouteAnnouncer } from './routeAnnouncer';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type ViewerPeek, type ViewerShellContext } from './viewerContext';
+import { isPinched } from './swipe';
 import { PAN_STEP, isViewerPath, panForKey, stepForKey, type ViewerStep } from './viewerKeys';
 import { useDoubleTap } from './useDoubleTap';
 import { useMousePan } from './useMousePan';
 import { openFrom, returnTo, returnToPage } from './openFrom';
+import { usePullClose, type PullShell } from './usePullClose';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
 import type { LinkOf } from './viewerShellLoader';
 import { whenIdle } from './whenIdle';
@@ -140,7 +142,8 @@ export interface ViewerShellProps {
  * In both, Left and Right move (see stepForKey), and so does a horizontal
  * swipe on the photograph's stage (see useSwipe), which on a phone takes the
  * ground above and below the photograph too. A double-tap there toggles
- * Zoom, as the Zoom button does (see useDoubleTap). Previous and
+ * Zoom, as the Zoom button does (see useDoubleTap). In the modal, pulling
+ * the photograph down closes it (see usePullClose). Previous and
  * Next replace the history entry without scrolling, an end announces itself
  * and doesn't move, and each move is announced in a polite live region
  * that's empty at mount (#178): 250 ms after its photograph arrives, so rapid
@@ -886,6 +889,17 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     useDoubleTap(rootRef, { toggleRef: doubleTapRef, photoId: chrome?.photoId ?? null });
     // A mouse's double-click is the same Zoom, and it drags the zoomed photograph.
     useMousePan(rootRef, doubleTapRef);
+
+    // On a phone, pulling the photograph down closes the modal too. The page keeps the browser's own pull to reload.
+    const pullShell = useRef<PullShell>({ ready: () => false, motion: false, close });
+    useEffect(() => {
+        pullShell.current = {
+            ready: () => !zoomedRef.current && !unavailableRef.current && pendingRef.current === null && !closing.current && !isPinched(window.visualViewport?.scale),
+            motion: !reduced,
+            close,
+        };
+    }, [reduced, close]);
+    usePullClose(rootRef, pullShell, mode === 'modal');
 
     const actions = useMemo<ViewerChromeActions>(() => ({ step: (direction) => step(direction), close }), [step, close]);
     const busy = pending !== null;

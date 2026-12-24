@@ -150,8 +150,8 @@ const inset = (edges: Edges) => `inset(${edges.map((edge) => `${edge < 1 ? -MAT_
 /** How much of `from` the Viewer hides on each side: a zoomed photograph past its stage, one part way through a move, or one read past, under the header. */
 function hiddenEdges(dialog: HTMLElement, from: Box): Edges | null {
     const stage = dialog.querySelector<HTMLElement>(STAGE);
-    // Still opening, it shows whole outside the stage.
-    if (stage === null || stage.style.overflow === 'visible') return null;
+    // Still opening, or pulled down by a finger, it shows whole outside the stage.
+    if (stage === null || stage.style.overflowY === 'visible') return null;
     const view = stage.getBoundingClientRect();
     const top = Math.max(view.top, dialog.querySelector('header')?.getBoundingClientRect().bottom ?? 0);
     const edges = [top - from.top, from.left + from.width - view.right, from.top + from.height - view.bottom, view.left - from.left].map((edge) => Math.max(edge, 0));

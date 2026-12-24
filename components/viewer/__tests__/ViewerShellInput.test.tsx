@@ -323,6 +323,82 @@ describe('a slow page (StoryViewer.module.css dims the photograph that waits)', 
     });
 });
 
+describe('pulling the photograph down', () => {
+    const current = () => document.querySelector<HTMLElement>('[data-viewer-current]') as HTMLElement;
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number, more: object[] = []) => {
+        const finger = { identifier: 1, clientX: x, clientY: y, target: stage() };
+        return fireEvent[type](stage(), { touches: type === 'touchEnd' ? [] : [finger, ...more], changedTouches: [finger] });
+    };
+    /** Down the way `points` go from 200, 300. Each move says whether the browser may still scroll with it. */
+    const pull = (points: [number, number][]) => {
+        touch('touchStart', 200, 300);
+        return points.map(([x, y]) => touch('touchMove', x, y));
+    };
+
+    it('takes the photograph along, closes the modal past 120 px, once, and leaves the scroll to nobody', () => {
+        renderShell('modal', 2, { withImage: true });
+        expect(pull([[200, 306], [203, 312], [210, 440]])).toEqual([false, false, false]);
+        expect(current().style.transform).toBe('translate(7px, 128px)');
+        expect(Number(document.querySelector('header')?.style.opacity)).toBeLessThan(0.5);
+        touch('touchEnd', 210, 440);
+        expect(router.back).toHaveBeenCalledOnce();
+        // It stays there, for the closing movement to start from.
+        expect(current().style.transform).toBe('translate(7px, 128px)');
+        fireEvent(window, new Event('blur'));
+        expect(current().style.transform).toBe('translate(7px, 128px)');
+    });
+
+    it('goes back when let go sooner, or when a second finger lands', () => {
+        const nowhere = () => {
+            expect(router.back).not.toHaveBeenCalled();
+            expect(current().style.transform).toBe('');
+            expect(document.querySelector('header')?.style.opacity).toBe('');
+            expect(stage().style.overflowY).toBe('');
+        };
+        vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => performance.now());
+        renderShell('modal', 2, { withImage: true });
+        const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+        pull([[200, 312]]);
+        now.mockReturnValue(500);
+        touch('touchMove', 200, 380);
+        touch('touchEnd', 200, 380);
+        nowhere();
+        pull([[200, 312], [200, 460]]);
+        touch('touchStart', 200, 460, [{ identifier: 2, clientX: 100, clientY: 100, target: stage() }]);
+        nowhere();
+    });
+
+    it('leaves a drag up or across alone, one on a page, and one with the modal scrolled or zoomed', () => {
+        const view = renderShell('modal', 2, { withImage: true });
+        expect(pull([[200, 280], [200, 500]])).toEqual([true, true]);
+        touch('touchEnd', 200, 500);
+        expect(pull([[230, 305], [230, 500]])).toEqual([true, true]);
+        touch('touchEnd', 230, 500);
+        root().scrollTop = 40;
+        expect(pull([[200, 500]])).toEqual([true]);
+        touch('touchEnd', 200, 500);
+        root().scrollTop = 0;
+        fireEvent.click(zoom());
+        expect(pull([[200, 500]])).toEqual([true]);
+        touch('touchEnd', 200, 500);
+        view.unmount();
+        renderShell('page', 2, { withImage: true });
+        expect(pull([[200, 500]])).toEqual([true]);
+        touch('touchEnd', 200, 500);
+        expect(router.back).not.toHaveBeenCalled();
+    });
+
+    it('closes under reduced motion too, with the photograph still under the finger', () => {
+        setPrefersReducedMotion(true);
+        renderShell('modal', 2, { withImage: true });
+        pull([[200, 320], [200, 450]]);
+        expect(current().style.transform).toBe('');
+        touch('touchEnd', 200, 450);
+        expect(router.back).toHaveBeenCalledOnce();
+        setPrefersReducedMotion(false);
+    });
+});
+
 describe('announcements settle (#178)', () => {
     it('gives a move\'s position, title and description 250 ms after the photograph arrives', () => {
         vi.useFakeTimers();
