@@ -103,6 +103,32 @@ test('the tab says so by any way in, and a page opened directly leaves focus whe
     await expect.poll(() => announcer.evaluate((host) => host.shadowRoot?.textContent)).toBe('Work · Keyur Golani Photography');
 });
 
+test("a dead link shows the theme's ground, the words and the ways on before any script is in, and nothing moves when they are", async ({ page }) => {
+    for (const [theme, ground] of [['dark', 'rgb(8, 10, 9)'], ['black', 'rgb(0, 0, 0)'], ['light', 'rgb(235, 229, 217)'], ['bright', 'rgb(255, 255, 255)']] as const) {
+        await page.addInitScript((choice) => localStorage.setItem('theme', choice), theme);
+        let letGo = () => {};
+        const held = new Promise<void>((resolve) => (letGo = resolve));
+        await page.route('**/_next/static/**/*.js', async (route) => {
+            await held;
+            await route.continue();
+        });
+        const response = await page.goto(`${origin()}/work/shore/photo/${NOWHERE}`, { waitUntil: 'commit' });
+        expect(response?.status()).toBe(404);
+        const places = () => page.evaluate(() => [...document.querySelectorAll('nav li a, main h1, main p, main a')].map((e) => [e.textContent, Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().height)]));
+        await expect(actions(page), theme).toHaveText(['Go to Fixture <shore>', 'All bodies of work']);
+        await expect(page.locator('body'), theme).toHaveCSS('background-color', ground);
+        const before = await places();
+        expect(before).toHaveLength(7);
+        await expect(page.locator('html[data-hydrated]')).toHaveCount(0);
+        letGo();
+        await waitForHydration(page);
+        await expect(page.locator('body'), theme).toHaveCSS('background-color', ground);
+        await expect(heading(page), theme).toHaveCount(1);
+        expect(await places(), theme).toEqual(before);
+        await page.unrouteAll({ behavior: 'wait' });
+    }
+});
+
 test.describe('with scripts off', () => {
     test.use({ javaScriptEnabled: false });
 
