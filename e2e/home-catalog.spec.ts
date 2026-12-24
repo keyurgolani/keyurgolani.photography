@@ -471,12 +471,13 @@ for (const viewport of [
             runsOn(testInfo, 'mobile');
             await page.setViewportSize(viewport);
             await page.addInitScript((stored) => localStorage.setItem('theme', stored), theme);
-            // Before the controls first go: once they have, a phone leaves the badge out (home-loader.spec.ts).
+            // In the controls' own first showing: once they've gone, or the visitor presses anything, a phone leaves the
+            // badge out (home-loader.spec.ts).
             await page.goto('/');
             await waitForHydration(page);
             await expect(page.locator('main')).toHaveAttribute('data-home-intro', 'settled', { timeout: 20_000 });
             await expectShown(page, HOME_OPENING);
-            await revealByKeyboard(page);
+            await expect(page.locator('main')).toHaveAttribute('data-interface-state', 'interactive');
             const badge = page.locator('[data-home-badge]');
             await expect(badge).toHaveAttribute('data-landed', '');
             await expect(badge).toHaveCSS('opacity', '1');
