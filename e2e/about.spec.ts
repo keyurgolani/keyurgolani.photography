@@ -254,7 +254,8 @@ async function expectClearOfPinned(page: Page) {
             const visible = (el: Element) => {
                 const style = getComputedStyle(el);
                 const box = el.getBoundingClientRect();
-                return style.display !== 'none' && style.visibility !== 'hidden' && box.width > 0 && box.height > 0;
+                // The skip link is clipped away whole, drawn nowhere and taking no press, until the keyboard is on it.
+                return style.display !== 'none' && style.visibility !== 'hidden' && style.clipPath !== 'inset(50%)' && box.width > 0 && box.height > 0;
             };
             // A phone's menu waits above the screen until a visitor scrolls up (m-395), where it covers nothing.
             const onScreen = (el: Element) => {
