@@ -293,6 +293,30 @@
   opacity: 1;
 }
 
+/* Light's and Bright's words take their shade from the photograph, so until it's first measured they're held back, 1.2 s at
+   most (useCopyTone.ts). The stylesheet counts, so they come whatever becomes of the measure. Focus shows them at once,
+   and with reduced motion they're up before the photograph. */
+:global(html:is([data-theme='light'], [data-theme='bright'])) .root[data-copy-wait='on'][data-interface-state='interactive']:not(:has(.chrome :focus-visible)) .story {
+  animation: home-words calc(2.5 * var(--motion-slow));
+  pointer-events: none;
+}
+
+.root[data-copy-wait='over'] .story {
+  animation: home-words-in var(--motion-base) var(--ease-standard);
+}
+
+@keyframes home-words {
+  0%, 80% {
+    --chrome-shown: 0;
+  }
+}
+
+@keyframes home-words-in {
+  from {
+    --chrome-shown: 0;
+  }
+}
+
 /* A step on the clear photograph (HomeChromeController): the slideshow's controls alone come up, and go. The menu and the
    story stay out, and fade in beside them if the rest wakes meanwhile. */
 .root[data-home-step] :is(.nav, .story) {

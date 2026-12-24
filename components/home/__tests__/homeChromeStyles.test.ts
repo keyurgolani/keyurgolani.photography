@@ -139,3 +139,14 @@ describe("Enter the series over a dark photograph", () => {
     expect(last(tone, '--gah-action-ink')).toBe('rgb(var(--gah-scrim-rgb))');
   });
 });
+
+describe("Home's words before the photograph is measured", () => {
+  it('are held by an animation of their own, so they always come, and never from keyboard focus', () => {
+    const held = ":global(html:is([data-theme='light'], [data-theme='bright'])) .root[data-copy-wait='on'][data-interface-state='interactive']:not(:has(.chrome :focus-visible)) .story";
+    expect(last(held, 'animation')).toBe('home-words calc(2.5 * var(--motion-slow))');
+    expect(last(held, 'opacity')).toBeUndefined();
+    const stops: string[] = [];
+    sheet.walkAtRules('keyframes', (at) => at.walkRules((rule) => void stops.push(`${at.params} ${rule.selector}`)));
+    expect(stops).toEqual(['home-words 0%, 80%', 'home-words-in from']);
+  });
+});
