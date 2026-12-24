@@ -32,7 +32,7 @@ const announcer = (page: Page) => viewer(page).locator('[data-viewer-announcer]'
 const moved = (position: number, total: number) => new RegExp(`^Photograph ${position} of ${total}(\\. |$)`);
 const dialog = (page: Page) => page.getByRole('dialog', { name: /^Fixture harbor/ });
 const entry = (page: Page, photoId: string) => page.locator(`[id="photo-${photoId}"]`);
-const technical = (page: Page) => viewer(page).getByRole('button', { name: /^(Show|Hide) technical details$/ });
+const technical = (page: Page) => viewer(page).getByRole('button', { name: 'Camera details', exact: true });
 
 function runsOn(testInfo: TestInfo, ...projects: string[]): void {
     test.skip(!projects.includes(testInfo.project.name), `Runs on ${projects.join(' and ')}.`);

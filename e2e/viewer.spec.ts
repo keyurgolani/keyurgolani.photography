@@ -30,7 +30,7 @@ const zoom = (page: Page) => header(page).getByRole('button', { name: 'Zoom' });
 // Buttons that outlive every move (#9), so focus stays on them.
 const previous = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Previous photograph' });
 const next = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Next photograph' });
-const technical = (page: Page) => page.getByRole('main').getByRole('button', { name: /^(Show|Hide) technical details$/ });
+const technical = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Camera details', exact: true });
 const photograph = (page: Page) => page.getByRole('main').locator('picture img');
 
 /** The header's heading as a screen reader hears it (#7), its aria-label: "{series title}, photograph N of T". */
@@ -423,7 +423,7 @@ test('on a wide screen, the first screen ends on whole elements for every mix of
                 expect(shown[0].top, `${at}: "${shown[0].text}" shows`).toBeLessThan(line.innerHeight);
                 for (const piece of shown) if (!piece.running) expect(piece.bottom, `${at}: "${piece.text}" shows whole`).toBeLessThanOrEqual(line.innerHeight);
                 if (mix.photoId === FACTS_ONLY) {
-                    expect(shown.map((piece) => piece.text), at).toEqual(['Show technical details']);
+                    expect(shown.map((piece) => piece.text), at).toEqual(['Camera details']);
                     // The block takes the title line's height, and the button in it doesn't stretch to it.
                     expect(shown[0].bottom - shown[0].top, `${at}: the toggle keeps its height`).toBeCloseTo(44, 0);
                 } else {
@@ -725,7 +725,7 @@ test('Tab runs Close, Zoom, Previous, Next, and the technical toggle, and Enter 
             return active?.getAttribute('aria-label') ?? active?.textContent?.trim() ?? '';
         }));
     }
-    expect(names).toEqual(['Close', 'Zoom', 'Previous photograph', 'Next photograph', 'Show technical details']);
+    expect(names).toEqual(['Close', 'Zoom', 'Previous photograph', 'Next photograph', 'Camera details']);
 
     // The toggle keeps focus and opens with Enter, closes with Space.
     const toggle = technical(page);

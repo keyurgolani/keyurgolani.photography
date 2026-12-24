@@ -1,6 +1,6 @@
 'use client';
 
-import { SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import IntentPrefetchLink from '@/components/IntentPrefetchLink';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
@@ -13,10 +13,9 @@ import { ViewerContext, peekKey, type ViewerChromeState, type ViewerPeek } from 
 import {
     DESCRIPTION_LABEL,
     FAILED_LABEL,
-    HIDE_TECHNICAL,
     NEXT_SERIES_LABEL,
     RETRY_LABEL,
-    SHOW_TECHNICAL,
+    TECHNICAL_LABEL,
     UNAVAILABLE_LABEL,
     accentValue,
     positionText,
@@ -370,8 +369,8 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                                 setTechnicalOpen(!technicalOpen);
                             }}
                         >
-                            <SlidersHorizontal aria-hidden="true" size={16} />
-                            {technicalOpen ? HIDE_TECHNICAL : SHOW_TECHNICAL}
+                            {TECHNICAL_LABEL}
+                            {technicalOpen ? <ChevronUp aria-hidden="true" size={16} /> : <ChevronDown aria-hidden="true" size={16} />}
                         </button>
                         <div ref={panel} id={technicalId} className={styles.panel} hidden={!technicalOpen}>
                             <dl className={styles.facts}>

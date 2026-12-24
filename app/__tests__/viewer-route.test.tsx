@@ -168,7 +168,7 @@ describe('the Viewer route', () => {
         expect(page).toContain(`href="/work/route-a/photo/${P[1]}"`);
         expect(page).toContain('--cc-accent:#c08040');
         // The camera facts ship collapsed.
-        expect(page).toMatch(/aria-expanded="false"[^>]*>.*Show technical details/);
+        expect(page).toMatch(/aria-expanded="false"[^>]*>.*Camera details/);
         expect(page).toMatch(/<div[^>]*hidden=""[^>]*>.*Route Model/);
         expect(page).toMatch(/<img[^>]*src="\/media\/[^"]+\/w1200\.webp"/);
     });

@@ -7,7 +7,7 @@ import type { PublishedViewerPhoto, ViewerImage } from '@/lib/catalog/projection
 import StoryViewer, { type StoryViewerProps } from '../StoryViewer';
 import { fitSizes } from '../viewerSizes';
 import { preloadsIn, serverHtml } from '@/test/helpers/serverHtml';
-import { FAILED_LABEL, HIDE_TECHNICAL, RETRY_LABEL, SHOW_TECHNICAL, UNAVAILABLE_LABEL, accentValue, positionLabel, positionText, technicalFacts, viewerTitle } from '../viewerLabels';
+import { FAILED_LABEL, RETRY_LABEL, TECHNICAL_LABEL, UNAVAILABLE_LABEL, accentValue, positionLabel, positionText, technicalFacts, viewerTitle } from '../viewerLabels';
 
 // The props Link gets, as attributes, so a test can see a move replaces the history entry and nothing prefetches.
 vi.mock('next/link', () => ({
@@ -167,7 +167,7 @@ describe('StoryViewer', () => {
         // With a caption the reading area shows only the caption: the description is the image's alt (#7).
         expect(within(reading).queryByText('Description')).toBeNull();
         expect(within(reading).queryByText('A fixture description of the visible scene.')).toBeNull();
-        const toggle = within(reading).getByRole('button', { name: SHOW_TECHNICAL });
+        const toggle = within(reading).getByRole('button', { name: TECHNICAL_LABEL });
         expect(toggle).toHaveAttribute('aria-expanded', 'false');
         const panel = container.querySelector(`#${CSS.escape(toggle.getAttribute('aria-controls') ?? '')}`);
         expect(panel).not.toBeNull();
@@ -180,11 +180,11 @@ describe('StoryViewer', () => {
 
     it('shows and hides the technical details without moving focus off the toggle', () => {
         renderViewer();
-        const toggle = screen.getByRole('button', { name: SHOW_TECHNICAL });
+        const toggle = screen.getByRole('button', { name: TECHNICAL_LABEL });
         toggle.focus();
         fireEvent.click(toggle);
         expect(toggle).toHaveAttribute('aria-expanded', 'true');
-        expect(toggle).toHaveAccessibleName(HIDE_TECHNICAL);
+        expect(toggle).toHaveAccessibleName(TECHNICAL_LABEL);
         expect(document.activeElement).toBe(toggle);
         const facts = screen.getAllByRole('term')[0].closest('dl');
         expect(facts).toBeVisible();
@@ -199,7 +199,7 @@ describe('StoryViewer', () => {
     it('brings the technical details into view when a press opens them, not when one closes them', () => {
         const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
         renderViewer();
-        const toggle = screen.getByRole('button', { name: SHOW_TECHNICAL });
+        const toggle = screen.getByRole('button', { name: TECHNICAL_LABEL });
         expect(scrolled, 'at rest').not.toHaveBeenCalled();
         fireEvent.click(toggle);
         expect(scrolled.mock.contexts).toEqual([document.getElementById(toggle.getAttribute('aria-controls')!)]);
@@ -331,7 +331,7 @@ describe('StoryViewer', () => {
         // No image carries the alt, so the reading area keeps the description, caption or not, and a screen reader hears it.
         expect(within(reading).getByText('A fixture description of the visible scene.')).toBeInTheDocument();
         expect(isInaccessible(within(reading).getByText('A fixture description of the visible scene.'))).toBe(false);
-        expect(within(reading).getByRole('button', { name: SHOW_TECHNICAL })).toBeEnabled();
+        expect(within(reading).getByRole('button', { name: TECHNICAL_LABEL })).toBeEnabled();
         expect(container.innerHTML).not.toContain('/media/');
     });
 

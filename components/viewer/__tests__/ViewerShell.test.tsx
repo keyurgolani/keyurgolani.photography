@@ -210,7 +210,7 @@ describe('ViewerShell, on a page', () => {
 
     it('puts focus on the control for the direction moved when the photograph that held it leaves', () => {
         const { move } = renderShell('page', 1);
-        const toggle = screen.getByRole('button', { name: 'Show technical details' });
+        const toggle = screen.getByRole('button', { name: 'Camera details' });
         toggle.focus();
         fireEvent.keyDown(toggle, { key: 'ArrowRight' });
         expect(router.replace).toHaveBeenCalledOnce();
@@ -221,7 +221,7 @@ describe('ViewerShell, on a page', () => {
 
     it('puts focus on Previous when the move that lost it went back', () => {
         const { move } = renderShell('page', 2);
-        const toggle = screen.getByRole('button', { name: 'Show technical details' });
+        const toggle = screen.getByRole('button', { name: 'Camera details' });
         toggle.focus();
         fireEvent.keyDown(toggle, { key: 'ArrowLeft' });
         expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(1), { scroll: false });
@@ -232,21 +232,21 @@ describe('ViewerShell, on a page', () => {
 
     it('keeps the technical details open across moves within a visit, and a new visit starts with them closed (#7, decided)', () => {
         const { move, unmount } = renderShell('page', 1);
-        fireEvent.click(screen.getByRole('button', { name: 'Show technical details' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Camera details' }));
         move(2);
-        const toggle = screen.getByRole('button', { name: 'Hide technical details' });
+        const toggle = screen.getByRole('button', { name: 'Camera details' });
         expect(toggle).toHaveAttribute('aria-expanded', 'true');
         expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')).toBeVisible();
         move(3);
-        expect(screen.getByRole('button', { name: 'Hide technical details' })).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getByRole('button', { name: 'Camera details' })).toHaveAttribute('aria-expanded', 'true');
         // Closed on one photograph, closed on the next.
-        fireEvent.click(screen.getByRole('button', { name: 'Hide technical details' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Camera details' }));
         move(2);
-        expect(screen.getByRole('button', { name: 'Show technical details' })).toHaveAttribute('aria-expanded', 'false');
-        fireEvent.click(screen.getByRole('button', { name: 'Show technical details' }));
+        expect(screen.getByRole('button', { name: 'Camera details' })).toHaveAttribute('aria-expanded', 'false');
+        fireEvent.click(screen.getByRole('button', { name: 'Camera details' }));
         unmount();
         renderShell('page', 2);
-        expect(screen.getByRole('button', { name: 'Show technical details' })).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.getByRole('button', { name: 'Camera details' })).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('resets Zoom on a move, and Zoom on a photo with nothing to enlarge stays focusable and does nothing', () => {
@@ -549,7 +549,7 @@ describe('ViewerShell, swipes', () => {
         renderShell('page', 2);
         swipe(step('Next photograph'), -80);
         swipe(document.querySelector('header') as HTMLElement, -80);
-        swipe(screen.getByRole('button', { name: 'Show technical details' }), -80);
+        swipe(screen.getByRole('button', { name: 'Camera details' }), -80);
         expect(router.replace).not.toHaveBeenCalled();
     });
 
@@ -805,8 +805,8 @@ describe('ViewerShell, double-tap', () => {
         tap(step('Next photograph'), 5000);
         tap(step('Next photograph'), 5150);
         expect(zoom(), 'on Next').toHaveAttribute('aria-pressed', 'false');
-        tap(screen.getByRole('button', { name: 'Show technical details' }), 7000);
-        tap(screen.getByRole('button', { name: 'Show technical details' }), 7150);
+        tap(screen.getByRole('button', { name: 'Camera details' }), 7000);
+        tap(screen.getByRole('button', { name: 'Camera details' }), 7150);
         expect(zoom(), 'on the technical toggle').toHaveAttribute('aria-pressed', 'false');
     });
 

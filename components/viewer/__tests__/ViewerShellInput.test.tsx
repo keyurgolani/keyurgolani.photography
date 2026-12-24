@@ -468,7 +468,7 @@ describe('arrow keys while zoomed, with focus outside the photograph', () => {
     it('are left to the photograph once it has focus, and to the page from the reading area', () => {
         renderShell('page', 2, { withImage: true, technical: true });
         fireEvent.click(zoom());
-        for (const place of [stage(), screen.getByRole('button', { name: /technical details$/ })]) {
+        for (const place of [stage(), screen.getByRole('button', { name: 'Camera details' })]) {
             place.focus();
             expect(fireEvent.keyDown(place, { key: 'ArrowRight' })).toBe(true);
         }
@@ -761,7 +761,7 @@ describe('bug 5: the revision check, for every visitor', () => {
     it('on a page no move has left, a 409 under a renamed series asks for the page again, and focus and the zoomed scroll come back on the remounted photograph', async () => {
         vi.useFakeTimers();
         const { move } = renderShell('page', 2, { technical: true });
-        const toggle = () => screen.getByRole('button', { name: /technical details$/ });
+        const toggle = () => screen.getByRole('button', { name: 'Camera details' });
         toggle().focus();
         revised409('renamed');
         advance(30_000);
