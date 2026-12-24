@@ -101,7 +101,7 @@ describe('the sign-in form', () => {
   });
 
   it("in a preview's frame, stays there after a wrong passphrase, emptied and focused, and the page around it stays too", async () => {
-    const location = { assign: vi.fn(), reload: vi.fn() };
+    const location = { pathname: '/curation/preview/rev_1', search: '', assign: vi.fn(), reload: vi.fn(), replace: vi.fn() };
     around.window = { location };
     const answer = (path: string) => posted.mockResolvedValueOnce({ redirected: true, url: `${window.location.origin}${path}` } as Response);
     render(<LoginForm failed={false} refusal={null} />);
@@ -114,12 +114,14 @@ describe('the sign-in form', () => {
     expect(field()).toHaveValue('');
     expect(field()).toHaveFocus();
     expect(location.assign).not.toHaveBeenCalled();
-    expect(location.reload).not.toHaveBeenCalled();
+    expect(location.replace).not.toHaveBeenCalled();
     await ready();
     answer('/curation');
     fireEvent.input(field(), { target: { value: 'typed again' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
-    await waitFor(() => expect(location.reload).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(location.replace).toHaveBeenCalledWith('/curation/preview/rev_1'));
+    // A reload would have Firefox open the frame at the sign-in again, which it refuses to frame.
+    expect(location.reload).not.toHaveBeenCalled();
     expect(router.replace).toHaveBeenCalledTimes(1);
   });
 

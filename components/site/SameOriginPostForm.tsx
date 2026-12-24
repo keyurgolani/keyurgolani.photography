@@ -95,8 +95,9 @@ export default function SameOriginPostForm({
         onDone?.();
         const around = framedBy();
         if (around === null) window.location.assign(response.url);
-        // Signed in: the page around the frame loads again, at the place it was, and its frame with it.
-        else if (doneAt !== undefined && response.url === new URL(doneAt, window.location.href).href) around.location.reload();
+        // Signed in: the page around the frame opens again at its own address, and its frame with it. Not a reload, in
+        // which Firefox opens the frame where it last was: here, which no frame may load.
+        else if (doneAt !== undefined && response.url === new URL(doneAt, window.location.href).href) around.location.replace(around.location.pathname + around.location.search);
         else if (refusedInFrame) {
           form.reset();
           refusedInFrame(response.url);
