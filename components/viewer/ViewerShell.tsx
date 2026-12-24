@@ -534,9 +534,11 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     }, []);
     /** Where the photograph was when Zoom was pressed, for it to grow or shrink from. Unset when a move ends the zoom. */
     const zoomedFrom = useRef<DOMRect | null>(null);
+    // Reads the motion setting as it is at the press, so it stays the same function when the setting changes: the open
+    // dialog's effect hangs on it (unzoom), and would close the modal and open it again.
     const noteZoomBox = useCallback(() => {
-        zoomedFrom.current = reduced ? null : photographBox(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
-    }, [reduced]);
+        zoomedFrom.current = flight.current.reduced ? null : photographBox(rootRef.current?.querySelector(STAGE_SELECTOR) ?? null);
+    }, []);
     const unzoom = useCallback(() => {
         noteZoomFocus();
         if (zoomedRef.current) noteZoomBox();

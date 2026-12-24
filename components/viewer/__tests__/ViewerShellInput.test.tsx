@@ -620,6 +620,16 @@ describe('keys (#178)', () => {
     });
 });
 
+describe('the device\'s motion setting changing with the modal open', () => {
+    it('leaves it open, either way', () => {
+        renderShell('modal', 2, { withImage: true });
+        for (const reduced of [true, false]) act(() => setPrefersReducedMotion(reduced));
+        expect(showModal).toHaveBeenCalledOnce();
+        expect(closeDialog).not.toHaveBeenCalled();
+        expect(router.back).not.toHaveBeenCalled();
+    });
+});
+
 describe('Zoom opens on the middle of the photograph', () => {
     it('centers the zoomed region both ways, each time it zooms in', () => {
         // jsdom lays nothing out, so the region's sizes are set here.
