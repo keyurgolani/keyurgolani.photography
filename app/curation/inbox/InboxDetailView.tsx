@@ -54,10 +54,14 @@ function Facts({ rows }: { rows: FactRow[] }) {
     );
 }
 
+/** The facts that show without opening the rest: which file it is, and what's wrong with it. */
+const FIRST_FACTS: readonly string[] = ['Source file', 'Capture date', 'Size', 'Cause', 'Failure'];
+
 /**
  * What the watcher saw, kept apart from anything the curator decides, with
- * the photo ID and the asset revision in full, once each. A processing
- * failure's reason is in the strip at the top of the item.
+ * the photo ID and the asset revision in full, once each, folded with the
+ * rest that's seldom needed. A processing failure's reason is in the strip at
+ * the top of the item.
  */
 function SourceFacts({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
     // The library itself is no file and no photograph, so it has none of theirs.
@@ -109,7 +113,14 @@ function SourceFacts({ view, detail }: { view: ReadyView; detail: InboxDetail })
             <h3 className={styles.boxTitle} id="source-facts">
                 Source facts
             </h3>
-            <Facts rows={rows} />
+            {/* The library's own few facts have nothing to fold. */}
+            <Facts rows={library ? rows : rows.filter((row) => FIRST_FACTS.includes(row.label))} />
+            {library ? null : (
+                <details className={styles.more}>
+                    <summary>More about this file</summary>
+                    <Facts rows={rows.filter((row) => !FIRST_FACTS.includes(row.label))} />
+                </details>
+            )}
         </section>
     );
 }

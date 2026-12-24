@@ -309,7 +309,11 @@ describe('the detail', () => {
         // The top keeps to human facts: no ID or hash there. Source facts sit apart from the suggestion.
         expect(form).not.toHaveTextContent(REV);
         expect(form).not.toHaveTextContent(P(9));
-        expect(within(facts).getByText('Source file').parentElement!.nextElementSibling).toHaveTextContent(/^Photo ID/);
+        // Which file it is shows at once, and the IDs and the rest open on a press.
+        const more = within(facts).getByText('More about this file').closest('details')!;
+        expect(more).not.toHaveAttribute('open');
+        expect([...facts.querySelectorAll('dt')].filter((term) => !more.contains(term)).map((term) => term.textContent)).toEqual(['Source file', 'Capture date']);
+        expect(more.querySelector('dt')).toHaveTextContent('Photo ID');
         expect(within(facts).getByText('Photo ID').parentElement!.nextElementSibling).toHaveTextContent(/^Asset revision/);
         expect(within(facts).getByText('Identity status').nextElementSibling).toHaveTextContent('Source present');
         expect(within(facts).getByText('Referenced by').nextElementSibling).toHaveTextContent('Nothing');

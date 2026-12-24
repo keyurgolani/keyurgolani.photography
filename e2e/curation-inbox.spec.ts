@@ -247,6 +247,7 @@ test('lists what the watcher opened, and shows the selected photograph from the 
     expect(await description.evaluate((box) => box.scrollHeight - box.clientHeight)).toBeLessThanOrEqual(1);
     await description.fill('');
     // Each ID shows once, in full, and copies whole: the selected text is the value, on one line.
+    await page.getByText('More about this file').click();
     for (const [label, value] of [['Photo ID', FRESH.approve], ['Asset revision', data().revisionOf(FRESH.approve)]]) {
         const cell = page.locator('#item dt').filter({ hasText: new RegExp(`^${label}$`) }).locator('xpath=following-sibling::dd[1]');
         await expect(cell).toHaveCount(1);
@@ -646,6 +647,8 @@ test('shows a phone one item at a time, and Back to inbox or the browser Back re
     await expect(page.locator('#item-heading')).toBeInViewport();
     // Back to inbox stays at the top while the form scrolls, so the way out is always one tap.
     const backLink = page.getByRole('link', { name: 'Back to inbox' });
+    // With every fact open, the item is long enough to scroll well past its top.
+    await page.getByText('More about this file').click();
     await page.evaluate(() => window.scrollTo(0, 1200));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(600);
     await expect(backLink).toBeInViewport({ ratio: 1 });
