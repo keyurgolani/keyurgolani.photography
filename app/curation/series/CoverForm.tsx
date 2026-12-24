@@ -80,23 +80,30 @@ interface CoverFieldsProps {
     focalError: string | null;
 }
 
+type Point = { x: string; y: string };
+
+const MIDDLE: Point = { x: percentOf(0.5), y: percentOf(0.5) };
+
+/** What the cover form holds before it's set. */
+interface Choice {
+    photoId: string;
+    set: boolean;
+    point: Point;
+}
+
 /** The cover's list, its photograph, and its focal point. A press on the photograph, or a typed number, chooses "At the point below". */
 function CoverFields({ photos, cover, options, coverRef, focalRef, coverError, focalError }: CoverFieldsProps) {
     const focal = cover?.focalPoint ?? null;
-    const [photoId, setPhotoId] = useState(cover?.photoId ?? '');
-    const [set, setSet] = useState(focal !== null);
-    const [point, setPoint] = useState({ x: percentOf(focal?.x ?? 0.5), y: percentOf(focal?.y ?? 0.5) });
+    const stored: Choice = { photoId: cover?.photoId ?? '', set: focal !== null, point: { x: percentOf(focal?.x ?? 0.5), y: percentOf(focal?.y ?? 0.5) } };
+    const [chosen, setChosen] = useState<Choice>(stored);
+    // One taken out of the series can't be the cover, and the browser would show the first photograph in its place, with
+    // this one's focal point. So the form goes back to the stored cover, and to this choice if the photograph is put back.
+    const now = chosen.photoId === '' || photos.some((photo) => photo.id === chosen.photoId) ? chosen : stored;
+    const { photoId, set, point } = now;
     // A focal point is a place in one photograph, so another one starts with none, and the stored cover with its own.
-    const choose = (next: string) => {
-        const own = next === cover?.photoId ? focal : null;
-        setPhotoId(next);
-        setSet(own !== null);
-        setPoint({ x: percentOf(own?.x ?? 0.5), y: percentOf(own?.y ?? 0.5) });
-    };
-    const place = (next: { x: string; y: string }) => {
-        setPoint(next);
-        setSet(true);
-    };
+    const choose = (next: string) => setChosen(next === stored.photoId ? stored : { photoId: next, set: false, point: MIDDLE });
+    const setSet = (on: boolean) => setChosen({ ...now, set: on });
+    const place = (next: Point) => setChosen({ ...now, point: next, set: true });
     return (
         <>
             <label className={styles.label}>
@@ -141,7 +148,10 @@ function CoverFields({ photos, cover, options, coverRef, focalRef, coverError, f
 
 /** The opening photograph's list and its photograph. */
 function OpeningField({ photos, openingPhotoId, options }: { photos: SequencePhoto[]; openingPhotoId: string | null; options: ReactNode }) {
-    const [photoId, setPhotoId] = useState(openingPhotoId ?? 'none');
+    const stored = openingPhotoId ?? 'none';
+    const [chosen, setPhotoId] = useState(stored);
+    // As the cover's: a choice that left the series goes back to the stored one.
+    const photoId = chosen === 'none' || photos.some((photo) => photo.id === chosen) ? chosen : stored;
     return (
         <>
             <label className={styles.label}>

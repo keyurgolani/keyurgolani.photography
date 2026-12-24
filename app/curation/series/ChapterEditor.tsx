@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Plus, X } from 'lucide-react';
 import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
@@ -8,7 +8,17 @@ import { orderSeries } from './actions';
 import { errorFor, offWhile, useOrder } from './useOrder';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
-import { placeLabel, type SeriesOrderView } from '@/lib/curation/series-view';
+import { placeLabel, type SequencePhoto, type SeriesOrderView } from '@/lib/curation/series-view';
+
+/** Where a chapter starts, as chosen. A photograph taken out of the series meanwhile can't start one, so the choice goes back to the stored start, not to the first photograph as the browser's own would. */
+function StartSelect({ stored, photos, label, children }: { stored: string; photos: SequencePhoto[]; label: string; children: ReactNode }) {
+    const [chosen, setChosen] = useState(stored);
+    return (
+        <select className={styles.control} name="startPhotoId" value={photos.some((photo) => photo.id === chosen) ? chosen : stored} onChange={(event) => setChosen(event.target.value)} aria-label={label}>
+            {children}
+        </select>
+    );
+}
 
 /**
  * A series' chapters (#150's 2b): each by its title and the photograph it
@@ -65,9 +75,9 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
                                 <form key={`${chapter.id}:${chapter.startPhotoId}`} method="post" onSubmit={submit('chapter-move', { fields: { chapterId: chapter.id } })} aria-label={`Move the start of ${named}`} {...submitGate(ready)}>
                                     <label className={styles.label}>
                                         Starts at
-                                        <select className={styles.control} name="startPhotoId" defaultValue={chapter.startPhotoId} aria-label={`Starts at: ${named}`}>
+                                        <StartSelect stored={chapter.startPhotoId} photos={photos} label={`Starts at: ${named}`}>
                                             {options}
-                                        </select>
+                                        </StartSelect>
                                     </label>
                                     <div className={styles.actions}>
                                         <button type="submit" className={styles.button} aria-label={`Move start: ${named}`} {...offWhile(pending)}>

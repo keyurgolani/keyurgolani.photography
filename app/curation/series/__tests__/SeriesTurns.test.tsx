@@ -518,3 +518,56 @@ it('holds what a press on a row did, or was refused for, at the screen edge whil
     await answerNext();
     expect(screen.getByText('Did work-order.').closest('[role="status"]')!.className).toMatch(/pinned/);
 });
+
+describe('a choice whose photograph is taken out of the series (m-433)', () => {
+    const cover = () => within(screen.getByRole('form', { name: 'Cover' }));
+
+    it('goes back to the stored cover and its own focal point, never to the first photograph with the other one\'s', async () => {
+        render(<SeriesPage />);
+        fireEvent.change(cover().getByLabelText('Cover photograph'), { target: { value: P(3) } });
+        fireEvent.change(cover().getByLabelText('Across, %'), { target: { value: '12' } });
+        await press('Remove: 3. Photo 3');
+        await answerNext();
+        expect(cover().getByLabelText('Cover photograph')).toHaveValue(P(1));
+        expect(cover().getByLabelText('Across, %')).toHaveValue(40);
+        await press('Set cover');
+        expect(server.forms.at(-1)).toMatchObject({ op: 'cover', photoId: P(1), focal: 'set', focalX: '40', focalY: '25.5' });
+    });
+
+    it('is there again once the photograph is put back', async () => {
+        render(<SeriesPage />);
+        fireEvent.change(cover().getByLabelText('Cover photograph'), { target: { value: P(3) } });
+        fireEvent.change(cover().getByLabelText('Across, %'), { target: { value: '12' } });
+        await press('Remove: 3. Photo 3');
+        await answerNext();
+        await press('Put it back');
+        await answerNext();
+        expect(cover().getByLabelText('Cover photograph')).toHaveValue(P(3));
+        expect(cover().getByLabelText('Across, %')).toHaveValue(12);
+    });
+
+    it('asks for the cover again when the series has none', async () => {
+        render(<SeriesPage />);
+        await press('Remove: 1. Photo 1');
+        await answerNext();
+        expect(cover().getByLabelText('Cover photograph')).toHaveValue('');
+        fireEvent.change(cover().getByLabelText('Across, %'), { target: { value: '30' } });
+        expect(cover().getByLabelText('Across, %')).toHaveValue(30);
+        fireEvent.change(cover().getByLabelText('Cover photograph'), { target: { value: P(3) } });
+        await press('Remove: 2. Photo 3');
+        await answerNext();
+        expect(cover().getByLabelText('Cover photograph')).toHaveValue('');
+    });
+
+    it('does the same for the opening photograph and a chapter\'s start', async () => {
+        render(<SeriesPage />);
+        const opening = within(screen.getByRole('form', { name: 'Opening photograph' })).getByLabelText('Opening photograph');
+        const start = screen.getByLabelText('Starts at: Dusk (at 4)');
+        fireEvent.change(opening, { target: { value: P(5) } });
+        fireEvent.change(start, { target: { value: P(5) } });
+        await press('Remove: 5. Photo 5');
+        await answerNext();
+        expect(opening).toHaveValue(P(2));
+        expect(start).toHaveValue(P(4));
+    });
+});
