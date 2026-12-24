@@ -11,7 +11,7 @@
 
 .header {
   max-width: 44rem;
-  /* The All work link's box is taller than its words, so they start where the other pages' first words do. */
+  /* The All bodies of work link's box is taller than its words, so they start where the other pages' first words do. */
   padding: calc(var(--page-top) - 0.75rem) 0 clamp(2rem, 4vw, 3.5rem);
 }
 
@@ -33,13 +33,13 @@
 
   .header > .statement {
     grid-column: 2;
-    /* Beside the All work link too, its first line level with it, so a long statement leaves more of the cover in view. */
+    /* Beside the All bodies of work link too, its first line level with it, so a long statement leaves more of the cover in view. */
     grid-row: 1 / span 3;
     margin-top: 0.75rem;
   }
 }
 
-/* The All work link above the title (#5), the same link as the one at the end. */
+/* The All bodies of work link above the title (#5), the same link as the one at the end. */
 .back {
   margin: 0 0 clamp(0.75rem, 2.5vw, 1.75rem);
 }
@@ -521,7 +521,7 @@
   }
 }
 
-/* #6's Show more: under the last loaded entry, above All work. The status line holds its height, so the control doesn't jump. */
+/* #6's Show more: under the last loaded entry, above All bodies of work. The status line holds its height, so the control doesn't jump. */
 .more {
   display: flex;
   flex-wrap: wrap;
@@ -597,7 +597,7 @@
 }
 
 /* The sequence ends here, spaced as Work's end is: the next series in the owner's order, by its cover and its title, then the
-   links Work ends with and All work. Nothing wraps, so the last series has only those links. */
+   links Work ends with and All bodies of work. Nothing wraps, so the last series has only those links. */
 .end {
   display: flex;
   flex-wrap: wrap;

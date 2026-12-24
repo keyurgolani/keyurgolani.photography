@@ -9,11 +9,11 @@ import styles from './SeriesPage.module.css';
 
 export interface SeriesEndLinksProps {
     workHref: string;
-    /** All work's visible words, which the page's top link shows too. */
+    /** All bodies of work's visible words, which the page's top link shows too. */
     allWork: string;
 }
 
-/** A series page's last links, the ones Work ends with (WorkFoot) and All work, so both pages end the same way. */
+/** A series page's last links, the ones Work ends with (WorkFoot) and All bodies of work, so both pages end the same way. */
 export default function SeriesEndLinks({ workHref, allWork }: SeriesEndLinksProps) {
     const routes = useSiteRoutes();
     return (

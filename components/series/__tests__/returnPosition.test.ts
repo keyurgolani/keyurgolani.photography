@@ -80,7 +80,7 @@ describe('openerOf', () => {
         ['a path below the photograph', `photo-${PHOTO}`, `/work/harbor/photo/${PHOTO}/more`],
         ['the series page itself', COVER_ID, '/work/harbor'],
         ['another origin', `photo-${PHOTO}`, `https://elsewhere.example.test/work/harbor/photo/${PHOTO}`],
-        ['All work', '', '/work'],
+        ['All bodies of work', '', '/work'],
     ])('ignores %s', (_label, id, href) => {
         expect(openerOf(link(id, href), '/work/harbor', BASE)).toBeNull();
     });

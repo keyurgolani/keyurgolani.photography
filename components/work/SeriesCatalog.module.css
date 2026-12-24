@@ -49,7 +49,7 @@
   min-width: 0;
 }
 
-/* A series page's All work links land on its entry, clear of the screen's top by html's scroll padding. The first row
+/* A series page's All bodies of work links land on its entry, clear of the screen's top by html's scroll padding. The first row
    lands on the page's top instead, title and navigation in view. */
 .item:first-child {
   scroll-margin-top: 100vh;
@@ -421,7 +421,7 @@
   }
 }
 
-/* The page's end (WorkFoot.tsx), as a series page ends: a rule, then links in the look of its All work link. */
+/* The page's end (WorkFoot.tsx), as a series page ends: a rule, then links in the look of its All bodies of work link. */
 .foot {
   padding: 0 var(--site-gutter) 1.25rem;
   background: var(--gah-ground);

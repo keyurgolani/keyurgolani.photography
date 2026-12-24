@@ -6,7 +6,7 @@ import StatusPage from '@/components/site/StatusPage';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 
 /**
- * #21's not-found content, with "Browse the work" from the site's
+ * #21's not-found content, with "All bodies of work" from the site's
  * RouteBuilder, so inside #16's preview it stays under the preview path.
  */
 export default function SiteNotFound() {
@@ -14,7 +14,7 @@ export default function SiteNotFound() {
   return (
     <>
       <SiteNav lost />
-      <StatusPage heading="Page not found" actions={<Link href={routes.workHref()}>Browse the work</Link>}>
+      <StatusPage heading="Page not found" actions={<Link href={routes.workHref()}>All bodies of work</Link>}>
         This link may be out of date, or the work it pointed to is no longer published.
       </StatusPage>
     </>

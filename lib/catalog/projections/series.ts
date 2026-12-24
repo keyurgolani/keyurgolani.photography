@@ -153,7 +153,7 @@ export interface PublishedSeriesPage {
     slug: string;
     /** The stable series link, from the route builder. */
     href: string;
-    /** The All work link at the end of the sequence. */
+    /** The All bodies of work link at the end of the sequence. */
     workHref: string;
     /** The series after this one in Work's order, for the link at the end, or null after the last: nothing wraps. */
     next: SeriesNext | null;

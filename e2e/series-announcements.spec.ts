@@ -24,7 +24,7 @@ import { expect, test } from './support/test';
 // Each records every write to the announcer's shadow root and every change to its host's aria-hidden from before the
 // press (test/helpers/announcerLog.ts), so a write that's emptied a moment later still counts.
 //
-// #258: after the modal's Back from "This photograph is no longer here", Next's announcer can read the series page's title for All work's new tree, whose title lands later, so it writes nothing. Seen only in Chromium with a Pixel 7 profile.
+// #258: after the modal's Back from "This photograph is no longer here", Next's announcer can read the series page's title for All bodies of work's new tree, whose title lands later, so it writes nothing. Seen only in Chromium with a Pixel 7 profile.
 // That test's next change is strict whenever Next read Work's title, and records the miss otherwise. Every other next-change check is strict.
 
 test.describe.configure({ mode: 'default' });
@@ -147,7 +147,7 @@ async function noteTrace(trace: Trace | undefined): Promise<void> {
 }
 
 /**
- * A page change that focuses no heading: All work, from the series page. The verdict is read from what Next's announcer
+ * A page change that focuses no heading: All bodies of work, from the series page. The verdict is read from what Next's announcer
  * read for Work's tree (nextChangeVerdict, test/helpers/announcerLog.ts). When it read Work's title, or an empty one,
  * the announcer must say Work's title or Work's first h1, as it rendered after the change: Next's head can commit after
  * its tree, and Next then reads the h1 (#258). The report says which was written. When it read another title, Work's landed after its tree and Next wrote nothing
@@ -157,7 +157,7 @@ async function noteTrace(trace: Trace | undefined): Promise<void> {
  */
 async function expectNextChangeHeard(page: Page, { lateTitle = 'fail', trace }: { lateTitle?: 'fail' | 'record'; trace?: Trace } = {}): Promise<void> {
     const read = await recordAnnouncer(page, { titles: true });
-    await page.getByRole('link', { name: 'All work, back to the series list' }).click();
+    await page.getByRole('link', { name: 'All bodies of work, back to the series list' }).click();
     await expect(page).toHaveURL(`${origin()}/work#series-${SLUG}`);
     let steps: AnnouncerStep[] = [];
     let h1: string | null = null;
@@ -211,7 +211,7 @@ test('the modal\'s Back to the series onto the heading, when a publish dropped i
     await expect(page).toHaveURL(`${origin()}${SERIES}`);
     await expect(entry(page, R[1])).toHaveCount(0);
     await expectHeadingAlone(page, read, true);
-    // #258: Next can read the series page's title for All work's tree here, and then writes nothing.
+    // #258: Next can read the series page's title for All bodies of work's tree here, and then writes nothing.
     await expectNextChangeHeard(page, { lateTitle: 'record', trace });
 });
 
@@ -256,7 +256,7 @@ test('Back after a reload on the Viewer, whose return asks the server for the dr
     await expectNextChangeHeard(page, { trace });
 });
 
-// The page change after a modal Close that takes no landing hold, for comparison with the returns above: All work,
+// The page change after a modal Close that takes no landing hold, for comparison with the returns above: All bodies of work,
 // after a Close onto the photograph's entry, with and without the Viewer's revision check having refreshed the page
 // under the modal. Whether Next writes for Work isn't guaranteed (its announcer reads the title in its effect for the
 // router's new tree, and a title that streams in after that tree is never announced), so it's recorded in the report,
@@ -269,7 +269,7 @@ function noteNextWrote(steps: AnnouncerStep[], type: string): void {
 
 async function recordNextChange(page: Page, trace?: Trace): Promise<void> {
     const read = await recordAnnouncer(page, { titles: true });
-    await page.getByRole('link', { name: 'All work, back to the series list' }).click();
+    await page.getByRole('link', { name: 'All bodies of work, back to the series list' }).click();
     await expect(page).toHaveURL(`${origin()}/work#series-${SLUG}`);
     await expect(page).toHaveTitle(/^Work\b/);
     await expect(host(page)).not.toHaveAttribute('aria-hidden');
@@ -288,7 +288,7 @@ async function recordNextChange(page: Page, trace?: Trace): Promise<void> {
     }
 }
 
-test('the modal\'s Close onto its entry, after the revision check refreshed the page under it, then All work: no hold, and Next\'s write is recorded', async ({ page }) => {
+test('the modal\'s Close onto its entry, after the revision check refreshed the page under it, then All bodies of work: no hold, and Next\'s write is recorded', async ({ page }) => {
     const trace = await traceTitles(page);
     await page.clock.install();
     await page.goto(`${origin()}${SERIES}`);
@@ -306,7 +306,7 @@ test('the modal\'s Close onto its entry, after the revision check refreshed the 
     await recordNextChange(page, trace);
 });
 
-test('the modal\'s Close onto its entry, with no refresh, then All work: no hold, and Next\'s write is recorded', async ({ page }) => {
+test('the modal\'s Close onto its entry, with no refresh, then All bodies of work: no hold, and Next\'s write is recorded', async ({ page }) => {
     const trace = await traceTitles(page);
     await page.goto(`${origin()}${SERIES}`);
     await waitForHydration(page);

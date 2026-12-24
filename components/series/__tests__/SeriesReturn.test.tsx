@@ -34,7 +34,7 @@ const PAGE = `
                 <li><a id="photo-${B}" href="/work/harbor/photo/${B}"><span data-position>2</span></a></li>
             </ol>
         </section>
-        <a id="all-work" href="/work">All work</a>
+        <a id="all-work" href="/work">All bodies of work</a>
         <a id="elsewhere" href="/work/ridge/photo/${A}">Ridge</a>
     </main>`;
 

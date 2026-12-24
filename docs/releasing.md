@@ -121,10 +121,10 @@ With `V=16.4.2`, the version `v2.0.0` ships, this prints:
 If either answer changes, Next may now render the not-found page on the server. Then the bump goes in a PR of its own, through the full gate, and that PR shows the fix. On a server for `e2e/series.spec.ts`'s catalog, whose `sentinel-draft` series is a draft, this prints `0` today and `1` once it's fixed:
 
 ```bash
-curl -s http://127.0.0.1:<port>/work/sentinel-draft | grep -c '>Browse the work<'
+curl -s http://127.0.0.1:<port>/work/sentinel-draft | grep -c '>All bodies of work<'
 ```
 
-In the same PR, `e2e/series.spec.ts`'s "every not-found case answers the same status, title, and page" and `e2e/viewer.spec.ts`'s "a former series slug answers 308 to the canonical URL…", which today check only the title in the raw HTML, switch to asserting the not-found page there: its `<main>`, its heading and its "Browse the work" link. The known limit then comes out of the release notes.
+In the same PR, `e2e/series.spec.ts`'s "every not-found case answers the same status, title, and page" and `e2e/viewer.spec.ts`'s "a former series slug answers 308 to the canonical URL…", which today check only the title in the raw HTML, switch to asserting the not-found page there: its `<main>`, its heading and its "All bodies of work" link. The known limit then comes out of the release notes.
 
 ## Rulesets
 

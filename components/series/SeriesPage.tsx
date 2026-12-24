@@ -21,10 +21,10 @@ export interface SeriesPageProps {
 
 /** Interface copy for the derived facts, apart from the authored text. */
 export const FACTS_HEADING = 'From the published photographs';
-export const ALL_WORK = 'All work';
+export const ALL_WORK = 'All bodies of work';
 export const NEXT_SERIES = 'Next series';
 /**
- * The top All work link's name (#5). Both links go to this series' entry on Work, and the contract's rule 2 gives every control a name of
+ * The top All bodies of work link's name (#5). Both links go to this series' entry on Work, and the contract's rule 2 gives every control a name of
  * its own, so the top one says where it goes. It starts with the visible words (WCAG 2.5.3), and the end one keeps
  * plain ALL_WORK.
  */
@@ -79,7 +79,7 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
  * A published series in Gallery After Hours (#5): the title, the authored
  * statement, the cover as the one decisive photograph, the derived facts set
  * apart under it, then the authored sequence, cut into its chapters without
- * reordering. An All work link sits above the title and another at the end,
+ * reordering. An All bodies of work link sits above the title and another at the end,
  * with Work's own end links (SeriesEndLinks), so the way on is there at both ends of a long sequence, and before the
  * end ones a link to the next series in the owner's order, by its cover and
  * its title; after the last series there's none. The sequence is

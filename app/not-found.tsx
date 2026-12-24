@@ -15,7 +15,7 @@ export default function NotFound() {
   return (
     <>
       <SiteNav lost />
-      <StatusPage heading="Page not found" actions={<Link href={work?.href ?? '/'}>Browse the work</Link>}>
+      <StatusPage heading="Page not found" actions={<Link href={work?.href ?? '/'}>All bodies of work</Link>}>
         This link may be out of date, or the work it pointed to is no longer published.
       </StatusPage>
     </>
