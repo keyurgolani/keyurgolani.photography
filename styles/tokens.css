@@ -59,6 +59,9 @@
   --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 
+  /* A button's colours, from one state to the next. */
+  --control-fade: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
+
   --ease-spring: linear(0, 0.3 9%, 0.72 20%, 0.96 31%, 1.03 41%, 1.02 55%, 1);
 
   /* Glass (styles/glass.css). A sheet's soft ink keeps 4.5:1 over any photograph at --glass-tint, and a control's full

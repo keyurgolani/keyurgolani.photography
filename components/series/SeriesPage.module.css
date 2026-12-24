@@ -581,6 +581,7 @@
   font-weight: 500;
   font-size: var(--gah-type-ui);
   cursor: pointer;
+  transition: var(--control-fade);
 }
 
 .moreButton[aria-disabled='true'] {

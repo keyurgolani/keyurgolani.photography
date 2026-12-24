@@ -272,6 +272,7 @@
   text-align: start;
   text-decoration: none;
   cursor: pointer;
+  transition: var(--control-fade);
 }
 
 /* Two quick taps on a button are two presses, never the browser's own zoom, as on the photograph. */
