@@ -275,15 +275,17 @@
 
 /* It stays at the top of the screen while its chapter is on it, and the next chapter pushes it out. Its ground is solid
    and as wide as the prints' surrounds, so nothing shows beside or through it. Its padding comes out of its margins, so
-   the page is spaced as if it didn't stick, and html's scroll-padding-top keeps a focused entry clear of it. The margin
-   under it is more than the focus ring's reach, so it never covers the first row's ring either. */
+   the page is spaced as if it didn't stick, and html's scroll-padding-top keeps a focused entry clear of it. Its foot
+   fades, so photographs and words slip under it instead of being cut; at rest there's only the ground behind it. The
+   margin under it is the focus ring's reach, so it never covers the first row's ring either. */
 .chapterTitle {
   position: sticky;
   z-index: 1;
   top: 0;
-  margin: -0.75rem calc(-1 * var(--gah-room-sm, 0px)) 1rem;
-  padding: 0.75rem var(--gah-room-sm, 0px) 0.25rem;
+  margin: -0.75rem calc(-1 * var(--gah-room-sm, 0px)) 0.75rem;
+  padding: 0.75rem var(--gah-room-sm, 0px) 0.5rem;
   background: var(--gah-ground);
+  mask: linear-gradient(#000 calc(100% - 0.5rem), transparent);
   font-size: clamp(1.25rem, 1rem + 0.8vw, 1.75rem);
 }
 
