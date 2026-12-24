@@ -639,6 +639,8 @@
   object-fit: var(--gah-viewer-fit, fill);
   /* Today's hairline on the print's edge, which Dark keeps. */
   outline: var(--gah-viewer-image-outline, 1px solid var(--cc-rule));
+  /* An iPhone's long press, which offers to save the photograph (useMousePan). */
+  -webkit-touch-callout: none;
 }
 
 /* No usable set, or its file failed: a reserved box on the dark ground with the

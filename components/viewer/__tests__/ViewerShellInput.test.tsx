@@ -1083,6 +1083,15 @@ describe('a mouse on the photograph: double-click zooms, a drag moves the zoomed
         }
         expect(stage().scrollLeft).toBe(0);
     });
+
+    it('opens no menu on the photograph and lets nobody drag it out, and leaves both alone everywhere else', () => {
+        renderShell('page', 2, { withImage: true });
+        // fireEvent says false for one that was prevented.
+        for (const event of [fireEvent.contextMenu, fireEvent.dragStart]) {
+            expect(event(picture())).toBe(false);
+            for (const other of [stage(), step('Next photograph'), document.querySelector('[data-viewer-reading]')!, document.querySelector('header')!]) expect(event(other)).toBe(true);
+        }
+    });
 });
 
 describe('Escape while zoomed (#178)', () => {
