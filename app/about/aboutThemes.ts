@@ -4,13 +4,13 @@
  *           no mat, the caption on the ground under the print, and the name panel one step above it,
  *           so About is the same room as Home and Work:
  *           no paper.
- *   Light   Light's own paper and mat: toned paper, a matted portrait, blue-black link rules.
+ *   Light   Light's own paper and mat: toned paper, a matted portrait.
  *   Bright  the shade lit white:
  *           a white mat in a 2px black line, the caption on the mat under the print (P3-3), not a band over the frame's dark ground.
  *   Black   the screen's own black (OLED, the OLED spec's round 2): no paper,
  *           no mat, no room for one, or shadow round the portrait and no frame ground under it,
- *           neutral ink, the caption on the black under the print, and no box or resting glow round a link: it lights on
- *           hover and focus (ExternalLinks.module.css reads --about-rule and --about-glow-rest). With no
+ *           neutral ink, the caption on the black under the print, and no box round a link: it lights on
+ *           hover and focus (ExternalLinks.module.css reads --about-rule). With no
  *           box to sit in, the marks line up with the statement's own edge.
  *
  * About's alone, so it rides in About's own HTML as a hoisted stylesheet (AboutPage.tsx), not in the global
@@ -26,7 +26,6 @@ const DARK = [
   '--lts-frame:var(--gah-surface)',
   '--lts-frame-ground:var(--gah-ground)',
   '--lts-shadow:none',
-  '--lts-link-rule:var(--gah-rule-strong)',
   '--lts-caption-bg:transparent',
   '--lts-caption-ink:var(--gah-ink)',
 ].join(';');
@@ -37,7 +36,6 @@ const LIGHT = [
   '--lts-rule-strong:#847767',
   '--lts-frame:#f8f5ee',
   '--lts-shadow:0 0 0 1px #29231d14,0 16px 28px -14px #3c2a146b',
-  '--lts-link-rule:#2a4a72',
   '--lts-caption-bg:#f8f5ee',
   '--lts-caption-ink:#3a3229',
 ].join(';');
@@ -48,7 +46,6 @@ const BRIGHT = [
   '--lts-rule-strong:#767676',
   '--lts-frame:#fff',
   '--lts-shadow:0 0 0 2px #111',
-  '--lts-link-rule:#767676',
   '--lts-caption-bg:#fff',
   '--lts-caption-ink:#0b0b0b',
 ].join(';');
@@ -63,7 +60,6 @@ const BLACK = [
   '--lts-frame-ground:#000',
   '--lts-shadow:none',
   '--lts-link-rule:transparent',
-  '--about-glow-rest:0',
   '--lts-caption-bg:transparent',
   '--lts-caption-ink:#f5f5f5',
   '--lts-links-flush:1',

@@ -27,8 +27,6 @@ const SET_PIECES: Record<string, number> = {
     'components/site/LoadingState.module.css': 1,
     // Home's count holds still until a move is 400 ms late, under reduced motion too.
     'components/home/HomeSequenceControls.module.css': 1,
-    // About's first light.
-    'components/ExternalLinks.module.css': 2,
 };
 
 /** Every declaration in `file` that times motion with a number instead of a token. */

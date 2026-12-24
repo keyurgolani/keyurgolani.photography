@@ -6,6 +6,7 @@ import { STAND_IN_PORTRAIT } from './support/aboutPortrait';
 import { expectFocusRingVisible, expectNoFadeOnBlur, expectRingNotClipped } from './support/focus';
 import { waitForHydration } from './support/hydration';
 import { expectReflow } from './support/reflow';
+import { expectMinTargetSize } from './support/targets';
 import { expect, test } from './support/test';
 
 // The About subset of #1: the navigation links and theme control in full,
@@ -39,9 +40,9 @@ test('passes axe', async ({ page }) => {
     await expectNoA11yViolations(page);
 });
 
-test('Tab goes through the skip link and SiteNav, its theme control last, then the external links, and Shift+Tab walks back', async ({ page }) => {
+test('Tab goes through the skip link and SiteNav, its theme control last, then the external links and a phone\'s foot, and Shift+Tab walks back', async ({ page, isMobile }) => {
     await openAbout(page);
-    const stops = ['#content', 'KG, Keyur Golani', '/', '/work', '/about', 'Theme: System (Dark now)', ...ENABLED.map((destination) => destination.href)];
+    const stops = ['#content', 'KG, Keyur Golani', '/', '/work', '/about', 'Theme: System (Dark now)', ...ENABLED.map((destination) => destination.href), ...(isMobile ? ['/', '/work'] : [])];
     const forward: (string | undefined)[] = [];
     for (let press = 0; press < stops.length; press++) {
         await page.keyboard.press('Tab');
@@ -54,6 +55,18 @@ test('Tab goes through the skip link and SiteNav, its theme control last, then t
         back.push(await focusedStop(page));
     }
     expect(back).toEqual(stops.slice(0, -1).reverse());
+});
+
+test('a phone ends on Home and Work, close under the links, and a wider window has no foot', async ({ page, isMobile }) => {
+    await openAbout(page);
+    const foot = page.getByRole('contentinfo').getByRole('link');
+    if (!isMobile) return expect(foot).toHaveCount(0);
+    await expect(foot).toHaveText(['Home', 'Work']);
+    await expectMinTargetSize(foot, 44);
+    const [last, first] = [await links(page).last().boundingBox(), await foot.first().boundingBox()];
+    expect(first!.y - (last!.y + last!.height), 'the gap from the links to the foot').toBeLessThan(80);
+    await foot.last().click();
+    await expect(page).toHaveURL('/work');
 });
 
 test('Enter on the theme control opens its menu on the checked choice, an arrow chooses, and Escape closes it', async ({ page }) => {
