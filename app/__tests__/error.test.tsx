@@ -52,7 +52,7 @@ describe('app/error', () => {
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     const heading = screen.getByRole('heading', { level: 1, name: 'Something went wrong' });
     expect(nav.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText("This page didn't load. Try again in a moment.")).toBeInTheDocument();
+    expect(screen.getByText("This page didn’t load. Try again in a moment.")).toBeInTheDocument();
   });
 
   it('never shows the message, the digest, or a path', () => {
@@ -74,7 +74,7 @@ describe('app/error', () => {
   it('says so when the browser is offline', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     render(<ErrorPage error={failure} reset={vi.fn()} />);
-    expect(screen.getByText("You're offline. Reconnect, then try again.")).toBeInTheDocument();
+    expect(screen.getByText("You’re offline. Reconnect, then try again.")).toBeInTheDocument();
   });
 
   it('keeps the static nav when SiteNav fails to load, never falls through to global-error, and loads it on Try again', async () => {

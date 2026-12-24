@@ -30,5 +30,5 @@ export const ERROR_HEADING = 'Something went wrong';
 
 /** The error pages' one sentence, offline or not. */
 export function errorCopy(online: boolean): string {
-  return online ? "This page didn't load. Try again in a moment." : "You're offline. Reconnect, then try again.";
+  return online ? 'This page didn’t load. Try again in a moment.' : 'You’re offline. Reconnect, then try again.';
 }

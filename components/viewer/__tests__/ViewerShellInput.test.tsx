@@ -628,12 +628,12 @@ describe('offline (#178)', () => {
         fireEvent.click(step('Next photograph'));
         expect(router.replace).not.toHaveBeenCalled();
         const notice = document.querySelector('[data-viewer-offline]');
-        expect(notice).toHaveTextContent("You're offline. The next photograph couldn't load.");
+        expect(notice).toHaveTextContent("You’re offline. The next photograph couldn’t load.");
         expect(notice?.parentElement).toBe(root());
-        expect(announcer()).toHaveTextContent("You're offline. The next photograph couldn't load.");
+        expect(announcer()).toHaveTextContent("You’re offline. The next photograph couldn’t load.");
         fireEvent.keyDown(mode === 'modal' ? root() : document.body, { key: 'ArrowLeft' });
         expect(router.replace).not.toHaveBeenCalled();
-        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You're offline. The previous photograph couldn't load.");
+        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You’re offline. The previous photograph couldn’t load.");
         // Back online, the notice goes, and a press moves.
         online = true;
         act(() => {
@@ -649,7 +649,7 @@ describe('offline (#178)', () => {
         online = false;
         drag(-150);
         expect(router.replace).not.toHaveBeenCalled();
-        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You're offline. The next photograph couldn't load.");
+        expect(document.querySelector('[data-viewer-offline]')).toHaveTextContent("You’re offline. The next photograph couldn’t load.");
     });
 
     it('an end offline is still the end', () => {
@@ -1121,7 +1121,7 @@ describe('#246: the status is empty again once its message has been heard', () =
         vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => false);
         renderShell('page', 2);
         fireEvent.click(step('Next photograph'));
-        const offline = "You're offline. The next photograph couldn't load.";
+        const offline = "You’re offline. The next photograph couldn’t load.";
         expect(announcer().textContent).toBe(offline);
         advance(1000);
         expect(announcer().textContent).toBe(offline);

@@ -224,11 +224,11 @@ test.describe('a move (#178)', () => {
         await context.setOffline(true);
         await button(page, 'Next photograph').click();
         const notice = viewer(page).locator('[data-viewer-offline]');
-        await expect(notice).toHaveText("You're offline. The next photograph couldn't load.");
+        await expect(notice).toHaveText("You’re offline. The next photograph couldn’t load.");
         await expect(notice).toBeInViewport();
-        await expect(announcer(page)).toHaveText("You're offline. The next photograph couldn't load.");
+        await expect(announcer(page)).toHaveText("You’re offline. The next photograph couldn’t load.");
         await page.keyboard.press('ArrowLeft');
-        await expect(notice).toHaveText("You're offline. The previous photograph couldn't load.");
+        await expect(notice).toHaveText("You’re offline. The previous photograph couldn’t load.");
         await holdsStill(page, HARBOR[1], '02 / 03');
         await context.setOffline(false);
         await expect(notice).toHaveCount(0);

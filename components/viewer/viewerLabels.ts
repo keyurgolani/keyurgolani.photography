@@ -128,7 +128,7 @@ export function failedText(moved: string | null): string {
 
 /** A move asked for offline, by the controls and in the live region (#178). It doesn't navigate. */
 export function offlineText(step: 'previous' | 'next'): string {
-    return `You're offline. The ${step} photograph couldn't load.`;
+    return `You’re offline. The ${step} photograph couldn’t load.`;
 }
 
 /** A photograph unpublished, or moved to another series, while the Viewer had it open or was moving to it (#178). */
