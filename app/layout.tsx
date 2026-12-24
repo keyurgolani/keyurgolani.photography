@@ -14,6 +14,7 @@ import '../styles/cover-travel.css';
 import '../styles/glass.css';
 import { sans, serif } from './fonts';
 import FreshOnReturn from '../components/site/FreshOnReturn';
+import OnePress from '../components/site/OnePress';
 import { ThemeProvider } from '../components/ThemeContext';
 import { SUBMIT_GATE_SCRIPT } from '../components/site/submitGateScript';
 import { THEME_INIT_SCRIPT } from '../components/site/themeScript';
@@ -74,6 +75,7 @@ export default function RootLayout({
         <ThemeProvider>{children}</ThemeProvider>
         <GlassLight />
         <FreshOnReturn />
+        <OnePress />
       </body>
     </html>
   );
