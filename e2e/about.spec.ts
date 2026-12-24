@@ -279,6 +279,8 @@ async function expectFrameRatio(page: Page, layout: 'stacked' | 'side by side') 
         probe.remove();
         return { width: box.width, height: box.height, cap };
     });
+    const room = await portrait(page).evaluate((el) => el.clientWidth);
+    expect(Math.abs(width - room), 'the photo fills its frame from side to side').toBeLessThanOrEqual(1);
     if (layout === 'side by side') {
         expect(width / height, 'the frame is 4:5 side by side').toBeCloseTo(4 / 5, 2);
     } else if ((width * 3) / 4 <= cap + SLACK) {

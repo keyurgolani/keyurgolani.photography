@@ -94,6 +94,8 @@
 .photo {
   position: relative;
   flex: 0 0 auto;
+  /* Named, or Safari and Firefox take the capped height back through the ratio and leave part of the frame bare. */
+  width: 100%;
   aspect-ratio: 4 / 3;
   max-height: min(45svh, 28rem);
 }
