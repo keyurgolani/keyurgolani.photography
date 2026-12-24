@@ -97,15 +97,16 @@ describe('ExternalLinks', () => {
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('data-brand'))).toEqual(['instagram', 'github', null]);
   });
 
-  it('draws one brand mark on each enabled link in the authored data', () => {
+  it('draws its own brand mark on each enabled link in the authored data', () => {
     render(<ExternalLinks destinations={artist.destinations} />);
     const enabled = artist.destinations.filter((destination) => destination.enabled);
     const links = within(screen.getByRole('navigation', { name: 'External profiles' })).getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual(enabled.map((destination) => destination.label));
     links.forEach((link, index) => {
       const marks = link.querySelectorAll('svg[data-icon]');
-      expect(marks).toHaveLength(1);
-      expect(marks[0]).toHaveAttribute('data-icon', enabled[index].icon);
+      const { icon } = enabled[index];
+      // 500px has two, and the stylesheet shows one: the square in a phone's row, the wordmark on a tile.
+      expect([...marks].map((mark) => mark.getAttribute('data-icon'))).toEqual(icon === '500px' ? ['500px', '500px-square'] : [icon]);
     });
   });
 
@@ -119,5 +120,13 @@ describe('ExternalLinks', () => {
     // 500px's wordmark crops to its band so it can render wide. The rest keep the square grid.
     if (icon === '500px') expect(width / height).toBeGreaterThan(3);
     else expect([width, height]).toEqual([24, 24]);
+  });
+
+  it("draws 500px's square mark from the wordmark's own 5", () => {
+    const { container } = render(<ExternalLinks destinations={[profile('one', 'One', { icon: '500px' })]} />);
+    const wordmark = container.querySelector('svg[data-icon="500px"] path')?.getAttribute('d') ?? '';
+    const square = container.querySelector('svg[data-icon="500px-square"]');
+    expect(square).toHaveAttribute('viewBox', '0 0 24 24');
+    expect(wordmark).toContain(square?.querySelectorAll('path')[1].getAttribute('d')?.replace(/z$/, '') ?? 'missing');
   });
 });

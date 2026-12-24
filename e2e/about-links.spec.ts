@@ -527,36 +527,50 @@ test.describe('on the desktop project', () => {
         }
     });
 
-    for (const [width, height] of [[393, 659], [1280, 800]] as const) {
-        test.describe(`at ${width} by ${height}`, () => {
-            test.use({ viewport: { width, height } });
-
-            test('the 500px wordmark renders wide enough to read, wider than the square marks', async ({ page }) => {
-                test.skip(!ENABLED.some((destination) => destination.icon === '500px'), '500px is off.');
-                await openAbout(page);
-                // What's drawn, so the path's box, not the svg's.
-                const marks = await external(page)
-                    .locator('svg[data-icon]')
-                    .evaluateAll((elements) =>
-                        elements.map((el) => {
-                            const { width: w, height: h } = el.querySelector('path')?.getBoundingClientRect() ?? { width: 0, height: 0 };
-                            return { icon: el.getAttribute('data-icon'), width: w, height: h };
+    test.describe("500px's mark", () => {
+        /** What's drawn, by its mark: the box of its first path, or nothing where the stylesheet hides it. */
+        const drawn = (page: Page) =>
+            external(page)
+                .locator('svg[data-icon]')
+                .evaluateAll((elements) =>
+                    elements
+                        .filter((el) => getComputedStyle(el).display !== 'none')
+                        .map((el) => {
+                            const { width, height } = el.querySelector('path')?.getBoundingClientRect() ?? { width: 0, height: 0 };
+                            return { icon: el.getAttribute('data-icon'), width, height };
                         }),
-                    );
-                const wordmark = marks.find((mark) => mark.icon === '500px');
-                expect(wordmark?.width ?? 0).toBeGreaterThanOrEqual(30);
-                expect((wordmark?.width ?? 0) / (wordmark?.height ?? 1)).toBeGreaterThan(3);
-                for (const mark of marks.filter(({ icon }) => icon !== '500px')) expect(wordmark?.width ?? 0, `wider than ${mark.icon}`).toBeGreaterThan(mark.width);
-            });
+                );
+
+        test('is the wordmark on a tile, wide enough to read, wider than the square marks', async ({ page }) => {
+            test.skip(!ENABLED.some((destination) => destination.icon === '500px'), '500px is off.');
+            await page.setViewportSize({ width: 1280, height: 800 });
+            await openAbout(page);
+            const marks = await drawn(page);
+            const wordmark = marks.find((mark) => mark.icon === '500px');
+            expect(wordmark?.width ?? 0).toBeGreaterThanOrEqual(30);
+            expect((wordmark?.width ?? 0) / (wordmark?.height ?? 1)).toBeGreaterThan(3);
+            for (const mark of marks.filter(({ icon }) => icon !== '500px')) expect(wordmark?.width ?? 0, `wider than ${mark.icon}`).toBeGreaterThan(mark.width);
+            expect(marks).toHaveLength(ENABLED.length);
         });
-    }
+
+        test("is square in a phone's row, the size of the marks around it, so the name shows once", async ({ page }) => {
+            test.skip(!ENABLED.some((destination) => destination.icon === '500px'), '500px is off.');
+            await page.setViewportSize({ width: 393, height: 659 });
+            await openAbout(page);
+            const marks = await drawn(page);
+            const square = marks.find((mark) => mark.icon === '500px-square');
+            expect(square?.width ?? 0).toBeGreaterThan(18);
+            expect(square?.width ?? 0).toBeCloseTo(square?.height ?? 0, 0);
+            expect(marks).toHaveLength(ENABLED.length);
+        });
+    });
 
     test('the marks share one middle line in a row of tiles', async ({ page }) => {
         await openAbout(page);
         const rows = await external(page)
             .locator('svg[data-icon]')
             .evaluateAll((elements) =>
-                elements.map((el) => {
+                elements.filter((el) => getComputedStyle(el).display !== 'none').map((el) => {
                     const mark = el.getBoundingClientRect();
                     return { row: el.closest('a')!.getBoundingClientRect().top, middle: mark.top + mark.height / 2 };
                 }),
