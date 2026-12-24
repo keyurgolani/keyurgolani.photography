@@ -296,11 +296,12 @@
 }
 
 /* With no usable set there's nothing to enlarge, so Zoom stays in place, unavailable but focusable, like Previous and Next at
-   the ends. Dimmed by its colors, not by opacity, which would dim its focus ring too. */
+   the ends. Dimmed by its colors, not by opacity, which would dim its focus ring too, and no further than 3:1, where the
+   arrow still reads (components/viewer/__tests__/viewerThemes.test.ts). */
 .control[aria-disabled='true'],
 .step[aria-disabled='true'] {
-  border-color: color-mix(in srgb, var(--cc-rule-strong) 45%, transparent);
-  color: color-mix(in srgb, var(--cc-label) 45%, transparent);
+  border-color: var(--cc-rule);
+  color: color-mix(in srgb, var(--cc-label) 72%, transparent);
   cursor: default;
 }
 

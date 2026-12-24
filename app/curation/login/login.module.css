@@ -227,7 +227,7 @@
   border-color: var(--gah-rule-strong);
   background: transparent;
   color: var(--gah-ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .form[aria-busy='true'] .button[aria-disabled='true'] {
