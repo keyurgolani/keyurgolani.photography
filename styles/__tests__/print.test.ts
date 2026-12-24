@@ -23,7 +23,8 @@ sheet.walkRules((rule) => {
 
 describe('the print sheet', () => {
     it('is linked for paper alone, so no page waits for it', () => {
-        expect(read('app/layout.tsx')).toContain('<link rel="stylesheet" href="/print.css" media="print" />');
+        // The root layout's, and the page that stands in when the layout itself fails.
+        for (const file of ['app/layout.tsx', 'app/global-error.tsx']) expect(read(file), file).toContain('<link rel="stylesheet" href="/print.css" media="print" />');
     });
 
     it('names only attributes and ids the pages still render', () => {
@@ -43,6 +44,22 @@ describe('the print sheet', () => {
         for (const unseen of ['--gah-action-hover-ink', '--gah-mark-ink']) inks.delete(unseen);
         expect(inks.size).toBeGreaterThan(8);
         for (const ink of inks) expect(paper[ink], ink).toMatch(/^#/);
+    });
+
+    it("puts Home's photograph back in the page's flow, so its title starts under it", () => {
+        // Every box of the slide that HomeSequence.module.css lays over the screen, and no other, is static on paper.
+        const laidOver: string[] = [];
+        postcss.parse(read('components/home/HomeSequence.module.css')).walkRules((rule) => {
+            if (rule.selector.includes('slide') || rule.selector === '.carousel') rule.walkDecls('position', (decl) => void (decl.value === 'absolute' && laidOver.push(rule.selector)));
+        });
+        expect(new Set(laidOver)).toEqual(new Set(['.slide', '.slideImage', '.slide > picture', '.carousel']));
+        for (const selector of ['[data-photo-id]', '[data-photo-id] img', '[data-photo-id] > picture', '[data-home-carousel]']) {
+            const positions: string[] = [];
+            sheet.walkRules((rule) => {
+                if (rule.selectors.includes(selector)) rule.walkDecls('position', (decl) => void positions.push(decl.value));
+            });
+            expect(positions, selector).toEqual(['static']);
+        }
     });
 
     it('outranks the CSS modules, whose place in the cascade it can\'t know', () => {

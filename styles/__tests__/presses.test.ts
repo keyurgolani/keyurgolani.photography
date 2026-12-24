@@ -16,7 +16,7 @@ describe('a press', () => {
 
   it.each([
     ["Work's foot", PUBLIC_SHEETS.work, '.footLink:is(:active, :has([data-pending]))'],
-    ["About's foot", PUBLIC_SHEETS.about, '.footLink:active'],
+    ["About's foot", PUBLIC_SHEETS.about, '.footLink:is(:active, :has([data-pending]))'],
     ['All bodies of work on a series', PUBLIC_SHEETS.series, '.allWork:is(:active, :has([data-pending]))'],
   ])('%s, a link, thickens its line', (_, file, selector) => {
     expect(value(file, selector, 'text-decoration-thickness')).toBe('2px');

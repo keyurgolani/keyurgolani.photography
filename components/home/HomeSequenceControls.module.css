@@ -116,7 +116,7 @@
 /* Scale feedback only with motion allowed, and hover only for a fine pointer. */
 @media (prefers-reduced-motion: no-preference) {
   .button {
-    transition: transform var(--motion-base) var(--ease-spring);
+    transition: background-color var(--motion-fast) var(--ease-standard), transform var(--motion-base) var(--ease-spring);
   }
 }
 

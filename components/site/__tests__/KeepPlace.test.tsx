@@ -8,7 +8,7 @@ const Page = () => (
         <a href="/work/a">A</a>
         <a href="/work/b">B</a>
         <a href="/work/a/photo/ph_1">Photograph</a>
-        <a href="#work-title">Back to top</a>
+        <a href="#work-title">Top</a>
         <KeepPlace />
     </>
 );
@@ -78,7 +78,7 @@ describe('KeepPlace', () => {
     it('notes nothing for a photograph, a jump on the page, or a link opened in a new tab', () => {
         render(<Page />);
         click('Photograph');
-        click('Back to top');
+        click('Top');
         click('B', { ctrlKey: true });
         expect(place()).toBeUndefined();
     });

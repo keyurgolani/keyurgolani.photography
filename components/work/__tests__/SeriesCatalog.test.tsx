@@ -137,7 +137,7 @@ describe('SeriesCatalog', () => {
 
     // Work's revision marker (#171, B3), as Home's main (B6) and the series page's main (B4) carry theirs: the
     // revision every entry came from, for B12's freshness rows.
-    it('gives the title an id and lets it take focus, for Back to top', () => {
+    it('gives the title an id and lets it take focus, for Top', () => {
         render(<SeriesCatalog work={work([series(1)])} />);
         const title = screen.getByRole('heading', { level: 1 });
         expect(title).toHaveAttribute('id', 'work-title');

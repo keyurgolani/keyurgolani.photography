@@ -278,6 +278,18 @@ test('an All bodies of work link sits above the title, and another after the seq
     await expect(page.locator('#series-harbor')).toBeInViewport();
 });
 
+test("the four end links keep to one row, down to a 320 px phone, each with its 44 px target", async ({ page }) => {
+    for (const width of [320, 344, 360, 390, 430]) {
+        await page.setViewportSize({ width, height: 780 });
+        await openHarbor(page);
+        const links = page.getByRole('main').getByRole('list').last().getByRole('link');
+        await expect(links).toHaveText(['Top', 'All bodies of work', 'Home', 'About']);
+        const boxes = await links.evaluateAll((all) => all.map((link) => link.getBoundingClientRect().toJSON() as DOMRect));
+        expect(new Set(boxes.map((box) => Math.round(box.top))).size, `rows at ${width}`).toBe(1);
+        for (const box of boxes) expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+});
+
 test.describe('with JavaScript disabled', () => {
     test.use({ javaScriptEnabled: false });
 
@@ -449,7 +461,7 @@ test('the page passes the #1 checks, with SiteNav outside main, Work current, an
     await openHarbor(page);
     await checkSurface(page, {
         entries: entries(page),
-        controls: [primary(page).locator('a, button'), page.locator('#series-cover'), page.getByRole('main').getByRole('link', { name: /^(All bodies of work|Next series|Back to top)/ })],
+        controls: [primary(page).locator('a, button'), page.locator('#series-cover'), page.getByRole('main').getByRole('link', { name: /^(All bodies of work|Next series|Top of the page)/ })],
     });
     await expectHoverRulesGated(page);
     await expect(page.locator('main nav')).toHaveCount(0);

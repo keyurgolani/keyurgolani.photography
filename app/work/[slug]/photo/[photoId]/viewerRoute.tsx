@@ -1,6 +1,7 @@
 // The Viewer route's answer (#7), shared by the photo page and the intercepted route (#9), which each set their own
 // segment config. Kept out of page.tsx, whose exports Next checks. The lookups and metadata are in viewerLookup.ts.
 import { notFound, permanentRedirect } from 'next/navigation';
+import Failed from '@/components/site/Failed';
 import Missing from '@/components/site/Missing';
 import StoryViewer from '@/components/viewer/StoryViewer';
 import { DESCRIPTION_PENDING_COPY } from '@/lib/catalog/projections/viewer';
@@ -42,7 +43,7 @@ async function viewerAnswer({ params, searchParams }: ViewerRouteProps, { interc
             // The intercepted one only answers a script, with ViewerUnavailable.
             return intercepted ? notFound() : <Missing series={await seriesLeftFor(slug, photoId)} />;
         case 'unavailable':
-            throw new CatalogUnavailableError(result.reason);
+            return <Failed error={new CatalogUnavailableError(result.reason)} />;
         case 'ok': {
             const { viewer } = result;
             const step = (id: string | null) => (id === null ? null : publicRoutes.photoHref(viewer.series.slug, id));

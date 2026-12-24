@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 import SiteNav from '@/components/site/SiteNav';
 import StatusPage from '@/components/site/StatusPage';
-import { ERROR_HEADING, errorCopy, useOnline } from '@/components/site/onlineStatus';
+import { ERROR_HEADING, errorCopy } from '@/components/site/errorWords';
+import { useOnline } from '@/components/site/onlineStatus';
 
 /**
  * #21's error page content, for an error boundary to render: the site

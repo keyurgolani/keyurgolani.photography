@@ -14,11 +14,12 @@
   color-scheme: var(--gah-color-scheme, dark);
 }
 
-/* The serif and its weight come from the global heading rule. As wide as its words, for the ring round them. */
+/* The serif and its weight come from the global heading rule. As wide as its words, for the ring round them. Never larger
+   than fits its longest word, "Something", on a 320 px phone with doubled text. */
 .heading {
   width: fit-content;
   margin: 0;
-  font-size: var(--gah-type-display);
+  font-size: min(var(--gah-type-display), 18vw);
   line-height: var(--gah-display-leading);
   letter-spacing: var(--gah-display-tracking);
 }

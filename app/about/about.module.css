@@ -346,12 +346,12 @@
   transition: text-underline-offset var(--motion-fast) var(--ease-standard);
 }
 
-/* Pressed: the menu's 2 px line, as Work's foot has. */
-.footLink:active {
+/* Pressed, and while its page is on the way: the menu's 2 px line, as Work's foot has. */
+.footLink:is(:active, :has([data-pending])) {
   text-decoration-thickness: 2px;
 }
 
-.footLink:focus-visible {
+.footLink:is(:focus-visible, :has([data-pending])) {
   text-underline-offset: 0.4em;
 }
 

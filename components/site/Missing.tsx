@@ -1,20 +1,20 @@
 import { notFound } from 'next/navigation';
-import NoScriptHtml from './NoScriptHtml';
-import { noScriptNotFound } from '@/lib/site/noScriptNotFound';
+import EarlyHtml from './EarlyHtml';
+import { earlyNotFound } from '@/lib/site/earlyPage';
 
 function Throw(): never {
   notFound();
 }
 
 /**
- * What a page renders in place of calling notFound(): the same answer, a 404 and app/not-found.tsx, with the page for a
- * browser without scripts sent ahead of it. The order matters: the throw ends the render, so what it follows is all the
- * server sends.
+ * What a page renders in place of calling notFound(): the same answer, a 404 and app/not-found.tsx, with a plain copy of
+ * that page sent ahead of it, to be seen until the scripts are in. The order matters: the throw ends the render, so what
+ * it follows is all the server sends.
  */
 export default function Missing({ series = null }: { series?: { href: string; title: string } | null }) {
   return (
     <>
-      <NoScriptHtml html={noScriptNotFound(series)} />
+      <EarlyHtml html={earlyNotFound(series)} />
       <Throw />
     </>
   );

@@ -62,7 +62,7 @@
   line-height: var(--gah-display-leading);
   letter-spacing: var(--gah-display-tracking);
   overflow-wrap: anywhere;
-  /* Back to top lands here, and shows the navigation above it too. */
+  /* Top lands here, and shows the navigation above it too. */
   scroll-margin-top: 50vh;
 }
 
@@ -660,8 +660,8 @@
 .endLinks {
   display: flex;
   flex-wrap: wrap;
-  /* Closer on the narrowest phones, so the four keep to one row. */
-  gap: 0 clamp(0.875rem, 4vw, 1.75rem);
+  /* Closer on the narrowest phones, so the four keep to one row: at 320 px they have 288, and need 251 and three gaps. */
+  gap: 0 clamp(0.75rem, 3.75vw, 1.75rem);
   margin: 0;
   padding: 0;
   list-style: none;
