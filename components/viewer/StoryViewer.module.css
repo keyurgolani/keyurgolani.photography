@@ -96,8 +96,10 @@
   --viewer-reading-pad: clamp(1rem, 2.5vw, 1.75rem);
   --viewer-title-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem);
   /* The reading area's share of the first screen, the same for every photograph whatever it holds (9a's fixed stage):
-     its accent rule and top padding (4 px over the pad), a title's line, the gap, the first line of a caption, and half a rem under it. */
-  --viewer-reading-allowance: calc(4px + var(--viewer-reading-pad) + 1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + 0.5rem);
+     its accent rule and top padding (4 px over the pad), a title's line, the gap, the first line of a caption, and half a rem under it.
+     A tall screen has room for the caption's second line too (below). */
+  --viewer-second-line: 0px;
+  --viewer-reading-allowance: calc(4px + var(--viewer-reading-pad) + 1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + var(--viewer-second-line) + 0.5rem);
   /* Room the first screen keeps under the photograph on a wide, tall enough screen (#9b), set below. Zero elsewhere. */
   --viewer-reading-lead: 0px;
   /* The fixed stage (9a) on a wide screen: the tallest box a photograph takes, whatever its shape, so the stage never
@@ -464,11 +466,13 @@
    the block is empty ground, under the stage. */
 @media (min-width: 48rem) and (min-height: 40rem) {
   .viewer {
+    /* Most captions run to two lines. The second comes in as the screen grows from 54.5rem, and is whole by 900 px. */
+    --viewer-second-line: clamp(0px, 100dvh - 54.5rem, 1.5 * var(--gah-type-statement));
     --viewer-reading-lead: calc(var(--viewer-reading-allowance) - (var(--viewer-stage-chrome) - 2 * var(--viewer-stage-pad)));
   }
 
   .lead {
-    min-height: calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement));
+    min-height: calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + var(--viewer-second-line));
   }
 
   /* A title with no caption: the description takes the caption's place right under it, so its
@@ -486,7 +490,12 @@
 
   .lead:not(:has(> .title, > .caption)) + * {
     align-content: start;
-    min-height: calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement));
+    min-height: calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + var(--viewer-second-line));
+  }
+
+  /* A description in the caption's place keeps the same two lines' room. */
+  .lead:has(> .title):not(:has(> .caption)) + .description {
+    min-height: calc(1.5 * var(--gah-type-statement) + var(--viewer-second-line));
   }
 }
 
