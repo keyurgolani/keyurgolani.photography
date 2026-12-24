@@ -100,8 +100,8 @@ const POLICY: Record<Screen, Policy> = {
     // 768 px, the rung under the rule's (rule 5): the phone's 1,122 device px ask for 748. Only covers near the first
     // viewport, never the hundred.
     work: { reach: true, api: 0, lead: { desktop: 800, phone: 800 }, rest: { desktop: 800, phone: 800 } },
-    // The cover at its 82vh-capped width, then thumbnails at entrySizes(), only near the first viewport.
-    series: { reach: true, api: 0, lead: { desktop: 1200, phone: 1200 }, rest: { desktop: 400, phone: 800 } },
+    // The cover at its 82vh-capped width, then thumbnails at entrySizes(), the column on a phone, only near the first viewport.
+    series: { reach: true, api: 0, lead: { desktop: 1200, phone: 1200 }, rest: { desktop: 400, phone: 1200 } },
     // One photograph, at 80vw or 100vw capped by the screen's height. Nothing else.
     viewer: { images: 1, api: 0, lead: { desktop: 1200, phone: 1200 }, rest: null },
 };

@@ -263,10 +263,11 @@
   font-size: clamp(1.25rem, 1rem + 0.8vw, 1.75rem);
 }
 
-/* DOM order is the reading and Tab order: rows fill left to right, with no dense packing or CSS order. */
+/* One across on a phone held upright, so the photograph leads and its words take two or three lines, not seven. DOM order
+   is the reading and Tab order: rows fill left to right, with no dense packing or CSS order. */
 .entries {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   /* Each gap reserves the surrounds it meets: the next row's above, both neighbours' beside, so a caption stays its own
      print's and two mats never read as one double line. */
   gap: calc(clamp(1.25rem, 3vw, 2rem) + var(--gah-room-sm, 0px)) calc(clamp(0.75rem, 2vw, 1.25rem) + 2 * var(--gah-room-sm, 0px));
@@ -274,6 +275,12 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+@media (min-width: 30rem) {
+  .entries {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* Three across from here up, in every theme, so a wider window never shows fewer photographs across. */
@@ -336,6 +343,13 @@
    instead of standing in the middle half of a wide one. */
 .sequence[data-shape='tall'] .thumbFrame {
   --slot-ratio: 4 / 5;
+}
+
+/* One across, there's no row to keep level, so each frame is its own photograph's shape. */
+@media (max-width: 29.99rem) {
+  .sequence .thumbFrame[data-photo='contain'] {
+    --slot-ratio: var(--photo-ratio, 3 / 2);
+  }
 }
 
 /* One frame size, a window cut to each print (spec §3). The slot is the mat: its fill and the outer layers (Bright's

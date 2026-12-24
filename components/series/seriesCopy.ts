@@ -27,23 +27,22 @@ export const coverSizes = (image: { width: number; height: number } | null) =>
     image === null ? '(min-width: 485px) 93.4vw, calc(100vw - 2rem)' : photoSizes(image, 'contain', COVER_BOXES);
 
 /**
- * A sequence frame's width: a quarter, a third, half or all of the window, less its share of the gutters and gaps
- * (SeriesPage.module.css, .entries). Light's and Bright's mats make it a little narrower, never wider.
+ * A sequence frame's width from two across up: a quarter, a third or half of the window, less its share of the gutters
+ * and gaps (SeriesPage.module.css, .entries). Light's and Bright's mats make it a little narrower, never wider.
  */
 const ENTRY_WIDTHS = [
-    // One across, where two 9.5rem columns, their gap and the widest mats don't fit.
-    { media: '(max-width: 22.65rem)', vw: 100, lessRem: 2 },
     { media: '(min-width: 64rem)', vw: 25, lessRem: 2 },
     { media: '(min-width: 40rem)', vw: 33, lessRem: 1.25 },
-    { vw: 50, lessRem: 1.25 },
+    { media: '(min-width: 30rem)', vw: 50, lessRem: 1.25 },
 ];
 
 /**
  * A sequence thumbnail's sizes: it's shown whole in a frame of `slotRatio`, so an upright one asks for less than the
- * frame's width. Without its dimensions there's no photograph, and the frame's width stands.
+ * frame's width. One across on a phone, its frame is its own shape and the column wide. Without its dimensions there's
+ * no photograph, and the frame's width stands.
  */
 export const entrySizes = (image: { width: number; height: number } | null, slotRatio: number) =>
-    photoSizes(image ?? { width: slotRatio, height: 1 }, 'contain', ENTRY_WIDTHS.map((width) => ({ ...width, ratio: slotRatio })));
+    `${photoSizes(image ?? { width: slotRatio, height: 1 }, 'contain', ENTRY_WIDTHS.map((width) => ({ ...width, ratio: slotRatio })))}, calc(100vw - 2rem)`;
 
 /** The frames' shapes, as SeriesPage.module.css has them: 3:2, and 4:5 where every photograph is upright. */
 export const SLOT_RATIO = 3 / 2;

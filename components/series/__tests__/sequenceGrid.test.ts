@@ -16,7 +16,9 @@ css.walkDecls('grid-template-columns', (decl) => {
 });
 
 describe('the sequence\'s columns', () => {
-    it('are a fixed count from a tablet up, the same in every theme, and never fall as the window widens', () => {
+    it('are a fixed count at each width, the same in every theme, and never fall as the window widens', () => {
+        expect(columns['']).toBe('minmax(0, 1fr)');
+        expect(columns['(min-width: 30rem)']).toBe('repeat(2, minmax(0, 1fr))');
         expect(columns['(min-width: 40rem)']).toBe('repeat(3, minmax(0, 1fr))');
         expect(columns['(min-width: 64rem)']).toBe('repeat(4, minmax(0, 1fr))');
     });

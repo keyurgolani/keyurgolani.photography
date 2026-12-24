@@ -9,7 +9,7 @@ import { expect, test } from './support/test';
 // The photo surround on Work and a series (spec §3, themes PR 3), in Dark, Light and Bright (Black with its layer):
 // - the sequence's window cut: one 3:2 slot per entry, the slot the mat, and the print inside it sized to its own ratio
 //   with its own edge, for a landscape, a portrait and a square in one row (Dark has no mat, so its print stands in the
-//   slot's lower left corner);
+//   slot's lower left corner). On a phone, one across, each slot is its photograph's own shape;
 // - the hover and focus mark, which keeps the surround and rings it from outside its room (R2-P3-2);
 // - the focus ring, which clears each surround and stays inside the 16 px gutter at 390; on Work it's inset on the
 //   entry's stretched target, which takes in the cover's surround (#171, B3).
@@ -103,7 +103,8 @@ for (const theme of THEMES) {
                 const { slot, print, fill, edge, ratio } = seen[n];
                 // The slot is the 3:2 frame in every theme, and the image is the photograph's own shape, pixels and all
                 // (to a tenth: a small variant rounds its height to whole pixels, 1200:675 at 400 wide is 400:224).
-                expect(slot.w / slot.h, `entry ${n}'s slot`).toBeCloseTo(3 / 2, 2);
+                // One across on a phone, the slot is that shape too.
+                expect(slot.w / slot.h, `entry ${n}'s slot`).toBeCloseTo(viewport.width < 480 ? shape.width / shape.height : 3 / 2, 2);
                 expect(ratio, `entry ${n}'s image is ${shape.width}:${shape.height}`).toBeCloseTo(shape.width / shape.height, 1);
                 // Dark has no mat: nothing shows beside the print, and it has no edge.
                 expect(fill, `entry ${n}'s slot is the mat`).toBe(theme === 'dark' ? 'rgba(0, 0, 0, 0)' : CUT[theme].mat);
