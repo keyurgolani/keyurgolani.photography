@@ -20,7 +20,7 @@ export const PORTRAIT_SIZES = [
   // Wide: 41% of the layout inside its padding, which stops growing at 90rem.
   '(min-width: 64rem) min(36.5vw, 502px)',
   // Beside the words in a smaller window: a column of the layout.
-  '(min-width: 30rem) and (max-height: 30rem) min(206px, 35vw - 18px)',
+  '(min-width: 30rem) and (orientation: landscape) min(352px, 36vw, 51vh)',
   // Stacked: the full width inside the page padding.
   '100vw',
 ].join(', ');

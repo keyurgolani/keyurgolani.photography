@@ -29,7 +29,7 @@
 }
 
 /* One column in DOM order below 64rem: portrait, statement, links, but for a
-   phone on its side (the short-window block below). The
+   window wider than it is high (the landscape block below). The
    mockup's 41% portrait column from 64rem, the article centered against it. */
 .layout {
   display: flex;
@@ -97,7 +97,8 @@
   /* Named, or Safari and Firefox take the capped height back through the ratio and leave part of the frame bare. */
   width: 100%;
   aspect-ratio: 4 / 3;
-  max-height: min(45svh, 28rem);
+  /* At 400% zoom the window is some 200px high, and 45% of that is a strip across the eyes. */
+  max-height: max(12rem, min(45svh, 28rem));
 }
 
 @media (min-width: 64rem) {
@@ -213,15 +214,16 @@
   }
 }
 
-/* A phone on its side is too short to stack: a full-width photo under the cap is a strip that crops the face at the
-   eyes. So the portrait stands beside the statement here too, at the 4:5 of the wide layout. The share keeps room for
-   the words when text is enlarged. */
-@media (min-width: 30rem) and (max-width: 63.99rem) and (max-height: 30rem) {
+/* A window wider than it is high is too short to stack, whether a phone on its side, a small window or a zoomed page:
+   a full-width photo under the cap is a strip that crops the face. So the portrait stands beside the statement here
+   too, at the 4:5 of the wide layout, and no taller than the window. The share keeps room for the words when text is
+   enlarged. */
+@media (min-width: 30rem) and (max-width: 63.99rem) and (orientation: landscape) {
   .layout {
     display: grid;
-    grid-template-columns: min(14rem, 38%) minmax(0, 1fr);
+    grid-template-columns: min(22rem, 38%, 51svh) minmax(0, 1fr);
     gap: 0 2rem;
-    padding-block: 1.25rem 2rem;
+    padding-block: min(var(--page-top), 6svh) 2rem;
   }
 
   .portrait {

@@ -273,7 +273,7 @@ async function expectFrameRatio(page: Page, layout: 'stacked' | 'side by side') 
     const { width, height, cap } = await portrait(page).locator(':scope > div').first().evaluate((el) => {
         const box = el.getBoundingClientRect();
         const probe = document.createElement('div');
-        probe.style.cssText = 'position:absolute;visibility:hidden;height:min(45svh, 28rem)';
+        probe.style.cssText = 'position:absolute;visibility:hidden;height:max(12rem, min(45svh, 28rem))';
         document.body.append(probe);
         const cap = probe.getBoundingClientRect().height;
         probe.remove();
@@ -420,10 +420,10 @@ test.describe('the statement and portrait at set sizes', () => {
         });
     }
 
-    // A phone on its side, and 640 by 400, which is also 1280 by 800 at 200% zoom. Stacked, the photo was a strip that
+    // A phone on its side, 640 by 400, which is also 1280 by 800 at 200% zoom, and small windows wider than they are high. Stacked, the photo was a strip that
     // cropped the face at the eyes.
-    for (const [width, height] of [[844, 390], [667, 375], [640, 400]] as const) {
-        test(`sit side by side on a short window at ${width} by ${height}, with the photo 4:5`, async ({ page }) => {
+    for (const [width, height] of [[844, 390], [667, 375], [640, 400], [900, 600], [1000, 700], [1000, 800]] as const) {
+        test(`sit side by side in a window wider than it is high at ${width} by ${height}, with the photo 4:5`, async ({ page }) => {
             await page.setViewportSize({ width, height });
             await openAbout(page);
             await expectSideBySide(page);
@@ -432,6 +432,7 @@ test.describe('the statement and portrait at set sizes', () => {
             await expectClearOfPinned(page);
             await expectFrameRatio(page, 'side by side');
             expect((await boxOf(heading(page))).top, "the heading's top is inside the first viewport").toBeLessThan(height);
+            expect((await boxOf(portrait(page))).bottom, 'the portrait and its name end inside the window').toBeLessThanOrEqual(height);
         });
     }
 
