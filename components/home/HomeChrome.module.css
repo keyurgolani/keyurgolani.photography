@@ -41,7 +41,9 @@
 
 :global(html[data-theme='bright']) .root {
   --gah-stage-inset: clamp(16px, 3vw, 44px);
-  --gah-stage-surround: 0 0 0 2px #111;
+  /* The white mat and black line of its covers and prints (styles/themes.css), hung in the margin that was there, so the
+     photograph keeps its size. */
+  --gah-stage-surround: var(--gah-surround-md);
   --gah-mat-fill: #fff;
   --gah-scrim-rgb: 255 255 255;
   --gah-scrim-ink: #0b0b0b;
@@ -62,6 +64,10 @@
 @media (max-width: 39.99rem) {
   :global(html[data-theme='light']) .root {
     --gah-stage-surround: 0 0 0 1px rgb(41 35 29 / 0.12), 0 0 0 7px #f8f5ee, 0 14px 50px -18px rgb(60 42 20 / 0.5);
+  }
+
+  :global(html[data-theme='bright']) .root {
+    --gah-stage-surround: var(--gah-surround-sm);
   }
 }
 
