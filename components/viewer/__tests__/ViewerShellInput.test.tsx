@@ -817,6 +817,18 @@ describe('Zoom opens on the middle of the photograph', () => {
         }
     });
 
+    it('takes off the clip two fingers or a shrink left on the stage first, since Chromium scrolls no box that clips', () => {
+        for (const [name, size] of [['scrollWidth', 1920], ['clientWidth', 1200], ['scrollHeight', 1320], ['clientHeight', 680]] as const) {
+            vi.spyOn(HTMLElement.prototype, name, 'get').mockReturnValue(size);
+        }
+        renderShell('page', 2, { withImage: true });
+        let top = 0;
+        Object.defineProperty(stage(), 'scrollTop', { configurable: true, get: () => top, set: (to: number) => (stage().style.overflowY === 'clip' ? undefined : (top = to)) });
+        stage().style.overflowY = 'clip';
+        fireEvent.click(zoom());
+        expect(top).toBe(320);
+    });
+
     it('opens an upright photograph higher, where a portrait\'s face is, still centered across', () => {
         for (const [name, size] of [['scrollWidth', 1240], ['clientWidth', 1200], ['scrollHeight', 1680], ['clientHeight', 680], ['offsetWidth', 1080], ['offsetHeight', 1620]] as const) {
             vi.spyOn(HTMLElement.prototype, name, 'get').mockReturnValue(size);

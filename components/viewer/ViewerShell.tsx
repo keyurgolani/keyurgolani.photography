@@ -631,6 +631,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     useLayoutEffect(() => {
         const stage = zoomed ? rootRef.current?.querySelector<HTMLElement>(`${STAGE_SELECTOR}[data-zoomed]`) : null;
         if (!stage) return;
+        // Chromium scrolls no box that clips, as the stage does under two fingers and while the photograph shrinks (zoomGrow).
+        stage.style.overflowY = '';
         stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
         const photograph = stage.querySelector<HTMLElement>(CURRENT_SELECTOR);
         const upright = photograph !== null && photograph.offsetHeight > photograph.offsetWidth;

@@ -191,6 +191,7 @@ dialog[open] {
 [data-viewer-stage] {
   display: block !important;
   height: auto !important;
+  min-height: 0 !important;
   max-height: none !important;
   overflow: visible !important;
   container-type: normal !important;
