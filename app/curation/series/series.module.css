@@ -338,16 +338,22 @@ textarea.statement {
   cursor: pointer;
 }
 
-/* The number, then the name, which goes under it where the row leaves too little beside it. */
+/* The number, level with the row's other buttons however long the name, then the name, which goes under it where the
+   row leaves too little beside it. */
 .memberLine {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.25rem 0.625rem;
 }
 
 .memberLine .memberName {
   flex: 1 1 6rem;
+}
+
+/* Its first line level with the number, which is 44 px tall. */
+.memberLine > :is(.memberName, span) {
+  padding-block: 0.625rem;
 }
 
 .member .place {
