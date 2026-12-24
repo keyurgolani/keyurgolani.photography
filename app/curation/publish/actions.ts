@@ -457,6 +457,8 @@ export async function restoreAction(previous: RestoreState, form: FormData): Pro
             holderSince: result.holder?.acquiredAt ?? null,
             reasons,
             settled: Boolean(result.recovery?.committed),
+            // A press whose answer was lost, or one that stopped halfway, made the entry with this reason.
+            reasonSaved: live?.kind === 'rollback' && live.actor === WEB_ACTOR && live.revisionId === revisionId && live.reason === reason,
             ...(result.plan?.verify ? { verify: result.plan.verify.reason } : {}),
         }),
     });

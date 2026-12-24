@@ -146,6 +146,8 @@ export interface RestoreResult {
     actions: ResultAction[];
     /** The answer found the pointer moved: the dialog's fixed facts follow it (spec, Facts after the answer). */
     moved?: { impact: 'past' | 'hide' };
+    /** What became of the typed reason when the revision was already live: an earlier press from here saved it, or it was never needed. */
+    reason?: 'saved' | 'unused';
 }
 
 /** `rebased: false`: the working layer was busy, so the draft moves onto the restored revision at the next publish. */
@@ -650,6 +652,8 @@ export interface OutcomeFacts {
     reasons: string[];
     /** NO_CHANGES settled an interrupted record on the way. */
     settled: boolean;
+    /** NO_CHANGES, and the entry that made it live is a restore from this screen with the reason just typed. */
+    reasonSaved?: boolean;
     /** VERIFY_FAILED's cause. A failed entry when absent. */
     verify?: VerifyRefusal;
 }
@@ -720,7 +724,7 @@ export function restoreResult(outcome: RollbackOutcome, facts: OutcomeFacts): Re
         case 'NO_CHANGES': {
             const body = [`${liveByLine(facts.liveBy)} Nothing more to do.`];
             if (facts.settled) body.push('History now records the restore that was interrupted.');
-            return { tone: 'done', heading: `Revision ${n} is already live`, body, actions: ['reload'], moved: { impact: 'hide' } };
+            return { tone: 'done', heading: `Revision ${n} is already live`, body, actions: ['reload'], moved: { impact: 'hide' }, reason: facts.reasonSaved ? 'saved' : 'unused' };
         }
         case 'DATA_ROOT_NOT_READY':
             return { tone: 'alert', heading: "The catalog folder isn't ready", body: ['Nothing was restored. The server log names what failed.'], actions: ['close'] };

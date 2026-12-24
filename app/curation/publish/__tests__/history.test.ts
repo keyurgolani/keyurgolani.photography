@@ -251,7 +251,10 @@ describe('the answers', () => {
         const { history } = await page();
         expect((await restore(history, 2)).answer?.kind).toBe('restored');
         const result = resultOf(await restore(history, 2));
-        expect(result).toMatchObject({ tone: 'done', heading: 'Revision 2 is already live', actions: ['reload'], moved: { impact: 'hide' } });
+        expect(result).toMatchObject({ tone: 'done', heading: 'Revision 2 is already live', actions: ['reload'], moved: { impact: 'hide' }, reason: 'saved' });
+        // The first press saved the reason, as a press whose answer was lost does. Another one typed since saved nothing.
+        expect(resultOf(await restore(history, 2, 'Other words.')).reason).toBe('unused');
+        expect((await page()).history.entries[0].reason?.text).not.toBe('Other words.');
     });
 });
 
@@ -382,7 +385,7 @@ describe('an interrupted restore, through the action (high review M5)', () => {
         expect((await readActivePointer(fixture.root))?.revisionId).toBe(r2);
         // Finish restoring posts the same form: the restore settles under the lock and reads as already live.
         const finished = resultOf(await restore(history, 2));
-        expect(finished).toMatchObject({ tone: 'done', heading: 'Revision 2 is already live' });
+        expect(finished).toMatchObject({ tone: 'done', heading: 'Revision 2 is already live', reason: 'saved' });
         expect(finished.body).toContain('History now records the restore that was interrupted.');
         const restores = (await listActivations(fixture.root)).filter((entry) => entry.kind === 'rollback' && entry.status === 'committed');
         expect(restores).toHaveLength(1);

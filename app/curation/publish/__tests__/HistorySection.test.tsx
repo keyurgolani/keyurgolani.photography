@@ -187,4 +187,24 @@ describe('the restore dialog with editorial errors', () => {
         expect(within(dialog).getByLabelText('Why are you restoring it?')).toHaveAttribute('aria-invalid', 'true');
         expect(post).not.toHaveBeenCalled();
     });
+
+    it.each([
+        ['saved', 'Saved with this entry in History.'],
+        ['unused', 'Not saved: it was already live.'],
+        [undefined, 'Not saved: nothing was restored.'],
+    ] as const)('says under the reason what became of it once nothing is left to restore (%s)', async (reason, hint) => {
+        // jsdom lays nothing out, so it has no scrollIntoView.
+        vi.spyOn(document, 'getElementById').mockImplementation((id) => {
+            const found = document.querySelector<HTMLElement>(`[id="${id}"]`);
+            if (found) found.scrollIntoView = () => undefined;
+            return found;
+        });
+        const post = vi.fn(async (): Promise<RestoreState> => ({ serial: 1, answer: { kind: 'result', result: { tone: 'done', heading: 'Revision 4 is already live', body: [], actions: ['reload'], ...(reason ? { reason } : {}) } } }));
+        const dialog = openDialog(post);
+        for (const box of within(dialog).getAllByRole('checkbox')) fireEvent.click(box);
+        fireEvent.change(within(dialog).getByLabelText('Why are you restoring it?'), { target: { value: 'Again.' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Restore revision 4' }));
+        await within(dialog).findByRole('heading', { name: 'Revision 4 is already live' });
+        expect(document.getElementById('restore-reason-hint')).toHaveTextContent(hint);
+    });
 });

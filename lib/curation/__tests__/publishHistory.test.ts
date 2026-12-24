@@ -441,7 +441,7 @@ describe("the dialog's answers", () => {
 
     it('already live: moved facts, nothing more to do, and Load the updated page', () => {
         const result = local(restoreResult('NO_CHANGES', facts({ pointer: { revisionId: rev(5), number: 5 }, liveBy: { actor: 'curator:web', kind: 'rollback', at: '2026-10-27T09:11:00.000Z' }, settled: true })));
-        expect(result).toEqual({ tone: 'done', heading: 'Revision 5 is already live', body: ['You restored it from this screen at 09:11. Nothing more to do.', 'History now records the restore that was interrupted.'], actions: ['reload'], moved: { impact: 'hide' } });
+        expect(result).toEqual({ tone: 'done', heading: 'Revision 5 is already live', body: ['You restored it from this screen at 09:11. Nothing more to do.', 'History now records the restore that was interrupted.'], actions: ['reload'], moved: { impact: 'hide' }, reason: 'unused' });
     });
 
     it('interrupted: before the switch, the retry; after it, Finish restoring', () => {

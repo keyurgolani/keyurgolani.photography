@@ -391,7 +391,7 @@ function RestoreDialog({ plan, zone, staticOpen, action, onClose }: DialogProps)
                     <div className={styles.field}>
                         <label htmlFor="restore-reason">Why are you restoring it?</label>
                         <p id="restore-reason-hint" className={styles.hint}>
-                            {settledReason ? 'Not saved: nothing was restored.' : 'Saved with this entry in History.'}
+                            {settledReason && result?.reason !== 'saved' ? (result?.reason === 'unused' ? 'Not saved: it was already live.' : 'Not saved: nothing was restored.') : 'Saved with this entry in History.'}
                         </p>
                         <textarea
                             id="restore-reason"
