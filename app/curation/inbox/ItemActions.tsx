@@ -869,11 +869,11 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
     const deferRefuses = can.defer && detail.type === 'replacement' && decideLaterRefuses(detail.replacement);
     const anyButton = unavailable || fields || (detail.type === 'new' && can.approve) || can.defer || can.confirm;
     const slot = slotOf(state, can, detail.release);
-    // #118: a confirm, bind or archive that went through takes its control away once the page refreshes. Then the
+    // #118: a confirm, bind, archive or retry that went through takes its control away once the page refreshes. Then the
     // answer under the buttons takes the focus, which would otherwise drop to the page's body.
     const answerRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        if (state.status !== 'done' || (state.action !== 'confirm' && state.action !== 'bind' && state.action !== 'archive' && state.action !== 'restore' && state.action !== 'release') || slot !== 'actions') return;
+        if (state.status !== 'done' || (state.action !== 'confirm' && state.action !== 'bind' && state.action !== 'archive' && state.action !== 'restore' && state.action !== 'release' && state.action !== 'retry') || slot !== 'actions') return;
         if (document.activeElement === null || document.activeElement === document.body) answerRef.current?.focus();
     }, [state, slot, detail]);
     return (

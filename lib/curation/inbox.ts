@@ -5,7 +5,7 @@ import { currentProfileId } from '../identity/profile';
 import { readRegistry } from '../identity/registry';
 import type { ProfileEntry, Registry } from '../identity/types';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
-import { pendingArchiveOf, pendingBindOf, pendingMergeOf } from './binds';
+import { decisionState, pendingArchiveOf, pendingBindOf, pendingMergeOf } from './binds';
 import { candidateOf } from './candidates';
 import { printable, scrub } from './commands';
 import { backAtItsPath, closeCauseOf, EVENT_ID_RE, FAILURE_TEXT, needsJudgment, waitingReason, type CurationEvent } from './events';
@@ -426,6 +426,17 @@ async function placedOf(root: string, event: CurationEvent, series: readonly Ser
     };
 }
 
+/**
+ * When the item's last retry was asked for, while its decision still waits for the watcher's next pass. A decision that
+ * can't be found or read counts as taken, so Retry is offered again rather than held back for good.
+ */
+async function retryWaitingOf(root: string, event: CurationEvent): Promise<string | null> {
+    const last = event.decisions.findLast((decision) => decision.action === 'retry');
+    if (last?.identityDecisionId === undefined) return null;
+    const found = await decisionState(root, last.identityDecisionId).catch(() => null);
+    return found?.state === 'pending' ? last.at : null;
+}
+
 async function detailOf(root: string, event: CurationEvent, item: InboxItem, registry: Registry | null, scrubbed: (text: string) => string, series: readonly SeriesOption[]): Promise<InboxDetail> {
     const derivatives = derivativeText(event, registry);
     let references: HolderRef[] | null = null;
@@ -439,12 +450,16 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
     const replacement = await replacementOf(root, event, registry, cache);
     const bindWaiting = await bindWaitingOf(root, event, registry);
     const archiveWaiting = await archiveWaitingOf(root, event);
+    const able = abilities(event, registry);
+    const retryWaiting = able.retry ? await retryWaitingOf(root, event) : null;
     // #118: confirmReplacement() refuses a photograph with no photo record, which replacementOf() has read. Only an
     // item Confirm could take needs a reason; a settled one shows no Confirm at all.
     const confirmable = event.type === 'replacement' && (event.status === 'open' || event.status === 'deferred' || event.status === 'failed');
     const confirmUnavailable = confirmBlock(event, registry) ?? (confirmable && replacement?.draft === 'none' ? CONFIRM_UNAVAILABLE.noRecord : null);
     const can = {
-        ...abilities(event, registry),
+        ...able,
+        // One try at a time: a second press before the watcher's pass would ask for the same thing.
+        ...(retryWaiting !== null ? { retry: false } : {}),
         ...(event.type === 'missing' && references?.length !== 0 ? { dismiss: false } : {}),
         // approveEvent() refuses a photograph a pending bind merges, so the page doesn't offer it.
         ...(bindWaiting?.kind === 'merge' ? { approve: false } : {}),
@@ -492,6 +507,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
         linkedFiles: await linkedFilesOf(root, event, can, registry),
         suggestedFiles: await suggestedFilesOf(root, event, can, registry),
         restores: restoresOf(event, can, registry),
+        retryWaiting,
         restoreWaiting: restoreWaitingOf(event, registry),
         // #17: `curation confirm-missing`, which releases a held item, takes one whose photograph is still missing.
         release: item.held && missingSettles(event, registry).bind,

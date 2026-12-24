@@ -331,6 +331,8 @@ export interface InboxDetail extends InboxItem {
     restores: { name: string } | null;
     /** The archived photograph a pressed Restore brings back once the watcher applies it, by file name, or null when none waits. */
     restoreWaiting?: { name: string } | null;
+    /** When Retry processing was last pressed, while the watcher hasn't taken that try yet, or null. */
+    retryWaiting?: string | null;
     /** #17: a held missing item that `curation confirm-missing` would take, so the page offers Release. */
     release: boolean;
     /** For a replacement of a known photo and revision, what its draft holds and what Decide later does with it. Null otherwise. */
@@ -933,7 +935,7 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
  * settled. The formats are lib/identity/scan.ts's SOURCE_EXTENSIONS.
  */
 export function failureNotice(
-    detail: Pick<InboxDetail, 'type' | 'failure' | 'failureCode' | 'status' | 'can' | 'sourcePath'> & Partial<Pick<InboxDetail, 'group'>>,
+    detail: Pick<InboxDetail, 'type' | 'failure' | 'failureCode' | 'status' | 'can' | 'sourcePath'> & Partial<Pick<InboxDetail, 'group' | 'retryWaiting'>>,
 ): { reason: string; next: string | null } | null {
     if (detail.type !== 'processing-failure') return null;
     // A settled item, dismissed or closed by the watcher (#17), has nothing to warn about: System response says what
@@ -944,6 +946,8 @@ export function failureNotice(
     const reason =
         detail.failureCode === 'unsupported-format' && extension ? `This is a ${extension.toUpperCase()} file, which the watcher doesn't read.` : (detail.failure ?? "The watcher couldn't process the file.");
     if (detail.status !== 'failed' && detail.status !== 'open' && detail.status !== 'deferred') return { reason, next: null };
+    // The page says when the try was asked for instead: there's nothing to do until the watcher has made it.
+    if (detail.retryWaiting) return { reason, next: null };
     const keep = detail.can.defer ? ' Decide later keeps it here meanwhile.' : '';
     switch (detail.failureCode) {
         case 'unsupported-format':

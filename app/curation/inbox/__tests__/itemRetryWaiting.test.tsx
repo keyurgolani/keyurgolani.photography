@@ -1,0 +1,36 @@
+import { render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { InboxDetail, InboxView } from '@/lib/curation/inbox-view';
+import { CAN, detail, EVT, freshPage, SERIES } from './itemHarness';
+
+vi.mock('../actions', async () => (await import('./itemHarness')).doneActions());
+const { default: InboxDetailView } = await import('../InboxDetailView');
+
+beforeEach(freshPage);
+
+const show = (overrides: Partial<InboxDetail>) => {
+    const selected = detail({
+        status: 'open', group: 'judgment', observedAt: '2026-02-01T00:00:00.000Z', lastObservedAt: '2026-02-01T00:00:00.000Z', identity: 'Source present', derivatives: 'None', facts: [], candidates: [], references: [],
+        failure: null, failureCode: null, waiting: null, placedBy: null, unplacedSeries: null, bindWaiting: null, reviewedAt: null, reviewedBy: null, resolvedBy: null, assetRevision: null, capturedDate: null, previewUrl: null, fromPath: null,
+        retryWaiting: '2026-02-03T12:00:00.000Z',
+        ...overrides,
+    } as Partial<InboxDetail>);
+    const view = { state: 'ready', items: [selected], problems: [], series: SERIES, seriesProblem: null, selected, missingSelection: null, activeRevisionId: null, readAt: '2026-02-04T00:00:00.000Z', cursor: 0, library: null, watcher: { state: 'running' } };
+    render(<InboxDetailView view={view as unknown as Extract<InboxView, { state: 'ready' }>} />);
+};
+const ASKED = /^You asked for another try on .*2026.*\. The watcher does it on its next pass\.$/;
+
+describe('a retry the watcher has not made yet (m-415)', () => {
+    it('is said in the failure strip in place of the advice to press Retry, with no button', () => {
+        show({ id: EVT, type: 'processing-failure', status: 'failed', failure: "The file couldn't be decoded.", failureCode: 'undecodable', can: { ...CAN, approve: false, edit: false } });
+        const strip = document.querySelector('[data-state="failure"]') as HTMLElement;
+        expect(within(strip).getByText((_, node) => node?.tagName === 'P' && ASKED.test(node.textContent ?? ''))).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Retry processing' })).toBeNull();
+        expect(screen.queryByText('Retry waiting')).toBeNull();
+    });
+
+    it('is said among the facts of any other item', () => {
+        show({});
+        expect(screen.getByText('Retry waiting').nextElementSibling?.textContent).toMatch(ASKED);
+    });
+});
