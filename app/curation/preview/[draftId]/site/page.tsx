@@ -4,6 +4,7 @@ import { requireCurator } from '@/lib/curation/auth';
 import { previewMediaUrls } from '@/lib/catalog/preview-reader';
 import { homeStartPick } from '@/lib/catalog/homePick';
 import { homeRouteOf } from '@/lib/catalog/projections/home';
+import DraftChanged from './DraftChanged';
 import { openPreview, previewMetadata } from '../../preview';
 
 /**
@@ -25,7 +26,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function PreviewHome({ params }: PreviewPageProps) {
     await requireCurator({ read: true });
-    const { routes, catalog } = await openPreview((await params).draftId);
+    const preview = await openPreview((await params).draftId);
+    if (preview === null) return <DraftChanged />;
+    const { routes, catalog } = preview;
     const route = homeRouteOf(catalog, routes, homeStartPick());
     // An open preview is always a catalog that reads, so Home is the only answer.
     if (route.kind !== 'home') throw new TypeError(`homeRouteOf answered ${route.kind} for a draft`);
