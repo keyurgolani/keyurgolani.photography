@@ -155,6 +155,17 @@ describe('words saved on the item before the photograph’s own changed (rc-2)',
         expect(screen.queryByRole('group', { name: /before the photograph changed/ })).toBeNull();
     });
 
+    it('are not offered again in this tab once discarded, while other words saved later are', async () => {
+        const first = render(page({ description: { kind: 'described', text: 'Saved words.' } }));
+        await press('Discard');
+        first.unmount();
+        const second = render(page({ description: { kind: 'described', text: 'Saved words.' } }));
+        expect(screen.queryByRole('group', { name: /before the photograph changed/ })).toBeNull();
+        second.unmount();
+        render(page({ description: { kind: 'described', text: 'Other words.' } }));
+        expect(screen.getByRole('group', { name: 'Typed before the photograph changed' })).toHaveTextContent('Other words.');
+    });
+
     it('are said in a line when they were the decorative box or an emptied field', () => {
         render(page({ title: null, description: { kind: 'decorative' } }));
         expect(screen.getByText(/^You cleared the title on this item before/)).toBeInTheDocument();

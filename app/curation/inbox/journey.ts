@@ -231,6 +231,12 @@ export function dropOlderWords(id: string, name: string, text: string): void {
     else forgetDraft(`older:${name}:${id}`);
 }
 
+const discardedKey = (id: string, name: string) => `${DRAFT_PREFIX}discarded:${name}:${id}`;
+
+/** Words saved on the item that this tab was told to discard: only an approval takes them off the item, so they'd be offered on each visit. */
+export const discardSaved = (id: string, name: string, text: string): boolean => write(discardedKey(id, name), text);
+export const isDiscarded = (id: string, name: string, text: string): boolean => read(discardedKey(id, name)) === text;
+
 /**
  * A draft kept on another basis than the form opens on, moved to a list of its own for each of its text fields `names`,
  * so typing something new there, or saving, takes none of it away.

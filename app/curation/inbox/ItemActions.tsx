@@ -14,7 +14,7 @@ import { useArrivalSlot } from './arrivalSlot';
 import DraftNote from './DraftNote';
 import MoreSummary from './MoreSummary';
 import OlderWords from './OlderWords';
-import { carryDraft, dropOlderWords, forgetDraft, itemBasis, itemUrl, keepOlderWords, keepUnderDecorative, lastSeries, moveOn, olderWords, rememberDraft, rememberedDraft, rememberSeries, setAside, underDecorative } from './journey';
+import { carryDraft, discardSaved, dropOlderWords, forgetDraft, isDiscarded, itemBasis, itemUrl, keepOlderWords, keepUnderDecorative, lastSeries, moveOn, olderWords, rememberDraft, rememberedDraft, rememberSeries, setAside, underDecorative } from './journey';
 import { KEPT_FIELD, keptFieldKey, useKeptText } from './useKeptText';
 import Thumbnail from '../series/Thumbnail';
 import {
@@ -737,7 +737,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             // And words saved on the item before the photograph's own changed, unless they're back in the field.
             const outdated = outdatedText(detail, name);
             const list = olderWords(detail.id, name);
-            return outdated === '' || outdated === draft?.[name] || list.includes(outdated) ? list : [outdated, ...list];
+            return outdated === '' || outdated === draft?.[name] || list.includes(outdated) || isDiscarded(detail.id, name, outdated) ? list : [outdated, ...list];
         };
         const draft = rememberedDraft(detail.id, basis);
         setOlder({ title: typedBefore('title', savedTitle), description: typedBefore('description', savedText) });
@@ -826,7 +826,12 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         if (swapped) setOlder((words) => ({ ...words, [name]: [...words[name].filter((entry) => entry !== typed), typed] }));
     };
     /** Each names its field only where the form offers both. */
-    const offered = (name: 'title' | 'description') => <OlderWords words={older[name]} record={outdatedText(detail, name) === '' ? 'item' : 'photograph'} field={name === 'title' || older.title.length > 0 ? name : undefined} onUse={(text) => applyOlder(name, text)} onDiscard={(text) => saving || dropOlder(name, text)} off={submitOff(saving)} />;
+    const discardOlder = (name: 'title' | 'description', text: string) => {
+        if (saving) return;
+        if (text === outdatedText(detail, name)) discardSaved(detail.id, name, text);
+        dropOlder(name, text);
+    };
+    const offered = (name: 'title' | 'description') => <OlderWords words={older[name]} record={outdatedText(detail, name) === '' ? 'item' : 'photograph'} field={name === 'title' || older.title.length > 0 ? name : undefined} onUse={(text) => applyOlder(name, text)} onDiscard={(text) => discardOlder(name, text)} off={submitOff(saving)} />;
     // A position chosen for one series means nothing in another, so a new series starts from its own default.
     const pickSeries = (value: string) => {
         if (saving) return;
