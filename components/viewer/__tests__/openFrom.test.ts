@@ -104,6 +104,25 @@ describe('the modal closes back into its place', () => {
         expect(layer.isConnected).toBe(false);
     });
 
+    it('fades the bar and the words from where they were, with no name twice on the page and nothing to press', () => {
+        const dialog = modal(imageAt(new DOMRect(200, 100, 600, 400)));
+        dialog.className = 'viewer';
+        const header = dialog.querySelector('header')!;
+        header.innerHTML = '<h1 id="name">Harbor</h1>';
+        header.style.opacity = '0.4';
+        header.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 56);
+        // Read past the foot of the screen, the words have nothing to fade.
+        dialog.querySelector<HTMLElement>('[data-viewer-reading]')!.getBoundingClientRect = () => new DOMRect(0, window.innerHeight + 10, 1000, 300);
+        returnTo(dialog, link(new DOMRect(20, 300, 300, 200)));
+        const around = document.body.querySelector<HTMLElement>('body > [aria-hidden="true"] > .viewer')!;
+        expect(around.inert).toBe(true);
+        expect(around.children).toHaveLength(1);
+        expect((around.firstElementChild as HTMLElement).style.opacity).toBe('0.4');
+        expect((around.firstElementChild as HTMLElement).style.width).toBe('1000px');
+        expect(document.querySelectorAll('#name')).toHaveLength(1);
+        expect(callOn(around)!.keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+    });
+
     it('goes in its mat, which ends as the one its place has', () => {
         const dialog = modal(imageAt(new DOMRect(200, 100, 600, 400)));
         dialog.querySelector('figure')!.style.boxShadow = '0px 0px 0px 14px white';

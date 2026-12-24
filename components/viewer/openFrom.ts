@@ -7,6 +7,8 @@ const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const FLIGHT = { duration: 420, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
 const STAGE = '[data-viewer-stage]';
 const PRINT = '[data-viewer-current]';
+/** What stands round the photograph. */
+const AROUND = 'header, [data-viewer-step], [data-viewer-reading], [data-viewer-offline], [data-viewer-end], [data-viewer-unavailable]';
 
 interface Box {
     left: number;
@@ -189,7 +191,26 @@ export function returnTo(dialog: HTMLDialogElement, link: Element | null): void 
     if (dialog.open) leave(dialog, (go) => requestAnimationFrame(() => go(link)));
 }
 
-/** Covers the page with the Viewer as it was, its ground and a copy of its photograph, until `when` says where that goes. */
+/** The bar, the arrows and the words as they are on screen, to fade once the Viewer they stood in has gone. */
+function aroundOf(viewer: HTMLElement): HTMLElement {
+    // Their styles hang on the Viewer's own class and marks.
+    const around = document.createElement('div');
+    for (const { name, value } of viewer.attributes) if (name === 'class' || name.startsWith('data-')) around.setAttribute(name, value);
+    around.style.cssText = `${viewer.style.cssText};position:absolute;inset:0;display:block;min-height:0;background:none`;
+    around.inert = true;
+    for (const part of viewer.querySelectorAll<HTMLElement>(AROUND)) {
+        const { left, top, width, height } = part.getBoundingClientRect();
+        if (top >= window.innerHeight || top + height <= 0) continue;
+        const { opacity } = getComputedStyle(part);
+        const copy = part.cloneNode(true) as HTMLElement;
+        for (const named of [copy, ...copy.querySelectorAll('[id]')]) named.removeAttribute('id');
+        copy.style.cssText += `;position:absolute;inset:${top}px auto auto ${left}px;width:${width}px;max-width:none;height:${height}px;margin:0;opacity:${opacity};transition:none`;
+        around.append(copy);
+    }
+    return around;
+}
+
+/** Covers the page with the Viewer as it was, its ground, what stood round its photograph and a copy of that, until `when` says where that goes. */
 function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) => void): HTMLElement | null {
     const shown = viewer.querySelector<HTMLImageElement>(`${PRINT} img`);
     if (!animates(viewer)) return null;
@@ -199,13 +220,16 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
     const ground = document.createElement('div');
     ground.style.cssText = 'position:absolute;inset:0';
     ground.style.backgroundColor = getComputedStyle(viewer).backgroundColor;
-    layer.append(ground);
+    const around = aroundOf(viewer);
+    layer.append(ground, around);
     document.body.append(layer);
     const timing = { duration: DURATION_MS.base, easing: EASE, fill: 'forwards' } as const;
     const landed = () => layer.remove();
+    const clear = () => around.animate([{ opacity: 1 }, { opacity: 0 }], { ...timing, duration: DURATION_MS.fast });
     const from = shown !== null && shown.complete && shown.naturalWidth > 0 ? printBox(shown) : null;
     if (shown === null || from === null || hidden(from)) {
         when(() => {
+            clear();
             ground.animate([{ opacity: 1 }, { opacity: 0 }], timing).onfinish = landed;
         });
         return layer;
@@ -226,6 +250,7 @@ function leave(viewer: HTMLElement, when: (go: (link: Element | null) => void) =
     copy.style.opacity = `${strength}`;
     layer.append(copy);
     when((link) => {
+        clear();
         const fading = ground.animate([{ opacity: 1 }, { opacity: 0 }], timing);
         const place = placeOf(link, shown);
         if (place === null) {
