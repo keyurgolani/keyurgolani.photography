@@ -1923,6 +1923,20 @@ describe('CatalogHome', () => {
         expect(playback()).toBe('advancing');
       });
 
+      it('shows no position while there is no photograph to count, so Retry never moves it, and brings it back with one', async () => {
+        await renderHome();
+        fail(3);
+        fail(0);
+        const count = () => within(screen.getByRole('group', { name: 'Slideshow' })).getByText(/^\d+ \/ \d+$/);
+        expect(count()).not.toBeVisible();
+        click('Retry');
+        fail(0);
+        expect(count()).not.toBeVisible();
+        load(4);
+        expect(count()).toBeVisible();
+        expect(count()).toHaveTextContent('01 / 04');
+      });
+
       it('image-unavailable keeps Next, and the visitor\'s Next that lands brings Home back (4)', async () => {
         await renderHome();
         fail(3);

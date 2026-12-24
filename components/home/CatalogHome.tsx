@@ -532,6 +532,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
               count={onScreen.count}
               loading={late}
               steps={photoIds.length}
+              uncounted={unavailable}
               wantsPlay={playback.wantsPlay && !suspended}
               onPrev={prev}
               onNext={next}
