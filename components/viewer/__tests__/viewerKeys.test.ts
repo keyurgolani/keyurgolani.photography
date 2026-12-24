@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isViewerPath, stepForKey, type StepKey } from '../viewerKeys';
+import { isViewerPath, panForKey, stepForKey, type StepKey } from '../viewerKeys';
 
 function key(name: string, modifiers: Partial<Pick<StepKey, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'>> = {}, target: EventTarget | null = document.body): StepKey {
     return { key: name, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, target, ...modifiers };
@@ -52,6 +52,25 @@ describe('stepForKey', () => {
         expect(stepForKey(key('ArrowLeft', {}, document), false)).toBe('previous');
         expect(stepForKey(key('ArrowLeft', {}, null), false)).toBe('previous');
         document.body.innerHTML = '';
+    });
+});
+
+describe('panForKey', () => {
+    it('names the way each arrow moves the zoomed photograph, held down too, and nothing else', () => {
+        expect(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].map((name) => panForKey({ ...key(name), repeat: true }))).toEqual([
+            { x: -1, y: 0 },
+            { x: 1, y: 0 },
+            { x: 0, y: -1 },
+            { x: 0, y: 1 },
+        ]);
+        for (const other of ['Home', 'Enter', ' ', 'Escape', 'PageDown', 'toString']) expect(panForKey(key(other)), other).toBeNull();
+    });
+
+    it('leaves a modified, composing or taken key, and an editable field\'s, to its owner', () => {
+        for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey'] as const) expect(panForKey(key('ArrowLeft', { [modifier]: true })), modifier).toBeNull();
+        expect(panForKey({ ...key('ArrowLeft'), isComposing: true })).toBeNull();
+        expect(panForKey({ ...key('ArrowLeft'), defaultPrevented: true })).toBeNull();
+        expect(panForKey(key('ArrowLeft', {}, document.createElement('input')))).toBeNull();
     });
 });
 

@@ -197,17 +197,24 @@ describe('the list', () => {
 
     it('leads each row with its file name, then the type, the folder and the ID head and tail', () => {
         renderInbox(view({ items: [item(), item({ id: EVT(2), photoId: P(10), shortId: SHORT(10), sourcePath: 'trips/harbor-2.jpg' }), item({ id: EVT(3), photoId: P(11), shortId: SHORT(11), sourcePath: 'top.jpg' })] }));
-        const links = screen.getAllByRole('link', { name: /Uncurated photograph/ });
-        // The bold slot is what tells the rows apart; "Uncurated photograph" is the small line under it.
+        const links = screen.getAllByRole('link', { name: /New photograph/ });
+        // The bold slot is what tells the rows apart. The type's title would only say the badge again, so it isn't there.
         expect(links.map((link) => link.querySelector('strong')?.textContent)).toEqual(['harbor-1.jpg', 'harbor-2.jpg', 'top.jpg']);
-        expect(within(links[0]).getByText('Uncurated photograph').tagName).not.toBe('STRONG');
+        expect(within(links[0]).queryByText('Uncurated photograph')).toBeNull();
         expect(within(links[0]).getByText('trips/')).toBeInTheDocument();
         expect(within(links[0]).getByText('ph_0000…0009')).toBeInTheDocument();
         expect(within(links[1]).getByText('ph_0000…0010')).toBeInTheDocument();
         // A file at the top of the library has no folder to show.
         expect(within(links[2]).queryByText(/\/$/)).toBeNull();
-        // The badge, then the name: what a screen reader hears first after the type. jsdom runs the parts together, as it lays nothing out.
-        expect(links[0]).toHaveAccessibleName(/^New photograph\s*harbor-1\.jpg\s*Uncurated photograph/);
+        // The name, then the badge: what a screen reader hears first is which photograph it is. jsdom runs the parts together, as it lays nothing out.
+        expect(links[0]).toHaveAccessibleName(/^harbor-1\.jpg\s*New photograph\s*trips\//);
+    });
+
+    it("keeps a row's title where it says more than the type", () => {
+        renderInbox(view({ items: [item({ type: 'replacement', title: 'Replacement building', waiting: 'derivatives' }), item({ id: EVT(2), type: 'missing', status: 'approved', group: 'settled', title: 'Photograph archived' }), item({ id: EVT(3), type: 'missing', title: 'Source file missing' })] }));
+        expect(screen.getByText('Replacement building')).toBeInTheDocument();
+        expect(screen.getByText('Photograph archived')).toBeInTheDocument();
+        expect(screen.queryByText('Source file missing')).toBeNull();
     });
 
     it('says an empty inbox is empty once, in one wording, with where photographs go in', () => {
@@ -246,7 +253,7 @@ describe('the list', () => {
             if (loaded.state !== 'ready') throw new Error(`The inbox is ${loaded.state}`);
             renderInbox(loaded);
             const escaped = 'evil\\u202egpj.exe\\u0007\\u200b\\u2066.jpg';
-            const row = screen.getByRole('link', { name: /Uncurated photograph/ });
+            const row = screen.getByRole('link', { name: /New photograph/ });
             const heading = screen.getByRole('heading', { level: 2, name: escaped });
             for (const shown of [row, heading]) {
                 expect(shown.textContent).toContain(escaped);
@@ -269,30 +276,32 @@ describe('the list', () => {
 });
 
 describe('the detail', () => {
-    it('leads with the file name, its folder and capture date, and the photograph; the photo ID at the top, the revision in Source facts, each once in full', () => {
+    it('leads with the file name, its folder and capture date, and the photograph, then the form; the photo ID and the revision are in Source facts, each once in full', () => {
         renderInbox();
         expect(screen.getByRole('img', { name: 'Candidate photograph harbor-1.jpg' })).toHaveAttribute('src', expect.stringMatching(/^\/api\/curation\/media\//));
         expect(screen.getByRole('heading', { level: 2, name: 'harbor-1.jpg' })).toBeInTheDocument();
         expect(screen.getByText('In trips, captured 1 June 2024')).toBeInTheDocument();
-        const top = screen.getByRole('heading', { level: 2, name: 'harbor-1.jpg' }).closest('header')!.nextElementSibling as HTMLElement;
+        // A new photograph's form comes straight after its name: nothing the curator has to read past.
+        const form = screen.getByRole('heading', { level: 2, name: 'harbor-1.jpg' }).closest('header')!.nextElementSibling as HTMLElement;
+        expect(within(form).getByLabelText('Draft description')).toBeInTheDocument();
+        expect(screen.queryByText('System response')).toBeNull();
         const facts = screen.getByRole('region', { name: 'Source facts' });
         // The whole value is one text node, so a copy takes it whole, with no line break inside.
-        for (const [where, label, full] of [[top, 'Stable photo identity', P(9)], [facts, 'Asset revision', REV]] as const) {
-            const cell = within(where).getByText(label).nextElementSibling as HTMLElement;
+        for (const [label, full] of [['Photo ID', P(9)], ['Asset revision', REV]] as const) {
+            const cell = within(facts).getByText(label).nextElementSibling as HTMLElement;
             expect(cell.childNodes).toHaveLength(1);
             expect(cell.firstChild?.nodeType).toBe(Node.TEXT_NODE);
             expect(cell.textContent).toBe(full);
             expect(cell).not.toHaveAttribute('title');
         }
-        expect(within(top).getByText('System response')).toBeInTheDocument();
         expect(screen.getByText('Draft only')).toBeInTheDocument();
         // A new photograph has no published statement to keep.
         expect(screen.queryByText('Published statement remains unchanged.')).toBeNull();
-        // The top keeps to human facts: no hash there. Source facts sit apart from the suggestion, and don't repeat the photo ID.
-        expect(top).not.toHaveTextContent(REV);
-        expect(within(top).queryByText('Asset revision')).toBeNull();
-        expect(facts).not.toHaveTextContent(P(9));
-        expect(within(facts).getByText('Source file').parentElement!.nextElementSibling).toHaveTextContent(/^Asset revision/);
+        // The top keeps to human facts: no ID or hash there. Source facts sit apart from the suggestion.
+        expect(form).not.toHaveTextContent(REV);
+        expect(form).not.toHaveTextContent(P(9));
+        expect(within(facts).getByText('Source file').parentElement!.nextElementSibling).toHaveTextContent(/^Photo ID/);
+        expect(within(facts).getByText('Photo ID').parentElement!.nextElementSibling).toHaveTextContent(/^Asset revision/);
         expect(within(facts).getByText('Identity status').nextElementSibling).toHaveTextContent('Source present');
         expect(within(facts).getByText('Referenced by').nextElementSibling).toHaveTextContent('Nothing');
         // One date format: the capture date and the observed time in words, each with its stored value in <time>.
@@ -346,7 +355,7 @@ describe('the detail', () => {
         expect(within(facts).queryByText('Failure')).toBeNull();
         expect(screen.getAllByText(/watcher doesn't read|not a format the watcher reads/)).toHaveLength(1);
         // "No photo ID", as a value, in the detail.
-        expect(screen.getByText('Stable photo identity').nextElementSibling).toHaveTextContent(/^No photo ID$/);
+        expect(screen.getByText('Photo ID').nextElementSibling).toHaveTextContent(/^No photo ID$/);
         // No photograph, so no published statement to keep.
         expect(screen.queryByText('Published statement remains unchanged.')).toBeNull();
     });
@@ -562,6 +571,20 @@ describe('the forms', () => {
         fireEvent.change(screen.getByRole('textbox', { name: 'Draft description' }), { target: { value: 'Typed by me.' } });
         await press(screen.getByRole('button', { name: 'Save edits' }));
         expect(sent.forms[0]).toEqual({ action: 'edit', fields: { eventId: EVT(1), version: '3', base: ACTIVE, series: 'ser_draft', seriesTouched: '1', description: 'Typed by me.', decorative: 'off', intent: 'edit' } });
+    });
+
+    it('name the photographs around each position, and show them, instead of their IDs', () => {
+        const named = SERIES.map((option) => ({ ...option, members: option.members.map((member, index) => ({ ...member, name: ['Pier lamps', 'coast-road.jpg'][index], thumbnailUrl: index === 0 ? THUMB(1) : null })) }));
+        renderInbox(view({ series: named }));
+        const position = screen.getByRole('combobox', { name: 'Proposed sequence position' });
+        expect(within(position).getAllByRole('option').map((option) => option.textContent)).toEqual(['At the start', 'At the end', 'After 01, Pier lamps', 'After 02, coast-road.jpg', 'Choose in sequence editor']);
+        // Mid-sentence, only the first letter is lowered: the name stays as written.
+        expect(screen.getByText(/^Suggested after 01, Pier lamps,/)).toBeInTheDocument();
+        fireEvent.change(position, { target: { value: 'editor' } });
+        const editor = screen.getByRole('group', { name: 'Place it in Harbor' });
+        expect(editor).toHaveTextContent('01 Pier lamps');
+        expect(editor.querySelector('img')).toHaveAttribute('src', THUMB(1));
+        expect(editor).not.toHaveTextContent('ph_');
     });
 
     it('send a position picked in the sequence editor', async () => {
@@ -982,7 +1005,7 @@ describe('confirm, bind and archive (#118)', () => {
 describe('thumbnails in the list', () => {
     it('show the ready set\'s w400 WebP at a fixed size, lazily, with an empty alt beside the file name', () => {
         renderInbox();
-        const row = screen.getByRole('link', { name: /Uncurated photograph/ });
+        const row = screen.getByRole('link', { name: /New photograph/ });
         const thumb = row.querySelector('img')!;
         expect(thumb).toHaveAttribute('src', THUMB(9));
         expect(thumb.getAttribute('src')).toMatch(/^\/api\/curation\/media\/.+\/w400\.webp$/);
@@ -997,7 +1020,7 @@ describe('thumbnails in the list', () => {
 
     it('hold the place with a neutral square when no set is ready', () => {
         renderInbox(view({ items: [item({ type: 'processing-failure', title: 'Processing failed', photoId: null, shortId: 'no photo ID', thumbnailUrl: null })], selected: null, needsJudgment: 1 }));
-        const row = screen.getByRole('link', { name: /Processing failed/ });
+        const row = screen.getByRole('link', { name: /Processing failure/ });
         expect(row.querySelector('img')).toBeNull();
         const placeholder = row.querySelector('[data-thumb="none"]')!;
         expect(placeholder).toHaveAttribute('aria-hidden', 'true');
@@ -1008,7 +1031,7 @@ describe('thumbnails in the list', () => {
 describe('one item at a time on a phone', () => {
     it('links every row to its item, and names each row for the way back', () => {
         renderInbox(view({ items: [item(), item({ id: EVT(2) })] }));
-        const rows = screen.getAllByRole('link', { name: /Uncurated photograph/ });
+        const rows = screen.getAllByRole('link', { name: /New photograph/ });
         expect(rows.map((row) => row.id)).toEqual([`row-${EVT(1)}`, `row-${EVT(2)}`]);
         expect(rows.map((row) => row.dataset.row)).toEqual([EVT(1), EVT(2)]);
     });
@@ -1022,9 +1045,9 @@ describe('one item at a time on a phone', () => {
         renderInbox(view({ items: [item(), item({ id: EVT(2) })] }));
         window.scrollY = 640;
         try {
-            const row = screen.getAllByRole('link', { name: /Uncurated photograph/ })[1];
+            const row = screen.getAllByRole('link', { name: /New photograph/ })[1];
             row.addEventListener('click', (event) => event.preventDefault(), { once: true });
-            fireEvent.click(within(row).getByText('Uncurated photograph'));
+            fireEvent.click(within(row).getByText('New photograph'));
             expect(JSON.parse(window.sessionStorage.getItem('curation-inbox:return')!)).toEqual({ id: EVT(2), scrollY: 640 });
         } finally {
             window.scrollY = 0;
@@ -1428,8 +1451,8 @@ describe("a phone's list view", () => {
     /** The stylesheet's phone width, matched or not, for this test's matchMedia. */
     const width = (phone: boolean) => {
         const listeners = new Set<() => void>();
-        const list = { matches: phone, media: '(max-width: 767px)', addEventListener: (_: string, fn: () => void) => listeners.add(fn), removeEventListener: (_: string, fn: () => void) => listeners.delete(fn) };
-        const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => (query === '(max-width: 767px)' ? list : { matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList);
+        const list = { matches: phone, media: '(max-width: 767px), (max-width: 1023px) and (max-height: 29.99rem)', addEventListener: (_: string, fn: () => void) => listeners.add(fn), removeEventListener: (_: string, fn: () => void) => listeners.delete(fn) };
+        const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => (query === '(max-width: 767px), (max-width: 1023px) and (max-height: 29.99rem)' ? list : { matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList);
         return {
             spy,
             resize(next: boolean) {
@@ -1443,7 +1466,7 @@ describe("a phone's list view", () => {
         const media = width(true);
         try {
             renderInbox(view({ items: [item(), item({ id: EVT(2) })] }), true);
-            const rows = screen.getAllByRole('link', { name: /Uncurated photograph/ });
+            const rows = screen.getAllByRole('link', { name: /New photograph/ });
             expect(rows.filter((row) => row.hasAttribute('aria-current'))).toHaveLength(0);
             // Widened, the item shows beside the list again, and so does its mark.
             act(() => media.resize(false));
@@ -1467,7 +1490,7 @@ describe("a phone's list view", () => {
         const media = width(true);
         try {
             renderInbox(view({ items: [item(), item({ id: EVT(2) })] }));
-            expect(screen.getAllByRole('link', { name: /Uncurated photograph/ })[0]).toHaveAttribute('aria-current', 'true');
+            expect(screen.getAllByRole('link', { name: /New photograph/ })[0]).toHaveAttribute('aria-current', 'true');
         } finally {
             media.spy.mockRestore();
         }

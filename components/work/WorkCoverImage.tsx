@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import { useState, ViewTransition, type CSSProperties } from 'react';
+import { COVER_TRAVEL } from '@/components/coverTravel';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
+import { useCoverStandIn } from '@/components/useCoverStandIn';
 // Types only: the projection modules pull node:crypto in through lib/media/url.ts, which must stay out of the client bundle.
 import type { WorkCover } from '@/lib/catalog/projections/work';
-import { coverSizes, type CoverSpan } from './coverSizes';
+import { coverSizes, isTallCover, type CoverSpan } from './coverSizes';
 import styles from './SeriesCatalog.module.css';
 
 export interface WorkCoverImageProps {
@@ -17,6 +19,8 @@ export interface WorkCoverImageProps {
     loading?: 'lead' | 'eager' | 'lazy';
     /** Its entry's share of the row above 768 px (coverSpan()). */
     span?: CoverSpan;
+    /** The name it shares with the cover on its series page, so the photograph travels between the two (coverTravelName()). */
+    travelName?: string;
 }
 
 /**
@@ -26,8 +30,9 @@ export interface WorkCoverImageProps {
  * broken image. ResponsivePhoto reports the failure, once a failed AVIF
  * file's WebP retry fails too, and catches one that failed before hydration.
  */
-export default function WorkCoverImage({ cover, loading = 'lazy', span = 'wide' }: WorkCoverImageProps) {
+export default function WorkCoverImage({ cover, loading = 'lazy', span = 'wide', travelName }: WorkCoverImageProps) {
     const [failed, setFailed] = useState(false);
+    const image = useCoverStandIn(travelName);
 
     if (cover === null || failed) {
         return (
@@ -41,18 +46,23 @@ export default function WorkCoverImage({ cover, loading = 'lazy', span = 'wide' 
     }
 
     const focal = { '--focal-x': `${cover.focalPoint.x * 100}%`, '--focal-y': `${cover.focalPoint.y * 100}%` } as CSSProperties;
+    // Upright, with no focal point of its own: the stylesheet keeps its top. One centred on purpose stays centred.
+    const keepTop = isTallCover(cover) && cover.unfocused === true;
     return (
-        <div className={styles.frame} style={focal} data-cover={cover.crop}>
-            <ResponsivePhoto
-                asset={cover}
-                alt=""
-                sizes={coverSizes(cover, span)}
-                loading={loading === 'lazy' ? 'lazy' : 'eager'}
-                fetchPriority={loading === 'lead' ? 'high' : loading === 'eager' ? 'low' : undefined}
-                preload={loading === 'lead'}
-                onError={() => setFailed(true)}
-                className={styles.cover}
-            />
+        <div className={styles.frame} style={focal} data-cover={cover.crop} data-shape={isTallCover(cover) ? 'tall' : undefined} data-keep={keepTop ? 'top' : undefined}>
+            <ViewTransition name={travelName} {...COVER_TRAVEL}>
+                <ResponsivePhoto
+                    ref={image}
+                    asset={cover}
+                    alt=""
+                    sizes={coverSizes(cover, span)}
+                    loading={loading === 'lazy' ? 'lazy' : 'eager'}
+                    fetchPriority={loading === 'lead' ? 'high' : loading === 'eager' ? 'low' : undefined}
+                    preload={loading === 'lead'}
+                    onError={() => setFailed(true)}
+                    className={styles.cover}
+                />
+            </ViewTransition>
         </div>
     );
 }

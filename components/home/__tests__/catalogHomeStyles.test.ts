@@ -37,7 +37,7 @@ const px = (value: string) => {
   return parseFloat(match[1]) * (match[2] === 'rem' ? 16 : 1);
 };
 
-const PHONE = '(min-width: 22.5rem) and (max-width: 39.99rem)';
+const PHONE = '(min-width: 22.5rem) and (max-width: 39.99rem), (min-width: 40rem) and (max-height: 30rem)';
 /** Beside Enter only where Enter is: the empty state's link has no Enter to sit beside, so it stays under the heading. */
 const WORK = ':global(main:not([data-text-enlarged])) .enter + .work';
 
@@ -46,13 +46,13 @@ describe('All bodies of work on a phone', () => {
   const work = declarations(sheet, '.work');
   const phone = atRule(sheet, 'media', PHONE);
 
-  it('keeps both a full 44 px target, stacked 0.5rem apart from 40rem up', () => {
+  it('keeps both a full 44 px target, stacked 0.5rem apart on a screen that is neither narrow nor short', () => {
     expect(enter['min-height']).toBe('44px');
     expect(work['min-height']).toBe('44px');
     expect(work['margin-top']).toBe('0.5rem');
   });
 
-  it('sits beside Enter the series from 360 px to the phone breakpoint, at default text', () => {
+  it('sits beside Enter the series from 360 px to the phone breakpoint, and on a phone held sideways, at default text', () => {
     expect(phone, `@media ${PHONE}`).toBeDefined();
     expect(px('22.5rem')).toBe(360);
     // Beside Enter, top to top, the desktop pair's 0.5rem apart: Enter is the anchor.
@@ -84,6 +84,22 @@ describe('All bodies of work on a phone', () => {
     const moving = selectors.filter((selector) => /\.work\b/.test(selector));
     expect(moving).toHaveLength(2);
     for (const selector of moving) expect(selector).toMatch(/\.enter \+ \.work$/);
+  });
+});
+
+describe('the failure notice on a large screen', () => {
+  const large = atRule(sheet, 'media', '(min-width: 64rem) and (min-height: 40rem)')!;
+  const on = (selector: string) => declarations(large, `:global(main:not([data-text-enlarged])) ${selector}`);
+
+  it('takes no height from the row, so the title and links across the screen stay put', () => {
+    expect(on('.failureActions')).toMatchObject({ position: 'absolute', bottom: '100%' });
+    expect(on('.failure[data-failed]').position).toBe('absolute');
+    // Out of flow, it no longer keeps the empty line's gap, so the padding does.
+    expect(on('.sequence:has(.failure[data-failed])')['padding-top']).toBe(declarations(sheet, '.sequence').gap);
+  });
+
+  it('keeps the note clear above Retry and Skip', () => {
+    expect(on('.failure[data-failed]').bottom).toBe(`calc(100% + ${declarations(sheet, '.action')['min-height']} + 0.5rem)`);
   });
 });
 

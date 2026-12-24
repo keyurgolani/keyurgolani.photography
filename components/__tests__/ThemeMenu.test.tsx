@@ -75,6 +75,31 @@ describe('ThemeMenu', () => {
     expect(showPopover).not.toHaveBeenCalled();
   });
 
+  it('closes once its button has scrolled out of view, and not before', () => {
+    const hidePopover = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'hidePopover', { value: hidePopover, configurable: true });
+    let see: (isIntersecting: boolean) => void = () => undefined;
+    const observe = vi.fn();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          see = (isIntersecting) => callback([{ isIntersecting }]);
+        }
+        observe = observe;
+        disconnect = vi.fn();
+      },
+    );
+    render(<ThemeMenu />);
+    expect(observe).toHaveBeenCalledWith(button());
+    see(true);
+    expect(hidePopover).not.toHaveBeenCalled();
+    see(false);
+    expect(hidePopover).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+    delete (HTMLElement.prototype as { hidePopover?: unknown }).hidePopover;
+  });
+
   it("crossfades a pointer's choice and not a keyboard's (P3-12)", async () => {
     render(<ThemeMenu />);
     const group = screen.getByRole('group', { name: 'Theme', hidden: true });

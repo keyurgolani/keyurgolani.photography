@@ -416,7 +416,7 @@ describe('a restore that brings back editorial errors (#117)', () => {
         const { history } = await page();
         expect(history.plans[4].editorial).toEqual({
             lead: "Today's checks flag one style on revision 4.",
-            rules: [{ id: 'accent.contrast', label: "Accept Salt Roads' accent color: it's hard to read on the Viewer's dark bands" }],
+            rules: [{ id: 'accent.contrast', label: "Accept Salt Roads' accent color: it's hard to read on the Viewer's dark ground" }],
             note: 'Restoring brings it back as it was, and History records that you accepted it.',
         });
     });
@@ -437,7 +437,7 @@ describe('a restore that brings back editorial errors (#117)', () => {
                 tone: 'alert',
                 heading: "Revision 4 needs you to accept what today's checks flag",
                 body: ['Nothing was restored. Revision 3 stays live.'],
-                list: ["Salt Roads' accent color: it's hard to read on the Viewer's dark bands."],
+                list: ["Salt Roads' accent color: it's hard to read on the Viewer's dark ground."],
                 actions: ['close', 'reload'],
             });
             expect(vi.mocked(rollback).mock.calls[0][0]).toMatchObject({ acceptedRules: [] });
@@ -457,7 +457,7 @@ describe('a restore that brings back editorial errors (#117)', () => {
         expect((await readActivePointer(fixture.root))?.revisionId).toBe(flagged);
         expect((await listActivations(fixture.root)).at(-1)).toMatchObject({ kind: 'rollback', actor: 'curator:web', revisionId: flagged, acceptedRules: ['accent.contrast'] });
         const after = await page({ restored: 6 });
-        expect(after.history.entries[0]).toMatchObject({ title: 'Revision 4', extra: "Accepted at restore: an accent color that's hard to read on the Viewer's dark bands." });
+        expect(after.history.entries[0]).toMatchObject({ title: 'Revision 4', extra: "Accepted at restore: an accent color that's hard to read on the Viewer's dark ground." });
     });
 
     it('drops junk accept values before rollback() sees them, and keeps at most 16', async () => {

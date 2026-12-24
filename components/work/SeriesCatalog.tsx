@@ -1,9 +1,11 @@
+import { coverTravelName } from '@/components/coverTravel';
 import { photoCountLabel } from '@/lib/catalog/labels';
 import type { WorkCatalog } from '@/lib/catalog/projections/work';
 import { coverSpan } from './coverSizes';
 import WorkCoverImage from './WorkCoverImage';
 import WorkEntryLink from './WorkEntryLink';
 import styles from './SeriesCatalog.module.css';
+import { WORK_TITLE_ID, workEntryId } from './titleId';
 
 /** The reference treatment's Work title (Gallery After Hours). Interface copy, not authored content. */
 export const WORK_TITLE = 'Bodies of work';
@@ -31,7 +33,8 @@ export default function SeriesCatalog({ work }: SeriesCatalogProps) {
     return (
         <main className={styles.page}>
             <header className={styles.header}>
-                <h1 className={styles.title}>{WORK_TITLE}</h1>
+                {/* Back to top (WorkFoot) lands here, so a screen reader hears where it is and the next Tab is the first entry. */}
+                <h1 id={WORK_TITLE_ID} className={styles.title} tabIndex={-1}>{WORK_TITLE}</h1>
             </header>
             {work.series.length === 0 ? (
                 <p className={styles.empty} data-catalog-revision={work.catalogRevision}>
@@ -40,13 +43,13 @@ export default function SeriesCatalog({ work }: SeriesCatalogProps) {
             ) : (
                 <ul className={styles.list} data-catalog-revision={work.catalogRevision}>
                     {work.series.map((series, index) => {
-                        // By place, unique on the page, and nothing from the catalog in an id.
+                        // By place, unique on the page. Only the entry's own id names its series, by the slug its link shows.
                         const statementId = `work-entry-${index + 1}-statement`;
                         const countId = `work-entry-${index + 1}-count`;
                         const describedBy = series.shortStatement !== null ? `${statementId} ${countId}` : countId;
                         return (
-                            <li key={series.id} className={styles.item}>
-                                <div className={styles.entry}>
+                            <li key={series.id} id={workEntryId(series.slug)} className={styles.item}>
+                                <div className={styles.entry} data-grow="">
                                     {/* The first two covers load at once, the first at high priority and the second at low,
                                         the rest as they near the viewport (#3). Keyed on the cover's file, so a refresh that brings a new cover
                                         clears a failure. Decorative, with alt="": the title names the link. */}
@@ -55,8 +58,9 @@ export default function SeriesCatalog({ work }: SeriesCatalogProps) {
                                         cover={series.cover}
                                         loading={index === 0 ? 'lead' : index === 1 ? 'eager' : 'lazy'}
                                         span={coverSpan(index)}
+                                        travelName={coverTravelName(series.slug)}
                                     />
-                                    <div className={styles.copy}>
+                                    <div className={styles.copy} data-grow-copy="">
                                         {/* The title link prefetches its series on a pointer, focus or touch only, never on coming into view,
                                             and keyboard focus brings the whole entry into view (B10). */}
                                         <h2 className={styles.seriesTitle}>

@@ -257,7 +257,7 @@ test('follows a publish from this screen: Restore waits while it runs, then the 
     await open(page);
     const bar = page.locator('main form[data-sticky-bar]');
     await bar.locator('button[value="validate"]').click();
-    await expect(page.locator('#result-heading')).toHaveText('Catalog revision is valid');
+    await expect(page.locator('#result-heading')).toHaveText('Ready to publish');
     // Hold the publish in flight long enough to see History pause.
     await page.route(`${origin()}/curation/publish**`, async (route) => {
         if (route.request().method() === 'POST') await new Promise((resolve) => setTimeout(resolve, 2500));
@@ -438,7 +438,7 @@ test.describe('accepting what today’s checks flag', () => {
         await page.waitForURL(/\?restored=6#history-result-heading$/);
         await expect(page.locator('#history-result-heading')).toHaveText('Revision 4 is live again');
         await expect(page.locator('#history-result-heading')).toBeFocused();
-        await expect(page.locator('#entry-6').getByText("Accepted at restore: an accent color that's hard to read on the Viewer's dark bands.")).toBeVisible();
+        await expect(page.locator('#entry-6').getByText("Accepted at restore: an accent color that's hard to read on the Viewer's dark ground.")).toBeVisible();
         expect((await listActivations(fixture.root)).at(-1)).toMatchObject({ kind: 'rollback', acceptedRules: ['accent.contrast'] });
     });
 

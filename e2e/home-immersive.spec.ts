@@ -10,7 +10,7 @@ import { checkSurface } from './support/surface';
 import { parkPointer, recordDispatchedEvents } from './support/synthetic';
 import { expect, setPhotoFixtures, test } from './support/test';
 
-// #18: Home rests on the photograph alone, and intent brings the chrome back.
+// #18: Home rests on the photograph alone, once the opening has shown the chrome for one idle, and intent brings it back.
 // The pointer, zero-movement, mouse-focus, and hover cases run on desktop,
 // the touch cases on mobile and mobile-webkit, and the rest on desktop and
 // mobile. Cases that time the chrome install the page clock once Home settles.
@@ -29,7 +29,7 @@ function at(steps: number): string {
 
 /** HOME_CHROME_IDLE_MS and HOME_CHROME_FADE_MS in components/home/homeChromeConfig.ts. */
 const IDLE = 4000;
-const FADE = 220;
+const FADE = 300;
 /** HOME_LOADING_TIMEOUT_MS. */
 const LOADING_TIMEOUT = 6000;
 /** HeroReveal's exit starts by this long after mount: the intro's 1.5 s exit ends within the 6 s bound. */
@@ -282,7 +282,7 @@ const chromeFadeMs = (page: Page) =>
         const properties = list(style.transitionProperty);
         const durations = list(style.transitionDuration);
         const delays = list(style.transitionDelay);
-        const index = properties.findIndex((property) => property === 'opacity' || property === 'all');
+        const index = properties.findIndex((property) => ['opacity', '--chrome-shown', 'all'].includes(property));
         if (index === -1) return 0;
         return ms(durations[index % durations.length]) + ms(delays[index % delays.length]);
     });
@@ -349,7 +349,7 @@ async function queueLikeReact(page: Page) {
 }
 
 test.describe('at rest', () => {
-    test('Home settles to the photograph alone, filling the viewport, with nothing waking it, and again after a trip to About', async ({ page, isMobile }, testInfo) => {
+    test('Home settles to the photograph alone, filling the viewport, with no event waking it, and again after a trip to About', async ({ page, isMobile }, testInfo) => {
         runsOn(testInfo, 'desktop', 'mobile');
         const dispatched = await recordDispatchedEvents(page);
         await parkPointer(page);
@@ -358,6 +358,8 @@ test.describe('at rest', () => {
         expect((await dispatched()).synthetic).toEqual([]);
 
         await roundTripToAbout(page, isMobile);
+        // Off the menu it pressed, which holds the controls up while the pointer rests there.
+        await parkPointer(page);
         await expectHomeImmersive(page);
         await expect.poll(() => photoCoversViewport(page)).toBe(true);
     });
@@ -389,14 +391,19 @@ test.describe('at rest', () => {
         await openHome(page);
         expect(await introSeen()).toEqual([]);
         await roundTripToAbout(page, isMobile);
+        // Off the menu it pressed, which holds the controls up while the pointer rests there.
+        await parkPointer(page);
         await expectHomeImmersive(page);
     });
 
-    test('with no input, Home stays immersive', async ({ page }, testInfo) => {
+    test('with no input, the end of the opening shows the chrome once, then Home stays immersive', async ({ page }, testInfo) => {
         runsOn(testInfo, 'desktop', 'mobile');
+        const states = await recordVisibility(page);
         await openHome(page, { clock: true });
+        expect(await states()).toEqual(['immersive', 'interactive', 'receding', 'immersive']);
         await runFor(page, LOADING_TIMEOUT + IDLE * 3);
         await expectHomeImmersive(page);
+        expect(await states()).toHaveLength(4);
     });
 });
 
@@ -421,7 +428,7 @@ test.describe('the pointer', () => {
         await expect(position(page)).toHaveText(positionAfter(before, 1));
     });
 
-    test('movement resets the idle, and Home recedes 4000 ms plus the 220 ms fade after the last move', async ({ page }) => {
+    test('movement resets the idle, and Home recedes 4000 ms plus the 300 ms fade after the last move', async ({ page }) => {
         await openHome(page, { clock: true });
         await revealByMouse(page);
         await runFor(page, 2000);
@@ -656,6 +663,26 @@ test.describe('touch', () => {
         await tapAt(page, next(page));
         await expect(position(page)).toHaveText(positionAfter(start, 2));
         await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
+    });
+
+    test('a swipe across the photograph moves one, the first included, and the next tap still works', async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name === 'mobile-webkit', 'Playwright sends WebKit only whole taps, so a swipe runs on Chromium.');
+        await openHome(page);
+        const cdp: CDPSession = await page.context().newCDPSession(page);
+        const before = await position(page).textContent();
+        const { x, y } = await photoPoint(page);
+        const swipe = async (dx: number) => {
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
+            for (let step = 1; step <= 5; step++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * step) / 5, y, id: 1 }] });
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        };
+        await swipe(-160);
+        await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
+        await expect(position(page)).toHaveText(positionAfter(before, 1));
+        await swipe(-160);
+        await expect(position(page)).toHaveText(positionAfter(before, 2));
+        await tapAt(page, next(page));
+        await expect(position(page)).toHaveText(positionAfter(before, 3));
     });
 
     test('a cancelled touch ends the gesture like a lifted one, and two fingers leave nothing behind', async ({ page }, testInfo) => {

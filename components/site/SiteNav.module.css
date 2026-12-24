@@ -115,6 +115,96 @@
   text-decoration-thickness: 2px;
 }
 
+/* Pressed, and its page is on the way: lit at once, so a slow connection still answers the press. The underline stays
+   with the page on screen until the new one arrives. */
+.items .item:has([data-pending]) {
+  color: var(--gah-ink);
+}
+
+/* On Home the bar floats over the photograph, so it's glass (styles/glass.css), and its links take the soft ink. */
+nav.nav[data-glass] {
+  background: var(--glass-sheen), color-mix(in srgb, var(--gah-ground) var(--glass-tint), transparent);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+/* This rule outranks the material's own (styles/glass.css), so it goes solid here too. */
+@media (forced-colors: active) {
+  nav.nav[data-glass] {
+    background: Canvas;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.nav[data-glass] .item:not([aria-current], :has([data-pending])) {
+  color: var(--gah-ink-soft);
+}
+
+/* A drop of glass behind the current link, which slides to the one pointed at or focused, its two ends arriving a
+   moment apart so it stretches on the way. It's placed by anchors, in CSS alone; a browser without them keeps the
+   underline, which every browser has. */
+@supports (left: anchor(--nav left)) {
+  .items {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .items:has([aria-current])::before {
+    content: '';
+    position: absolute;
+    position-anchor: --nav-item;
+    top: calc(anchor(top) + 5px);
+    right: anchor(right);
+    bottom: calc(anchor(bottom) + 5px);
+    left: anchor(left);
+    z-index: -1;
+    border-radius: 999px;
+    background: color-mix(in srgb, currentcolor 9%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, currentcolor 12%, transparent);
+    pointer-events: none;
+  }
+
+  /* Over a photograph its bright edge would take the link's words under 4.5:1 on a white one. */
+  .nav[data-glass] .items::before {
+    box-shadow: none;
+  }
+
+  .item[aria-current='page'],
+  .items:has(.item:focus-visible) .item:focus-visible {
+    anchor-name: --nav-item;
+  }
+
+  .items:has(.item:focus-visible) .item:not(:focus-visible) {
+    anchor-name: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .items:has(.item:hover) .item:hover {
+      anchor-name: --nav-item;
+    }
+
+    .items:has(.item:hover) .item:not(:hover) {
+      anchor-name: none;
+    }
+  }
+
+  /* The pressed link keeps the drop until its page arrives, wherever the pointer or focus goes next. */
+  .items:has(.item [data-pending]) .item:has([data-pending]) {
+    anchor-name: --nav-item;
+  }
+
+  .items:has(.item [data-pending]) .item:not(:has([data-pending])) {
+    anchor-name: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .items::before {
+      transition: left var(--motion-base) var(--ease-standard), right var(--motion-slow) var(--ease-spring);
+    }
+  }
+}
+
 /* The paper variant, for About once #12 paints its paper ground. */
 .nav[data-surface='about'] {
   background: var(--lts-glass);
@@ -130,6 +220,7 @@
   color: var(--lts-ink-soft);
 }
 
+.nav[data-surface='about'] .item:has([data-pending]),
 .nav[data-surface='about'] .item[aria-current='page'] {
   color: var(--lts-ink);
 }

@@ -41,7 +41,7 @@ function themedRules(file: string): Rule[] {
 
 describe('the legacy theme variables', () => {
   it('are found, so the checks below have something to look for', () => {
-    expect(LEGACY_VARIABLES).toEqual(expect.arrayContaining(['--background-color', '--primary-color', '--overlay-bg-color']));
+    expect(LEGACY_VARIABLES).toEqual(expect.arrayContaining(['--background-color', '--primary-color', '--secondary-color']));
   });
 });
 

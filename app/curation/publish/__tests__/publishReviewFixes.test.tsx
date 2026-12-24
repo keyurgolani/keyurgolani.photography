@@ -148,7 +148,7 @@ describe('the review fixes on the screen', () => {
         }
     });
 
-    it('moves focus to Load the updated ledger when Base moved takes the focused button away (should-fix 4)', async () => {
+    it('moves focus to Load the latest changes when Base moved takes the focused button away (should-fix 4)', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         try {
             const { default: PublishScreen } = await import('../PublishScreen');
@@ -158,7 +158,7 @@ describe('the review fixes on the screen', () => {
             await act(async () => {
                 await vi.advanceTimersByTimeAsync(60_000);
             });
-            expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Load the updated ledger' }));
+            expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Load the latest changes' }));
         } finally {
             vi.useRealTimers();
         }

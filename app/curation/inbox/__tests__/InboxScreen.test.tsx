@@ -200,7 +200,7 @@ describe('the bulk actions', () => {
         expect(boxes.map((box) => box.getAttribute('aria-label') ?? box.closest('label')?.textContent)).toEqual(['Select photo-1.jpg', 'Select photo-2.jpg']);
         expect(boxes.map((box) => (box as HTMLInputElement).value)).toEqual([`${EVT(1)}:2`, `${EVT(2)}:5`]);
         expect(screen.getByRole('button', { name: 'Decide later on selected' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Leave selected unassigned' })).toHaveAccessibleDescription(/approves each selected new photograph into the draft with no series/i);
+        expect(screen.getByRole('button', { name: 'Leave unassigned: selected rows' })).toHaveAccessibleDescription(/approves into the draft, with no series/i);
         // No checkbox inside a row's link: no nested interactive elements.
         for (const box of boxes) expect(box.closest('a')).toBeNull();
     });
@@ -283,7 +283,7 @@ describe('the bulk answers (A8 review)', () => {
         };
         render(<InboxList view={view()} query={ANY} />);
         fireEvent.click(screen.getByRole('checkbox', { name: 'Select photo-1.jpg' }));
-        await press(screen.getByRole('button', { name: 'Leave selected unassigned' }));
+        await press(screen.getByRole('button', { name: 'Leave unassigned: selected rows' }));
         const region = screen.getByRole('status', { name: 'Bulk answer' });
         const noted = within(region).getByRole('link', { name: 'photo-2.jpg' });
         expect(noted).toHaveAttribute('href', `/curation/inbox?item=${EVT(2)}#item`);
@@ -314,7 +314,7 @@ describe('the bulk answers (A8 review)', () => {
         render(<InboxList view={view()} query={ANY} />);
         expect(document.getElementById('inbox-bulk')).toHaveAttribute('data-submit-gate', 'ready');
         expect(screen.getByRole('button', { name: 'Decide later on selected' })).toBeEnabled();
-        expect(screen.getByRole('button', { name: 'Leave selected unassigned' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Leave unassigned: selected rows' })).toBeEnabled();
     });
 
     it('keep a pressed bulk button enabled and focused while its action is out, aria-disabled only', async () => {

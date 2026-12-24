@@ -109,8 +109,9 @@
   }
 }
 
-/* "All bodies of work", the secondary action under it (#4): the controls' own scrim and ink, as Retry and Skip have,
-   so it holds 4.5:1 over any photograph without competing with Enter's fill. */
+/* "All bodies of work", the secondary action under it (#4): the controls' own glass (styles/glass.css) and ink, as Retry,
+   Skip and the failure note have, so it holds 4.5:1 over any photograph without competing with Enter's fill. The glass's
+   rim is their edge; the border shows for a pointer, and in forced colours. */
 .work {
   display: inline-flex;
   align-self: flex-start;
@@ -118,9 +119,8 @@
   align-items: center;
   margin-top: 0.5rem;
   padding: 0.5rem 1rem;
-  border: 1px solid var(--gah-rule-strong);
+  border: 1px solid transparent;
   border-radius: var(--gah-radius);
-  background: var(--gah-control-scrim, rgba(0, 0, 0, 0.65));
   color: var(--gah-control-ink, #fff);
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-ui);
@@ -133,8 +133,9 @@
    from 360 px in every theme (Inter's advances: 140 + 8 + 153 px, against Bright's 304 px inside the print, the
    narrowest). Below 360, or with the text enlarged, it stays under Enter, and Dark's wash follows the copy there as it
    does today. Without anchoring it rides Enter's row at the story's right edge, its margin taking back its height. Only
-   the link after Enter moves: the empty state has no Enter, so its link stays under the heading. */
-@media (min-width: 22.5rem) and (max-width: 39.99rem) {
+   the link after Enter moves: the empty state has no Enter, so its link stays under the heading. A phone held sideways
+   takes it too: stacked, the pair pushed the slideshow's controls past the bottom of the screen. */
+@media (min-width: 22.5rem) and (max-width: 39.99rem), (min-width: 40rem) and (max-height: 30rem) {
   @supports (anchor-name: --home-enter) {
     :global(main:not([data-text-enlarged])) .enter + .work {
       position: absolute;
@@ -154,10 +155,40 @@
   }
 }
 
+/* The smallest phones held sideways are too narrow for that row and the controls together (HomeChrome.module.css), so
+   the story closes up instead and the controls stay whole under it. */
+@media (orientation: landscape) and (max-width: 41.49rem) and (max-height: 24rem) {
+  .story {
+    padding-top: 0.5rem;
+  }
+
+  .enter {
+    margin-top: 0.75rem;
+  }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .work:hover {
     border-color: var(--gah-control-ink, #fff);
   }
+}
+
+/* Both links give under a press, as the controls beside them do. While the page is on the way they stay down, with the
+   nav's line under the words, so a slow connection still answers. */
+@media (prefers-reduced-motion: no-preference) {
+  .enter,
+  .work {
+    transition: scale var(--motion-base) var(--ease-spring);
+  }
+
+  :is(.enter, .work):is(:active, :has([data-pending])) {
+    scale: 0.95;
+  }
+}
+
+:is(.enter, .work):has([data-pending]) {
+  text-decoration: underline 2px;
+  text-underline-offset: 0.45em;
 }
 
 /* The sequence region: a failure notice, its actions, then #2's controls, at the bottom right. */
@@ -169,11 +200,10 @@
   gap: 0.5rem;
 }
 
-/* Over the same scrim as the controls, so the text holds 4.5:1 over a white photograph. Only while the note shows. */
+/* On the same glass as the controls, so the text holds 4.5:1 over a white photograph. Only while the note shows. */
 .failure[data-failed] {
   padding: 0.5rem 0.875rem;
   border-radius: var(--gah-radius);
-  background: var(--gah-control-scrim, rgba(0, 0, 0, 0.65));
   color: var(--gah-control-ink, #fff);
   font-size: var(--gah-type-ui);
 }
@@ -193,9 +223,8 @@
   min-width: 44px;
   min-height: 44px;
   padding: 0 1rem;
-  border: 1px solid var(--gah-rule-strong);
+  border: 1px solid transparent;
   border-radius: var(--gah-radius);
-  background: var(--gah-control-scrim, rgba(0, 0, 0, 0.65));
   color: var(--gah-control-ink, #fff);
   font: inherit;
   font-size: var(--gah-type-ui);
@@ -205,5 +234,33 @@
 @media (hover: hover) and (pointer: fine) {
   .action:hover {
     border-color: var(--gah-control-ink, #fff);
+  }
+}
+
+/* Where there's room above the controls, the notice stands on top of them instead of taking height from the row, which
+   lifted the title and both links across the screen, and dropped them again when the photograph came. The padding is the
+   gap the empty status line keeps. The note sits one action's height and a gap higher. A smaller screen keeps it in the
+   row, where standing on top would cover the links, and so does enlarged text, whose actions are taller than 44 px. */
+@media (min-width: 64rem) and (min-height: 40rem) {
+  :global(main:not([data-text-enlarged])) .sequence {
+    position: relative;
+  }
+
+  :global(main:not([data-text-enlarged])) .sequence:has(.failure[data-failed]) {
+    padding-top: 0.5rem;
+  }
+
+  :global(main:not([data-text-enlarged])) .failureActions {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+  }
+
+  :global(main:not([data-text-enlarged])) .failure[data-failed] {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 44px + 0.5rem);
+    width: max-content;
+    max-width: 18rem;
   }
 }

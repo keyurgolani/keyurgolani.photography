@@ -468,11 +468,12 @@ describe('the page', () => {
         expect(rows).toEqual([
             { term: 'Photographs', source: 'published-sequence', text: '6Counted from the published sequence' },
             { term: 'Captured', source: 'capture-dates', text: `${years[0]} to ${years[1]}From capture dates, 5 of 6 dated` },
-            { term: 'Locations', source: 'photograph-records', text: 'Fixture location one, Fixture location twoFrom the photograph records' },
+            { term: 'Locations', source: 'photograph-records', text: 'Fixture location oneFixture location twoFrom the photograph records' },
         ]);
     });
 
-    it('shows at most three locations, in sequence order, and says how many more there are', async () => {
+    it('shows at most three locations, in sequence order, each on a line of its own, and says how many more there are', async () => {
+        const linesOf = (item?: Element) => [...(item?.querySelectorAll('dd li') ?? [])].map((line) => line.textContent);
         const many = structuredClone(content);
         const places = ['Fixture place one', 'Fixture place two', 'Fixture place three', 'Fixture place four', 'Fixture place five'];
         for (const [index, photoId] of ORDER_A.slice(0, 5).entries()) {
@@ -482,19 +483,19 @@ describe('the page', () => {
         }
         state.catalog = served(many);
         const row = [...(await documentOf()).querySelectorAll('section[aria-labelledby="series-facts"] dl > div')].find((item) => item.querySelector('dt')?.textContent === 'Locations');
-        expect(row?.querySelector('dd')?.textContent).toBe('Fixture place one, Fixture place two, Fixture place three, and 2 moreFrom the photograph records');
+        expect(linesOf(row)).toEqual(['Fixture place one', 'Fixture place two', 'Fixture place three', 'and 2 more']);
         // Three exactly shows all three, with no count.
         const three = structuredClone(many);
         for (const photo of three.photos) if (photo.location === 'Fixture place four' || photo.location === 'Fixture place five') photo.location = 'Fixture place one';
         state.catalog = served(three);
         const threeRow = [...(await documentOf()).querySelectorAll('section[aria-labelledby="series-facts"] dl > div')].find((item) => item.querySelector('dt')?.textContent === 'Locations');
-        expect(threeRow?.querySelector('dd')?.textContent).toBe('Fixture place one, Fixture place two, Fixture place threeFrom the photograph records');
+        expect(linesOf(threeRow)).toEqual(['Fixture place one', 'Fixture place two', 'Fixture place three']);
         // Four says "1 more".
         const four = structuredClone(many);
         for (const photo of four.photos) if (photo.location === 'Fixture place five') photo.location = 'Fixture place one';
         state.catalog = served(four);
         const fourRow = [...(await documentOf()).querySelectorAll('section[aria-labelledby="series-facts"] dl > div')].find((item) => item.querySelector('dt')?.textContent === 'Locations');
-        expect(fourRow?.querySelector('dd')?.textContent).toBe('Fixture place one, Fixture place two, Fixture place three, and 1 moreFrom the photograph records');
+        expect(linesOf(fourRow)).toEqual(['Fixture place one', 'Fixture place two', 'Fixture place three', 'and 1 more']);
     });
 
     it('shows one year when every date falls in it, and no Captured row when nothing is dated', async () => {
@@ -696,23 +697,26 @@ describe('the page', () => {
         expect(doc.querySelector('main figcaption')?.textContent).toBe('Photograph 1 of 1');
     });
 
-    it('has an All work link to /work above the title and another after the last entry, and nothing wraps to another series', async () => {
+    it('has an All work link to its entry on /work above the title and another after the last entry, among the links Work ends with, with the next series, if any, just before them', async () => {
         const doc = await documentOf();
         const links = [...doc.querySelectorAll('main a')];
-        expect(links.at(-1)?.textContent).toBe('All work');
-        expect(links.at(-1)?.getAttribute('href')).toBe('/work');
+        expect(links.slice(-4).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['Back to top', '#series-title'], ['All work', '/work#series-fixture-a'], ['Home', '/'], ['About', '/about']]);
         // The first link in main, and before the h1 in the header (#5).
-        expect([links[0]?.textContent, links[0]?.getAttribute('href')]).toEqual(['All work', '/work']);
+        expect([links[0]?.textContent, links[0]?.getAttribute('href')]).toEqual(['All work', '/work#series-fixture-a']);
         const header = doc.querySelector('main article header');
         expect(header?.firstElementChild?.querySelector('a')).toBe(links[0]);
         expect(links[0].compareDocumentPosition(doc.querySelector('h1') as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(links[0].closest('nav')).toBeNull();
-        expect(links.filter((link) => !link.getAttribute('href')?.startsWith('/work/fixture-a/photo/')).map((link) => link.getAttribute('href'))).toEqual(['/work', '/work']);
+        expect(links.filter((link) => !link.getAttribute('href')?.startsWith('/work/fixture-a/photo/')).map((link) => link.getAttribute('href'))).toEqual(['/work#series-fixture-a', '/work/fixture-b', '#series-title', '/work#series-fixture-a', '/', '/about']);
+        expect(links.at(-5)?.textContent).toBe('Next series Fixture series B');
+        // Nothing wraps: the last series ends in those links alone.
+        const last = [...(await documentOf('fixture-b')).querySelectorAll('main a')];
+        expect(last.filter((link) => !link.getAttribute('href')?.includes('/photo/')).map((link) => link.getAttribute('href'))).toEqual(['/work#series-fixture-b', '#series-title', '/work#series-fixture-b', '/', '/about']);
     });
 
     it('names the two All work links apart, each name starting with its visible words (contract rule 2)', async () => {
         const doc = await documentOf();
-        const links = [...doc.querySelectorAll('main a[href="/work"]')];
+        const links = [...doc.querySelectorAll('main a[href="/work#series-fixture-a"]')];
         expect(links).toHaveLength(2);
         // Neither link has an image or hidden text, so its name is its aria-label, or else its text.
         const names = links.map((link) => link.getAttribute('aria-label') ?? link.textContent ?? '');
@@ -744,15 +748,15 @@ describe('the page', () => {
         expect([...doc.querySelectorAll('main figure picture source')].map((source) => source.getAttribute('srcset'))).toEqual([expect.stringContaining(`/media/${P[1]}/`), expect.stringContaining(`/media/${P[1]}/`)]);
         // Every entry's link and image are there too, and both All work links, with no client step to add them.
         expect(entriesOf(doc)).toHaveLength(ORDER_A.length);
-        expect([...doc.querySelectorAll('main a[href="/work"]')]).toHaveLength(2);
+        expect([...doc.querySelectorAll('main a[href="/work#series-fixture-a"]')]).toHaveLength(2);
     });
 });
 
 describe('keyboard and touch order', () => {
-    it('makes All work, the cover, the entries, and All work again the only focusable things in main, as plain links in DOM order with no tabindex', async () => {
+    it('makes All work, the cover, the entries, the next series, and the end links the only focusable things in main, as plain links in DOM order with no tabindex', async () => {
         const doc = await documentOf();
         const focusable = [...doc.querySelectorAll('main a[href], main button, main input, main select, main textarea, main [tabindex]')];
-        expect(focusable.map((element) => element.getAttribute('href'))).toEqual(['/work', `/work/fixture-a/photo/${P[1]}`, ...ORDER_A.map((photoId) => `/work/fixture-a/photo/${photoId}`), '/work']);
+        expect(focusable.map((element) => element.getAttribute('href'))).toEqual(['/work#series-fixture-a', `/work/fixture-a/photo/${P[1]}`, ...ORDER_A.map((photoId) => `/work/fixture-a/photo/${photoId}`), '/work/fixture-b', '#series-title', '/work#series-fixture-a', '/', '/about']);
         expect(focusable[1].id).toBe('series-cover');
         for (const element of focusable) {
             expect(element.tagName).toBe('A');
@@ -783,8 +787,9 @@ describe('no discovery through the page', () => {
 
     it('hands the client component only an image set from /media, an alt, and its display options', async () => {
         await html();
-        expect(state.photoProps.length).toBe(ORDER_A.length + 1);
-        const allowed = new Set(['image', 'alt', 'sizes', 'priority', 'focalPoint', 'crop', 'fallbackLabel', 'frameClassName', 'intrinsic']);
+        // The entries, the cover, and the next series' cover.
+        expect(state.photoProps.length).toBe(ORDER_A.length + 2);
+        const allowed = new Set(['image', 'alt', 'sizes', 'priority', 'focalPoint', 'crop', 'fallbackLabel', 'frameClassName', 'intrinsic', 'travelName']);
         for (const recorded of state.photoProps as SeriesPhotoProps[]) {
             for (const key of Object.keys(recorded)) expect(allowed.has(key), key).toBe(true);
             if (recorded.image === null) continue;

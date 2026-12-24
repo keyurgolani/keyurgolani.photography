@@ -130,11 +130,15 @@ test.describe('a directly loaded Viewer is a page', () => {
         await page.keyboard.press('ArrowLeft');
         await expect(page).toHaveURL(`${origin()}${href(P[0])}`);
         expect(await focusIsMarked(page)).toBe(true);
-        // Zoomed, the arrows belong to the photograph's scroll region.
+        // Zoomed, the arrows move the photograph under the stage, with focus still on Zoom. In a window small enough that
+        // the fixture's 900 px photograph has more to show.
+        if (page.viewportSize()!.width > 800) await page.setViewportSize({ width: 800, height: 600 });
         await page.keyboard.press('Enter');
         await expect(zoom).toHaveAttribute('aria-pressed', 'true');
         await page.keyboard.press('ArrowRight');
         await page.keyboard.press('ArrowRight');
+        await expect.poll(() => page.locator('[data-zoomed]').evaluate((stage) => stage.scrollLeft)).toBeGreaterThan(0);
+        expect(await focusIsMarked(page)).toBe(true);
         await expect(page).toHaveURL(`${origin()}${href(P[0])}`);
         await expect(zoom).toHaveAttribute('aria-pressed', 'true');
         // Next resets zoom and moves in one press.
@@ -179,6 +183,26 @@ test.describe('opened from the series page, the Viewer is a modal dialog', () =>
         await expect(entry(page, P[1])).toBeAttached();
     });
 
+    test('lays out as the photograph\'s own page does: the same header, stage and reading area, header wrapped or not', async ({ page }) => {
+        const places = () =>
+            viewer(page).evaluate((root) =>
+                ['header', '[data-viewer-stage]', '[data-viewer-reading]'].map((part) => {
+                    const { top, height } = root.querySelector(part)!.getBoundingClientRect();
+                    return { part, top, height };
+                }),
+            );
+        for (const text of ['100%', '200%']) {
+            const enlarge = () => page.evaluate((size) => document.documentElement.style.setProperty('font-size', size), text);
+            await openFromSeries(page, P[1]);
+            await enlarge();
+            const modal = await places();
+            await page.goto(`${origin()}${href(P[1])}`);
+            await waitForHydration(page);
+            await enlarge();
+            expect(modal, `${text} text`).toEqual(await places());
+        }
+    });
+
     test('Tab and Shift+Tab never leave the dialog for the series page behind it', async ({ page }) => {
         await openFromSeries(page, P[1]);
         // Close, Zoom, Previous, Next, the technical toggle: one more than twice the count wraps every way out.
@@ -207,7 +231,7 @@ test.describe('opened from the series page, the Viewer is a modal dialog', () =>
         await expect(page.locator('dialog')).toHaveCount(0);
     });
 
-    test('Close after moves goes back to the series, with focus on the original opener, not the last photograph', async ({ page }) => {
+    test('Close after moves goes back to the series, with focus on the photograph shown last', async ({ page }) => {
         await openFromSeries(page, HARBOR[0]);
         const next = dialog(page).getByRole('button', { name: 'Next photograph' });
         await next.focus();
@@ -223,17 +247,17 @@ test.describe('opened from the series page, the Viewer is a modal dialog', () =>
         await dialog(page).getByRole('button', { name: 'Close' }).click();
         await expect(page).toHaveURL(seriesUrl());
         await expect(page.locator('dialog')).toHaveCount(0);
-        await expect(entry(page, HARBOR[0])).toBeFocused();
+        await expect(entry(page, HARBOR[2])).toBeFocused();
     });
 
-    test('Back after moves closes it in one step, with focus on the original opener', async ({ page }) => {
+    test('Back after moves closes it in one step, with focus on the photograph shown last', async ({ page }) => {
         await openFromSeries(page, HARBOR[0]);
         await dialog(page).getByRole('button', { name: 'Next photograph' }).click();
         await expect(page).toHaveURL(`${origin()}${href(HARBOR[1])}`);
         await page.goBack();
         await expect(page).toHaveURL(seriesUrl());
         await expect(page.locator('dialog')).toHaveCount(0);
-        await expect(entry(page, HARBOR[0])).toBeFocused();
+        await expect(entry(page, HARBOR[1])).toBeFocused();
     });
 
     test('the ends inside the modal stay focusable and announce themselves', async ({ page }) => {

@@ -17,11 +17,10 @@ export function altOf(description: string | null): PhotoAlt {
 /** How many locations the facts show by name (#5). Any past it are counted, never listed. */
 export const MAX_LOCATIONS = 3;
 
-/** "Kyoto, Osaka, Nara", or the first MAX_LOCATIONS and how many more: "Kyoto, Osaka, Nara, and 2 more". */
-export function locationsLabel(values: readonly string[]): string {
-    const shown = values.slice(0, MAX_LOCATIONS).join(', ');
+/** The first MAX_LOCATIONS, then how many more. Each takes a line of its own, since a place is often "Kerry Park, Seattle, Washington". */
+export function locationLines(values: readonly string[]): string[] {
     const more = values.length - MAX_LOCATIONS;
-    return more > 0 ? `${shown}, and ${more} more` : shown;
+    return more > 0 ? [...values.slice(0, MAX_LOCATIONS), `and ${more} more`] : [...values];
 }
 
 /** "2019 to 2023", or one year. */

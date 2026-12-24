@@ -7,10 +7,29 @@ import { isPinched } from './swipe';
 import { STAGE_SELECTOR } from './useSwipe';
 
 /** The photograph's own box on the stage, beside any neighbors peeking in (9a). */
-const CURRENT_SELECTOR = '[data-viewer-current]';
+export const CURRENT_SELECTOR = '[data-viewer-current]';
 
 /**
- * A double-tap on the photograph's stage toggles Zoom (#9c), on touch only, on the Viewer's shell root, which outlives
+ * Toggles Zoom at `at`: zooming in, the zoomed photograph scrolls so the place there stays there. Returns the zoomed
+ * region it scrolled, or null when it scrolled none.
+ */
+export function zoomAt(root: HTMLElement, toggle: () => void, at: { x: number; y: number }): HTMLElement | null {
+    const stage = root.querySelector<HTMLElement>(STAGE_SELECTOR);
+    const zoomingIn = stage !== null && !stage.hasAttribute('data-zoomed');
+    const fitted = zoomingIn ? stage.querySelector(CURRENT_SELECTOR)?.getBoundingClientRect() : undefined;
+    flushSync(toggle);
+    const place = fitted ? placeOnPhoto(fitted, at) : null;
+    if (stage === null || place === null || !stage.hasAttribute('data-zoomed')) return null;
+    const zoomed = stage.querySelector(CURRENT_SELECTOR)?.getBoundingClientRect();
+    if (!zoomed) return null;
+    const by = zoomScrollBy(zoomed, place, at);
+    stage.scrollLeft += by.left;
+    stage.scrollTop += by.top;
+    return stage;
+}
+
+/**
+ * A double-tap on the photograph's stage toggles Zoom (#9c), on touch only (a mouse's double-click is useMousePan's), on the Viewer's shell root, which outlives
  * every move. The stage is the photograph and, on a phone, the dark ground above and below it that the stage takes up
  * (as it does for a swipe). The rule is reduceDoubleTap's. It reads the same pointer events the swipe does, so the
  * swipe, vertical scroll, pinch, and the zoomed photograph's pan all go on as before. Any scroll in the document, a
@@ -42,27 +61,14 @@ export function useDoubleTap(rootRef: RefObject<HTMLElement | null>, { toggleRef
          */
         let ownScroll: { target: Element; left: number; top: number } | null = null;
 
-        const toggleAt = (at: { x: number; y: number }) => {
-            const stage = root.querySelector<HTMLElement>(STAGE_SELECTOR);
-            const zoomingIn = stage !== null && !stage.hasAttribute('data-zoomed');
-            const fitted = zoomingIn ? stage.querySelector(CURRENT_SELECTOR)?.getBoundingClientRect() : undefined;
-            flushSync(() => toggleRef.current());
-            const place = fitted ? placeOnPhoto(fitted, at) : null;
-            if (stage === null || place === null || !stage.hasAttribute('data-zoomed')) return;
-            const zoomed = stage.querySelector(CURRENT_SELECTOR)?.getBoundingClientRect();
-            if (!zoomed) return;
-            const by = zoomScrollBy(zoomed, place, at);
-            stage.scrollLeft += by.left;
-            stage.scrollTop += by.top;
-            ownScroll = { target: stage, left: stage.scrollLeft, top: stage.scrollTop };
-        };
         const apply = (input: DoubleTapInput) => {
             const result = reduceDoubleTap(state.current, input);
             state.current = result.state;
             if (!result.fire || input.type !== 'up') return;
             fired = true;
             ownScroll = null;
-            toggleAt({ x: input.x, y: input.y });
+            const stage = zoomAt(root, () => toggleRef.current(), { x: input.x, y: input.y });
+            if (stage !== null) ownScroll = { target: stage, left: stage.scrollLeft, top: stage.scrollTop };
         };
         const onDown = (event: PointerEvent) => {
             fired = false;

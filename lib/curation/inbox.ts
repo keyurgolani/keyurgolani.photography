@@ -1,4 +1,5 @@
 import { readActivePointer, readAuthoredRecord, readAuthoredSeries } from '../catalog/working-layer';
+import type { AuthoredPhoto } from '../catalog/types';
 import { heartbeatStale, watcherHeartbeatAge } from '../identity/heartbeat';
 import { currentProfileId } from '../identity/profile';
 import { readRegistry } from '../identity/registry';
@@ -59,6 +60,24 @@ export function curatorPreviewUrl(photoId: string, assetRevision: string, profil
 /** The same route's smallest WebP, w400, for a list row's thumbnail. Never the original. */
 export function curatorThumbnailUrl(photoId: string, assetRevision: string, profileId: string): string {
     return `/api/curation/media/${photoId}/${assetRevision}/${profileId}/w400.webp`;
+}
+
+/** A photograph's name on the page: its title, or its file's name. Never its ID. */
+export function photoName(photo: Pick<AuthoredPhoto, 'title'> | null | undefined, registry: Registry | null, photoId: string): string {
+    const title = photo?.title?.trim();
+    if (title) return title;
+    const source = registry?.photos[photoId]?.source.path;
+    return source ? fileParts(source).name : 'A photograph';
+}
+
+/** The w400 thumbnail of the set a photograph pins, from the curator-only route, or null while none is ready. */
+export function photoThumbnail(registry: Registry | null, photoId: string, assetRevision: string | undefined): string | null {
+    const known = registry?.photos[photoId];
+    const revision = assetRevision ?? known?.source.observedRevision;
+    if (!known || revision === undefined) return null;
+    const profiles = known.revisions[revision]?.profiles ?? {};
+    const profileId = profiles[currentProfileId()]?.state === 'ready' ? currentProfileId() : Object.entries(profiles).find(([, entry]) => entry.state === 'ready')?.[0];
+    return profileId === undefined ? null : curatorThumbnailUrl(photoId, revision, profileId);
 }
 
 /** Where an item sits, the way `curation list` counts it, from D6's shared placement lookup (lib/curation/placement.ts). */
@@ -482,6 +501,24 @@ async function seriesOptions(root: string): Promise<{ series: SeriesOption[]; pr
     return { series: options, problem: unreadable.length > 0 ? `Some series can't be read (${unreadable.join(', ')}), so they aren't offered.` : null };
 }
 
+/**
+ * The series with each photograph's name and thumbnail, as the Series page shows them, so a place in the sequence is
+ * chosen by sight. It reads every member's record, so only an item that offers a position asks for it. A record that
+ * can't be read is named by its file.
+ */
+async function withMemberNames(root: string, series: SeriesOption[], registry: Registry | null): Promise<SeriesOption[]> {
+    const ids = [...new Set(series.flatMap((option) => option.members.map((member) => member.photoId)))];
+    const photos = new Map(await Promise.all(ids.map(async (id) => [id, await readAuthoredRecord(root, 'photo', id).catch(() => null)] as const)));
+    return series.map((option) => ({
+        ...option,
+        members: option.members.map((member) => ({
+            ...member,
+            name: photoName(photos.get(member.photoId), registry, member.photoId),
+            thumbnailUrl: photoThumbnail(registry, member.photoId, photos.get(member.photoId)?.assetRevision),
+        })),
+    }));
+}
+
 /** #14: the watcher's heartbeat as the Inbox's warning reads it. A reason names the data root, so it stays out. */
 async function watcherOf(root: string): Promise<InboxWatcher> {
     const heartbeat = await watcherHeartbeatAge(root);
@@ -550,6 +587,7 @@ export async function loadInbox(selectedId: string | null, options: LoadInboxOpt
     const fallback = items.find((item) => item.group === 'judgment' && matchesQuery(item, query)) ?? null;
     const chosen = selectedId === null ? fallback : wanted === null ? null : (items.find((item) => item.id === wanted) ?? null);
     const event = chosen ? events.find((entry) => entry.id === chosen.id) ?? null : null;
+    const selected = event && chosen ? await detailOf(root, event, chosen, registry, scrubbed, series) : null;
 
     return {
         state: 'ready',
@@ -563,9 +601,9 @@ export async function loadInbox(selectedId: string | null, options: LoadInboxOpt
         placementUnknown: placements.unknown !== null,
         items,
         problems: problems.map((entry) => ({ id: entry.id, message: scrubbed(printable(`${entry.reason}: ${entry.message}`)) })),
-        series,
+        series: selected?.type === 'new' && selected.can.edit ? await withMemberNames(root, series, registry) : series,
         seriesProblem: problem,
-        selected: event && chosen ? await detailOf(root, event, chosen, registry, scrubbed, series) : null,
+        selected,
         missingSelection: selectedId !== null && chosen === null ? (wanted ?? 'that item') : null,
     };
 }

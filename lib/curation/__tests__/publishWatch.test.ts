@@ -259,16 +259,16 @@ describe('watchNews()', () => {
 
     it('announces only rows that went stale after the page loaded, once each', () => {
         const first = watchNews(view, { kind: 'ok', stale: [{ rowId: 'chg-2', summary: 'Pier lamps moves' }, { rowId: 'chg-1', summary: 'Salt Roads: the title changes' }], draftChanged: false }, new Set());
-        expect(first).toEqual({ line: '1 change went stale after this page loaded: Salt Roads: the title changes. Load the updated ledger to review it.', stale: ['chg-1'], baseMoved: null });
+        expect(first).toEqual({ line: '1 change went stale after this page loaded: Salt Roads: the title changes. Load the latest changes to review it.', stale: ['chg-1'], baseMoved: null });
         const again = watchNews(view, { kind: 'ok', stale: [{ rowId: 'chg-1', summary: 'Salt Roads: the title changes' }, { rowId: 'chg-3', summary: 'Harbor wall: the caption changes' }, { rowId: 'chg-9', summary: 'Not on this page' }], draftChanged: false }, new Set(first.stale));
-        expect(again).toEqual({ line: '1 change went stale after this page loaded: Harbor wall: the caption changes. Load the updated ledger to review it.', stale: ['chg-3'], baseMoved: null });
+        expect(again).toEqual({ line: '1 change went stale after this page loaded: Harbor wall: the caption changes. Load the latest changes to review it.', stale: ['chg-3'], baseMoved: null });
         expect(watchNews(view, { kind: 'ok', stale: [], draftChanged: false }, new Set()).line).toBe('');
     });
 
     it('says Base moved, and that the draft changed, in plain words', () => {
         const live = { revisionId: `rev_${'c'.repeat(64)}`, number: 3, hash: 'cccccccc' };
-        expect(watchNews(view, { kind: 'base-moved', live }, new Set())).toEqual({ line: 'Base moved. Revision 3 went live after this page loaded. Load the updated ledger.', stale: [], baseMoved: live });
-        expect(watchNews(view, { kind: 'ok', stale: [], draftChanged: true }, new Set()).line).toBe('The working catalog changed after this page loaded. Load the updated ledger.');
+        expect(watchNews(view, { kind: 'base-moved', live }, new Set())).toEqual({ line: 'Base moved. Revision 3 went live after this page loaded. Load the latest changes.', stale: [], baseMoved: live });
+        expect(watchNews(view, { kind: 'ok', stale: [], draftChanged: true }, new Set()).line).toBe('The working catalog changed after this page loaded. Load the latest changes.');
         expect(watchNews(view, { kind: 'unavailable' }, new Set()).line).toBe('');
     });
 });

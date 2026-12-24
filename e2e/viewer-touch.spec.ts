@@ -186,7 +186,7 @@ test.describe('swipe', () => {
         await expectStill(page, P[2], 3);
     });
 
-    test('in the modal, a swipe moves too, focus stays on Close, and Close still puts focus back on the entry that opened it', async ({ page }, testInfo) => {
+    test('in the modal, a swipe moves too, focus stays on Close, and Close puts focus on the entry of the photograph shown', async ({ page }, testInfo) => {
         // CI on Linux once saw this Close tap do nothing. The log prints only on failure, to the job log.
         const events = await recordEvents(page);
         try {
@@ -200,7 +200,7 @@ test.describe('swipe', () => {
             await button(page, 'Close').tap();
             await expect(page).toHaveURL(`${origin()}/work/harbor`);
             await expect(page.locator('dialog')).toHaveCount(0);
-            await expect(entry(page, P[0])).toBeFocused();
+            await expect(entry(page, P[1])).toBeFocused();
         } catch (error) {
             console.log(`viewer-touch modal swipe, ${testInfo.project.name}, events:\n${(await events()).join('\n')}`);
             throw error;
@@ -966,10 +966,10 @@ test.describe('arrows under the open modal', () => {
         await expectStill(page, P[2], 3);
         await page.keyboard.press('ArrowLeft');
         await expectStill(page, P[1], 2);
-        // Escape still closes it in one step, onto the opener.
+        // Escape still closes it in one step, onto the photograph shown.
         await page.keyboard.press('Escape');
         await expect(page).toHaveURL(`${origin()}/work/harbor`);
-        await expect(entry(page, P[0])).toBeFocused();
+        await expect(entry(page, P[1])).toBeFocused();
     });
 
     test('a second press at the last photograph is heard again: the end message lands twice on the same live region (bug 3, #178)', async ({ page }, testInfo) => {
@@ -1110,7 +1110,7 @@ test.describe('presentation', () => {
             }
         }
         for (const name of ['Previous photograph', 'Next photograph']) {
-            expect(await button(page, name).evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(8, 11, 10, 0.9)');
+            expect(await button(page, name).evaluate((element) => getComputedStyle(element).backgroundColor), `${name}: the Viewer's ground as glass`).toMatch(/^color\(srgb 0\.06\d* 0\.08\d* 0\.07\d* \/ 0\.45\)$/);
         }
         await expectReflow(viewer(page).locator('a, button'));
     });
@@ -1133,10 +1133,10 @@ test.describe('presentation', () => {
         }
     });
 
-    test('at 200% browser zoom, both modes show Previous and Next whole in the first screen, under the photograph', async ({ page }, testInfo) => {
+    test('at 200% browser zoom, both modes show Previous and Next whole in the first screen, beside the photograph', async ({ page }, testInfo) => {
         runsOn(testInfo, 'desktop');
-        // 1280 by 800 and 1440 by 900 at 200%: the narrow layout, on a screen shorter than the square the stage keeps on a
-        // phone. A phone held sideways under 48rem wide gets the same layout and the same cap.
+        // 1280 by 800 and 1440 by 900 at 200%, and a phone held sideways under 48rem wide: too short to stack, so the arrows
+        // stand beside the photograph, which keeps the height.
         for (const size of [
             { width: 640, height: 400 },
             { width: 720, height: 450 },
@@ -1147,11 +1147,20 @@ test.describe('presentation', () => {
                 if (mode === 'page') await openPage(page, P[1]);
                 else await openFromSeries(page, P[1], testInfo, 'keyboard');
                 await expect(viewer(page)).toHaveAttribute('data-viewer-mode', mode);
+                // The modal's photograph flies in from the series page, so it is measured once it has landed.
+                await viewer(page).evaluate((root) =>
+                    Promise.allSettled(
+                        root
+                            .getAnimations({ subtree: true })
+                            .filter((animation) => animation.timeline === document.timeline)
+                            .map((animation) => animation.finished),
+                    ),
+                );
                 const at = `${size.width} by ${size.height}, ${mode}`;
                 const layout = await viewer(page).evaluate((root) => {
                     const box = (selector: string) => {
                         const rect = root.querySelector(selector)?.getBoundingClientRect();
-                        return rect ? { top: rect.top, bottom: rect.bottom } : null;
+                        return rect ? { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right } : null;
                     };
                     return {
                         innerHeight,
@@ -1165,8 +1174,10 @@ test.describe('presentation', () => {
                 for (const arrow of [layout.previous, layout.next]) {
                     expect(arrow, at).not.toBeNull();
                     expect(arrow!.bottom, `${at}: the arrow ends inside the first screen`).toBeLessThanOrEqual(layout.innerHeight);
-                    expect(layout.frame && layout.frame.bottom <= arrow!.top, `${at}: the arrow sits under the photograph`).toBe(true);
                 }
+                expect(layout.frame!.bottom, `${at}: the photograph is whole in the first screen`).toBeLessThanOrEqual(layout.innerHeight);
+                expect(layout.previous!.right, `${at}: Previous is beside the photograph`).toBeLessThanOrEqual(layout.frame!.left);
+                expect(layout.next!.left, `${at}: Next is beside the photograph`).toBeGreaterThanOrEqual(layout.frame!.right);
                 if (mode === 'modal') await page.keyboard.press('Escape');
             }
         }

@@ -5,13 +5,27 @@ import postcss, { type Declaration, type Rule } from 'postcss';
 import { describe, expect, it } from 'vitest';
 import { ABOUT_THEMES_CSS } from '../aboutThemes';
 
-// About in Light, Bright and Black (spec §5, R2-P1-2, P3-3; Black from the OLED spec's round 2), from the stylesheet AboutPage hoists: every text pair at
-// 4.5:1 and the link rule at 3:1 on the paper, and the caption on what sits under it. Dark sets nothing (today's).
+// About in each theme (spec §5, R2-P1-2, P3-3; Black from the OLED spec's round 2), from the stylesheet AboutPage hoists: every text pair at
+// 4.5:1 and the link rule at 3:1 on the paper, and the caption on what sits under it. Dark takes the shell's own tokens.
+
+/** Dark's tokens are the shell's, in styles/tokens.css: the value behind a `var(--gah-*)`. */
+const SHELL_CSS = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../../../styles/tokens.css', import.meta.url)), 'utf8'));
+function shellToken(name: string) {
+  let value: string | undefined;
+  SHELL_CSS.walkDecls(name, (decl) => {
+    if ((decl.parent as Rule).parent?.type === 'root') value = decl.value;
+  });
+  return value;
+}
+const shellValue = (value: string) => {
+  const name = /^var\((--gah-[a-z-]+)\)$/.exec(value)?.[1];
+  return name ? shellToken(name)! : value;
+};
 
 function themeTokens(theme: string) {
   const found: Record<string, string> = {};
   postcss.parse(ABOUT_THEMES_CSS).walkRules((rule: Rule) => {
-    if (rule.parent?.type === 'root' && rule.selectors.some((selector) => selector.includes(`[data-theme=${theme}]`))) rule.walkDecls((decl: Declaration) => void (found[decl.prop] = decl.value));
+    if (rule.parent?.type === 'root' && rule.selectors.some((selector) => selector.includes(`[data-theme=${theme}]`))) rule.walkDecls((decl: Declaration) => void (found[decl.prop] = theme === 'dark' && decl.prop.startsWith('--lts-') ? shellValue(decl.value) : decl.value));
   });
   return found;
 }
@@ -19,6 +33,7 @@ function themeTokens(theme: string) {
 /** The site's own ground for a theme, in styles/themes.css. */
 const THEMES_CSS = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../../../styles/themes.css', import.meta.url)), 'utf8'));
 function siteGround(theme: string) {
+  if (theme === 'dark') return shellToken('--gah-ground');
   let ground: string | undefined;
   THEMES_CSS.walkRules((rule: Rule) => {
     if (rule.parent?.type === 'root' && rule.selector === `html[data-theme='${theme}']`) rule.walkDecls('--gah-ground', (decl) => void (ground = decl.value));
@@ -53,12 +68,25 @@ const contrast = (a: number[], b: number[]) => {
 /** The near-black ground inside the portrait's frame, under the caption band (about.module.css's --about-frame-ground). */
 const FRAME_GROUND = rgba('#101311');
 
+/** The name panel's lit paper, where the portrait would be, for a theme with no --lts-plate (about.module.css's .fallback). */
+const PANEL = '#ecdfbf';
+
 describe('About in each theme', () => {
-  it('sets nothing for Dark, which is today\'s About', () => {
-    expect(ABOUT_THEMES_CSS).not.toMatch(/data-theme=dark|:not\(/);
+  it("paints Dark with the shell's own dark: its ground and nav glass, no paper, no ribs, and the caption on the mat", () => {
+    const t = themeTokens('dark');
+    expect([t['--lts-paper'], t['--lts-glass']]).toEqual([shellToken('--gah-ground'), shellToken('--gah-glass')]);
+    expect([t['--lts-ribs'], t['--lts-shadow']]).toEqual(['none', 'none']);
+    expect([t['--lts-frame-ground'], t['--lts-caption-bg'], t['--lts-plate']]).toEqual(Array(3).fill(t['--lts-frame']));
   });
 
-  it.each(['light', 'bright', 'black'])('%s reads: ink and ink soft at 4.5:1 and the link rule at 3:1 on its paper, the caption at 4.5:1 on its band', (theme) => {
+  it("keeps Dark's name and alias at 4.5:1 on the panel that stands in for a missing portrait", () => {
+    const t = themeTokens('dark');
+    const panel = rgba(t['--lts-plate']);
+    expect(contrast(over(t['--lts-ink'], panel), panel), 'name').toBeGreaterThanOrEqual(4.5);
+    expect(contrast(over(t['--lts-ink-soft'], panel), panel), 'alias').toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(['dark', 'light', 'bright', 'black'])('%s reads: ink and ink soft at 4.5:1 and the link rule at 3:1 on its paper, the caption at 4.5:1 on its band', (theme) => {
     const t = themeTokens(theme);
     const paper = rgba(t['--lts-paper']);
     expect(contrast(over(t['--lts-ink'], paper), paper), 'ink').toBeGreaterThanOrEqual(4.5);
@@ -75,6 +103,13 @@ describe('About in each theme', () => {
     expect(rgba(siteGround(theme)!)).toEqual(paper);
   });
 
+  it.each(['light', 'bright', 'black'])('%s keeps the name and alias at 4.5:1 on the panel that stands in for a missing portrait', (theme) => {
+    const t = themeTokens(theme);
+    const panel = rgba(t['--lts-plate'] ?? PANEL);
+    expect(contrast(over(t['--lts-ink'], panel), panel), 'name').toBeGreaterThanOrEqual(4.5);
+    expect(contrast(over(t['--lts-ink-soft'], panel), panel), 'alias').toBeGreaterThanOrEqual(4.5);
+  });
+
   it('puts Black on the screen\'s black: no paper, no ribs, no mat, no shadow, and the caption on the black', () => {
     const t = themeTokens('black');
     expect([t['--lts-paper'], t['--lts-frame'], t['--lts-frame-ground']]).toEqual(['#000', '#000', '#000']);
@@ -88,8 +123,15 @@ describe('About in each theme', () => {
     expect([t['--lts-rule'], t['--lts-link-rule'], t['--about-glow-rest']]).toEqual(['transparent', 'transparent', '0']);
   });
 
-  it("puts Bright's caption on the white mat under the print (P3-3), not on a band", () => {
-    const t = themeTokens('bright');
+  it('starts the name at the photo\'s edge in every theme, and the links at the statement\'s only where no box holds them', () => {
+    const about = fs.readFileSync(fileURLToPath(new URL('../about.module.css', import.meta.url)), 'utf8');
+    expect(/\n\.caption \{[^}]*?\n {2}padding: ([^;]+);/.exec(about)?.[1]).toBe('0.5rem 0');
+    expect(themeTokens('black')['--lts-links-flush']).toBe('1');
+    for (const theme of ['light', 'bright']) expect(themeTokens(theme)['--lts-links-flush'], theme).toBeUndefined();
+  });
+
+  it.each(['light', 'bright'])("puts %s's caption on the mat under the print (P3-3), not on a band", (theme) => {
+    const t = themeTokens(theme);
     expect(t['--lts-caption-bg']).toBe(t['--lts-frame']);
   });
 });

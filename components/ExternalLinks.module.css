@@ -73,7 +73,7 @@
   line-height: 1.5;
   text-decoration: none;
   transition-property: border-color, background-color;
-  transition-duration: var(--motion-fast, 160ms);
+  transition-duration: var(--motion-fast);
   transition-timing-function: var(--ease-standard, ease-out);
 }
 
@@ -106,7 +106,7 @@
   height: 32px;
   color: var(--soft-ink);
   isolation: isolate;
-  transition: color var(--motion-fast, 160ms) var(--ease-standard, ease-out);
+  transition: color var(--motion-fast) var(--ease-standard, ease-out);
 }
 
 .mark::before {
@@ -121,7 +121,7 @@
   filter: blur(var(--glow-blur));
   opacity: var(--glow);
   pointer-events: none;
-  transition: opacity var(--motion-base, 220ms) var(--ease-standard, ease-out);
+  transition: opacity var(--motion-base) var(--ease-standard, ease-out);
   animation: first-light 800ms var(--ease-standard, ease-out) backwards;
   animation-delay: calc(200ms + var(--order, 0) * 110ms);
 }
@@ -161,8 +161,8 @@
   text-decoration-color: color-mix(in srgb, var(--brand-line, currentColor) calc(var(--lit) * 100%), currentColor);
   text-underline-offset: 0.22em;
   transition:
-    text-decoration-color var(--motion-fast, 160ms) var(--ease-standard, ease-out),
-    text-decoration-thickness var(--motion-fast, 160ms) var(--ease-standard, ease-out);
+    text-decoration-color var(--motion-fast) var(--ease-standard, ease-out),
+    text-decoration-thickness var(--motion-fast) var(--ease-standard, ease-out);
 }
 
 /* The arrow lifts toward the destination when lit. */
@@ -172,15 +172,21 @@
   color: var(--soft-ink);
   translate: calc(var(--lit) * 2px) calc(var(--lit) * -2px);
   transition:
-    color var(--motion-fast, 160ms) var(--ease-standard, ease-out),
-    translate var(--motion-fast, 160ms) var(--ease-standard, ease-out);
+    color var(--motion-fast) var(--ease-standard, ease-out),
+    translate var(--motion-fast) var(--ease-standard, ease-out);
 }
 
 /* Tiles: the mark at the top, the label and arrow along the bottom. */
 @media (min-width: 40rem) {
+  .nav {
+    container-type: inline-size;
+  }
+
   .list {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    /* Two across at most (a third of 34% can't fit), one when enlarged text needs the room. Three would leave the
+       fourth link alone on a row of its own. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 34%)), 1fr));
     gap: 0.75rem;
     /* At the start, under the statement's own left edge. */
     max-width: 40rem;
@@ -225,6 +231,15 @@
   .arrow {
     grid-area: arrow;
     margin: 0;
+  }
+}
+
+/* Four across once all four fit: four 8.5rem tiles and their three gaps. */
+@media (min-width: 40rem) {
+  @container (min-width: 36.25rem) {
+    .list {
+      grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    }
   }
 }
 

@@ -7,20 +7,24 @@ import HeroReveal from '@/components/HeroReveal';
 import { useDocumentVisible } from '@/components/motion/useDocumentVisible';
 import { usePrefersReducedMotion } from '@/components/motion/usePrefersReducedMotion';
 import { padPosition } from '@/components/positionLabel';
+import LinkPending from '@/components/site/LinkPending';
 import LoadingState from '@/components/site/LoadingState';
 import SiteNav from '@/components/site/SiteNav';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
+import { stepForKey } from '@/components/viewer/viewerKeys';
 import type { HomeLoopSeries, HomeSeries, PublishedHome } from '@/lib/catalog/projections/home';
 import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
-import { hasCompletedHomeHeroIntro, markHomeHeroIntroCompleted } from '@/utils/homeHeroCache';
+import { hasCompletedHomeHeroIntro, lastHomePlace, markHomeHeroIntroCompleted, rememberHomePlace, type HomePlace } from '@/utils/homeHeroCache';
 import CatalogSequence from './CatalogSequence';
 import HomeChromeController, { HomeChrome, HomeVignette } from './HomeChromeController';
 import { homeLoopOf } from './homeLoop';
 import HomeSequenceControls from './HomeSequenceControls';
 import { HOME_LOADING_TIMEOUT_MS } from './homeChromeConfig';
+import { tinyCopyOf } from './tinyCopy';
 import { useHomeChrome } from './useHomeChrome';
 import { useHomePlayback, type HomePlayback } from './useHomePlayback';
 import { useHomeRecords } from './useHomeRecords';
+import { useHomeSwipe } from './useHomeSwipe';
 import { usePlaybackHolds } from './usePlaybackHolds';
 import styles from './CatalogHome.module.css';
 
@@ -37,6 +41,10 @@ import styles from './CatalogHome.module.css';
  */
 export default function CatalogHome({ home, portrait = null }: { home: PublishedHome; portrait?: AboutPortraitView | null }) {
   const series = home.featuredSeries;
+  const key = `${home.catalogRevision} ${series?.id}`;
+  // Coming back to Home in the same tab carries on from the photograph left on screen, whichever series this render
+  // picked. Read once, as Home mounts, so a new revision or pick under a Home already open still starts over.
+  const [arrival] = useState(() => ({ key, place: lastHomePlace() }));
   if (series === null) {
     return (
       <HomeChromeController initialLoading={false} initialIntro="settled" initialHomeState="empty" data-catalog-revision={home.catalogRevision}>
@@ -54,7 +62,7 @@ export default function CatalogHome({ home, portrait = null }: { home: Published
     >
       {/* A new revision, or a new pick on the same one, starts over on its own opening photograph, so no screen mixes
           two revisions and the preload, the timer and the records all start from the photograph the server picked. */}
-      <FeaturedHome key={`${home.catalogRevision} ${series.id}`} revisionId={home.catalogRevision} opening={series} following={home.followingSeries} portrait={portrait} />
+      <FeaturedHome key={key} revisionId={home.catalogRevision} opening={series} following={home.followingSeries} portrait={portrait} left={arrival.key === key ? arrival.place : null} />
     </HomeChromeController>
   );
 }
@@ -73,8 +81,9 @@ function EmptyHome() {
         <div className={styles.story}>
           <h1 className={styles.title}>Nothing is featured right now.</h1>
           {/* #4's way on from here, the featured story's own link, under the heading, since there's no series to enter. */}
-          <Link href={routes.workHref()} className={styles.work}>
+          <Link href={routes.workHref()} className={styles.work} data-glass="control">
             All bodies of work
+            <LinkPending />
           </Link>
         </div>
       }
@@ -112,6 +121,8 @@ interface FeaturedHomeProps {
   /** The rest of the loop, in the order they play after it. */
   following?: readonly HomeLoopSeries[];
   portrait: AboutPortraitView | null;
+  /** Where the visitor left Home, when they're coming back to it. */
+  left?: HomePlace | null;
 }
 
 /**
@@ -130,7 +141,7 @@ interface FeaturedHomeProps {
  * or Skip leaves because its move landed, focus goes to the Previous or Next
  * that started the move (Next, for Skip), else to "Enter the series".
  */
-function FeaturedHome({ revisionId, opening, following = NONE, portrait }: FeaturedHomeProps) {
+function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = null }: FeaturedHomeProps) {
   const { reportPhoto, reportIntro, reportHomeState, loading } = useHomeChrome();
   const routes = useSiteRoutes();
   const reducedMotion = usePrefersReducedMotion();
@@ -151,16 +162,22 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait }: Featu
   const loop = useMemo(() => homeLoopOf([opening, ...following]), [opening, following]);
   const photoIds = loop.photoIds;
   const seriesIds = useMemo(() => new Map([...loop.seriesOf].map(([photoId, entry]) => [photoId, entry.id] as const)), [loop]);
-  const playback = useHomePlayback({ photoIds, ready: shown && isSettled, initialIndex: 0, settledPhotoId: settledId });
+  // Where Home starts: the photograph it was left on, while this revision still plays it, else the opening one. Its record
+  // comes along, so it's on screen at once. One from another revision is never used.
+  const [start] = useState(() => {
+    const at = left?.revisionId === revisionId ? photoIds.indexOf(left.photo.id) : -1;
+    return at > 0 && left ? { index: at, records: [...opening.records, left.photo] } : { index: 0, records: opening.records };
+  });
+  const playback = useHomePlayback({ photoIds, ready: shown && isSettled, initialIndex: start.index, settledPhotoId: settledId });
   const pointerHandlers = usePlaybackHolds(playback.setHold);
   // The opening walk asks for no window past the photograph it tries, so a dead media route costs one request (#6).
   const walking = !shown && playback.moves > 0;
   // The server sent three records; the rest arrive as Home moves, from the revision it rendered (#6).
-  const { records: photos, failed: recordFailed, retry: retryRecord } = useHomeRecords({ revisionId, photoIds, seriesOf: seriesIds, initial: opening.records, index: playback.index, ahead: !walking });
+  const { records: photos, failed: recordFailed, retry: retryRecord } = useHomeRecords({ revisionId, photoIds, seriesOf: seriesIds, initial: start.records, index: playback.index, ahead: !walking });
 
   const currentId = photoIds[playback.index];
   // The title, statement, link and position name the photograph on screen, which stays up until the next decodes.
-  const [shownId, setShownId] = useState<string | undefined>(opening.openingPhotoId);
+  const [shownId, setShownId] = useState<string | undefined>(photoIds[start.index]);
   const series = (shownId !== undefined && loop.seriesOf.get(shownId)) || opening;
   const placeOf = useCallback((photoId: string) => {
     const entry = loop.seriesOf.get(photoId) ?? opening;
@@ -302,6 +319,8 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait }: Featu
     retried.current = false;
     setNoticeId(null);
     setUnavailable(false);
+    const photo = photos.get(photoId);
+    if (photo) rememberHomePlace({ revisionId, photo });
     if (shown) return;
     // The first photograph on screen ends loading, marks the intro done for the tab, and releases any no-photo hold.
     setShown(true);
@@ -335,6 +354,36 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait }: Featu
     origin.current = 'next';
     playback.next();
   }, [playback]);
+  // Left and Right move as the arrows on screen do, by the Viewer's own rule, once the opening is over. The controller
+  // shows the controls for any key, so the position says what moved.
+  useEffect(() => {
+    if (!isSettled) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const step = stepForKey(event, false);
+      if (step === null) return;
+      event.preventDefault();
+      if (step === 'previous') prev();
+      else next();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isSettled, prev, next]);
+  // A swipe across the photograph is Previous or Next, once the opening is over. The buttons stay, so nothing needs one.
+  const insideRef = useRef<HTMLDivElement>(null);
+  useHomeSwipe(insideRef, { enabled: isSettled, onStep: (step) => (step === 'previous' ? prev() : next()) });
+  // Leaving, Home keeps a tiny copy of the photograph on screen, since only the opening one's record comes with an LQIP:
+  // coming back draws it under the photograph while that decodes, so there's no blank frame. A layout effect's cleanup
+  // runs while the image is still in the document.
+  useLayoutEffect(() => {
+    const inside = insideRef.current;
+    return () => {
+      const last = lastHomePlace();
+      const image = last?.photo.image;
+      if (!last || !image || image.lqip) return;
+      const lqip = tinyCopyOf(inside?.querySelector<HTMLImageElement>(`[data-photo-id="${last.photo.id}"] img`));
+      if (lqip) rememberHomePlace({ ...last, photo: { ...last.photo, image: { ...image, lqip } } });
+    };
+  }, []);
   // Skip moves on as Next does, so focus comes back to Next once it lands, whichever control started the move before.
   const skip = useCallback(() => {
     origin.current = 'next';
@@ -380,7 +429,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait }: Featu
   const announce = playback.source === 'manual' ? 'polite' : 'off';
 
   return (
-    <div className="contents" data-playback={playback.playbackState}>
+    <div ref={insideRef} className="contents" data-playback={playback.playbackState}>
       {/* The intro is Home's loading state on a first visit with motion, and leaves About's portrait as the badge. */}
       <HeroReveal isLoading={loading} onSettled={handleSettled} onPhaseChange={reportIntro} portrait={portrait} copyKey={series.id} />
 
@@ -426,23 +475,25 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait }: Featu
             </div>
             <Link ref={enterRef} href={series.href} className={styles.enter}>
               Enter the series
+              <LinkPending />
             </Link>
             {/* #4's secondary way on, to every series rather than this one. Its href is the site's, so a preview keeps it. */}
-            <Link href={routes.workHref()} className={styles.work}>
+            <Link href={routes.workHref()} className={styles.work} data-glass="control">
               All bodies of work
+              <LinkPending />
             </Link>
           </div>
         }
         sequence={
           <div className={styles.sequence}>
-            <div role="status" className={styles.failure} data-failed={note !== null ? '' : undefined}>
+            <div role="status" className={styles.failure} data-failed={note !== null ? '' : undefined} data-glass={note !== null ? 'note' : undefined}>
               {note !== null && <p>{note}</p>}
             </div>
             {(showActions || unavailable) && (
               <FailureActions onLeftWithFocus={handleActionsLeft}>
                 {showRetry && <RetryButton onClick={retry} onLeftWithFocus={handleRetryLeft} />}
                 {showActions && photoIds.length > 1 && (
-                  <button ref={skipRef} type="button" className={styles.action} onClick={skip}>
+                  <button ref={skipRef} type="button" className={styles.action} data-glass="control" onClick={skip}>
                     Skip
                   </button>
                 )}
@@ -498,7 +549,7 @@ function RetryButton({ onClick, onLeftWithFocus }: { onClick: () => void; onLeft
     };
   }, [onLeftWithFocus]);
   return (
-    <button ref={ref} type="button" className={styles.action} onClick={onClick}>
+    <button ref={ref} type="button" className={styles.action} data-glass="control" onClick={onClick}>
       Retry
     </button>
   );

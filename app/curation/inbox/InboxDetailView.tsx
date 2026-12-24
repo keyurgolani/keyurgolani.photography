@@ -19,6 +19,7 @@ import {
     seriesName,
     statusLabel,
     systemResponse,
+    SYSTEM_RESPONSE,
     bindWaitingText,
     type InboxDetail,
     type InboxView,
@@ -36,6 +37,7 @@ interface FactRow {
 }
 
 function Facts({ rows }: { rows: FactRow[] }) {
+    if (rows.length === 0) return null;
     return (
         <dl className={styles.facts}>
             {rows.map((row) => (
@@ -52,12 +54,14 @@ function Facts({ rows }: { rows: FactRow[] }) {
 
 /**
  * What the watcher saw, kept apart from anything the curator decides, with
- * the asset revision in full. The photo ID shows once, at the top of the
- * item, and a processing failure's reason in the strip there.
+ * the photo ID and the asset revision in full, once each. A processing
+ * failure's reason is in the strip at the top of the item.
  */
 function SourceFacts({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
     const rows: FactRow[] = [
         { label: 'Source file', value: detail.sourcePath },
+        // Each ID in full, once, as one run of text.
+        { label: 'Photo ID', value: detail.photoId ?? 'No photo ID', mono: detail.photoId !== null },
         { label: 'Asset revision', value: detail.assetRevision ?? 'None', mono: detail.assetRevision !== null },
         ...(detail.fromPath ? [{ label: 'Moved from', value: detail.fromPath }] : []),
         { label: 'Identity status', value: detail.identity },
@@ -188,9 +192,9 @@ function BackToInbox({ itemId, query }: { itemId: string | null; query: InboxQue
 
 /**
  * The detail side of the Inbox: what identifies the photograph first (the
- * photograph, its file name, folder and capture date), then its photo ID in
- * full, what the system did, the suggestion, and the actions. Source facts
- * below holds the asset revision in full, and repeats neither.
+ * photograph, its file name, folder and capture date), then what the system
+ * did, where that says something of this item, the suggestion, and the
+ * actions. Source facts below holds its IDs in full.
  */
 export default function InboxDetailView({ view, query = ANY_QUERY }: { view: ReadyView; query?: InboxQuery }) {
     const detail = view.selected;
@@ -218,6 +222,7 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
     const file = { ...fileParts(detail.sourcePath), name: itemName(detail) };
     const status = statusLabel(detail);
     const failure = failureNotice(detail);
+    const response = systemResponse(detail, labelOf);
     return (
         // `id="item"` is where every row's link lands; a phone shows only this then.
         <section className={styles.detail} id="item" aria-labelledby="item-heading">
@@ -266,9 +271,8 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                 ) : null}
                 <Facts
                     rows={[
-                        // In full, once, as one run of text. The asset revision's hash is in Source facts, so the top stays human facts.
-                        { label: 'Stable photo identity', value: detail.photoId ?? 'No photo ID', mono: detail.photoId !== null },
-                        { label: 'System response', value: systemResponse(detail, labelOf) },
+                        // Nothing for a new photograph that waits for its decision: that's every arrival, and its status says it's a draft.
+                        ...(response === SYSTEM_RESPONSE.new ? [] : [{ label: 'System response', value: response }]),
                         ...(detail.waiting ? [{ label: 'Waiting', value: `${sentence(detail.waiting)}. Act on it once the set is ready.` }] : []),
                         // #17: a new photograph's pending merge says so under its unavailable approve instead.
                         ...(detail.bindWaiting?.kind === 'bind' ? [{ label: 'Bind waiting', value: bindWaitingText(detail.bindWaiting) }] : []),

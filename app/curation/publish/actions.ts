@@ -142,7 +142,7 @@ async function draftNumberOf(root: string | null, draftId: string): Promise<numb
 async function validateOrPublish(previous: PublishState, form: FormData, intent: 'validate' | 'publish'): Promise<PublishState> {
     const draftId = previewDraftId(text(form, 'draftId'));
     const pageActive = previewDraftId(text(form, 'active'));
-    if (draftId === null) return next(previous, intent, { kind: 'changed', body: 'The page sent no draft it previewed, so nothing was published. Load the updated ledger.' });
+    if (draftId === null) return next(previous, intent, { kind: 'changed', body: 'The page sent no draft it previewed, so nothing was published. Load the latest changes.' });
     // Publish waits for a validation of this exact candidate on this page. publish() runs every rule again anyway.
     if (intent === 'publish' && text(form, 'validated') !== draftId) return next(previous, intent, { kind: 'not-validated' });
     const status = dataRootStatus({ write: true });
@@ -244,7 +244,7 @@ const INBOX_FIRST = 'Its Inbox item needs a decision again, so nothing was writt
 function reviewRefused(previous: PublishState, intent: Intent, rowId: string, what: string, error: ReviewRefusedError): PublishState {
     if (error.code === 'inbox') return next(previous, intent, { kind: 'fix-refused', rowId, text: INBOX_FIRST });
     if (error.code === 'active-moved') return next(previous, intent, { kind: 'fix-refused', rowId, text: 'The live revision changed since the page loaded, so nothing was written.' });
-    if (error.code === 'not-clearable' && intent === 'use-published') return next(previous, intent, { kind: 'fix-refused', rowId, text: "This change can't take the published value now, so nothing was written. Load the updated ledger." });
+    if (error.code === 'not-clearable' && intent === 'use-published') return next(previous, intent, { kind: 'fix-refused', rowId, text: "This change can't take the published value now, so nothing was written. Load the latest changes." });
     if (error.code === 'conflict') return next(previous, intent, { kind: 'fix-refused', rowId, text: 'This field changed both here and in the live revision, so nothing was written. Keep one value with photos edit, which clears the conflict.' });
     return refused(previous, intent, rowId, what);
 }
@@ -292,7 +292,7 @@ async function markReviewed(previous: PublishState, form: FormData): Promise<Pub
 const ROW_ID_RE = /^chg-[0-9a-f]{16}$/;
 const RECORD_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const HASH_RE = /^[0-9a-f]{64}$/;
-const NOT_SHOWN = "The page sent a change it didn't show, so nothing was written. Load the updated ledger.";
+const NOT_SHOWN = "The page sent a change it didn't show, so nothing was written. Load the latest changes.";
 
 /**
  * A9's Use the published value: the live revision's value of one field back

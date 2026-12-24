@@ -111,7 +111,7 @@ export function arrivalOf(state: unknown): string | null {
  * while it has focus, taken off again when focus leaves, so the server HTML
  * and the Tab order stay as they were.
  */
-function focusableHeading(heading: HTMLElement): HTMLElement {
+export function focusableHeading(heading: HTMLElement): HTMLElement {
     if (!heading.hasAttribute('tabindex')) {
         heading.setAttribute('tabindex', '-1');
         heading.addEventListener('blur', () => heading.removeAttribute('tabindex'), { once: true });
@@ -141,6 +141,24 @@ export function focusInView(target: HTMLElement): HTMLElement {
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: 'center', behavior: 'instant' });
     return target;
+}
+
+/** Brings `target` to the middle of the view, unless all of it is in view already. */
+export function reveal(target: Element): void {
+    const box = target.getBoundingClientRect();
+    if (box.top < 0 || box.bottom > window.innerHeight) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+}
+
+/**
+ * reveal() during a Back. The browser puts the entry's old offset back a frame after the page renders, whatever
+ * `history.scrollRestoration` says by then, so this looks again in the next two frames, before each is painted.
+ */
+export function revealOnBack(target: Element): void {
+    reveal(target);
+    requestAnimationFrame(() => {
+        reveal(target);
+        requestAnimationFrame(() => reveal(target));
+    });
 }
 
 export interface RestoreOptions {

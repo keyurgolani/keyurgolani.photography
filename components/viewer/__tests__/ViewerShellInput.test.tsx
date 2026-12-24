@@ -357,6 +357,164 @@ describe('keys (#178)', () => {
     });
 });
 
+describe('Zoom opens on the middle of the photograph', () => {
+    it('centers the zoomed region both ways, each time it zooms in', () => {
+        // jsdom lays nothing out, so the region's sizes are set here.
+        for (const [name, size] of [['scrollWidth', 1920], ['clientWidth', 1200], ['scrollHeight', 1320], ['clientHeight', 680]] as const) {
+            vi.spyOn(HTMLElement.prototype, name, 'get').mockReturnValue(size);
+        }
+        renderShell('page', 2, { withImage: true });
+        for (let time = 0; time < 2; time++) {
+            fireEvent.click(zoom());
+            expect([stage().scrollLeft, stage().scrollTop]).toEqual([360, 320]);
+            stage().scrollLeft = 0;
+            stage().scrollTop = 0;
+            fireEvent.click(zoom());
+            expect([stage().scrollLeft, stage().scrollTop], 'zooming out scrolls nothing').toEqual([0, 0]);
+        }
+    });
+});
+
+describe('Zoom grows the photograph into its new size', () => {
+    const animate = vi.fn<(...args: unknown[]) => { cancel: () => void; onfinish: (() => void) | null }>(() => ({ cancel: vi.fn(), onfinish: null }));
+    const boxes = () =>
+        vi.spyOn(HTMLImageElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLImageElement) {
+            return this.closest('[data-zoomed]') === null ? new DOMRect(300, 100, 600, 400) : new DOMRect(0, -100, 1200, 800);
+        });
+    beforeEach(() => {
+        animate.mockClear();
+        Object.assign(HTMLImageElement.prototype, { animate, getAnimations: () => [] });
+        boxes();
+    });
+    afterEach(() => {
+        Reflect.deleteProperty(HTMLImageElement.prototype, 'animate');
+        Reflect.deleteProperty(HTMLImageElement.prototype, 'getAnimations');
+    });
+    const from = () => (animate.mock.calls.at(-1)?.[0] as Keyframe[])[0].transform;
+
+    it('from where it was, both ways, and the stage holds it in while it shrinks', async () => {
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        await act(async () => undefined);
+        expect(from()).toBe('translate(300px, 200px) scale(0.5, 0.5)');
+        expect(stage().style.overflowY).toBe('');
+        fireEvent.click(zoom());
+        await act(async () => undefined);
+        expect(from()).toBe('translate(-300px, -200px) scale(2, 2)');
+        expect(stage().style.overflowY).toBe('clip');
+        animate.mock.results.at(-1)?.value.onfinish?.();
+        expect(stage().style.overflowY).toBe('');
+    });
+
+    it('changes size at once under reduced motion', async () => {
+        setPrefersReducedMotion(true);
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        await act(async () => undefined);
+        expect(stage()).toHaveAttribute('data-zoomed', 'true');
+        expect(animate).not.toHaveBeenCalled();
+    });
+});
+
+describe('arrow keys while zoomed, with focus outside the photograph', () => {
+    const scrollTo = vi.fn();
+    beforeEach(() => {
+        scrollTo.mockClear();
+        Object.assign(Element.prototype, { scrollTo });
+        // jsdom lays nothing out, so the region's sizes are set here: 720 px to pan across, 0 down.
+        for (const [name, size] of [['scrollWidth', 1920], ['clientWidth', 1200], ['scrollHeight', 680], ['clientHeight', 680]] as const) {
+            vi.spyOn(HTMLElement.prototype, name, 'get').mockReturnValue(size);
+        }
+    });
+    afterEach(() => {
+        delete (Element.prototype as Partial<Element>).scrollTo;
+    });
+
+    it('move the photograph, quick presses adding up, never the Viewer, and focus stays on Zoom', () => {
+        renderShell('page', 2, { withImage: true, technical: true });
+        zoom().focus();
+        fireEvent.click(zoom());
+        // Zoom opened on the middle, 360 of the 720. fireEvent returns false when the key was taken.
+        expect(fireEvent.keyDown(zoom(), { key: 'ArrowRight' })).toBe(false);
+        expect(fireEvent.keyDown(zoom(), { key: 'ArrowRight' })).toBe(false);
+        expect(scrollTo.mock.calls.map(([to]) => [to.left, to.top])).toEqual([[480, 0], [600, 0]]);
+        expect(document.activeElement).toBe(zoom());
+        expect(router.replace).not.toHaveBeenCalled();
+        // Nothing to move down to: the key is the page's.
+        expect(fireEvent.keyDown(zoom(), { key: 'ArrowDown' })).toBe(true);
+        expect(scrollTo).toHaveBeenCalledTimes(2);
+    });
+
+    it('are left to the photograph once it has focus, and to the page from the reading area', () => {
+        renderShell('page', 2, { withImage: true, technical: true });
+        fireEvent.click(zoom());
+        for (const place of [stage(), screen.getByRole('button', { name: /technical details$/ })]) {
+            place.focus();
+            expect(fireEvent.keyDown(place, { key: 'ArrowRight' })).toBe(true);
+        }
+        expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('jump under reduced motion', () => {
+        setPrefersReducedMotion(true);
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+        expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 480, top: 0, behavior: 'auto' });
+    });
+});
+
+describe('a mouse on the photograph: double-click zooms, a drag moves the zoomed one', () => {
+    const picture = () => screen.getByRole('img');
+    const mouse = (type: string, x: number, y: number, init: PointerEventInit = {}) =>
+        act(() => {
+            picture().dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY: y, pointerType: 'mouse', button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true, ...init }));
+        });
+
+    it('toggles Zoom on a mouse double-click, never on one a browser makes from two taps', () => {
+        renderShell('page', 2, { withImage: true });
+        mouse('pointerdown', 200, 300, { pointerType: 'touch' });
+        act(() => void fireEvent.doubleClick(picture()));
+        expect(stage()).not.toHaveAttribute('data-zoomed');
+        mouse('pointerdown', 200, 300);
+        act(() => void fireEvent.doubleClick(picture()));
+        expect(stage()).toHaveAttribute('data-zoomed', 'true');
+        act(() => void fireEvent.doubleClick(picture()));
+        expect(stage()).not.toHaveAttribute('data-zoomed');
+    });
+
+    it('moves the zoomed photograph with the drag, past a 4 px slop, and stops at the lift', () => {
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        Object.assign(stage(), { scrollLeft: 300, scrollTop: 200 });
+        mouse('pointerdown', 500, 400);
+        mouse('pointermove', 498, 399);
+        expect(stage().scrollLeft).toBe(300);
+        mouse('pointermove', 400, 350);
+        expect([stage().scrollLeft, stage().scrollTop]).toEqual([400, 250]);
+        expect(setPointerCapture).toHaveBeenCalledOnce();
+        mouse('pointerup', 400, 350);
+        mouse('pointermove', 300, 300);
+        expect([stage().scrollLeft, stage().scrollTop]).toEqual([400, 250]);
+        expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it('leaves touch, the other buttons and an unzoomed photograph alone', () => {
+        renderShell('page', 2, { withImage: true });
+        mouse('pointerdown', 500, 400);
+        mouse('pointermove', 300, 400);
+        mouse('pointerup', 300, 400);
+        expect(stage().scrollLeft).toBe(0);
+        fireEvent.click(zoom());
+        for (const init of [{ pointerType: 'touch' }, { button: 2, buttons: 2 }]) {
+            mouse('pointerdown', 500, 400, init);
+            mouse('pointermove', 300, 400, init);
+            mouse('pointerup', 300, 400, init);
+        }
+        expect(stage().scrollLeft).toBe(0);
+    });
+});
+
 describe('Escape while zoomed (#178)', () => {
     it('in the modal, only resets the zoom, and focus moves from the zoomed region to Zoom; the next Escape closes', () => {
         renderShell('modal', 2, { withImage: true });

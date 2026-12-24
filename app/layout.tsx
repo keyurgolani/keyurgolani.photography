@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { connection } from 'next/server';
+import GlassLight from '@/components/motion/GlassLight';
 import '../styles/tokens.css';
 import '../styles/surfaces/light-takes-shape.css';
 import '../styles/surfaces/chromatic-chapters.css';
@@ -8,6 +9,9 @@ import './globals.css';
 // CSS module of the control's is shared by the visitor and the curator routes (that merged the curator's styles into a
 // chunk every visitor page loads).
 import '../styles/themes.css';
+import '../styles/scroll-grow.css';
+import '../styles/cover-travel.css';
+import '../styles/glass.css';
 import { sans, serif } from './fonts';
 import { ThemeProvider } from '../components/ThemeContext';
 import { SUBMIT_GATE_SCRIPT } from '../components/site/submitGateScript';
@@ -59,6 +63,7 @@ export default function RootLayout({
       </head>
       <body className="font-sans">
         <ThemeProvider>{children}</ThemeProvider>
+        <GlassLight />
       </body>
     </html>
   );

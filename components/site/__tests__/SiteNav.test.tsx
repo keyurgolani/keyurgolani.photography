@@ -9,6 +9,12 @@ vi.mock('next/navigation', () => ({
   usePathname: () => navigation.pathname,
 }));
 
+const status = vi.hoisted(() => ({ pending: false }));
+vi.mock('next/link', async (original) => ({
+  ...(await original<typeof import('next/link')>()),
+  useLinkStatus: () => status,
+}));
+
 vi.mock('@/components/ThemeMenu', () => ({
   default: () => <button type="button">Theme: System (Black now)</button>,
 }));
@@ -18,6 +24,7 @@ const primary = () => screen.getByRole('navigation', { name: 'Primary' });
 describe('SiteNav', () => {
   beforeEach(() => {
     navigation.pathname = '/';
+    status.pending = false;
   });
 
   it('holds the wordmark, Home, Work, About, and the theme control, in that order', () => {
@@ -54,6 +61,18 @@ describe('SiteNav', () => {
     navigation.pathname = '/does-not-exist';
     render(<SiteNav />);
     expect(within(primary()).getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))).toEqual([]);
+  });
+
+  it('marks a pressed link while its page is on the way, without touching its name or the current page', () => {
+    navigation.pathname = '/work';
+    const { rerender } = render(<SiteNav />);
+    expect(primary().querySelector('[data-pending]')).toBeNull();
+    status.pending = true;
+    rerender(<SiteNav key="pending" />);
+    const about = within(primary()).getByRole('link', { name: 'About' });
+    expect(about.querySelector('[data-pending]')).not.toBeNull();
+    expect(about).not.toHaveAttribute('aria-current');
+    expect(within(primary()).getByRole('link', { name: 'Work' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('links Work to /work, never the legacy /gallery, and the wordmark to /', () => {

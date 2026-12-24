@@ -90,6 +90,14 @@ function focusById(id: string): void {
     if (box.top < 0 || box.bottom > window.innerHeight) target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
 }
 
+/**
+ * Whether every photograph of the series is upright, and all of them are on this first page: then its frames are upright
+ * too, for the whole visit. One landscape among them, or a page still to come, keeps the usual 3:2.
+ */
+function allUpright(entries: readonly SeriesEntry[], total: number): boolean {
+    return entries.length === total && entries.every(({ image }) => image !== null && image.width / image.height < 0.9);
+}
+
 const failureText = (from: number, to: number) => (typeof navigator !== 'undefined' && navigator.onLine === false ? `${failedLabel(from, to)} ${OFFLINE}` : failedLabel(from, to));
 
 /**
@@ -103,7 +111,7 @@ function EntryList({ entries, total }: { entries: SeriesEntry[]; total: number }
     return (
         <ol className={styles.entries} start={entries[0]?.position ?? 1}>
             {entries.map((entry) => (
-                <li key={entry.photoId} className={styles.item}>
+                <li key={entry.photoId} className={styles.item} data-grow="">
                     <Link
                         id={`photo-${entry.photoId}`}
                         href={entry.href}
@@ -115,12 +123,12 @@ function EntryList({ entries, total }: { entries: SeriesEntry[]; total: number }
                     >
                         <SeriesPhoto image={entry.image} alt="" sizes={ENTRY_SIZES} frameClassName={styles.thumbFrame} crop="contain" />
                         {/* Unpadded, so the visible number is part of the link's name (WCAG 2.5.3). */}
-                        <span className={styles.position} data-position="">
+                        <span className={styles.position} data-position="" data-grow-copy="">
                             {entry.position}
                         </span>
                     </Link>
                     {(entry.title !== null || entry.description !== null) && (
-                        <p className={styles.caption}>
+                        <p className={styles.caption} data-grow-copy="">
                             {entry.title !== null && <span className={styles.entryTitle}>{entry.title}</span>}
                             {entry.description !== null && <span className={styles.description}>{entry.description}</span>}
                         </p>
@@ -386,7 +394,7 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
     const earlierState = restoring ? 'restoring' : loading === 'earlier' ? 'loading' : failed === 'earlier' ? 'error' : 'idle';
 
     return (
-        <section ref={section} className={styles.sequence} aria-labelledby="series-sequence" aria-busy={restoring ? true : undefined}>
+        <section ref={section} className={styles.sequence} data-shape={allUpright(serverPage, total) ? 'tall' : undefined} aria-labelledby="series-sequence" aria-busy={restoring ? true : undefined}>
             <h2 id="series-sequence" className={styles.sequenceHeading}>
                 {SEQUENCE_HEADING}
             </h2>

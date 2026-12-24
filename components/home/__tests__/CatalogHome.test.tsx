@@ -238,6 +238,74 @@ describe('CatalogHome', () => {
       expect(position()).toBe('04 / 04');
     });
 
+    it('moves with the Left and Right arrow keys, but not with a modifier, in a field, or during the opening', async () => {
+      await renderHome();
+      const press = (init: KeyboardEventInit, target: Element = document.body) =>
+        act(() => {
+          fireEvent.keyDown(target, init);
+        });
+      press({ key: 'ArrowRight' });
+      expect(position()).toBe('03 / 04');
+      load(3);
+      press({ key: 'ArrowRight' });
+      load(0);
+      expect(position()).toBe('04 / 04');
+      press({ key: 'ArrowLeft' });
+      load(3);
+      expect(position()).toBe('03 / 04');
+      press({ key: 'ArrowLeft', altKey: true });
+      press({ key: 'ArrowRight', repeat: true });
+      // The theme menu's radios keep their arrows.
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      main().append(radio);
+      press({ key: 'ArrowRight' }, radio);
+      radio.remove();
+      expect(position()).toBe('03 / 04');
+      expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
+    });
+
+    describe('a swipe', () => {
+      const touch = (target: Element, type: string, clientX: number, clientY = 300, init: PointerEventInit = {}) =>
+        act(() => {
+          target.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId: 7, isPrimary: true, bubbles: true, cancelable: true, clientX, clientY, ...init }));
+        });
+      const swipe = (target: Element, from: number, to: number, toY = 300, init: PointerEventInit = {}) => {
+        touch(target, 'pointerdown', from, 300, init);
+        touch(target, 'pointermove', (from + to) / 2, (300 + toY) / 2, init);
+        touch(target, 'pointermove', to, toY, init);
+        touch(target, 'pointerup', to, toY, init);
+      };
+
+      it('left is Next and right is Previous, over the photograph and the story', async () => {
+        await renderHome();
+        load(3);
+        swipe(main(), 400, 200);
+        load(0);
+        expect(position()).toBe('04 / 04');
+        swipe(screen.getByRole('heading', { level: 1 }), 200, 400);
+        load(3);
+        expect(position()).toBe('03 / 04');
+      });
+
+      it('does nothing during the opening, down the page, with a mouse, from the edge, on a control, or when cancelled', async () => {
+        await renderHome();
+        swipe(main(), 400, 200);
+        load(3);
+        swipe(main(), 400, 340, 600);
+        swipe(main(), 400, 200, 300, { pointerType: 'mouse' });
+        swipe(main(), 10, 300);
+        swipe(button('Next photograph'), 400, 200);
+        swipe(button('Open menu'), 400, 200);
+        touch(main(), 'pointerdown', 400);
+        touch(main(), 'pointermove', 200);
+        touch(main(), 'pointercancel', 200);
+        expect(position()).toBe('03 / 04');
+        expect(shownSlide()).toHaveAttribute('data-photo-id', id(3));
+        expect(mountedIds()).not.toContain(id(1));
+      });
+    });
+
     it('renders the same opening and order every time for one revision', async () => {
       const first = await renderHome();
       const html = first.container.innerHTML;
@@ -358,7 +426,7 @@ describe('CatalogHome', () => {
   });
 
   describe('loading and playback', () => {
-    it('stays loading until the opening photograph loads, then starts immersive and advances a full interval later', async () => {
+    it('stays loading until the opening photograph loads, then shows the chrome for one idle and advances a full interval later', async () => {
       await renderHome();
       expect(loading()).toBe('true');
       expect(screen.getByTestId('hero-reveal')).toHaveAttribute('data-loading', 'true');
@@ -370,10 +438,12 @@ describe('CatalogHome', () => {
       load(3);
       expect(loading()).toBe('false');
       expect(main()).toHaveAttribute('data-home-intro', 'settled');
-      expect(main()).toHaveAttribute('data-interface-state', 'immersive');
+      // The chrome up on its own holds nothing: the slideshow starts under it.
+      expect(main()).toHaveAttribute('data-interface-state', 'interactive');
       expect(holds()).toBe('');
       expect(playback()).toBe('advancing');
       advance(HOME_AUTO_ADVANCE_MS - 1);
+      expect(main()).toHaveAttribute('data-interface-state', 'immersive');
       expect(position()).toBe('03 / 04');
       advance(1);
       // The next one was mounted, and loads: the move lands.
@@ -393,6 +463,34 @@ describe('CatalogHome', () => {
       expect(position()).toBe('03 / 04');
       load(3);
       expect(playback()).toBe('advancing');
+      second.unmount();
+    });
+
+    it('coming back carries on from the photograph left on screen, whichever series the server picked this time', async () => {
+      const first = await renderHome(looped({ photos: ORDER.map((n) => photo(n)).concat(photo(8)) }));
+      load(3);
+      for (const n of [0, 4, 1, 8]) {
+        click('Next photograph');
+        load(n);
+      }
+      first.unmount();
+      // Photograph 8's record isn't one the server sends with this pick, and it still shows at once.
+      const second = await renderSecondVisit(looped({ photos: ORDER.map((n) => photo(n)) }));
+      expect(mountedIds()).toEqual([id(8)]);
+      expect(shownSlide().querySelector('img')).toHaveAttribute('alt', 'Described photograph 8');
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Fixture series B');
+      expect(position()).toBe('02 / 03');
+      second.unmount();
+    });
+
+    it('coming back to another revision starts on its own opening photograph', async () => {
+      const first = await renderHome();
+      load(3);
+      click('Next photograph');
+      load(0);
+      first.unmount();
+      const second = await renderSecondVisit(published({ revision: 'b' }));
+      expect(position()).toBe('03 / 04');
       second.unmount();
     });
 

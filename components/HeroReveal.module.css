@@ -63,14 +63,14 @@
 }
 
 /* The badge shows for 3 s once it's in place (data-lingering), then exactly
-   when Home's chrome does, and fades with v1.1.0's 1 s ease-in-out. In
-   Light, Bright and Black it sits above the scrim (--gah-badge-layer, 50, from
-   HomeChrome.module.css), so no theme's wash fogs it; it comes before the
+   when Home's chrome does. It fades with v1.1.0's 1 s ease-in-out at the end
+   of the 3 s, and with the chrome's own fade from then on (below). It sits
+   above the scrim, so no theme's wash fogs the face; it comes before the
    chrome in the DOM, so the chrome still paints over it, and badgePlace()
    keeps it clear of the chrome's text, and of its panel above the story
-   (P1-1). Dark is today's site, where it sits under the scrim. */
+   (P1-1). */
 .badge {
-  z-index: var(--gah-badge-layer, 42);
+  z-index: 50;
   opacity: 0;
   transition: opacity 1s ease-in-out;
 }
@@ -80,8 +80,8 @@
    statement and both links, whatever the nav, the panel's fade or the edges. Where it meets them the badge goes above
    the story, and where neither fits ('none') it sits beside the story anyway: the intro lands it there. With the text
    enlarged (HeroReveal's data-text-enlarged on Home's root) the chrome scrolls, so the copy can move under it in either
-   place, and above the scrim the title's ink would lie on the portrait, so it goes back under the scrim, as Dark's
-   always is, and the scrim carries the copy over it. */
+   place, and above the scrim the title's ink would lie on the portrait, so it goes back under the scrim, and the scrim
+   carries the copy over it. */
 main[data-text-enlarged] .badge:is([data-badge-place='side'], [data-badge-place='none']) {
   z-index: 42;
 }
@@ -96,6 +96,12 @@ main:not([data-text-enlarged]) .badge[data-badge-place='none'] {
 [data-interface-state='interactive'] .badge[data-landed],
 main:has([data-home-chrome] :focus-visible) .badge[data-landed] {
   opacity: 1;
+}
+
+/* Once its 3 s are over it's one of the controls, so it comes and goes with them, in the chrome's own time. The 1 s fade
+   is the opening's, for the end of those 3 s. */
+:is([data-interface-state='interactive'], [data-interface-state='receding']) .badge[data-landed]:not([data-lingering]) {
+  transition: opacity var(--motion-base) var(--ease-standard);
 }
 
 /* The intro never shows under reduced motion. HeroReveal renders none of it

@@ -44,7 +44,7 @@ type ViewerImage = NonNullable<PublishedViewerPhoto['photo']['image']>;
  * still there for everyone, and Retry, which loads the same files again in a
  * new image. Previous, Next, Close, and the reading area stay where they were.
  */
-function Photograph({ image, alt, zoomed, largest }: { image: ViewerImage; alt: string; zoomed: boolean; largest: number }) {
+function Photograph({ photoId, image, alt, zoomed, largest }: { photoId: string; image: ViewerImage; alt: string; zoomed: boolean; largest: number }) {
     const frame = useRef<HTMLElement>(null);
     const retryButton = useRef<HTMLButtonElement>(null);
     const [failed, setFailed] = useState(false);
@@ -76,6 +76,14 @@ function Photograph({ image, alt, zoomed, largest }: { image: ViewerImage; alt: 
         observer.observe(element);
         return () => observer.disconnect();
     }, [zoomed, failed, attempt]);
+    // On a slow connection the series page under the modal often has this photograph already, small: it stands in until
+    // the stage's own file arrives, over the 20 px blur. Before paint, and only for a photograph that isn't in yet.
+    useLayoutEffect(() => {
+        const shown = frame.current?.querySelector('img');
+        const small = document.getElementById(`photo-${photoId}`)?.querySelector('img');
+        if (!shown || shown.complete || !small?.complete || small.naturalWidth === 0) return;
+        shown.style.backgroundImage = [`url("${small.currentSrc}")`, shown.style.backgroundImage].filter(Boolean).join(', ');
+    }, [photoId, attempt]);
     // After Retry, focus goes where the visitor can act: the photograph's box once it shows, or Retry again if it failed again.
     useEffect(() => {
         if (!refocus) return;
@@ -268,7 +276,7 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                         </div>
                     ) : (
                         // Keyed on the file, so the next photograph starts without the last one's failure.
-                        <Photograph key={image.variants.w1200.webp.url} image={image} alt={photo.alt} zoomed={zoomedIn} largest={largest ?? image.variants.w1920.webp.width} />
+                        <Photograph key={image.variants.w1200.webp.url} photoId={photo.id} image={image} alt={photo.alt} zoomed={zoomedIn} largest={largest ?? image.variants.w1920.webp.width} />
                     )}
                     {nextPeek && <Peek key={viewer.nextPhotoId} side="next" peek={nextPeek} />}
                 </div>
@@ -286,15 +294,17 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                     {photo.caption !== null && <p className={styles.caption}>{photo.caption}</p>}
                 </div>
                 {(showDescription || (photo.description === null && pendingCopy !== null)) && (
-                    // The label goes with the text: hidden together, or heard together. The pending copy is never an alt.
+                    // The words follow the title as they are. Only the pending copy, a note and not the photograph's words, takes the label.
                     <div className={styles.description} aria-hidden={showDescription && altShown ? true : undefined}>
-                        <p className={styles.label}>{DESCRIPTION_LABEL}</p>
                         {showDescription ? (
                             <p className={styles.descriptionText}>{photo.description}</p>
                         ) : (
-                            <p className={styles.pending} data-description="pending">
-                                {pendingCopy}
-                            </p>
+                            <>
+                                <p className={styles.label}>{DESCRIPTION_LABEL}</p>
+                                <p className={styles.pending} data-description="pending">
+                                    {pendingCopy}
+                                </p>
+                            </>
                         )}
                     </div>
                 )}

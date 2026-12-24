@@ -259,7 +259,7 @@ async function expectClearOfPinned(page: Page) {
 
 /**
  * #179's frame: the photo's box is 4:3 stacked and 4:5 side by side. Stacked, its height is capped at
- * min(45svh, 28rem), so on a short window (640 by 400) or a tablet the cap wins over the ratio and the heading
+ * min(45svh, 28rem), so on a small phone or a tablet the cap wins over the ratio and the heading
  * stays in the first viewport.
  */
 async function expectFrameRatio(page: Page, layout: 'stacked' | 'side by side') {
@@ -397,9 +397,8 @@ test.describe('the statement and portrait', () => {
 test.describe('the statement and portrait at set sizes', () => {
     test.skip(({ isMobile }) => isMobile, 'Each test sets its own size. The checks above run on both projects.');
 
-    // #12's matrix: 640 by 400 is a short landscape phone, or 1280 by 800 at 200% zoom. At every size the heading
-    // starts inside the first viewport, under the portrait.
-    for (const [width, height] of [[320, 568], [390, 844], [640, 400], [768, 1024]] as const) {
+    // #12's matrix. At every size the heading starts inside the first viewport, under the portrait.
+    for (const [width, height] of [[320, 568], [390, 844], [768, 1024]] as const) {
         test(`stack portrait, statement, then links at ${width} by ${height}`, async ({ page }) => {
             await page.setViewportSize({ width, height });
             await openAbout(page);
@@ -408,6 +407,21 @@ test.describe('the statement and portrait at set sizes', () => {
             expect(await readabilityProblems(page)).toEqual([]);
             await expectClearOfPinned(page);
             await expectFrameRatio(page, 'stacked');
+            expect((await boxOf(heading(page))).top, "the heading's top is inside the first viewport").toBeLessThan(height);
+        });
+    }
+
+    // A phone on its side, and 640 by 400, which is also 1280 by 800 at 200% zoom. Stacked, the photo was a strip that
+    // cropped the face at the eyes.
+    for (const [width, height] of [[844, 390], [667, 375], [640, 400]] as const) {
+        test(`sit side by side on a short window at ${width} by ${height}, with the photo 4:5`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await openAbout(page);
+            await expectSideBySide(page);
+            await expectNoOverlap(page);
+            expect(await readabilityProblems(page)).toEqual([]);
+            await expectClearOfPinned(page);
+            await expectFrameRatio(page, 'side by side');
             expect((await boxOf(heading(page))).top, "the heading's top is inside the first viewport").toBeLessThan(height);
         });
     }
@@ -430,6 +444,20 @@ test.describe('the statement and portrait at set sizes', () => {
             await expectFrameRatio(page, 'side by side');
         });
     }
+
+    test('keep the portrait as large on a wider screen as at 1440, centred under the nav on a tall one', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await openAbout(page);
+        const widthOf = ({ left, right }: Box) => right - left;
+        const at1440 = widthOf(await boxOf(portrait(page)));
+        for (const [width, height] of [[1920, 1080], [2560, 1440]] as const) {
+            await page.setViewportSize({ width, height });
+            const frame = await boxOf(portrait(page));
+            expect(Math.abs(widthOf(frame) - at1440), `the portrait's width at ${width}`).toBeLessThanOrEqual(1);
+            const nav = await boxOf(primary(page));
+            expect(Math.abs(frame.top - nav.bottom - (height - frame.bottom)), `the room above and below it at ${height}`).toBeLessThanOrEqual(2);
+        }
+    });
 
     // The desktop project's pixel ratio is 1, so 41vw of 1280 is about 525 px, and the 800 px rung covers it.
     test('ask for the 800 px portrait rung or smaller at 1280 by 800', async ({ page }) => {

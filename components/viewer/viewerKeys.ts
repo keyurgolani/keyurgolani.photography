@@ -22,7 +22,7 @@ export function keyTaken(event: Partial<Pick<KeyboardEvent, 'repeat' | 'isCompos
  * The move an arrow key asks for, or null when it isn't one. Left and Right
  * move inside the series. A modifier means the key belongs to someone else
  * (Alt+Left is the browser's Back), an editable field keeps its caret keys,
- * and while the photograph is zoomed the arrows belong to its scroll region.
+ * and while the photograph is zoomed the arrows move that instead (panForKey).
  * Holding an arrow down moves once: its auto-repeats are ignored, as are a key
  * an input method is composing and one a handler before this one took (#178).
  */
@@ -34,7 +34,34 @@ export function stepForKey(event: StepKey, zoomed: boolean): ViewerStep | null {
     return step;
 }
 
+/** How far one arrow press moves the zoomed photograph, in CSS px. */
+export const PAN_STEP = 120;
+
+const PANS: Readonly<Record<string, { x: number; y: number }>> = {
+    ArrowLeft: { x: -1, y: 0 },
+    ArrowRight: { x: 1, y: 0 },
+    ArrowUp: { x: 0, y: -1 },
+    ArrowDown: { x: 0, y: 1 },
+};
+
+/**
+ * The way an arrow key moves the zoomed photograph when focus is outside it, as it is on Zoom right after a press, or
+ * null when the key isn't one of these. A held key goes on, as a scroll does. Focus on the photograph's own region
+ * scrolls it natively, so the shell asks only from outside it.
+ */
+export function panForKey(event: StepKey): { x: number; y: number } | null {
+    const pan = Object.hasOwn(PANS, event.key) ? PANS[event.key] : null;
+    if (pan === null || event.isComposing === true || event.defaultPrevented === true) return null;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isEditable(event.target)) return null;
+    return pan;
+}
+
 /** A Viewer URL, `/work/<slug>/photo/<photoId>`, so the host knows which links open it and when one is on screen. */
 export function isViewerPath(pathname: string | null): boolean {
     return pathname !== null && /^\/work\/[^/]+\/photo\/[^/]+\/?$/.test(pathname);
+}
+
+/** The last segment of a Viewer path, its photo ID. */
+export function photoIdOf(pathname: string): string {
+    return pathname.replace(/\/$/, '').split('/').pop() ?? '';
 }

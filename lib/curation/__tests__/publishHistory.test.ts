@@ -225,7 +225,7 @@ describe('accepted rules', () => {
         const restored = row({ sequence: 4, revision: 2, kind: 'rollback', previous: 3, live: true, replaced: null });
         restored.activation.acceptedRules = ['accent.contrast'];
         const [entry] = view([row({ sequence: 3, revision: 3, previous: 2 }), restored]).entries;
-        expect(entry.extra).toBe("Accepted at restore: an accent color that's hard to read on the Viewer's dark bands.");
+        expect(entry.extra).toBe("Accepted at restore: an accent color that's hard to read on the Viewer's dark ground.");
         expect(entry.extra).not.toMatch(/accent\./);
     });
 });
@@ -284,14 +284,14 @@ describe('the impact list', () => {
         const format = { code: 'accent.format', record: { kind: 'series' as const, id: 'ser_h' } };
         expect(editorialView([contrast], ['accent.contrast'], names.seriesName, 4)).toEqual({
             lead: "Today's checks flag one style on revision 4.",
-            rules: [{ id: 'accent.contrast', label: "Accept Salt Roads' accent color: it's hard to read on the Viewer's dark bands" }],
+            rules: [{ id: 'accent.contrast', label: "Accept Salt Roads' accent color: it's hard to read on the Viewer's dark ground" }],
             note: 'Restoring brings it back as it was, and History records that you accepted it.',
         });
         const two = editorialView([contrast, format], ['accent.contrast', 'accent.format'], names.seriesName, 4);
         expect(two).toEqual({
             lead: "Today's checks flag 2 styles on revision 4.",
             rules: [
-                { id: 'accent.contrast', label: "Accept Salt Roads' accent color: it's hard to read on the Viewer's dark bands" },
+                { id: 'accent.contrast', label: "Accept Salt Roads' accent color: it's hard to read on the Viewer's dark ground" },
                 { id: 'accent.format', label: "Accept Harbor Nights' accent color: it isn't a color the site can show" },
             ],
             note: 'Restoring brings them back as they were, and History records that you accepted them.',
@@ -429,11 +429,11 @@ describe("the dialog's answers", () => {
     });
 
     it('acceptance required: nothing restored, what is still unaccepted in owner words, and Load the updated page', () => {
-        expect(local(restoreResult('ACCEPTANCE_REQUIRED', facts({ reasons: ["Salt Roads' accent color: it's hard to read on the Viewer's dark bands"] })))).toEqual({
+        expect(local(restoreResult('ACCEPTANCE_REQUIRED', facts({ reasons: ["Salt Roads' accent color: it's hard to read on the Viewer's dark ground"] })))).toEqual({
             tone: 'alert',
             heading: "Revision 5 needs you to accept what today's checks flag",
             body: ['Nothing was restored. Revision 6 stays live.'],
-            list: ["Salt Roads' accent color: it's hard to read on the Viewer's dark bands."],
+            list: ["Salt Roads' accent color: it's hard to read on the Viewer's dark ground."],
             actions: ['close', 'reload'],
         });
     });
@@ -511,6 +511,6 @@ describe('a revision a photos verify failed (A7)', () => {
 
     it('words an override the command line recorded', () => {
         expect(acceptedWords(['verify.failed'])).toBe('a failed check from photos verify');
-        expect(acceptedWords(['accent.contrast', 'verify.failed'])).toBe("an accent color that's hard to read on the Viewer's dark bands and a failed check from photos verify");
+        expect(acceptedWords(['accent.contrast', 'verify.failed'])).toBe("an accent color that's hard to read on the Viewer's dark ground and a failed check from photos verify");
     });
 });

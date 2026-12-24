@@ -282,14 +282,26 @@ describe('closing the intercepted Viewer over the mounted page', () => {
         fireEvent.click(byId(`photo-${A}`));
         viewerOpen(A);
         view.rerender(<SeriesReturn {...PROPS} />);
-        // Moves inside the Viewer replace its entry and leave the page alone.
-        viewerOpen(B);
-        view.rerender(<SeriesReturn {...PROPS} />);
         expect(scrollTo).not.toHaveBeenCalled();
         navigation.pathname = '/work/harbor';
         view.rerender(<SeriesReturn {...PROPS} />);
         expect(scrollTo).toHaveBeenCalledWith({ top: 700, left: 0, behavior: 'instant' });
         expect(document.activeElement).toBe(byId(`photo-${A}`));
+        expect(returnState()).toBeUndefined();
+    });
+
+    it('lands on the photograph shown last instead, after moves inside the Viewer, and keeps the old offset out of it', () => {
+        const view = mount();
+        setScrollY(700);
+        fireEvent.click(byId(`photo-${A}`));
+        for (const photoId of [A, B]) {
+            viewerOpen(photoId);
+            view.rerender(<SeriesReturn {...PROPS} />);
+        }
+        navigation.pathname = '/work/harbor';
+        view.rerender(<SeriesReturn {...PROPS} />);
+        expect(scrollTo).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(byId(`photo-${B}`));
         expect(returnState()).toBeUndefined();
     });
 

@@ -167,6 +167,11 @@ describe('HeroReveal', () => {
     expect(badgeTag).toContain('data-lingering');
   });
 
+  it("the server's hole in the grain fits under a phone's portrait, 128 px, so no photograph rings it before the page runs", () => {
+    const html = renderToString(<HeroReveal isLoading onSettled={() => {}} portrait={PORTRAIT} />);
+    expect(html).toContain('circle 128px');
+  });
+
   it("a first visit loads over the grain with the portrait at the center, which glides to its place on v1.1.0's timings and stays as the badge", () => {
     const { overlay, portraitBox, badge, mask, phases, onSettled, setLoading, finishLanding } = renderReveal(true, { portrait: PORTRAIT });
     expect(overlay()).not.toBeNull();
@@ -703,6 +708,23 @@ describe('badgePlace', () => {
     expect(badgePlace(pixel.view, 320, nav(863), reaching)!.kind).toBe('none');
     // On a short phone held upright the place beside the story meets the title, so the badge goes above the story.
     expect(badgePlace(short, 256, nav(320), shortStory())!).toMatchObject({ kind: 'clear', dx: 0 });
+  });
+});
+
+describe('the badge once the opening is over (HeroReveal.module.css)', () => {
+  const transitionOf = (file: string, matches: (selector: string) => boolean) => {
+    const found: string[] = [];
+    postcss.parse(fs.readFileSync(path.join(process.cwd(), file), 'utf8')).walkRules((rule) => {
+      if (rule.selectors.some(matches)) rule.walkDecls('transition', (decl) => void found.push(decl.value));
+    });
+    return found;
+  };
+
+  it("fades with Home's chrome, in the chrome's own time, and keeps 1 s for the end of its 3 s", () => {
+    const [chrome] = transitionOf('components/home/HomeChrome.module.css', (selector) => selector === '.chrome');
+    const badge = 'components/HeroReveal.module.css';
+    expect(transitionOf(badge, (selector) => selector.endsWith('.badge[data-landed]:not([data-lingering])'))).toEqual([chrome]);
+    expect(transitionOf(badge, (selector) => selector === '.badge')).toEqual(['opacity 1s ease-in-out']);
   });
 });
 

@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState, type FormEvent } from 'rea
 import { Check, CircleAlert, CircleDashed, Clock, ExternalLink, RefreshCw, Undo2, type LucideIcon } from 'lucide-react';
 import curator from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
+import { useKeptAction } from '../keepPage';
 import { usePublishAnswer } from './HistoryContext';
 import { jumpTo } from './jump';
 import type { Answer } from '@/lib/curation/publish-facts';
@@ -159,7 +160,7 @@ interface DialogProps {
 /** The restore dialog: one mounted dialog across its phases, the typed reason kept in state. */
 function RestoreDialog({ plan, zone, staticOpen, action, onClose }: DialogProps) {
     const ref = useRef<HTMLDialogElement>(null);
-    const [state, dispatch, pending] = useActionState(action, RESTORE_IDLE);
+    const [state, dispatch, pending] = useActionState(useKeptAction(action), RESTORE_IDLE);
     // The form posts through the restore action, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const [reason, setReason] = useState('');

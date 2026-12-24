@@ -296,18 +296,18 @@ export interface DisplayFacts {
 }
 
 /** Spec: the approved line while a draft is pending. */
-export const DRAFT_LEAD = 'Authored changes require approval. Derived facts refresh from the validated catalog.';
-export const OUT_OF_DATE_COUNT = 'Out of date. Load the updated ledger to see what publishes now.';
+export const DRAFT_LEAD = 'This is what changes on the site. Nothing is public until you publish.';
+export const OUT_OF_DATE_COUNT = 'Out of date. Load the latest changes to see what publishes now.';
 export const FAILED_MOVED_COUNT = "The publish didn't finish. Publish again to finish it.";
 
 const changes = (n: number) => `${n} ${n === 1 ? 'change' : 'changes'}`;
 
-/** "9 changes for visitors: 5 authored, 4 derived. 2 block publishing." Health rows never count. */
+/** "9 changes for visitors: 5 you made, 4 automatic. 2 block publishing." Health rows never count. */
 export function countLine(ledger: Ledger, blockers: number, live = false): string {
     const authored = ledger.authored.length;
     const derived = ledger.derived.length;
     const total = authored + derived;
-    const head = live ? `${changes(total)} went live: ${authored} authored, ${derived} derived.` : `${changes(total)} for visitors: ${authored} authored, ${derived} derived.`;
+    const head = live ? `${changes(total)} went live: ${authored} you made, ${derived} automatic.` : `${changes(total)} for visitors: ${authored} you made, ${derived} automatic.`;
     if (live || blockers === 0) return head;
     return `${head} ${blockers} ${blockers === 1 ? 'blocks' : 'block'} publishing.`;
 }
@@ -407,7 +407,7 @@ export function rollbackWarning(n: number, reason: Extract<RollbackReadiness, { 
 /** The Validate answer's last clause about revision `n`, with its leading space, or nothing when the page can't say. */
 export function rollbackStakes(n: number, ready: RollbackReadiness): string {
     if (ready.state === 'failed') return ` ${rollbackWarning(n, ready.reason)}`;
-    return ready.state === 'unknown' ? '' : ` Revision ${n} stays rollback-ready.`;
+    return ready.state === 'unknown' ? '' : ` You can go back to revision ${n} afterwards.`;
 }
 
 /**
@@ -420,7 +420,7 @@ export function rollbackStakes(n: number, ready: RollbackReadiness): string {
 function rollbackLine(pending: boolean, active: RevisionFacts, previous: RevisionFacts | null, ready: RollbackReadiness = { state: 'live-ok' }): Pick<DisplayFacts['panel'], 'rollback' | 'rollbackTone'> {
     if (!pending) return { rollback: previous ? `Revision ${previous.number} is kept. Restore it from History, below.` : null };
     if (ready.state === 'failed') return { rollback: rollbackWarning(active.number, ready.reason), rollbackTone: 'alert' };
-    return { rollback: ready.state === 'unknown' ? null : `Last-known-good revision ${active.number} remains rollback-ready.` };
+    return { rollback: ready.state === 'unknown' ? null : `Revision ${active.number} stays live until you publish, and you can go back to it afterwards.` };
 }
 
 const PREVIEW_PANEL_TITLE = 'Visitor preview';
@@ -439,8 +439,8 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
     const blockers = fresh?.blockers ?? (answer?.kind === 'valid' ? [] : view.blockers);
     // A warning never blocks: the latest check's, when it carries them, else what the last check of this draft found.
     const warnings = (fresh ?? (answer?.kind === 'valid' ? answer : null))?.warnings ?? view.warnings ?? [];
-    const draftGroups = { authored: 'Authored · requires judgment', derived: 'Derived · recalculated automatically' };
-    const liveGroups = { authored: 'Authored', derived: 'Derived' };
+    const draftGroups = { authored: 'Your changes', derived: 'Automatic changes' };
+    const liveGroups = { authored: 'Your changes', derived: 'Automatic changes' };
     const draftLabels = { before: 'Published', after: 'This draft' };
     const liveLabels = { before: 'Before', after: 'Now live' };
     const hashes = (live: RevisionFacts, draft: boolean) => (draft ? `Draft ${view.draftHash} · Live ${live.hash}` : `Live ${live.hash}`);
@@ -527,7 +527,7 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
             heading: 'Preview your draft',
             countLine: OUT_OF_DATE_COUNT,
             revision: { current: `Current public revision ${pointer.number}`, hashes: hashes(pointer, false) },
-            ledgerHeading: 'Change ledger, out of date',
+            ledgerHeading: 'What changes, out of date',
             outOfDate: moved
                 ? `Base moved. Revision ${moved.number} went live after this page loaded, so this compares the draft against revision ${view.active.number}.`
                 : `This compares the draft this page loaded against revision ${view.active.number}.`,
@@ -541,7 +541,7 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
                 marker: 'Preview · not public',
                 frameTitle: 'Visitor preview of the draft catalog',
                 frameSrc: null,
-                frameNote: 'Load the updated ledger to preview the new draft.',
+                frameNote: 'Load the latest changes to preview the new draft.',
                 ...(answer?.kind === 'someone-published' ? rollbackLine(false, pointer, previous) : moved ? rollbackLine(false, pointer, null) : rollbackLine(true, view.active, null, view.rollbackReady)),
             },
             bar: { validate: 'hidden', publish: 'hidden', loadUpdated: true },
@@ -562,11 +562,11 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
     else if (!validated) reason = blocking > 0 ? `${blocking === 1 ? '1 change blocks' : `${blocking} changes block`} publishing. ${blocking === 1 ? 'Fix it' : 'Fix them'}, then validate.` : 'Publish unlocks after Validate revision passes.';
     return {
         mode: 'draft',
-        heading: `Preview catalog revision ${n}`,
+        heading: `Review revision ${n}`,
         lead: DRAFT_LEAD,
         countLine: countLine(ledger, blocking),
         revision: { current: `Current public revision ${view.active.number}`, hashes: hashes(view.active, true) },
-        ledgerHeading: 'Change ledger',
+        ledgerHeading: 'What changes',
         groups: draftGroups,
         compareLabels: draftLabels,
         publishedLabels: false,
@@ -600,7 +600,7 @@ export function resultCopy(answer: Answer, view: ScreenView, timeZone = 'UTC'): 
         case 'blocked-at-publish':
             return { tone: 'alert', heading: 'Nothing was published', body: [answer.lead, ...warningsLine(answer.warnings)] };
         case 'valid':
-            return { tone: 'done', heading: 'Catalog revision is valid', body: ['All references resolve. The previous public revision remains live.', answer.stakes, ...warningsLine(answer.warnings)] };
+            return { tone: 'done', heading: 'Ready to publish', body: ['Every check passed. Nothing is public yet.', answer.stakes, ...warningsLine(answer.warnings)] };
         case 'published':
             // The owner's words (v1.2.1), in place of the mockup's "published atomically" and its ETag line.
             return { tone: 'done', heading: `Revision ${answer.live.number} is live`, body: ['Visitors get it on their next page load.'] };

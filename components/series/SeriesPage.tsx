@@ -1,11 +1,15 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
+import { coverTravelName } from '@/components/coverTravel';
 import type { PublishedSeriesPage, SeriesFacts } from '@/lib/catalog/projections/series';
+import { workEntryId } from '@/components/work/titleId';
+import NextSeries from './NextSeries';
+import SeriesEndLinks from './SeriesEndLinks';
 import SeriesPhoto from './SeriesPhoto';
 import SeriesReturn from './SeriesReturn';
 import SeriesSequence from './SeriesSequence';
 import { coverSizes } from './seriesCopy';
-import { altOf, capturedSource, coverEntryName, locationsLabel, yearsLabel } from './seriesLabels';
+import { altOf, capturedSource, coverEntryName, locationLines, yearsLabel } from './seriesLabels';
 import { COVER_ID } from './returnPosition';
 import styles from './SeriesPage.module.css';
 
@@ -18,8 +22,9 @@ export interface SeriesPageProps {
 /** Interface copy for the derived facts, apart from the authored text. */
 export const FACTS_HEADING = 'From the published photographs';
 export const ALL_WORK = 'All work';
+export const NEXT_SERIES = 'Next series';
 /**
- * The top All work link's name (#5). Both links go to /work, and the contract's rule 2 gives every control a name of
+ * The top All work link's name (#5). Both links go to this series' entry on Work, and the contract's rule 2 gives every control a name of
  * its own, so the top one says where it goes. It starts with the visible words (WCAG 2.5.3), and the end one keeps
  * plain ALL_WORK.
  */
@@ -56,7 +61,11 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
                     <div className={styles.fact}>
                         <dt>{facts.locations.values.length === 1 ? 'Location' : 'Locations'}</dt>
                         <dd data-source={facts.locations.source}>
-                            {locationsLabel(facts.locations.values)}
+                            <ul>
+                                {locationLines(facts.locations.values).map((line) => (
+                                    <li key={line}>{line}</li>
+                                ))}
+                            </ul>
                             <span className={styles.source}>From the photograph records</span>
                         </dd>
                     </div>
@@ -69,9 +78,11 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
 /**
  * A published series in Gallery After Hours (#5): the title, the authored
  * statement, the cover as the one decisive photograph, the derived facts set
- * apart, then the authored sequence, cut into its chapters without
+ * apart under it, then the authored sequence, cut into its chapters without
  * reordering. An All work link sits above the title and another at the end,
- * so the way back is there at both ends of a long sequence. The sequence is
+ * with Work's own end links (SeriesEndLinks), so the way on is there at both ends of a long sequence, and before the
+ * end ones a link to the next series in the owner's order, by its cover and
+ * its title; after the last series there's none. The sequence is
  * SeriesSequence, which shows the server's page and loads the rest on Show
  * more and, after a deep entry (`?photo=`, B5), Show earlier (#6); every
  * prop it takes comes from the projection's allowlist.
@@ -86,13 +97,15 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
  */
 export default function SeriesPage({ page }: SeriesPageProps) {
     const { total, cover } = page;
+    // Back to this series' own entry, not to the top of a list many screens long.
+    const workHref = `${page.workHref}#${workEntryId(page.slug)}`;
     return (
         <main className={styles.page} data-catalog-revision={page.catalogRevision}>
             <article aria-labelledby="series-title">
                 <header className={styles.header}>
                     {/* A paragraph, not a nav: SiteNav is the page's one navigation landmark. */}
                     <p className={styles.back}>
-                        <Link href={page.workHref} className={styles.allWork} aria-label={ALL_WORK_TOP_NAME}>
+                        <Link href={workHref} className={styles.allWork} aria-label={ALL_WORK_TOP_NAME}>
                             {ALL_WORK}
                         </Link>
                     </p>
@@ -106,7 +119,6 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                             ))}
                         </div>
                     )}
-                    <Facts facts={page.facts} total={total} />
                 </header>
 
                 {cover && (
@@ -132,6 +144,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                                 crop={cover.crop}
                                 intrinsic
                                 frameClassName={styles.coverFrame}
+                                travelName={coverTravelName(page.slug)}
                             />
                         </Link>
                         <figcaption className={styles.stageNote}>
@@ -139,6 +152,9 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                         </figcaption>
                     </figure>
                 )}
+
+                {/* After the cover, so the words lead straight to the first photograph. */}
+                <Facts facts={page.facts} total={total} />
 
                 {/* Keyed by revision, series, and the server's page, so a new revision's page, or another page after a refresh for
                     ?photo= (B5), starts its own sequence and drops the old one's pages. */}
@@ -164,11 +180,10 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                     focusPhotoId={page.focusPhotoId}
                 />
 
-                <p className={styles.end}>
-                    <Link href={page.workHref} className={styles.allWork}>
-                        {ALL_WORK}
-                    </Link>
-                </p>
+                <div className={styles.end}>
+                    {page.next !== null && <NextSeries next={page.next} label={NEXT_SERIES} />}
+                    <SeriesEndLinks workHref={workHref} allWork={ALL_WORK} />
+                </div>
             </article>
         </main>
     );

@@ -57,9 +57,12 @@ describe('the public routes', () => {
             'app/api/curation/logout/route.ts',
             'app/api/curation/media/[photoId]/[assetRevision]/[profileId]/[variant]/route.ts',
             'app/curation/CuratorHeader.tsx',
+            'app/curation/PressLost.tsx',
+            'app/curation/SignOut.tsx',
             'app/curation/inbox/ArrivalStrip.tsx',
             // #14 (v2.0.0 A8): the bulk form, the error summary, and the poll with its offline state.
             'app/curation/inbox/BulkActions.tsx',
+            'app/curation/inbox/DraftNote.tsx',
             'app/curation/inbox/EmptyArrival.tsx',
             'app/curation/inbox/ErrorSummary.tsx',
             'app/curation/inbox/EventBadge.tsx',
@@ -80,6 +83,8 @@ describe('the public routes', () => {
             'app/curation/inbox/page.tsx',
             // #14: the wait for hydration that the Inbox's bulk and item forms share.
             'app/curation/inbox/useHydrated.ts',
+            // A press that got no answer: the page stays, and PressLost says so.
+            'app/curation/keepPage.ts',
             'app/curation/login/page.tsx',
             'app/curation/page.tsx',
             'app/curation/publish/HistoryContext.tsx',

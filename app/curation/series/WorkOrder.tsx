@@ -60,22 +60,27 @@ export function WorkOrderEditor({ work, activeRevisionId }: { work: WorkOrderVie
                         const place = `${index + 1}. ${entry.title}`;
                         return (
                             <li key={entry.id} className={series.workRow} data-series={entry.id}>
-                                <span className={series.memberName}>{place}</span>
-                                <span className={series.tag} data-visibility={entry.visibility}>
-                                    {VISIBILITY_LABEL[entry.visibility]}
+                                <span className={series.memberText}>
+                                    <span className={series.memberName}>{place}</span>
+                                    <span className={series.memberNotes}>
+                                        <span className={series.tag} data-visibility={entry.visibility}>
+                                            {VISIBILITY_LABEL[entry.visibility]}
+                                        </span>
+                                    </span>
                                 </span>
+                                {/* As a photograph's in its series: where the row is narrow, icons alone, each still named (series.module.css). */}
                                 <span className={series.memberActions}>
                                     <button type="button" className={styles.button} data-control="up" aria-label={`Move up: ${place}`} onClick={() => move(entry.id, index, 'up')} {...offWhile(pending || index === 0)}>
                                         <ArrowUp size={16} aria-hidden="true" />
-                                        Move up
+                                        <span className={series.actionWord}>Move up</span>
                                     </button>
                                     <button type="button" className={styles.button} data-control="down" aria-label={`Move down: ${place}`} onClick={() => move(entry.id, index, 'down')} {...offWhile(pending || index === count - 1)}>
                                         <ArrowDown size={16} aria-hidden="true" />
-                                        Move down
+                                        <span className={series.actionWord}>Move down</span>
                                     </button>
-                                    <button type="button" className={styles.button} aria-label={`Take off Work: ${place}`} onClick={() => send('work-order', { seriesId: entry.id, move: 'off' })} {...offWhile(pending)}>
+                                    <button type="button" className={`${styles.button} ${series.takeOut}`} aria-label={`Take off Work: ${place}`} onClick={() => send('work-order', { seriesId: entry.id, move: 'off' })} {...offWhile(pending)}>
                                         <X size={16} aria-hidden="true" />
-                                        Take off Work
+                                        <span className={series.actionWord}>Take off Work</span>
                                     </button>
                                 </span>
                             </li>

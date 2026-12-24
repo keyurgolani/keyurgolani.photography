@@ -231,6 +231,17 @@ test.describe('the #1 checks', () => {
         });
     }
 
+    test('four tiles sit four across or two by two, never three and one', async ({ page, isMobile }) => {
+        test.skip(isMobile, 'It sets its own widths, on the desktop project.');
+        for (const width of [640, 720, 768, 1024, 1100, 1200, 1240, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await openAbout(page);
+            const tops = await links(page).evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().top)));
+            const rows = [...new Set(tops)].map((top) => tops.filter((other) => other === top).length);
+            expect([[4], [2, 2]], `the rows at ${width}`).toContainEqual(rows);
+        }
+    });
+
     test('a fine pointer lights a link on hover, and a touch screen never does', async ({ page, isMobile }) => {
         await openAbout(page);
         await settled(page);

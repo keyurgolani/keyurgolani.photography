@@ -28,15 +28,43 @@
 
   --site-nav-height: 3.5rem;
   --site-gutter: clamp(1rem, 3.3vw, 3rem);
-  --motion-fast: 160ms;
-  --motion-base: 220ms;
+  /* Motion: a control's answer, a surface coming or going, and a slow drift. Every stylesheet takes its durations from
+     these, but for the few set pieces styles/__tests__/motionTokens.test.ts names. components/motion/tokens.ts has the
+     same values for scripts. */
+  --motion-fast: 150ms;
+  --motion-base: 300ms;
+  --motion-slow: 600ms;
   --ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --ease-spring: linear(0, 0.3 9%, 0.72 20%, 0.96 31%, 1.03 41%, 1.02 55%, 1);
+
+  /* Glass (styles/glass.css). A sheet's soft ink keeps 4.5:1 over any photograph at --glass-tint, and a control's full
+     ink at --glass-tint-control, with the sheen and the pointer's light on top (styles/__tests__/glass.test.ts). */
+  --glass-tint: 66%;
+  --glass-tint-control: 45%;
+  --glass-tone: brightness(0.5);
+  --glass-filter: blur(16px) saturate(1.8) var(--glass-tone);
+  --glass-filter-sheet: blur(28px) saturate(1.8) var(--glass-tone);
+  --glass-edge: rgba(255, 255, 255, 0.4);
+  --glass-glow: rgba(255, 255, 255, 0.07);
+  --glass-sheen: linear-gradient(170deg, rgba(255, 255, 255, 0.07), transparent 55%);
+  --glass-highlight: inset 0 1px 0 color-mix(in srgb, var(--glass-edge) 40%, transparent), inset 0 -1px 0 rgb(0 0 0 / 0.18);
+  --glass-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.45);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion-fast: 0ms; --motion-base: 0ms; }
+  :root { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 0ms; }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  :root { --gah-glass: var(--gah-ground); --gah-glass-blur: 0px; }
+/* Glass goes solid where the visitor asks for less transparency or more contrast. styles/themes.css repeats this for the
+   themes, whose own blocks would otherwise outrank it. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root { --gah-glass: var(--gah-ground); --gah-glass-blur: 0px; --glass-tint: 100%; --glass-tint-control: 100%; --glass-filter: none; --glass-filter-sheet: none; --glass-sheen: none; }
+}
+
+/* No backdrop to soften, so the tint does the work alone. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-tint: 94%; --glass-tint-control: 94%; }
 }

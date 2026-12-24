@@ -42,7 +42,7 @@ function Step({ step, href, actions }: { step: ViewerStep; href: string | null; 
     const classes = `${styles.step} ${className}`;
     if (actions === null && href !== null) {
         return (
-            <Link href={href} replace prefetch={false} className={classes} aria-label={label} data-viewer-step={step}>
+            <Link href={href} replace prefetch={false} className={classes} aria-label={label} data-viewer-step={step} data-glass="control">
                 {icon}
             </Link>
         );
@@ -54,6 +54,7 @@ function Step({ step, href, actions }: { step: ViewerStep; href: string | null; 
             aria-label={label}
             aria-disabled={href === null ? 'true' : undefined}
             data-viewer-step={step}
+            data-glass="control"
             onClick={actions === null ? undefined : () => actions.step(step)}
         >
             {icon}
@@ -82,7 +83,7 @@ export default function ViewerChrome({ state, mode, headingId, zoomed, onZoom, a
         <>
             <header className={styles.header}>
                 {mode === 'modal' && actions !== null ? (
-                    <button type="button" className={styles.control} onClick={actions.close}>
+                    <button type="button" className={styles.control} onClick={actions.close} data-viewer-close="">
                         <X aria-hidden="true" size={18} />
                         {CLOSE_LABEL}
                     </button>

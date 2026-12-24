@@ -777,7 +777,7 @@ export function panelLines(diff: CatalogDiff, candidate: CandidateContent, activ
     const nowCount = now?.derived.photoCount ?? 0;
     const count = was && was.derived.photoCount !== nowCount ? `${name}: ${nowCount} ${nowCount === 1 ? 'photograph' : 'photographs'}, was ${was.derived.photoCount}` : `${name}: ${nowCount} ${nowCount === 1 ? 'photograph' : 'photographs'}`;
     const touched = (field: string) => diff.changes.some((change) => change.visible && change.record.kind === 'series' && change.record.id === seriesId && change.field === field);
-    const statement = touched('statement') ? 'The statement changes.' : 'The authored statement stays exactly as published.';
+    const statement = touched('statement') ? 'The statement changes.' : 'The statement stays as published.';
     const short = touched('shortStatement') ? ' The short statement changes.' : '';
     return { count, copyLine: `${statement}${short}` };
 }

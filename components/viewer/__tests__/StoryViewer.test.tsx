@@ -103,6 +103,32 @@ describe('StoryViewer', () => {
         for (const url of urls.split(/[\s,]+/).filter((part) => part.startsWith('/'))) expect(url).toMatch(/^\/media\//);
     });
 
+    it("shows the series page's small file until its own arrives, and only one that page has loaded", () => {
+        const small = document.createElement('a');
+        small.id = `photo-${PHOTO_ID}`;
+        const thumb = small.appendChild(document.createElement('img'));
+        thumb.dataset.small = '';
+        document.body.append(small);
+        const complete = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockImplementation(function (this: HTMLImageElement) {
+            return 'small' in this.dataset;
+        });
+        const width = vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(0);
+        vi.spyOn(HTMLImageElement.prototype, 'currentSrc', 'get').mockReturnValue('http://localhost/media/a/w400.avif');
+        const shown = () => screen.getByRole('img', { name: 'A fixture description of the visible scene.' }).style.backgroundImage;
+        const first = renderViewer();
+        expect(shown(), 'not loaded there either').toBe('');
+        first.unmount();
+        width.mockReturnValue(294);
+        const second = renderViewer();
+        expect(shown()).toContain('w400.avif');
+        second.unmount();
+        complete.mockReturnValue(true);
+        renderViewer();
+        expect(shown(), 'its own is in').toBe('');
+        small.remove();
+        vi.restoreAllMocks();
+    });
+
     it('moves inside the series with links that replace the history entry and stop at the ends', () => {
         const { unmount } = renderViewer();
         expect(screen.getByRole('link', { name: 'Previous photograph' })).toHaveAttribute('href', '/work/fixture/photo/ph_00000000-0000-4000-8000-000000000002');
@@ -302,11 +328,11 @@ describe('StoryViewer', () => {
             renderViewer({ viewer: model(photo) });
             expect(spoken()).toBe(1);
             expect(screen.getByRole('img', { name: DESCRIPTION })).toBeInTheDocument();
-            const shown = label();
-            // Without a caption the reading area still shows it, with its label, both hidden from a screen reader.
+            // Without a caption the reading area still shows it, hidden from a screen reader.
+            const shown = screen.queryByText(DESCRIPTION);
+            expect(shown === null).toBe(!('caption' in photo));
             if (shown !== null) {
                 expect(isInaccessible(shown)).toBe(true);
-                expect(isInaccessible(screen.getByText(DESCRIPTION))).toBe(true);
                 expect(shown.parentElement).toHaveAttribute('aria-hidden', 'true');
             }
         });
@@ -314,7 +340,8 @@ describe('StoryViewer', () => {
         it('shows the description, hidden, only when there\'s no caption', () => {
             renderViewer({ viewer: model({ caption: null }) });
             expect(screen.getByText(DESCRIPTION)).toBeVisible();
-            expect(label()).toBeVisible();
+            // It follows the title as it is: only the pending copy takes a label.
+            expect(label()).toBeNull();
         });
 
         it('is heard once zoomed', () => {
@@ -329,7 +356,7 @@ describe('StoryViewer', () => {
                 const { unmount } = renderViewer({ viewer: model({ caption, image: null, shareImage: null }) });
                 expect(screen.queryByRole('img')).toBeNull();
                 expect(spoken()).toBe(1);
-                expect(isInaccessible(label()!)).toBe(false);
+                expect(isInaccessible(screen.getByText(DESCRIPTION))).toBe(false);
                 unmount();
             }
         });
@@ -339,7 +366,7 @@ describe('StoryViewer', () => {
             fireEvent.error(screen.getByRole('img', { name: DESCRIPTION }));
             expect(screen.queryByRole('img')).toBeNull();
             expect(spoken()).toBe(1);
-            expect(isInaccessible(label()!)).toBe(true);
+            expect(isInaccessible(document.querySelector<HTMLElement>('section [aria-hidden="true"] > p')!)).toBe(true);
             expect(document.querySelector('[data-photo="unavailable"]')).toHaveTextContent(DESCRIPTION);
         });
 

@@ -5,6 +5,7 @@ import { Check, ChevronDown, CircleAlert, Clock, ExternalLink, FileCheck2, Link2
 import curator from '../curator.module.css';
 import { itemUrl } from '../inbox/journey';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
+import { useKeptAction } from '../keepPage';
 import PreviewFrame from '@/components/curation/PreviewFrame';
 import { PublishAnswerContext } from './HistoryContext';
 import { localize } from '@/lib/curation/publish-history';
@@ -265,7 +266,7 @@ function RefusalStrip({ text }: { text: string }) {
                 {text}
             </p>
             <a className={`${curator.linkButton} ${styles.primaryLink}`} href="/curation/publish">
-                Load the updated ledger
+                Load the latest changes
             </a>
         </div>
     );
@@ -322,7 +323,7 @@ function FixAction({ row, fix, ctx }: { row: LedgerRow; fix: Fix; ctx: FixContex
                         >
                             Cancel
                         </a>
-                        {/* A refused review would only be refused again, so Load the updated ledger is the one primary then. */}
+                        {/* A refused review would only be refused again, so Load the latest changes is the one primary then. */}
                         <button
                             type="submit"
                             className={`${curator.button} ${curator.primary}`}
@@ -683,7 +684,7 @@ function ResultSlot({ answer, view, facts, ctx, zone }: { answer: Answer | null;
     );
 }
 
-/** The sticky bar: one form whose submits are Validate and Publish, or, out of date, Load the updated ledger alone. */
+/** The sticky bar: one form whose submits are Validate and Publish, or, out of date, Load the latest changes alone. */
 function ActionBar({ view, facts, pending, sent, ctx, historyParams }: { view: ScreenView; facts: DisplayFacts; pending: boolean; sent: Intent | null; ctx: FixContext; historyParams?: PublishScreenProps['historyParams'] }) {
     const ready = useHydrated();
     const bar = facts.bar;
@@ -694,7 +695,7 @@ function ActionBar({ view, facts, pending, sent, ctx, historyParams }: { view: S
                 <div className={styles.buttons}>
                     <a id="load-updated" className={`${curator.linkButton} ${styles.primaryLink}`} href="/curation/publish">
                         <RefreshCw size={16} aria-hidden="true" />
-                        Load the updated ledger
+                        Load the latest changes
                     </a>
                 </div>
             </div>
@@ -804,7 +805,7 @@ interface PublishScreenProps {
 const POINTER_MOVED: ReadonlySet<Answer['kind']> = new Set(['published', 'already-live', 'someone-published']);
 
 export default function PublishScreen({ view, previewHref, openFix, action, history, historyParams, watch }: PublishScreenProps) {
-    const [state, dispatch, pending] = useActionState(action, IDLE_STATE);
+    const [state, dispatch, pending] = useActionState(useKeptAction(action), IDLE_STATE);
     // A9's watch: what it last announced, and the live revision once the base moved.
     const [watchLine, setWatchLine] = useState('');
     const [baseMoved, setBaseMoved] = useState<RevisionFacts | null>(null);
@@ -828,7 +829,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
         if (pending) setWatchLine('');
     }, [pending]);
 
-    // A9 review: Base moved takes Validate and Publish away; focus that was on one goes to Load the updated ledger.
+    // A9 review: Base moved takes Validate and Publish away; focus that was on one goes to Load the latest changes.
     useEffect(() => {
         if (!baseMoved) return;
         const active = document.activeElement;

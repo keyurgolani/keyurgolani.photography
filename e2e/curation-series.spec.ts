@@ -384,7 +384,7 @@ test('shows visitors none of it until a publish, and the published series\' chan
     await open(page, '/curation/publish');
     const bar = page.locator('main form[data-sticky-bar]');
     await bar.locator('button[value="validate"]').click();
-    await expect(page.locator('#result-heading')).toHaveText('Catalog revision is valid');
+    await expect(page.locator('#result-heading')).toHaveText('Ready to publish');
     await bar.locator('button[value="publish"]').click();
     await expect(page.locator('#result-heading')).toHaveText(/^Revision \d+ is live$/);
 

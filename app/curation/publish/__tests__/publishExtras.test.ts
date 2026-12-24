@@ -151,7 +151,7 @@ describe('Use the published value (A9)', () => {
         for (const junk of junks) {
             const state = await publishAction(IDLE_STATE, publishedForm(screen, row, junk));
             // A9 review should-fix 8: refused by the action's own checks, not by the writer further on.
-            expect(state.answer, JSON.stringify(junk)).toMatchObject({ kind: 'fix-refused', text: "The page sent a change it didn't show, so nothing was written. Load the updated ledger." });
+            expect(state.answer, JSON.stringify(junk)).toMatchObject({ kind: 'fix-refused', text: "The page sent a change it didn't show, so nothing was written. Load the latest changes." });
         }
         expect(folderBytes(fixture.root)).toEqual(before);
     });
@@ -226,7 +226,7 @@ describe('the watch (A9)', () => {
         expect(folderBytes(fixture.root)).toEqual(before);
     });
 
-    it('shows Base moved: the ledger goes out of date and the bar offers only Load the updated ledger', async () => {
+    it('shows Base moved: the ledger goes out of date and the bar offers only Load the latest changes', async () => {
         const screen = await view();
         const facts = displayFacts(screen, null, '/curation/preview/x', { revisionId: `rev_${'b'.repeat(64)}`, number: 3, hash: 'bbbbbbbb' });
         expect(facts).toMatchObject({ mode: 'out-of-date', revision: { current: 'Current public revision 3' }, bar: { loadUpdated: true } });
@@ -258,7 +258,7 @@ describe('the r1, r2, rollback walk (A9)', () => {
             await retitle('Walk title two');
             const equal = await view();
             expect(equal.draftId).toBe(r2.revisionId);
-            expect(displayFacts(equal, null, null)).toMatchObject({ heading: 'Preview catalog revision 2', revision: { current: 'Current public revision 1' } });
+            expect(displayFacts(equal, null, null)).toMatchObject({ heading: 'Review revision 2', revision: { current: 'Current public revision 1' } });
             await retitle('Walk title three');
             const fresh = await view();
             expect(fresh.draftNumber).toBe(3);

@@ -94,7 +94,7 @@ test('announces a row that went stale after the page loaded, once a minute passe
     const said = () => page.evaluate(() => (window as unknown as { said: string[] }).said.filter((text) => /went stale/.test(text)).length);
     await reopenBreakwater(fixture);
     await page.clock.fastForward(60_000);
-    await expect(liveRegion(page)).toHaveText(/went stale after this page loaded: .*Breakwater, first light.*Load the updated ledger to review/);
+    await expect(liveRegion(page)).toHaveText(/went stale after this page loaded: .*Breakwater, first light.*Load the latest changes to review/);
     await expect.poll(said).toBe(1);
     // Said once: the next minute's answer names nothing new, so the region is not written again.
     await page.clock.fastForward(60_000);
@@ -102,17 +102,17 @@ test('announces a row that went stale after the page loaded, once a minute passe
     expect(await said()).toBe(1);
 });
 
-test('says Base moved once another revision went live, and offers only Load the updated ledger', async ({ page }) => {
+test('says Base moved once another revision went live, and offers only Load the latest changes', async ({ page }) => {
     await page.clock.install();
     await open(page);
     await fixBoth(fixture);
     await publishFromCli(fixture);
     await page.clock.fastForward(60_000);
-    await expect(liveRegion(page)).toHaveText('Base moved. Revision 3 went live after this page loaded. Load the updated ledger.');
+    await expect(liveRegion(page)).toHaveText('Base moved. Revision 3 went live after this page loaded. Load the latest changes.');
     await expect(page.getByText(/^Base moved\. Revision 3 went live after this page loaded, so this compares the draft against revision 2\.$/)).toBeVisible();
     await expect(page.getByText('Current public revision 3')).toBeVisible();
     // Out of date, the bar has no submit, so it's a plain container rather than the form (as curation-publish.spec.ts finds it).
-    await expect(page.locator('main [data-sticky-bar]').getByRole('link', { name: 'Load the updated ledger' })).toBeVisible();
+    await expect(page.locator('main [data-sticky-bar]').getByRole('link', { name: 'Load the latest changes' })).toBeVisible();
     await expect(page.locator('main button[value="validate"]')).toHaveCount(0);
 });
 
@@ -122,7 +122,7 @@ test('names the revisions through r1, r2 and a rollback to r1: revision 1 is liv
     expect(back.outcome, back.message).toBe('ROLLED_BACK');
     await open(page);
     await expect(page.getByText('Current public revision 1')).toBeVisible();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Preview catalog revision 3');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Review revision 3');
     await expect(bar(page).locator('button[value="publish"]')).toHaveText('Publish revision 3');
 });
 

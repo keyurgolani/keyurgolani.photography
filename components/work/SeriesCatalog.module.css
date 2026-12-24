@@ -11,7 +11,8 @@
 
 .header {
   max-width: 40rem;
-  padding: clamp(3rem, 9vw, 7.5rem) 0 clamp(2rem, 4vw, 3.5rem);
+  /* Short: the heading is a label here, so the first entry fits a laptop's first screen, count and all. */
+  padding: clamp(2rem, 4.5vw, 4rem) 0 clamp(1.5rem, 2.5vw, 2.25rem);
 }
 
 /* The serif and its weight come from the global heading rule. */
@@ -20,6 +21,8 @@
   font-size: var(--gah-type-display);
   line-height: var(--gah-display-leading);
   letter-spacing: var(--gah-display-tracking);
+  /* Back to top lands on the title and shows the navigation above it too. */
+  scroll-margin-top: 50vh;
 }
 
 .empty {
@@ -34,7 +37,8 @@
 .list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(2.5rem, 6vw, 4rem) clamp(1rem, 2.5vw, 2rem);
+  --work-gap: clamp(1rem, 2.5vw, 2rem);
+  gap: clamp(2.5rem, 6vw, 4rem) var(--work-gap);
   align-items: start;
   margin: 0;
   padding: 0;
@@ -43,6 +47,12 @@
 
 .item {
   min-width: 0;
+}
+
+/* A series page's All work links land on its entry, clear of the screen's top by html's scroll padding. The first row
+   lands on the page's top instead, title and navigation in view. */
+.item:first-child {
+  scroll-margin-top: 100vh;
 }
 
 /* The entry: the cover and the copy, and the box its title link's target stretches over (#171). The cover wears the
@@ -100,6 +110,12 @@
   box-shadow: var(--work-surround);
 }
 
+/* The photograph's own box, which travels to the series page without its surround (components/coverTravel.ts). */
+.frame > picture {
+  position: absolute;
+  inset: 0;
+}
+
 .cover {
   position: absolute;
   inset: 0;
@@ -139,6 +155,20 @@
   .entry {
     --work-surround: var(--gah-surround-sm, none);
     --work-room: var(--gah-room-sm, 0px);
+  }
+}
+
+/* On a phone every cover is the column wide, so an upright one takes an upright frame: 4:3 would keep 60% of its height
+   and cut a portrait off at the chin. Above 768 px the row sets the shape (below). */
+@media (max-width: 767.98px) {
+  /* No taller than 82svh, as a series page's cover is, by its width so its crop stays: a phone held sideways sees all of it. */
+  .frame {
+    width: min(100%, calc(82svh * 4 / 3));
+  }
+
+  .frame[data-shape='tall'] {
+    aspect-ratio: 4 / 5;
+    width: min(100%, calc(82svh * 4 / 5));
   }
 }
 
@@ -187,17 +217,112 @@
   }
 }
 
+/* The pointed-at entry steps forward: its cropped cover grows slowly inside its frame, its count fills as a pill with an
+   arrow beside it, and the other photographs step back. Keyboard focus does the same, but for the pill. The neighbours dim by filter, not
+   opacity, which scroll-grow drives, and only their photographs do, so no words lose contrast. The arrow is drawn, not
+   said. At rest nothing here changes the page. */
+.frame {
+  transition: filter var(--motion-base) var(--ease-standard);
+}
+
+.cover {
+  transition: transform var(--motion-slow) var(--ease-standard);
+}
+
+/* No pill here: the focus ring runs along the entry's edge and would cut through it. */
+.entry:has(.link:focus-visible) .count {
+  position: relative;
+  width: fit-content;
+  color: var(--gah-ink);
+}
+
+.entry:has(.link:focus-visible) .count::after {
+  content: '\2192';
+  content: '\2192' / '';
+  position: absolute;
+  left: calc(100% + 0.75em);
+}
+
+.list:has(.link:focus-visible) .entry:not(:has(.link:focus-visible)) .frame {
+  filter: opacity(0.92) saturate(0.9);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .entry:hover .count {
+    position: relative;
+    width: fit-content;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--gah-ink) 14%, var(--gah-ground));
+    box-shadow: 0 0 0 0.35em color-mix(in srgb, var(--gah-ink) 14%, var(--gah-ground));
+    color: var(--gah-ink);
+  }
+
+  .entry:hover .count::after {
+    content: '\2192';
+    content: '\2192' / '';
+    position: absolute;
+    left: calc(100% + 0.75em);
+  }
+
+  .list:has(.entry:hover) .entry:not(:hover) .frame {
+    filter: opacity(0.92) saturate(0.9);
+  }
+}
+
+/* What moves, only where motion is allowed. */
+@media (prefers-reduced-motion: no-preference) {
+  .entry:has(.link:focus-visible) .frame[data-cover='cover'] .cover {
+    transform: scale(1.03);
+  }
+
+  .entry:has(.link:focus-visible) .count::after {
+    animation: arrow-in var(--motion-base) var(--ease-enter);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .entry:hover .frame[data-cover='cover'] .cover {
+    transform: scale(1.03);
+  }
+
+  .entry:hover .count {
+    transition: background-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+  }
+
+  .entry:hover .count::after {
+    animation: arrow-in var(--motion-base) var(--ease-enter);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .entry:active .frame[data-cover='cover'] .cover {
+    transform: scale(0.995);
+  }
+}
+
+@keyframes arrow-in {
+  from {
+    opacity: 0;
+    translate: -4px 0;
+  }
+}
+
 /* Above 768 px the entries pair up, wide and narrow, alternating by row, so
-   they read as separate bodies of work rather than a uniform grid. */
+   they read as separate bodies of work rather than a uniform grid. Both covers in a row are one height, so they end on
+   one line and the titles start on one. */
 @media (min-width: 768px) {
   /* The column gap reserves both neighbours' surrounds, so two frames never read as one double line. */
   .list {
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: calc(clamp(1rem, 2.5vw, 2rem) + 2 * var(--gah-room-md, 0px));
+    --work-gap: calc(clamp(1rem, 2.5vw, 2rem) + 2 * var(--gah-room-md, 0px));
   }
 
   .item {
     grid-column: span 5;
+  }
+
+  .item:nth-child(2) {
+    scroll-margin-top: 100vh;
   }
 
   .item:nth-child(4n + 1),
@@ -205,14 +330,38 @@
     grid-column: span 7;
   }
 
-  .item:nth-child(4n + 1) .frame,
-  .item:nth-child(4n) .frame {
-    aspect-ratio: 3 / 2;
+  /* No row is taller than 82svh either, so a cover and its title share a screen on a phone held sideways and on a very
+     wide monitor. The columns hold, so a capped cover shows more of a landscape's width for its height. */
+  .frame {
+    width: 100%;
+    max-height: 82svh;
   }
 
+  .item:nth-child(4n + 1) .frame,
+  .item:nth-child(4n) .frame {
+    aspect-ratio: 4 / 3;
+  }
+
+  .item:nth-child(4n + 2),
+  .item:nth-child(4n + 3) {
+    container-type: inline-size;
+  }
+
+  /* The wide cover's height, from the narrow column's width. With c a grid column and g the gap, wide is 7c + 6g across
+     and narrow 5c + 4g, so three quarters of the wide is 1.05 of the narrow plus 0.3g. A browser without cqi keeps the
+     shape, which comes close. */
   .item:nth-child(4n + 2) .frame,
   .item:nth-child(4n + 3) .frame {
-    aspect-ratio: 4 / 5;
+    aspect-ratio: 12 / 13;
+    width: 100%;
+    height: calc(105cqi + 0.3 * var(--work-gap));
+  }
+
+  /* An upright cover with no focal point of its own loses its foot to the row's height, not its head, and grows from its
+     top edge. */
+  .frame[data-cover='cover'][data-keep='top'] .cover {
+    object-position: 50% 0;
+    transform-origin: 50% 0;
   }
 }
 
@@ -241,6 +390,47 @@
 
 @media (min-width: 768px) {
   :global(html[data-theme='black']) .list {
-    column-gap: 2px;
+    --work-gap: 2px;
+  }
+}
+
+/* The page's end (WorkFoot.tsx), as a series page ends: a rule, then links in the look of its All work link. */
+.foot {
+  padding: 0 var(--site-gutter) 1.25rem;
+  background: var(--gah-ground);
+}
+
+.footLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75rem;
+  margin: 0;
+  padding: 1.25rem 0 0;
+  border-top: 1px solid var(--gah-rule);
+  list-style: none;
+}
+
+.footLink {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--gah-ink);
+  font-family: var(--gah-font-sans);
+  font-size: var(--gah-type-ui);
+  letter-spacing: var(--gah-label-tracking);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: text-underline-offset var(--motion-base) var(--ease-standard);
+}
+
+.footLink:focus-visible {
+  text-underline-offset: 0.4em;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .footLink:hover {
+    text-underline-offset: 0.4em;
   }
 }

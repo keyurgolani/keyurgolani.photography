@@ -30,7 +30,7 @@ export const ACCEPTANCE = [
   { name: 'a collapsed group', area: 'Publish', title: [/collapsed/i], body: [/collapsed/, /expanded/] },
   { name: 'a review', area: 'Publish', title: [/review/i], body: [/mark reviewed/i] },
   { name: 'the stale live region', area: 'Publish', title: [/stale/i, /live region/i], body: [/went stale/] },
-  { name: 'Base moved', area: 'Publish', title: [/Base moved/], body: [/Load the updated ledger/] },
+  { name: 'Base moved', area: 'Publish', title: [/Base moved/], body: [/Load the latest changes/] },
   { name: 'the Inbox list and filters', area: 'The Inbox', title: [/list/i, /filters/i], body: [/Filter the inbox/, /heading level/] },
   { name: "one item's detail", area: 'The Inbox', title: [/detail/i], body: [/focus/, /heading/] },
   { name: "an action's error summary", area: 'The Inbox', title: [/error summary/i], body: [/focus/, /summary/] },

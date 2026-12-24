@@ -54,8 +54,24 @@
 }
 
 .row {
-  padding: 0.375rem 0 0.75rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+  padding: 0.75rem 0;
   border-bottom: 1px solid var(--curator-rule);
+}
+
+/* The cover, in the proportion Work crops a landscape one to. */
+.row > :first-child {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+
+.rowText {
+  min-width: 0;
 }
 
 .rowLink {
@@ -69,6 +85,13 @@
   text-decoration-color: var(--gah-rule-strong);
   text-underline-offset: 0.2em;
   overflow-wrap: anywhere;
+}
+
+/* The whole row opens the series, its cover included. */
+.rowLink::after {
+  position: absolute;
+  inset: 0;
+  content: '';
 }
 
 .rowMeta {
@@ -143,6 +166,14 @@
   overflow-wrap: anywhere;
 }
 
+/* Straight to a section, past the ones above it. */
+.jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
 /* A hint under a field it isn't inside the label of, clear of that field's focus ring. */
 p.clear {
   margin-top: calc(var(--focus-ring-width) + var(--focus-ring-offset) + 0.25rem);
@@ -176,6 +207,7 @@ textarea.statement {
 }
 
 .section h2 {
+  scroll-margin-top: 1rem;
   margin: 0 0 0.25rem;
   font-family: var(--gah-font-sans);
   font-size: 1.25rem;
@@ -214,6 +246,16 @@ textarea.statement {
   align-items: start;
   padding: 0.75rem 0;
   border-bottom: 1px solid var(--curator-rule);
+}
+
+/* Remove's answer, at the place the photograph left. */
+.taken {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--curator-rule);
+}
+
+.taken > div {
+  margin: 0;
 }
 
 .memberText {
@@ -255,6 +297,104 @@ textarea.statement {
   }
 }
 
+/* Every photograph of the series, to choose by sight: rows that wrap, and on a phone one row to swipe, which bleeds to
+   the screen's edge so the cut one says there's more. The padding is the chosen one's ring's room. */
+.strip {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.strip > span {
+  flex: none;
+  border-radius: var(--gah-radius);
+  cursor: pointer;
+}
+
+.strip > [data-chosen] {
+  outline: 2px solid var(--gah-ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+  .strip {
+    flex-wrap: nowrap;
+    margin: 0.5rem calc(-1 * var(--site-gutter)) 0;
+    padding: 0.25rem var(--site-gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+/* The chosen photograph, whole and never cropped, so a focal point is a share of the picture itself: the box is the
+   picture's own size. */
+.chosenPhoto {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: min(20rem, 100%);
+  margin-top: 0.75rem;
+}
+
+.chosenPhoto img {
+  display: block;
+  max-width: 100%;
+  max-height: 20rem;
+  border-radius: var(--gah-radius);
+  background: var(--gah-ground);
+}
+
+.chosenPhoto[data-focal] {
+  cursor: crosshair;
+}
+
+/* White inside, dark outside, in every theme: it sits on a photograph, not on the page. */
+.focalMark {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 0 0 1px #000;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+/* A photograph's own buttons in the sequence. Remove acts at once, so it stands apart from the moves. Under 22rem the
+   three wrap, and Remove starts a row of its own. */
+@media (min-width: 22rem) {
+  .member .takeOut {
+    margin-inline-start: 0.75rem;
+  }
+}
+
+/* On a phone they're icons beside the name, 44 px each, so a series' order fits a screen. Each keeps its name
+   (aria-label). A window narrower than this leaves the name too little room, so there they stay under it. */
+@media (min-width: 22rem) and (max-width: 639px) {
+  .member {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+  }
+
+  .member .memberActions {
+    grid-column: auto;
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+  }
+
+  .member .memberActions button {
+    width: 44px;
+    padding: 0;
+  }
+
+  .actionWord {
+    display: none;
+  }
+}
+
 .focal {
   margin-top: 1rem;
   padding-bottom: 0.625rem;
@@ -279,20 +419,43 @@ textarea.statement {
 }
 
 .workRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.5rem 0.75rem;
-  padding: 0.625rem 0;
+  align-items: start;
+  padding: 0.75rem 0;
   border-bottom: 1px solid var(--curator-rule);
 }
 
-.workRow .memberName {
-  flex: 1 1 10rem;
+.workRow .memberActions {
+  grid-column: auto;
+  flex-wrap: nowrap;
 }
 
-.workRow .memberActions {
-  flex: 1 1 100%;
+/* Taking a series off Work acts at once, so it stands apart from the moves, as Remove does. */
+.workRow .takeOut {
+  margin-inline-start: 0.75rem;
+}
+
+/* The box is narrow on a phone, and beside Featured on a laptop, so it's the list's own width that decides: icons
+   beside the name, as in a series' sequence on a phone. */
+.workList {
+  container-type: inline-size;
+}
+
+@container (max-width: 34rem) {
+  .workRow .memberActions {
+    gap: 0.25rem;
+  }
+
+  .workRow .memberActions button {
+    width: 44px;
+    padding: 0;
+  }
+
+  .workRow .actionWord {
+    display: none;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -300,5 +463,9 @@ textarea.statement {
   .back:hover {
     color: var(--gah-ink);
     text-decoration-color: currentcolor;
+  }
+
+  .row:hover {
+    background: var(--curator-active);
   }
 }

@@ -118,6 +118,34 @@ test.describe('a mouse drag never swipes (bug 4)', () => {
     });
 });
 
+test.describe('a mouse on the photograph', () => {
+    test.beforeEach(() => runsOn(test.info(), 'desktop'));
+
+    test('a double-click zooms in on the place clicked, a drag moves the zoomed photograph, and another double-click zooms out', async ({ page }) => {
+        // Small enough a window that the fixture's 900 px photograph has room to move both ways once zoomed.
+        await page.setViewportSize({ width: 800, height: 600 });
+        await openPage(page, HARBOR[0]);
+        const frame = stage(page).locator('figure');
+        const fitted = (await frame.boundingBox())!;
+        const at = { x: fitted.x + fitted.width * 0.6, y: fitted.y + fitted.height * 0.5 };
+        await page.mouse.dblclick(at.x, at.y);
+        await expect(button(page, 'Zoom')).toHaveAttribute('aria-pressed', 'true');
+        const zoomed = (await frame.boundingBox())!;
+        expect((at.x - zoomed.x) / zoomed.width, 'the place clicked stays under the pointer').toBeCloseTo(0.6, 2);
+        await expect(frame).toHaveCSS('cursor', 'grab');
+        await page.mouse.down();
+        await page.mouse.move(at.x + 80, at.y + 30, { steps: 6 });
+        await expect(frame).toHaveCSS('cursor', 'grabbing');
+        await page.mouse.up();
+        const moved = (await frame.boundingBox())!;
+        expect(moved.x - zoomed.x, 'the photograph went with the pointer').toBeCloseTo(80, 0);
+        expect(moved.y - zoomed.y).toBeCloseTo(30, 0);
+        await page.mouse.dblclick(at.x, at.y);
+        await expect(button(page, 'Zoom')).toHaveAttribute('aria-pressed', 'false');
+        await holdsStill(page, HARBOR[0], '01 / 03');
+    });
+});
+
 test.describe('keys (#178)', () => {
     test.beforeEach(() => runsOn(test.info(), 'desktop', 'mobile'));
 

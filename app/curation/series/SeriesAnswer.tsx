@@ -5,8 +5,10 @@ import type { RefObject } from 'react';
 import styles from '../curator.module.css';
 import type { OrderActionState, SeriesActionState } from '@/lib/curation/series-view';
 
-const TONE: Record<Exclude<SeriesActionState | OrderActionState, { status: 'idle' }>['status'], 'done' | 'change' | 'alert'> = {
+const TONE: Record<Exclude<SeriesActionState | OrderActionState, { status: 'idle' }>['status'], 'done' | 'change' | 'alert' | undefined> = {
     done: 'done',
+    // Nothing went wrong, so no tone: the plain box.
+    unchanged: undefined,
     stale: 'change',
     busy: 'change',
     refused: 'alert',

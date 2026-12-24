@@ -102,6 +102,8 @@ for (const viewport of VIEWPORTS) {
     });
 
     test(`at ${viewport.width}, Work's covers and a series' cover meet the screen's edge, with no box`, async ({ page }) => {
+        // At rest, where the layout puts it: scroll-grow scales a card by where it sits on the screen.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await openBlack(page, '/work', viewport);
         const cover = page.getByRole('main').locator('ul > li').first().locator('[class*="frame"]').first();
         const box = await cover.boundingBox();
@@ -189,6 +191,8 @@ test("the series cover's hover mark draws above the print, and a missing photogr
     // Its WebP retry fails too (#6).
     await failImage(page, 'section[aria-labelledby="series-sequence"] ol li a img', missing);
     await expect(missing).toHaveCount(1);
+    // Its edge eases in.
+    await missing.evaluate((el) => Promise.all(el.getAnimations().filter((animation) => animation.timeline === document.timeline).map((animation) => animation.finished)));
     const paint = await missing.evaluate((el) => ({ image: getComputedStyle(el).backgroundImage, shadow: getComputedStyle(el).boxShadow }));
     expect(paint.image, 'the diagonal').toContain('rgba(255, 255, 255, 0.4)');
     expect(paint.shadow, 'the edge').toBe('rgba(255, 255, 255, 0.4) 0px 0px 0px 1px inset');
@@ -205,5 +209,5 @@ test("the menu's Black swatch is the print edge to edge, unlike Dark's inset pri
     });
     expect(swatch.fill).toBe(BLACK);
     expect(swatch.edge, 'the photo fills the tile').toBeLessThanOrEqual(1);
-    expect(await page.locator('.theme-menu-popover').evaluate((el) => getComputedStyle(el).backgroundColor), "the menu's sheet").toBe(BLACK);
+    expect(await page.locator('.theme-menu-popover').evaluate((el) => getComputedStyle(el).backgroundColor), "the menu's sheet, pure black glass").toMatch(/^color\(srgb 0 0 0 \/ 0\.\d+\)$/);
 });

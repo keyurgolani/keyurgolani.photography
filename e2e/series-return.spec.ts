@@ -10,8 +10,9 @@ import { expectSingleTapActivates } from './support/touch';
 // #5 PR 2: Viewer entry from a series page and the return to it, on a
 // published series long enough to scroll, on both #1 projects. Enter on the
 // cover or an entry opens the intercepted Viewer (#9), and so does one tap.
-// Closing it by Close, Escape, or one Back, after moves or none, lands on the
-// series at the same scroll position with focus on the link that opened it.
+// Closing it by Close, Escape, or one Back lands on the series at the same
+// scroll position with focus on the link that opened it, or, after moves, on
+// the entry of the photograph shown last, in view.
 // After a reload on the Viewer, which makes it a page, one Back loads the
 // series again and puts the scroll position and focus back from the series'
 // own history entry. A reload of the series page itself moves no focus.
@@ -127,19 +128,25 @@ test.describe('the intercepted Viewer over the series page', () => {
         await expectReturned(page, entry(page, DEEP), offset);
     });
 
-    test('Back after moves inside the modal is one step to the series, at the same place, with focus on the original opener', async ({ page }) => {
+    test('closed on another photograph, it lands on that one\'s entry, brought into view and focused', async ({ page }) => {
         await openSeries(page);
-        await scrollTo(page, entry(page, DEEP));
-        const offset = await enter(page, entry(page, DEEP), DEEP);
+        await enter(page, entry(page, P[0]), P[0]);
         const length = await page.evaluate(() => history.length);
-        await page.keyboard.press('ArrowRight');
-        await expect(page).toHaveURL(`${origin()}${viewerPath(P[COUNT - 2])}`);
-        await page.keyboard.press('ArrowRight');
-        await expect(page).toHaveURL(`${origin()}${viewerPath(P[COUNT - 1])}`);
+        for (let n = 1; n < COUNT - 2; n += 1) {
+            await page.keyboard.press('ArrowRight');
+            await expect(page).toHaveURL(`${origin()}${viewerPath(P[n])}`);
+        }
         // Previous and Next replace the Viewer's entry, so one Back still reaches the series (#7's history note).
         expect(await page.evaluate(() => history.length)).toBe(length);
         await page.goBack();
-        await expectReturned(page, entry(page, DEEP), offset);
+        await expect(page).toHaveURL(`${origin()}${SERIES}`);
+        await expect(page.locator('dialog')).toHaveCount(0);
+        await expect(entry(page, DEEP)).toBeFocused();
+        await expect(entry(page, DEEP)).toBeInViewport({ ratio: 0.9 });
+        // It stays there: nothing puts the old offset back afterwards.
+        await page.waitForTimeout(700);
+        await expect(entry(page, DEEP)).toBeInViewport({ ratio: 0.9 });
+        expect(await page.evaluate(() => history.state as Record<string, unknown>)).not.toHaveProperty('kgSeriesReturn');
     });
 
     test('the page moved under the modal comes back to where it was when the modal closes', async ({ page }) => {

@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { useLandingHold } from '@/components/viewer/routeAnnouncer';
-import { isViewerPath } from '@/components/viewer/viewerKeys';
+import { isViewerPath, photoIdOf } from '@/components/viewer/viewerKeys';
 import { PHOTO_PARAM, photoParamOf } from '@/lib/catalog/routes';
 import { redirectLocation } from '@/lib/site/redirect';
 import {
@@ -17,6 +17,7 @@ import {
     readReturn,
     RESTORE_WAIT_MS,
     restoreReturn,
+    reveal,
     scheduleRestore,
     takeViewerClose,
     withArrival,
@@ -145,7 +146,9 @@ function navigationType(): string | undefined {
  *   reload of the series page itself restores nothing.
  * - Closing the intercepted Viewer (#9), by Close, Escape, or Back, leaves
  *   this page mounted. #9's host puts focus back on the opener; this puts the
- *   scroll offset back too, in case the page moved under the modal.
+ *   scroll offset back too, in case the page moved under the modal. Closed on
+ *   another photograph than the one that opened it, both go to that
+ *   photograph's entry instead, when it's on the page.
  * - A Close on the photograph's own page (the Viewer loaded directly) is a
  *   link here with `?photo=`, which focuses the entry as above. When the
  *   photograph isn't on the page (a publish dropped it), focus goes to the
@@ -266,7 +269,13 @@ export default function SeriesReturn({ path, slug, revisionId, total, firstPosit
         if (previous === null || pathname !== path || !isViewerPath(previous)) return;
         const record = readReturn(window.history.state);
         if (record === null) return;
-        restoreReturn(record);
+        const shown = photoIdOf(previous);
+        const moved = shown === record.photoId ? null : document.getElementById(entryId(shown));
+        if (moved === null) restoreReturn(record);
+        else {
+            reveal(moved);
+            moved.focus({ preventScroll: true });
+        }
         clearReturn();
     }, [pathname, path]);
 

@@ -3,11 +3,16 @@
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { Save } from 'lucide-react';
 import styles from '../curator.module.css';
+import DraftNote from '../inbox/DraftNote';
+import { forgetDraft, rememberDraft, rememberedDraft } from '../inbox/journey';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
+import { keepPage } from '../keepPage';
 import { saveSeries } from './actions';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
 import { IDLE_SERIES, NOTHING_PUBLIC, VISIBILITIES, VISIBILITY_HINT, VISIBILITY_LABEL, type SeriesActionState, type SeriesDetail, type SeriesField } from '@/lib/curation/series-view';
+
+const save = keepPage(saveSeries);
 
 /** What the submit button says while an action is out: unavailable, but focusable still (#1's focus contract). */
 const offWhile = (pending: boolean) => ({ 'aria-disabled': pending || undefined, 'data-off': pending ? 'true' : undefined });
@@ -26,14 +31,40 @@ function focusTarget(refs: Refs, field: SeriesField): HTMLElement | null {
 /** The answer's words when it's about `name`, shown by that field. */
 const errorFor = (state: SeriesActionState, name: SeriesField) => (state.status === 'invalid' && state.field === name ? state.message : null);
 
+/** The three texts, as one value: what typing was typed over. */
+const textOf = (detail: SeriesDetail) => JSON.stringify([detail.title, detail.statement, detail.shortStatement]);
+
 /**
  * The four fields, opened on the version the page showed. Keyed by what
  * they show, so the refresh after a save opens them on what was stored, the
  * text as the cleaning left it, while a change to the series' order (2b),
  * which bumps the version but not the text, keeps what was typed here.
  */
-function Fields({ detail, activeRevisionId, state, refs }: { detail: SeriesDetail; activeRevisionId: string | null; state: SeriesActionState; refs: Refs }) {
+function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: SeriesDetail; activeRevisionId: string | null; state: SeriesActionState; refs: Refs; saving: boolean }) {
+    const [title, setTitle] = useState(detail.title);
+    const [statement, setStatement] = useState(detail.statement);
     const [shortStatement, setShortStatement] = useState(detail.shortStatement);
+    // Typed and not saved yet, kept in this tab (journey.ts) against the text it was typed over, not the version, which
+    // a change to the series' order moves on too.
+    const unsaved = title !== detail.title || statement !== detail.statement || shortStatement !== detail.shortStatement;
+    const [kept, setKept] = useState(true);
+    const restored = useRef(false);
+    useEffect(() => {
+        const basis = textOf(detail);
+        if (restored.current) {
+            if (unsaved) setKept(rememberDraft(detail.id, basis, { title, statement, shortStatement }));
+            else forgetDraft(detail.id);
+            return;
+        }
+        restored.current = true;
+        const draft = rememberedDraft(detail.id, basis);
+        if (draft === null) return;
+        setTitle(draft.title ?? detail.title);
+        setStatement(draft.statement ?? detail.statement);
+        setShortStatement(draft.shortStatement ?? detail.shortStatement);
+        // Only what was typed writes the draft.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [title, statement, shortStatement]);
     const titleError = errorFor(state, 'title');
     const statementError = errorFor(state, 'statement');
     const shortError = errorFor(state, 'shortStatement');
@@ -50,7 +81,10 @@ function Fields({ detail, activeRevisionId, state, refs }: { detail: SeriesDetai
                     ref={refs.title as RefObject<HTMLInputElement | null>}
                     className={styles.control}
                     name="title"
-                    defaultValue={detail.title}
+                    value={title}
+                    // What's typed while a save is out would be in neither the save nor the page that follows it.
+                    readOnly={saving}
+                    onChange={(event) => setTitle(event.target.value)}
                     autoComplete="off"
                     aria-invalid={titleError ? true : undefined}
                     aria-describedby={titleError ? 'series-title-error' : undefined}
@@ -71,7 +105,9 @@ function Fields({ detail, activeRevisionId, state, refs }: { detail: SeriesDetai
                 rows={8}
                 className={`${styles.control} ${series.statement}`}
                 name="statement"
-                defaultValue={detail.statement}
+                value={statement}
+                readOnly={saving}
+                onChange={(event) => setStatement(event.target.value)}
                 aria-invalid={statementError ? true : undefined}
                 aria-describedby={statementError ? 'series-statement-error series-statement-hint' : 'series-statement-hint'}
             />
@@ -94,6 +130,7 @@ function Fields({ detail, activeRevisionId, state, refs }: { detail: SeriesDetai
                 className={styles.control}
                 name="shortStatement"
                 value={shortStatement}
+                readOnly={saving}
                 onKeyDown={(event) => {
                     if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
                 }}
@@ -142,6 +179,7 @@ function Fields({ detail, activeRevisionId, state, refs }: { detail: SeriesDetai
                     {visibilityError}
                 </p>
             ) : null}
+            {unsaved ? <DraftNote kept={kept} /> : null}
         </>
     );
 }
@@ -152,7 +190,7 @@ function Fields({ detail, activeRevisionId, state, refs }: { detail: SeriesDetai
  * showed. A series that moved since answers refresh, and nothing is written.
  */
 export default function SeriesEditForm({ detail, activeRevisionId }: { detail: SeriesDetail; activeRevisionId: string | null }) {
-    const [state, dispatch, pending] = useActionState(saveSeries, IDLE_SERIES);
+    const [state, dispatch, pending] = useActionState(save, IDLE_SERIES);
     // The form submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const refs: Refs = { title: useRef(null), statement: useRef(null), shortStatement: useRef(null), visibility: useRef(null) };
@@ -167,6 +205,7 @@ export default function SeriesEditForm({ detail, activeRevisionId }: { detail: S
     // Each answer is a new state, so this runs once for each: the field it's about takes focus, or the answer does.
     useEffect(() => {
         if (state.status === 'idle') return;
+        if (state.status === 'done') forgetDraft(detail.id);
         ((state.field ? focusTarget(refs, state.field) : null) ?? answerRef.current)?.focus();
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -179,7 +218,7 @@ export default function SeriesEditForm({ detail, activeRevisionId }: { detail: S
                 </p>
             ) : null}
             <form method="post" onSubmit={submit} aria-label="Edit series" {...submitGate(ready)}>
-                <Fields key={JSON.stringify([detail.title, detail.statement, detail.shortStatement, detail.visibility])} detail={detail} activeRevisionId={activeRevisionId} state={state} refs={refs} />
+                <Fields key={`${textOf(detail)}${detail.visibility}`} detail={detail} activeRevisionId={activeRevisionId} state={state} refs={refs} saving={pending} />
                 <p className={styles.hint}>Saving changes the draft only. {NOTHING_PUBLIC}</p>
                 <div className={styles.actions}>
                     <button type="submit" className={`${styles.button} ${styles.primary}`} {...offWhile(pending)}>

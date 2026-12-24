@@ -43,7 +43,7 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
     if (loaded !== 'failed' && loaded.state === 'not-found') notFound();
     return (
         <div className={styles.page}>
-            <CuratorHeader active="series" publishHref="/curation/publish" />
+            <CuratorHeader active="series" />
             {loaded === 'failed' || loaded.state === 'not-ready' ? (
                 <main className={styles.state}>
                     <h1>This series can&apos;t be read right now</h1>
@@ -77,6 +77,18 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
                             <dd>{loaded.detail.inWorkOrder ? 'Listed' : 'Not listed'}</dd>
                         </div>
                     </dl>
+                    {/* The words come first and run past a phone's screen, so what's under them is a press away. */}
+                    <nav className={series.jumps} aria-label="On this page">
+                        <a className={styles.linkButton} href="#sequence-heading">
+                            Sequence
+                        </a>
+                        <a className={styles.linkButton} href="#cover-heading">
+                            Cover
+                        </a>
+                        <a className={styles.linkButton} href="#chapters-heading">
+                            Chapters
+                        </a>
+                    </nav>
                     <SeriesEditForm detail={loaded.detail} activeRevisionId={loaded.activeRevisionId} />
                     <SequenceEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
                     <CoverForm seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />

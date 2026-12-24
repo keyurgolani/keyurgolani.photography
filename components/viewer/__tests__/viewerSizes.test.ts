@@ -11,7 +11,7 @@ describe('fitSizes', () => {
     it('takes the header and the stage\'s padding off the height cap on a short wide screen, and keeps the share elsewhere', () => {
         expect(fitSizes(2400, 1600)).toBe(
             [
-                '(min-width: 48rem) and (height < 40rem) and (min-aspect-ratio: 1875/1000) calc(150vh - 11.25rem)',
+                '(min-width: 48rem) and (height < 40rem) and (min-aspect-ratio: 1875/1000) calc(150vh - 7.125rem)',
                 '(min-width: 48rem) and (height < 40rem) 80vw',
                 '(min-width: 48rem) and (min-aspect-ratio: 1875/1000) 150vh',
                 '(min-width: 48rem) 80vw',
@@ -61,7 +61,7 @@ describe('fitSizes', () => {
         const rem = (property: string) => {
             let value: string | undefined;
             css.walkRules('.viewer', (rule) => {
-                if (rule.parent?.type !== 'root') return;
+                if (rule.parent?.type !== 'atrule' || (rule.parent as AtRule).params !== '(min-width: 48rem) and (max-height: 39.99rem), (min-width: 30rem) and (max-height: 29.99rem)') return;
                 rule.walkDecls(property, (decl) => {
                     value = decl.value;
                 });

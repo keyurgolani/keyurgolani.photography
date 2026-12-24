@@ -160,6 +160,25 @@ describe("a series' sequence", () => {
         expect(within(status).getByRole('link', { name: 'Refresh' })).toHaveAttribute('href', `/curation/series/${SERIES}`);
     });
 
+    it('says what Remove did where the photograph was, and puts it back there as what it was', async () => {
+        sent.answer = answer('done', 'remove', 'Took Ferry at dawn out of the series.');
+        const { rerender } = render(<SequenceEditor seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
+        await press(screen.getByRole('button', { name: 'Remove: 1. Ferry at dawn' }));
+        const [first, second, third] = order().photos;
+        rerender(<SequenceEditor seriesId={SERIES} order={order({ version: 8, photos: [second, third], cover: null, chapters: [{ id: 'ch_dawn', title: 'Dawn', startPhotoId: P(2) }] })} activeRevisionId={LIVE} />);
+        const rows = within(sequence()).getAllByRole('listitem');
+        expect(rows[0]).toHaveTextContent('Took Ferry at dawn out of the series.');
+        expect(rows[1]).toHaveTextContent('1. harbor-2.jpg');
+        // Said once.
+        expect(screen.getAllByText(/Took Ferry at dawn/)).toHaveLength(1);
+        sent.answer = answer('done', 'insert', "Put Ferry at dawn back at position 1 of 3. It's the cover again.");
+        await press(within(rows[0]).getByRole('button', { name: 'Put it back' }));
+        expect(sent.forms.at(-1)?.fields).toEqual({ ...CARRIED, version: '8', op: 'insert', photoId: P(1), position: '1', back: 'yes', wasCover: '0.4,0.255', wasChapter: 'ch_dawn' });
+        rerender(<SequenceEditor seriesId={SERIES} order={order({ version: 10, photos: [first, second, third] })} activeRevisionId={LIVE} />);
+        expect(screen.queryByRole('button', { name: 'Put it back' })).toBeNull();
+        expect(screen.getAllByRole('status')[0]).toHaveTextContent('Put Ferry at dawn back at position 1 of 3.');
+    });
+
     it('keeps every button focusable and sends nothing more while an action is out', async () => {
         let release = () => undefined as void;
         sent.hold = new Promise<void>((resolve) => {
@@ -260,10 +279,17 @@ describe('the cover and the opening photograph', () => {
         expect(form.getByLabelText('Down, %')).toHaveValue(25.5);
         expect(form.getByRole('group', { name: 'Focal point' })).toHaveAccessibleDescription(/0% across is the left edge/);
         fireEvent.change(form.getByLabelText('Cover photograph'), { target: { value: P(2) } });
+        // The point was the other photograph's.
+        expect(form.getByRole('radio', { name: 'None: crop around the middle' })).toBeChecked();
         fireEvent.change(form.getByLabelText('Across, %'), { target: { value: '60' } });
         await press(form.getByRole('button', { name: 'Set cover' }));
-        expect(sent.forms).toEqual([{ action: 'series', fields: { photoId: P(2), focal: 'set', focalX: '60', focalY: '25.5', ...CARRIED, op: 'cover' } }]);
-        expect(screen.getByRole('status')).toHaveFocus();
+        expect(sent.forms).toEqual([{ action: 'series', fields: { photoId: P(2), focal: 'set', focalX: '60', focalY: '50', ...CARRIED, op: 'cover' } }]);
+        // The answer is right under the form it's about, before the next one.
+        const [cover, opening] = screen.getAllByRole('status');
+        expect(cover).toHaveFocus();
+        expect(cover).toHaveTextContent('Done.');
+        expect(cover.previousElementSibling).toBe(screen.getByRole('form', { name: 'Cover' }));
+        expect(opening).toBeEmptyDOMElement();
     });
 
     it('sets the opening photograph, or none', async () => {
@@ -275,6 +301,54 @@ describe('the cover and the opening photograph', () => {
         fireEvent.change(select, { target: { value: 'none' } });
         await press(form.getByRole('button', { name: 'Set opening photograph' }));
         expect(sent.forms).toEqual([{ action: 'series', fields: { photoId: 'none', ...CARRIED, op: 'opening' } }]);
+        const [cover, opening] = screen.getAllByRole('status');
+        expect(cover).toBeEmptyDOMElement();
+        expect(opening).toHaveFocus();
+    });
+
+    it('answers a change to what stands already without the alarm', async () => {
+        sent.answer = answer('unchanged', 'cover', "That's the cover already, as it stands, so nothing changed.");
+        render(<CoverForm seriesId={SERIES} order={order()} activeRevisionId={LIVE} />);
+        await press(screen.getByRole('button', { name: 'Set cover' }));
+        expect(screen.getByText(/nothing changed/).parentElement).not.toHaveAttribute('data-tone');
+    });
+
+    it('shows the chosen photograph whole, and a press on it sets the focal point there', async () => {
+        render(<CoverForm seriesId={SERIES} order={order({ cover: { photoId: P(1), focalPoint: null }, photos: order().photos.map((photo, index) => ({ ...photo, thumbnailUrl: `/thumb-${index + 1}.webp` })) })} activeRevisionId={LIVE} />);
+        const form = screen.getByRole('form', { name: 'Cover' });
+        fireEvent.change(within(form).getByLabelText('Cover photograph'), { target: { value: P(2) } });
+        const picture = form.querySelector<HTMLImageElement>('[data-focal] img')!;
+        expect(picture).toHaveAttribute('src', '/thumb-2.webp');
+        const box = picture.parentElement!;
+        // Only a pointer's way in: the list and the two numbers say the same to a screen reader.
+        expect(box).toHaveAttribute('aria-hidden', 'true');
+        expect(box.querySelector('span')).toBeNull();
+        box.getBoundingClientRect = () => ({ left: 100, top: 50, width: 300, height: 200 }) as DOMRect;
+        fireEvent.click(box, { clientX: 175, clientY: 200 });
+        expect(within(form).getByRole('radio', { name: 'At the point below' })).toBeChecked();
+        expect(within(form).getByLabelText('Across, %')).toHaveValue(25);
+        expect(within(form).getByLabelText('Down, %')).toHaveValue(75);
+        expect(box.querySelector('span')).toHaveStyle({ left: '25%', top: '75%' });
+        await press(within(form).getByRole('button', { name: 'Set cover' }));
+        expect(sent.forms[0].fields).toMatchObject({ photoId: P(2), focal: 'set', focalX: '25', focalY: '75' });
+    });
+
+    it('chooses the cover, and the opening photograph, by a press on its small photograph', () => {
+        render(<CoverForm seriesId={SERIES} order={order({ photos: order().photos.map((photo, index) => ({ ...photo, thumbnailUrl: `/thumb-${index + 1}.webp` })) })} activeRevisionId={LIVE} />);
+        for (const [name, label] of [['Cover', 'Cover photograph'], ['Opening photograph', 'Opening photograph']] as const) {
+            const form = screen.getByRole('form', { name });
+            const strip = form.querySelector('[class*="strip"]')!;
+            // Only a pointer's way in: the list says the same.
+            expect(strip).toHaveAttribute('aria-hidden', 'true');
+            fireEvent.click(strip.querySelectorAll('img')[2]);
+            expect(within(form).getByLabelText(label)).toHaveValue(P(3));
+            expect([...strip.children].map((entry) => entry.hasAttribute('data-chosen'))).toEqual([false, false, true]);
+        }
+        // Back on the stored cover, its own focal point is back too.
+        const form = screen.getByRole('form', { name: 'Cover' });
+        expect(within(form).getByRole('radio', { name: 'None: crop around the middle' })).toBeChecked();
+        fireEvent.click(form.querySelectorAll('[class*="strip"] img')[0]);
+        expect(within(form).getByLabelText('Across, %')).toHaveValue(40);
     });
 
     it('shows a refused focal point by its fields, and moves focus there', async () => {

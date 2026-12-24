@@ -220,11 +220,11 @@ test('lists what the watcher opened, and shows the selected photograph from the 
     expect(thumbResponse.headers()['content-type']).toContain('image/webp');
     expect(thumbResponse.headers()['cache-control']).toContain('no-store');
     // A file nothing was made from holds its place with a neutral square, the same size.
-    const failedRow = list.getByRole('link', { name: /Processing failed/ });
+    const failedRow = list.getByRole('link', { name: /Processing failure/ });
     await expect(failedRow.locator('img')).toHaveCount(0);
     await expect(failedRow.locator('[data-thumb="none"]')).toBeVisible();
     expect(await failedRow.locator('[data-thumb="none"]').boundingBox()).toMatchObject({ width: 56, height: 56 });
-    await list.getByRole('link', { name: /Uncurated photograph/ }).first().click();
+    await list.getByRole('link', { name: /New photograph/ }).first().click();
     await waitForHydration(page);
     // The row's link lands on the item itself, so on a phone it isn't under the list.
     await expect(page).toHaveURL(/#item$/);
@@ -247,7 +247,7 @@ test('lists what the watcher opened, and shows the selected photograph from the 
     expect(await description.evaluate((box) => box.scrollHeight - box.clientHeight)).toBeLessThanOrEqual(1);
     await description.fill('');
     // Each ID shows once, in full, and copies whole: the selected text is the value, on one line.
-    for (const [label, value] of [['Stable photo identity', FRESH.approve], ['Asset revision', data().revisionOf(FRESH.approve)]]) {
+    for (const [label, value] of [['Photo ID', FRESH.approve], ['Asset revision', data().revisionOf(FRESH.approve)]]) {
         const cell = page.locator('#item dt').filter({ hasText: new RegExp(`^${label}$`) }).locator('xpath=following-sibling::dd[1]');
         await expect(cell).toHaveCount(1);
         const copied = await cell.evaluate((dd) => {

@@ -88,7 +88,7 @@ async function startServer(cwd: string, dataRoot: string, library: string): Prom
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PHOTOGRAPHY_')));
     const child = spawn(process.execPath, ['server.js'], {
         cwd,
-        env: { ...env, NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1', PHOTOGRAPHY_DATA_DIR: dataRoot, PHOTOGRAPHY_LIBRARY_DIR: library },
+        env: { ...env, NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1', SITE_URL: 'https://photos.example.test', PHOTOGRAPHY_DATA_DIR: dataRoot, PHOTOGRAPHY_LIBRARY_DIR: library },
         stdio: ['ignore', 'pipe', 'pipe'],
     });
     let output = '';

@@ -14,6 +14,7 @@ import {
 
 const state = (overrides: Partial<ChromeState> = {}): ChromeState => ({
   ...initialChrome({ loading: false, intro: 'settled' }),
+  visibility: 'immersive',
   photo: 'shown',
   ...overrides,
 });
@@ -22,7 +23,7 @@ const holds = (...reasons: string[]) => new Set(reasons);
 const run = (start: ChromeState, ...events: ChromeEvent[]) => events.reduce(reduceChrome, start);
 
 describe('reduceChrome', () => {
-  it('starts immersive with no holds, loading only on a first visit', () => {
+  it('starts immersive on a first visit, and up on coming back, with no holds', () => {
     expect(initialChrome({ loading: true, intro: 'loading' })).toEqual({
       visibility: 'immersive',
       holds: new Set(),
@@ -30,7 +31,7 @@ describe('reduceChrome', () => {
       photo: 'unknown',
       intro: 'loading',
     });
-    expect(initialChrome({ loading: false, intro: 'settled' })).toMatchObject({ loading: false, intro: 'settled' });
+    expect(initialChrome({ loading: false, intro: 'settled' })).toMatchObject({ visibility: 'interactive', loading: false, intro: 'settled' });
   });
 
   const visibilityCases: [string, ChromeVisibility, ChromeEvent, ChromeVisibility][] = [

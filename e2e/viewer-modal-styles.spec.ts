@@ -136,6 +136,8 @@ for (const theme of ['light', 'dark', 'black'] as const) {
     test.describe(`in ${THEME_NAMES[theme]}`, () => {
         test.beforeEach(async ({ page }) => {
             await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
+            // The ground fades in as the photograph flies up, so its first frame is the settled one only without motion.
+            await page.emulateMedia({ reducedMotion: 'reduce' });
             await noIdlePreload(page);
             await watchFirstFrame(page);
         });

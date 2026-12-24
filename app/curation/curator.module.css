@@ -111,11 +111,6 @@
   background: var(--curator-active);
 }
 
-.screenPending {
-  color: var(--gah-ink-muted);
-  cursor: default;
-}
-
 .headerEnd {
   display: flex;
   align-items: center;
@@ -130,6 +125,7 @@
 
 .signOut {
   min-height: 44px;
+  white-space: nowrap;
   padding: 0 0.75rem;
   border: 1px solid var(--gah-rule-strong);
   border-radius: var(--gah-radius);
@@ -212,7 +208,7 @@
   grid-template-columns: 56px minmax(0, 1fr);
   align-items: start;
   column-gap: 0.75rem;
-  padding: 0.8rem 1rem;
+  padding: 0.625rem 1rem;
   border-bottom: 1px solid var(--curator-rule);
   color: var(--gah-ink);
   text-decoration: none;
@@ -596,6 +592,17 @@ textarea.description {
   font-size: var(--gah-type-label);
 }
 
+/* The last approval's series, under the list it chooses in. A long title wraps. */
+.button.again {
+  margin-top: 0.5rem;
+  padding-block: 0.5rem;
+  text-align: start;
+}
+
+.again svg {
+  flex: none;
+}
+
 /* Clear of the focus ring of the field above it. */
 .label + .hint,
 .label + input[type='hidden'] + .hint {
@@ -649,12 +656,17 @@ p.fieldError {
   font-size: var(--gah-type-label);
 }
 
+/* A photograph already in the sequence, by its thumbnail and name, between the places it can go. */
 .member {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
   padding: 0.375rem 0.625rem 0.375rem 2.25rem;
   border-block: 1px solid var(--curator-rule);
-  color: var(--gah-ink-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--gah-ink-soft);
   font-size: var(--gah-type-label);
+  overflow-wrap: anywhere;
 }
 
 .lock {
@@ -692,6 +704,30 @@ p.fieldError {
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 1rem;
+}
+
+/* The item's own actions stay at the bottom edge while its form scrolls, at rest once the form ends, as Publish's do
+   (publish.module.css .actions): Approve is pressed on every item, and a laptop's window cut it off. They span the
+   panel, on its ground, with a rule above. z-index 1 is the curator layer (the sticky back link). A window too short to
+   spare the room, as at high zoom, keeps them in the flow. */
+@media (min-height: 30rem) {
+  .reviewActions {
+    /* .fields' own side padding: its 4% is of the panel, which is this of the form inside it. */
+    --gutter: clamp(1rem, 4.3478%, 2.5rem);
+    position: sticky;
+    /* The panel's bottom padding, which a sticky edge stops short of. */
+    bottom: -2.5rem;
+    z-index: 1;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 0.75rem var(--gutter) max(0.75rem, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--curator-rule);
+    background: var(--curator-page, var(--gah-surface));
+  }
+
+  /* A focused field scrolls clear of the bar, even where its buttons take two rows. A phone's page keeps more than its height already (app/globals.css). */
+  .detail > .fields:has(.reviewActions) {
+    scroll-padding-bottom: 8.5rem;
+  }
 }
 
 .button {
@@ -835,7 +871,7 @@ p.fieldError {
 }
 
 /* On the wide layout the item's strip has room for one row: the check, the sentence, the way back. */
-@media (min-width: 768px) {
+@media (min-width: 1024px), (min-width: 768px) and (min-height: 30rem) {
   .arrivalStrip .arrival {
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
@@ -872,6 +908,34 @@ p.fieldError {
 .notice a,
 .notice button {
   margin-top: 0.5rem;
+}
+
+/* A press that got no answer (PressLost.tsx): over the top of the screen, wherever down the page the button was. */
+.pressLost {
+  position: fixed;
+  inset: 0.75rem 0.75rem auto;
+  display: grid;
+  max-width: 36rem;
+  grid-template-columns: auto minmax(0, 1fr) 44px;
+  gap: 0 0.6rem;
+  margin: 0 auto;
+}
+
+.pressLost > :is(a, .button) {
+  grid-column: 2;
+  justify-self: start;
+}
+
+.notice .pressLostClose {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  margin: -0.5rem 0 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  cursor: pointer;
 }
 
 .history {
@@ -969,8 +1033,8 @@ main.state {
 
 /* #145: on the wide layout the list and the item's form each scroll on their own, and the photograph between them
    holds still. The Inbox is one screen tall and the window never scrolls; each panel keeps its own place, and its
-   overscroll stays in it. Below 768 px a phone keeps one side at a time in the window's own scroll (below). */
-@media (min-width: 768px) {
+   overscroll stays in it. A phone keeps one side at a time in the window's own scroll (below). */
+@media (min-width: 1024px), (min-width: 768px) and (min-height: 30rem) {
   .page:has(> .body) {
     display: flex;
     height: 100svh;
@@ -1028,6 +1092,29 @@ main.state {
   }
 }
 
+/* A tablet held upright: the list keeps a column, and the photograph sits above its form rather than in a sliver beside it. */
+@media (min-width: 768px) and (max-width: 1023px) and (min-height: 30rem) {
+  .body {
+    grid-template-columns: 17rem minmax(0, 1fr);
+  }
+
+  .detail {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .photoFrame {
+    padding: 3.25rem 1.125rem 1rem;
+  }
+}
+
+/* The header's three parts share one row only where they fit without wrapping. */
+@media (max-width: 1023px) {
+  .volume {
+    display: none;
+  }
+}
+
 /* The mockup's mobile frame: the header stacks, the list sits above the detail. */
 @media (max-width: 767px) {
   /* Sign out shares the wordmark's row, so the header takes two rows, not three. */
@@ -1046,10 +1133,6 @@ main.state {
     grid-area: end;
   }
 
-  .volume {
-    display: none;
-  }
-
   /* Three screens since #150's Series: they wrap to a second row where a phone can't fit them in one. */
   .screens {
     grid-area: screens;
@@ -1061,7 +1144,10 @@ main.state {
     flex: 1;
     justify-content: center;
   }
+}
 
+/* One side at a time, on a phone held either way: sideways it's wide enough for two columns but too short to use them. */
+@media (max-width: 767px), (max-width: 1023px) and (max-height: 29.99rem) {
   .body {
     display: block;
   }
@@ -1187,6 +1273,21 @@ main.state {
 
   .actions .button {
     flex: 1 1 auto;
+  }
+
+  /* One row at the window's bottom edge: no icon, so each name keeps to one line on most phones. */
+  .reviewActions {
+    --gutter: 1.125rem;
+    bottom: 0;
+    flex-wrap: nowrap;
+  }
+
+  .reviewActions .button {
+    padding-inline: 0.5rem;
+  }
+
+  .reviewActions .button svg {
+    display: none;
   }
 }
 
@@ -1316,20 +1417,21 @@ main.state {
   text-underline-offset: 0.2em;
 }
 
-/* #14 (A8): the list's filters, under its header: two native selects and Apply, in a row that wraps. */
+/* #14 (A8): the list's filters, under its header: two native selects and Apply, in one row at the list's usual widths,
+   which wraps where it's narrower or Clear filters joins it. */
 .filters {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 0.5rem 0.75rem;
+  gap: 0.5rem 0.375rem;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--curator-rule);
 }
 
 .filter {
   display: flex;
-  min-width: 9rem;
-  flex: 1 1 9rem;
+  min-width: 0;
+  flex: 1 1 5.5rem;
   flex-direction: column;
   color: var(--gah-ink-soft);
   font-size: var(--gah-type-label);
@@ -1341,6 +1443,11 @@ main.state {
   gap: 0.5rem;
 }
 
+/* Room for "Any status" whole at the list's narrowest usual width, a 1024 px window's. */
+.filterActions .button {
+  padding-inline: 0.625rem;
+}
+
 .range {
   margin: 0;
   padding: 0.5rem 1rem 0;
@@ -1348,7 +1455,7 @@ main.state {
   font-size: var(--gah-type-label);
 }
 
-/* #14 (A8): an item's age, under its ID, in the quiet label size. */
+/* #14 (A8): an item's age, after its ID, in the quiet label size. */
 .itemAge {
   color: var(--gah-ink-muted);
   font-size: var(--gah-type-label);
@@ -1357,6 +1464,7 @@ main.state {
 /* #14 (A8): the bulk actions, above the rows they act on. */
 .bulk {
   margin: 0;
+  padding-bottom: 0.75rem;
 }
 
 .bulkBar {
@@ -1411,14 +1519,64 @@ main.state {
   grid-column: 2;
 }
 
-/* A native checkbox, drawn at the full 44 px target so its box is what gets the focus token, inset so the list's own
-   scroll edge never clips the ring. The tick is the system's own, coloured by accent-color. */
+/* A native checkbox whose box is the full 44 px target, so it's what gets the focus token, inset so the list's own
+   scroll edge never clips the ring. What shows is a 20 px square, as the form's own checkbox is, level with the list's
+   headings, so the photographs outweigh it. */
 .pickBox {
+  display: grid;
   width: 44px;
   height: 44px;
+  align-items: center;
+  justify-content: end;
   margin: 0;
-  accent-color: var(--curator-primary);
+  padding: 0 0.5rem 0 0;
+  border: 0;
+  background: none;
+  appearance: none;
   cursor: pointer;
+}
+
+.pickBox::before,
+.pickBox:checked::after {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  content: '';
+}
+
+.pickBox::before {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--gah-ink-muted);
+  border-radius: var(--gah-radius);
+  background: var(--curator-field);
+}
+
+.pickBox:checked::before {
+  border-color: var(--curator-primary);
+  background: var(--curator-primary);
+}
+
+/* The tick: two sides of a small box, turned. */
+.pickBox:checked::after {
+  width: 7px;
+  height: 12px;
+  margin: -3px 0 0;
+  border: solid var(--curator-primary-ink);
+  border-width: 0 2px 2px 0;
+  justify-self: center;
+  transform: rotate(45deg);
+}
+
+/* With forced colours the system draws its own box and tick, whose state it always shows. */
+@media (forced-colors: active) {
+  .pickBox {
+    appearance: auto;
+  }
+
+  .pickBox::before,
+  .pickBox:checked::after {
+    content: none;
+  }
 }
 
 .pickBox:focus-visible {

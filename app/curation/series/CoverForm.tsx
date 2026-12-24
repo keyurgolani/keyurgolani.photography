@@ -1,22 +1,169 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderSeries } from './actions';
+import Thumbnail from './Thumbnail';
 import { errorFor, offWhile, useOrder } from './useOrder';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
-import { placeLabel, type SeriesOrderView } from '@/lib/curation/series-view';
+import { IDLE_ORDER, placeLabel, type SequencePhoto, type SeriesOrderView } from '@/lib/curation/series-view';
 
 /** A focal point as the page shows it: a percentage, to a tenth, from the record's 0 to 1. */
 const percentOf = (value: number) => String(Math.round(value * 1000) / 10);
 
+type Cover = SeriesOrderView['cover'];
+
+/** A press on the photograph as percentages of it, to a tenth, as the fields take them. */
+function pointOf(event: MouseEvent<HTMLElement>): { x: string; y: string } {
+    const box = event.currentTarget.getBoundingClientRect();
+    const share = (at: number, size: number) => percentOf(size > 0 ? Math.min(1, Math.max(0, at / size)) : 0.5);
+    return { x: share(event.clientX - box.left, box.width), y: share(event.clientY - box.top, box.height) };
+}
+
+/** A typed percentage as the mark's place, or null while it isn't one. */
+const placeOf = (typed: string) => (typed.trim() !== '' && Number(typed) >= 0 && Number(typed) <= 100 ? `${Number(typed)}%` : null);
+
+/**
+ * The chosen photograph, whole, so what a crop would leave out shows: the
+ * w400 WebP the sequence's rows use, never the original. Hidden from a
+ * screen reader, whose list and number fields say the same.
+ */
+function ChosenPhoto({ photo, point, onPoint }: { photo: SequencePhoto | undefined; point?: { x: string; y: string } | null; onPoint?: (point: { x: string; y: string }) => void }) {
+    if (!photo?.thumbnailUrl) return null;
+    const left = point ? placeOf(point.x) : null;
+    const top = point ? placeOf(point.y) : null;
+    return (
+        <span className={series.chosenPhoto} data-focal={onPoint ? 'true' : undefined} aria-hidden="true" onClick={onPoint ? (event) => onPoint(pointOf(event)) : undefined}>
+            <img src={photo.thumbnailUrl} alt="" decoding="async" />
+            {left !== null && top !== null ? <span className={series.focalMark} style={{ left, top }} /> : null}
+        </span>
+    );
+}
+
+/**
+ * The series' photographs, small, under a list that names them: a press on one chooses it there, since a photograph is
+ * known by sight sooner than by its title. On a phone it's one row to swipe. Hidden from a screen reader and out of the
+ * tab order, as ChosenPhoto is: the list does the same.
+ */
+function PhotoStrip({ photos, photoId, onChoose }: { photos: SequencePhoto[]; photoId: string; onChoose: (photoId: string) => void }) {
+    const strip = useRef<HTMLSpanElement>(null);
+    // The one chosen, also from the list, is in view. Only the strip moves, never the page.
+    useEffect(() => {
+        const row = strip.current;
+        const at = row?.querySelector<HTMLElement>('[data-chosen]');
+        if (row && at) row.scrollLeft = at.offsetLeft - (row.clientWidth - at.offsetWidth) / 2;
+    }, [photoId]);
+    const choose = (event: MouseEvent<HTMLElement>) => {
+        const pressed = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-choose]')?.dataset.choose : undefined;
+        if (pressed) onChoose(pressed);
+    };
+    return (
+        <span ref={strip} className={series.strip} aria-hidden="true" tabIndex={-1} onClick={choose}>
+            {photos.map((photo) => (
+                <span key={photo.id} data-choose={photo.id} data-chosen={photo.id === photoId ? 'true' : undefined}>
+                    <Thumbnail url={photo.thumbnailUrl} />
+                </span>
+            ))}
+        </span>
+    );
+}
+
+interface CoverFieldsProps {
+    photos: SequencePhoto[];
+    cover: Cover;
+    options: ReactNode;
+    coverRef: RefObject<HTMLSelectElement | null>;
+    focalRef: RefObject<HTMLInputElement | null>;
+    coverError: string | null;
+    focalError: string | null;
+}
+
+/** The cover's list, its photograph, and its focal point. A press on the photograph, or a typed number, chooses "At the point below". */
+function CoverFields({ photos, cover, options, coverRef, focalRef, coverError, focalError }: CoverFieldsProps) {
+    const focal = cover?.focalPoint ?? null;
+    const [photoId, setPhotoId] = useState(cover?.photoId ?? '');
+    const [set, setSet] = useState(focal !== null);
+    const [point, setPoint] = useState({ x: percentOf(focal?.x ?? 0.5), y: percentOf(focal?.y ?? 0.5) });
+    // A focal point is a place in one photograph, so another one starts with none, and the stored cover with its own.
+    const choose = (next: string) => {
+        const own = next === cover?.photoId ? focal : null;
+        setPhotoId(next);
+        setSet(own !== null);
+        setPoint({ x: percentOf(own?.x ?? 0.5), y: percentOf(own?.y ?? 0.5) });
+    };
+    const place = (next: { x: string; y: string }) => {
+        setPoint(next);
+        setSet(true);
+    };
+    return (
+        <>
+            <label className={styles.label}>
+                Cover photograph
+                <select ref={coverRef} className={styles.control} name="photoId" value={photoId} onChange={(event) => choose(event.target.value)} aria-invalid={coverError ? true : undefined} aria-describedby={coverError ? 'cover-error' : undefined}>
+                    {cover === null ? <option value="">Choose the cover</option> : null}
+                    {options}
+                </select>
+            </label>
+            {coverError ? (
+                <p className={styles.fieldError} id="cover-error" data-state="invalid">
+                    {coverError}
+                </p>
+            ) : null}
+            <PhotoStrip photos={photos} photoId={photoId} onChoose={choose} />
+            {cover === null ? <p className={styles.hint}>The series has no cover. A published series needs one before a publish.</p> : null}
+            <ChosenPhoto photo={photos.find((photo) => photo.id === photoId)} point={set ? point : null} onPoint={place} />
+            <fieldset className={`${styles.sequence} ${series.focal}`} aria-labelledby="focal-legend" aria-describedby="focal-hint">
+                <legend id="focal-legend">Focal point</legend>
+                <label className={styles.slot}>
+                    <input type="radio" name="focal" value="none" checked={!set} onChange={() => setSet(false)} />
+                    None: crop around the middle
+                </label>
+                <label className={styles.slot}>
+                    <input type="radio" name="focal" value="set" checked={set} onChange={() => setSet(true)} />
+                    At the point below
+                </label>
+                <div className={series.focalPoint}>
+                    <label className={styles.label}>
+                        Across, %
+                        <input ref={focalRef} className={styles.control} type="number" name="focalX" min={0} max={100} step={0.1} inputMode="decimal" value={point.x} onChange={(event) => place({ ...point, x: event.target.value })} aria-invalid={focalError ? true : undefined} aria-describedby={focalError ? 'focal-error' : undefined} />
+                    </label>
+                    <label className={styles.label}>
+                        Down, %
+                        <input className={styles.control} type="number" name="focalY" min={0} max={100} step={0.1} inputMode="decimal" value={point.y} onChange={(event) => place({ ...point, y: event.target.value })} aria-invalid={focalError ? true : undefined} aria-describedby={focalError ? 'focal-error' : undefined} />
+                    </label>
+                </div>
+            </fieldset>
+        </>
+    );
+}
+
+/** The opening photograph's list and its photograph. */
+function OpeningField({ photos, openingPhotoId, options }: { photos: SequencePhoto[]; openingPhotoId: string | null; options: ReactNode }) {
+    const [photoId, setPhotoId] = useState(openingPhotoId ?? 'none');
+    return (
+        <>
+            <label className={styles.label}>
+                Opening photograph
+                <select className={styles.control} name="photoId" value={photoId} onChange={(event) => setPhotoId(event.target.value)} aria-describedby="opening-hint">
+                    <option value="none">None: open on the first photograph</option>
+                    {options}
+                </select>
+            </label>
+            <PhotoStrip photos={photos} photoId={photoId} onChoose={setPhotoId} />
+            {/* None opens on the first, so that's the one shown. */}
+            <ChosenPhoto photo={photoId === 'none' ? photos[0] : photos.find((photo) => photo.id === photoId)} />
+        </>
+    );
+}
+
 /**
  * A series' cover, with its focal point, and its opening photograph
  * (#150's 2b), each one of its photographs, chosen from a list and set with
- * a button. The focal point is two numbers, across and down, so nothing
- * here needs a pointer. Each form opens on what the series holds, and is
+ * a button. Pressing a small photograph chooses it in the list. The chosen photograph shows whole under them, and a press on
+ * the cover's sets the focal point there. The focal point is two numbers too,
+ * across and down, so nothing here needs a pointer. Each form opens on what the series holds, and is
  * keyed by it, so the page's refresh after a change opens it on what was
  * stored.
  */
@@ -26,10 +173,13 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
     const ready = useHydrated();
     const coverRef = useRef<HTMLSelectElement>(null);
     const focalRef = useRef<HTMLInputElement>(null);
+    // One action, two forms: each has its own answer, under the button that was pressed.
+    const openingAnswerRef = useRef<HTMLDivElement>(null);
+    const opened = state.status !== 'idle' && state.action === 'opening';
     useEffect(() => {
         if (state.status === 'idle') return;
         const field = state.status === 'invalid' ? state.field : undefined;
-        ((field === 'cover' ? coverRef.current : field === 'focal' ? focalRef.current : null) ?? answerRef.current)?.focus();
+        ((field === 'cover' ? coverRef.current : field === 'focal' ? focalRef.current : null) ?? (opened ? openingAnswerRef : answerRef).current)?.focus();
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [state]);
@@ -52,40 +202,7 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                     {/* noValidate: the server words a refusal, by the field, rather than the browser. */}
                     <form key={`cover:${cover?.photoId ?? ''}:${focal ? `${focal.x},${focal.y}` : ''}`} className={series.subform} method="post" noValidate onSubmit={submit('cover')} aria-labelledby="cover-form-heading" {...submitGate(ready)}>
                         <h3 id="cover-form-heading">Cover</h3>
-                        <label className={styles.label}>
-                            Cover photograph
-                            <select ref={coverRef} className={styles.control} name="photoId" defaultValue={cover?.photoId ?? ''} aria-invalid={coverError ? true : undefined} aria-describedby={coverError ? 'cover-error' : undefined}>
-                                {cover === null ? <option value="">Choose the cover</option> : null}
-                                {options}
-                            </select>
-                        </label>
-                        {coverError ? (
-                            <p className={styles.fieldError} id="cover-error" data-state="invalid">
-                                {coverError}
-                            </p>
-                        ) : null}
-                        {cover === null ? <p className={styles.hint}>The series has no cover. A published series needs one before a publish.</p> : null}
-                        <fieldset className={`${styles.sequence} ${series.focal}`} aria-labelledby="focal-legend" aria-describedby="focal-hint">
-                            <legend id="focal-legend">Focal point</legend>
-                            <label className={styles.slot}>
-                                <input type="radio" name="focal" value="none" defaultChecked={focal === null} />
-                                None: crop around the middle
-                            </label>
-                            <label className={styles.slot}>
-                                <input type="radio" name="focal" value="set" defaultChecked={focal !== null} />
-                                At the point below
-                            </label>
-                            <div className={series.focalPoint}>
-                                <label className={styles.label}>
-                                    Across, %
-                                    <input ref={focalRef} className={styles.control} type="number" name="focalX" min={0} max={100} step={0.1} inputMode="decimal" defaultValue={percentOf(focal?.x ?? 0.5)} aria-invalid={focalError ? true : undefined} aria-describedby={focalError ? 'focal-error' : undefined} />
-                                </label>
-                                <label className={styles.label}>
-                                    Down, %
-                                    <input className={styles.control} type="number" name="focalY" min={0} max={100} step={0.1} inputMode="decimal" defaultValue={percentOf(focal?.y ?? 0.5)} aria-invalid={focalError ? true : undefined} aria-describedby={focalError ? 'focal-error' : undefined} />
-                                </label>
-                            </div>
-                        </fieldset>
+                        <CoverFields photos={photos} cover={cover} options={options} coverRef={coverRef} focalRef={focalRef} coverError={coverError} focalError={focalError} />
                         {focalError ? (
                             <p className={styles.fieldError} id="focal-error" data-state="invalid">
                                 {focalError}
@@ -100,15 +217,10 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                             </button>
                         </div>
                     </form>
+                    <SeriesAnswer state={opened ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} />
                     <form key={`opening:${order.openingPhotoId ?? ''}`} className={series.subform} method="post" onSubmit={submit('opening')} aria-labelledby="opening-form-heading" {...submitGate(ready)}>
                         <h3 id="opening-form-heading">Opening photograph</h3>
-                        <label className={styles.label}>
-                            Opening photograph
-                            <select className={styles.control} name="photoId" defaultValue={order.openingPhotoId ?? 'none'} aria-describedby="opening-hint">
-                                <option value="none">None: open on the first photograph</option>
-                                {options}
-                            </select>
-                        </label>
+                        <OpeningField photos={photos} openingPhotoId={order.openingPhotoId} options={options} />
                         <p className={styles.hint} id="opening-hint">
                             The photograph Home opens on while this series is featured.
                         </p>
@@ -118,9 +230,9 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                             </button>
                         </div>
                     </form>
+                    <SeriesAnswer state={opened ? state : IDLE_ORDER} regionRef={openingAnswerRef} refreshHref={`/curation/series/${seriesId}`} />
                 </>
             )}
-            <SeriesAnswer state={state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} />
         </section>
     );
 }

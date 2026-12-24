@@ -19,9 +19,8 @@ test.use({ baseURL: CATALOG_ORIGIN });
 const control = (page: Page) => page.getByRole('button', { name: /^Theme:/ });
 /** The body's background, or '' while the parser hasn't reached the body yet. */
 const bodyBackground = (page: Page) => page.evaluate(() => (document.body ? getComputedStyle(document.body).backgroundColor : ''));
-/** Today's grounds, which Dark keeps: the shell's Gallery After Hours, and About's paper. */
+/** Dark's ground, on every page: the shell's Gallery After Hours. */
 const SHELL_GROUND = 'rgb(8, 10, 9)';
-const PAPER = 'rgb(244, 236, 215)';
 const LIGHT_SHELL = 'rgb(235, 229, 217)';
 
 /** Page errors, and console errors about hydration or React's 418, 423, and 425. */
@@ -100,6 +99,21 @@ for (const theme of ['dark', 'black', 'light'] as const) {
             await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
             await expect(page.getByRole('navigation', { name: 'Primary' })).toBeAttached();
             expect(problems).toEqual([]);
+        });
+    }
+}
+
+// A series or photograph that doesn't exist: React renders the not-found page on the client, where the inline script
+// never runs (useStoredChoice, in ThemeProvider).
+for (const [theme, name] of [['light', 'Light'], ['bright', 'Bright'], ['black', 'Black']] as const) {
+    for (const path of ['/work/does-not-exist', `/work/${HOME_SERIES.slug}/photo/does-not-exist`]) {
+        test(`${path} keeps the stored ${theme} theme`, async ({ page }) => {
+            await page.emulateMedia({ colorScheme: 'dark' });
+            await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
+            await page.goto(path);
+            await waitForHydration(page);
+            await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+            await expect(control(page)).toHaveAccessibleName(`Theme: ${name}`);
         });
     }
 }
@@ -233,7 +247,7 @@ test.describe('with JavaScript disabled', () => {
 
     for (const [path, heading, ground, groundName] of [
         ['/work', 'Bodies of work', SHELL_GROUND, "today's dark ground"],
-        ['/about', artist.profile.statementHeading, PAPER, "About's paper"],
+        ['/about', artist.profile.statementHeading, SHELL_GROUND, "the shell's dark ground"],
     ] as const) {
         test(`${path} shows its heading and SiteNav on ${groundName}, in Dark, with no theme control`, async ({ page }) => {
             await page.emulateMedia({ colorScheme: 'light' });

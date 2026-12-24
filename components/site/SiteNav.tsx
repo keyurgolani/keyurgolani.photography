@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import ThemeMenu from '@/components/ThemeMenu';
+import LinkPending from './LinkPending';
 import { currentSection, navItems } from './nav';
 import { useSiteRoutes } from './siteRoutesContext';
 import styles from './SiteNav.module.css';
@@ -22,7 +23,7 @@ export default function SiteNav({ surface = 'gallery' }: SiteNavProps) {
   const routes = useSiteRoutes();
   const section = currentSection(usePathname(), routes.basePath);
   return (
-    <nav aria-label="Primary" className={styles.nav} data-surface={surface === 'about' ? 'about' : undefined}>
+    <nav aria-label="Primary" className={styles.nav} data-surface={surface === 'about' ? 'about' : undefined} data-glass={section === 'home' ? 'bar' : undefined}>
       <div className={styles.start}>
         {/*
           The name holds the visible "KG Keyur Golani" in order (WCAG 2.5.3). The space
@@ -38,6 +39,7 @@ export default function SiteNav({ surface = 'gallery' }: SiteNavProps) {
           <li key={item.section}>
             <Link href={item.href} className={styles.item} aria-current={item.section === section ? 'page' : undefined}>
               {item.label}
+              <LinkPending />
             </Link>
           </li>
         ))}

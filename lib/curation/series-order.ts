@@ -2,19 +2,17 @@ import { checkChapterTitle, isFocalPoint, placementAt } from '../catalog/edit-fi
 import { codePointName } from '../catalog/plain-text';
 import { REVISION_ID_RE, SERIES_ID_RE } from '../catalog/schema';
 import { applySequenceOp, type Actor, type Consequence, type OrderError, type SequenceOp, type SeriesOp } from '../catalog/sequence';
-import type { AuthoredPhoto, AuthoredSeries, AuthoredSite } from '../catalog/types';
+import type { AuthoredSeries, AuthoredSite } from '../catalog/types';
 import { readActivePointer, readAuthoredRecord, readAuthoredSeries, readWorkingLayer, RecordUnusableError } from '../catalog/working-layer';
 import { AUTHORED_LEASE_MS, AUTHORED_LOCK, AUTHORED_WAIT_MS, AuthoredWriteError } from '../catalog/working-layer-writer';
 import { PHOTO_ID_RE } from '../identity/ids';
-import { currentProfileId } from '../identity/profile';
 import { readRegistry } from '../identity/registry';
 import type { Registry } from '../identity/types';
 import { configuredLibraryRoot, dataRootStatus } from '../storage/config';
 import { LockLostError, LockTimeoutError, withLock, type LockContext } from '../storage/lock';
 import { scrub } from './commands';
-import { curatorThumbnailUrl } from './inbox';
+import { photoName, photoThumbnail } from './inbox';
 import { WEB_ACTOR } from './inbox-form';
-import { fileParts } from './inbox-view';
 import {
     BUSY_ANSWER,
     NOTHING_PUBLIC,
@@ -72,6 +70,8 @@ class OrderFormError extends Error {
     }
 }
 
+/** Thrown when what was asked for is what's stored already. No one's mistake, so it isn't a refusal. */
+class UnchangedOrder extends Error {}
 /** Thrown for a record that moved or went since the page loaded. */
 class StaleOrder extends Error {}
 /** Thrown for a refusal the page words itself. */
@@ -123,8 +123,8 @@ function positionFrom(form: FormData): number {
 }
 
 /** A chapter the form names. Chapter IDs are the record's own, so any the record could hold is taken, and the operation checks it's there. */
-function chapterFrom(form: FormData): string {
-    const chapterId = field(form, 'chapterId') ?? '';
+function chapterFrom(form: FormData, name = 'chapterId'): string {
+    const chapterId = field(form, name) ?? '';
     if (chapterId.trim() === '' || chapterId.length > 200) invalid('The form names no chapter. Refresh the page.');
     return chapterId;
 }
@@ -146,9 +146,29 @@ function chapterTitle(form: FormData): string {
     return invalid(`The chapter title is ${problem.length} characters long, over its limit of ${problem.limit}. ${NOTHING}`, 'chapterTitle');
 }
 
+/** Put it back, after Remove: what the photograph was to the series, each made again only while nothing else has taken its place. */
+interface PutBack {
+    cover: { focalPoint: { x: number; y: number } | null } | null;
+    opening: boolean;
+    chapterId: string | null;
+}
+
+function putBackFrom(form: FormData): PutBack | null {
+    if (field(form, 'back') !== 'yes') return null;
+    const cover = field(form, 'wasCover');
+    const [x, y] = (cover ?? '').split(',').map(Number);
+    if (cover !== null && cover !== 'none' && !isFocalPoint({ x, y })) invalid("The form's focal point isn't one. Refresh the page.");
+    return {
+        cover: cover === null ? null : { focalPoint: cover === 'none' ? null : { x, y } },
+        opening: field(form, 'wasOpening') === 'yes',
+        chapterId: field(form, 'wasChapter') === null ? null : chapterFrom(form, 'wasChapter'),
+    };
+}
+
 /** What a series form asks for, read and checked before any record is: positions are turned into anchors later, against the record. */
 type Request =
-    | { kind: 'insert' | 'move'; photoId: string; position: number }
+    | { kind: 'insert'; photoId: string; position: number; back: PutBack | null }
+    | { kind: 'move'; photoId: string; position: number }
     | { kind: 'remove'; photoId: string }
     | { kind: 'cover'; photoId: string; focalPoint: { x: number; y: number } | null }
     | { kind: 'opening'; photoId: string | null }
@@ -161,7 +181,7 @@ const START = { message: `Choose the photograph the chapter starts at. ${NOTHING
 function requested(kind: SeriesOrderKind, form: FormData): Request {
     switch (kind) {
         case 'insert':
-            return { kind, photoId: photoFrom(form, 'photoId', { message: `Choose a photograph to add. ${NOTHING}`, field: 'addPhoto' }), position: positionFrom(form) };
+            return { kind, photoId: photoFrom(form, 'photoId', { message: `Choose a photograph to add. ${NOTHING}`, field: 'addPhoto' }), position: positionFrom(form), back: putBackFrom(form) };
         case 'move':
             return { kind, photoId: photoFrom(form, 'photoId', null), position: positionFrom(form) };
         case 'remove':
@@ -219,14 +239,6 @@ function toOp(request: Request, record: AuthoredSeries): SeriesOp {
     }
 }
 
-/** A photograph's name on the page: its title, or its file's name. Never its ID. */
-function nameOf(photo: Pick<AuthoredPhoto, 'title'> | null | undefined, registry: Registry | null, photoId: string): string {
-    const title = photo?.title?.trim();
-    if (title) return title;
-    const source = registry?.photos[photoId]?.source.path;
-    return source ? fileParts(source).name : 'A photograph';
-}
-
 /** Names photographs for an answer, reading each one's record once. A record that can't be read is named by its file. */
 function photoNamer(root: string, registry: Registry | null): (photoId: string | undefined) => Promise<string> {
     const names = new Map<string, Promise<string>>();
@@ -234,7 +246,7 @@ function photoNamer(root: string, registry: Registry | null): (photoId: string |
         if (photoId === undefined) return Promise.resolve('A photograph');
         let name = names.get(photoId);
         if (!name) {
-            name = readAuthoredRecord(root, 'photo', photoId).then((photo) => nameOf(photo, registry, photoId), () => nameOf(null, registry, photoId));
+            name = readAuthoredRecord(root, 'photo', photoId).then((photo) => photoName(photo, registry, photoId), () => photoName(null, registry, photoId));
             names.set(photoId, name);
         }
         return name;
@@ -250,6 +262,7 @@ const percentText = (value: number) => `${Math.round(value * 1000) / 10}%`;
 async function doneText(request: Request, before: AuthoredSeries, name: Namer): Promise<string> {
     switch (request.kind) {
         case 'insert':
+            if (request.back) return `Put ${await name(request.photoId)} back at position ${request.position} of ${before.photoIds.length + 1}.`;
             return `Added ${await name(request.photoId)} at position ${request.position} of ${before.photoIds.length + 1}.`;
         case 'move':
             return `Moved ${await name(request.photoId)} to position ${request.position} of ${before.photoIds.length}.`;
@@ -391,6 +404,33 @@ function underLock<T>(root: string, base: string | null, options: OrderActionOpt
     });
 }
 
+/**
+ * After Put it back's insert, under the same hold: the photograph is the cover, the opening photograph or its chapter's
+ * start again, where Remove cleared or moved that and nothing was chosen since. Says what it made again.
+ */
+async function madeAgain(root: string, lock: LockContext, base: string | null, photoId: string, position: number, back: PutBack, before: AuthoredSeries, from: number): Promise<string> {
+    const seriesId = before.id;
+    const chapter = before.chapters.find((entry) => entry.id === back.chapterId && entry.startPhotoId === before.photoIds[position - 1]);
+    const steps: { op: SeriesOp; what: string }[] = [
+        ...(back.cover && before.cover === null ? [{ op: { kind: 'setCover' as const, seriesId, photoId, focalPoint: back.cover.focalPoint }, what: 'the cover' }] : []),
+        ...(back.opening && before.openingPhotoId === undefined ? [{ op: { kind: 'setOpeningPhoto' as const, seriesId, photoId }, what: 'the opening photograph' }] : []),
+        ...(chapter ? [{ op: { kind: 'moveChapterStart' as const, seriesId, chapterId: chapter.id, startPhotoId: photoId }, what: `the start of the chapter ${chapter.title.trim()}` }] : []),
+    ];
+    const made: string[] = [];
+    let expectedVersion = from;
+    for (const { op, what } of steps) {
+        const result = await applySequenceOp({ dataRoot: root }, op, { expectedVersion, actor: EDITOR, lock, review: reviewOf(base) });
+        // The photograph is back already, so one that can't be made again is left out of what the answer says.
+        if (!result.ok) {
+            logged(op.kind, result.error);
+            break;
+        }
+        expectedVersion = result.version;
+        made.push(what);
+    }
+    return made.length > 0 ? `It's ${new Intl.ListFormat('en').format(made)} again.` : '';
+}
+
 async function runSeriesOp(kind: SeriesOrderKind, form: FormData, root: string, base: string | null, options: OrderActionOptions): Promise<string> {
     const seriesId = field(form, 'seriesId') ?? '';
     if (!SERIES_ID_RE.test(seriesId)) invalid('The form names no series. Refresh the page.');
@@ -409,9 +449,10 @@ async function runSeriesOp(kind: SeriesOrderKind, form: FormData, root: string, 
         if (op.kind === 'insert') await checkAddable(root, registry, op.photoId, name);
         const result = await applySequenceOp({ dataRoot: root }, op, { expectedVersion, actor: EDITOR, lock, review: reviewOf(base) });
         if (!result.ok) throw await seriesRefusal(result.error, request, op, before, name, root);
-        if (!result.changed) throw new OrderFormError(UNCHANGED[kind]);
+        if (!result.changed) throw new UnchangedOrder(UNCHANGED[kind]);
+        const again = request.kind === 'insert' && request.back ? await madeAgain(root, lock, base, request.photoId, request.position, request.back, before, result.version) : '';
         const notes = await Promise.all(result.consequences.map((consequence) => consequenceText(consequence, before, name)));
-        return [await doneText(request, before, name), ...notes, NOTHING_PUBLIC].join(' ');
+        return [await doneText(request, before, name), ...(again ? [again] : []), ...notes, NOTHING_PUBLIC].join(' ');
     });
 }
 
@@ -541,7 +582,7 @@ async function runSiteOp(kind: WorkOrderKind, form: FormData, root: string, base
         if ((site?.version ?? 0) !== expectedVersion) throw new StaleOrder(WORK_STALE);
         const known = await knownSeries(root);
         const change = kind === 'work-order' ? workChange(request as WorkRequest, site, known) : featuredChange(request as string[], site, known);
-        if ('unchanged' in change) throw new OrderFormError(change.unchanged);
+        if ('unchanged' in change) throw new UnchangedOrder(change.unchanged);
         const op: SequenceOp = { kind: kind === 'work-order' ? 'setSeriesOrder' : 'setFeaturedSeries', seriesIds: change.seriesIds };
         const result = await applySequenceOp({ dataRoot: root }, op, { expectedVersion, actor: EDITOR, lock, review: reviewOf(base) });
         if (!result.ok) {
@@ -552,7 +593,7 @@ async function runSiteOp(kind: WorkOrderKind, form: FormData, root: string, base
             if (result.error.code === 'unknown-series') throw new RefusedOrder(`${kind === 'work-order' ? 'Work order' : 'The featured series'} names a series the draft doesn't hold, so it can't be saved. ${NOTHING} Refresh and try again; the server log names it.`);
             throw new RefusedOrder(REFUSED);
         }
-        if (!result.changed) throw new OrderFormError('Nothing changed.');
+        if (!result.changed) throw new UnchangedOrder('Nothing changed.');
         return `${change.done} ${NOTHING_PUBLIC}`;
     });
 }
@@ -581,6 +622,7 @@ export async function runOrderAction(scope: 'series' | 'work', form: unknown, op
         return answer('done', done);
     } catch (error) {
         if (error instanceof OrderFormError) return answer('invalid', error.message, error.field ? { field: error.field } : {});
+        if (error instanceof UnchangedOrder) return answer('unchanged', error.message);
         if (error instanceof StaleOrder) return answer('stale', error.message);
         if (error instanceof BusyOrder || error instanceof LockTimeoutError || error instanceof LockLostError) return answer('busy', BUSY_ANSWER);
         if (error instanceof RefusedOrder) return answer('refused', error.message);
@@ -603,16 +645,6 @@ export async function runOrderAction(scope: 'series' | 'work', form: unknown, op
     }
 }
 
-/** The w400 thumbnail of the set a photograph pins, from the curator-only route, or null while none is ready. */
-function thumbnailOf(registry: Registry | null, photoId: string, assetRevision: string | undefined): string | null {
-    const known = registry?.photos[photoId];
-    const revision = assetRevision ?? known?.source.observedRevision;
-    if (!known || revision === undefined) return null;
-    const profiles = known.revisions[revision]?.profiles ?? {};
-    const profileId = profiles[currentProfileId()]?.state === 'ready' ? currentProfileId() : Object.entries(profiles).find(([, entry]) => entry.state === 'ready')?.[0];
-    return profileId === undefined ? null : curatorThumbnailUrl(photoId, revision, profileId);
-}
-
 /**
  * A series' order for its page: its photographs in sequence, its cover, opening photograph and chapters, and the
  * photographs it can take. Two photographs the page would name alike are named by their library paths instead.
@@ -625,7 +657,7 @@ export async function seriesOrderView(root: string, record: AuthoredSeries): Pro
     const photos = new Map(layer.photos.map((photo) => [photo.id, photo]));
     const holders = new Map<string, AuthoredSeries[]>();
     for (const entry of layer.series) for (const photoId of entry.photoIds) holders.set(photoId, [...(holders.get(photoId) ?? []), entry]);
-    const shown = (photoId: string): SequencePhoto => ({ id: photoId, name: nameOf(photos.get(photoId), registry, photoId), thumbnailUrl: thumbnailOf(registry, photoId, photos.get(photoId)?.assetRevision) });
+    const shown = (photoId: string): SequencePhoto => ({ id: photoId, name: photoName(photos.get(photoId), registry, photoId), thumbnailUrl: photoThumbnail(registry, photoId, photos.get(photoId)?.assetRevision) });
     const members = record.photoIds.map(shown);
     const published = record.visibility === 'published';
     const addable: AddablePhoto[] = layer.photos
