@@ -253,7 +253,12 @@ async function expectClearOfPinned(page: Page) {
                 const box = el.getBoundingClientRect();
                 return style.display !== 'none' && style.visibility !== 'hidden' && box.width > 0 && box.height > 0;
             };
-            const pinned = Array.from(document.querySelectorAll('body *')).filter((el) => /^(fixed|sticky)$/.test(getComputedStyle(el).position) && visible(el));
+            // A phone's menu waits above the screen until a visitor scrolls up (m-395), where it covers nothing.
+            const onScreen = (el: Element) => {
+                const { top, bottom } = el.getBoundingClientRect();
+                return bottom > 0 && top < innerHeight;
+            };
+            const pinned = Array.from(document.querySelectorAll('body *')).filter((el) => /^(fixed|sticky)$/.test(getComputedStyle(el).position) && visible(el) && onScreen(el));
             const parts = Array.from(
                 document.querySelectorAll('[data-testid="about-portrait"], [data-testid="about-portrait"] figcaption, main h1, main article > p, main nav[aria-label^="External profiles"] a'),
             );

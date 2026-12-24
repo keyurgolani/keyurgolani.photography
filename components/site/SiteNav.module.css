@@ -175,7 +175,30 @@
   color: var(--gah-ink);
 }
 
-/* On Home the bar floats over the photograph, so it's glass (styles/glass.css). */
+/* Down a long page on a phone: above the screen until the visitor scrolls up (returningMenu.ts), then over the page, glass
+   since photographs pass under it. Sticky, so its room at the page's top stays and nothing below moves. */
+nav.nav[data-menu] {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  translate: 0 -100%;
+}
+
+nav.nav[data-menu='back'] {
+  translate: none;
+}
+
+/* Not as it scrolls away the first time: it's already off the screen then. */
+nav.nav:is([data-menu='back'], [data-menu='away']) {
+  transition: translate var(--motion-base) var(--ease-standard);
+}
+
+/* At once for the keyboard, whose ring is never part way off the screen. */
+nav.nav[data-menu='back']:has(:focus-visible) {
+  transition: none;
+}
+
+/* On Home, and there, the bar floats over a photograph, so it's glass (styles/glass.css). */
 nav.nav[data-glass] {
   background: var(--glass-sheen), color-mix(in srgb, var(--gah-ground) var(--glass-tint), transparent);
   -webkit-backdrop-filter: var(--glass-filter);

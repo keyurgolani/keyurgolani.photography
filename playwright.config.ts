@@ -96,7 +96,8 @@ export default defineConfig({
       // #16's Publish screen frame checks that loading the preview never scrolls the page, which browsers differ on too.
       // What Home, the Viewer and the series page's returns announce runs on both too, since WebKit is VoiceOver's
       // browser (#246, #247, #255).
-      testMatch: /(?:home-immersive|viewer-touch|curator-login|curation-publish-frame|home-announcements|viewer-announcements|series-announcements)\.spec\.ts/,
+      // The menu that comes back on a phone is Safari's too: sticky, moved by a transform, over a blur.
+      testMatch: /(?:home-immersive|returning-menu|viewer-touch|curator-login|curation-publish-frame|home-announcements|viewer-announcements|series-announcements)\.spec\.ts/,
     },
   ],
   webServer: [
