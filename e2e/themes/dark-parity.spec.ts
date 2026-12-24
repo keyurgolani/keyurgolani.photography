@@ -1463,7 +1463,7 @@ test.describe('the visitor site', () => {
     const hoverNavLink = (page: Page) => page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Work', exact: true }).hover();
     for (const [name, url, headStyle, act, motion, ...rest] of [
         ["Home's scrim, +1 on one channel", '/', '[class*="vignette"]{background:linear-gradient(90deg,rgb(9 10 9/.9) 0%,rgb(9 10 9/.46) 38%,rgb(9 10 9/.08) 70%)!important}', revealChrome, undefined],
-        ['the glass blur at 13px', '/work', ':root{--gah-glass-blur:13px!important}', undefined, undefined],
+        ['the glass blur at 13px', '/', 'nav[data-glass]{backdrop-filter:blur(13px)!important}', revealChrome, undefined],
         ["a photograph's opacity at .96", '/work', 'main img{opacity:.96!important}', undefined, undefined],
         ['--gah-ink, +1 on one channel', '/work', ':root{--gah-ink:#f4f6f6!important}', undefined, undefined],
         // The radius is the frame's, the photo's material (spec §2), so the cover's frame on a series page.

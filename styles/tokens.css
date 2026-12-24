@@ -31,7 +31,6 @@
   --gah-rule: rgba(255, 255, 255, 0.17);
   --gah-rule-strong: rgba(255, 255, 255, 0.38);
   --gah-glass: rgba(5, 7, 6, 0.88);
-  --gah-glass-blur: 12px;
   --gah-action: #eff4f1;
   --gah-action-ink: #101412;
   /* The filled button under the pointer, one answer on every page. Too near white to step up, so Dark steps down. */
@@ -87,7 +86,7 @@
 /* Glass goes solid where the visitor asks for less transparency or more contrast. styles/themes.css repeats this for the
    themes, whose own blocks would otherwise outrank it. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root { --gah-glass: var(--gah-ground); --gah-glass-blur: 0px; --glass-tint: 100%; --glass-tint-control: 100%; --glass-filter: none; --glass-filter-sheet: none; --glass-sheen: none; }
+  :root { --gah-glass: var(--gah-ground); --glass-tint: 100%; --glass-tint-control: 100%; --glass-filter: none; --glass-filter-sheet: none; --glass-sheen: none; }
 }
 
 /* No backdrop to soften, so the tint does the work alone. */
