@@ -93,6 +93,56 @@ describe('the join, over 16-1 reasons', () => {
         expect(blockers[1]).toMatchObject({ rowId: null, record: 'ser_elsewhere', link: { type: 'none' }, message: 'An unknown photo. Remove it.' });
     });
 
+    describe('every error in one round', () => {
+        const error = (code: string, record: Issue['record'], field: string, message: string, hint?: string): Issue => ({ code, severity: 'error', record, field, message, ...(hint ? { hint } : {}) });
+        const site: Issue['record'] = { kind: 'site', id: 'site' };
+        const stamped = (record: Issue['record'], field: string): FieldReviewState => ({ record, field, state: 'reviewed' });
+        const seriesRow = (id: string, digit: string, category: CatalogChange['category']): CatalogChange => change('edited', { id: digit.repeat(16), record: { kind: 'series', id }, field: '', category, review: { state: 'reviewed', fields: [stamped(site, 'seriesOrder'), stamped({ kind: 'series', id }, 'visibility')] } });
+        const offWork = (id: string) => error('refs.series-order', site, 'seriesOrder', `The published series ${id} has no place in the Work order.`, 'Add it to seriesOrder.');
+
+        it('says everything a new series lacks in its one blocker', () => {
+            const record: Issue['record'] = { kind: 'series', id: SERIES };
+            const { blockers } = ledgerFor([seriesRow(SERIES, 'a', 'new')], [
+                error('description.series-copy', record, 'statement', 'A published series needs a statement.'),
+                error('description.series-copy', record, 'shortStatement', 'A published series needs a short statement.'),
+                error('order.cover', record, 'cover.photoId', 'The cover, ph_x, is not in the series.'),
+            ]);
+            expect(blockers).toHaveLength(1);
+            expect(blockers[0]).toMatchObject({ rowId: 'chg-aaaaaaaaaaaaaaaa', record: 'View test', field: 'statement, short statement and cover', message: 'A published series needs a statement and a short statement. The cover, ph_x, is not in the series.', link: { type: 'row' } });
+        });
+
+        it('lists each series off Work under its own name, on its own row where it has one', () => {
+            const { ledger, blockers } = ledgerFor([seriesRow(SERIES, 'a', 'removed'), seriesRow('ser_other', 'b', 'removed')], [offWork('ser_other'), offWork(SERIES), offWork('ser_unlisted')]);
+            expect(blockers.map(({ rowId, record, field }) => [rowId, record, field])).toEqual([
+                ['chg-aaaaaaaaaaaaaaaa', 'View test', 'Work order'],
+                ['chg-bbbbbbbbbbbbbbbb', 'ser_other', 'Work order'],
+                [null, 'ser_unlisted', 'Work order'],
+            ]);
+            expect(ledger.authored.every((row) => row.blocks)).toBe(true);
+        });
+
+        it('names what else is wrong beside a review the row waits on, and says the review once', () => {
+            const { blockers } = ledgerFor([change('generated')], [
+                error('description.required', { kind: 'photo', id: PHOTO }, 'alt', 'Nobody has reviewed this suggested description yet.', 'Read it.'),
+                error('description.filename', { kind: 'photo', id: PHOTO }, 'alt.text', "The description is the source file's name.", 'Say what it shows.'),
+            ]);
+            expect(blockers).toHaveLength(1);
+            expect(blockers[0].field).toBe('description');
+            expect(blockers[0].message).toBe(`${ledgerFor([change('generated')]).blockers[0].message} The description is the source file's name. Say what it shows.`);
+            expect(blockers[0].message).not.toContain('Read it.');
+        });
+
+        it('lists a record no change is about once, with every error it has', () => {
+            const at = (n: number) => error('order.unknown-photo', { kind: 'series', id: 'ser_elsewhere' }, 'photoIds', `Unknown photo ${n}.`);
+            const lacks = [at(1), at(2), at(1), offWork('ser_elsewhere')];
+            expect(ledgerFor([], lacks).blockers.map(({ record, field, message }) => [record, field, message])).toEqual([
+                ['ser_elsewhere', 'order and Work order', 'Unknown photo 1. Unknown photo 2. The published series ser_elsewhere has no place in the Work order. Add it to seriesOrder.'],
+            ]);
+            // The site's own errors aren't about one thing, so each keeps its entry.
+            expect(ledgerFor([], [error('refs.featured', site, 'featuredSeriesIds[0]', 'One.'), error('refs.featured', site, 'featuredSeriesIds[1]', 'Two.')]).blockers).toHaveLength(2);
+        });
+    });
+
     it('never blocks a reviewed row, and lists source health apart, as no change', () => {
         const reviewed = change('edited', { review: { state: 'reviewed', fields: [{ record: { kind: 'series', id: SERIES }, field: 'statement', state: 'reviewed', by: 'curator:web', at: '2026-10-26T14:05:00.000Z' }] } });
         const missing = change('edited', { id: 'aaaaaaaaaaaaaaaa', category: 'missing', field: 'source', record: { kind: 'photo', id: PHOTO }, visible: false, provenance: 'derived', review: { state: 'not-required', fields: [] } });
