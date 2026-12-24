@@ -21,7 +21,7 @@ export default function StatusPage({ heading, children, actions, standalone = fa
       <div>
         {arrives ? <StatusHeading className={styles.heading}>{heading}</StatusHeading> : <h1 className={styles.heading}>{heading}</h1>}
         <p className={styles.text}>{children}</p>
-        <div className={styles.actions}>{actions}</div>
+        <div className={styles.actions} data-no-print="">{actions}</div>
       </div>
     </main>
   );
