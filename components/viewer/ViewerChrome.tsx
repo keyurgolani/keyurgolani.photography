@@ -27,8 +27,8 @@ export interface ViewerChromeProps {
 }
 
 const STEPS = {
-    previous: { label: PREVIOUS_LABEL, className: styles.previous, icon: <ArrowLeft aria-hidden="true" {...LONE_ICON} /> },
-    next: { label: NEXT_LABEL, className: styles.next, icon: <ArrowRight aria-hidden="true" {...LONE_ICON} /> },
+    previous: { label: PREVIOUS_LABEL, hint: 'Previous', className: styles.previous, icon: <ArrowLeft aria-hidden="true" {...LONE_ICON} /> },
+    next: { label: NEXT_LABEL, hint: 'Next', className: styles.next, icon: <ArrowRight aria-hidden="true" {...LONE_ICON} /> },
 } as const;
 
 /**
@@ -40,7 +40,16 @@ const STEPS = {
  * the history entry, so the page moves even before it hydrates.
  */
 function Step({ step, href, actions }: { step: ViewerStep; href: string | null; actions: ViewerChromeActions | null }) {
-    const { label, className, icon } = STEPS[step];
+    const { label, hint, className, icon: arrow } = STEPS[step];
+    const icon = (
+        <>
+            {arrow}
+            {/* For a resting mouse alone (.hint): its name says it to everyone else. */}
+            <span className={styles.hint} aria-hidden="true">
+                {hint}
+            </span>
+        </>
+    );
     const classes = `${styles.step} ${className}`;
     if (actions === null && href !== null) {
         return (

@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1091,6 +1093,22 @@ describe('a mouse on the photograph: double-click zooms, a drag moves the zoomed
             expect(event(picture())).toBe(false);
             for (const other of [stage(), step('Next photograph'), document.querySelector('[data-viewer-reading]')!, document.querySelector('header')!]) expect(event(other)).toBe(true);
         }
+    });
+});
+
+describe('the arrows\' hints', () => {
+    it('are for the eye: the arrow keeps the one name', () => {
+        renderShell('page', 2);
+        expect(step('Previous photograph').querySelector('[aria-hidden="true"]:not(svg)')).toHaveTextContent('Previous');
+        expect(step('Next photograph').querySelector('[aria-hidden="true"]:not(svg)')).toHaveTextContent('Next');
+        expect(step('Next photograph')).not.toHaveAttribute('title');
+    });
+
+    it('show for a resting mouse alone: never on focus, a press or at an end', () => {
+        const css = fs.readFileSync(path.join(process.cwd(), 'components/viewer/StoryViewer.module.css'), 'utf8');
+        expect(css).toMatch(/\.hint \{[^}]*display: none;/);
+        expect(css).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\s*\.step:not\(\[aria-disabled='true'\], :active, :focus\):hover \.hint \{\s*display: block;/);
+        expect(css.match(/\.hint \{\s*display: block/g)).toHaveLength(1);
     });
 });
 
