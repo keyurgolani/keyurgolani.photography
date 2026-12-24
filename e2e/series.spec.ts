@@ -419,8 +419,8 @@ test('the page passes the #1 checks, with SiteNav outside main, Work current, an
 
 test('Tab reaches All work right after SiteNav, then the cover, the entries in order, the next series, then the end links, and Enter opens the focused photograph\'s Viewer URL', async ({ page }) => {
     await openHarbor(page);
-    // The wordmark, Home, Work, About, and the theme toggle come first.
-    for (let press = 0; press < 5; press++) await page.keyboard.press('Tab');
+    // The skip link, the wordmark, Home, Work, About, and the theme toggle come first.
+    for (let press = 0; press < 6; press++) await page.keyboard.press('Tab');
     const hrefs: (string | null)[] = [];
     for (let press = 0; press <= HARBOR.length + 6; press++) {
         await page.keyboard.press('Tab');

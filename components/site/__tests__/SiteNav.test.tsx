@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SiteNav from '../SiteNav';
 import SiteRoutesProvider from '../SiteRoutes';
@@ -34,6 +34,16 @@ describe('SiteNav', () => {
     );
     expect(names).toEqual(['KG, Keyur Golani', 'Home', 'Work', 'About', 'Theme: System (Black now)']);
     expect(within(primary()).getByRole('link', { name: 'KG, Keyur Golani' })).toHaveTextContent(/^KG/);
+  });
+
+  it('leads with a skip link, which puts focus just past the menu and leaves the address alone', () => {
+    render(<SiteNav />);
+    const skip = screen.getByRole('link', { name: 'Skip to content' });
+    expect(skip.compareDocumentPosition(primary())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    fireEvent.click(skip);
+    expect(document.activeElement).toBe(document.getElementById('content'));
+    expect(primary().compareDocumentPosition(document.activeElement!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(window.location.hash).toBe('');
   });
 
   it('keeps the wordmark text as separate words, so its visible label sits inside its name', () => {

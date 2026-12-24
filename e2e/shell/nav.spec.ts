@@ -47,17 +47,37 @@ const boxOf = (target: Locator) =>
 const overlap = (a: Box, b: Box) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
 
 for (const [path, current] of [['/work', 'Work'], ['/about', 'About'], ['/does-not-exist', null]] as const) {
-    test(`on ${path} Tab goes wordmark, Home, Work, About, then the toggle, and ${current ?? 'no link'} is the current page`, async ({ page }) => {
+    test(`on ${path} Tab goes skip link, wordmark, Home, Work, About, then the toggle, and ${current ?? 'no link'} is the current page`, async ({ page }) => {
         await open(page, path);
         const stops: string[] = [];
-        for (let press = 0; press < 5; press++) {
+        for (let press = 0; press < 6; press++) {
             await page.keyboard.press('Tab');
             stops.push(await focusedName(page));
         }
-        expect(stops.slice(0, 4)).toEqual(['KG, Keyur Golani', 'Home', 'Work', 'About']);
-        expect(stops[4]).toMatch(TOGGLE);
+        expect(stops.slice(0, 5)).toEqual(['Skip to content', 'KG, Keyur Golani', 'Home', 'Work', 'About']);
+        expect(stops[5]).toMatch(TOGGLE);
         await expect(primary(page).locator('[aria-current="page"]')).toHaveText(current ? [current] : []);
         await expect(toggles(page)).toHaveCount(1);
+    });
+}
+
+for (const path of ['/', '/work', '/about']) {
+    test(`on ${path} the skip link shows under focus alone, and the next Tab after it is past the menu`, async ({ page }) => {
+        await open(page, path);
+        const skip = page.getByRole('link', { name: 'Skip to content' });
+        await expect(skip).toHaveCSS('clip-path', 'inset(50%)');
+        await page.keyboard.press('Tab');
+        await expect(skip).toBeFocused();
+        await expect(skip).toHaveCSS('clip-path', 'none');
+        const { width, height } = (await skip.boundingBox())!;
+        expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+        const entries = await page.evaluate(() => history.length);
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#content')).toBeFocused();
+        await expect(skip).toHaveCSS('clip-path', 'inset(50%)');
+        expect(await page.evaluate(() => [history.length, location.hash])).toEqual([entries, '']);
+        await page.keyboard.press('Tab');
+        expect(await primary(page).evaluate((nav) => Boolean(nav.compareDocumentPosition(document.activeElement!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     });
 }
 
