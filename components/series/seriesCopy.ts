@@ -10,9 +10,10 @@ import { photoSizes, type PhotoBox } from '@/components/photoSizes';
 /**
  * The cover's box: the column, the window less its two gutters, which are
  * clamp(1rem, 3.3vw, 3rem) each (styles/tokens.css), so 2rem off under 485 px
- * and 6.6vw off over it, and at most 82svh tall (SeriesPage.module.css).
+ * and 6.6vw off over it, and at most 82svh tall, or 72svh on a laptop (SeriesPage.module.css).
  */
 const COVER_BOXES: PhotoBox[] = [
+    { media: '(min-width: 64rem) and (max-height: 50rem)', vw: 93.4, heightVh: 72 },
     { media: '(min-width: 485px)', vw: 93.4, heightVh: 82 },
     { vw: 100, lessRem: 2, heightVh: 82 },
 ];

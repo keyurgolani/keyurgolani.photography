@@ -15,8 +15,7 @@
   padding: calc(var(--page-top) - 0.75rem) 0 clamp(2rem, 4vw, 3.5rem);
 }
 
-/* On a wide screen the statement sits beside the title and the facts, so the cover starts on the first screen. The facts
-   follow the statement in the DOM and hold no control, so the Tab order is the same either way. */
+/* On a wide screen the statement sits beside the title, so the cover starts on the first screen. */
 @media (min-width: 64rem) {
   .header {
     display: grid;
@@ -25,6 +24,7 @@
     grid-template-rows: auto auto 1fr;
     column-gap: clamp(2rem, 5vw, 5rem);
     max-width: none;
+    padding-bottom: 1.5rem;
   }
 
   .header > * {
@@ -33,8 +33,9 @@
 
   .header > .statement {
     grid-column: 2;
-    grid-row: 2 / span 2;
-    margin-top: 0;
+    /* Beside the All work link too, its first line level with it, so a long statement leaves more of the cover in view. */
+    grid-row: 1 / span 3;
+    margin-top: 0.75rem;
   }
 }
 
@@ -133,8 +134,8 @@
   font-size: var(--gah-type-label);
 }
 
-/* The cover at its own aspect ratio, no taller than 82svh, so a tall photograph
-   still leaves the sequence in reach. The cap is on the width (82svh times the
+/* The cover at its own aspect ratio, no taller than --cover-height, so a tall photograph
+   still leaves the sequence in reach. The cap is on the width (that height times the
    photograph's ratio, from SeriesPhoto's --ratio), not a max-height, which
    would shorten the box without narrowing it and crop the photograph. The
    fallback box keeps 3:2. */
@@ -145,7 +146,15 @@
   --series-cover-surround: var(--gah-surround-md, none);
   --series-cover-mark: var(--gah-surround-md, 0 0 0 1px var(--gah-rule-strong));
   --series-cover-room: var(--gah-room-md, 0px);
+  --cover-height: 82svh;
   margin: 0;
+}
+
+/* A little smaller on a laptop, so more of it shows on arrival. */
+@media (min-width: 64rem) and (max-height: 50rem) {
+  .stage {
+    --cover-height: 72svh;
+  }
 }
 
 @media (max-width: 39.99rem) {
@@ -161,7 +170,7 @@
   position: relative;
   display: block;
   overflow: hidden;
-  width: min(100%, calc(82svh * var(--ratio)));
+  width: min(100%, var(--cover-height) * (var(--ratio)));
   border-radius: var(--gah-photo-radius, var(--gah-radius));
   background: var(--gah-surface);
   box-shadow: var(--series-cover-surround);
@@ -176,14 +185,14 @@
   /* The focus ring clears the surround ([data-ring-room], globals.css). */
   --ring-room: var(--series-cover-room);
   display: block;
-  width: min(100%, calc(82svh * var(--ratio)));
+  width: min(100%, var(--cover-height) * (var(--ratio)));
   border-radius: var(--gah-radius);
   color: inherit;
   text-decoration: none;
 }
 
 /* Inside the link the frame takes the link's --ratio, so a cover whose image
-   fails keeps the photograph's shape, and with it the 82svh cap. */
+   fails keeps the photograph's shape, and with it the height cap. */
 .coverLink .coverFrame {
   --ratio: inherit;
   width: 100%;
