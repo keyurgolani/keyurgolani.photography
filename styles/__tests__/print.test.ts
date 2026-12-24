@@ -45,6 +45,22 @@ describe('the print sheet', () => {
         for (const ink of inks) expect(paper[ink], ink).toMatch(/^#/);
     });
 
+    it("puts Home's photograph back in the page's flow, so its title starts under it", () => {
+        // Every box of the slide that HomeSequence.module.css lays over the screen, and no other, is static on paper.
+        const laidOver: string[] = [];
+        postcss.parse(read('components/home/HomeSequence.module.css')).walkRules((rule) => {
+            if (rule.selector.includes('slide') || rule.selector === '.carousel') rule.walkDecls('position', (decl) => void (decl.value === 'absolute' && laidOver.push(rule.selector)));
+        });
+        expect(new Set(laidOver)).toEqual(new Set(['.slide', '.slideImage', '.slide > picture', '.carousel']));
+        for (const selector of ['[data-photo-id]', '[data-photo-id] img', '[data-photo-id] > picture', '[data-home-carousel]']) {
+            const positions: string[] = [];
+            sheet.walkRules((rule) => {
+                if (rule.selectors.includes(selector)) rule.walkDecls('position', (decl) => void positions.push(decl.value));
+            });
+            expect(positions, selector).toEqual(['static']);
+        }
+    });
+
     it('outranks the CSS modules, whose place in the cascade it can\'t know', () => {
         sheet.walkDecls((decl) => {
             if (!decl.prop.startsWith('break-')) expect(decl.important, `${decl.prop}: ${decl.value}`).toBe(true);
