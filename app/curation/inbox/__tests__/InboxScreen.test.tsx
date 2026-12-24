@@ -636,7 +636,7 @@ describe("an item's answers", () => {
         await press(screen.getByRole('button', { name: 'Approve into draft' }));
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('changed since the page loaded');
-        expect(alert).toHaveTextContent('Your edits are still in the form');
+        expect(alert).toHaveTextContent('Your words are kept in this tab');
         expect(alert.closest('[aria-live="polite"]')).toBeNull();
         expect(within(alert).getByRole('link', { name: 'Refresh and review again' })).toBeInTheDocument();
         expect(screen.getByRole('textbox', { name: 'Draft description' })).toHaveValue('Typed, not saved.');
@@ -652,7 +652,7 @@ describe("an item's answers", () => {
         await act(async () => {
             window.dispatchEvent(new CustomEvent('curation-inbox:item-changed', { detail: { id: EVT(1), version: 2 } }));
         });
-        expect(screen.getByRole('alert')).toHaveTextContent(/changed since the page loaded.*Your edits are still in the form/);
+        expect(screen.getByRole('alert')).toHaveTextContent(/changed since the page loaded.*Your words are kept in this tab/);
         expect(screen.getByRole('textbox', { name: 'Draft description' })).toHaveValue('Still typing.');
     });
 

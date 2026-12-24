@@ -14,7 +14,7 @@ import { useArrivalSlot } from './arrivalSlot';
 import DraftNote from './DraftNote';
 import MoreSummary from './MoreSummary';
 import OlderWords from './OlderWords';
-import { carryDraft, discardSaved, dropOlderWords, forgetDraft, isDiscarded, itemBasis, itemUrl, keepOlderWords, keepUnderDecorative, lastSeries, moveOn, olderWords, rememberDraft, rememberedDraft, rememberSeries, setAside, underDecorative } from './journey';
+import { carryDraft, discardSaved, draftOf, dropOlderWords, forgetDraft, holdsWords, isDiscarded, itemBasis, itemUrl, keepOlderWords, keepUnderDecorative, lastSeries, moveOn, olderWords, rememberDraft, rememberedDraft, rememberSeries, setAside, underDecorative } from './journey';
 import { KEPT_FIELD, keptFieldKey, useKeptText } from './useKeptText';
 import Thumbnail from '../series/Thumbnail';
 import {
@@ -166,7 +166,23 @@ function summaryEntries(state: Answered, detail: InboxDetail): SummaryEntry[] {
 }
 
 /** #14 (A8): what the stale alert adds when the item has a form the curator may have typed in, which nothing resets. */
-const KEPT_EDITS = ' Your edits are still in the form, so copy anything you want to keep before you refresh.';
+/** What the form's unsaved edits come to once the page is refreshed: words are kept while the browser keeps this tab's draft. */
+const EDITS = {
+    kept: ' Your words are kept in this tab.',
+    lost: ' Your edits are still in the form, so copy anything you want to keep before you refresh.',
+    picked: ' You may have to pick the series or position again.',
+} as const;
+
+/** Which of those hold now, from the fields as they stand and what the browser took of them. */
+function editsNow(id: string): string {
+    const [title, description] = ['item-title', 'item-description'].map((field) => document.getElementById(field) as HTMLInputElement | HTMLTextAreaElement | null);
+    if (title === null || description === null) return '';
+    const was = (name: string) => (title.form?.elements.namedItem(name) as HTMLInputElement | null)?.value ?? '';
+    const draft = draftOf(id);
+    const words = title.value !== was('titleWas') || description.value !== was('descriptionWasText');
+    const kept = draft?.title === title.value && draft.description === description.value;
+    return `${words ? (kept ? EDITS.kept : EDITS.lost) : ''}${draft?.picked ? EDITS.picked : ''}`;
+}
 
 /** #14 (A8): what the stale alert says when the poll, not an action, sees the item move. */
 export const POLLED_STALE = 'This item changed since the page loaded, in another tab or from the command line, so an action on it now would save nothing.';
@@ -179,18 +195,32 @@ const POLLED_OWN = 'This item changed since the page loaded. Your earlier press,
  * it's said at once and once, outside the polite region. It leaves the form as it is, so what was typed stays there.
  */
 function StaleAlert({ message, detail }: { message: string; detail: InboxDetail }) {
-    const editable = detail.type === 'new' && detail.can.edit;
+    const [edits, setEdits] = useState(() => editsNow(detail.id));
+    useEffect(() => {
+        // What's typed under the alert counts too, once the form has kept it.
+        const typed = () => setTimeout(() => setEdits(editsNow(detail.id)));
+        document.addEventListener('input', typed);
+        return () => document.removeEventListener('input', typed);
+    }, [detail.id]);
     return (
         <div className={styles.notice} role="alert" data-tone="change" data-state="stale">
             <p>
                 {message}
-                {editable ? KEPT_EDITS : ''}
+                {edits}
             </p>
             <a className={styles.linkButton} href={`/curation/inbox?item=${detail.id}#item`} onClick={reloadItem}>
                 Refresh and review again
             </a>
         </div>
     );
+}
+
+/** On an item decided elsewhere, whose form is gone: the words typed here before that, which the form offers again once it's back. */
+function KeptWords({ detail }: { detail: InboxDetail }) {
+    const ready = useHydrated();
+    const saved = defaultDescription(detail);
+    if (!ready || !holdsWords(detail.id, { title: defaultTitle(detail), description: saved?.kind === 'described' ? saved.text : '' })) return null;
+    return <p className={styles.hint}>Words you typed here and didn’t save are kept in this tab. Reopen it to use them.</p>;
 }
 
 function Notice({ state, detail }: { state: InboxActionState; detail: InboxDetail }) {
@@ -1270,6 +1300,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                     </p>
                 ) : null}
                 {detail.status === 'approved' ? <p className={styles.hint}>{reopenHint(detail)}</p> : null}
+                {detail.type === 'new' && !fields && can.reopen ? <KeptWords detail={detail} /> : null}
             </form>
 
             {can.retry ? (

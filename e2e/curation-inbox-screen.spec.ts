@@ -296,7 +296,7 @@ test('polls the summary every minute: says new items once, and raises a stale al
     expect((await updates.textContent())?.match(/Refresh the inbox/g)).toHaveLength(1);
     const alert = page.locator('#item [role="alert"][data-state="stale"]');
     await expect(alert).toContainText('changed since the page loaded');
-    await expect(alert).toContainText('Your edits are still in the form');
+    await expect(alert).toContainText('Your words are kept in this tab');
     await expect(page.getByRole('textbox', { name: 'Draft description' })).toHaveValue('Typed while the poll ran.');
     await page.clock.fastForward(60_000);
     await page.waitForTimeout(500);
