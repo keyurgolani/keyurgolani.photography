@@ -72,6 +72,18 @@ describe('PublishScreen', () => {
         expect(screen.getByText(/^Suggested by the Inbox on 25 October\. Nobody has reviewed it\.$/)).toBeInTheDocument();
     });
 
+    it('lists on load what blocks and is none of the changes, and nothing when there is none', async () => {
+        const { default: PublishScreen } = await import('../PublishScreen');
+        const other = { key: 'issue:x', rowId: null, record: 'Winter Lights', field: 'Work order', message: 'It has no place.', link: { type: 'none' as const } };
+        const { unmount } = render(<PublishScreen view={{ ...view, blockers: [...view.blockers, other] }} previewHref="/curation/preview/x" openFix={null} action={action} />);
+        const region = screen.getByRole('region', { name: 'Also blocks publishing' });
+        expect(within(region).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Winter Lights · Work orderIt has no place.']);
+        expect(screen.getByText(/ 3 block publishing\.$/)).toBeInTheDocument();
+        unmount();
+        render(<PublishScreen view={view} previewHref="/curation/preview/x" openFix={null} action={action} />);
+        expect(screen.queryByRole('region', { name: 'Also blocks publishing' })).toBeNull();
+    });
+
     // A9 (#182).
     it('shows a text change with <del> and <ins>, each with a hidden word a screen reader says', async () => {
         const { default: PublishScreen } = await import('../PublishScreen');

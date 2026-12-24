@@ -187,6 +187,27 @@ describe('Validate and Publish', () => {
         expect(JSON.stringify({ ...live, ledger: undefined })).not.toMatch(/draft|preview/i);
     });
 
+    it('knows on load, on the right rows, everything Validate would stop on', async () => {
+        await fixBoth(fixture);
+        const base = fixture.revisions[1];
+        const edit = async (kind: 'series', id: string, change: object) => {
+            const record = await readAuthoredRecord(fixture.root, kind, id);
+            if (record === null) throw new Error(`No ${id}`);
+            await writeAuthoredRecord({ ...record, ...change }, { expectedVersion: record.version, root: fixture.root, review: { baseRevisionId: base, origin: 'curator', actor: 'curator:web', reviewedAt: new Date().toISOString() } });
+        };
+        // One published series loses its cover, and another both its statements.
+        await edit('series', SALT_ROADS, { cover: null });
+        await edit('series', LOW_TIDE, { statement: '', shortStatement: '' });
+        const screen = await view();
+        const gone = rowAbout(screen, /^Salt Roads leaves the site/);
+        expect(gone).toMatchObject({ blocks: true, detail: expect.stringMatching(/^The series has no cover\. Set a cover from its photographs\./) });
+        expect(screen.blockers.map((blocker) => blocker.message)).toEqual(expect.arrayContaining(['A published series needs a statement.', 'A published series needs a short statement.']));
+        const answer = answerOf(await act(screen, 'validate'));
+        if (answer.kind !== 'blocked') throw new Error(answer.kind);
+        expect(answer.blockers).toEqual(screen.blockers);
+        expect(answer.lead).toMatch(new RegExp(`^${screen.blockers.length} changes need you`));
+    });
+
     it("won't publish without a passing validation of this candidate, even when the form skips the page's gate", async () => {
         const screen = await view();
         const state = await publishAction(IDLE_STATE, form({ intent: 'publish', draftId: screen.draftId, active: screen.active.revisionId }));

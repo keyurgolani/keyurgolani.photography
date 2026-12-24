@@ -187,7 +187,7 @@ export interface ScreenView {
     /** 'ledger' with changes, or one of the Nothing states. */
     kind: 'ledger' | 'nothing' | 'no-visible-change';
     ledger: Ledger;
-    /** The blockers the review context shows on load, before any Validate. */
+    /** The blockers the review context and the load's own check show, before any Validate. */
     blockers: Blocker[];
     /** The warnings this load's own check of the draft found, current with the draft and the registry's source health. */
     warnings?: PublishWarning[];
@@ -555,7 +555,7 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
     // A draft is pending: Unvalidated to Failed with the pointer unmoved.
     // A busy or failed Publish leaves the validation it ran on standing, so Publish itself is the retry. A busy or failed Validate doesn't.
     const validated = answer?.kind === 'valid' || (answer?.kind === 'busy' && answer.retry === 'publish') || (answer?.kind === 'failed' && answer.live === null && answer.retry === 'publish');
-    const blocking = fresh ? blockers.length : blockingRows(ledger);
+    const blocking = fresh ? blockers.length : blockingRows(ledger) + blockers.filter((blocker) => blocker.rowId === null).length;
     let reason: string | undefined;
     if (fresh) reason = blockers.length === 1 ? 'Fix the change above, then validate again.' : 'Fix the changes above, then validate again.';
     else if (answer?.kind === 'not-validated') reason = 'Validate revision first. Publish unlocks once it passes.';

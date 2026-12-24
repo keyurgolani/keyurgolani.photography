@@ -634,6 +634,40 @@ function WarningLinkTo({ warning, ctx }: { warning: PublishWarning; ctx: FixCont
     return <BlockerLink blocker={blocker} ctx={ctx} />;
 }
 
+function BlockerList({ blockers, ctx }: { blockers: readonly Blocker[]; ctx: FixContext }) {
+    return (
+        <ol className={styles.errors}>
+            {blockers.map((blocker) => (
+                <li key={blocker.key}>
+                    <strong>
+                        {blocker.record} · {blocker.field}
+                    </strong>
+                    <span>{blocker.message}</span>
+                    <span className={styles.errorActions}>
+                        <BlockerLink blocker={blocker} ctx={ctx} />
+                    </span>
+                </li>
+            ))}
+        </ol>
+    );
+}
+
+/** Before Validate: what stops a publish and isn't one of the changes above, which say so on their own rows. */
+function OtherBlockers({ answer, facts, ctx }: { answer: Answer | null; facts: DisplayFacts; ctx: FixContext }) {
+    if (answer?.kind === 'blocked' || answer?.kind === 'blocked-at-publish') return null;
+    const others = facts.blockers.filter((blocker) => blocker.rowId === null);
+    if (others.length === 0) return null;
+    return (
+        <section className={`${curator.notice} ${styles.result}`} data-tone="alert" aria-labelledby="others-heading">
+            <h2 id="others-heading" className={styles.resultHeading}>
+                <CircleAlert size={18} aria-hidden="true" />
+                Also blocks publishing
+            </h2>
+            <BlockerList blockers={others} ctx={ctx} />
+        </section>
+    );
+}
+
 /** The one result slot, above the bar: every answer to Validate or Publish, its heading the focus target. */
 function ResultSlot({ answer, view, facts, ctx, zone }: { answer: Answer | null; view: ScreenView; facts: DisplayFacts; ctx: FixContext; zone: string }) {
     if (!answer) return null;
@@ -652,19 +686,7 @@ function ResultSlot({ answer, view, facts, ctx, zone }: { answer: Answer | null;
                 <p key={line}>{withCode(line)}</p>
             ))}
             {listed.length > 0 ? (
-                <ol className={styles.errors}>
-                    {listed.map((blocker) => (
-                        <li key={blocker.key}>
-                            <strong>
-                                {blocker.record} · {blocker.field}
-                            </strong>
-                            <span>{blocker.message}</span>
-                            <span className={styles.errorActions}>
-                                <BlockerLink blocker={blocker} ctx={ctx} />
-                            </span>
-                        </li>
-                    ))}
-                </ol>
+                <BlockerList blockers={listed} ctx={ctx} />
             ) : null}
             {answer.kind === 'published' || answer.kind === 'already-live' ? (
                 <p className={styles.resultLinks}>
@@ -1005,6 +1027,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                         <Group heading={facts.groups.authored} rows={ledger.authored} tone="authored" facts={facts} ctx={ctx} />
                         <Group heading={facts.groups.derived} rows={ledger.derived} tone="derived" facts={facts} ctx={ctx} />
                         <Group heading="Source health" rows={ledger.health} tone="health" facts={facts} ctx={ctx} />
+                        <OtherBlockers answer={state.result} facts={facts} ctx={ctx} />
                         <WarningList warnings={facts.warnings} ctx={ctx} />
                         <ResultSlot answer={state.result} view={view} facts={facts} ctx={ctx} zone={zone} />
                         <ActionBar view={view} facts={facts} pending={pending} sent={sent} ctx={ctx} historyParams={historyParams} />

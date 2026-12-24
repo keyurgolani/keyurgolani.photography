@@ -78,8 +78,8 @@ export async function readSnapshot(): Promise<Snapshot | null> {
 }
 
 /**
- * The ledger, its blockers and its warnings for a snapshot: the blockers predicted on a page load (`issues` null),
- * with the warnings from `checked`, the load's own check of the draft; or both from an answer's diagnostics.
+ * The ledger, its blockers and its warnings for a snapshot: on a page load (`issues` null), what the review state
+ * predicts and what `checked`, the load's own check of the draft, found; or both from an answer's diagnostics.
  */
 export function ledgerOf(snapshot: Snapshot, issues: readonly Issue[] | null, checked: readonly Issue[] | null = null): { ledger: Ledger; blockers: Blocker[]; warnings: PublishWarning[] } {
     const routes = previewRoutes(snapshot.compiled.candidateId);
@@ -110,14 +110,14 @@ export async function readinessOf(root: string, revisionId: string, registry?: R
 }
 
 /**
- * The load's own check of the draft, or null when it throws: the warnings it lists never block, so a check that fails
- * lists none and leaves the page, its ledger, History and Restore, as they are. The log names why.
+ * The load's own check of the draft, or null when it throws: Validate and Publish run every rule again, so a check that
+ * fails lists nothing and leaves the page, its ledger, History and Restore, as they are. The log names why.
  */
 function checkedOrNull(snapshot: Snapshot): Issue[] | null {
     try {
         return checkDraft(snapshot.root, snapshot);
     } catch (error) {
-        console.error('[curation] The Publish screen could not check the draft for warnings:', error);
+        console.error('[curation] The Publish screen could not check the draft:', error);
         return null;
     }
 }
@@ -140,7 +140,7 @@ export function viewOf(snapshot: Snapshot, rollbackReady: RollbackReadiness = { 
     // The Nothing states show the live site as it is: its own series, at the top.
     const liveSeries = kind === 'ledger' ? series : active.content.series[0];
     const lines = kind === 'ledger' ? panelLines(diff, compiled.content, active.content, target.seriesId, names) : liveLines(active, names);
-    // The warnings come from the same rules `photos validate` runs, on the draft this load compiled, so they're current
+    // The errors and warnings come from the same rules `photos validate` runs, on the draft this load compiled, so they're current
     // with the registry's source health too, which the draft's ID doesn't cover. About a third of the read's own time.
     const { ledger, blockers, warnings } = kind === 'ledger' ? ledgerOf(snapshot, null, checkedOrNull(snapshot)) : { ledger: { authored: [], derived: [], health: [] }, blockers: [], warnings: [] };
     return {

@@ -345,10 +345,24 @@ describe('warnings, which never block a publish', () => {
         expect(listed(mixed.warnings)).toEqual(expected);
     });
 
-    it("lists a page load's warnings from its own check of the draft, whose errors the review state predicts instead", () => {
+    it("lists a page load's warnings and errors from its own check of the draft, as Validate would", () => {
         const { blockers, warnings } = ledgerFor([], null, [...three, blocking]);
-        expect(blockers).toEqual([]);
+        expect(blockers).toEqual(ledgerFor([], [...three, blocking]).blockers);
+        expect(blockers).toHaveLength(1);
         expect(listed(warnings)).toEqual(expected);
+    });
+
+    it('marks a reviewed row on load when the check would stop on it, says why on the row, and counts one with no row', () => {
+        const record: Issue['record'] = { kind: 'series', id: SERIES };
+        const gone = change('edited', { field: '', category: 'removed', review: { state: 'reviewed', fields: [{ record, field: 'cover', state: 'reviewed', by: 'curator:web', at: '2026-10-26T14:05:00.000Z' }] } });
+        const { ledger, blockers } = ledgerFor([gone], null, [issue('order.cover', 'error', record, 'cover', 'The series has no cover.', 'Set a cover from its photographs.'), issue('refs.non-empty', 'error', { kind: 'site', id: 'site' }, 'featuredSeriesIds', 'No featured series would be published.')]);
+        expect(ledger.authored[0]).toMatchObject({ blocks: true, review: 'reviewed' });
+        expect(localize(ledger.authored[0].detail ?? '')).toBe('The series has no cover. Set a cover from its photographs. Reviewed from this screen on 26 October.');
+        expect(blockers.map((blocker) => [blocker.record, blocker.field, blocker.link.type])).toEqual([['View test', 'cover', 'row'], ['Home', 'featured series', 'none']]);
+        const facts = displayFacts(view({ ledger, blockers }), null, null);
+        expect(facts.countLine).toBe('1 change for visitors: 1 you made, 0 automatic. 2 block publishing.');
+        // A check that passes is the gate's word.
+        expect(displayFacts(view({ ledger, blockers }), { kind: 'valid', stakes: '' }, null).countLine).toBe('1 change for visitors: 1 you made, 0 automatic.');
     });
 
     it('lists none when there are none, or no check has run', () => {

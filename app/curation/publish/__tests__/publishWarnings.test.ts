@@ -156,7 +156,7 @@ describe('the Publish screen with warnings', () => {
             expect(page.view.warnings).toEqual([]);
             expect(page.history.entries.length).toBeGreaterThanOrEqual(2);
             expect(Object.keys(page.history.plans)).toContain('1');
-            expect(logged).toHaveBeenCalledWith('[curation] The Publish screen could not check the draft for warnings:', stand.check);
+            expect(logged).toHaveBeenCalledWith('[curation] The Publish screen could not check the draft:', stand.check);
         } finally {
             stand.check = null;
             logged.mockRestore();

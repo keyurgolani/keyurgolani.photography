@@ -30,8 +30,8 @@ export interface LedgerInput {
     /** The answer's errors, or null on a page load, where the review state predicts them. */
     issues: readonly Issue[] | null;
     /**
-     * On a page load, the issues the load's own check of the draft found, or null when it ran none. Only their
-     * warnings are read: the review state predicts the errors.
+     * On a page load, the issues the load's own check of the draft found, or null when it ran none. The reviews and
+     * conflicts it stops on are read from the draft itself, so they show without it.
      */
     diagnostics?: readonly Issue[] | null;
     /** A `/media` URL for an image of the candidate (the preview's mirror) and of the active revision. */
@@ -684,7 +684,7 @@ function warningTarget(record: IssueRecord, input: LedgerInput, names: Names, bu
 /**
  * The join: the ledger's rows and the blocker list, from the diff, the review
  * context and the answer's diagnostics (or, on a page load, what the review
- * state predicts the gate refuses). Every blocker that names a changed
+ * state predicts the gate refuses and the load's own check finds). Every blocker that names a changed
  * record and field marks exactly that row, with its label, the badge and its
  * fix; a diagnostic with no row is listed on its own, with no link. A
  * warning never blocks: it is listed apart, in its rule's own words.
@@ -697,7 +697,7 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
     const warn = (issue: Issue) => warned.push(issue);
     const blockers: Blocker[] = [];
     // One blocker per row, however many errors it has, so the count is of changes.
-    const marked = new Map<string, { errors: Issue[]; blocker: Blocker }>();
+    const marked = new Map<string, { detail: string | undefined; errors: Issue[]; blocker: Blocker }>();
     const rowless = new Map<string, { errors: Issue[]; blocker: Blocker }>();
     const conflicts = conflictFields(input.layer);
     const conflictOf = (change: CatalogChange) => conflicts.some((key) => key.kind === change.record.kind && key.id === change.record.id && (change.field === key.field || change.field.startsWith(`${key.field}[`)));
@@ -720,7 +720,7 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
             }
             // Every blocker names its row's record, so the list and the row say the same thing.
             const record = names.record(change.record);
-            seen = { errors: [], blocker: { key: rowId, rowId, record, field: '', message: '', link: linkOf(fix, record) } };
+            seen = { detail: row.detail, errors: [], blocker: { key: rowId, rowId, record, field: '', message: '', link: linkOf(fix, record) } };
             marked.set(rowId, seen);
             blockers.push(seen.blocker);
         }
@@ -732,6 +732,8 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
         const fields = conflict || (reasons.length === 0 && seen.errors.length === 0) ? [blockerField(change, own, names)] : reasons.map(({ entry }) => blockerField(change, entry, names));
         seen.blocker.field = list([...new Set([...fields, ...seen.errors.map((error) => fieldName({ record: error.record, field: baseField(error.field) }))])]);
         seen.blocker.message = [conflict ? 'This field changed both here and in the live revision, in different ways.' : '', ...reasons.map(({ text }) => text), issueText(seen.errors)].filter(Boolean).join(' ') || 'Review the change, then validate again.';
+        // The row says it too: before Validate it's the only place that does.
+        if (seen.errors.length > 0) row.detail = [issueText(seen.errors), seen.detail].filter(Boolean).join(' ');
     };
 
     const block = (issue: Issue) => {
@@ -759,13 +761,12 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
             // A rebase conflict blocks too (working.conflicts), and the load predicts it from the layer, not the rules.
             if (change.review.fields.some((field) => field.state !== 'reviewed') || conflictOf(change)) mark(rowId, null);
         }
-        for (const issue of input.diagnostics ?? []) if (issue.severity === 'warning') warn(issue);
-    } else {
-        for (const issue of input.issues) {
-            // A warning is listed on its own and never marks a row.
-            if (issue.severity === 'error') block(issue);
-            else warn(issue);
-        }
+    }
+    // What Validate said, or this load's own check: an error it would stop on shows before anyone presses it.
+    for (const issue of input.issues ?? input.diagnostics ?? []) {
+        // A warning is listed on its own and never marks a row.
+        if (issue.severity === 'error') block(issue);
+        else warn(issue);
     }
 
     const ledger: Ledger = { authored: [], derived: [], health: [] };
