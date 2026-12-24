@@ -141,6 +141,32 @@ for (const name of ['localhost', '127.0.0.1']) {
     });
 }
 
+test('goes on to the page asked for, through a wrong passphrase, and never off the curator', async ({ browser, browserName }) => {
+    test.fail(browserName === 'webkit', 'WebKit on Linux drops Secure cookies over plain http, on localhost and 127.0.0.1');
+    const { origin, passphrase: right } = server();
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const tryWith = async (value: string) => {
+        await waitForHydration(page);
+        await page.getByLabel('Passphrase').fill(value);
+        await page.getByRole('button', { name: 'Sign in' }).click();
+    };
+    try {
+        await page.goto(`${origin}/curation/publish`);
+        await expect(page).toHaveURL(`${origin}/curation/login?to=publish`);
+        await tryWith('not the passphrase');
+        await expect(page).toHaveURL(`${origin}/curation/login?failed=1&to=publish`);
+        await tryWith(right);
+        await expect(page).toHaveURL(`${origin}/curation/publish`);
+        await context.clearCookies();
+        await page.goto(`${origin}/curation/login?to=//attacker.example`);
+        await tryWith(right);
+        await expect(page).toHaveURL(`${origin}/curation`);
+    } finally {
+        await context.close();
+    }
+});
+
 test('keeps a session on one name to that name, as cookies are kept by host', async ({ browser, browserName }) => {
     // It signs in on http://127.0.0.1 first, where Linux WebKit drops the Secure cookie (see above).
     test.fail(browserName === 'webkit', 'WebKit on Linux drops Secure cookies over plain http, on localhost and 127.0.0.1');

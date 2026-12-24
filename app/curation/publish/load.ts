@@ -13,7 +13,7 @@ import type { ReviewContext } from '@/lib/catalog/review';
 import { readRegistry } from '@/lib/identity/registry';
 import type { Registry } from '@/lib/identity/types';
 import { dataRootStatus } from '@/lib/storage/config';
-import type { Blocker, Ledger, PublishWarning, RevisionFacts, RollbackReadiness, ScreenView } from '@/lib/curation/publish-facts';
+import type { Blocker, KeptBack, Ledger, PublishWarning, RevisionFacts, RollbackReadiness, ScreenView } from '@/lib/curation/publish-facts';
 import { buildLedger, Names, panelLines, panelTarget } from '@/lib/curation/publish-view';
 import type { HistoryView } from '@/lib/curation/publish-history';
 import { loadHistoryView, type HistoryLoadOptions } from './history-load';
@@ -174,9 +174,17 @@ export function viewOf(snapshot: Snapshot, rollbackReady: RollbackReadiness = { 
             liveSrc: kind === 'ledger' ? at(live) : liveSeries ? live.seriesHref(liveSeries.slug) : live.workHref(),
             ...(kind === 'ledger' && series && target.photoId ? { scrollToId: `photo-${target.photoId}` } : {}),
         },
+        ...(kind === 'ledger' ? {} : { keptBack: keptBackOf(snapshot.layer, names) }),
         ...(unfinished ? { unfinished } : {}),
         rollbackReady,
     };
+}
+
+/** The draft and hidden series that hold photographs. Approving into one leaves nothing to publish, and the page says why. */
+function keptBackOf(layer: WorkingLayer, names: Names): KeptBack[] {
+    return layer.series.flatMap(({ id, visibility, photoIds }) =>
+        visibility === 'published' || photoIds.length === 0 ? [] : [{ name: names.series(id), visibility, photoCount: photoIds.length, href: `/curation/series/${encodeURIComponent(id)}#series-visibility-legend` }],
+    );
 }
 
 function liveLines(active: RevisionFile, names: Names): { count: string; copyLine: string } {

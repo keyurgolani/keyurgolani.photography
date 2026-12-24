@@ -5,8 +5,9 @@
    control is at least 44 px, hover applies only under a fine pointer, and
    nothing moves: a jump is instant and reduced motion has nothing to undo. */
 
+/* The same box as the Series screens' (series.module.css). */
 .body {
-  max-width: 88rem;
+  max-width: 96rem;
   margin: 0 auto;
   padding: 2rem var(--site-gutter) 3rem;
   container-type: inline-size;
@@ -79,10 +80,11 @@
   color: var(--gah-ink-soft);
 }
 
-/* Nothing to publish and No visible change: one centred column, the
-   heading block, Open the Inbox, then the panel at the column's width. */
+/* Nothing to publish and No visible change: one column, the heading block,
+   Open the Inbox, then the panel at the column's width. It starts at the
+   same edge as the ledger, so the heading stays put when changes come. */
 .body[data-layout='column'] {
-  max-width: 44rem;
+  padding-inline-end: max(var(--site-gutter), calc(min(100%, 96rem) - 44rem));
 }
 
 .body[data-layout='column'] .heading {
@@ -831,7 +833,7 @@
 /* The phone: one column, the approved order (preview, then the ledger). */
 @media (max-width: 767px) {
   .body {
-    padding: 1.25rem 1.125rem 2.5rem;
+    padding: 1.25rem var(--site-gutter) 2.5rem;
   }
 
   .heading {

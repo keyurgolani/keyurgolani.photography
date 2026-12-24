@@ -235,7 +235,7 @@ async function stamp<T>(
  */
 const reviewInputs = (base: string | null, reviewedAt: string, extra: { reviewedValues?: Record<string, string> } = {}) => ({ baseRevisionId: base, origin: 'curator' as const, actor: WEB_ACTOR, reviewedAt, ...extra });
 
-const INBOX_FIRST = 'Its Inbox item needs a decision again, so nothing was written. Decide it in the Inbox first.';
+const INBOX_FIRST = 'An Inbox item it rests on needs a decision again, so nothing was written. Decide it in the Inbox first.';
 
 /**
  * The fixes table, enforced in lib/catalog/review-write.ts as well as on the

@@ -111,7 +111,7 @@ test('anonymous requests get the boundary, the restore action itself included, a
     // The boundary's own answers, exactly: a 404 would also be what an unknown action ID or a disabled curator gives.
     const anonymous = await request.get(`${origin()}/curation/publish`, { maxRedirects: 0 });
     expect(anonymous.status()).toBe(307);
-    expect(anonymous.headers().location).toMatch(/\/curation\/login$/);
+    expect(anonymous.headers().location).toMatch(/\/curation\/login\?to=publish$/);
     expect(await anonymous.text()).not.toContain('Restore revision');
     // Capture the post the dialog sends, with its action ID, from a signed-in page, and stop it there.
     await open(page);

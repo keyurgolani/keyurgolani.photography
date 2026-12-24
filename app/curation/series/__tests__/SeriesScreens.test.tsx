@@ -279,6 +279,9 @@ describe("a series' page", () => {
         expect(publishNeeds(gallery)).toEqual([]);
         expect(publishNeeds({ ...gallery, statement: 'Words.' }).map(({ label }) => label)).toEqual(['A short statement']);
         expect(publishNeeds(detail({ title: '', statement: '', shortStatement: '', photoCount: 0, hasCover: false, inWorkOrder: false })).map(({ label }) => label)).toEqual(['A title', 'A statement', 'A short statement', 'Photographs', 'A cover', 'A place on Work']);
+        const waiting = (count: number) => publishNeeds(detail({ undescribed: { count, first: 'ph_first' } }));
+        expect(waiting(3)).toEqual([{ label: 'A description for 3 photographs', href: '#row-ph_first' }]);
+        expect(waiting(1)[0].label).toBe('A description for 1 photograph');
     });
 
     it('announces a refused visibility on the chosen radio, and moves focus to it', async () => {
@@ -329,6 +332,30 @@ describe("a series' page", () => {
         expect(status).toHaveFocus();
         expect(screen.getByLabelText('Title')).toHaveValue('Harbor at first light');
         expect(document.querySelector('input[name="version"]')).toHaveValue('5');
+    });
+
+    it("takes a save's answer away once something more is typed or chosen, but not a refusal (fc-19)", async () => {
+        for (const [status, message] of [['done', 'Saved to the draft.'], ['unchanged', 'Nothing was changed.']] as const) {
+            sent.answer = answer(status, 'edit', message);
+            const { unmount } = render(<SeriesEditForm detail={detail()} activeRevisionId={LIVE} />);
+            await submit(screen.getByRole('button', { name: 'Save' }));
+            expect(screen.getByText(message)).toBeInTheDocument();
+            fireEvent.click(screen.getByRole('radio', { name: /Hidden/ }));
+            expect(screen.getByText(NOTE)).toBeInTheDocument();
+            expect(screen.queryByText(message)).toBeNull();
+            // Back as saved, it isn't said again. The next save says its own.
+            fireEvent.click(screen.getByRole('radio', { name: /Published/ }));
+            expect(screen.queryByText(message)).toBeNull();
+            sent.answer = answer(status, 'edit', message, { serial: 2 });
+            await submit(screen.getByRole('button', { name: 'Save' }));
+            expect(screen.getByText(message)).toBeInTheDocument();
+            unmount();
+        }
+        sent.answer = answer('stale', 'edit', 'The series moved. Refresh the page.');
+        render(<SeriesEditForm detail={detail()} activeRevisionId={LIVE} />);
+        await submit(screen.getByRole('button', { name: 'Save' }));
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Other' } });
+        expect(screen.getByText('The series moved. Refresh the page.')).toBeInTheDocument();
     });
 
     it('calls nothing unsaved that the server would store as it is, before a save and after one (m-437)', async () => {

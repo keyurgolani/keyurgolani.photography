@@ -539,6 +539,64 @@ it('keeps the button in view while its photograph moves at once (m-383)', async 
     }
 });
 
+describe('Move up pressed again and again in one spot (fc-5)', () => {
+    const spot = { detail: 1, clientX: 300, clientY: 400 };
+    const click = async (name: string, at: object = spot) => {
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name }), at);
+        });
+    };
+    const photos = () => shownOrder.photos.map(({ name }) => name);
+    let scrolled: number[] = [];
+    beforeEach(() => {
+        scrolled = [];
+        // Each row is 100 px tall here.
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+            const row = this.closest('li');
+            return new DOMRect(0, row?.parentElement ? [...row.parentElement.children].indexOf(row) * 100 : 0, 44, 44);
+        });
+        vi.spyOn(window, 'scrollBy').mockImplementation(((to: ScrollToOptions) => void scrolled.push(to.top ?? 0)) as typeof window.scrollBy);
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('scrolls with the row, so the same button stays under the pointer, and never for a key', async () => {
+        render(<SeriesPage />);
+        await click('Move up: 3. Photo 3');
+        expect(scrolled).toEqual([-100]);
+        await answerNext();
+        expect(scrolled).toEqual([-100]);
+        await click('Move down: 1. Photo 1', { detail: 0 });
+        expect(scrolled).toEqual([-100]);
+        await answerNext();
+    });
+
+    it('goes on moving the same photograph where the page could not scroll, not the one that slid under the pointer', async () => {
+        render(<SeriesPage />);
+        await click('Move up: 3. Photo 3');
+        await answerNext();
+        expect(photos().slice(0, 3)).toEqual(['Photo 1', 'Photo 3', 'Photo 2']);
+        // The same spot, where Photo 2's button is now.
+        await click('Move up: 3. Photo 2');
+        await answerNext();
+        expect(photos().slice(0, 3)).toEqual(['Photo 3', 'Photo 1', 'Photo 2']);
+        // Somewhere else, or the other button, is a press on the row it's on.
+        await click('Move up: 3. Photo 2', { ...spot, clientY: 460 });
+        await answerNext();
+        expect(photos().slice(0, 3)).toEqual(['Photo 3', 'Photo 2', 'Photo 1']);
+    });
+
+    it('does the same in Work order', async () => {
+        render(<WorkPage />);
+        const [first, second, third] = shownWork.order.map(({ title }) => title);
+        await click(`Move up: 3. ${third}`);
+        expect(scrolled).toEqual([-100]);
+        await answerNext();
+        await click(`Move up: 3. ${second}`);
+        await answerNext();
+        expect(shownWork.order.map(({ title }) => title).slice(0, 3)).toEqual([third, first, second]);
+    });
+});
+
 it('holds what a press on a row did, or was refused for, at the screen edge while the list runs past it (m-283)', async () => {
     // The stylesheet keeps `pinned` at the bottom edge; e2e/curation-series sees it there.
     const { unmount } = render(<SeriesPage />);

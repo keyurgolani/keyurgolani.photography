@@ -7,6 +7,7 @@ import {
     isCuratorPath,
     isLoginRequest,
     loginRedirectPath,
+    pageName,
     redirectScheme,
 } from './lib/curation/auth/policy';
 import { SIGNED_OUT_ANSWER } from './lib/curation/auth/answers';
@@ -84,16 +85,17 @@ function curatorDenial(status: number, action = false): NextResponse {
 /**
  * A curator page asked for without a session: on to the login page, with
  * every curator header, and `?ended=1` when the request sent a session
- * cookie that no longer counts (loginRedirectPath()). Next takes only an
- * absolute Location from a proxy, so it's built on `host`, which has passed
- * the allowlist by now, and on `scheme`, `https` only behind a TLS proxy on
- * a LAN-mode name (redirectScheme()), and never on anything else the request
- * sent. Next sends it on as a relative one when it's the request's own origin.
+ * cookie that no longer counts, and `to=` the page's name when it's one a
+ * sign-in goes back to (loginRedirectPath()). Next takes only an absolute
+ * Location from a proxy, so it's built on `host`, which has passed the
+ * allowlist by now, and on `scheme`, `https` only behind a TLS proxy on a
+ * LAN-mode name (redirectScheme()). Of what else the request sent it holds
+ * only that name, which pageName() has matched whole. Next sends it on as a relative one when it's the request's own origin.
  */
-function toLogin(host: string, scheme: 'http' | 'https', cookie: string | null): NextResponse {
+function toLogin(host: string, scheme: 'http' | 'https', cookie: string | null, name: string | null): NextResponse {
     return new NextResponse(null, {
         status: 307,
-        headers: { Location: new URL(loginRedirectPath(cookie), `${scheme}://${host}`).toString(), ...CURATOR_RESPONSE_HEADERS, ...CURATOR_FRAME_POLICY },
+        headers: { Location: new URL(loginRedirectPath(cookie, name), `${scheme}://${host}`).toString(), ...CURATOR_RESPONSE_HEADERS, ...CURATOR_FRAME_POLICY },
     });
 }
 
@@ -190,7 +192,7 @@ export function proxy(request: NextRequest): NextResponse {
             const host = request.headers.get('host');
             if (denial.reason === 'session' && !mutation && page && host) {
                 const scheme = redirectScheme({ host, forwardedProto: request.headers.get('x-forwarded-proto') }, process.env);
-                return toLogin(host.toLowerCase(), scheme, request.headers.get('cookie'));
+                return toLogin(host.toLowerCase(), scheme, request.headers.get('cookie'), pageName(pathname, searchParams.get('item')));
             }
             return curatorDenial(denial.status, action);
         }

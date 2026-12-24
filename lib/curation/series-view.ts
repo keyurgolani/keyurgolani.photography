@@ -49,14 +49,19 @@ export interface SeriesDetail {
     inWorkOrder: boolean;
     /** One of its own photographs is its cover. */
     hasCover: boolean;
+    /** Its photographs with no description, which a publish stops on, and the first of them. Absent with none. */
+    undescribed?: { count: number; first: string };
 }
+
+/** The id of a photograph's row on its series' page. */
+export const rowId = (photoId: string) => `row-${photoId}`;
 
 /**
  * What a published series still lacks, each with where it's given: what a publish would refuse it for
- * (description.series-copy, order.empty-series, order.cover and refs.series-order in lib/catalog). Gallery, carried over
+ * (description.series-copy, order.empty-series, order.cover, description.required and refs.series-order in lib/catalog). Gallery, carried over
  * at the launch, goes without both statements until one is written.
  */
-export function publishNeeds(series: Pick<SeriesDetail, 'title' | 'statement' | 'shortStatement' | 'photoCount' | 'hasCover' | 'inWorkOrder' | 'carriedOver'>): { label: string; href: string }[] {
+export function publishNeeds(series: Pick<SeriesDetail, 'title' | 'statement' | 'shortStatement' | 'photoCount' | 'hasCover' | 'inWorkOrder' | 'carriedOver' | 'undescribed'>): { label: string; href: string }[] {
     const blank = (text: string) => text.trim() === '';
     const wordless = series.carriedOver && blank(series.statement) && blank(series.shortStatement);
     return [
@@ -64,6 +69,7 @@ export function publishNeeds(series: Pick<SeriesDetail, 'title' | 'statement' | 
         ...(blank(series.statement) && !wordless ? [{ label: 'A statement', href: '#series-statement' }] : []),
         ...(blank(series.shortStatement) && !wordless ? [{ label: 'A short statement', href: '#series-short-statement' }] : []),
         ...(series.photoCount === 0 ? [{ label: 'Photographs', href: '#sequence-heading' }] : []),
+        ...(series.undescribed ? [{ label: `A description for ${series.undescribed.count} ${series.undescribed.count === 1 ? 'photograph' : 'photographs'}`, href: `#${rowId(series.undescribed.first)}` }] : []),
         ...(series.hasCover ? [] : [{ label: 'A cover', href: '#cover-heading' }]),
         ...(series.inWorkOrder ? [] : [{ label: 'A place on Work', href: '/curation/series#put-on-work-heading' }]),
     ];

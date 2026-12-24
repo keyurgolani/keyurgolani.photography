@@ -1,6 +1,6 @@
 import { checkText, editable, newSeries } from '../catalog/edit-fields';
 import { titleKey } from '../catalog/rules';
-import { MAX_SLUG_LENGTH, RESERVED_SLUGS, REVISION_ID_RE, SERIES_ID_RE, SLUG_RE } from '../catalog/schema';
+import { CARRY_OVER_SERIES_ID, MAX_SLUG_LENGTH, RESERVED_SLUGS, REVISION_ID_RE, SERIES_ID_RE, SLUG_RE } from '../catalog/schema';
 import type { AuthoredSeries, AuthoredSeriesInput } from '../catalog/types';
 import { readActivePointer, readAuthoredRecord, readAuthoredSeries, RecordUnusableError } from '../catalog/working-layer';
 import { AUTHORED_LEASE_MS, AUTHORED_LOCK, AUTHORED_WAIT_MS, AuthoredWriteError, writeAuthoredRecord } from '../catalog/working-layer-writer';
@@ -369,6 +369,20 @@ async function workOrder(root: string): Promise<Map<string, number>> {
     }
 }
 
+/**
+ * The series' photographs with no description, as compileCandidate() finds them: one carried over at the launch is
+ * named by its place instead, in Gallery alone. A suggested one isn't counted, since the Publish screen reviews it.
+ */
+async function undescribedIn(root: string, seriesId: string, { photos: shown }: SeriesOrderView): Promise<Pick<SeriesDetail, 'undescribed'>> {
+    const without: string[] = [];
+    for (const { id, words } of shown) {
+        if (!words || words.decorative || words.description !== '') continue;
+        const placed = seriesId === CARRY_OVER_SERIES_ID && (await readAuthoredRecord(root, 'photo', id))?.carryOver !== undefined;
+        if (!placed) without.push(id);
+    }
+    return without.length > 0 ? { undescribed: { count: without.length, first: without[0] } } : {};
+}
+
 /** One series for its page. Not found for an ID that can't name a series or one with no record. Throws when the record can't be read. */
 export async function loadSeriesDetail(seriesId: string): Promise<{ state: 'ready'; detail: SeriesDetail; order: SeriesOrderView; activeRevisionId: string | null } | { state: 'not-found' } | { state: 'not-ready'; message: string }> {
     if (!SERIES_ID_RE.test(seriesId)) return { state: 'not-found' };
@@ -378,11 +392,12 @@ export async function loadSeriesDetail(seriesId: string): Promise<{ state: 'read
     const record = await readAuthoredRecord(status.root, 'series', seriesId);
     if (record === null) return { state: 'not-found' };
     const order = await workOrder(status.root);
+    const shown = await seriesOrderView(status.root, record);
     return {
         state: 'ready',
         activeRevisionId,
         // 2b: its order, from the same read, so the ordering forms carry the version the text form does.
-        order: await seriesOrderView(status.root, record),
+        order: shown,
         detail: {
             id: record.id,
             version: record.version,
@@ -395,6 +410,7 @@ export async function loadSeriesDetail(seriesId: string): Promise<{ state: 'read
             carriedOver: record.carryOver !== undefined,
             inWorkOrder: order.has(record.id),
             hasCover: record.cover !== null && record.photoIds.includes(record.cover.photoId),
+            ...(await undescribedIn(status.root, record.id, shown)),
         },
     };
 }
