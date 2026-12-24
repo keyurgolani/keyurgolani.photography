@@ -508,7 +508,7 @@ describe('the detail', () => {
         renderInbox(view({ selected: detail({ type: 'missing', status: 'approved', group: 'settled', references: [], can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false }, primaryUnavailable: null }) }));
         expect(screen.getAllByText('Archived').length).toBeGreaterThan(0);
         expect(screen.getByText('Archived, and nothing shows it any more.')).toBeInTheDocument();
-        expect(screen.queryByText('Reopen it to change its series or description.')).toBeNull();
+        expect(screen.queryByText('Reopen it to change its series, title or description.')).toBeNull();
         expect(screen.queryByRole('heading', { name: 'Published output protected' })).toBeNull();
         // Its Reopen says what it doesn't do (#17).
         expect(screen.getByText("Reopening doesn't undo the archive. The photograph stays archived and out of every series.")).toBeInTheDocument();
@@ -570,7 +570,7 @@ describe('the forms', () => {
     it('send the item, its version, the active revision, and the shown series, and leave an untouched position out', async () => {
         renderInbox();
         await press(screen.getByRole('button', { name: 'Approve into draft' }));
-        expect(sent.forms).toEqual([{ action: 'approve', fields: { eventId: EVT(1), version: '3', base: ACTIVE, series: 'ser_harbor', description: '', decorative: 'off', intent: 'approve' } }]);
+        expect(sent.forms).toEqual([{ action: 'approve', fields: { eventId: EVT(1), version: '3', base: ACTIVE, series: 'ser_harbor', title: '', titleWas: '', description: '', decorative: 'off', intent: 'approve' } }]);
         expect(await screen.findByText('Done.')).toBeInTheDocument();
     });
 
@@ -579,7 +579,7 @@ describe('the forms', () => {
         fireEvent.change(screen.getByRole('combobox', { name: 'Suggested series' }), { target: { value: 'ser_draft' } });
         fireEvent.change(screen.getByRole('textbox', { name: 'Draft description' }), { target: { value: 'Typed by me.' } });
         await press(screen.getByRole('button', { name: 'Save edits' }));
-        expect(sent.forms[0]).toEqual({ action: 'edit', fields: { eventId: EVT(1), version: '3', base: ACTIVE, series: 'ser_draft', seriesTouched: '1', description: 'Typed by me.', decorative: 'off', intent: 'edit' } });
+        expect(sent.forms[0]).toEqual({ action: 'edit', fields: { eventId: EVT(1), version: '3', base: ACTIVE, series: 'ser_draft', seriesTouched: '1', title: '', titleWas: '', description: 'Typed by me.', decorative: 'off', intent: 'edit' } });
     });
 
     it('name the photographs around each position, and show them, instead of their IDs', () => {

@@ -23,6 +23,7 @@ import {
     DEFER_LABEL,
     fileParts,
     defaultDescription,
+    defaultTitle,
     defaultPlacement,
     descriptionHint,
     formStart,
@@ -122,6 +123,7 @@ type Answered = Exclude<InboxActionState, { status: 'idle' }>;
 
 /** #14 (A8): each field an answer can be about, by the ID of the control to focus and the words that name it. */
 const FIELDS: Record<NonNullable<Answered['field']>, { target: (action: InboxActionKind) => string; label: (action: InboxActionKind) => string }> = {
+    title: { target: () => 'item-title', label: () => 'Title' },
     description: { target: () => 'item-description', label: () => 'Draft description' },
     reason: {
         target: (action) => (action === 'archive' ? 'archive-reason' : action === 'release' ? 'release-reason' : 'dismiss-reason'),
@@ -205,8 +207,8 @@ type AnswerSlot = 'description' | 'dismiss' | 'bind' | 'archive' | 'release' | '
 
 function slotOf(state: InboxActionState, can: InboxDetail['can'], release: boolean): AnswerSlot | null {
     if (state.status === 'idle') return null;
-    // #14 (A8): a refused description shows by the field, and its error summary under the buttons that sent it.
-    if (state.field === 'description') return 'actions';
+    // #14 (A8): a refused title or description shows by the field, and its error summary under the buttons that sent it.
+    if (state.field === 'description' || state.field === 'title') return 'actions';
     // A dismissal that went through leaves no Dismiss to show it in, so its answer shows under the buttons, by Reopen.
     // So does a bind or an archive once the refresh after it takes its form away (#118).
     if (state.action === 'dismiss' && can.dismiss) return 'dismiss';
@@ -622,27 +624,32 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
     const [decorative, setDecorative] = useState(saved?.kind === 'decorative');
     // What the form holds that nothing has saved yet, kept in this tab (journey.ts), since every row is a page of its own.
     const savedText = saved?.kind === 'described' ? saved.text : '';
-    const unsaved = seriesTouched || placement !== null || description !== savedText || decorative !== (saved?.kind === 'decorative');
-    const basis = itemBasis(detail.version, saved);
+    const savedTitle = defaultTitle(detail);
+    const [title, setTitle] = useState(savedTitle);
+    const unsaved = seriesTouched || placement !== null || title !== savedTitle || description !== savedText || decorative !== (saved?.kind === 'decorative');
+    const basis = itemBasis(detail.version, saved, savedTitle);
     const [kept, setKept] = useState(true);
     // Words typed over an older version of the item, which the form offers and never puts in by itself.
-    const [older, setOlder] = useState<string[]>([]);
+    const [older, setOlder] = useState<Record<'title' | 'description', string[]>>({ title: [], description: [] });
     const restored = useRef(false);
     useEffect(() => {
         if (restored.current) {
-            if (unsaved) setKept(rememberDraft(detail.id, basis, { description, decorative: decorative ? 'on' : 'off', ...(seriesTouched ? { series: seriesValue } : {}), ...(placement === null ? {} : { placement }) }));
+            if (unsaved) setKept(rememberDraft(detail.id, basis, { title, description, decorative: decorative ? 'on' : 'off', ...(seriesTouched ? { series: seriesValue } : {}), ...(placement === null ? {} : { placement }) }));
             else forgetDraft(detail.id);
             return;
         }
         // The first run, once the page is hydrated: the server can't know the draft, so the form opens on what's stored.
         restored.current = true;
         // Words already saved, as when only the answer to the save was lost, need no offer.
-        setAside(detail.id, basis, ['description']);
-        const typedBefore = olderWords(detail.id, 'description');
-        if (typedBefore.includes(savedText)) dropOlderWords(detail.id, 'description', savedText);
-        setOlder(typedBefore.filter((text) => text !== savedText));
+        setAside(detail.id, basis, ['title', 'description']);
+        const typedBefore = (name: 'title' | 'description', stored: string) => {
+            dropOlderWords(detail.id, name, stored);
+            return olderWords(detail.id, name);
+        };
+        setOlder({ title: typedBefore('title', savedTitle), description: typedBefore('description', savedText) });
         const draft = rememberedDraft(detail.id, basis);
         if (draft === null) return;
+        setTitle(draft.title ?? savedTitle);
         setDescription(draft.description ?? savedText);
         setDecorative(draft.decorative === 'on');
         // A series or a position the page no longer offers is left out, and a position never moves to another series.
@@ -655,7 +662,7 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         if (draft.placement !== undefined && into && (draft.placement === 'start' || draft.placement === 'end' || into.members.some((member) => `after:${member.photoId}` === draft.placement))) setPlacement(draft.placement);
         // Only what the form holds writes the draft.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [description, decorative, seriesValue, seriesTouched, placement]);
+    }, [title, description, decorative, seriesValue, seriesTouched, placement]);
 
     const suggested = detail.suggestions.series;
     const suggestedPlacement = detail.suggestions.placement;
@@ -668,13 +675,16 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             : seriesCaption(detail, suggested ? { series: suggested.value, from: 'suggestion' } : { series: undefined, from: 'none' }, labelOf);
     const move = moveText(detail, from, chosen?.id ?? null, labelOf);
     const evidence = suggestionEvidence(suggested);
-    // A refused description shows by the field, and the field takes focus, so the curator is where the fix goes.
+    // A refused title or description shows by the field, and the field takes focus, so the curator is where the fix goes.
+    const titleError = answer.status === 'invalid' && answer.field === 'title' ? answer.message : null;
     const descriptionError = answer.status === 'invalid' && answer.field === 'description' ? answer.message : null;
+    const titleRef = useRef<HTMLInputElement>(null);
     const descriptionRef = useRef<HTMLTextAreaElement>(null);
     const answerSerial = answer.status === 'idle' ? 0 : answer.serial;
     useEffect(() => {
-        if (descriptionError) descriptionRef.current?.focus();
-    }, [answerSerial, descriptionError]);
+        if (titleError) titleRef.current?.focus();
+        else if (descriptionError) descriptionRef.current?.focus();
+    }, [answerSerial, titleError, descriptionError]);
     // The box grows with what's typed: CSS does it where field-sizing works, and this elsewhere, again whenever the
     // box's width changes or the fonts arrive, since either rewraps the text.
     useEffect(() => {
@@ -701,23 +711,29 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
         setDecorative(ticked);
         if (!ticked && description === '') setDescription(underDecorative(detail.id));
     };
-    const dropOlder = (text: string) => {
-        dropOlderWords(detail.id, 'description', text);
-        setOlder((words) => words.filter((entry) => entry !== text));
+    const dropOlder = (name: 'title' | 'description', text: string) => {
+        dropOlderWords(detail.id, name, text);
+        setOlder((words) => ({ ...words, [name]: words[name].filter((entry) => entry !== text) }));
         // The buttons go with the press, so focus goes to the field they're about.
-        descriptionRef.current?.focus({ preventScroll: true });
+        (name === 'title' ? titleRef : descriptionRef).current?.focus({ preventScroll: true });
     };
-    const applyOlder = (text: string) => {
+    const applyOlder = (name: 'title' | 'description', text: string) => {
         if (saving) return;
         // What's typed there now and not saved takes the place of what goes in, so neither is lost.
-        const typed = description.trim();
-        const swapped = typed !== '' && typed !== text && description !== savedText;
-        if (swapped) keepOlderWords(detail.id, 'description', typed);
-        setDescription(text);
-        setDecorative(false);
-        dropOlder(text);
-        if (swapped) setOlder((words) => [...words.filter((entry) => entry !== typed), typed]);
+        const [now, stored] = name === 'title' ? [title, savedTitle] : [description, savedText];
+        const typed = now.trim();
+        const swapped = typed !== '' && typed !== text && now !== stored;
+        if (swapped) keepOlderWords(detail.id, name, typed);
+        if (name === 'title') setTitle(text);
+        else {
+            setDescription(text);
+            setDecorative(false);
+        }
+        dropOlder(name, text);
+        if (swapped) setOlder((words) => ({ ...words, [name]: [...words[name].filter((entry) => entry !== typed), typed] }));
     };
+    /** Each names its field only where the form offers both. */
+    const offered = (name: 'title' | 'description') => <OlderWords words={older[name]} record="item" field={name === 'title' || older.title.length > 0 ? name : undefined} onUse={(text) => applyOlder(name, text)} onDiscard={(text) => saving || dropOlder(name, text)} off={submitOff(saving)} />;
     // A position chosen for one series means nothing in another, so a new series starts from its own default.
     const pickSeries = (value: string) => {
         if (saving) return;
@@ -785,7 +801,33 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
             {unknownSuggestion ? <p className={styles.hint}>The suggested series {unknownSuggestion} isn&apos;t in the working layer any more.</p> : null}
             {seriesProblem ? <p className={styles.hint}>{seriesProblem}</p> : null}
 
-            <OlderWords words={older} record="item" onUse={applyOlder} onDiscard={(text) => saving || dropOlder(text)} off={submitOff(saving)} />
+            {offered('title')}
+            <label className={styles.label}>
+                Title (optional)
+                <input
+                    ref={titleRef}
+                    id="item-title"
+                    className={styles.control}
+                    name="title"
+                    value={title}
+                    autoComplete="off"
+                    readOnly={saving}
+                    onChange={(event) => setTitle(oneLine(event.target.value))}
+                    aria-invalid={titleError ? true : undefined}
+                    aria-describedby={titleError ? 'title-error title-hint' : 'title-hint'}
+                />
+            </label>
+            {/* What the page opened on, so a title left as it was is never written over one changed since. */}
+            <input type="hidden" name="titleWas" value={savedTitle} />
+            {titleError ? (
+                <p className={styles.fieldError} id="title-error" data-state="invalid">
+                    {titleError}
+                </p>
+            ) : null}
+            <p className={styles.hint} id="title-hint">
+                {lengthNote(title, FIELD_LIMITS.title)} Shown with the photograph on the site.
+            </p>
+            {offered('description')}
             <label className={styles.label}>
                 Draft description
                 {/* Three lines at least, so it reads as a sentence to write, and it grows. A description can't hold a line

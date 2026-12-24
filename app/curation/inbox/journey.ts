@@ -245,7 +245,7 @@ export function setAside(id: string, basis: string, names: readonly string[]): v
 }
 
 /** Whether this tab holds something typed or chosen on an item and not saved, on whichever version. */
-export const holdsDraft = (id: string): boolean => read(DRAFT_PREFIX + id) !== null || olderWords(id, 'description').length > 0;
+export const holdsDraft = (id: string): boolean => read(DRAFT_PREFIX + id) !== null || olderWords(id, 'description').length > 0 || olderWords(id, 'title').length > 0;
 
 const decorativeKey = (id: string) => `${DRAFT_PREFIX}decorative:${id}`;
 
@@ -260,17 +260,17 @@ export function underDecorative(id: string): string {
     return typeof value === 'string' && value.length <= DRAFT_MAX ? value : '';
 }
 
-/** What an item's form opened on: its version, and the description stored for it, which can change on its own. */
-export const itemBasis = (version: number, saved: unknown): string => JSON.stringify([version, saved ?? null]);
+/** What an item's form opened on: its version, and the description and the title stored for it, which can change on their own. */
+export const itemBasis = (version: number, saved: unknown, title: unknown = ''): string => JSON.stringify([version, saved ?? null, ...(title === '' ? [] : [title])]);
 
 /** An action that saves none of the item's fields, as Decide later or Reopen, moves its draft on to the version it made. */
 export function carryDraft(id: string, from: number, to: number): void {
     const value = read(DRAFT_PREFIX + id);
     if (!isObject(value) || typeof value.basis !== 'string') return;
     try {
-        const [version, saved] = JSON.parse(value.basis) as [unknown, unknown];
+        const [version, saved, title] = JSON.parse(value.basis) as unknown[];
         if (version !== from) return;
-        const basis = itemBasis(to, saved);
+        const basis = itemBasis(to, saved, title);
         const fields = rememberedDraft(id, value.basis);
         if (fields) rememberDraft(id, basis, fields);
     } catch {

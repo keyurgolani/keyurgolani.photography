@@ -436,6 +436,7 @@ async function placedOf(root: string, event: CurationEvent, series: readonly Ser
     return {
         // Only a reviewed description fills the form, since the form sends what it shows as reviewed text.
         alt: alt === null ? null : alt.kind === 'decorative' ? { kind: 'decorative' } : alt.reviewed ? { kind: 'described', text: alt.text } : null,
+        ...(record.title === undefined ? {} : { title: record.title }),
         seriesIds: series.filter((option) => option.members.some((member) => member.photoId === photoId)).map((option) => option.id),
     };
 }
@@ -508,6 +509,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
                   ...(event.edits.seriesId === undefined ? {} : { seriesId: event.edits.seriesId }),
                   ...(event.edits.placement === undefined ? {} : { placement: event.edits.placement }),
                   ...(event.edits.description === undefined ? {} : { description: event.edits.description }),
+                  ...(event.edits.title === undefined ? {} : { title: event.edits.title }),
                   editedAt: event.edits.editedAt,
                   editedBy: printable(event.edits.editedBy),
               }

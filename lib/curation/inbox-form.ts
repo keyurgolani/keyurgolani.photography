@@ -1,3 +1,4 @@
+import { checkText } from '../catalog/edit-fields';
 import { REVISION_ID_RE, SERIES_ID_RE } from '../catalog/schema';
 import { readAuthoredRecord, readAuthoredSeries } from '../catalog/working-layer';
 import { isLibraryPath, PHOTO_ID_RE } from '../identity/ids';
@@ -41,7 +42,7 @@ import { MAX_DESCRIPTION_LENGTH, MAX_REASON_LENGTH, ownerText, plainer } from '.
 /** Who the web curator acts as. There's no session, so there's no name: the SSH tunnel is the way in (docs/curator.md). */
 export const WEB_ACTOR = 'curator:web';
 
-type FormField = 'description' | 'reason' | 'path' | 'bindTo';
+type FormField = 'title' | 'description' | 'reason' | 'path' | 'bindTo';
 
 export class InboxFormError extends Error {
     /** The field the refusal is about, so the page shows it beside that field. */
@@ -88,6 +89,9 @@ function itemFields(form: FormData): Pick<ActionInput, 'eventId' | 'expectedVers
  *   it, which is what Save edits counts.
  * - `placement` only once the curator picks a position, so a suggested
  *   position stays a suggestion as 14-1 resolves it.
+ * - `title`, and `titleWas`, the one the page opened on: a title left as it
+ *   was isn't sent on, so one changed elsewhere since stays, and an emptied
+ *   one takes the title off.
  * - `decorative`, `on` or `off` every time, and `descriptionWas`, the kind
  *   of description already saved, so an unchecked box or an emptied field
  *   clears it.
@@ -108,6 +112,15 @@ export function choicesFrom(form: FormData, kind: 'approve' | 'edit'): Choices {
         choices.placement = parsed as NonNullable<Choices['placement']>;
     }
     if (choices.seriesId === null && choices.placement !== undefined) delete choices.placement;
+    const title = field(form, 'title');
+    const titleWas = field(form, 'titleWas') ?? '';
+    if (title !== null) {
+        // The photo record's own rule for a title, as Save words and `photos edit` keep it.
+        const typed = { title };
+        const problem = checkText(typed, 'photo').at(0);
+        if (problem !== undefined) invalid(`The title${plainer(problem.slice('title'.length), title)}`, 'title');
+        if (typed.title !== titleWas) Object.assign(choices, { title: typed.title || null, titleWas });
+    }
     const decorative = field(form, 'decorative') === 'on';
     const description = field(form, 'description') ?? '';
     const saved = field(form, 'descriptionWas') !== null;
@@ -121,7 +134,7 @@ export function choicesFrom(form: FormData, kind: 'approve' | 'edit'): Choices {
             choices.description = typed;
         }
     }
-    if (kind === 'edit' && choices.seriesId === undefined && choices.placement === undefined && choices.description === undefined) {
+    if (kind === 'edit' && choices.seriesId === undefined && choices.placement === undefined && choices.description === undefined && choices.title === undefined) {
         invalid('Nothing changed, so there is nothing to save.');
     }
     return choices;
@@ -326,6 +339,7 @@ function staleWording(code: 'stale' | 'not-found', message: string): string {
     // #17's bind and archive, once the missing source came back: the watcher closes the item.
     if (/source is back at /.test(message)) return 'Its source is back in the library, so nothing was written, and the watcher closes this item on its next pass. Refresh after it runs.';
     if (/active revision/.test(message)) return 'A publish or rollback happened since the page loaded, so nothing was written. Refresh and review it again.';
+    if (/title changed since/.test(message)) return "The photograph's title changed since the page loaded, as from its series' page, so nothing was written. Refresh and review it again.";
     if (/source changed/.test(message)) return "The photograph's source changed since the page loaded, so nothing was written. Refresh and review the newer item.";
     if (/photo record moved while leaving it in draft waited/.test(message)) return "This photograph's draft changed while Decide later waited, so nothing was written. Refresh and review it again.";
     return 'This item changed since the page loaded, so nothing was written. Refresh and review it again.';

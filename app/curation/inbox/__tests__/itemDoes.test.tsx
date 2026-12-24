@@ -144,3 +144,37 @@ describe('the last series, offered in the strip that says where the last one wen
         expect(container.querySelector('button, span')).toBeNull();
     });
 });
+
+describe('a title, given with the approval', () => {
+    const title = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Title (optional)' });
+    const type = (value: string) => fireEvent.change(title(), { target: { value } });
+
+    it('is optional, opens on what is saved, and is sent with what it opened on', async () => {
+        render(item({ placed: { alt: null, title: 'Low tide', seriesIds: ['ser_kutch'] } }));
+        expect(title()).toHaveValue('Low tide');
+        type('Ebb\ttide');
+        await press('Approve into draft');
+        expect(Object.fromEntries(sent[0].form)).toMatchObject({ title: 'Ebb tide', titleWas: 'Low tide' });
+    });
+
+    it('is kept in the tab until it is saved, and offered above the field when the item changed since', async () => {
+        const { unmount } = render(item());
+        type('Ebb tide');
+        expect(screen.getByText(/^Not saved yet/)).toBeInTheDocument();
+        unmount();
+        const again = render(item());
+        expect(title()).toHaveValue('Ebb tide');
+        again.unmount();
+        render(item({ version: 5, edits: { title: 'Low tide', editedAt: '2026-12-01T00:00:00.000Z', editedBy: 'curator:web' } }));
+        expect(title()).toHaveValue('Low tide');
+        fireEvent.click(within(screen.getByRole('group', { name: 'The title typed before the item changed' })).getByRole('button', { name: /^Use these words/ }));
+        expect(title()).toHaveValue('Ebb tide');
+        expect(title()).toHaveFocus();
+    });
+
+    it('says how long it is once it nears the most it can be', () => {
+        render(item());
+        type('a'.repeat(203));
+        expect(screen.getByText(/^203 of 200 characters, 3 too many\./)).toBeInTheDocument();
+    });
+});

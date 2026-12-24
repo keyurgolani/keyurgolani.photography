@@ -76,6 +76,10 @@ export interface Choices {
     placement?: Placement;
     /** Null clears an edited description. */
     description?: CuratorDescription | null;
+    /** Null takes the title off. */
+    title?: string | null;
+    /** The title the page showed when this one was typed over it: an approval refuses if the photo record's has changed since. */
+    titleWas?: string;
 }
 
 class ActionFailure extends Error {
@@ -170,8 +174,8 @@ export function editEvent(input: ActionInput & { choices: Choices }): Promise<Ac
         const { event } = step;
         requireStatus(event, OPEN_STATES, 'edited');
         const { choices } = input;
-        if (choices.seriesId === undefined && choices.placement === undefined && choices.description === undefined) {
-            fail('needs-choice', 'edit needs a series, a position, or a description to save.');
+        if (choices.seriesId === undefined && choices.placement === undefined && choices.description === undefined && choices.title === undefined) {
+            fail('needs-choice', 'edit needs a series, a position, a title, or a description to save.');
         }
         if ((choices.seriesId !== undefined || choices.placement !== undefined) && event.type !== 'new') {
             fail('refused', `A ${event.type} event keeps its series and position. Only a new photograph's can be edited.`);
@@ -185,9 +189,11 @@ export function editEvent(input: ActionInput & { choices: Choices }): Promise<Ac
             ...(before?.seriesId === undefined ? {} : { seriesId: before.seriesId }),
             ...(before?.placement === undefined ? {} : { placement: before.placement }),
             ...(before?.description === undefined ? {} : { description: before.description }),
+            ...(before?.title === undefined ? {} : { title: before.title }),
             ...(choices.seriesId === undefined ? {} : { seriesId: choices.seriesId }),
             ...(choices.placement === undefined ? {} : { placement: choices.placement }),
             ...(choices.description === undefined ? {} : { description: choices.description }),
+            ...(choices.title === undefined ? {} : { title: choices.title }),
             editedAt: step.at,
             editedBy: input.actor,
         };
@@ -550,16 +556,24 @@ export function approveEvent(
                 if (existing && existing.assetRevision !== assetRevision) {
                     fail('refused', `${photoId}'s photo record pins ${existing.assetRevision}, not this event's ${assetRevision}. Confirming new bytes for a photograph is #17's. Nothing was written.`);
                 }
+                // The title the page showed, when another was typed over it: one changed since, as from the series' page, is never lost.
+                if (choices.title !== undefined && choices.titleWas !== undefined && event.edits?.title === undefined && (existing?.title ?? '') !== choices.titleWas) {
+                    fail('stale', `${photoId}'s title changed since the item was shown. Show it again and review it. Nothing was written.`);
+                }
+                // As the description's: the command's, then the saved edit's, then what the photo record holds. Null takes it off.
+                const wanted = choices.title !== undefined ? choices.title : event.edits?.title;
+                const title = wanted === undefined ? existing?.title : wanted ?? undefined;
                 // A clear wins over what the photo record holds, so a reopened item can withdraw a description or the decorative flag.
                 const alt: AuthoredAlt = description === null ? null : description ? altOf(description) : existing?.alt ?? null;
-                const unchanged = existing !== null && JSON.stringify(existing.alt) === JSON.stringify(alt);
+                const unchanged = existing !== null && JSON.stringify(existing.alt) === JSON.stringify(alt) && existing.title === title;
                 // #16: what the curator reviewed, stamped on every field these writes change. The approval also vouches
                 // again for the photo record it places, so each field reviewed against another base, as after a
                 // rollback, is stamped against this one. A hand edit, a suggestion, or a confirm's bytes stay as they were.
                 const restamp = existing ? restampable(existing, STAMPED_FIELDS.photo, step.active) : [];
                 const review = { baseRevisionId: step.active, event: { id: event.id, version: event.version }, actor: input.actor, reviewedAt: step.at, ...(restamp.length > 0 ? { restamp } : {}) };
                 if (!unchanged || restamp.length > 0) {
-                    const record = existing ? { ...existing, alt } : { kind: 'photo' as const, id: photoId, assetRevision, alt };
+                    const record = { ...(existing ?? { kind: 'photo' as const, id: photoId, assetRevision }), alt, title };
+                    if (title === undefined) delete record.title;
                     const written = await writeAuthoredRecord(record, { expectedVersion: existing?.version ?? 0, lock: authored, root, review });
                     writes.push({ record: `photo:${photoId}`, version: written.version });
                 }
@@ -611,10 +625,11 @@ export function approveEvent(
         // working layer, and a reopen and approve keeps any hand reorder.
         let edits = event.edits;
         if (edits !== null) {
-            const { placement: _placement, seriesId: _series, description: _description, ...rest } = edits;
+            const { placement: _placement, seriesId: _series, description: _description, title: _title, ...rest } = edits;
             void _placement;
             void _series;
             void _description;
+            void _title;
             edits = rest;
         }
         const next = decided(step, input, { action: 'approve', seriesId, ...(placement && !kept ? { placement } : {}), writes }, 'approved', { edits });
@@ -635,8 +650,8 @@ export function approveEvent(
  */
 async function restoreArchived(step: Step, input: ActionInput & { choices: Choices }, root: string, photoId: string, archived: string, at: string): Promise<Change> {
     const { choices } = input;
-    if (choices.seriesId !== undefined || choices.placement !== undefined || choices.description !== undefined) {
-        fail('needs-choice', `${photoId}'s bytes are the archived photograph ${archived}'s, so approving it restores ${archived} under its old ID, with its own photo record and copy. Approve it with no series, position, or description, then place ${archived} from its own item once the watcher restores it. Nothing was written.`);
+    if (choices.seriesId !== undefined || choices.placement !== undefined || choices.description !== undefined || choices.title !== undefined) {
+        fail('needs-choice', `${photoId}'s bytes are the archived photograph ${archived}'s, so approving it restores ${archived} under its old ID, with its own photo record and copy. Approve it with no series, position, title, or description, then place ${archived} from its own item once the watcher restores it. Nothing was written.`);
     }
     // One restore of a photograph at a time: a second duplicate's would only be refused by the watcher.
     const waiting = await pendingRestoreOf(root, archived).catch((error: unknown) => fail('damaged', `${(error as Error).message}. Nothing was written.`));
@@ -658,7 +673,7 @@ async function restoreArchived(step: Step, input: ActionInput & { choices: Choic
         }
     }
     const edits = step.event.edits;
-    const saved = edits !== null && (edits.seriesId !== undefined || edits.placement !== undefined || edits.description !== undefined);
+    const saved = edits !== null && (edits.seriesId !== undefined || edits.placement !== undefined || edits.description !== undefined || edits.title !== undefined);
     const decision = createDecision({ type: 'restore', path: at, photoId: archived, merge: photoId, actor: input.actor, reason: `curation ${step.event.id}` }, { clock: input.clock });
     await writeDecision(root, decision);
     return {

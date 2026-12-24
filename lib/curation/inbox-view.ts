@@ -286,16 +286,18 @@ export interface InboxDetail extends InboxItem {
         seriesId?: string | null;
         placement?: Placement;
         description?: { kind: 'described'; text: string } | { kind: 'decorative' } | null;
+        /** Null takes the title off. */
+        title?: string | null;
         editedAt: string;
         editedBy: string;
     } | null;
     /**
      * What the working layer already holds for this photograph, once an
-     * approval placed it: its reviewed description or the decorative flag
-     * (an unreviewed description shows as none), and the series that hold it.
+     * approval placed it: its title, its reviewed description or the decorative
+     * flag (an unreviewed description shows as none), and the series that hold it.
      * Null before any approval. A reopened form starts from it.
      */
-    placed: { alt: { kind: 'described'; text: string } | { kind: 'decorative' } | null; seriesIds: string[] } | null;
+    placed: { alt: { kind: 'described'; text: string } | { kind: 'decorative' } | null; title?: string; seriesIds: string[] } | null;
     /** The series the last approval on this item named, or null when none did or it left the photo unassigned. */
     lastApprovedSeries: string | null;
     decisions: { action: string; at: string; by: string; detail: string }[];
@@ -712,6 +714,9 @@ export function defaultDescription(detail: Pick<InboxDetail, 'edits' | 'placed'>
     return detail.placed?.alt ?? null;
 }
 
+/** The title the form starts on, as the description does. */
+export const defaultTitle = (detail: Pick<InboxDetail, 'edits' | 'placed'>): string => (detail.edits?.title !== undefined ? detail.edits.title : detail.placed?.title) ?? '';
+
 /**
  * The position an approval would use for `seriesId` with no new choice, the
  * way lib/curation/actions.ts resolves it: a saved position for that series,
@@ -1001,7 +1006,7 @@ export function reopenHint(item: Pick<InboxDetail, 'type' | 'replacement'> & Par
         const listed = item.references?.some((ref) => ref.kind === 'series') ?? false;
         return listed ? "Reopening doesn't undo the archive. The photograph stays archived." : "Reopening doesn't undo the archive. The photograph stays archived and out of every series.";
     }
-    if (item.type !== 'replacement') return 'Reopen it to change its series or description.';
+    if (item.type !== 'replacement') return 'Reopen it to change its series, title or description.';
     if (item.replacement?.decideLater === 'put-back') return 'Reopen it to leave the new version out of the draft. Decide later then puts the earlier version back.';
     // Reopening doesn't make the earlier set ready, so no put back is promised.
     if (item.replacement?.decideLater === 'blocked') return "Reopening it changes nothing in the draft, which keeps the new version. The earlier version isn't ready to show on the site, so Decide later can't put it back.";
@@ -1076,7 +1081,7 @@ export type InboxActionState =
           eventId: string | null;
           message: string;
           /** The form field the answer is about, when it's about one, so the page shows it there. */
-          field?: 'description' | 'reason' | 'path' | 'bindTo';
+          field?: 'title' | 'description' | 'reason' | 'path' | 'bindTo';
           /** Counts up, so the page can tell one answer from the next. */
           serial: number;
       };
