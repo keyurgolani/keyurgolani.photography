@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
 import SeriesPage from '@/components/series/SeriesPage';
+import KeepPlace from '@/components/site/KeepPlace';
 import SiteNav from '@/components/site/SiteNav';
 import { seriesPageFrom } from '@/lib/catalog/projections/series';
 import { CatalogUnavailableError, getActiveCatalog, publicRoutes } from '@/lib/catalog/public-reader';
@@ -93,6 +94,7 @@ export default async function SeriesRoute({ params, searchParams }: SeriesRouteP
                     {/* Outside main, so the nav landmark isn't part of the page's content. */}
                     <SiteNav />
                     <SeriesPage page={result.page} />
+                    <KeepPlace />
                 </>
             );
     }

@@ -3,6 +3,7 @@
 import { useState, ViewTransition, type CSSProperties } from 'react';
 import { COVER_TRAVEL } from '@/components/coverTravel';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
+import { useCoverStandIn } from '@/components/useCoverStandIn';
 // Types only: the projection pulls node:crypto in through lib/media/url.ts, which must stay out of the client bundle.
 import type { SeriesImage } from '@/lib/catalog/projections/series';
 import styles from './SeriesPage.module.css';
@@ -28,8 +29,11 @@ export interface SeriesPhotoProps {
     frameClassName: string;
     /** Size the box from the photograph's own aspect ratio, as the cover does, and hand the class that ratio as --ratio. Otherwise the class sets it. */
     intrinsic?: boolean;
-    /** The cover's: the name it shares with its entry on Work, so the photograph travels between the two (coverTravelName()). */
-    travelName?: string;
+    /**
+     * The cover's: the name it shares with its entry on Work, so the photograph travels between the two (coverTravelName()). Null
+     * while it has none yet, so taking one later keeps the same image on the page (NextSeries).
+     */
+    travelName?: string | null;
 }
 
 /**
@@ -42,6 +46,7 @@ export interface SeriesPhotoProps {
  */
 export default function SeriesPhoto({ image, alt, sizes, priority = false, focalPoint, crop = 'cover', fallbackLabel, frameClassName, intrinsic = false, travelName }: SeriesPhotoProps) {
     const [failed, setFailed] = useState(false);
+    const standIn = useCoverStandIn(travelName);
 
     if (image === null || failed) {
         return (
@@ -61,6 +66,7 @@ export default function SeriesPhoto({ image, alt, sizes, priority = false, focal
     } as CSSProperties;
     const photo = (
         <ResponsivePhoto
+            ref={standIn}
             asset={image}
             alt={alt}
             sizes={sizes}
@@ -73,7 +79,7 @@ export default function SeriesPhoto({ image, alt, sizes, priority = false, focal
     );
     return (
         <span className={frameClassName} style={style} data-photo={crop}>
-            {travelName === undefined ? photo : <ViewTransition name={travelName} {...COVER_TRAVEL}>{photo}</ViewTransition>}
+            {travelName === undefined ? photo : <ViewTransition name={travelName ?? undefined} {...COVER_TRAVEL}>{photo}</ViewTransition>}
         </span>
     );
 }

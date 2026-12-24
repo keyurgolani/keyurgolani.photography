@@ -3,6 +3,7 @@
 import { useState, ViewTransition, type CSSProperties } from 'react';
 import { COVER_TRAVEL } from '@/components/coverTravel';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
+import { useCoverStandIn } from '@/components/useCoverStandIn';
 // Types only: the projection modules pull node:crypto in through lib/media/url.ts, which must stay out of the client bundle.
 import type { WorkCover } from '@/lib/catalog/projections/work';
 import { coverSizes, isTallCover, type CoverSpan } from './coverSizes';
@@ -31,6 +32,7 @@ export interface WorkCoverImageProps {
  */
 export default function WorkCoverImage({ cover, loading = 'lazy', span = 'wide', travelName }: WorkCoverImageProps) {
     const [failed, setFailed] = useState(false);
+    const image = useCoverStandIn(travelName);
 
     if (cover === null || failed) {
         return (
@@ -50,6 +52,7 @@ export default function WorkCoverImage({ cover, loading = 'lazy', span = 'wide',
         <div className={styles.frame} style={focal} data-cover={cover.crop} data-shape={isTallCover(cover) ? 'tall' : undefined} data-keep={keepTop ? 'top' : undefined}>
             <ViewTransition name={travelName} {...COVER_TRAVEL}>
                 <ResponsivePhoto
+                    ref={image}
                     asset={cover}
                     alt=""
                     sizes={coverSizes(cover, span)}

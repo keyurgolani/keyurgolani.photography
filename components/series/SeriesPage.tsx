@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { coverTravelName } from '@/components/coverTravel';
-import IntentPrefetchLink from '@/components/IntentPrefetchLink';
 import type { PublishedSeriesPage, SeriesFacts } from '@/lib/catalog/projections/series';
 import { workEntryId } from '@/components/work/titleId';
+import NextSeries from './NextSeries';
 import SeriesEndLinks from './SeriesEndLinks';
 import SeriesPhoto from './SeriesPhoto';
 import SeriesReturn from './SeriesReturn';
@@ -81,8 +81,8 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
  * apart under it, then the authored sequence, cut into its chapters without
  * reordering. An All work link sits above the title and another at the end,
  * with Work's own end links (SeriesEndLinks), so the way on is there at both ends of a long sequence, and before the
- * end ones a link to the next series in the owner's order, by its title
- * alone; after the last series there's none. The sequence is
+ * end ones a link to the next series in the owner's order, by its cover and
+ * its title; after the last series there's none. The sequence is
  * SeriesSequence, which shows the server's page and loads the rest on Show
  * more and, after a deep entry (`?photo=`, B5), Show earlier (#6); every
  * prop it takes comes from the projection's allowlist.
@@ -181,14 +181,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                 />
 
                 <div className={styles.end}>
-                    {page.next !== null && (
-                        <p className={styles.next}>
-                            <IntentPrefetchLink href={page.next.href} className={styles.nextLink}>
-                                <span className={styles.nextLabel}>{NEXT_SERIES}</span>{' '}
-                                <span className={styles.nextTitle}>{page.next.title}</span>
-                            </IntentPrefetchLink>
-                        </p>
-                    )}
+                    {page.next !== null && <NextSeries next={page.next} label={NEXT_SERIES} />}
                     <SeriesEndLinks workHref={workHref} allWork={ALL_WORK} />
                 </div>
             </article>

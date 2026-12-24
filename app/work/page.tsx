@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
+import KeepPlace from '@/components/site/KeepPlace';
 import SiteNav from '@/components/site/SiteNav';
 import SeriesCatalog from '@/components/work/SeriesCatalog';
 import WorkFoot from '@/components/work/WorkFoot';
@@ -67,6 +68,7 @@ export default async function WorkPage() {
                     <SiteNav />
                     <SeriesCatalog work={result.work} />
                     <WorkFoot />
+                    <KeepPlace />
                 </>
             );
     }

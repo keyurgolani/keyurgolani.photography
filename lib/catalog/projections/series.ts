@@ -91,6 +91,14 @@ export interface SeriesCover {
     description: string | null;
 }
 
+/** The next series, as the end of this one shows it: its title, its link, and the cover its own page opens with, or null when that can't be shown. */
+export interface SeriesNext {
+    slug: string;
+    title: string;
+    href: string;
+    cover: Pick<SeriesCover, 'image' | 'focalPoint' | 'crop'> | null;
+}
+
 /** An authored chapter label over the one sequence. It starts at `startPosition` and runs to the next chapter or the end. */
 export interface SeriesChapter {
     id: string;
@@ -146,7 +154,7 @@ export interface PublishedSeriesPage {
     /** The All work link at the end of the sequence. */
     workHref: string;
     /** The series after this one in Work's order, for the link at the end, or null after the last: nothing wraps. */
-    next: { title: string; href: string } | null;
+    next: SeriesNext | null;
     /** Authored copy, plain text only. */
     authored: {
         title: string;
@@ -285,11 +293,27 @@ function factsOf(series: SeriesRecord, members: readonly Photo[], photoCount: nu
 
 type Routes = Pick<RouteBuilder, 'seriesHref' | 'photoHref' | 'workHref' | 'catalogApiHref'>;
 
+/** The series' authored cover among its members, where it sits, and its image. A cover from anywhere else finds nothing (#3's rule). */
+function coverPhotoOf(series: SeriesRecord, members: readonly Photo[], lqip: boolean): { index: number; photo: Photo | null; image: SeriesImage | null } {
+    const coverId = series.cover?.photoId;
+    const index = typeof coverId === 'string' ? members.findIndex((photo) => photo.id === coverId) : -1;
+    const photo = index === -1 ? null : members[index];
+    return { index, photo, image: photo ? imageOf(photo, lqip) : null };
+}
+
+/** How a cover sits in its frame. */
+const framingOf = (series: SeriesRecord, photo: Photo): Pick<SeriesCover, 'focalPoint' | 'crop'> => ({
+    focalPoint: { ...(focal(series.cover.focalPoint) ?? focal(photo.focalPoint) ?? CENTER) },
+    crop: photo.crop === 'contain' ? 'contain' : 'cover',
+});
+
 /** The next series Work lists that its own link opens, in Work's order. Null after the last. */
 function nextOf(source: SeriesSource, series: SeriesRecord, routes: Routes): PublishedSeriesPage['next'] {
     const all = source.listSeries();
     const next = all.slice(all.indexOf(series) + 1).find((record) => openableSeries(source, record) && seriesParams(record.slug) !== null && source.seriesBySlug(record.slug)?.series === record);
-    return next === undefined ? null : { title: next.title, href: routes.seriesHref(next.slug) };
+    if (next === undefined) return null;
+    const { photo, image } = coverPhotoOf(next, source.photosOf(next.id), false);
+    return { slug: next.slug, title: next.title, href: routes.seriesHref(next.slug), cover: photo && image ? { image, ...framingOf(next, photo) } : null };
 }
 
 type Resolved =
@@ -385,13 +409,9 @@ export function seriesPageOf(source: SeriesSource, slug: unknown, routes: Routes
         return { kind: 'redirect', slug: series.slug, location: routes.seriesHref(series.slug) };
     }
 
-    const coverId = series.cover?.photoId;
     const { offset, focusPhotoId } = deepEntryOf(members, query.photoId);
     const entries = pageOf(series, members, offset, routes);
-    // Members are the series' photoIds that resolve, so a cover from anywhere else finds nothing (#3's rule).
-    const coverIndex = typeof coverId === 'string' ? members.findIndex((photo) => photo.id === coverId) : -1;
-    const coverPhoto = coverIndex === -1 ? null : members[coverIndex];
-    const coverImage = coverPhoto ? imageOf(coverPhoto, true) : null;
+    const { index: coverIndex, photo: coverPhoto, image: coverImage } = coverPhotoOf(series, members, true);
     const cover: SeriesCover | null = coverPhoto && coverImage
         ? {
             photoId: coverPhoto.id,
@@ -399,8 +419,7 @@ export function seriesPageOf(source: SeriesSource, slug: unknown, routes: Routes
             title: text(coverPhoto.title),
             href: routes.photoHref(series.slug, coverPhoto.id),
             image: coverImage,
-            focalPoint: { ...(focal(series.cover.focalPoint) ?? focal(coverPhoto.focalPoint) ?? CENTER) },
-            crop: coverPhoto.crop === 'contain' ? 'contain' : 'cover',
+            ...framingOf(series, coverPhoto),
             description: descriptionOf(coverPhoto.alt),
         }
         : null;
