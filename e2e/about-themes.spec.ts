@@ -128,6 +128,18 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 }
 
+// Black's boxes can't be seen until they light, so its marks line up with the words. Forced colours draw the boxes.
+for (const { width, height } of VIEWPORTS) {
+    test(`in Black at ${width} the link marks start with the words, and in forced colours the boxes do`, async ({ page }) => {
+        await openAbout(page, { width, height }, 'black');
+        const left = (selector: string) => page.locator(selector).first().evaluate((el) => el.getBoundingClientRect().left);
+        const words = await left('main h1');
+        expect(await left('a[data-brand] > span')).toBeCloseTo(words, 0);
+        await page.emulateMedia({ forcedColors: 'active' });
+        expect(await left('a[data-brand]')).toBeCloseTo(words, 0);
+    });
+}
+
 // #12: leaving About by its nav, the next page paints its own colours, the same as a fresh load of it in that theme,
 // and nothing of About's surface stays behind. On the catalog server, where Work and Home have a published catalog.
 const PAGE_PAINT = () => {

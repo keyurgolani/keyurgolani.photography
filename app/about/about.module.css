@@ -127,6 +127,11 @@
     --lts-plate-inset: 0;
     border-color: Canvas;
   }
+
+  /* The system draws every link's box, so Black's sit in line with the words, as the other themes' do. */
+  .links {
+    --lts-links-flush: 0;
+  }
 }
 
 /* The focal point from the host's portrait.json is the object-position,
