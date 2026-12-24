@@ -60,7 +60,18 @@ export class StageMotion {
     private leaving: Element | null = null;
     private leavingFade: Animation | null = null;
 
-    constructor(private readonly root: HTMLElement) {}
+    private readonly resized: ResizeObserver | null;
+
+    constructor(private readonly root: HTMLElement) {
+        this.resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.refit());
+        this.resized?.observe(root);
+    }
+
+    /** Puts everything to rest and stops watching the size, as the Viewer goes. */
+    dispose(): void {
+        this.resized?.disconnect();
+        this.reset();
+    }
 
     track(): HTMLElement | null {
         return this.root.querySelector<HTMLElement>(TRACK_SELECTOR);
@@ -74,6 +85,17 @@ export class StageMotion {
     /** How far the track moves to bring a neighbor in: one slot and the gap. */
     pitch(): number {
         return this.width() + PEEK_GAP;
+    }
+
+    /** Where the track rests with the neighbor for `step` in the stage. */
+    private over(step: ViewerStep): number {
+        return step === 'next' ? -this.pitch() : this.pitch();
+    }
+
+    /** The stage changed size, as a phone turned does, while a photograph settled into waits for its page: center it again. */
+    private refit(): void {
+        const running = this.running;
+        if (running !== null && running.step !== null && running.animation === null) this.place(running.element, this.over(running.step), running.step);
     }
 
     /** Whether a settle is under way, onward into a move or back to rest. */
@@ -122,7 +144,7 @@ export class StageMotion {
         const from = this.heldOffset();
         this.held = null;
         if (element === null) return 0;
-        const to = step === null ? 0 : step === 'next' ? -this.pitch() : this.pitch();
+        const to = step === null ? 0 : this.over(step);
         return this.settle(element, from, to, step, velocity);
     }
 
@@ -293,6 +315,8 @@ export class StageMotion {
             animation.cancel();
             this.running = step === null ? null : { ...running, animation: null, over: undefined };
             if (step === null && to === 0) this.rest(element);
+            // Turned while it was still sliding.
+            this.refit();
             over?.();
         };
     }

@@ -461,7 +461,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         const motion = new StageMotion(root);
         motionRef.current = motion;
         return () => {
-            motion.reset();
+            motion.dispose();
             if (motionRef.current === motion) motionRef.current = null;
         };
     }, []);
