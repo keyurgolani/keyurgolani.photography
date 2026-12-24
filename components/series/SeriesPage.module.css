@@ -746,6 +746,49 @@
   }
 }
 
+/* The next series' cover meets both edges on a phone too, at the size of the cover it becomes, so it travels there without
+   a side step. Its words keep the gutter, and its ring is the same overlay, round the whole link. */
+@media (max-width: 27.99rem) {
+  :global(html[data-theme='black']) .next {
+    flex-basis: calc(100% + 2 * var(--site-gutter));
+    margin-inline: calc(-1 * var(--site-gutter));
+  }
+
+  :global(html[data-theme='black']) .nextLink {
+    position: relative;
+    display: block;
+    /* Room for the ring over and under its words, taken back outside. */
+    margin-block: -0.5rem;
+    padding-block: 0.5rem;
+  }
+
+  :global(html[data-theme='black']) .nextLink > :not(.nextFrame) {
+    padding-inline: var(--site-gutter);
+  }
+
+  :global(html[data-theme='black']) .nextFrame {
+    width: min(100%, 82svh * (var(--ratio)));
+  }
+
+  :global(html[data-theme='black']) .nextLink:focus-visible {
+    outline-color: transparent;
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
+  :global(html[data-theme='black']) .nextLink:focus-visible::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    box-shadow:
+      inset 0 0 0 var(--focus-ring-width) var(--focus-ring-light),
+      inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark);
+    outline: var(--focus-ring-width) solid transparent;
+    outline-offset: calc(-1 * var(--focus-ring-width));
+    pointer-events: none;
+  }
+}
+
 /* A phone held sideways, or a low window on a laptop: the cover stands beside the words, so a series opens on its
    photograph there too. Its column is only as wide as the cover needs, and the words take the rest. In Black it meets the
    screen's edge on the right alone. */
