@@ -91,7 +91,8 @@
   .actions > a:first-child:hover,
   .actions > button:first-child:hover,
   .actions > form:first-child > button:hover {
-    background: var(--gah-ink);
+    border-color: var(--gah-action-hover);
+    background: var(--gah-action-hover);
     color: var(--gah-action-hover-ink, var(--gah-action-ink));
   }
 }

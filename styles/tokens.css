@@ -25,6 +25,8 @@
   --gah-glass-blur: 12px;
   --gah-action: #eff4f1;
   --gah-action-ink: #101412;
+  /* The filled button under the pointer, one answer on every page. Too near white to step up, so Dark steps down. */
+  --gah-action-hover: #c6cbc8;
   --gah-radius: 3px;
 
   /* The widths the layout changes at, which @media can't read from a token. In rem, so they follow the visitor's own text

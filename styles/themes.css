@@ -85,6 +85,7 @@ html[data-theme='light'] {
   --glass-sheen: linear-gradient(170deg, rgba(255, 255, 255, 0.45), transparent 55%);
   --gah-action: #2a4a72;
   --gah-action-ink: #f8f5ee;
+  --gah-action-hover: #1d3757;
   --gah-radius: 2px;
   --focus-ring-light: #1d2f48;
   --focus-ring-dark: #f8f5ee;
@@ -117,6 +118,7 @@ html[data-theme='bright'] {
   --glass-edge: #ffffff;
   --gah-action: #0b0b0b;
   --gah-action-ink: #ffffff;
+  --gah-action-hover: #333;
   --gah-radius: 0px;
   --focus-ring-light: #000000;
   --focus-ring-dark: #ffffff;
