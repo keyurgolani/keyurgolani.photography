@@ -8,6 +8,22 @@ function Cover({ name, src, arrived }: { name?: string; src: string; arrived: bo
     return <img ref={image} alt="cover" data-src={src} data-in={arrived || undefined} style={{ objectFit: 'cover' }} />;
 }
 
+describe('a press while a cover travels', () => {
+    it('ends the travel for a link, so its page comes at once, and for nothing else', () => {
+        const skipTransition = vi.fn();
+        Object.assign(document, { activeViewTransition: { skipTransition } });
+        render(<><Cover name="cover-p" src="/media/a/w800.avif" arrived /><Cover name="cover-q" src="/media/b/w800.avif" arrived /><a href="#about">About</a><button>Theme</button></>);
+        screen.getByRole('button').click();
+        expect(skipTransition).not.toHaveBeenCalled();
+        screen.getByRole('link').click();
+        expect(skipTransition).toHaveBeenCalledOnce();
+        // At rest, or in a browser that doesn't say what is running, a press is a press.
+        Object.assign(document, { activeViewTransition: null });
+        expect(() => screen.getByRole('link').click()).not.toThrow();
+        Reflect.deleteProperty(document, 'activeViewTransition');
+    });
+});
+
 describe('useCoverStandIn', () => {
     const own = (is: boolean) => (is ? 640 : 0);
     const browser = () => {

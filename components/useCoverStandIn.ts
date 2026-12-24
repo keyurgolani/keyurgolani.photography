@@ -7,6 +7,11 @@ const seen = new Map<string, string>();
 /** Each cover on the page now, by the same name. */
 const here = new Map<string, HTMLImageElement>();
 
+/** Next's page waits for the running view transition to end, so a link pressed while a cover still travels ends it there. */
+const letGo = (event: MouseEvent) => {
+    if (event.target instanceof Element && event.target.closest('a[href]')) (document as Document & { activeViewTransition?: { skipTransition(): void } | null }).activeViewTransition?.skipTransition();
+};
+
 /**
  * On a slow connection a cover travels between Work and its series page before the next page's own file is in. The file
  * the last page showed stands in behind it until then, cropped as the cover is, so the photograph never turns into a
@@ -15,6 +20,8 @@ const here = new Map<string, HTMLImageElement>();
 export function useCoverStandIn(name: string | null | undefined) {
     const image = useRef<HTMLImageElement>(null);
     useLayoutEffect(() => {
+        // One listener however many covers there are, and it stays: the next page may be one with none.
+        document.addEventListener('click', letGo, true);
         const shown = image.current;
         if (!name || shown === null) return;
         here.set(name, shown);
