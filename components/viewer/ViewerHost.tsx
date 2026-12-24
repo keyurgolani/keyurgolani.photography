@@ -2,7 +2,7 @@
 
 import { usePathname, useSelectedLayoutSegments } from 'next/navigation';
 import { use, useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { entryId, focusHeading, revealOnBack } from '@/components/series/returnPosition';
+import { entryId, focusHeading, noteViewer, revealOnBack } from '@/components/series/returnPosition';
 import { focusAfterPress, watchPresses } from './pressFocus';
 import { useLandingHold } from './routeAnnouncer';
 import type { ViewerMode } from './viewerContext';
@@ -81,6 +81,10 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
     const shown = useRef('');
     const busy = useRef<HTMLElement | null>(null);
     const holdLanding = useLandingHold();
+
+    // After the effects of a page this commit mounted, which read what was shown before it (SeriesReturn).
+    useEffect(() => noteViewer(isViewerPath(pathname) ? pathname : null), [pathname]);
+    useEffect(() => () => noteViewer(null), []);
 
     // Before a press can open or close the modal, so the focus either one moves knows what pressed it.
     useEffect(() => watchPresses(), []);

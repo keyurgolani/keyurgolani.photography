@@ -238,6 +238,21 @@ export function takeViewerClose(path: string, photoId: string | null, now: numbe
     return close !== null && photoId !== null && close.path === path.replace(/\/$/, '') && close.photoId === photoId && now - close.at <= RESTORE_WAIT_MS;
 }
 
+/** The Viewer URL this series' layout shows, so a series page that mounts in its place knows which photograph was left. */
+let viewerShown: string | null = null;
+
+/** Records the path the layout shows (ViewerHost), after the page under it has mounted. Null once it's no Viewer's. */
+export function noteViewer(pathname: string | null): void {
+    viewerShown = pathname;
+}
+
+/** The photograph whose own page the series page at `path` just replaced, or null. */
+export function viewerLeft(path: string): string | null {
+    const prefix = `${path.replace(/\/$/, '')}/photo/`;
+    const photoId = viewerShown?.startsWith(prefix) ? viewerShown.slice(prefix.length).replace(/\/$/, '') : '';
+    return PHOTO_ID.test(photoId) ? photoId : null;
+}
+
 /** Takes the record out of the series' entry with the same spread, so it's used once: a later Back that isn't from the Viewer moves nothing. */
 export function clearReturn(): void {
     const state: unknown = window.history.state;

@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ARRIVAL_KEY, COVER_ID, RESTORE_WAIT_MS, RETURN_KEY, SERIES_TITLE_ID } from '../returnPosition';
+import { ARRIVAL_KEY, COVER_ID, noteViewer, RESTORE_WAIT_MS, RETURN_KEY, SERIES_TITLE_ID } from '../returnPosition';
 import { SERIES_PAGES_KEY, SERIES_RESTORED_EVENT } from '../seriesContinuation';
 import SeriesReturn from '../SeriesReturn';
 
@@ -184,6 +184,22 @@ describe('a series page that mounts again', () => {
         scrollTo.mockClear();
         mount();
         expect(scrollTo).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(document.body);
+    });
+
+    it('lands on the photograph whose own page it replaces, when an earlier return used the record up', () => {
+        noteViewer(`/work/harbor/photo/${B}`);
+        setScrollY(116);
+        mount();
+        noteViewer(null);
+        expect(scrollTo).toHaveBeenCalledWith({ top: 116, left: 0, behavior: 'instant' });
+        expect(document.activeElement).toBe(byId(`photo-${B}`));
+    });
+
+    it("moves nothing after another series' photograph", () => {
+        noteViewer(`/work/ridge/photo/${B}`);
+        mount();
+        noteViewer(null);
         expect(document.activeElement).toBe(document.body);
     });
 
