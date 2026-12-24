@@ -307,6 +307,27 @@ describe('ViewerHost', () => {
         view.rerender(host());
         expect(document.activeElement).toBe(document.body);
     });
+    it('goes to the series heading when nothing opened the modal and its photograph is gone, unless focus is somewhere', () => {
+        const series = (
+            <main>
+                <h1 id="series-title">Fixture</h1>
+                <button type="button">Elsewhere</button>
+            </main>
+        );
+        const view = render(host(series));
+        const visit = () => {
+            openModal('gone');
+            view.rerender(host(series));
+            closeModal();
+            view.rerender(host(series));
+        };
+        visit();
+        expect(document.activeElement).toBe(document.getElementById('series-title'));
+        screen.getByText('Elsewhere').focus();
+        visit();
+        expect(document.activeElement).toBe(screen.getByText('Elsewhere'));
+    });
+
     it("loads the shell and its styles ahead of an open, on a photo link's intent and once the browser is idle", () => {
         const idle: (() => void)[] = [];
         vi.stubGlobal('requestIdleCallback', (task: () => void) => idle.push(task));
