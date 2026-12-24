@@ -22,6 +22,10 @@ describe('the not-found page without scripts', () => {
     expect(html).toContain('&#60;/noscript&#62;');
   });
 
+  it('says it is in English, which the error shell around it does not', () => {
+    expect(noScriptNotFound()).toMatch(/<div lang="en"><nav .*<\/main><\/div>$/);
+  });
+
   it("paints Dark's own colours", () => {
     const tokens = fs.readFileSync(path.resolve(import.meta.dirname, '../../../styles/tokens.css'), 'utf8');
     const token = (name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(tokens)?.[1].replaceAll(' ', '');

@@ -2,7 +2,7 @@ import { NAV_ITEMS } from '@/components/site/nav';
 
 /**
  * The not-found page for a browser with scripts off (NoScriptHtml). The error shell links no stylesheet, so it brings
- * the few rules it needs, with Dark's colours, which is what a visitor without scripts sees on every page
+ * the language and the few rules it needs, with Dark's colours, which is what a visitor without scripts sees on every page
  * (app/layout.tsx). noScriptNotFound.test.ts holds them to styles/tokens.css.
  */
 const STYLE = [
@@ -25,8 +25,8 @@ export function noScriptNotFound(series: { href: string; title: string } | null 
   const work = NAV_ITEMS.find((item) => item.section === 'work');
   return (
     `<style>${STYLE}</style>` +
-    `<nav aria-label="Primary">${link('/', 'Keyur Golani')}${NAV_ITEMS.map((item) => link(item.href, item.label)).join('')}</nav>` +
+    `<div lang="en"><nav aria-label="Primary">${link('/', 'Keyur Golani')}${NAV_ITEMS.map((item) => link(item.href, item.label)).join('')}</nav>` +
     '<main><h1>Page not found</h1><p>This link may be out of date, or the work it pointed to is no longer published.</p>' +
-    `${series ? link(series.href, `Go to ${series.title}`) : ''}${link(work?.href ?? '/', 'All bodies of work')}</main>`
+    `${series ? link(series.href, `Go to ${series.title}`) : ''}${link(work?.href ?? '/', 'All bodies of work')}</main></div>`
   );
 }

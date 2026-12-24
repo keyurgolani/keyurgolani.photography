@@ -116,6 +116,7 @@ test.describe('with scripts off', () => {
             expect((await page.goto(`${origin()}${path}`))?.status(), path).toBe(404);
             await expect(heading(page), path).toHaveCount(1);
             await expect(heading(page), path).toBeVisible();
+            await expect(page.locator('[lang="en"]').getByRole('heading'), path).toHaveCount(1);
             await expect(actions(page), path).toHaveText([...links]);
             await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Work' })).toHaveAttribute('href', '/work');
             await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(8, 10, 9)');
