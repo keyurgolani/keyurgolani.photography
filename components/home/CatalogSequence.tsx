@@ -20,6 +20,8 @@ interface CatalogSequenceProps {
   photos: ReadonlyMap<string, CatalogPhoto>;
   /** The photos whose record failed to arrive, so the live region doesn't wait for a description that isn't coming. */
   recordsFailed: ReadonlySet<string>;
+  /** The photos whose image couldn't be shown. */
+  failed: ReadonlySet<string>;
   /** The position useHomePlayback is on: the photograph Home is moving to, or has committed. */
   index: number;
   /** The photograph Home opens on, the one the document head preloads. */
@@ -68,7 +70,7 @@ const removeFrom = (set: ReadonlySet<string>, id: string) => {
  * stops fetching (ResponsivePhoto). It keeps no timer, renders no control,
  * and never moves focus.
  */
-export default function CatalogSequence({ photoIds, photos, recordsFailed, index, openingId, playbackState, attempts, label, slideLabel, seriesOf, announce, onImageReady, onImageFailed, onShownChange }: CatalogSequenceProps) {
+export default function CatalogSequence({ photoIds, photos, recordsFailed, failed, index, openingId, playbackState, attempts, label, slideLabel, seriesOf, announce, onImageReady, onImageFailed, onShownChange }: CatalogSequenceProps) {
   // The mounted slides whose image has decoded. A slide leaves it when it unmounts, so a remount decodes again.
   const [decoded, setDecoded] = useState<ReadonlySet<string>>(new Set());
   const [anyDecoded, setAnyDecoded] = useState(false);
@@ -171,6 +173,7 @@ export default function CatalogSequence({ photoIds, photos, recordsFailed, index
             data-photo-id={id}
             data-crop={crop}
             data-decoded={decoded.has(id) ? '' : undefined}
+            data-failed={failed.has(id) ? '' : undefined}
             style={frameOf(record?.focalPoint)}
             onTransitionEnd={(event) => {
               if (outgoing && event.propertyName === 'opacity' && event.target === event.currentTarget) {

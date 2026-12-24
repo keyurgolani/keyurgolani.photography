@@ -107,6 +107,12 @@
   transition: opacity 0.5s ease;
 }
 
+/* Safari draws a broken-image icon there too. An empty picture takes the icon's place, and leaves the description to a
+   screen reader and the blur beneath, if there is one, on screen. */
+.slide[data-failed] .slideImage {
+  content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E");
+}
+
 /* The print sits on the carousel's ground, the theme's mat (--gah-mat-fill; Dark's and Black's black), and the slide
    paints nothing of its own over it. ResponsivePhoto draws the LQIP as an inline `background-size: cover` across the
    whole box, which would wash the mat, so the LQIP takes the print's box too: only !important outranks inline. */

@@ -450,6 +450,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, left = 
           photoIds={photoIds}
           photos={photos}
           recordsFailed={recordFailed}
+          failed={failed}
           index={playback.index}
           openingId={opening.openingPhotoId}
           playbackState={playback.playbackState}

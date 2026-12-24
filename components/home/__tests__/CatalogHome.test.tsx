@@ -1587,6 +1587,16 @@ describe('CatalogHome', () => {
         expect(queryButton('Skip')).toBeNull();
       });
 
+      it('marks a failed photograph, which keeps its description, until Retry asks for it again', async () => {
+        await renderHome(published({ order: [3], opening: 3 }));
+        expect(shownSlide()).not.toHaveAttribute('data-failed');
+        fail(3);
+        expect(shownSlide()).toHaveAttribute('data-failed');
+        expect(slideImage(3)).toHaveAccessibleName('Described photograph 3');
+        click('Retry');
+        expect(shownSlide()).not.toHaveAttribute('data-failed');
+      });
+
       it('a manual move that fails says which photograph, and keeps Skip in place while Skip\'s own move loads', async () => {
         await renderHome();
         load(3);
