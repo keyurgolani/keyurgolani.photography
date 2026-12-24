@@ -348,7 +348,8 @@ function RestoreDialog({ plan, zone, staticOpen, action, onClose }: DialogProps)
                             </ul>
                         </>
                     )}
-                    {plan.draftNote ? (
+                    {/* It says what a restore will do, so an answer with none left to make takes it away. */}
+                    {plan.draftNote && !moved && !settledReason ? (
                         <div className={`${curator.notice} ${styles.draftNote}`} data-tone="change">
                             <p>
                                 <CircleAlert size={15} aria-hidden="true" />

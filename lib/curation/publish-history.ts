@@ -104,6 +104,7 @@ export interface PlanView {
     impactNote?: string;
     /** #117: the editorial rules the restore brings back, one box each to accept. */
     editorial?: EditorialView;
+    /** What the restore does to the draft (draftNoteFor). */
     draftNote?: string;
 }
 
@@ -477,8 +478,18 @@ export function impactLines(input: ImpactInput): { lines: ImpactLine[]; note?: s
     return { lines };
 }
 
-export const draftNoteFor = (target: number) =>
-    `Your draft stays, and this screen then compares it against revision ${target}. If a change in it clashes with revision ${target}, Publish stays locked until you settle that change.`;
+/**
+ * What a restore of `target` does to the draft, which the dialog always says:
+ * the rebase moves it onto the restored revision, so what `active` published
+ * leaves it too. `pending`: a change waits, which can clash. With a live
+ * revision that can't be read, nothing tells its changes from the owner's,
+ * so the draft keeps them all and each difference waits for a decision.
+ */
+export function draftNoteFor(target: number, active: number, { pending, activeProblem }: { pending: boolean; activeProblem: boolean }): string {
+    if (activeProblem) return `Your draft stays as it is, because revision ${active} can't be read. Publish stays locked until you settle where it differs from revision ${target}.`;
+    const note = `Your draft goes back to revision ${target} as well. Changes you haven't published stay on top of it. Restoring revision ${active} brings the rest back.`;
+    return pending ? `${note} If one of your changes clashes with revision ${target}, Publish stays locked until you settle it.` : note;
+}
 
 /**
  * What a restore accepted, in the owner's words, with no rule IDs (spec,

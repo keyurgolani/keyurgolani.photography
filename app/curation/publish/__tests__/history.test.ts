@@ -113,7 +113,7 @@ describe('the page read', () => {
         expect(history.entries[0].from).toBe('Replaced revision 1: 1 series changed.');
         const plan = history.plans[1];
         expect(plan).toMatchObject({ revision: 1, active: 2, impact: [{ text: 'Changes 1 series: Salt Roads' }] });
-        expect(plan.draftNote).toMatch(/^Your draft stays, and this screen then compares it against revision 1\./);
+        expect(plan.draftNote).toBe("Your draft goes back to revision 1 as well. Changes you haven't published stay on top of it. Restoring revision 2 brings the rest back. If one of your changes clashes with revision 1, Publish stays locked until you settle it.");
     });
 });
 
@@ -197,6 +197,23 @@ describe('the answers', () => {
         expect(after.history.done?.jump).toEqual({ label: `${conflicted.length > 1 ? 'Go to the first change' : 'Go to the change'}: Salt Roads`, target: `${conflicted[0].id}-summary` });
     });
 
+    it('does to the draft what the dialog says: back to the restored revision, unpublished words on top, and the rest back with the later one', async () => {
+        await onRoot(() => createHistoryFixture());
+        const { editBehindThePage, BREAKWATER, LOW_TIDE } = await import('@/test/helpers/publishFixture');
+        await editBehindThePage(fixture, 'Not published yet.');
+        const before = await page();
+        const lowTide = async () => {
+            const series = await readAuthoredRecord(fixture.root, 'series', LOW_TIDE);
+            return { photograph: series?.photoIds.includes(BREAKWATER), statement: series?.statement };
+        };
+        expect(await lowTide()).toEqual({ photograph: true, statement: 'Not published yet.' });
+        await restore(before.history, 2);
+        expect(await lowTide()).toEqual({ photograph: false, statement: 'Not published yet.' });
+        await restore((await page()).history, 3);
+        expect(await lowTide()).toEqual({ photograph: true, statement: 'Not published yet.' });
+        expect((await page()).view.draftId).toBe(before.view.draftId);
+    });
+
     it('answers lock held at once, with what stays live, and writes nothing', async () => {
         await onRoot(() => createHistoryFixture());
         const { history } = await page();
@@ -255,7 +272,8 @@ describe("16-3's answer carries History", () => {
             ['Revision 1', null, 'restore'],
         ]);
         expect(localize(history?.entries[0].when ?? '')).toMatch(/ by you, from this screen\.$/);
-        expect(history?.plans[2]?.draftNote).toBeUndefined();
+        // Nothing is left in the draft to clash, but a restore still moves it, so the dialog still says so.
+        expect(history?.plans[2]?.draftNote).toBe("Your draft goes back to revision 2 as well. Changes you haven't published stay on top of it. Restoring revision 3 brings the rest back.");
     });
 
     it('not after Changed meanwhile, which moved only the candidate', async () => {
@@ -291,7 +309,7 @@ describe('History follows every 16-3 answer that moved the pointer, and only tho
         expect(answer.kind).toBe('someone-published');
         const history = historyOf(answer);
         expect(history?.entries[0]).toMatchObject({ title: 'Revision 3', badge: { text: 'Live now' } });
-        expect(history?.plans[2]?.draftNote).toMatch(/^Your draft stays/);
+        expect(history?.plans[2]?.draftNote).toMatch(/^Your draft goes back to revision 2 as well\..* If one of your changes clashes with revision 2,/);
     });
 
     it('already live: History read again, the candidate live', async () => {

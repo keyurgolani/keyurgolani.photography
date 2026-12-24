@@ -6,6 +6,7 @@ import {
     blockedText,
     blockingReasons,
     doneView,
+    draftNoteFor,
     editorialView,
     editorialWords,
     historyView,
@@ -512,5 +513,13 @@ describe('a revision a photos verify failed (A7)', () => {
     it('words an override the command line recorded', () => {
         expect(acceptedWords(['verify.failed'])).toBe('a failed check from photos verify');
         expect(acceptedWords(['accent.contrast', 'verify.failed'])).toBe("an accent color that's hard to read on the Viewer's dark ground and a failed check from photos verify");
+    });
+});
+
+describe('what the restore dialog says of the draft', () => {
+    it('says it moves back, and says it stays only when the live revision can\'t be read, where the rebase keeps every value', () => {
+        expect(draftNoteFor(2, 3, { pending: false, activeProblem: false })).toBe("Your draft goes back to revision 2 as well. Changes you haven't published stay on top of it. Restoring revision 3 brings the rest back.");
+        expect(draftNoteFor(2, 3, { pending: true, activeProblem: false })).toMatch(/ If one of your changes clashes with revision 2, Publish stays locked until you settle it\.$/);
+        expect(draftNoteFor(2, 3, { pending: true, activeProblem: true })).toBe("Your draft stays as it is, because revision 3 can't be read. Publish stays locked until you settle where it differs from revision 2.");
     });
 });

@@ -42,7 +42,7 @@ export interface HistoryLoadOptions {
     restored?: number | null;
     /** `?rebased=0`: that restore's rebase waited for the next publish. Only its done notice reads it. */
     rebased?: boolean;
-    /** A draft is pending, so the dialog says what happens to it. */
+    /** A draft is pending, so the dialog says a change in it can clash. */
     draftPending: boolean;
     /** The conflicted ledger rows a restore left, for the done notice. */
     conflicts?: { rowId: string; record: string }[];
@@ -196,6 +196,6 @@ async function planView(plan: RollbackPlan, names: Names, contentOf: (revisionId
         impact: impact.lines,
         ...(impact.note ? { impactNote: impact.note } : {}),
         ...(editorial ? { editorial } : {}),
-        ...(draftPending ? { draftNote: draftNoteFor(target.revisionNumber ?? 0) } : {}),
+        draftNote: draftNoteFor(target.revisionNumber ?? 0, active.revisionNumber ?? 0, { pending: draftPending, activeProblem: plan.activeProblem !== undefined }),
     };
 }
