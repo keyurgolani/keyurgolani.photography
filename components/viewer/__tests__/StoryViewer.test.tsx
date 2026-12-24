@@ -7,7 +7,7 @@ import type { PublishedViewerPhoto, ViewerImage } from '@/lib/catalog/projection
 import StoryViewer, { type StoryViewerProps } from '../StoryViewer';
 import { fitSizes } from '../viewerSizes';
 import { preloadsIn, serverHtml } from '@/test/helpers/serverHtml';
-import { FAILED_LABEL, HIDE_TECHNICAL, RETRY_LABEL, SHOW_TECHNICAL, TECHNICAL_SOURCE, UNAVAILABLE_LABEL, accentValue, positionLabel, positionText, technicalFacts, viewerTitle } from '../viewerLabels';
+import { FAILED_LABEL, HIDE_TECHNICAL, RETRY_LABEL, SHOW_TECHNICAL, UNAVAILABLE_LABEL, accentValue, positionLabel, positionText, technicalFacts, viewerTitle } from '../viewerLabels';
 
 // The props Link gets, as attributes, so a test can see a move replaces the history entry and nothing prefetches.
 vi.mock('next/link', () => ({
@@ -172,7 +172,6 @@ describe('StoryViewer', () => {
         const panel = container.querySelector(`#${CSS.escape(toggle.getAttribute('aria-controls') ?? '')}`);
         expect(panel).not.toBeNull();
         expect(panel).not.toBeVisible();
-        expect(panel).toHaveTextContent(TECHNICAL_SOURCE);
         // Camera facts never stand in for authored copy.
         for (const fact of ['Fixture Model', 'f/2.8']) {
             expect(within(reading).getByText(fact).closest('[hidden]')).toBe(panel);

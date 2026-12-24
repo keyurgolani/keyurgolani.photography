@@ -17,7 +17,6 @@ import {
     NEXT_SERIES_LABEL,
     RETRY_LABEL,
     SHOW_TECHNICAL,
-    TECHNICAL_SOURCE,
     UNAVAILABLE_LABEL,
     accentValue,
     positionText,
@@ -375,7 +374,6 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                             {technicalOpen ? HIDE_TECHNICAL : SHOW_TECHNICAL}
                         </button>
                         <div ref={panel} id={technicalId} className={styles.panel} hidden={!technicalOpen}>
-                            <p className={styles.label}>{TECHNICAL_SOURCE}</p>
                             <dl className={styles.facts}>
                                 {facts.map((fact) => (
                                     <div key={fact.key} className={styles.fact}>

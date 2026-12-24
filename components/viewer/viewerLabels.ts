@@ -19,8 +19,6 @@ export const SHOW_TECHNICAL = 'Show technical details';
 export const HIDE_TECHNICAL = 'Hide technical details';
 /** The last photograph's way on, before the next series' title, as the end of the series page says it. */
 export const NEXT_SERIES_LABEL = 'Next series:';
-/** Says where the panel's facts come from, so they never read as authored copy. */
-export const TECHNICAL_SOURCE = 'Read from the camera file';
 
 /** #10's allowlisted keys, as the panel reads them. */
 type TechnicalKey = 'Make' | 'Model' | 'LensModel' | 'FocalLength' | 'FNumber' | 'ExposureTime' | 'ISO';

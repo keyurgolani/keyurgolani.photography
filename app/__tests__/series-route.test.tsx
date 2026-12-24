@@ -452,10 +452,10 @@ describe('the page', () => {
         expect(doc.querySelector('main b')).toBeNull();
     });
 
-    it('sets the derived facts apart under their own heading, each naming its source', async () => {
+    it('sets the derived facts apart under their own heading, and says when only some photographs carry one', async () => {
         const doc = await documentOf();
         const facts = doc.querySelector('section[aria-labelledby="series-facts"]');
-        expect(facts?.querySelector('h2')?.textContent).toBe('From the published photographs');
+        expect(facts?.querySelector('h2')?.textContent).toBe('In this series');
         const rows = [...(facts?.querySelectorAll('dl > div') ?? [])].map((row) => ({
             term: row.querySelector('dt')?.textContent,
             source: row.querySelector('dd')?.getAttribute('data-source'),
@@ -464,9 +464,9 @@ describe('the page', () => {
         const derived = content.series[0].derived;
         const years = [derived.capturedFrom, derived.capturedTo].map((date) => date?.slice(0, 4));
         expect(rows).toEqual([
-            { term: 'Photographs', source: 'published-sequence', text: '6Counted from the published sequence' },
-            { term: 'Captured', source: 'capture-dates', text: `${years[0]} to ${years[1]}From capture dates, 5 of 6 dated` },
-            { term: 'Locations', source: 'photograph-records', text: 'Fixture location oneFixture location twoFrom the photograph records, 2 of 6 with a place' },
+            { term: 'Photographs', source: 'published-sequence', text: '6' },
+            { term: 'Captured', source: 'capture-dates', text: `${years[0]} to ${years[1]}5 of 6 dated` },
+            { term: 'Locations', source: 'photograph-records', text: 'Fixture location oneFixture location two2 of 6 with a place' },
         ]);
     });
 
@@ -488,7 +488,7 @@ describe('the page', () => {
         const terms = [...doc.querySelectorAll('section[aria-labelledby="series-facts"] dt')].map((term) => term.textContent);
         expect(terms).toEqual(['Photographs', 'Captured']);
         const year = content.series[1].derived.capturedFrom?.slice(0, 4);
-        expect(doc.querySelector('dd[data-source="capture-dates"]')?.textContent).toBe(`${year}From capture dates`);
+        expect(doc.querySelector('dd[data-source="capture-dates"]')?.textContent).toBe(String(year));
         const undated = structuredClone(content);
         for (const photo of undated.photos) delete photo.capturedAt;
         delete undated.series[1].derived.capturedFrom;

@@ -247,7 +247,7 @@ test('the page opens with the title, the statement as text, the derived facts ap
     await expect(main.getByText('The first paragraph of the harbor.')).toBeVisible();
     await expect(main.getByText('A second <b>paragraph</b>.')).toBeVisible();
     await expect(main.locator('b')).toHaveCount(0);
-    const facts = main.getByRole('region', { name: 'From the published photographs' });
+    const facts = main.getByRole('region', { name: 'In this series' });
     await expect(facts.locator('dt')).toHaveText(['Photographs', 'Captured', 'Location']);
     await expect(facts.locator('dd[data-source="published-sequence"]')).toContainText('5');
     await expect(facts.locator('dd[data-source="photograph-records"]')).toContainText('Fixture quay');
