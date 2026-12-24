@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Plus, Undo2, X } from 'lucide-react';
 import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
@@ -33,7 +33,6 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     // Add and Move to a position submit by hand, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const listRef = useRef<HTMLOListElement>(null);
-    const addRef = useRef<HTMLFormElement>(null);
     const addPhotoRef = useRef<HTMLSelectElement>(null);
     const addPositionRef = useRef<HTMLSelectElement>(null);
     const moveRef = useRef<HTMLSelectElement>(null);
@@ -44,6 +43,12 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const count = photos.length;
     const chapterAt = new Map(order.chapters.map((chapter) => [chapter.startPhotoId, chapter.title]));
 
+    // Where a new photograph goes, held as the one it follows, so it stays that place while the order moves under it. The
+    // end only once that one has left.
+    const [after, setAfter] = useState<string>('end');
+    const follows = photos.findIndex((photo) => photo.id === after);
+    const addPosition = after === 'start' ? 1 : follows === -1 ? count + 1 : follows + 2;
+    const afterAt = (position: number) => (position > count ? 'end' : position === 1 ? 'start' : photos[position - 2].id);
     const { shown, moving, settle, move } = useMoves('move', { rows: photos, pending, send, sendMore, press: (photoId, _from, to) => ({ fields: { photoId, position: String(to + 1) } }) });
     const step = (photoId: string, control: 'up' | 'down') => {
         // A press that doesn't count mustn't take over where the answer puts focus either.
@@ -94,7 +99,11 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     useEffect(() => {
         if (answered.status === 'idle') return;
         const last = pressed.current;
-        if (answered.status === 'done' && answered.action === 'insert' && !last) addRef.current?.reset();
+        if (answered.status === 'done' && answered.action === 'insert' && !last) {
+            // Not the form's reset, which the position, a choice of its own, wouldn't hear.
+            if (addPhotoRef.current) addPhotoRef.current.value = '';
+            setAfter('end');
+        }
         if (away()) return;
         if (answered.status === 'done' && last) {
             if (focusPressed()) return;
@@ -199,7 +208,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
             )}
             <SeriesAnswer state={justTaken ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} pinned />
 
-            <form ref={addRef} className={series.subform} method="post" onSubmit={submitOther('insert')} aria-labelledby="add-photo-heading" {...submitGate(ready)}>
+            <form className={series.subform} method="post" onSubmit={submitOther('insert')} aria-labelledby="add-photo-heading" {...submitGate(ready)}>
                 <h3 id="add-photo-heading">Add a photograph</h3>
                 {order.addable.length === 0 ? (
                     <p className={styles.hint}>No approved photograph is free to add. Approve new ones in the Inbox first.</p>
@@ -240,8 +249,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                         </p>
                         <label className={styles.label}>
                             Position
-                            {/* Keyed by the count, so the refresh after an Add opens it on the new end, and the form's reset keeps it there. */}
-                            <select key={count} ref={addPositionRef} className={styles.control} name="position" defaultValue={String(count + 1)} aria-invalid={addPositionError ? true : undefined} aria-describedby={addPositionError ? 'add-position-error' : undefined}>
+                            <select ref={addPositionRef} className={styles.control} name="position" value={String(addPosition)} onChange={(event) => setAfter(afterAt(Number(event.target.value)))} aria-invalid={addPositionError ? true : undefined} aria-describedby={addPositionError ? 'add-position-error' : undefined}>
                                 {Array.from({ length: count + 1 }, (_, index) => (
                                     <option key={index} value={String(index + 1)}>
                                         {index === 0 ? (count === 0 ? '1' : '1, the start') : index === count ? `${index + 1}, the end` : `${index + 1}, after ${photos[index - 1].name}`}

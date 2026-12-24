@@ -571,3 +571,31 @@ describe('a choice whose photograph is taken out of the series (m-433)', () => {
         expect(start).toHaveValue(P(4));
     });
 });
+
+it('keeps the place chosen for a new photograph after the same one, whatever moves or goes above it (m-434)', async () => {
+    render(<SeriesPage />);
+    const add = within(screen.getByRole('form', { name: 'Add a photograph' }));
+    const position = add.getByLabelText('Position') as HTMLSelectElement;
+    const chosen = () => position.selectedOptions[0].textContent;
+    fireEvent.change(position, { target: { value: '4' } });
+    expect(chosen()).toBe('4, after Photo 3');
+    await press('Move down: 2. Photo 2');
+    await answerNext();
+    expect(chosen()).toBe('3, after Photo 3');
+    await press('Remove: 1. Photo 1');
+    await answerNext();
+    expect(chosen()).toBe('2, after Photo 3');
+    fireEvent.change(add.getByLabelText('Photograph'), { target: { value: P(9) } });
+    await press('Add');
+    expect(server.forms.at(-1)).toMatchObject({ op: 'insert', photoId: P(9), position: '2' });
+    await answerNext();
+    // Done, so it opens on the end again.
+    expect(chosen()).toBe('6, the end');
+    expect(add.getByLabelText('Photograph')).toHaveValue('');
+    // The end only once the one it follows has left.
+    fireEvent.change(position, { target: { value: '2' } });
+    expect(chosen()).toBe('2, after Photo 3');
+    await press('Remove: 1. Photo 3');
+    await answerNext();
+    expect(chosen()).toBe('5, the end');
+});
