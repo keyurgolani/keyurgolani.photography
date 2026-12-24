@@ -62,4 +62,21 @@ describe('scroll-grow', () => {
             expect((light + 0.05) / (dark + 0.05), `${ink} on ${ground}`).toBeGreaterThanOrEqual(4.5);
         }
     });
+
+    it("starts Work's first row whole, one entry on a phone and two from 768 px, after every rule it has to win over", () => {
+        const whole = ['--grow-from: 1', '--grow-dim-from: 1', '--grow-image: 1', '--grow-copy-from: 1'];
+        const rows: Record<string, { media: string; decls: string[]; at: number }> = {};
+        let black = -1;
+        css.walkRules((rule) => {
+            const at = css.toString().indexOf(rule.selector);
+            if (rule.selector.startsWith("html[data-theme='black']")) black = at;
+            if (!rule.selector.startsWith('li:')) return;
+            const media = rule.parent?.type === 'atrule' ? (rule.parent as AtRule).params : '';
+            rows[rule.selector] = { media, at, decls: rule.nodes.filter((node) => node.type === 'decl').map((decl) => `${decl.prop}: ${decl.value}`) };
+        });
+        const cover = '> [data-grow]:has([data-cover])';
+        expect(rows[`li:first-child ${cover}`]).toMatchObject({ media: '', decls: whole });
+        expect(rows[`li:nth-child(2) ${cover}`]).toMatchObject({ media: '(min-width: 768px)', decls: whole });
+        for (const { at } of Object.values(rows)) expect(at).toBeGreaterThan(black);
+    });
 });

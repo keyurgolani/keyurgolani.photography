@@ -52,6 +52,24 @@ html[data-theme='black'] [data-grow]:has([data-cover]) {
   --grow-to: 1;
 }
 
+/* Work's first row is what a visitor lands on, so it starts whole, in line with the title, and only eases as it leaves:
+   one entry on a phone, two side by side. After Black's rule, whose weight it shares. */
+li:first-child > [data-grow]:has([data-cover]) {
+  --grow-from: 1;
+  --grow-dim-from: 1;
+  --grow-image: 1;
+  --grow-copy-from: 1;
+}
+
+@media (min-width: 768px) {
+  li:nth-child(2) > [data-grow]:has([data-cover]) {
+    --grow-from: 1;
+    --grow-dim-from: 1;
+    --grow-image: 1;
+    --grow-copy-from: 1;
+  }
+}
+
 @keyframes grow-card {
   from { scale: var(--grow-from); animation-timing-function: var(--grow-in); }
   37.5%, 62.5% { scale: 1; animation-timing-function: var(--grow-out); }
