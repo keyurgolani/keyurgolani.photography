@@ -214,6 +214,15 @@
   text-decoration: none;
 }
 
+/* The folder its rows share, said once above them. */
+.folder {
+  margin: 0;
+  padding: 0.75rem 1rem 0.25rem;
+  color: var(--gah-ink-soft);
+  font-size: var(--gah-type-label);
+  overflow-wrap: anywhere;
+}
+
 /* A fixed square, so a row never shifts as its thumbnail loads, and is the same with none. */
 .thumb {
   display: block;
@@ -305,7 +314,6 @@
   font-size: var(--gah-type-label);
 }
 
-.item small,
 .mono {
   color: var(--gah-ink-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -1467,7 +1475,7 @@ main.state {
   font-size: var(--gah-type-label);
 }
 
-/* #14 (A8): an item's age, after its ID, in the quiet label size. */
+/* #14 (A8): an item's age, in the quiet label size. */
 .itemAge {
   color: var(--gah-ink-muted);
   font-size: var(--gah-type-label);

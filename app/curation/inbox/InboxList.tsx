@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from 'react';
 import { ImageOff, RefreshCw } from 'lucide-react';
 import styles from '../curator.module.css';
 import BulkActions, { PickBox, type BulkRow } from './BulkActions';
@@ -5,7 +6,7 @@ import EmptyArrival from './EmptyArrival';
 import EventBadge from './EventBadge';
 import ReturnToRow from './ReturnToRow';
 import { ageLabel, ANY_QUERY, bulkChoices, inboxQueryString, listPage, rowLabels, STATUS_FILTERS, TYPE_FILTERS, type InboxQuery } from '@/lib/curation/inbox-list';
-import { fileParts, itemName, summaryText, titleAdds, type InboxItem, type InboxView, type ItemGroup } from '@/lib/curation/inbox-view';
+import { BADGE_LABELS, fileParts, itemName, summaryText, titleAdds, type InboxItem, type InboxView, type ItemGroup } from '@/lib/curation/inbox-view';
 
 type ReadyView = Extract<InboxView, { state: 'ready' }>;
 
@@ -39,11 +40,6 @@ function Thumbnail({ url }: { url: string | null }) {
     return <img className={styles.thumb} src={url} alt="" width={THUMB} height={THUMB} loading="lazy" decoding="async" />;
 }
 
-/**
- * A row leads with its file's name, which is what tells one photograph from
- * the next, then its type, and the type's title only where it says more. One
- * small line holds the folder, the ID's head and tail, and the age.
- */
 /** A row's link, which keeps the list's filters and page, so a wide screen's list stays as it was beside the item. */
 const rowHref = (item: Pick<InboxItem, 'id'>, query: InboxQuery) => `/curation/inbox${inboxQueryString(query, { item: item.id })}#item`;
 
@@ -63,8 +59,13 @@ function Pick({ item, label, pickable }: { item: InboxItem; label: string; picka
     );
 }
 
-function ItemLink({ item, selected, query, readAt, pick }: { item: InboxItem; selected: boolean; query: InboxQuery; readAt: string; pick: { label: string; pickable: boolean } | null }) {
-    const { folder } = fileParts(item.sourcePath);
+/**
+ * A row leads with its file's name, which is what tells one photograph from
+ * the next, then its type where that isn't a new photograph, as most rows are,
+ * and the type's title only where it says more. One small line holds the age,
+ * and the folder when no heading above the row says it (`folder`).
+ */
+function ItemLink({ item, selected, query, readAt, pick, folder }: { item: InboxItem; selected: boolean; query: InboxQuery; readAt: string; pick: { label: string; pickable: boolean } | null; folder: string | null }) {
     const age = ageLabel(readAt, item.observedAt);
     return (
         <li className={pick ? styles.pickRow : undefined}>
@@ -74,11 +75,11 @@ function ItemLink({ item, selected, query, readAt, pick }: { item: InboxItem; se
                 <Thumbnail url={item.thumbnailUrl} />
                 <span className={styles.itemText}>
                     <strong className={styles.itemName}>{itemName(item)}</strong>
-                    <EventBadge type={item.type} settled={item.group === 'settled'} />
+                    {/* A screen reader can't see that a badge is missing, so the row's name still says it. */}
+                    {item.type === 'new' ? <span className={styles.visuallyHidden}>{BADGE_LABELS.new}</span> : <EventBadge type={item.type} settled={item.group === 'settled'} />}
                     {titleAdds(item) ? <span className={styles.itemTitle}>{item.title}</span> : null}
                     <span className={styles.itemMeta}>
-                        {folder === null || item.type === 'library-unavailable' ? null : <span className={styles.itemFile}>{folder}/</span>}
-                        <small>{item.shortId}</small>
+                        {folder === null ? null : <span className={styles.itemFile}>{folder}</span>}
                         {age ? (
                             <span className={styles.itemAge}>
                                 <time dateTime={item.observedAt}>{age}</time>
@@ -91,6 +92,46 @@ function ItemLink({ item, selected, query, readAt, pick }: { item: InboxItem; se
             </a>
         </li>
     );
+}
+
+interface FolderRun {
+    /** The folder said once above the rows, or null where each row says its own. */
+    heading: string | null;
+    items: InboxItem[];
+}
+
+const folderOf = (item: InboxItem): string | null => (item.type === 'library-unavailable' ? null : fileParts(item.sourcePath).folder);
+
+/** The rows in the list's own order, cut so that two or more in a row from one folder share a heading that names it. */
+function folderRuns(items: readonly InboxItem[]): FolderRun[] {
+    const runs: FolderRun[] = [];
+    for (let at = 0; at < items.length; ) {
+        const folder = folderOf(items[at]);
+        let end = at + 1;
+        while (end < items.length && folderOf(items[end]) === folder) end += 1;
+        const heading = folder !== null && end - at > 1 ? folder : null;
+        const last = runs.at(-1);
+        if (heading === null && last?.heading === null) last.items.push(...items.slice(at, end));
+        else runs.push({ heading, items: items.slice(at, end) });
+        at = end;
+    }
+    return runs;
+}
+
+/** One group's rows, each folder named once above its own. `label` names the group's lists. */
+function Rows({ items, label, row }: { items: readonly InboxItem[]; label: string; row: (item: InboxItem, folder: string | null) => ReactNode }) {
+    const runs = folderRuns(items);
+    // Under another folder's heading a file at the library's top would read as in that folder, so it says where it is.
+    const top = runs.some((run) => run.heading !== null) ? 'Top folder' : null;
+    const own = (item: InboxItem) => (folderOf(item) === null ? (item.type === 'library-unavailable' ? null : top) : `${folderOf(item)}/`);
+    return runs.map((run) => (
+        <Fragment key={run.items[0].id}>
+            {run.heading === null ? null : <p className={styles.folder}>{run.heading}/</p>}
+            <ul className={styles.items} aria-label={run.heading === null ? label : `${label}, ${run.heading}`}>
+                {run.items.map((item) => row(item, run.heading === null ? own(item) : null))}
+            </ul>
+        </Fragment>
+    ));
 }
 
 /** #14 (A8): the Status and Type filters, a plain GET of the page, so they work before the page hydrates. */
@@ -181,13 +222,11 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
     const rows: Record<string, BulkRow> = Object.fromEntries(shown.items.map((item) => [item.id, { label: labels.get(item.id) ?? itemName(item), href: rowHref(item, listQuery) }]));
     const firstPick = shown.items.find((item) => pickOf(item)?.pickable)?.id ?? null;
     const range = shown.total === 0 ? null : shown.pages > 1 ? `Showing ${shown.from} to ${shown.to} of ${shown.total} items` : filtered ? `${shown.total} ${shown.total === 1 ? 'item matches' : 'items match'} these filters` : null;
-    const link = (item: InboxItem) => <ItemLink key={item.id} item={item} selected={item.id === selectedId} query={listQuery} readAt={view.readAt} pick={pickOf(item)} />;
+    const link = (item: InboxItem, folder: string | null) => <ItemLink key={item.id} item={item} folder={folder} selected={item.id === selectedId} query={listQuery} readAt={view.readAt} pick={pickOf(item)} />;
     const groups = (
         <>
             {judgment.length > 0 ? (
-                <ul className={styles.items} aria-label="Requires judgment">
-                    {judgment.map(link)}
-                </ul>
+                <Rows items={judgment} label="Requires judgment" row={link} />
             ) : view.items.length > 0 && !filtered ? (
                 <p className={styles.empty} id="inbox-empty" tabIndex={-1}>
                     Nothing requires judgment right now.
@@ -200,9 +239,7 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
                         <h2 className={styles.groupHeading} id={`group-${group}`}>
                             {GROUP_HEADINGS[group]}
                         </h2>
-                        <ul className={styles.items} aria-labelledby={`group-${group}`}>
-                            {items.map(link)}
-                        </ul>
+                        <Rows items={items} label={GROUP_HEADINGS[group]} row={link} />
                     </div>
                 ))}
         </>
