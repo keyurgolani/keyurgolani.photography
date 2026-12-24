@@ -155,7 +155,7 @@
   background: var(--lts-caption-bg, rgba(41, 42, 40, 0.86));
   color: var(--lts-caption-ink, var(--lts-paper));
   font-family: var(--font-sans), sans-serif;
-  font-size: 0.875rem;
+  font-size: var(--gah-type-ui);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -211,7 +211,7 @@
 .fallbackAlias {
   color: var(--lts-ink-soft);
   font-family: var(--font-sans), sans-serif;
-  font-size: 0.9375rem;
+  font-size: var(--gah-type-ui);
   line-height: 1.4;
 }
 
@@ -281,7 +281,7 @@
 /* The biography reads as a note under the statement. */
 .biography {
   margin-block-start: 0.5rem;
-  font-size: 1rem;
+  font-size: var(--gah-type-body);
 }
 
 /* A theme that draws no box round a link at rest sets --lts-links-flush to 1: the links move out by a tile's own

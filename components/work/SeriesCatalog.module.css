@@ -211,7 +211,7 @@
   margin: 0.5rem 0 0;
   color: var(--gah-ink-soft);
   font-family: var(--gah-font-sans);
-  font-size: 0.9375rem;
+  font-size: var(--gah-type-body);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }

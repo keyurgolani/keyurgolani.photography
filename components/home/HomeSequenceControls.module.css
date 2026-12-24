@@ -102,7 +102,7 @@
 /* Margins rather than padding keep the hint's box on its text, inside the scrim's rounded corner. */
 .hint {
   margin: 0 0.875rem 0.375rem;
-  font-size: 0.75rem;
+  font-size: var(--gah-type-label);
   text-align: right;
 }
 
