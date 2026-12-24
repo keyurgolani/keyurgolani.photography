@@ -7,8 +7,10 @@ export const CLOSE_LABEL = 'Close';
 export const ZOOM_LABEL = 'Zoom';
 /** The series page's missing-image copy (#5), for a photo whose revision holds no usable set. */
 export const UNAVAILABLE_LABEL = 'Photograph unavailable';
-/** A photograph whose file failed, its WebP retry included (#6): said above its alt, with Retry. */
+/** A photograph whose file failed, its WebP retry included (#6): said above its alt, with RETRY_LABEL. */
 export const FAILED_LABEL = 'This photograph could not be loaded.';
+
+/** The button under it. */
 export const RETRY_LABEL = 'Retry';
 export const PREVIOUS_LABEL = 'Previous photograph';
 export const NEXT_LABEL = 'Next photograph';
