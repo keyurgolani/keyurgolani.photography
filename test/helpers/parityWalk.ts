@@ -174,7 +174,11 @@ export interface EvaluatingPage {
  */
 export function walk(page: EvaluatingPage, selectors: string[] = [], leaveOut: string[] = [], { retag = [], fold = [] }: WalkOptions = {}): Promise<Walk> {
     return page.evaluate(([properties, wanted, added, retagged, foldedAway, paint]) => {
-        const skip = new Set(['SCRIPT', 'STYLE', 'LINK', 'NOSCRIPT', 'TEMPLATE', 'META']);
+        // A <title> too: Next streams a late one into the body, by timing, not by build, and it never paints.
+        const skip = new Set(['SCRIPT', 'STYLE', 'LINK', 'NOSCRIPT', 'TEMPLATE', 'META', 'TITLE']);
+        // With that, no-JS keeps the hidden segments it came through, a `<div hidden id="S:n">` straight in <body> with
+        // nothing left in it, which React's script would take away. One that holds anything is compared.
+        const isSpentSegment = (el: Element) => el.matches('body > div[hidden=""][id^="S:"]') && /^S:[0-9a-f]+$/.test(el.id) && el.childNodes.length === 0;
         const isToggle = (el: Element) => el.tagName === 'BUTTON' && /^Switch to/.test((el.textContent ?? '').trim());
         // Today's toggle comes with a hidden description beside it; the control with its popover.
         const isControl = (el: Element) =>
@@ -277,7 +281,7 @@ export function walk(page: EvaluatingPage, selectors: string[] = [], leaveOut: s
             }
             const counts = new Map<string, number>();
             for (const child of el.children) {
-                if (skip.has(child.tagName) || isPart(child)) continue;
+                if (skip.has(child.tagName) || isSpentSegment(child) || isPart(child)) continue;
                 const fold = folds.get(child);
                 if (fold) {
                     checkFold(child, path, fold);
