@@ -296,9 +296,9 @@
   min-width: 0;
 }
 
-/* One link per entry: the thumbnail and its number. Its ::after makes the whole entry its target, the title and the
-   description too, as Work's entries are; the box itself stays the thumbnail's, for the focus ring. The ring clears the
-   thumbnail's sm surround ([data-ring-room], globals.css). */
+/* One link per entry: the thumbnail. Its ::after makes the whole entry its target, the number and the words
+   too, as Work's entries are; the box itself stays the thumbnail's, for the focus ring. The ring clears the thumbnail's
+   sm surround ([data-ring-room], globals.css). */
 .entry {
   --ring-room: var(--gah-room-sm, 0px);
   display: block;
@@ -371,9 +371,9 @@
   box-shadow: inset 0 0 0 1px var(--gah-rule);
 }
 
+/* On the title's own line, so the title sits right under its photograph. */
 .position {
-  display: block;
-  margin-top: calc(0.5rem + var(--gah-room-sm, 0px));
+  margin-right: 0.375rem;
   color: var(--gah-label);
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-label);
@@ -381,10 +381,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Below the thumbnail's room too, so the focus ring, which clears the surround, never crosses the title's line box:
-   the ring reaches room + 2 + 3 px under the link, 1 px more than room + 0.25rem where there's a room (0 in Dark). */
+/* Below the thumbnail's room, and clear of the focus ring round it, which reaches room + 2 + 3 px. */
 .caption {
-  margin: calc(0.25rem + var(--gah-room-sm, 0px) + min(var(--gah-room-sm, 0px), 1px)) 0 0;
+  margin: calc(0.5rem + var(--gah-room-sm, 0px)) 0 0;
   /* Light's captions are in the serif (spec §3); the others, Dark included, keep the sans. */
   font-family: var(--gah-caption-font, var(--gah-font-sans));
   font-size: var(--gah-type-ui);
@@ -394,8 +393,6 @@
 
 /* Its underline is always there and has no colour at rest, so the mark below can ease it in. */
 .entryTitle {
-  display: block;
-  margin-bottom: 0.125rem;
   font-weight: 500;
   color: var(--gah-ink);
   text-decoration: underline 1px transparent;
@@ -405,6 +402,7 @@
 
 .description {
   display: block;
+  margin-top: 0.125rem;
   color: var(--gah-caption-ink, var(--gah-ink-soft));
   /* No last line of one stray word. */
   text-wrap: pretty;

@@ -541,7 +541,7 @@ describe('the page', () => {
         const entries = entriesOf(doc);
         expect(entries.map((entry) => entry.getAttribute('href'))).toEqual(ORDER_A.map((photoId) => `/work/fixture-a/photo/${photoId}`));
         expect(entries.map((entry) => entry.id)).toEqual(ORDER_A.map((photoId) => `photo-${photoId}`));
-        expect(entries.map((entry) => entry.querySelector('[data-position]')?.textContent)).toEqual(['1', '2', '3', '4', '5', '6']);
+        expect(entries.map((entry) => entry.closest('li')?.querySelector('[data-position]')?.textContent)).toEqual(['1', '2', '3', '4', '5', '6']);
     });
 
     it('names each entry with photoEntryName(), unique, and gives its image an empty alt inside the named link', async () => {
@@ -561,9 +561,10 @@ describe('the page', () => {
         for (const entry of entries) for (const img of entry.querySelectorAll('img')) expect(img.getAttribute('alt')).toBe('');
     });
 
-    it('keeps each entry\'s visible text, its number, inside its name (WCAG 2.5.3)', async () => {
+    it('keeps each entry\'s visible number inside its link\'s name, with no other text in the link (WCAG 2.5.3)', async () => {
         for (const entry of entriesOf(await documentOf())) {
-            const visible = entry.textContent ?? '';
+            expect(entry.textContent).toBe('');
+            const visible = entry.closest('li')?.querySelector('[data-position]')?.textContent ?? '';
             expect(visible).toMatch(/^\d+$/);
             expect(entry.getAttribute('aria-label')).toMatch(new RegExp(`\\bphotograph ${visible} of \\d+$`, 'i'));
         }
@@ -573,11 +574,10 @@ describe('the page', () => {
         const doc = await documentOf();
         const items = [...doc.querySelectorAll('main ol > li')];
         const first = items[0];
-        expect(first.querySelector('a [data-position]')?.textContent).toBe('1');
-        expect(first.querySelector('p')?.textContent).toBe(`Fixture title one${describedText(P[0])}`);
-        // The decorative photo has no text to show.
-        expect(items[1].querySelector('p')).toBeNull();
-        expect(items[2].querySelector('p')?.textContent).toBe(describedText(P[1]));
+        expect(first.querySelector('p')?.textContent).toBe(`1 Fixture title one${describedText(P[0])}`);
+        // The decorative photo has only its number to show.
+        expect(items[1].querySelector('p')?.textContent).toBe('2 ');
+        expect(items[2].querySelector('p')?.textContent).toBe(`3 ${describedText(P[1])}`);
     });
 
     it('cuts chapters out of the one order: a lead run, then each chapter\'s list starting at its position', async () => {
@@ -619,10 +619,10 @@ describe('the page', () => {
         expect(entry?.getAttribute('href')).toBe(`/work/fixture-a/photo/${P[2]}`);
         expect(entry?.getAttribute('aria-label')).toBe(photoEntryName({ alt: { kind: 'described', text: describedText(P[2]) ?? '' }, position: 4, total: 6 }));
         expect(entry?.querySelector('img')).toBeNull();
-        // No text in the mark, so the link's visible text stays its number, part of its name.
+        // No text in the mark: the number and the words under it say which one it is.
         expect(entry?.querySelector('[data-photo="unavailable"]')?.textContent).toBe('');
-        expect(entry?.textContent).toBe('4');
-        expect(entry?.closest('li')?.querySelector('p')?.textContent).toBe(describedText(P[2]));
+        expect(entry?.textContent).toBe('');
+        expect(entry?.closest('li')?.querySelector('p')?.textContent).toBe(`4 ${describedText(P[2])}`);
         expect(entriesOf(doc).map((link) => link.id)).toEqual(ORDER_A.map((photoId) => `photo-${photoId}`));
     });
 

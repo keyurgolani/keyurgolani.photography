@@ -105,9 +105,9 @@ const failureText = (from: number, to: number) => (typeof navigator !== 'undefin
 /**
  * One run of the sequence as an ordered list that starts at its first
  * position, so numbering runs across chapters. Each entry is one link to its
- * Viewer URL, named by photoEntryName(), with the thumbnail and its visible
- * number inside it, and the title and description beside it, visible without
- * hover. `id="photo-<photoId>"` is what #5's Back and #9's Close return to.
+ * Viewer URL, named by photoEntryName(), with the thumbnail inside it, and
+ * its number, title and description under it, visible without hover.
+ * `id="photo-<photoId>"` is what #5's Back and #9's Close return to.
  */
 function EntryList({ entries, total, slotRatio }: { entries: SeriesEntry[]; total: number; slotRatio: number }) {
     return (
@@ -124,17 +124,14 @@ function EntryList({ entries, total, slotRatio }: { entries: SeriesEntry[]; tota
                         data-ring-room=""
                     >
                         <SeriesPhoto image={entry.image} alt="" sizes={entrySizes(entry.image, slotRatio)} frameClassName={styles.thumbFrame} crop="contain" />
-                        {/* Unpadded, so the visible number is part of the link's name (WCAG 2.5.3). */}
-                        <span className={styles.position} data-position="" data-grow-copy="">
-                            {entry.position}
-                        </span>
                     </Link>
-                    {(entry.title !== null || entry.description !== null) && (
-                        <p className={styles.caption} data-grow-copy="">
-                            {entry.title !== null && <span className={styles.entryTitle}>{entry.title}</span>}
-                            {entry.description !== null && <span className={styles.description}>{entry.description}</span>}
-                        </p>
-                    )}
+                    <p className={styles.caption} data-grow-copy="">
+                        <span className={styles.position} data-position="">
+                            {entry.position}
+                        </span>{' '}
+                        {entry.title !== null && <span className={styles.entryTitle}>{entry.title}</span>}
+                        {entry.description !== null && <span className={styles.description}>{entry.description}</span>}
+                    </p>
                 </li>
             ))}
         </ol>
