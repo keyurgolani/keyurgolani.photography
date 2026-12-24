@@ -74,7 +74,7 @@ export function settledMissingTitle(status: CurationEventStatus, cause: Resolved
 /** What the system did with the item, by type. Never a claim about what a visitor sees changing. */
 export const SYSTEM_RESPONSE: Record<CurationEventType, string> = {
     new: 'It has a stable ID and waits here as a draft suggestion. Nothing publishes.',
-    replacement: 'The file in the library changed. It is still the same photograph, in the same place.',
+    replacement: 'The file in the library changed. It is still the same photograph.',
     missing: 'Its file is missing from the library.',
     reappeared: 'Its file is back in the library. Nothing a visitor sees changed.',
     ambiguous: 'It matches more than one photograph, so it belongs to none of them until you choose.',

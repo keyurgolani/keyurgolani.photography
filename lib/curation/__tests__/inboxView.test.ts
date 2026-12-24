@@ -294,6 +294,10 @@ describe('the status and the system response', () => {
         expect(systemResponse(back(null), labelOf)).toBe(`${HEAD} Can't tell what shows it now: a file that says so can't be read.`);
     });
 
+    it('never says a replacement is in the same place, since the new file can come from another folder', () => {
+        expect(systemResponse(item({ type: 'replacement', status: 'open' }), labelOf)).toBe('The file in the library changed. It is still the same photograph.');
+    });
+
     it("says reopening an archived missing item doesn't undo the archive", () => {
         expect(reopenHint({ type: 'missing', replacement: null, references: [] })).toBe("Reopening doesn't undo the archive. The photograph stays archived and out of every series.");
         expect(reopenHint({ type: 'missing', replacement: null, references: [{ kind: 'series', id: 'ser_harbor' }] })).toBe("Reopening doesn't undo the archive. The photograph stays archived.");
