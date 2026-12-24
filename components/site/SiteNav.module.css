@@ -124,6 +124,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  /* Centred in the window, not in what a scrollbar leaves of it, so the links stay put from a long page to a short one.
+     100% here is the bar less its two gutters. */
+  position: relative;
+  left: calc((100vw - 100%) / 2 - var(--site-gutter));
 }
 
 .item {
@@ -185,7 +189,6 @@ nav.nav[data-glass] {
    underline, which every browser has. */
 @supports (left: anchor(--nav left)) {
   .items {
-    position: relative;
     isolation: isolate;
     /* Under reduced motion globals.css gives everything a 0.01 ms transition, and with one here WebKit paints the drop's
        own background and corners on the whole list too. */
