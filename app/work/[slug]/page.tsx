@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
 import SeriesPage from '@/components/series/SeriesPage';
+import Failed from '@/components/site/Failed';
 import KeepOnTurn from '@/components/site/KeepOnTurn';
 import KeepPlace from '@/components/site/KeepPlace';
 import Missing from '@/components/site/Missing';
@@ -90,7 +91,7 @@ export default async function SeriesRoute({ params, searchParams }: SeriesRouteP
         case 'not-found':
             return <Missing />;
         case 'unavailable':
-            throw new CatalogUnavailableError(result.reason);
+            return <Failed error={new CatalogUnavailableError(result.reason)} />;
         case 'ok':
             return (
                 <>

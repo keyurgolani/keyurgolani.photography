@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import postcss from 'postcss';
 import { describe, expect, it } from 'vitest';
+import { ERROR_HEADING, errorCopy } from '@/components/site/errorWords';
 import { THEME_INIT_SCRIPT } from '@/components/site/themeScript';
-import { earlyNotFound } from '../earlyPage';
+import { earlyError, earlyNotFound } from '../earlyPage';
 
 const read = (file: string) => fs.readFileSync(path.resolve(import.meta.dirname, '../../..', file), 'utf8');
 
-describe('the not-found page sent ahead of the scripts', () => {
+describe('the page sent ahead of the scripts', () => {
   it('has the page’s words, the menu, and a way to Work, and no script but the theme’s', () => {
     const html = earlyNotFound();
     expect(html).toContain('<h1>Page not found</h1>');
@@ -31,6 +32,12 @@ describe('the not-found page sent ahead of the scripts', () => {
       expect(real).toContain(words);
       expect(earlyNotFound()).toContain(words);
     }
+  });
+
+  it('gives a page that failed its words, and Try again as a load of its own address', () => {
+    const html = earlyError();
+    expect(html).toContain(`<h1>${ERROR_HEADING}</h1><p>${errorCopy(true)}</p>`);
+    expect(html).toContain('<div class="actions"><a href="">Try again</a></div>');
   });
 
   it("paints each theme's own colours", () => {

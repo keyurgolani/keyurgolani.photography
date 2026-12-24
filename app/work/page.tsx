@@ -1,5 +1,6 @@
 import type { Metadata, ResolvingMetadata } from 'next';
 import { headers } from 'next/headers';
+import Failed from '@/components/site/Failed';
 import KeepOnTurn from '@/components/site/KeepOnTurn';
 import KeepPlace from '@/components/site/KeepPlace';
 import SiteNav from '@/components/site/SiteNav';
@@ -67,7 +68,7 @@ export default async function WorkPage() {
     const result = await workFor();
     switch (result.kind) {
         case 'unavailable':
-            throw new CatalogUnavailableError(result.reason);
+            return <Failed error={new CatalogUnavailableError(result.reason)} />;
         case 'work':
             return (
                 <>

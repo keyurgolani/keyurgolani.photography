@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import type { ResolvingMetadata } from 'next';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VARIANT_BYTES } from '@/lib/catalog/__tests__/catalogFixtures';
 import { publishedHomeOf, type PublishedHome } from '@/lib/catalog/projections/home';
@@ -172,9 +173,12 @@ describe('app/page', () => {
         expect(portraitSource.names).toEqual(Array(2).fill(artist.profile.name));
     });
 
+    /** The error is thrown as the page renders, after the copy of the error page sent ahead of it (Failed). */
+    const rendered = async () => renderToStaticMarkup(await HomePage());
+
     it("reads no portrait for an unavailable catalog, which throws first", async () => {
         active.catalog = { state: 'unavailable', reason: 'catalog-unreadable' } satisfies ActiveCatalog;
-        await expect(HomePage()).rejects.toBeInstanceOf(CatalogUnavailableError);
+        await expect(rendered()).rejects.toBeInstanceOf(CatalogUnavailableError);
         expect(portraitSource.names).toEqual([]);
     });
 
@@ -182,7 +186,7 @@ describe('app/page', () => {
     for (const reason of ['not-published', 'catalog-unreadable', 'active-unreadable', 'revision-unreadable'] as const) {
         it(`throws CatalogUnavailableError for app/error.tsx when the catalog is unavailable (${reason}), never a photo list`, async () => {
             active.catalog = { state: 'unavailable', reason } satisfies ActiveCatalog;
-            const page = HomePage();
+            const page = rendered();
             await expect(page).rejects.toBeInstanceOf(CatalogUnavailableError);
             await expect(page).rejects.toMatchObject({ reason });
         });

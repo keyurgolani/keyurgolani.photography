@@ -5,7 +5,8 @@ import { lazy, Suspense, useRef, useState, useTransition } from 'react';
 import QuietBoundary from '@/components/QuietBoundary';
 import StaticSiteNav from '@/components/site/StaticSiteNav';
 import StatusPage from '@/components/site/StatusPage';
-import { ERROR_HEADING, ERROR_TITLE, errorCopy, useOnline } from '@/components/site/onlineStatus';
+import { ERROR_HEADING, ERROR_TITLE, errorCopy } from '@/components/site/errorWords';
+import { useOnline } from '@/components/site/onlineStatus';
 import { useStoredChoice } from '@/components/site/useStoredChoice';
 
 // The full nav stays behind an import() of its own: an error boundary's module is in every route's first load, and with

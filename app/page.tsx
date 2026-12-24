@@ -1,6 +1,7 @@
 import type { Metadata, ResolvingMetadata } from 'next';
 import CatalogHome from '../components/home/CatalogHome';
 import { NO_SCRIPT_HOME_STYLE } from '../components/home/noScriptStyle';
+import Failed from '../components/site/Failed';
 import KeepPlace from '../components/site/KeepPlace';
 import { artist } from '../data/artist';
 import { homeStartPick } from '../lib/catalog/homePick';
@@ -37,7 +38,7 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
  */
 export default async function HomePage() {
     const route = homeRouteOf(await getActiveCatalog(), publicRoutes, homeStartPick());
-    if (route.kind === 'unavailable') throw new CatalogUnavailableError(route.reason);
+    if (route.kind === 'unavailable') return <Failed error={new CatalogUnavailableError(route.reason)} />;
     const portrait = await aboutPortraitView(artist.profile.name);
     return (
         <>

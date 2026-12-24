@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({ catalog: null as unknown, origin: null as URL 
 
 vi.mock('next/navigation', () => ({
     usePathname: () => '/work',
+    // Only Next's own render collects it (e2e/status-themes.spec.ts).
+    useServerInsertedHTML: () => undefined,
 }));
 
 vi.mock('@/lib/catalog/public-reader', async (importOriginal) => {

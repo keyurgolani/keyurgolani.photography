@@ -1,8 +1,9 @@
 import { NAV_ITEMS } from '@/components/site/nav';
+import { ERROR_HEADING, errorCopy } from '@/components/site/errorWords';
 import { THEME_INIT_SCRIPT } from '@/components/site/themeScript';
 
 /**
- * The page a dead link shows from the first byte until its scripts have drawn the real one, and for good where scripts are
+ * The page a dead link, or a page that can't be read, shows from the first byte until its scripts have drawn the real one, and for good where scripts are
  * off (EarlyHtml). Next's error shell links no stylesheet and has none of the layout's scripts, so this brings the
  * language, the theme script and the few rules it needs, under the tokens' own names (earlyPage.test.ts holds them to
  * styles/tokens.css and styles/themes.css). The menu and the words stand where StaticSiteNav and StatusPage put them, in
@@ -53,4 +54,9 @@ export function earlyNotFound(series: { href: string; title: string } | null = n
     'This link may be out of date, or the work it pointed to is no longer published.',
     `${series ? link(series.href, `Go to ${series.title}`) : ''}${link(work?.href ?? '/', 'All bodies of work')}`,
   );
+}
+
+/** The error page (app/error.tsx). Try again is a link to the page's own address: a load of it, which needs no script. */
+export function earlyError(): string {
+  return page(ERROR_HEADING, errorCopy(true), link('', 'Try again'));
 }

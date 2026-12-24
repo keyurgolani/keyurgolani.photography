@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { ERROR_HEADING } from '../components/site/onlineStatus';
+import { ERROR_HEADING } from '../components/site/errorWords';
 import { waitForHydration } from './support/hydration';
 import { expect, test } from './support/test';
 import { P, href, useViewerCatalog } from './support/viewerCatalog';
