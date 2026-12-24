@@ -20,7 +20,10 @@ const THEME_LABELS: Record<ThemeChoice, { name: string; note: string }> = {
 // hydration, or as soon as the pointer or focus reaches the button. They mount only after hydration (`wanted`), so the
 // server never renders them. React's lazy, not next/dynamic, whose loader runtime would ride in every chunk that holds
 // the menu, the not-found page's included (perf5's JS budget).
-const ThemeMenuPopoverStyles = lazy(() => import('./ThemeMenuPopoverStyles'));
+/** React's lazy keeps a rejection for good, so each attempt at the styles gets a lazy, and an import(), of its own. */
+const stylesAttempt = (attempt: number) => ({ attempt, Styles: lazy(() => import('./ThemeMenuPopoverStyles')) });
+// Shared by every page's menu, so once they're in, the next page's menu has them at once.
+let latest = stylesAttempt(0);
 
 /**
  * The theme control: a 44 by 44 button in `SiteNav` (and the curator's header)
@@ -49,14 +52,20 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
   const [ready, setReady] = useState(false);
   // A press before the styles land waits for them, marked busy (R2-P3-3).
   const [pending, setPending] = useState(false);
+  const [styles, setStyles] = useState(latest);
+  const failed = useRef(false);
   const button = useRef<HTMLButtonElement>(null);
   const popover = useRef<HTMLDivElement>(null);
   // Set by a press in the menu, read by the change it causes, and cleared once the press is over.
   const byPointer = useRef(false);
   const want = useCallback(() => setWanted(true), []);
   const onReady = useCallback(() => setReady(true), []);
-  // A press waiting on styles that will never come stops waiting, so the button isn't left busy (D5).
-  const onFailed = useCallback(() => setPending(false), []);
+  // A press waiting on styles that didn't come stops waiting, so the button isn't left busy (D5). The next press asks
+  // for them again.
+  const onFailed = useCallback(() => {
+    failed.current = true;
+    setPending(false);
+  }, []);
 
   useEffect(() => {
     if (typeof window.requestIdleCallback === 'function') {
@@ -120,11 +129,11 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
   return (
     <>
       {wanted && (
-        // A failed load of the styles' chunk renders nothing, so the button stays inert, as without JavaScript,
-        // instead of the route's error page taking over.
-        <QuietBoundary onFailed={onFailed}>
+        // A failed load of the styles' chunk renders nothing, and the button waits for another press, instead of the
+        // route's error page taking over.
+        <QuietBoundary key={styles.attempt} onFailed={onFailed}>
           <Suspense fallback={null}>
-            <ThemeMenuPopoverStyles onReady={onReady} />
+            <styles.Styles onReady={onReady} />
           </Suspense>
         </QuietBoundary>
       )}
@@ -142,6 +151,11 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
         onBlur={onBlur}
         onClick={() => {
           if (!ready) {
+            if (failed.current) {
+              failed.current = false;
+              latest = stylesAttempt(latest.attempt + 1);
+              setStyles(latest);
+            }
             setPending(true);
             want();
           }

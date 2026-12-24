@@ -206,10 +206,17 @@ describe('ThemeMenu', () => {
     expect(setChoice).toHaveBeenLastCalledWith('dark', { animate: false });
   });
 
-  it('keeps the button inert if the styles fail to load, instead of taking the route down (L8)', async () => {
+  it('takes no route down when the styles fail to load (L8), and asks again on the next press', async () => {
     vi.resetModules();
+    let down = true;
     vi.doMock('../ThemeMenuPopoverStyles', () => {
-      throw new Error('chunk failed to load');
+      if (down) throw new Error('chunk failed to load');
+      return {
+        default: function PopoverStyles({ onReady }: { onReady: () => void }) {
+          styles.ready = onReady;
+          return null;
+        },
+      };
     });
     const { default: Menu } = await import('../ThemeMenu');
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -219,6 +226,17 @@ describe('ThemeMenu', () => {
     // The press stops waiting once the load has failed, so the button isn't left busy (D5).
     await waitFor(() => expect(button()).not.toHaveAttribute('aria-busy'));
     expect(showPopover).not.toHaveBeenCalled();
+    // Still down: this press asks, fails and stops waiting too.
+    fireEvent.click(button());
+    expect(button()).toHaveAttribute('aria-busy', 'true');
+    await waitFor(() => expect(button()).not.toHaveAttribute('aria-busy'));
+    // The connection is back: the press opens the menu once the styles are in.
+    down = false;
+    fireEvent.click(button());
+    await waitFor(() => expect(styles.ready).not.toBeNull());
+    await act(async () => styles.ready!());
+    expect(showPopover).toHaveBeenCalledTimes(1);
+    expect(button()).not.toHaveAttribute('aria-busy');
     quiet.mockRestore();
     vi.doUnmock('../ThemeMenuPopoverStyles');
   });
