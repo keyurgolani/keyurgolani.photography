@@ -37,7 +37,7 @@ const BULK_HINT = 'For the rows you tick. Leave unassigned approves into the dra
  * belongs to this form by its `form` attribute (BULK_FORM_ID). Its value is the row's item and the version the page
  * showed, so the server checks every item against what the curator saw, as one action does. What went through is said once in the polite region. What was
  * left alone, or a selection the server refused, is an error summary that takes focus and links each record, or the
- * checkboxes. The answers stay until the next press. The form has no plain-post route, so it waits at the submit gate
+ * checkboxes. The answers stay until the next press, but a refused selection's goes with the first tick. The form has no plain-post route, so it waits at the submit gate
  * until it has mounted (useHydrated.ts): with scripts running, a press before that does nothing, never a plain POST.
  */
 export default function BulkActions({ base, rows, canDefer, canUnassign, firstPick }: BulkActionsProps) {
@@ -58,6 +58,16 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
     }, [state]);
     // The last press: the rows as they were then, since an approved one leaves the list, and the ones it left out.
     const [press, setPress] = useState<{ rows: Record<string, BulkRow>; held: string[]; sent: boolean; serial: number }>({ rows: {}, held: [], sent: true, serial: 0 });
+    // A tick answers "Select at least one item first", so that refusal goes with it. The boxes are the form's own, out in the rows.
+    const [ticked, setTicked] = useState<typeof state | null>(null);
+    useEffect(() => {
+        if (state.status !== 'invalid') return;
+        const heard = ({ target }: Event) => {
+            if (target instanceof HTMLInputElement && target.checked && target.form?.id === BULK_FORM_ID) setTicked(state);
+        };
+        document.addEventListener('change', heard);
+        return () => document.removeEventListener('change', heard);
+    }, [state]);
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         // As ItemActions: while the action is out, aria-disabled, never `disabled`, so a focused button keeps focus.
@@ -84,7 +94,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, firstPi
     };
     const off = submitOff(pending);
     // A press that sent nothing has no answer from the server, and the one before it is about another press.
-    const answered = state.status === 'idle' || !press.sent ? null : state;
+    const answered = state.status === 'idle' || state === ticked || !press.sent ? null : state;
     const held = pending ? [] : press.held.map((eventId) => ({ eventId, message: HELD_WORDS }));
     const left = [...held, ...(answered?.results.filter((result) => result.status !== 'done') ?? [])];
     const rowOf = (eventId: string): BulkRow => rows[eventId] ?? press.rows[eventId] ?? { label: 'An item no longer on this page', href: `/curation/inbox?item=${eventId}#item` };

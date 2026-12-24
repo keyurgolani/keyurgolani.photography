@@ -5,7 +5,8 @@ import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderSeries } from './actions';
 import Thumbnail from './Thumbnail';
-import { errorFor, offWhile, useOrder } from './useOrder';
+import { errorFor, offWhile, useOrder, type Press } from './useOrder';
+import { useLatest } from './useTurn';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
 import { IDLE_ORDER, placeLabel, type SequencePhoto, type SeriesOrderView } from '@/lib/curation/series-view';
@@ -80,23 +81,30 @@ interface CoverFieldsProps {
     focalError: string | null;
 }
 
+type Point = { x: string; y: string };
+
+const MIDDLE: Point = { x: percentOf(0.5), y: percentOf(0.5) };
+
+/** What the cover form holds before it's set. */
+interface Choice {
+    photoId: string;
+    set: boolean;
+    point: Point;
+}
+
 /** The cover's list, its photograph, and its focal point. A press on the photograph, or a typed number, chooses "At the point below". */
 function CoverFields({ photos, cover, options, coverRef, focalRef, coverError, focalError }: CoverFieldsProps) {
     const focal = cover?.focalPoint ?? null;
-    const [photoId, setPhotoId] = useState(cover?.photoId ?? '');
-    const [set, setSet] = useState(focal !== null);
-    const [point, setPoint] = useState({ x: percentOf(focal?.x ?? 0.5), y: percentOf(focal?.y ?? 0.5) });
+    const stored: Choice = { photoId: cover?.photoId ?? '', set: focal !== null, point: { x: percentOf(focal?.x ?? 0.5), y: percentOf(focal?.y ?? 0.5) } };
+    const [chosen, setChosen] = useState<Choice>(stored);
+    // One taken out of the series can't be the cover, and the browser would show the first photograph in its place, with
+    // this one's focal point. So the form goes back to the stored cover, and to this choice if the photograph is put back.
+    const now = chosen.photoId === '' || photos.some((photo) => photo.id === chosen.photoId) ? chosen : stored;
+    const { photoId, set, point } = now;
     // A focal point is a place in one photograph, so another one starts with none, and the stored cover with its own.
-    const choose = (next: string) => {
-        const own = next === cover?.photoId ? focal : null;
-        setPhotoId(next);
-        setSet(own !== null);
-        setPoint({ x: percentOf(own?.x ?? 0.5), y: percentOf(own?.y ?? 0.5) });
-    };
-    const place = (next: { x: string; y: string }) => {
-        setPoint(next);
-        setSet(true);
-    };
+    const choose = (next: string) => setChosen(next === stored.photoId ? stored : { photoId: next, set: false, point: MIDDLE });
+    const setSet = (on: boolean) => setChosen({ ...now, set: on });
+    const place = (next: Point) => setChosen({ ...now, point: next, set: true });
     return (
         <>
             <label className={styles.label}>
@@ -141,7 +149,10 @@ function CoverFields({ photos, cover, options, coverRef, focalRef, coverError, f
 
 /** The opening photograph's list and its photograph. */
 function OpeningField({ photos, openingPhotoId, options }: { photos: SequencePhoto[]; openingPhotoId: string | null; options: ReactNode }) {
-    const [photoId, setPhotoId] = useState(openingPhotoId ?? 'none');
+    const stored = openingPhotoId ?? 'none';
+    const [chosen, setPhotoId] = useState(stored);
+    // As the cover's: a choice that left the series goes back to the stored one.
+    const photoId = chosen === 'none' || photos.some((photo) => photo.id === chosen) ? chosen : stored;
     return (
         <>
             <label className={styles.label}>
@@ -168,7 +179,7 @@ function OpeningField({ photos, openingPhotoId, options }: { photos: SequencePho
  * stored.
  */
 export default function CoverForm({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
-    const { state, pending, submit, answerRef } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, submit, answerRef, away, offer, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
     // Both forms submit by hand, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const coverRef = useRef<HTMLSelectElement>(null);
@@ -177,13 +188,30 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
     const openingAnswerRef = useRef<HTMLDivElement>(null);
     const opened = state.status !== 'idle' && state.action === 'opening';
     useEffect(() => {
-        if (state.status === 'idle') return;
-        const field = state.status === 'invalid' ? state.field : undefined;
+        if (answered.status === 'idle' || away()) return;
+        const field = answered.status === 'invalid' ? answered.field : undefined;
         ((field === 'cover' ? coverRef.current : field === 'focal' ? focalRef.current : null) ?? (opened ? openingAnswerRef : answerRef).current)?.focus();
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state]);
+    }, [answered]);
     const { photos, cover } = order;
+    const latest = useLatest(order);
+    // Each worked out as it goes, so what it puts back is what it replaced.
+    const coverPress = (): Press => {
+        const { cover: was, photos: now } = latest.current;
+        const photo = now.find((entry) => entry.id === was?.photoId);
+        if (!was || !photo) return { fields: {} };
+        const wasCover = was.focalPoint ? `${was.focalPoint.x},${was.focalPoint.y}` : 'none';
+        return { fields: {}, undo: { kind: 'cover', op: 'cover', id: photo.id, left: wasCover, text: `${photo.name} was the cover before${was.focalPoint ? ', with a focal point of its own' : ''}.`, fields: () => ({ photoId: photo.id, back: 'yes', wasCover }) } };
+    };
+    const openingPress = (): Press => {
+        const { openingPhotoId: was, photos: now } = latest.current;
+        const photo = now.find((entry) => entry.id === was);
+        return { fields: {}, undo: { kind: 'opening', op: 'opening', id: photo?.id ?? 'none', text: photo ? `${photo.name} was the opening photograph before.` : 'The series had no opening photograph before.', fields: () => ({ photoId: photo?.id ?? 'none' }) } };
+    };
+    const isHere = (id: string) => photos.some((photo) => photo.id === id);
+    const lastCover = offer('cover', ({ id, left }) => isHere(id) && (cover?.photoId !== id || left !== (cover.focalPoint ? `${cover.focalPoint.x},${cover.focalPoint.y}` : 'none')));
+    const lastOpening = offer('opening', ({ id }) => (id === 'none' ? order.openingPhotoId !== null : isHere(id) && order.openingPhotoId !== id));
     const focal = cover?.focalPoint ?? null;
     const coverError = errorFor(state, 'cover');
     const focalError = errorFor(state, 'focal');
@@ -200,7 +228,7 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
             ) : (
                 <>
                     {/* noValidate: the server words a refusal, by the field, rather than the browser. */}
-                    <form key={`cover:${cover?.photoId ?? ''}:${focal ? `${focal.x},${focal.y}` : ''}`} className={series.subform} method="post" noValidate onSubmit={submit('cover')} aria-labelledby="cover-form-heading" {...submitGate(ready)}>
+                    <form key={`cover:${cover?.photoId ?? ''}:${focal ? `${focal.x},${focal.y}` : ''}`} className={series.subform} method="post" noValidate onSubmit={submit('cover', coverPress)} aria-labelledby="cover-form-heading" {...submitGate(ready)}>
                         <h3 id="cover-form-heading">Cover</h3>
                         <CoverFields photos={photos} cover={cover} options={options} coverRef={coverRef} focalRef={focalRef} coverError={coverError} focalError={focalError} />
                         {focalError ? (
@@ -217,8 +245,8 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                             </button>
                         </div>
                     </form>
-                    <SeriesAnswer state={opened ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} />
-                    <form key={`opening:${order.openingPhotoId ?? ''}`} className={series.subform} method="post" onSubmit={submit('opening')} aria-labelledby="opening-form-heading" {...submitGate(ready)}>
+                    <SeriesAnswer state={opened ? IDLE_ORDER : state} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} offers={lastCover} onPutBack={putBack} pending={pending} />
+                    <form key={`opening:${order.openingPhotoId ?? ''}`} className={series.subform} method="post" onSubmit={submit('opening', openingPress)} aria-labelledby="opening-form-heading" {...submitGate(ready)}>
                         <h3 id="opening-form-heading">Opening photograph</h3>
                         <OpeningField photos={photos} openingPhotoId={order.openingPhotoId} options={options} />
                         <p className={styles.hint} id="opening-hint">
@@ -230,7 +258,7 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                             </button>
                         </div>
                     </form>
-                    <SeriesAnswer state={opened ? state : IDLE_ORDER} regionRef={openingAnswerRef} refreshHref={`/curation/series/${seriesId}`} />
+                    <SeriesAnswer state={opened ? state : IDLE_ORDER} regionRef={openingAnswerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} offers={lastOpening} onPutBack={putBack} pending={pending} />
                 </>
             )}
         </section>

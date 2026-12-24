@@ -1,14 +1,25 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Plus, X } from 'lucide-react';
 import styles from '../curator.module.css';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { orderSeries } from './actions';
-import { errorFor, offWhile, useOrder } from './useOrder';
+import { errorFor, offWhile, useOrder, type Press } from './useOrder';
+import { useLatest } from './useTurn';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
-import { placeLabel, type SeriesOrderView } from '@/lib/curation/series-view';
+import { placeLabel, type SequencePhoto, type SeriesOrderView } from '@/lib/curation/series-view';
+
+/** Where a chapter starts, as chosen. A photograph taken out of the series meanwhile can't start one, so the choice goes back to the stored start, not to the first photograph as the browser's own would. */
+function StartSelect({ stored, photos, label, children }: { stored: string; photos: SequencePhoto[]; label: string; children: ReactNode }) {
+    const [chosen, setChosen] = useState(stored);
+    return (
+        <select className={styles.control} name="startPhotoId" value={photos.some((photo) => photo.id === chosen) ? chosen : stored} onChange={(event) => setChosen(event.target.value)} aria-label={label}>
+            {children}
+        </select>
+    );
+}
 
 /**
  * A series' chapters (#150's 2b): each by its title and the photograph it
@@ -19,7 +30,7 @@ import { placeLabel, type SeriesOrderView } from '@/lib/curation/series-view';
  * shows by that field; a move's refusal shows in the answer.
  */
 export default function ChapterEditor({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
-    const { state, pending, send, submit, answerRef } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
+    const { state, answered, pending, send, submit, answerRef, away, offer, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base: activeRevisionId ?? 'none' });
     // Each chapter's Move start and Add a chapter submit by hand, so each waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const addRef = useRef<HTMLFormElement>(null);
@@ -29,16 +40,37 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
     const adding = state.status !== 'idle' && state.action === 'chapter-add';
     const shown = state.status !== 'idle' && !adding && state.field !== undefined ? { ...state, field: undefined } : state;
     useEffect(() => {
-        if (state.status === 'idle') return;
-        if (state.status === 'done' && state.action === 'chapter-add') addRef.current?.reset();
-        const field = adding && state.status === 'invalid' ? state.field : undefined;
+        if (answered.status === 'idle') return;
+        if (answered.status === 'done' && answered.action === 'chapter-add') addRef.current?.reset();
+        if (away()) return;
+        const field = adding && answered.status === 'invalid' ? answered.field : undefined;
         ((field === 'chapterTitle' ? titleRef.current : field === 'chapterStart' ? startRef.current : null) ?? answerRef.current)?.focus();
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state]);
+    }, [answered]);
     const titleError = adding ? errorFor(state, 'chapterTitle') : null;
     const startError = adding ? errorFor(state, 'chapterStart') : null;
     const { photos, chapters } = order;
+    const latest = useLatest(order);
+    const nameOf = (photoId: string) => latest.current.photos.find((photo) => photo.id === photoId)?.name ?? 'a photograph the series no longer holds';
+    // Each worked out as it goes, so what it puts back is what it changed.
+    const moveStart = (chapterId: string): Press => {
+        const was = latest.current.chapters.find((chapter) => chapter.id === chapterId);
+        if (!was) return { fields: { chapterId } };
+        const { startPhotoId } = was;
+        return { fields: { chapterId }, undo: { kind: 'start', op: 'chapter-move', id: chapterId, left: startPhotoId, text: `The chapter ${was.title} started at ${nameOf(startPhotoId)} before.`, fields: () => ({ chapterId, startPhotoId }) } };
+    };
+    const remove = (chapterId: string): Press => {
+        const was = latest.current.chapters.find((chapter) => chapter.id === chapterId);
+        if (!was) return { fields: { chapterId } };
+        const { title, startPhotoId } = was;
+        return { fields: { chapterId }, undo: { kind: 'remove', op: 'chapter-add', id: chapterId, left: startPhotoId, text: `The chapter ${title}, which started at ${nameOf(startPhotoId)}, is out of the series.`, fields: () => ({ title, startPhotoId, back: 'yes', wasChapter: chapterId }) } };
+    };
+    const isHere = (photoId: string | undefined) => photos.some((photo) => photo.id === photoId);
+    const offers = [
+        ...offer('remove', ({ id, left }) => isHere(left) && !chapters.some((chapter) => chapter.id === id), true),
+        ...offer('start', ({ id, left }) => isHere(left) && chapters.some((chapter) => chapter.id === id && chapter.startPhotoId !== left)),
+    ];
     const placeOf = new Map(photos.map((photo, index) => [photo.id, placeLabel(index, photo.name)]));
     const options = photos.map((photo, index) => (
         <option key={photo.id} value={photo.id}>
@@ -61,18 +93,18 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
                             <li key={chapter.id} className={series.chapter}>
                                 <p className={series.memberName}>{chapter.title}</p>
                                 <p className={styles.hint}>Starts at {placeOf.get(chapter.startPhotoId) ?? 'a photograph the series no longer holds'}</p>
-                                <form key={`${chapter.id}:${chapter.startPhotoId}`} method="post" onSubmit={submit('chapter-move', { chapterId: chapter.id })} aria-label={`Move the start of ${named}`} {...submitGate(ready)}>
+                                <form key={`${chapter.id}:${chapter.startPhotoId}`} method="post" onSubmit={submit('chapter-move', () => moveStart(chapter.id))} aria-label={`Move the start of ${named}`} {...submitGate(ready)}>
                                     <label className={styles.label}>
                                         Starts at
-                                        <select className={styles.control} name="startPhotoId" defaultValue={chapter.startPhotoId} aria-label={`Starts at: ${named}`}>
+                                        <StartSelect stored={chapter.startPhotoId} photos={photos} label={`Starts at: ${named}`}>
                                             {options}
-                                        </select>
+                                        </StartSelect>
                                     </label>
                                     <div className={styles.actions}>
                                         <button type="submit" className={styles.button} aria-label={`Move start: ${named}`} {...offWhile(pending)}>
                                             Move start
                                         </button>
-                                        <button type="button" className={styles.button} aria-label={`Remove chapter: ${named}`} onClick={() => send('chapter-remove', { chapterId: chapter.id })} {...offWhile(pending)}>
+                                        <button type="button" className={styles.button} aria-label={`Remove chapter: ${named}`} onClick={() => send('chapter-remove', () => remove(chapter.id))} {...offWhile(pending)}>
                                             <X size={16} aria-hidden="true" />
                                             Remove chapter
                                         </button>
@@ -83,7 +115,7 @@ export default function ChapterEditor({ seriesId, order, activeRevisionId }: { s
                     })}
                 </ol>
             )}
-            <SeriesAnswer state={shown} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} />
+            <SeriesAnswer state={shown} regionRef={answerRef} refreshHref={`/curation/series/${seriesId}`} onRefresh={refresh} offers={offers} onPutBack={putBack} pending={pending} />
             {photos.length === 0 ? null : (
                 <form ref={addRef} className={series.subform} method="post" onSubmit={submit('chapter-add')} aria-labelledby="add-chapter-heading" {...submitGate(ready)}>
                     <h3 id="add-chapter-heading">Add a chapter</h3>

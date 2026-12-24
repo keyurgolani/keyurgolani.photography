@@ -258,6 +258,25 @@ textarea.statement {
   margin: 0;
 }
 
+/* The answer to a press on a row is read where the row is: at the bottom edge until the list's own end comes up. z-index 1
+   is the curator layer. */
+.pinned {
+  position: sticky;
+  z-index: 1;
+  bottom: 0.5rem;
+  background: var(--gah-ground);
+}
+
+/* It's in view already, below the page's scroll padding, so taking focus there never moves the page. */
+.pinned * {
+  scroll-margin-bottom: -8rem;
+}
+
+/* And a row's button that takes focus is never under it: the page's padding, and this for words that wrap. */
+.memberActions button {
+  scroll-margin-bottom: 4rem;
+}
+
 .memberText {
   display: flex;
   min-width: 0;

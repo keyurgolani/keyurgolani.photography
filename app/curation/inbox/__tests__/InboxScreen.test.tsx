@@ -265,7 +265,12 @@ describe('the bulk actions', () => {
         const summary = screen.getByRole('region', { name: 'Select at least one item first. Nothing was written.' });
         const link = within(summary).getByRole('link', { name: 'The items to select' });
         await press(link);
-        expect(screen.getByRole('checkbox', { name: 'Select photo-1.jpg' })).toHaveFocus();
+        const box = screen.getByRole('checkbox', { name: 'Select photo-1.jpg' });
+        expect(box).toHaveFocus();
+        // The first tick answers it, so it goes (m-384).
+        await press(box);
+        expect(screen.queryByText(/Select at least one item first/)).toBeNull();
+        expect(box).toHaveFocus();
     });
 });
 

@@ -8,6 +8,7 @@ import ChapterEditor from '../ChapterEditor';
 import CoverForm from '../CoverForm';
 import SequenceEditor from '../SequenceEditor';
 import SeriesEditForm from '../SeriesEditForm';
+import { Turns } from '../Turns';
 import series from '../series.module.css';
 import { requireCurator } from '@/lib/curation/auth';
 import { loadSeriesDetail } from '@/lib/curation/series-form';
@@ -89,10 +90,12 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
                             Chapters
                         </a>
                     </nav>
-                    <SeriesEditForm detail={loaded.detail} activeRevisionId={loaded.activeRevisionId} />
-                    <SequenceEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
-                    <CoverForm seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
-                    <ChapterEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
+                    <Turns>
+                        <SeriesEditForm detail={loaded.detail} activeRevisionId={loaded.activeRevisionId} />
+                        <SequenceEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
+                        <CoverForm seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
+                        <ChapterEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
+                    </Turns>
                 </main>
             )}
         </div>

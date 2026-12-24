@@ -107,11 +107,14 @@ describe('the public routes', () => {
             'app/curation/series/SeriesEditForm.tsx',
             'app/curation/series/SeriesList.tsx',
             'app/curation/series/Thumbnail.tsx',
+            'app/curation/series/Turns.tsx',
             'app/curation/series/WorkOrder.tsx',
             'app/curation/series/[seriesId]/page.tsx',
             'app/curation/series/actions.ts',
             'app/curation/series/page.tsx',
+            'app/curation/series/useMoves.ts',
             'app/curation/series/useOrder.ts',
+            'app/curation/series/useTurn.ts',
         ]);
     });
 });

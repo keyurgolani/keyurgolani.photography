@@ -15,6 +15,10 @@ import { disabledSet, gateMarks, serverHtml } from '@/test/helpers/submitGateFor
 
 const sent = vi.hoisted(() => ({ forms: [] as string[] }));
 
+// Refresh reads the page again in place, through the router, which isn't mounted here.
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/navigation', async (original) => ({ ...(await original<typeof import('next/navigation')>()), useRouter: () => router }));
+
 vi.mock('../actions', () => {
     const make = (action: string) => async (previous: OrderActionState | SeriesActionState, form: FormData) => {
         sent.forms.push(`${action}:${String(form.get('op') ?? '')}`);

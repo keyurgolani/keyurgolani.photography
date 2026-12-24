@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { Save } from 'lucide-react';
 import styles from '../curator.module.css';
 import DraftNote from '../inbox/DraftNote';
@@ -9,6 +9,7 @@ import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { keepPage } from '../keepPage';
 import { saveSeries } from './actions';
 import SeriesAnswer from './SeriesAnswer';
+import { UNSENT, useLatest, useTurn } from './useTurn';
 import series from './series.module.css';
 import { IDLE_SERIES, NOTHING_PUBLIC, VISIBILITIES, VISIBILITY_HINT, VISIBILITY_LABEL, type SeriesActionState, type SeriesDetail, type SeriesField } from '@/lib/curation/series-view';
 
@@ -190,7 +191,13 @@ function Fields({ detail, activeRevisionId, state, refs, saving }: { detail: Ser
  * showed. A series that moved since answers refresh, and nothing is written.
  */
 export default function SeriesEditForm({ detail, activeRevisionId }: { detail: SeriesDetail; activeRevisionId: string | null }) {
-    const [state, dispatch, pending] = useActionState(save, IDLE_SERIES);
+    const [answered, dispatch, out] = useActionState(save, IDLE_SERIES);
+    // The order's sections change the same record, so a save takes its turn with them.
+    const version = String(detail.version);
+    const base = activeRevisionId ?? 'none';
+    const { busy: pending, unsent, take, away } = useTurn(`${version} ${base}`, answered, out);
+    const latest = useLatest({ version, base });
+    const state: SeriesActionState = useMemo(() => (unsent ? { status: 'busy', action: 'edit', seriesId: null, message: UNSENT, serial: 0 } : answered), [unsent, answered]);
     // The form submits by hand, so it waits at the submit gate until it has mounted.
     const ready = useHydrated();
     const refs: Refs = { title: useRef(null), statement: useRef(null), shortStatement: useRef(null), visibility: useRef(null) };
@@ -200,16 +207,23 @@ export default function SeriesEditForm({ detail, activeRevisionId }: { detail: S
         event.preventDefault();
         if (pending) return;
         const form = new FormData(event.currentTarget);
-        startTransition(() => dispatch(form));
+        take(() => {
+            for (const [name, value] of Object.entries(latest.current)) form.set(name, value);
+            startTransition(() => dispatch(form));
+            return true;
+        });
     };
     // Each answer is a new state, so this runs once for each: the field it's about takes focus, or the answer does.
     useEffect(() => {
-        if (state.status === 'idle') return;
-        if (state.status === 'done') forgetDraft(detail.id);
-        ((state.field ? focusTarget(refs, state.field) : null) ?? answerRef.current)?.focus();
+        if (answered.status === 'idle') return;
+        if (answered.status === 'done') {
+            forgetDraft(detail.id);
+            if (away(refs.title.current?.closest('form'))) return;
+        }
+        ((answered.field ? focusTarget(refs, answered.field) : null) ?? answerRef.current)?.focus();
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state]);
+    }, [answered]);
     return (
         <>
             {detail.carriedOver ? (

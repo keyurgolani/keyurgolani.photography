@@ -337,6 +337,50 @@ test('orders the published series by keyboard: adds a photograph, moves it, sets
     expect(await readActivePointer(data().root)).toEqual(live);
 });
 
+test('says what a move did at the screen edge, sends a press in another section after it, and puts both back', async ({ page }) => {
+    const start = await record(HARBOR.id);
+    const [, , third] = data().photos;
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 560 });
+    await open(page, `/curation/series/${HARBOR.id}`);
+    const sequence = page.getByRole('list', { name: 'Photographs in order' });
+    const up = sequence.locator(`[data-photo="${third}"] [data-control="up"]`);
+    // The move is held on its way while the cover is set, so without a wait the cover would go with the version before it.
+    const held = await holdNextPost(page, `/curation/series/${HARBOR.id}`);
+    await up.focus();
+    await page.keyboard.press('Enter');
+    await held.sent;
+    // It shows at its new place at once.
+    await expect(up).toHaveAccessibleName('Move up: 3. fixture-0003.jpg');
+    const cover = page.getByRole('form', { name: 'Cover' });
+    await cover.getByLabel('Cover photograph').selectOption({ label: '1. fixture-0001.jpg' });
+    await cover.getByRole('button', { name: 'Set cover' }).click();
+    await held.release();
+    await expect(answerIn(page, 'Cover and opening photograph', 'done')).toHaveText(/^fixture-0001\.jpg is the cover now/);
+    expect(await record(HARBOR.id)).toMatchObject({ cover: { photoId: start.photoIds[0] }, photoIds: [start.photoIds[0], start.photoIds[1], third, start.photoIds[2]] });
+    await page.getByRole('button', { name: 'Put it back: fixture-0005.jpg was the cover before, with a focal point of its own' }).click();
+    await expect(answerIn(page, 'Cover and opening photograph', 'done')).toHaveText(/^fixture-0005\.jpg is the cover now/);
+    await page.getByRole('button', { name: 'Put it back: fixture-0003.jpg was at position 4 before' }).click();
+    const said = answerIn(page, 'Sequence', 'done');
+    await expect(said).toHaveText(/^Put fixture-0003\.jpg back at position 4 of 4\./);
+    // Four writes later, all the owner set is as it was, the focal point and the chapter's own ID with it.
+    const { cover: startCover, openingPhotoId, chapters, photoIds } = start;
+    expect(await record(HARBOR.id)).toMatchObject({ version: start.version + 4, cover: startCover, openingPhotoId, chapters, photoIds });
+
+    // The list runs past the screen, and what a press did is on it all the same, clear of the row.
+    const down = sequence.locator(`[data-photo="${start.photoIds[0]}"] [data-control="down"]`);
+    await down.focus();
+    await page.keyboard.press('Enter');
+    await expect(said).toHaveText(/^Moved fixture-0001\.jpg to position 2 of 4\./);
+    await expect(said).toBeInViewport({ ratio: 1 });
+    await expect(down).toBeFocused();
+    await expect(down).toBeInViewport({ ratio: 1 });
+    expect((await down.boundingBox())!.y + (await down.boundingBox())!.height).toBeLessThanOrEqual((await said.boundingBox())!.y);
+    await said.getByRole('button', { name: /^Put it back: / }).click();
+    await expect(said).toHaveText(/^Put fixture-0001\.jpg back at position 1 of 4\./);
+    await expect(said).toBeInViewport({ ratio: 1 });
+    expect((await record(HARBOR.id)).photoIds).toEqual(start.photoIds);
+});
+
 test('reorders Work from the Series screen by keyboard, and the draft Preview shows the new order', async ({ page }) => {
     const [first, second, third, , added] = data().photos;
     await open(page, '/curation/series');
@@ -348,7 +392,7 @@ test('reorders Work from the Series screen by keyboard, and the draft Preview sh
     await expect(up).toHaveAccessibleName(`Move up: 2. ${COAST.title}`);
     await up.focus();
     await page.keyboard.press('Enter');
-    await expect(answerIn(page, 'Work order', 'done')).toHaveText(`Moved ${COAST.title} to place 1 of 2 in Work order. Nothing is public until you publish.`);
+    await expect(answerIn(page, 'Work order', 'done')).toHaveText(new RegExp(`^Moved ${COAST.title} to place 1 of 2 in Work order\\. Nothing is public until you publish\\.`));
     await expect(work.getByRole('listitem').first()).toContainText(COAST.title);
     await expect(up).toBeFocused();
     await expect(up).toHaveAttribute('aria-disabled', 'true');
