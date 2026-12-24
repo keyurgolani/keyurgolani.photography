@@ -694,7 +694,7 @@ describe('the page', () => {
     it('has an All bodies of work link to its entry on /work above the title and another after the last entry, among the links Work ends with, with the next series, if any, just before them', async () => {
         const doc = await documentOf();
         const links = [...doc.querySelectorAll('main a')];
-        expect(links.slice(-4).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['Back to top', '#series-title'], ['All bodies of work', '/work#series-fixture-a'], ['Home', '/'], ['About', '/about']]);
+        expect(links.slice(-4).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['Top', '#series-title'], ['All bodies of work', '/work#series-fixture-a'], ['Home', '/'], ['About', '/about']]);
         // The first link in main, and before the h1 in the header (#5).
         expect([links[0]?.textContent, links[0]?.getAttribute('href')]).toEqual(['All bodies of work', '/work#series-fixture-a']);
         const header = doc.querySelector('main article header');

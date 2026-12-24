@@ -35,7 +35,7 @@ export default function SeriesCatalog({ work }: SeriesCatalogProps) {
     return (
         <main className={styles.page}>
             <header className={styles.header}>
-                {/* Back to top (WorkFoot) lands here, so a screen reader hears where it is and the next Tab is the first entry. */}
+                {/* Top (WorkFoot) lands here, so a screen reader hears where it is and the next Tab is the first entry. */}
                 <h1 id={WORK_TITLE_ID} className={styles.title} tabIndex={-1}>{WORK_TITLE}</h1>
             </header>
             {work.series.length === 0 ? (

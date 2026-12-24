@@ -82,7 +82,7 @@ export default function KeepPlace({ home = false }: { home?: boolean }) {
             if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
             const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
             const href = link?.getAttribute('href') ?? null;
-            // A jump on this page, like Back to top, leaves nothing to come back from.
+            // A jump on this page, like Top, leaves nothing to come back from.
             if (link === null || href === null || href.startsWith('#') || link.target === '_blank') return;
             if (home ? !byKey(event) : isViewerPath(new URL(link.href).pathname)) return;
             followed = byKey(event) ? 'key' : 'pointer';
