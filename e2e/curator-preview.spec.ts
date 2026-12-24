@@ -472,6 +472,32 @@ test.describe('signed in', () => {
         }
     });
 
+    test('keeps the preview through a wrong passphrase typed in the frame', async ({ browser }) => {
+        const { context, page } = await signedIn(browser);
+        try {
+            const full = `${origin()}/curation/preview/${draftId}`;
+            await page.goto(full);
+            const site = page.frameLocator('iframe');
+            await expect(site.getByRole('link', { name: 'Work' }).first()).toBeVisible();
+            await context.clearCookies();
+            await site.getByRole('link', { name: 'Work' }).first().click();
+            const field = site.getByLabel('Passphrase');
+            await field.fill('not the passphrase');
+            await site.getByRole('button', { name: 'Sign in' }).click();
+            await expect(field).toHaveAccessibleDescription("That didn't sign you in. Check the passphrase and try again.");
+            await expect(field).toHaveValue('');
+            await expect(field).toBeFocused();
+            await expect(page).toHaveURL(full);
+            await field.fill(server().passphrase);
+            await site.getByRole('button', { name: 'Sign in' }).click();
+            await expect(site.getByRole('link', { name: 'Work' }).first()).toBeVisible();
+            await expect(page).toHaveURL(full);
+            await expect(field).toHaveCount(0);
+        } finally {
+            await context.close();
+        }
+    });
+
     test('ends at logout: the preview, its images and its mirrors send the browser to the login again', async ({ browser }) => {
         const { context, page } = await signedIn(browser);
         try {

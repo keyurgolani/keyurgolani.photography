@@ -18,6 +18,8 @@ interface SameOriginPostFormProps {
   alertBeforeButton?: boolean;
   /** Where the answer leads when it went through as meant. In a frame, the page around it then loads again instead. */
   doneAt?: string;
+  /** In a frame, takes any other answer, a refusal, instead of the whole window: the frame can move there without a page load, which it may not make. */
+  refusedInFrame?: (url: string) => void;
   /** Sends nothing for now, and the button says so. It stays focusable, as it does while a post is on its way. */
   closed?: boolean;
   /** Asked before each post; false sends nothing. */
@@ -58,6 +60,7 @@ export default function SameOriginPostForm({
   alertClassName,
   alertBeforeButton = false,
   doneAt,
+  refusedInFrame,
   closed = false,
   confirm,
   onDone,
@@ -81,11 +84,12 @@ export default function SameOriginPostForm({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending || closed || confirm?.() === false) return;
+    const form = event.currentTarget;
     setSending(true);
     setFailed(false);
     try {
       const body = new URLSearchParams();
-      for (const [name, value] of new FormData(event.currentTarget)) if (typeof value === 'string') body.append(name, value);
+      for (const [name, value] of new FormData(form)) if (typeof value === 'string') body.append(name, value);
       const response = await fetch(action, { method: 'POST', body, credentials: 'same-origin', cache: 'no-store' });
       if (response.redirected && new URL(response.url).origin === window.location.origin) {
         onDone?.();
@@ -93,7 +97,11 @@ export default function SameOriginPostForm({
         if (around === null) window.location.assign(response.url);
         // Signed in: the page around the frame loads again, at the place it was, and its frame with it.
         else if (doneAt !== undefined && response.url === new URL(doneAt, window.location.href).href) around.location.reload();
-        else around.location.assign(response.url);
+        else if (refusedInFrame) {
+          form.reset();
+          refusedInFrame(response.url);
+          setSending(false);
+        } else around.location.assign(response.url);
         return;
       }
       setFailed(true);

@@ -2,6 +2,11 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LoginForm from '../LoginForm';
 
+const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+const around = vi.hoisted(() => ({ window: null as unknown }));
+vi.mock('@/components/site/framedBy', () => ({ framedBy: () => around.window }));
+
 // The sign-in form's own part: what it shows and says. What a passphrase is checked against, counted and locked by is
 // the server's (lib/curation/auth), and e2e/curator-login.spec.ts holds the two together. Test values only.
 
@@ -13,6 +18,7 @@ const ready = () => waitFor(() => expect(signIn()).toBeEnabled());
 beforeEach(() => void vi.stubGlobal('fetch', posted));
 afterEach(() => {
   posted.mockClear();
+  around.window = null;
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -92,6 +98,29 @@ describe('the sign-in form', () => {
     fireEvent.input(field(), { target: { value: 'typed here' } });
     fireEvent.click(signIn());
     expect(posted).toHaveBeenCalledTimes(1);
+  });
+
+  it("in a preview's frame, stays there after a wrong passphrase, emptied and focused, and the page around it stays too", async () => {
+    const location = { assign: vi.fn(), reload: vi.fn() };
+    around.window = { location };
+    const answer = (path: string) => posted.mockResolvedValueOnce({ redirected: true, url: `${window.location.origin}${path}` } as Response);
+    render(<LoginForm failed={false} refusal={null} />);
+    await ready();
+    answer('/curation/login?failed=1');
+    fireEvent.input(field(), { target: { value: 'typed here' } });
+    fireEvent.click(signIn());
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/curation/login?failed=1'));
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(field()).toHaveValue('');
+    expect(field()).toHaveFocus();
+    expect(location.assign).not.toHaveBeenCalled();
+    expect(location.reload).not.toHaveBeenCalled();
+    await ready();
+    answer('/curation');
+    fireEvent.input(field(), { target: { value: 'typed again' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(location.reload).toHaveBeenCalledTimes(1));
+    expect(router.replace).toHaveBeenCalledTimes(1);
   });
 
   it('opens again as a phone that was put away comes back, whose timers stood still', () => {

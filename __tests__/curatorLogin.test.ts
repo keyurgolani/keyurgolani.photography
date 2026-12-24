@@ -13,6 +13,8 @@ import { makeCuratorSecrets, type TestCuratorSecrets } from '../test/helpers/cur
 // values only.
 
 let requestHeaders = new Headers();
+// The sign-in form asks for the router, which only a running page has.
+vi.mock('next/navigation', async (original) => ({ ...(await original<typeof import('next/navigation')>()), useRouter: () => ({}) }));
 vi.mock('next/headers', () => ({ headers: async () => requestHeaders }));
 
 const HOST = '127.0.0.1:3001';

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import SameOriginPostForm from '@/components/site/SameOriginPostForm';
 import { useHydrated } from '../inbox/useHydrated';
 import { useMissing } from '../useMissing';
@@ -31,6 +32,7 @@ export default function LoginForm({ to = null, goesTo = '/curation', describedBy
   const [seen, setSeen] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const ready = useHydrated();
+  const router = useRouter();
   useEffect(() => {
     const form = field.current?.form;
     const hide = () => setSeen(false);
@@ -45,6 +47,14 @@ export default function LoginForm({ to = null, goesTo = '/curation', describedBy
       alertBeforeButton
       action="/api/curation/login"
       doneAt={goesTo}
+      // A preview whose session ended shows this page in its frame. A wrong passphrase leaves it there, and the preview with it.
+      refusedInFrame={(url) => {
+        const { pathname, search } = new URL(url);
+        router.replace(pathname + search);
+        // The page may say the same as last time, or that sign-in is paused now.
+        router.refresh();
+        field.current?.focus();
+      }}
       submitLabel="Sign in"
       pendingLabel="Signing in…"
       closed={locked}
