@@ -21,6 +21,8 @@ interface Kept {
     saved: Saved | null;
     /** One that got no answer, and may have been made all the same. */
     lost: Saved | null;
+    /** What the page showed of the photograph when the answer's press went. */
+    shown: string;
 }
 
 /** A photograph with its words read. */
@@ -35,7 +37,7 @@ type Worded = { id: string; words: PhotoWords };
 export function usePhotoWords(photos: readonly SequencePhoto[], base: string) {
     const run = useMemo(() => {
         const kept = keepPage(savePhotoWords);
-        return async (previous: Kept, { form, saved }: { form: FormData; saved: Saved }): Promise<Kept> => {
+        return async (previous: Kept, { form, saved, shown }: { form: FormData; saved: Saved; shown: string }): Promise<Kept> => {
             const back = form.get('op') === 'back';
             const answer = await kept(previous.answer, form);
             // The answer before it goes: "Saved the words" isn't to be read as this press's.
@@ -45,19 +47,21 @@ export function usePhotoWords(photos: readonly SequencePhoto[], base: string) {
                 if (back) keepUndone(saved.photoId, saved.was, saved.typed);
                 else forgetWords(saved.photoId, saved.typed);
             }
-            if (answer.status !== 'done') return { ...previous, answer };
-            return { answer, saved: back ? null : saved, lost: null };
+            if (answer.status !== 'done') return { ...previous, answer, shown };
+            return { answer, saved: back ? null : saved, lost: null, shown };
         };
     }, []);
-    const [{ answer, saved, lost }, dispatch, saving] = useActionState(run, { answer: IDLE_WORDS, saved: null, lost: null });
+    const [{ answer, saved, lost, shown }, dispatch, saving] = useActionState(run, { answer: IDLE_WORDS, saved: null, lost: null, shown: '' });
     const { old, press } = useAnswerAmong(answer);
+    /** A photograph as the page shows it: the version and live revision its save is checked against. */
+    const shownNow = (photoId: string) => `${photos.find((photo) => photo.id === photoId)?.words?.version} ${base}`;
     const send = (sent: Saved, op: 'save' | 'back', version: number) => {
         if (saving) return;
         const form = new FormData();
         const { typed, photoId } = sent;
         for (const [name, value] of Object.entries({ op, photoId, version: String(version), base, title: typed.title, description: typed.description, caption: typed.caption, decorative: typed.decorative ? 'on' : 'off' })) form.set(name, value);
         press();
-        startTransition(() => dispatch({ form, saved: sent }));
+        startTransition(() => dispatch({ form, saved: sent, shown: shownNow(photoId) }));
     };
     const save = ({ id, words }: Worded, typed: Typed) => send({ photoId: id, version: words.version, was: words, typed }, 'save', words.version);
     const standing = [lost, saved].find((one) => {
@@ -65,7 +69,9 @@ export function usePhotoWords(photos: readonly SequencePhoto[], base: string) {
         return !!one && !!words && words.version === one.version + 1 && sameWords(words, one.typed);
     });
     const name = photos.find((photo) => photo.id === standing?.photoId)?.name;
-    const state = old ? IDLE_WORDS : answer;
+    // Nor a "changed since" the page has caught up with, as useOrder.ts's.
+    const past = old || (answer.status === 'stale' && answer.photoId !== null && shown !== shownNow(answer.photoId));
+    const state = past ? IDLE_WORDS : answer;
     const offers: Offer[] = standing ? [{ undo: { kind: 'words', op: 'back', id: standing.photoId, text: `${name} had other words before.`, fields: () => ({}) }, fresh: standing === saved && state.status === 'done' && state.action === 'save' }] : [];
     const putBack = () => standing && send(standing, 'back', standing.version + 1);
     return { state, answered: answer, saving, save, offers, putBack };

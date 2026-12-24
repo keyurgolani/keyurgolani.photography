@@ -200,6 +200,25 @@ describe('a photograph’s words, in its row (m-282)', () => {
         expect(button('Put it back: Night ferry had other words before')).toBeInTheDocument();
     });
 
+    it('drops “changed since” once Refresh has read the photograph again, and keeps it until then (gc-3)', async () => {
+        // At a version no other test's lost press was from.
+        const mine = { ...order(), photos: [photo(1, { version: 8 }), photo(2), photo(3, null)] };
+        server.order = mine;
+        render(<Page />);
+        await open('Photo 1');
+        type('Title', 'Mine');
+        const theirs = { ...order(), photos: [photo(1, { version: 9, title: 'Theirs' }), photo(2), photo(3, null)] };
+        server.next = { status: 'stale', message: 'Changed.' };
+        await press(/^Save words/);
+        expect(screen.getByRole('status')).toHaveTextContent('Changed.');
+        // A page read again that doesn't hold the change yet leaves the way to it.
+        await act(async () => show({ ...mine }));
+        expect(screen.getByRole('link', { name: 'Refresh' })).toBeInTheDocument();
+        await act(async () => show(theirs));
+        expect(screen.getByRole('status')).toBeEmptyDOMElement();
+        expect(within(screen.getByRole('group', { name: 'The title typed before the photograph changed' })).getByText('Mine')).toBeInTheDocument();
+    });
+
     it('saves one at a time, holding what’s typed and the sequence’s buttons still meanwhile', async () => {
         let release = () => undefined as void;
         server.hold = new Promise<void>((resolve) => {
