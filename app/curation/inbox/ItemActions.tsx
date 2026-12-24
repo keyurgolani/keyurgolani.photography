@@ -936,8 +936,9 @@ function SuggestionFields({ detail, series, seriesProblem, answer, saving }: Pic
                     aria-describedby={descriptionError ? 'description-error description-hint' : 'description-hint'}
                 />
             </label>
-            {/* What was saved, so an emptied field or an unchecked box clears it. */}
+            {/* What the page opened on, as the title's: left alone it's never written over a newer one, and emptied or unchecked it's cleared. */}
             {saved ? <input type="hidden" name="descriptionWas" value={saved.kind} /> : null}
+            <input type="hidden" name="descriptionWasText" value={savedText} />
             {descriptionError ? (
                 <p className={styles.fieldError} id="description-error" data-state="invalid">
                     {descriptionError}

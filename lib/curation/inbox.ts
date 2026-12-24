@@ -48,6 +48,7 @@ import { listEvents, readEvent } from './repository';
 import { pageWording } from './inbox-form';
 import { bindSuggestions, linkedNewItems, matchRefusal } from './resolutions';
 import { seriesName as seriesTitle } from './series-view';
+import { recordWords } from './words';
 
 /**
  * Reads the inbox for the curator's page (#14's 14-3): every event, grouped
@@ -436,10 +437,9 @@ async function placedOf(root: string, event: CurationEvent, series: readonly Ser
     const photoId = event.photoId;
     const record = await readAuthoredRecord(root, 'photo', photoId);
     if (record === null) return null;
-    const alt = record.alt;
     return {
         // Only a reviewed description fills the form, since the form sends what it shows as reviewed text.
-        alt: alt === null ? null : alt.kind === 'decorative' ? { kind: 'decorative' } : alt.reviewed ? { kind: 'described', text: alt.text } : null,
+        alt: recordWords(record).description,
         ...(record.title === undefined ? {} : { title: record.title }),
         seriesIds: series.filter((option) => option.members.some((member) => member.photoId === photoId)).map((option) => option.id),
     };
