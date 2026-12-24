@@ -112,6 +112,14 @@
   }
 }
 
+/* The system paints a border in its text colour, a 9px bar here. In the page's own, the mat is only room. */
+@media (forced-colors: active) {
+  .portrait {
+    --lts-plate-inset: 0;
+    border-color: Canvas;
+  }
+}
+
 /* The focal point from the host's portrait.json is the object-position,
    set inline on .photo as --portrait-focus. The <picture> ResponsivePhoto
    renders is inline, so the image is placed against .photo directly. The
