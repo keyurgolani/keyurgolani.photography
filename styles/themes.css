@@ -190,6 +190,18 @@ html[data-theme='bright'] {
   }
 }
 
+/* More contrast: every softer ink is the ink, and every hairline the strong rule, Black's too, which otherwise draws
+   none. */
+@media (prefers-contrast: more) {
+  html[data-theme] {
+    --gah-ink-soft: var(--gah-ink);
+    --gah-ink-muted: var(--gah-ink);
+    --gah-label: var(--gah-ink);
+    --gah-caption-ink: var(--gah-ink);
+    --gah-rule: var(--gah-rule-strong);
+  }
+}
+
 /* A theme change: one short crossfade of the page's colours where motion is allowed, none where it isn't. */
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(root),

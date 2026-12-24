@@ -82,6 +82,13 @@
   line-height: 1.25;
 }
 
+/* The title's own ink, whichever the photograph's tone gives it. */
+@media (prefers-contrast: more) {
+  .statement {
+    color: inherit;
+  }
+}
+
 /* "Enter the series", the one primary action. */
 .enter {
   display: inline-flex;
