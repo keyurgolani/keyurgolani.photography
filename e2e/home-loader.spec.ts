@@ -249,6 +249,32 @@ test.describe("About's portrait in the intro", () => {
         await expectHomeImmersive(page);
     });
 
+    test('the first showing ends when the visitor steps on, fading and never cut, and stays over while the controls stay up', async ({ page }, testInfo) => {
+        runsOn(testInfo, 'desktop', 'mobile');
+        const release = await openLoading(page);
+        release();
+        await expect(main(page)).toHaveAttribute('data-home-intro', 'settled', { timeout: 20_000 });
+        await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
+        expect(await opacityOf(badge(page))).toBe(1);
+        const seen = badge(page).evaluate((el) => new Promise<number[]>((resolve) => {
+            const opacities: number[] = [];
+            const sample = () => {
+                const { opacity, visibility } = getComputedStyle(el);
+                opacities.push(visibility === 'hidden' ? 0 : Number(opacity));
+                if (opacities.at(-1) === 0) resolve(opacities);
+                else requestAnimationFrame(sample);
+            };
+            sample();
+        }));
+        const next = page.getByRole('button', { name: 'Next photograph' });
+        if (testInfo.project.name === 'desktop') await next.click();
+        else await next.tap();
+        const opacities = await seen;
+        expect(opacities.some((opacity) => opacity > 0 && opacity < 1), 'it fades').toBe(true);
+        await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
+        expect(await opacityOf(badge(page))).toBe(0);
+    });
+
     test("fades over v1.1.0's 1 s, and takes no pointer, so a click or tap on it reaches what's under it", async ({ page }, testInfo) => {
         runsOn(testInfo, 'desktop', 'mobile');
         const release = await openLoading(page);

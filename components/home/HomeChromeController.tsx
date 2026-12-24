@@ -143,12 +143,16 @@ export default function HomeChromeController({
     return () => clearTimeout(timer);
   }, [opening, documentVisible, reducedMotion, initialIntro, activity]);
 
-  // The controls have shown on their own and gone again, so on an upright phone the portrait, which was there to be met,
+  // The portrait's first showing ends with the controls' own, or 'now', once the visitor does something: it's gone until
+  // the controls rest, and then comes and goes with them, but for an upright phone, where it was there to be met and
   // leaves the middle of the photograph alone from here on (HeroReveal.module.css).
-  const [met, setMet] = useState(false);
+  const [met, setMet] = useState<'now' | '' | undefined>();
   useEffect(() => {
-    if (introduced.current && state.visibility === 'immersive') setMet(true);
+    if (introduced.current && state.visibility === 'immersive') setMet('');
   }, [state.visibility]);
+  const reportAct = useCallback(() => {
+    if (stateRef.current.intro === 'settled') setMet((before) => before ?? 'now');
+  }, []);
 
   // A step on the clear photograph: the controls alone, then their fade. Whatever wakes the rest fades it in beside them.
   const [step, setStep] = useState<HomeStep>(null);
@@ -398,6 +402,7 @@ export default function HomeChromeController({
       }
       // Tab is on its way to a control, which shows itself.
       if (event.key !== 'Tab' && endsOpening()) return;
+      reportAct();
       // A step from a clear screen, and the repeats of a key held down, which move nothing. Focus in the chrome shows it all.
       if (stepsByKey(event) && stateRef.current.visibility === 'immersive' && stateRef.current.intro === 'settled' && !(chrome && active && chrome.contains(active))) {
         setStep({ phase: 'shown' });
@@ -448,7 +453,7 @@ export default function HomeChromeController({
       disarmClickGuard();
       root.removeAttribute('data-reveal-gesture');
     };
-  }, [activity, recheckKeyboardFocus, send, setHeld]);
+  }, [activity, recheckKeyboardFocus, reportAct, send, setHeld]);
 
   // Focus, hover, scroll, and the open theme menu inside the chrome.
   useEffect(() => {
@@ -515,8 +520,9 @@ export default function HomeChromeController({
       reportPhoto,
       reportIntro,
       reportHomeState,
+      reportAct,
     }),
-    [state.visibility, state.loading, openingPressed, state.holds, hold, release, reportPhoto, reportIntro, reportHomeState],
+    [state.visibility, state.loading, openingPressed, state.holds, hold, release, reportPhoto, reportIntro, reportHomeState, reportAct],
   );
   const context = useMemo<ChromeContextValue>(() => ({ api, registerChrome }), [api, registerChrome]);
 
@@ -533,7 +539,7 @@ export default function HomeChromeController({
         data-home-loading={String(state.loading)}
         data-home-intro={state.intro}
         data-home-state={homeState}
-        data-home-met={met ? '' : undefined}
+        data-home-met={met}
         data-home-step={step === null ? undefined : awake ? 'waking' : step.phase}
         {...dataAttributes}
       >

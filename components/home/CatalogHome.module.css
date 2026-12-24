@@ -10,7 +10,8 @@
   display: grid;
   min-height: 100%;
   grid-template-columns: auto minmax(0, 1fr);
-  align-content: end;
+  /* The first row takes the spare height, and its words stand at its foot. */
+  grid-template-rows: 1fr;
   justify-items: start;
   /* --home-print-inline (HomeChrome.module.css) keeps the copy inside the print in every theme (P2-2). */
   padding: 1.5rem var(--home-print-inline, var(--site-gutter)) 1rem;
@@ -18,12 +19,17 @@
 }
 
 /* The title and statement, as wide as their longest line. --panel-fade is
-   how far the panel's box reaches past them. */
+   how far the panel's box reaches past them. This box runs up to the menu, over the story's 1.5rem, and cuts the shade
+   there: large text lifts the title, and the shade lay over the menu's words. */
 .copy {
   --panel-fade: 6rem;
   position: relative;
+  display: grid;
+  align-self: stretch;
+  align-content: end;
   isolation: isolate;
   max-width: 100%;
+  clip-path: inset(-1.5rem -100vmax -100vmax);
 }
 
 .story > :not(.enter) {
@@ -58,6 +64,8 @@
     display: block;
     position: absolute;
     z-index: -1;
+    /* From the title, not from the top of the box round it. */
+    grid-row-start: 1;
     /* It starts at the print's edge, not the screen's, so it never washes a theme's margin or frame. This box is what the
        portrait keeps 16 px clear of, and the shade may spill into that much. */
     inset: -3rem calc(-1 * var(--panel-fade)) -1.5rem calc(var(--gah-stage-inset, 0px) - var(--home-print-inline, var(--site-gutter)));
@@ -86,6 +94,7 @@
 }
 
 .title {
+  align-self: end;
   max-width: 12ch;
   margin: 0;
   font-family: var(--gah-font-serif);

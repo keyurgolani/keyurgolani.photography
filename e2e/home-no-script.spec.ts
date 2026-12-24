@@ -18,6 +18,21 @@ test('without JavaScript Home shows its photograph, menu, title and links, and t
     await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Work', exact: true })).toBeVisible();
     // The slideshow's buttons need a script.
     await expect(page.getByRole('button', { name: 'Next photograph' })).toBeHidden();
+    // On an upright phone the words stand on the theme's ground, from over the title down, not on the photograph.
+    const { width, height } = page.viewportSize()!;
+    if (width < 640 && height > width) {
+        const panel = page.locator('[data-chrome-panel]');
+        await expect(panel).toBeVisible();
+        expect((await panel.boundingBox())!.y).toBeLessThan((await page.getByRole('heading', { level: 1 }).boundingBox())!.y);
+        expect(await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(await page.locator('html').evaluate((el) => {
+            const probe = el.ownerDocument.createElement('i');
+            probe.style.color = 'var(--gah-ground)';
+            el.ownerDocument.body.append(probe);
+            const { color } = getComputedStyle(probe);
+            probe.remove();
+            return color;
+        }));
+    }
     await page.getByRole('link', { name: 'Enter the series' }).click();
     await expect(page).toHaveURL(`/work/${HOME_SERIES.slug}`);
 });

@@ -62,6 +62,14 @@ describe('the print sheet', () => {
         }
     });
 
+    it("prints Home's photograph as wide as the sheet, whatever size the screen asked for, and a tall one whole", () => {
+        const image: Record<string, string> = {};
+        sheet.walkRules((rule) => {
+            if (rule.selectors.includes('[data-photo-id] img')) rule.walkDecls((decl) => void (image[decl.prop] = decl.value));
+        });
+        expect(image).toMatchObject({ width: '100%', 'max-height': '75vh', 'object-fit': 'contain', 'object-position': 'left top' });
+    });
+
     it('outranks the CSS modules, whose place in the cascade it can\'t know', () => {
         sheet.walkDecls((decl) => {
             if (!decl.prop.startsWith('break-')) expect(decl.important, `${decl.prop}: ${decl.value}`).toBe(true);

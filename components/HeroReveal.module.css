@@ -62,8 +62,8 @@
   --badge-scale: 0.85;
 }
 
-/* The badge shows for 3 s once it's in place (data-lingering), then exactly
-   when Home's chrome does. It fades with v1.1.0's 1 s ease-in-out at the end
+/* The badge shows for 3 s once it's in place (data-lingering), or until the
+   visitor does something (data-home-met), then exactly when Home's chrome does. It fades with v1.1.0's 1 s ease-in-out at the end
    of the 3 s, and with the chrome's own fade from then on (below). It sits
    above the scrim, so no theme's wash fogs the face; it comes before the
    chrome in the DOM, so the chrome still paints over it, and badgePlace()
@@ -92,7 +92,7 @@ main[data-text-enlarged] .badge[data-badge-place='side'] {
   visibility: hidden;
 }
 
-.badge[data-lingering],
+main:not([data-home-met]) .badge[data-lingering],
 [data-interface-state='interactive'] .badge[data-landed],
 main:has([data-home-chrome] :is(:focus-visible, [data-pending])) .badge[data-landed] {
   opacity: 1;
@@ -110,6 +110,15 @@ main:has([data-home-chrome] :is(:focus-visible, [data-pending])) .badge[data-lan
   main[data-home-met] .badge {
     visibility: hidden;
   }
+}
+
+/* A visitor who steps on, or presses a key, during that showing ends it, on every screen: it fades and isn't cut. */
+main[data-home-met='now'] .badge {
+  opacity: 0 !important;
+}
+
+main[data-home-met] .badge {
+  transition: opacity var(--motion-base) var(--ease-standard), visibility var(--motion-base) !important;
 }
 
 /* The intro never shows under reduced motion. HeroReveal renders none of it

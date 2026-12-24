@@ -20,6 +20,8 @@ export interface HomeChromeApi {
   reportIntro: (phase: IntroPhase) => void;
   /** #4's state on Home's `<main>`, as `data-home-state`: `ready`, `empty`, or `image-unavailable`. */
   reportHomeState: (state: HomeState) => void;
+  /** The visitor stepped, paused or played, which ends the portrait's first showing. A key does without it. */
+  reportAct: () => void;
 }
 
 export type HomeState = 'ready' | 'empty' | 'image-unavailable';

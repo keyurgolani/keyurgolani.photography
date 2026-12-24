@@ -918,6 +918,34 @@ describe('HomeChromeController', () => {
       expect(main()).toHaveAttribute('data-home-met');
     });
 
+    it("ends the portrait's first showing as soon as the visitor acts, until the controls next rest", () => {
+      for (const visitorActs of [() => act(() => api.reportAct()), () => key('keydown', 'ArrowRight'), () => key('keydown', 'Tab')]) {
+        const { unmount } = renderHome({ fresh: true });
+        expect(state()).toBe('interactive');
+        expect(main()).not.toHaveAttribute('data-home-met');
+        key('keydown', 'Shift');
+        expect(main()).not.toHaveAttribute('data-home-met');
+        visitorActs();
+        expect(main()).toHaveAttribute('data-home-met', 'now');
+        advance(IDLE);
+        advance(FADE);
+        expect(state()).toBe('immersive');
+        expect(main()).toHaveAttribute('data-home-met', '');
+        // Later acts leave it as it is: it comes and goes with the controls.
+        visitorActs();
+        expect(main()).toHaveAttribute('data-home-met', '');
+        unmount();
+      }
+    });
+
+    it('keeps the portrait for the end of an opening the visitor cut short', () => {
+      renderHome({ loading: true });
+      act(() => api.reportPhoto('shown'));
+      key('keydown', 'ArrowRight');
+      act(() => api.reportAct());
+      expect(main()).not.toHaveAttribute('data-home-met');
+    });
+
     it('with no intro to play, as under reduced motion, the chrome waits for the photograph, and for nothing after it', () => {
       setPrefersReducedMotion(true);
       renderHome({ loading: true });
