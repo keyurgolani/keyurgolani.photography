@@ -120,7 +120,7 @@ const FIELDS: Record<NonNullable<Answered['field']>, { target: (action: InboxAct
     description: { target: () => 'item-description', label: () => 'Draft description' },
     reason: {
         target: (action) => (action === 'archive' ? 'archive-reason' : action === 'release' ? 'release-reason' : 'dismiss-reason'),
-        label: (action) => (action === 'archive' ? 'Reason for archiving' : action === 'release' ? 'Reason for releasing' : 'Reason'),
+        label: (action) => (action === 'archive' ? 'Reason for archiving' : action === 'release' ? 'Reason for releasing (optional)' : 'Reason'),
     },
     path: { target: () => 'bind-path', label: () => 'Library path' },
     bindTo: { target: () => 'bind-to-first', label: () => 'File to bind' },
@@ -513,7 +513,7 @@ function ReleaseForm({ detail, activeRevisionId, state, pending, ready, slot, su
                     {RELEASE_HINT}
                 </p>
                 <label className={styles.label}>
-                    Reason for releasing
+                    Reason for releasing (optional)
                     <input className={styles.control} id="release-reason" name="reason" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} autoComplete="off" />
                 </label>
                 {kept === null ? null : <DraftNote kept={kept} />}

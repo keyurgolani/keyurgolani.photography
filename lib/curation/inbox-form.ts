@@ -8,7 +8,7 @@ import { pendingArchiveOf, pendingBindOf, pendingMergeOf } from './binds';
 import { printable, scrub } from './commands';
 import { couldntFinish } from './failure';
 import { EVENT_ID_RE, type CurationEvent, type CuratorDescription } from './events';
-import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DONE_ANSWER, MOVED_ANSWER, fileParts, parsePlacementValue, RELEASED_ANSWER, restoreAnswer, type InboxActionKind, type InboxActionState } from './inbox-view';
+import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DONE_ANSWER, MOVED_ANSWER, fileParts, parsePlacementValue, RELEASED_ANSWER, RELEASED_NO_REASON, restoreAnswer, type InboxActionKind, type InboxActionState } from './inbox-view';
 import { readDraftPlan } from './pins';
 import { readEvent } from './repository';
 import { archiveMissing, bindReplacement, confirmMissing, confirmReplacement, leaveInDraft, linkedNewItems } from './resolutions';
@@ -561,6 +561,7 @@ export async function runInboxAction(
         if (kind === 'confirm') return answer('done', outcome.event.id, (outcome.event.decisions.at(-1)?.writes?.length ?? 0) > 0 ? DONE.confirm : DONE_ANSWER.confirmedAlready);
         if (kind === 'bind') return answer('done', outcome.event.id, bindDone(outcome.event, outcome.notes));
         if (kind === 'restore') return answer('done', outcome.event.id, await restoreDone(input.root, outcome.event));
+        if (kind === 'release') return answer('done', outcome.event.id, outcome.event.decisions.at(-1)?.reason ? DONE.release : RELEASED_NO_REASON);
         if (kind === 'archive') return answer('done', outcome.event.id, [DONE.archive, ...(await namedNotes(input.root, outcome.notes.slice(1, -1)))].join(' '));
         // An approval's later notes say what a move changed, and what still holds publishing back, such as a missing or unreviewed description.
         const extra = kind === 'approve' ? await namedNotes(input.root, outcome.notes.slice(1)) : [];

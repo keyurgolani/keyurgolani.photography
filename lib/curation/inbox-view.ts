@@ -388,6 +388,9 @@ export const RELEASE_HINT = "This item is on hold because the library can't be r
 /** #17: what Release answers once confirm-missing went through. */
 export const RELEASED_ANSWER = 'Released.';
 
+/** The same with the reason left empty, which it may be: it says so, and what settles the item now. */
+export const RELEASED_NO_REASON = 'Released, with no reason given. It counts as missing now, and Bind or Archive settles it.';
+
 /**
  * #17: a pending bind for the item's photograph. `merge`: it makes this new photograph's file the new version of the
  * photograph at `into` (library-relative, or null when the registry can't say). `bind`: it gives this missing

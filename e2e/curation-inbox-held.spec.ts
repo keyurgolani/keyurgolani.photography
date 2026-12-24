@@ -195,10 +195,10 @@ test('releases one held item with Release and an optional reason, as confirm-mis
     const release = form.getByRole('button', { name: 'Release' });
     await expect(release).toHaveAccessibleDescription(RELEASE_HINT);
     await checkSurface(page, {
-        controls: [form.getByRole('textbox', { name: 'Reason for releasing' }), release, ...(isMobile ? [page.getByRole('link', { name: 'Back to inbox' })] : [])],
+        controls: [form.getByRole('textbox', { name: 'Reason for releasing (optional)' }), release, ...(isMobile ? [page.getByRole('link', { name: 'Back to inbox' })] : [])],
     });
     const before = (await readEvent(data().root, first))!;
-    await form.getByRole('textbox', { name: 'Reason for releasing' }).fill('Deleted on purpose.');
+    await form.getByRole('textbox', { name: 'Reason for releasing (optional)' }).fill('Deleted on purpose.');
     await release.focus();
     await page.keyboard.press('Enter');
     await expect(answer(page, 'done')).toHaveText(RELEASED_ANSWER);
@@ -281,7 +281,7 @@ test("still sends Release for Enter in its reason, a text field, as the browser 
     await openInbox(page, `?item=${first}#item`);
     const form = page.getByRole('form', { name: 'Release' });
     const before = (await readEvent(data().root, first))!;
-    const reason = form.getByRole('textbox', { name: 'Reason for releasing' });
+    const reason = form.getByRole('textbox', { name: 'Reason for releasing (optional)' });
     await reason.fill('Gone for good.');
     await reason.press('Enter');
     await expect(answer(page, 'done')).toHaveText(RELEASED_ANSWER);

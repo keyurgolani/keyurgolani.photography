@@ -9,7 +9,7 @@ import { eventIdOf, eventKey, type CurationEvent } from '../events';
 import { loadInbox, loadInboxSummary } from '../inbox';
 import { runInboxAction } from '../inbox-form';
 import { listPage, parseInboxQuery, STATUS_FILTERS } from '../inbox-list';
-import { RELEASE_HINT, RELEASED_ANSWER, summaryText, type InboxView } from '../inbox-view';
+import { RELEASE_HINT, RELEASED_ANSWER, RELEASED_NO_REASON, summaryText, type InboxView } from '../inbox-view';
 import { heldMissingIds, LIBRARY_EVENT_ID, readLibraryItem } from '../library';
 import { listEvents, readEvent } from '../repository';
 import { createCurationSink } from '../sink';
@@ -162,7 +162,8 @@ describe('held items on the Inbox (#17)', { timeout: 60_000 }, () => {
         expect(after.needsJudgment).toBe(5);
         // With no reason, as the CLI's confirm-missing takes none.
         const other = (await readEvent(f.root, second)) as CurationEvent;
-        expect(await runInboxAction('release', itemForm(other, base))).toMatchObject({ status: 'done', message: RELEASED_ANSWER });
+        expect(await runInboxAction('release', itemForm(other, base))).toMatchObject({ status: 'done', message: RELEASED_NO_REASON });
+        expect(RELEASED_NO_REASON).toBe('Released, with no reason given. It counts as missing now, and Bind or Archive settles it.');
         expect((await readEvent(f.root, second))?.decisions.at(-1)).toMatchObject({ action: 'confirm-missing' });
         expect((await readEvent(f.root, second))?.decisions.at(-1)).not.toHaveProperty('reason');
         expect(RELEASE_HINT).toBe("This item is on hold because the library can't be reached. Release it only if its file is really gone: it then counts as missing, and Bind or Archive settles it.");

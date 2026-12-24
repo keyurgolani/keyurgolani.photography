@@ -208,7 +208,7 @@ describe('Release, on a held missing item (#17)', () => {
         const form = screen.getByRole('form', { name: 'Release' });
         expect(form).toHaveAttribute('data-submit-gate', 'ready');
         expect(within(form).getByText(RELEASE_HINT)).toBeInTheDocument();
-        const reason = within(form).getByRole('textbox', { name: 'Reason for releasing' });
+        const reason = within(form).getByRole('textbox', { name: 'Reason for releasing (optional)' });
         expect(reason).not.toBeRequired();
         const release = within(form).getByRole('button', { name: 'Release' });
         expect(release).toHaveAccessibleDescription(RELEASE_HINT);
@@ -219,7 +219,7 @@ describe('Release, on a held missing item (#17)', () => {
         render(<InboxDetailView view={view({ selected: held() })} />);
         const form = screen.getByRole('form', { name: 'Release' });
         await press(within(form).getByRole('button', { name: 'Release' }));
-        fireEvent.change(within(form).getByRole('textbox', { name: 'Reason for releasing' }), { target: { value: 'Deleted on purpose.' } });
+        fireEvent.change(within(form).getByRole('textbox', { name: 'Reason for releasing (optional)' }), { target: { value: 'Deleted on purpose.' } });
         await press(within(form).getByRole('button', { name: 'Release' }));
         expect(sent.forms.map((entry) => [entry.action, entry.fields.reason])).toEqual([
             ['release', ''],

@@ -230,7 +230,7 @@ describe('Enter on a choice in an Inbox form', () => {
     it("leaves Enter in the text fields that send their form alone: Release's and Dismiss's reasons", () => {
         render(<InboxDetailView view={view({ selected: missing({ held: true, release: true }) })} />);
         const release = screen.getByRole('form', { name: 'Release' });
-        expect(stopped(within(release).getByRole('textbox', { name: 'Reason for releasing' }), 'Enter'), "Enter in Release's reason").toBe(false);
+        expect(stopped(within(release).getByRole('textbox', { name: 'Reason for releasing (optional)' }), 'Enter'), "Enter in Release's reason").toBe(false);
         expect(stopped(within(release).getByRole('button', { name: 'Release' }), 'Enter'), 'Enter on Release').toBe(false);
         expect(stopped(screen.getByRole('textbox', { name: 'Reason' }), 'Enter'), "Enter in Dismiss's reason").toBe(false);
     });
