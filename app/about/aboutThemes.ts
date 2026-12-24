@@ -40,7 +40,7 @@ const LIGHT = [
 ].join(';');
 const BRIGHT = [
   '--lts-frame:#fff',
-  '--lts-shadow:0 0 0 2px #111',
+  '--lts-shadow:0 0 0 2px var(--gah-ink)',
   '--lts-frame-width:10px',
   '--lts-caption-bg:#fff',
   '--lts-caption-ink:#0b0b0b',
@@ -63,4 +63,4 @@ export const ABOUT_THEMES_CSS =
   `[data-theme=black] [data-surface=about]{${BLACK}}` +
   // A phone takes the small mat, as Work's covers do (--gah-surround-sm, styles/themes.css).
   '@media (max-width:39.99rem){[data-theme=light] [data-surface=about]{--lts-frame-width:6px}' +
-  '[data-theme=bright] [data-surface=about]{--lts-frame-width:5px;--lts-shadow:0 0 0 1px #111}}';
+  '[data-theme=bright] [data-surface=about]{--lts-frame-width:5px;--lts-shadow:0 0 0 1px var(--gah-ink)}}';

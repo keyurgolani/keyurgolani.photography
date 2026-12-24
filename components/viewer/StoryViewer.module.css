@@ -61,7 +61,7 @@
 /* A white wall: a 14 px white mat in a 3 px black frame. */
 :global(html[data-theme='bright']) .viewer {
   --cc-chrome: #fff;
-  --gah-surround-lg: 0 0 0 14px var(--gah-mat-fill), 0 0 0 17px #111;
+  --gah-surround-lg: 0 0 0 14px var(--gah-mat-fill), 0 0 0 17px var(--gah-ink);
   --gah-room-lg: 17px;
 }
 

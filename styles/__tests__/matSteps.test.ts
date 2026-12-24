@@ -33,7 +33,7 @@ describe('mat steps', () => {
         expect(about('bright', '--lts-frame-width')).toBe(`${step('bright', 'md').mat}px`);
         expect(about('light', '--lts-frame-width', PHONE)).toBe(`${step('light', 'sm').mat}px`);
         expect(about('bright', '--lts-frame-width', PHONE)).toBe(`${step('bright', 'sm').mat}px`);
-        expect([about('bright', '--lts-shadow'), about('bright', '--lts-shadow', PHONE)]).toEqual(['0 0 0 2px #111', '0 0 0 1px #111']);
+        expect([about('bright', '--lts-shadow'), about('bright', '--lts-shadow', PHONE)]).toEqual(['0 0 0 2px var(--gah-ink)', '0 0 0 1px var(--gah-ink)']);
     });
 
     it("are Home's: md round Light's photograph, sm on a phone and round the portrait", () => {
@@ -41,6 +41,6 @@ describe('mat steps', () => {
         expect(light).toEqual(['var(--gah-surround-md)', 'var(--gah-surround-sm)']);
         const portrait = read('components/ProfilePicture.module.css');
         expect(portrait).toContain('0 0 0 6px #f8f5ee,\n    0 0 0 7px');
-        expect(portrait).toContain('box-shadow: 0 0 0 5px #fff, 0 0 0 6px #111;');
+        expect(portrait).toContain('box-shadow: 0 0 0 5px #fff, 0 0 0 6px var(--gah-ink);');
     });
 });

@@ -116,7 +116,7 @@ html[data-theme='bright'] {
   --glass-tone: contrast(0.35) brightness(1.5);
   --glass-sheen: linear-gradient(170deg, rgba(255, 255, 255, 0.5), transparent 55%);
   /* The menu stays a framed sheet: a black rule, square, no shadow. */
-  --gah-popover-rule: #111111;
+  --gah-popover-rule: var(--gah-ink);
   --glass-edge: #ffffff;
   --gah-action: #0b0b0b;
   --gah-action-ink: #ffffff;
@@ -164,8 +164,8 @@ html[data-theme='light'] {
 html[data-theme='bright'] {
   --gah-photo-radius: 0px;
   --gah-caption-ink: #1a1a1a;
-  --gah-surround-sm: 0 0 0 5px #ffffff, 0 0 0 6px #111111;
-  --gah-surround-md: 0 0 0 10px #ffffff, 0 0 0 12px #111111;
+  --gah-surround-sm: 0 0 0 5px #ffffff, 0 0 0 6px var(--gah-ink);
+  --gah-surround-md: 0 0 0 10px #ffffff, 0 0 0 12px var(--gah-ink);
   --gah-room-sm: 6px;
   --gah-room-md: 12px;
   --gah-mat-fill: #ffffff;
