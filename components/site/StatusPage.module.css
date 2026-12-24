@@ -25,6 +25,7 @@
 }
 
 .text {
+  text-wrap: balance;
   max-width: 30rem;
   margin: 1.25rem 0 0;
   color: var(--gah-ink-soft);

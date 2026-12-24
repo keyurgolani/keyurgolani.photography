@@ -40,6 +40,12 @@ describe('the page sent ahead of the scripts', () => {
     expect(html).toContain('<div class="actions"><a href="">Try again</a></div>');
   });
 
+  it('breaks its sentence where the real page does', () => {
+    const sentence = /\n\.text \{([^}]*)\}/.exec(read('components/site/StatusPage.module.css'))![1];
+    expect(sentence).toContain('text-wrap: balance');
+    expect(earlyNotFound()).toContain('text-wrap:balance');
+  });
+
   it("paints each theme's own colours", () => {
     const own: Record<string, Record<string, string>> = {};
     const blocks = (css: string, into: Record<string, Record<string, string>>) =>

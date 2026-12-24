@@ -54,7 +54,7 @@ html[data-theme],
 
 /* Nothing to press. */
 nav[aria-label='Primary'],
-footer,
+footer > :not([data-copyright]),
 button,
 [data-no-print],
 [data-continuation],

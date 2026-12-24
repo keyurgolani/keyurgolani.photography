@@ -15,8 +15,9 @@ const profile = (id: string, label: string, overrides: Partial<ExternalDestinati
 
 const contact: ExternalDestination = { id: 'email', kind: 'contact', label: 'someone@example.com', href: 'mailto:someone@example.com', enabled: true };
 
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const labels = () => screen.getAllByRole('link').map((link) => link.textContent);
+/** What each link shows, without what only a screen reader hears. */
+const shown = (link: HTMLElement) => link.textContent?.replace(' (opens in a new tab)', '');
+const labels = () => screen.getAllByRole('link').map(shown);
 
 describe('ExternalLinks', () => {
   it('renders every enabled entry once, in authored order', () => {
@@ -65,13 +66,16 @@ describe('ExternalLinks', () => {
     expect(screen.getByRole('navigation', { name: 'External profiles and contact' })).toBeInTheDocument();
   });
 
-  it('opens every link in the same tab, with no title, and a name that starts with its label', () => {
+  it('opens every page in a new tab and says so, and a contact in place, with no title and a name that starts with its label', () => {
     const destinations = [profile('one', 'One'), profile('two', 'Two', { kind: 'repository', icon: 'github' }), contact];
     render(<ExternalLinks destinations={destinations} />);
-    for (const { label, href } of destinations) {
-      const link = screen.getByRole('link', { name: new RegExp(`^${escape(label)}`) });
+    for (const { kind, label, href } of destinations) {
+      const page = kind !== 'contact';
+      const link = screen.getByRole<HTMLAnchorElement>('link', { name: page ? `${label} (opens in a new tab)` : label });
       expect(link).toHaveAttribute('href', href);
-      expect(link).not.toHaveAttribute('target');
+      expect(link.getAttribute('target')).toBe(page ? '_blank' : null);
+      expect(link.relList.contains('noopener')).toBe(page);
+      expect(link.relList.contains('me')).toBe(page);
       expect(link).not.toHaveAttribute('title');
       expect(link).not.toHaveAttribute('aria-label');
     }
@@ -97,15 +101,16 @@ describe('ExternalLinks', () => {
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('data-brand'))).toEqual(['instagram', 'github', null]);
   });
 
-  it('draws one brand mark on each enabled link in the authored data', () => {
+  it('draws its own brand mark on each enabled link in the authored data', () => {
     render(<ExternalLinks destinations={artist.destinations} />);
     const enabled = artist.destinations.filter((destination) => destination.enabled);
     const links = within(screen.getByRole('navigation', { name: 'External profiles' })).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(enabled.map((destination) => destination.label));
+    expect(links.map(shown)).toEqual(enabled.map((destination) => destination.label));
     links.forEach((link, index) => {
       const marks = link.querySelectorAll('svg[data-icon]');
-      expect(marks).toHaveLength(1);
-      expect(marks[0]).toHaveAttribute('data-icon', enabled[index].icon);
+      const { icon } = enabled[index];
+      // 500px has two, and the stylesheet shows one: the square in a phone's row, the wordmark on a tile.
+      expect([...marks].map((mark) => mark.getAttribute('data-icon'))).toEqual(icon === '500px' ? ['500px', '500px-square'] : [icon]);
     });
   });
 
@@ -119,5 +124,13 @@ describe('ExternalLinks', () => {
     // 500px's wordmark crops to its band so it can render wide. The rest keep the square grid.
     if (icon === '500px') expect(width / height).toBeGreaterThan(3);
     else expect([width, height]).toEqual([24, 24]);
+  });
+
+  it("draws 500px's square mark from the wordmark's own 5", () => {
+    const { container } = render(<ExternalLinks destinations={[profile('one', 'One', { icon: '500px' })]} />);
+    const wordmark = container.querySelector('svg[data-icon="500px"] path')?.getAttribute('d') ?? '';
+    const square = container.querySelector('svg[data-icon="500px-square"]');
+    expect(square).toHaveAttribute('viewBox', '0 0 24 24');
+    expect(wordmark).toContain(square?.querySelectorAll('path')[1].getAttribute('d')?.replace(/z$/, '') ?? 'missing');
   });
 });

@@ -16,6 +16,12 @@ describe('WorkFoot', () => {
     expect(screen.queryByRole('navigation')).toBeNull();
   });
 
+  it('ends on whose photographs these are, on paper too', () => {
+    render(<WorkFoot />);
+    expect(screen.getByText('© Keyur Golani')).toHaveAttribute('data-copyright');
+    expect(screen.getByRole('contentinfo').lastElementChild).toHaveTextContent('© Keyur Golani');
+  });
+
   it("stays inside #16's preview", () => {
     const base = `/curation/preview/rev_${'a'.repeat(64)}/site`;
     render(

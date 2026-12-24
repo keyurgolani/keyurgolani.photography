@@ -1,6 +1,7 @@
 import type { Metadata, ResolvingMetadata } from 'next';
 import React from 'react';
 import { artist } from '../../data/artist';
+import { curly } from '../../lib/site/curly';
 import { pageMetadata } from '../../lib/site/metadata';
 import { portraitShareImage } from '../../lib/siteConfig/portraitVariants';
 import { assertPublishableCopy } from '../../utils/artistProfile';
@@ -21,7 +22,7 @@ assertPublishableCopy(artist.profile);
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
   return {
     title: 'About',
-    description: artist.profile.statementHeading,
+    description: curly(artist.profile.statementHeading),
     ...(await pageMetadata('/about', parent, await portraitShareImage(artist.profile.name))),
   };
 }

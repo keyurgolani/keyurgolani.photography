@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { keepRoads } from '@/components/keepRoads';
 import LinkPending from '@/components/site/LinkPending';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import { skip } from '@/components/site/skip';
@@ -138,9 +139,9 @@ function EntryList({ entries, total, slotRatio }: { entries: SeriesEntry[]; tota
                         <span className={styles.position} data-position="">
                             {entry.position}
                         </span>{' '}
-                        {entry.title !== null && <span className={styles.entryTitle}>{entry.title}</span>}
+                        {entry.title !== null && <span className={styles.entryTitle}>{keepRoads(entry.title)}</span>}
                         {/* The owner's note where there is one, else the description. */}
-                        {(entry.caption ?? entry.description) !== null && <span className={styles.description}>{entry.caption ?? entry.description}</span>}
+                        {(entry.caption ?? entry.description) !== null && <span className={styles.description}>{keepRoads(entry.caption ?? entry.description ?? '')}</span>}
                     </p>
                 </li>
             ))}
@@ -452,7 +453,7 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
                 return (
                     <section key={part.chapter.id} className={styles.chapter} aria-labelledby={headingId}>
                         <h3 id={headingId} className={styles.chapterTitle}>
-                            {part.chapter.title}
+                            {keepRoads(part.chapter.title)}
                         </h3>
                         <EntryList entries={part.entries} total={total} slotRatio={slotRatio} />
                     </section>

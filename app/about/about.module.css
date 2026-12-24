@@ -149,6 +149,23 @@
   object-position: var(--portrait-focus, 50% 50%);
 }
 
+/* The same blur over the image until it's in, then off it. */
+.standIn {
+  position: absolute;
+  inset: 0;
+  background: var(--portrait-focus, 50% 50%) / cover;
+}
+
+.standIn[data-leaving] {
+  animation: stand-in-leaves var(--motion-slow) var(--ease-standard) both;
+}
+
+@keyframes stand-in-leaves {
+  to {
+    opacity: 0;
+  }
+}
+
 .caption {
   /* The name sits on the same mat as the photo, so it starts at the photo's edge, as a print's title does. */
   padding: 0.5rem 0;
@@ -305,9 +322,10 @@
   }
 }
 
-/* The page's end on a phone (AboutFoot.tsx), in the look of Work's. From 40rem up the nav is still in reach. */
+/* The page's end (AboutFoot.tsx): on a phone the links, in the look of Work's. From 40rem up the nav is still in reach,
+   and only the line that says whose photographs these are stays. */
 .foot {
-  display: none;
+  padding: 0 var(--site-gutter) 1.25rem;
 }
 
 @media (max-width: 39.99rem) {
@@ -315,10 +333,24 @@
   .root {
     min-height: 0;
   }
+}
 
+@media (min-width: 40rem) {
+  /* In the empty room under .layout, so the page grows by nothing and still fits a laptop's window whole. At the far
+     side from the portrait's name, which it would crowd. */
   .foot {
-    display: block;
-    padding: 0 var(--site-gutter) 1.25rem;
+    position: relative;
+    margin-top: calc(-0.75rem - 1.6 * var(--gah-type-label));
+    padding-bottom: 0.75rem;
+    text-align: end;
+  }
+
+  .foot > ul {
+    display: none;
+  }
+
+  .foot > p {
+    margin: 0;
   }
 }
 

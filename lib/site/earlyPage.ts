@@ -30,7 +30,7 @@ const STYLE = [
   'li a{padding-inline:clamp(4px,5.2vw - 0.5rem,0.75rem);color:var(--gah-ink-soft)}',
   'main{padding:clamp(1.5rem,4.5vw,4rem) var(--gutter) 3rem}',
   'h1{margin:0;font:400 min(clamp(2.375rem,1.5rem + 3.5vw,4.75rem),18vw)/0.9 n,"Times New Roman",serif;letter-spacing:-0.04em}',
-  'p{max-width:30rem;margin:1.25rem 0 0;color:var(--gah-ink-soft);line-height:1.5}',
+  'p{max-width:30rem;text-wrap:balance;margin:1.25rem 0 0;color:var(--gah-ink-soft);line-height:1.5}',
   '.actions{display:flex;flex-wrap:wrap;gap:0.75rem;margin-top:2rem}',
   '.actions a{padding:0 1rem;border:1px solid var(--gah-rule-strong);border-radius:var(--gah-radius)}',
   '.actions a:first-child{border-color:var(--gah-action-rule,var(--gah-action));background:var(--gah-action);color:var(--gah-action-ink)}',

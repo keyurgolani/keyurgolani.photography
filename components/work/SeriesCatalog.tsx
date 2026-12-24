@@ -1,4 +1,5 @@
 import { coverTravelName } from '@/components/coverTravel';
+import { keepRoads } from '@/components/keepRoads';
 import LinkPending from '@/components/site/LinkPending';
 import { photoCountLabel } from '@/lib/catalog/labels';
 import type { WorkCatalog } from '@/lib/catalog/projections/work';
@@ -68,13 +69,13 @@ export default function SeriesCatalog({ work }: SeriesCatalogProps) {
                                             and keyboard focus brings the whole entry into view (B10). */}
                                         <h2 className={styles.seriesTitle}>
                                             <WorkEntryLink href={series.href} className={styles.link} aria-describedby={describedBy}>
-                                                {series.title}
+                                                {keepRoads(series.title)}
                                                 <LinkPending />
                                             </WorkEntryLink>
                                         </h2>
                                         {series.shortStatement !== null && (
                                             <p id={statementId} className={styles.statement}>
-                                                {series.shortStatement}
+                                                {keepRoads(series.shortStatement)}
                                             </p>
                                         )}
                                         <p id={countId} className={styles.count}>

@@ -115,10 +115,9 @@
   height: 22px;
 }
 
-/* 500px's mark is its wordmark, so it gets the slot's full width. */
+/* 500px's mark is its wordmark. Beside its label it reads as the label said twice, so a row has the square one. */
 .icon[data-icon='500px'] {
-  width: 32px;
-  height: auto;
+  display: none;
 }
 
 /* The underline is the cue that doesn't rely on color. Lit, it thickens and
@@ -191,8 +190,13 @@
   }
 
   .icon[data-icon='500px'] {
+    display: block;
     width: 44px;
     height: auto;
+  }
+
+  .icon[data-icon='500px-square'] {
+    display: none;
   }
 
   .label {

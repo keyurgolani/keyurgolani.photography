@@ -36,6 +36,11 @@ describe('the print sheet', () => {
         expect(source).toContain('aria-label="Primary"');
     });
 
+    it('keeps the line that says whose photographs these are, and drops the rest of a foot', () => {
+        expect(selectors.join(',')).toContain('footer > :not([data-copyright])');
+        expect(selectors.flatMap((selector) => selector.split(/,\s*/))).not.toContain('footer');
+    });
+
     it("gives paper every ink a dark theme sets, so none prints pale", () => {
         const inks = new Set<string>();
         for (const file of ['styles/tokens.css', 'styles/themes.css', 'styles/surfaces/chromatic-chapters.css', 'styles/surfaces/light-takes-shape.css'])

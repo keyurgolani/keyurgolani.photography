@@ -1,6 +1,6 @@
 import type { ExternalDestinationIcon } from '@/data/artist';
 
-type Mark = { viewBox: string; width: number; height: number; path: string };
+type Mark = { viewBox: string; width: number; height: number; path: string; /** A second path, and where it goes. */ inner?: { path: string; transform: string } };
 
 /**
  * Brand marks from Simple Icons (CC0-1.0, https://simpleicons.org), each path
@@ -9,7 +9,7 @@ type Mark = { viewBox: string; width: number; height: number; path: string };
  * band and the mark can render wide enough to read. The width and height hold
  * when no stylesheet applies, and ExternalLinks.module.css sets the real sizes.
  */
-const MARKS: Record<ExternalDestinationIcon, Mark> = {
+const MARKS: Record<ExternalDestinationIcon | '500px-square', Mark> = {
   // simple-icons 16.35.0, icons/instagram.svg
   instagram: {
     viewBox: '0 0 24 24',
@@ -23,6 +23,14 @@ const MARKS: Record<ExternalDestinationIcon, Mark> = {
     width: 40,
     height: 11,
     path: 'M7.451 8.9995A3.0005 3.0005 0 1 0 10.4514 12a3.0275 3.0275 0 0 0-3.0006-3.0005Zm0 5.371A2.3554 2.3554 0 1 1 9.7912 12a2.3704 2.3704 0 0 1-2.3404 2.3704Zm6.448-5.371A3.0005 3.0005 0 1 0 16.8997 12a3.0005 3.0005 0 0 0-3.0005-3.0005Zm0 5.371A2.3554 2.3554 0 1 1 16.2396 12a2.3314 2.3314 0 0 1-2.3404 2.3704zM2.29 10.7997a2.0224 2.0224 0 0 0-1.5903.42V9.6297h2.7005c.09 0 .15-.03.15-.3 0-.2701-.12-.2701-.18-.2701H.3997a.27.27 0 0 0-.27.27V11.97c0 .15.09.18.24.21a.228.228 0 0 0 .27-.06A1.7073 1.7073 0 0 1 2.14 11.4 1.5603 1.5603 0 0 1 3.4902 12.72 1.5183 1.5183 0 0 1 2.17 14.4004h-.18a1.5303 1.5303 0 0 1-1.4103-.9901c-.03-.09-.09-.15-.33-.06-.2401.09-.2701.15-.2401.24a2.1274 2.1274 0 0 0 2.7005 1.2602A2.1274 2.1274 0 0 0 3.9703 12.15 2.1004 2.1004 0 0 0 2.29 10.7998zm16.65-1.7703a1.6263 1.6263 0 0 0-1.4403 1.6203v2.6704c0 .15.12.18.3.18s.3001-.03.3001-.18v-2.6704a1.0082 1.0082 0 0 1 .8702-1.0202.9872.9872 0 0 1 .7501.24.9572.9572 0 0 1 .33.7202 1.2002 1.2002 0 0 1-.21.57A.9452.9452 0 0 1 19 11.55c-.12 0-.21 0-.24.27 0 .1801 0 .2701.15.3001a1.4763 1.4763 0 0 0 .8701-.18 1.6113 1.6113 0 0 0 .8702-1.2602 1.5543 1.5543 0 0 0-1.4463-1.6803.8311.8311 0 0 1-.264.03zm3.9307 1.5602 1.0802-1.0801c.03-.03.12-.12-.06-.3301a.3.3 0 0 0-.2101-.12.156.156 0 0 0-.12.06l-1.0802 1.0802-1.0802-1.1102c-.09-.09-.18-.06-.33.06-.15.12-.15.24-.06.33l1.0801 1.0802-1.0862 1.1102a.228.228 0 0 0-.06.12.252.252 0 0 0 .12.2101.483.483 0 0 0 .21.12.318.318 0 0 0 .1501-.06l1.0802-1.0802 1.0802 1.0802a.156.156 0 0 0 .12.06.3.3 0 0 0 .21-.12c.09-.12.12-.24.03-.3z',
+  },
+  // Drawn here for a phone's row, where the wordmark reads as its label said twice: the wordmark's own 5 in a square.
+  '500px-square': {
+    viewBox: '0 0 24 24',
+    width: 20,
+    height: 20,
+    path: 'M5 .5h14A4.5 4.5 0 0 1 23.5 5v14a4.5 4.5 0 0 1-4.5 4.5H5A4.5 4.5 0 0 1 .5 19V5A4.5 4.5 0 0 1 5 .5Zm0 2A2.5 2.5 0 0 0 2.5 5v14A2.5 2.5 0 0 0 5 21.5h14a2.5 2.5 0 0 0 2.5-2.5V5A2.5 2.5 0 0 0 19 2.5Z',
+    inner: { path: 'M2.29 10.7997a2.0224 2.0224 0 0 0-1.5903.42V9.6297h2.7005c.09 0 .15-.03.15-.3 0-.2701-.12-.2701-.18-.2701H.3997a.27.27 0 0 0-.27.27V11.97c0 .15.09.18.24.21a.228.228 0 0 0 .27-.06A1.7073 1.7073 0 0 1 2.14 11.4 1.5603 1.5603 0 0 1 3.4902 12.72 1.5183 1.5183 0 0 1 2.17 14.4004h-.18a1.5303 1.5303 0 0 1-1.4103-.9901c-.03-.09-.09-.15-.33-.06-.2401.09-.2701.15-.2401.24a2.1274 2.1274 0 0 0 2.7005 1.2602A2.1274 2.1274 0 0 0 3.9703 12.15 2.1004 2.1004 0 0 0 2.29 10.7998z', transform: 'translate(12 12) scale(2.3) translate(-2.05 -12.05)' },
   },
   // simple-icons 16.35.0, icons/flickr.svg
   flickr: {
@@ -40,9 +48,21 @@ const MARKS: Record<ExternalDestinationIcon, Mark> = {
   },
 };
 
-/** A monochrome brand mark in `currentColor`, hidden from assistive technology. */
+/**
+ * A monochrome brand mark in `currentColor`, hidden from assistive technology. 500px gets both of its marks, and
+ * ExternalLinks.module.css shows the one that fits.
+ */
 export default function ExternalLinkIcon({ icon, className }: { icon: ExternalDestinationIcon; className?: string }) {
-  const { viewBox, width, height, path } = MARKS[icon];
+  return (
+    <>
+      <MarkSvg icon={icon} className={className} />
+      {icon === '500px' && <MarkSvg icon="500px-square" className={className} />}
+    </>
+  );
+}
+
+function MarkSvg({ icon, className }: { icon: keyof typeof MARKS; className?: string }) {
+  const { viewBox, width, height, path, inner } = MARKS[icon];
   return (
     <svg
       viewBox={viewBox}
@@ -55,6 +75,7 @@ export default function ExternalLinkIcon({ icon, className }: { icon: ExternalDe
       className={className}
     >
       <path d={path} />
+      {inner && <path d={inner.path} transform={inner.transform} />}
     </svg>
   );
 }

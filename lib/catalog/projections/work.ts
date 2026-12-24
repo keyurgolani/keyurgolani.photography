@@ -2,8 +2,9 @@
 import 'server-only';
 import type { CatalogContent, CatalogReader, RouteBuilder } from '../reader';
 import type { Crop, FocalPoint, SeriesRecord } from '../types';
+import { curly } from '../../site/curly';
 import { imageOf, type Ladder } from './ladder';
-import { CENTER, focal, openableSeries, text, type ScreenCatalog } from './shared';
+import { CENTER, focal, openableSeries, words, type ScreenCatalog } from './shared';
 
 /**
  * #3's Work read model: the series catalog on `/work`, from one compiled
@@ -117,9 +118,9 @@ export function workCatalogOf(source: WorkSource, routes: Pick<RouteBuilder, 'se
             id: record.id,
             slug: record.slug,
             href: routes.seriesHref(record.slug),
-            title: record.title,
+            title: curly(record.title),
             ...(record.cover?.wide === true ? { wide: true as const } : {}),
-            shortStatement: text(record.shortStatement),
+            shortStatement: words(record.shortStatement),
             derived: { photoCount: record.derived.photoCount },
             cover: coverOf(record, members, series.length < PREVIEWED),
         });

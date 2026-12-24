@@ -4,7 +4,9 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { WORD_ICON } from '@/components/iconSizes';
 import IntentPrefetchLink from '@/components/IntentPrefetchLink';
+import { keepRoads } from '@/components/keepRoads';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
+import Copyright from '@/components/site/Copyright';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 // Types only: the projection pulls the catalog schema and node:crypto in, which must stay out of the client bundle.
 import type { PublishedViewerPhoto } from '@/lib/catalog/projections/viewer';
@@ -343,16 +345,16 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                 <div className={styles.lead}>
                     {!placeOnly && (
                         <h2 id={readingId} className={photo.title === null ? 'sr-only' : styles.title}>
-                            {photo.title ?? positionText(position, total)}
+                            {keepRoads(photo.title ?? positionText(position, total))}
                         </h2>
                     )}
-                    {photo.caption !== null && <p className={styles.caption}>{photo.caption}</p>}
+                    {photo.caption !== null && <p className={styles.caption}>{keepRoads(photo.caption)}</p>}
                 </div>
                 {(showDescription || (photo.description === null && pendingCopy !== null)) && (
                     // The words follow the title as they are. Only the pending copy, a note and not the photograph's words, takes the label.
                     <div className={styles.description} aria-hidden={showDescription && altShown ? true : undefined}>
                         {showDescription ? (
-                            <p className={styles.descriptionText}>{photo.description}</p>
+                            <p className={styles.descriptionText}>{keepRoads(photo.description ?? '')}</p>
                         ) : (
                             <>
                                 <p className={styles.label}>{DESCRIPTION_LABEL}</p>
@@ -391,14 +393,15 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                         </div>
                     </div>
                 )}
-                {/* The Viewer stops at the last photograph, so its words end with the way on. Last, so it moves nothing. */}
+                {/* The Viewer stops at the last photograph, so its words end with the way on. After them, so it moves nothing. */}
                 {nextSeries && (
                     <p>
                         <IntentPrefetchLink href={seriesHref(nextSeries.slug)} className={styles.control}>
-                            {NEXT_SERIES_LABEL} {nextSeries.title}
+                            {NEXT_SERIES_LABEL} {keepRoads(nextSeries.title)}
                         </IntentPrefetchLink>
                     </p>
                 )}
+                <Copyright />
             </section>
         </>
     );

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Copyright from '@/components/site/Copyright';
 import LinkPending from '@/components/site/LinkPending';
 import { navItems } from '@/components/site/nav';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
@@ -10,7 +11,7 @@ import { WORK_TITLE_ID } from './titleId';
 
 /**
  * Work's end, with its nav thousands of pixels above: a rule, the way back up to the title, then the other sections'
- * links, in the nav's words. Not a nav: SiteNav is the page's one navigation landmark.
+ * links, in the nav's words, and whose photographs they are. Not a nav: SiteNav is the page's one navigation landmark.
  */
 export default function WorkFoot() {
   const routes = useSiteRoutes();
@@ -31,6 +32,7 @@ export default function WorkFoot() {
             </li>
           ))}
       </ul>
+      <Copyright />
     </footer>
   );
 }

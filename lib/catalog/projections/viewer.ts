@@ -8,9 +8,10 @@ import { sequencePosition } from '../order';
 import type { CatalogContent, CatalogReader } from '../reader';
 import { REVISION_ID_RE } from '../schema';
 import type { SeriesRecord } from '../types';
+import { curly } from '../../site/curly';
 import { imageOf, type Ladder } from './ladder';
 import { shareImageOf, type ShareImage } from './share';
-import { foldLetterCase, nextOpenSeries, openableSeries, routeSlug, seriesParams, text, type ScreenCatalog } from './shared';
+import { foldLetterCase, nextOpenSeries, openableSeries, routeSlug, seriesParams, text, words, type ScreenCatalog } from './shared';
 
 /**
  * #7's Viewer read model: one photograph in one series, from one compiled
@@ -188,7 +189,7 @@ function described(alt: Photo['alt'], position: number, total: number): Pick<Pub
     if (alt.kind === 'decorative') return { description: null, alt: '', descriptionPending: false, namedByPlace: false };
     // Carried over with no description yet: named by its place, once, as the legacy Gallery named it. Nothing is pending.
     if (alt.kind === 'position') return { description: null, alt: photoImageAlt({ position, total }), descriptionPending: false, namedByPlace: true };
-    const description = alt.kind === 'described' ? text(alt.text) : null;
+    const description = alt.kind === 'described' ? words(alt.text) : null;
     if (description === null) return { description: null, alt: '', descriptionPending: true, namedByPlace: false };
     return { description, alt: description, descriptionPending: false, namedByPlace: false };
 }
@@ -280,12 +281,12 @@ export function viewerPhotoOf(source: ViewerSource, slug: unknown, photoId: unkn
         kind: 'ok',
         viewer: {
             catalogRevision: source.revisionId,
-            series: { id: series.id, slug: series.slug, title: series.title, accent: accent(series.accent) },
+            series: { id: series.id, slug: series.slug, title: curly(series.title), accent: accent(series.accent) },
             photo: {
                 id: record.id,
-                title: text(record.title),
+                title: words(record.title),
                 ...described(record.alt, position.index + 1, position.total),
-                caption: text(record.caption),
+                caption: words(record.caption),
                 // Compile never writes a bad set; a hand-written revision can. The Viewer never points outside the revision's derivatives.
                 image,
                 shareImage: image === null ? null : shareImageOf(record),
@@ -296,7 +297,7 @@ export function viewerPhotoOf(source: ViewerSource, slug: unknown, photoId: unkn
             total: position.total,
             previousPhotoId: position.previousPhotoId,
             nextPhotoId: position.nextPhotoId,
-            ...(nextSeries && { nextSeries: { slug: nextSeries.slug, title: nextSeries.title } }),
+            ...(nextSeries && { nextSeries: { slug: nextSeries.slug, title: curly(nextSeries.title) } }),
         },
     };
 }

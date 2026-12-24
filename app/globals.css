@@ -86,6 +86,13 @@ h1, h2, h3, h4, h5, h6 {
     letter-spacing: -0.02em;
 }
 
+/* The one line that says whose photographs these are (components/site/Copyright.tsx), the quietest words on a page. */
+[data-copyright] {
+    margin: 1.25rem 0 0;
+    color: var(--gah-ink-muted);
+    font-size: var(--gah-type-label);
+}
+
 /* Reduced-motion baseline for every route: animations and transitions end at
    once, so fades, cross-fades, shimmer, and pulses still reach their end
    state without moving. It sets no transform, which would break centering. */

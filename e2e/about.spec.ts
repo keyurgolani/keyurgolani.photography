@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import sharp from 'sharp';
 import { artist } from '../data/artist';
+import { curly } from '../lib/site/curly';
 import { expectNoA11yViolations } from './support/a11y';
 import { STAND_IN_PORTRAIT } from './support/aboutPortrait';
 import { expectFocusRingVisible, expectNoFadeOnBlur, expectRingNotClipped } from './support/focus';
@@ -20,7 +21,7 @@ const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' }
 const navLinks = (page: Page) => primary(page).getByRole('link');
 const themeControl = (page: Page) => page.getByRole('button', { name: /^Theme:/ });
 const links = (page: Page) => page.getByRole('navigation', { name: /^External profiles( and contact)?$/ }).getByRole('link');
-const source = (page: Page) => links(page).filter({ hasText: /^Site source$/ });
+const source = (page: Page) => links(page).filter({ hasText: /^Site source \(opens in a new tab\)$/ });
 
 /** Stops with an aria-label report it, links without one their href, and the theme control its rendered name. */
 const focusedStop = (page: Page) =>
@@ -57,9 +58,10 @@ test('Tab goes through the skip link and SiteNav, its theme control last, then t
     expect(back).toEqual(stops.slice(0, -1).reverse());
 });
 
-test('a phone ends on Home and Work, close under the links, and a wider window has no foot', async ({ page, isMobile }) => {
+test('a phone ends on Home and Work, close under the links, and a wider window has only whose photographs these are', async ({ page, isMobile }) => {
     await openAbout(page);
     const foot = page.getByRole('contentinfo').getByRole('link');
+    await expect(page.getByRole('contentinfo').getByText('© Keyur Golani')).toBeVisible();
     if (!isMobile) return expect(foot).toHaveCount(0);
     await expect(foot).toHaveText(['Home', 'Work']);
     await expectMinTargetSize(foot, 44);
@@ -158,7 +160,8 @@ test('the Site source link and the rest drop their focus ring at once on blur', 
 // The portrait is the generated stand-in the servers read from their site
 // config folder (e2e/support/write-site-config.ts), never a committed file.
 
-const { profile } = artist;
+/** The profile as a visitor reads it: typed with straight marks, shown with curled ones. */
+const profile = { ...artist.profile, statementHeading: curly(artist.profile.statementHeading), statementParagraphs: artist.profile.statementParagraphs.map(curly) };
 /** Absorbs subpixel layout. */
 const SLACK = 0.5;
 
@@ -643,7 +646,7 @@ test.describe('with JavaScript disabled', () => {
         await expect(paragraphs(page)).toHaveText(profile.statementParagraphs);
         await expect(portrait(page).getByRole('img', { name: STAND_IN_PORTRAIT.alt, exact: true })).toBeVisible();
         await expect(portrait(page).locator('figcaption')).toHaveText(caption);
-        await expect(links(page)).toHaveText(ENABLED.map((destination) => destination.label));
+        await expect(links(page)).toHaveText(ENABLED.map((destination) => `${destination.label} (opens in a new tab)`));
         await expect(page).toHaveTitle('About · Keyur Golani Photography');
         await expect(page.locator('head meta[name="description"]')).toHaveAttribute('content', profile.statementHeading);
         expect(await readabilityProblems(page)).toEqual([]);
