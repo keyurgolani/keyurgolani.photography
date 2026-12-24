@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverSizes, entrySizes, SLOT_RATIO, TALL_SLOT_RATIO, tallCover } from '../seriesCopy';
+import { coverSizes, entrySizes, nextSizes, SLOT_RATIO, TALL_SLOT_RATIO, tallCover } from '../seriesCopy';
 
 // The series cover is drawn at its own shape, at most 82svh tall (72svh on a laptop), in the column: the window less its two gutters,
 // clamp(1rem, 3.3vw, 3rem) each (styles/tokens.css). #6's size rule then asks for the narrower of the column and the
@@ -42,5 +42,12 @@ describe('a sequence thumbnail\'s sizes', () => {
             '(min-width: 64rem) calc(16.67vw - 1.33rem), (min-width: 40rem) calc(22vw - 0.83rem), (min-width: 30rem) calc(33.33vw - 0.83rem), calc(100vw - 2rem)',
         );
         expect(entrySizes({ width: 800, height: 1000 }, TALL_SLOT_RATIO)).toBe(entrySizes(null, TALL_SLOT_RATIO));
+    });
+});
+
+describe('the next series\' cover\'s sizes', () => {
+    it('asks for the column on a phone, and past it for no more than the photograph at 60vh', () => {
+        expect(nextSizes({ width: 2400, height: 1600 })).toBe('(max-width: 27.99rem) calc(100vw - 2rem), min(26rem, 90vh)');
+        expect(nextSizes({ width: 1600, height: 2400 })).toBe('(max-width: 27.99rem) calc(100vw - 2rem), min(26rem, 40vh)');
     });
 });
