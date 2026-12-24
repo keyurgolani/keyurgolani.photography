@@ -655,6 +655,16 @@ test('a screen reader hears the description once, from the image, on a direct lo
     }
 });
 
+test('at 320 px the series name is whole on its one row, and stays whole with WCAG\'s text spacing', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openViewer(page, P[1]);
+    const cut = () => header(page).getByRole('heading', { level: 1 }).evaluate((title) => title.scrollWidth - title.clientWidth);
+    expect(await cut()).toBeLessThanOrEqual(0);
+    expect((await header(page).boundingBox())!.height, 'one row').toBeLessThanOrEqual(60.5);
+    await page.addStyleTag({ content: '* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; line-height: 1.5 !important; }' });
+    expect(await cut(), 'spaced').toBeLessThanOrEqual(0);
+});
+
 test('Tab runs Close, Zoom, Previous, Next, and the technical toggle, and Enter and Space work on each', async ({ page }) => {
     await openViewer(page, P[1]);
     const names: string[] = [];

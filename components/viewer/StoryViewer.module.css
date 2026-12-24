@@ -162,7 +162,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
+  /* Closer on a small phone, where the buttons' own padding keeps the title clear of them. */
+  gap: 0.5rem clamp(0.25rem, 5vw - 0.75rem, 1rem);
   min-height: var(--viewer-header);
   /* The accent rule is a hairline, so the photograph is the loudest thing on screen. The padding takes the rest of the
      4 px every height here counts for it. */
@@ -225,6 +226,14 @@
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Under 360 px a name that fits as set can still run out of room with a visitor's own letter spacing, so there it
+   wraps instead of being cut. */
+@media (max-width: 22.4rem) {
+  .series {
+    white-space: normal;
+  }
 }
 
 .position {
