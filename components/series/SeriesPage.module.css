@@ -780,12 +780,14 @@
 /* On a computer, and on a phone held sideways, the title and the statement stand beside the whole cover. The title and
    the cover start level, so what's read first is still what's first in the page: the title, the cover, the statement
    (contract rule 6). The cover's column is only as wide as the cover needs, and it's as tall as the screen leaves under
-   the menu and the link over the title. In Black it meets the screen's edge on the right alone. */
+   the menu and the link over the title, though never under half of it, since enlarged text took all of that. The title's
+   longest word sets the least width of its own column, so it never breaks inside a word. In Black the cover meets the
+   screen's edge on the right alone. */
 @media (min-width: 64rem), (min-width: 35rem) and (max-height: 30rem) {
   .page > [data-cover] {
-    --cover-height: min(82svh, 100svh - var(--site-nav-height) - 9rem);
+    --cover-height: clamp(50svh, 100svh - var(--site-nav-height) - 9rem, 82svh);
     display: grid;
-    grid-template: auto auto 1fr / minmax(0, 1fr) min(62%, var(--cover-height) * (var(--ratio)), var(--file-width));
+    grid-template: auto auto 1fr / minmax(min-content, 1fr) minmax(0, min(62%, var(--cover-height) * (var(--ratio)), var(--file-width)));
     column-gap: clamp(2rem, 4vw, 5rem);
     align-items: start;
     padding-top: calc(var(--page-top) - 0.75rem);
@@ -793,6 +795,8 @@
 
   .page > [data-cover] > * {
     grid-column: 1 / -1;
+    /* The title alone says how narrow its column may be, not the next series' cover across both. */
+    contain: inline-size;
   }
 
   .page > [data-cover] > .header {
@@ -803,6 +807,11 @@
   [data-cover] .back,
   [data-cover] .title {
     grid-column: 1;
+  }
+
+  [data-cover] .title {
+    max-width: 60vw;
+    overflow-wrap: break-word;
   }
 
   [data-cover] .back {
@@ -825,12 +834,13 @@
 /* A low window has no room to spare over the title. */
 @media (min-width: 64rem) and (max-height: 44rem), (min-width: 35rem) and (max-height: 30rem) {
   .page > [data-cover] {
-    --cover-height: calc(100svh - var(--site-nav-height) - 4.5rem);
+    --cover-height: max(50svh, 100svh - var(--site-nav-height) - 4.5rem);
     padding-top: 0.5rem;
   }
 
+  /* The link's box has the room at default text; larger words fill it. */
   [data-cover] .back {
-    margin-bottom: 0;
+    margin-bottom: calc(1rem - 16px);
   }
 }
 
