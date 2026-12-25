@@ -540,6 +540,17 @@ test('on a wide screen, Zoom keeps the stage, Previous and Next, and the reading
     }
 });
 
+test('on a phone, Zoom on an upright photograph leaves the arrows under the thumb', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'The narrow layout.');
+    await page.goto(`${origin()}${href(P[3], 'ridge')}`);
+    await waitForHydration(page);
+    const places = async () => [await page.locator('[data-viewer-stage]').boundingBox(), await next(page).boundingBox(), await previous(page).boundingBox()];
+    const before = await places();
+    await zoom(page).click();
+    await expect(page.locator('[data-zoomed]')).toHaveCount(1);
+    expect(await places()).toEqual(before);
+});
+
 test('on a phone, the stage takes the screen less a fixed reading allowance, with the photograph centered in it, and the reading area runs on to the foot of the page', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile', 'The narrow layout.');
     await page.setViewportSize({ width: 390, height: 844 });

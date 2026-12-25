@@ -448,11 +448,10 @@
   touch-action: auto;
 }
 
-/* Zoomed, the photograph keeps the largest variant's width and the box scrolls, so a drag pans it both ways and never moves the Viewer. Pinch zoom is never turned off. */
+/* Zoomed, the photograph keeps the largest variant's width and the box scrolls, so a drag pans it both ways and never moves the Viewer. Pinch zoom is never turned off.
+   The stage keeps its height, so Zoom never moves Previous, Next or the words under the photograph. */
 .viewport[data-zoomed] {
   --viewer-bleed: 0px;
-  height: auto;
-  max-height: var(--viewer-stage-height);
   overflow: auto;
   place-items: safe center;
   /* Pans both ways and pinches, as auto does, but no browser double-tap zoom: a double-tap here is the Viewer's Zoom (useDoubleTap). */
@@ -480,15 +479,6 @@
   outline-offset: calc(-1 * var(--focus-ring-width));
   box-shadow: inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark);
   pointer-events: none;
-}
-
-/* On a wide screen the zoomed stage keeps the fitted one's height, padding included, so Zoom never moves Previous, Next
-   or the words under the photograph. A phone's keeps its own (below), and an upright tablet's its fixed stage. */
-@media (min-width: 48rem), (min-width: 30rem) and (max-height: 29.99rem) {
-  .viewport[data-zoomed] {
-    height: var(--viewer-phone-stage, calc(var(--viewer-stage-height) + 2 * var(--viewer-stage-pad)));
-    max-height: none;
-  }
 }
 
 /* The fitted box, from the record's shape (--ratio, set inline) before a byte
@@ -602,8 +592,7 @@
 
 /* Until the title fits whole in that room, the stage's ground takes it, so the first screen never cuts through the title. */
 @media (min-width: 48rem) and (min-height: 40rem) and (max-height: 44.59rem) {
-  .viewport,
-  .viewport[data-zoomed] {
+  .viewport {
     height: calc(100dvh - var(--viewer-header));
   }
 }
@@ -1028,12 +1017,6 @@
     --viewer-bleed: 0px;
     height: var(--viewer-phone-stage);
     padding-block: var(--viewer-stage-pad) 0;
-  }
-
-  /* Zoomed, the stage grows to the zoomed photograph up to its cap, as before 9a: the zoomed box sizes itself. It never
-     shrinks below the fixed stage, so Zoom never pulls the arrows and the reading area up under a finger. */
-  .viewport[data-zoomed] {
-    min-height: var(--viewer-phone-stage);
   }
 
   .previous,
