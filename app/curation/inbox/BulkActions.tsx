@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, startTransition, useActionState, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Fragment, startTransition, useActionState, useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Check } from 'lucide-react';
 import styles from '../curator.module.css';
 import { EARLIER_ROW, keepPage } from '../keepPage';
@@ -13,8 +13,11 @@ import { carryDraft, forgetPicks, holdsDraft, lastSeries, rememberedPicks, remem
 import { boxesOf, pressTick, sayTicked, setTicks, TICKED_EVENT, type Ticked } from './ticks';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
 import { oneLine } from '@/lib/catalog/plain-text';
-import { BULK_FORM_ID, BULK_IDLE, bulkNotes, DEFER_LABEL, NO_DESCRIPTION_NOTE, type InboxBulkState } from '@/lib/curation/inbox-view';
+import { BULK_FORM_ID, BULK_IDLE, BULK_KINDS, bulkNotes, DEFER_LABEL, NO_DESCRIPTION_NOTE, type InboxBulkState } from '@/lib/curation/inbox-view';
 import { describeHref, describeLabel } from '@/lib/curation/series-view';
+
+/** What a ticked row can take: an approval, only Decide later, or, once it's approved in no series, being left out on purpose or listed again. */
+type Takes = 'approve' | 'defer' | 'leaveOut' | 'listAgain';
 
 export interface BulkRow {
     /** The row's name of its own (rowLabels()), which its checkbox says after "Select". */
@@ -102,10 +105,15 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series:
         if (into === '' && last !== null && series.some((option) => option.id === last)) setInto(last);
         setChoosing(!choosing);
     };
-    useEffect(() => {
+    // Before a row that moved to another group looks for its tick: leaving it out changes no version, so its value is the same.
+    useLayoutEffect(() => {
         if (state.status === 'idle') return;
         const done = new Set(state.results.filter((result) => result.status === 'done').map((result) => result.eventId));
         forgetPicks(rememberedPicks().filter((pick) => done.has(pick.split(':')[0])));
+    }, [state]);
+    useEffect(() => {
+        if (state.status === 'idle') return;
+        const done = new Set(state.results.filter((result) => result.status === 'done').map((result) => result.eventId));
         for (const entry of deferred.current) {
             const [id, version] = entry.split(':');
             if (done.has(id)) carryDraft(id, Number(version), Number(version) + 1);
@@ -118,13 +126,14 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series:
     const intoRef = useRef<HTMLButtonElement>(null);
     const answerRef = useRef<HTMLDivElement>(null);
     // The rows' own boxes hold the ticks, so the bar counts them there: after every tick, and whenever the rows changed.
-    const [count, setCount] = useState({ ticked: 0, fresh: 0, all: 0 });
+    const [count, setCount] = useState({ ticked: 0, fresh: 0, leaveOut: 0, listAgain: 0, all: 0 });
     const lastTicked = useRef<HTMLInputElement | null>(null);
     const recount = useCallback(() => {
         const all = boxesOf(formRef.current);
         const ticked = all.filter((box) => box.checked);
-        const now = { ticked: ticked.length, fresh: ticked.filter((box) => box.dataset.approvable !== 'no').length, all: all.length };
-        setCount((was) => (was.ticked === now.ticked && was.fresh === now.fresh && was.all === now.all ? was : now));
+        const taking = (what: Takes) => ticked.filter((box) => box.dataset.takes === what).length;
+        const now = { ticked: ticked.length, fresh: taking('approve'), leaveOut: taking('leaveOut'), listAgain: taking('listAgain'), all: all.length };
+        setCount((was) => ((Object.keys(now) as (keyof typeof now)[]).every((key) => was[key] === now[key]) ? was : now));
     }, []);
     useEffect(recount, [recount, rows, state]);
     useEffect(() => {
@@ -149,6 +158,8 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series:
     const picked = count.ticked > 0;
     /** Nothing ticked is a new photograph, which is all an approval takes (gc-10). */
     const noneNew = picked && count.fresh === 0;
+    /** Every row ticked is approved already, so the bar offers only what one of those can take. */
+    const settled = picked && count.leaveOut + count.listAgain === count.ticked;
     useEffect(() => {
         // The bar comes up over the foot of the list, so a row ticked there scrolls clear of it.
         const box = picked ? lastTicked.current : null;
@@ -191,13 +202,14 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series:
         // Only a bulk button sends this form, so a submit no bulk button made, as Enter on a box can be, sends nothing.
         // Where Enter on a box would press the first button, the box stops it (PickBox). The form's data takes the
         // checked boxes the form owns by their `form` attribute, outside it in the rows.
-        if (!(submitter instanceof HTMLButtonElement) || submitter.name !== 'intent' || !['defer', 'unassigned', 'series'].includes(submitter.value)) return;
-        if (noneNew && submitter.value !== 'defer') return;
+        if (!(submitter instanceof HTMLButtonElement) || submitter.name !== 'intent' || !(BULK_KINDS as readonly string[]).includes(submitter.value)) return;
+        const approves = submitter.value === 'unassigned' || submitter.value === 'series';
+        if (noneNew && approves) return;
         const form = new FormData(event.currentTarget);
         form.set(submitter.name, submitter.value);
         // An approval saves only what the server holds, so a row with words typed here and not saved isn't sent.
         const picked = form.getAll('items').map(String);
-        const held = submitter.value !== 'defer' ? picked.filter((value) => holdsDraft(value.split(':')[0])) : [];
+        const held = approves ? picked.filter((value) => holdsDraft(value.split(':')[0])) : [];
         const sent = picked.length === 0 || held.length < picked.length;
         if (held.length > 0) {
             form.delete('items');
@@ -244,20 +256,30 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series:
                         Clear
                     </button>
                 </p>
-                {canDefer ? (
+                {canDefer && !settled ? (
                     // Short on screen beside the second, so both fit one row beside the count that says what they act on; the name always says it.
                     <button type="submit" name="intent" value="defer" className={styles.button} aria-label={`${DEFER_LABEL} on selected`} {...off}>
                         {canUnassign ? DEFER_LABEL : `${DEFER_LABEL} on selected`}
                     </button>
                 ) : null}
-                {canUnassign ? (
+                {canUnassign && !settled ? (
                     <button type="submit" name="intent" value="unassigned" className={styles.button} aria-label="Leave unassigned: selected rows" aria-describedby="bulk-unassigned-hint" {...approveOff}>
                         Leave unassigned
                     </button>
                 ) : null}
-                {canUnassign ? (
+                {canUnassign && !settled ? (
                     <button type="button" className={styles.button} aria-expanded={choosing && !noneNew} aria-controls="bulk-into" aria-describedby={noneNew ? 'bulk-unassigned-hint' : undefined} onClick={() => noneNew || choose()} {...submitOff(noneNew)}>
                         Put in series
+                    </button>
+                ) : null}
+                {count.leaveOut > 0 ? (
+                    <button type="submit" name="intent" value="leaveOut" className={styles.button} aria-label="Leave out on purpose: selected rows" {...off}>
+                        Leave out on purpose
+                    </button>
+                ) : null}
+                {count.listAgain > 0 ? (
+                    <button type="submit" name="intent" value="listAgain" className={styles.button} aria-label="List again: selected rows" {...off}>
+                        List again
                     </button>
                 ) : null}
             </div>
@@ -294,7 +316,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series:
                     </button>
                 </div>
             ) : null}
-            {canUnassign ? (
+            {canUnassign && !settled ? (
                 <p className={styles.hint} id="bulk-unassigned-hint">
                     {noneNew ? NONE_NEW : BULK_HINT}
                 </p>
@@ -348,7 +370,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series:
  * look at it and coming back leaves the selection as it was. Only the rows on the page are ever sent. With Shift held,
  * a press ticks every row from the last one pressed (pressTick()).
  */
-export function PickBox({ id, value, approvable = true }: { id: string; value: string; approvable?: boolean }) {
+export function PickBox({ id, value, takes = 'approve' }: { id: string; value: string; takes?: Takes }) {
     const ref = useRef<HTMLInputElement>(null);
     useEffect(() => {
         if (!ref.current || ref.current.checked || !rememberedPicks().includes(value)) return;
@@ -361,5 +383,5 @@ export function PickBox({ id, value, approvable = true }: { id: string; value: s
         if (shiftKey) event.target.focus({ preventScroll: true });
     };
     // Shift would otherwise select the text of the rows between, and leave them marked.
-    return <input ref={ref} onMouseDown={(event) => event.shiftKey && event.preventDefault()} onChange={press} autoComplete="off" className={styles.pickBox} type="checkbox" name="items" data-approvable={approvable ? undefined : 'no'} form={BULK_FORM_ID} id={id} value={value} onKeyDown={keepEnterOffChoices} />;
+    return <input ref={ref} onMouseDown={(event) => event.shiftKey && event.preventDefault()} onChange={press} autoComplete="off" className={styles.pickBox} type="checkbox" name="items" data-takes={takes} form={BULK_FORM_ID} id={id} value={value} onKeyDown={keepEnterOffChoices} />;
 }

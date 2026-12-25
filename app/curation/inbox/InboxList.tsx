@@ -13,9 +13,9 @@ import { BADGE_LABELS, fileParts, itemName, summaryText, visibilityNote, titleAd
 
 type ReadyView = Extract<InboxView, { state: 'ready' }>;
 
-/** Where a row is listed: its group, but approved photographs in no series, and the items the library holds, are listed apart. */
-type ListGroup = ItemGroup | 'no-series' | 'held';
-const listGroupOf = (item: InboxItem): ListGroup => (item.held ? 'held' : item.group === 'settled' && item.noSeries ? 'no-series' : item.group);
+/** Where a row is listed: its group, but approved photographs in no series, those left out on purpose, and the items the library holds, are listed apart. */
+type ListGroup = ItemGroup | 'no-series' | 'left-out' | 'held';
+const listGroupOf = (item: InboxItem): ListGroup => (item.held ? 'held' : item.leftOut ? 'left-out' : item.group === 'settled' && item.noSeries ? 'no-series' : item.group);
 
 const GROUP_HEADINGS: Record<Exclude<ListGroup, 'judgment' | 'held'>, string> = {
     unplaced: 'No longer placed',
@@ -23,6 +23,7 @@ const GROUP_HEADINGS: Record<Exclude<ListGroup, 'judgment' | 'held'>, string> = 
     deferred: 'Left for later',
     'no-series': 'Approved, in no series',
     placed: 'Already placed',
+    'left-out': 'Left out on purpose',
     settled: 'Settled',
 };
 
@@ -41,7 +42,7 @@ function Pick({ item, label, pickable }: { item: InboxItem; label: string; picka
     if (!pickable) return <span className={styles.pickSpacer} aria-hidden="true" />;
     return (
         <label className={styles.pick}>
-            <PickBox key={`${item.id}:${item.version}`} id={`pick-${item.id}`} value={`${item.id}:${item.version}`} approvable={item.type === 'new'} />
+            <PickBox key={`${item.id}:${item.version}`} id={`pick-${item.id}`} value={`${item.id}:${item.version}`} takes={item.noSeries ? 'leaveOut' : item.leftOut ? 'listAgain' : item.type === 'new' ? 'approve' : 'defer'} />
             <span className={styles.visuallyHidden}>Select {label}</span>
         </label>
     );
@@ -207,11 +208,12 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
     const choices = new Map(shown.items.map((item) => [item.id, bulkChoices(item)]));
     const canDefer = [...choices.values()].some((choice) => choice.defer);
     const canUnassign = [...choices.values()].some((choice) => choice.unassigned);
-    const bulk = canDefer || canUnassign;
-    const pickOf = (item: InboxItem) => (bulk ? { label: labels.get(item.id) ?? itemName(item), pickable: (choices.get(item.id)?.defer ?? false) || (choices.get(item.id)?.unassigned ?? false) } : null);
+    const picks = new Map([...choices].map(([id, choice]) => [id, Object.values(choice).some(Boolean)]));
+    const bulk = [...picks.values()].some(Boolean);
+    const pickOf = (item: InboxItem) => (bulk ? { label: labels.get(item.id) ?? itemName(item), pickable: picks.get(item.id) ?? false } : null);
     const judgment = shown.items.filter((item) => item.group === 'judgment' && !item.held);
     // #17's held items stand as a group of their own, in readItems()'s order.
-    const others = (['unplaced', 'waiting', 'deferred', 'no-series', 'held', 'placed', 'settled'] as const).map((group) => ({ group, items: shown.items.filter((item) => listGroupOf(item) === group) }));
+    const others = (['unplaced', 'waiting', 'deferred', 'no-series', 'held', 'placed', 'left-out', 'settled'] as const).map((group) => ({ group, items: shown.items.filter((item) => listGroupOf(item) === group) }));
     const empty = view.items.length === 0 && view.problems.length === 0;
     const rows: Record<string, BulkRow> = Object.fromEntries(shown.items.map((item) => [item.id, { label: labels.get(item.id) ?? itemName(item), href: rowHref(item, listQuery), photoId: item.photoId }]));
     const intoSeries = view.series.map((option) => ({ id: option.id, label: `${option.label}${visibilityNote(option)}` }));

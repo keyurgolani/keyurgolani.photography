@@ -28,6 +28,8 @@ vi.mock('../actions', () => {
         restoreItem: make('restore'),
         releaseItem: make('release'),
         resolveItem: make('resolve'),
+        leaveOutItem: make('leaveOut'),
+        listAgainItem: make('listAgain'),
         bulkItems: async () => ({ status: 'idle' }),
     };
 });
