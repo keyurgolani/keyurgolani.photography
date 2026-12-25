@@ -67,6 +67,26 @@ describe('photographs that arrive together (fc-3)', () => {
         expect(JSON.stringify(shown)).not.toContain('17:10');
     });
 
+    it('stand by folder, the one with the earliest photograph first, though its files came in between (curator-4)', async () => {
+        const w = await pass([
+            { path: 'walks/1.jpg', taken: '2026-12-03T10:00:00' },
+            { path: 'kutch/2.jpg', taken: '2026-12-04T10:00:00' },
+            { path: 'top.jpg', taken: '2026-12-02T10:00:00' },
+            { path: 'walks/3.jpg', taken: '2026-12-05T10:00:00' },
+            { path: 'kutch/4.jpg', taken: '2026-12-01T10:00:00' },
+        ]);
+        const inOrder = ['kutch/4.jpg', 'kutch/2.jpg', 'top.jpg', 'walks/1.jpg', 'walks/3.jpg'];
+        expect((await view()).items.map((item) => item.sourcePath)).toEqual(inOrder);
+        // Approved together, they still go into the series as they were taken.
+        const before = (await readAuthoredRecord(w.f.root, 'series', DRAFT))!.photoIds;
+        const form = new FormData();
+        form.set('base', 'none');
+        form.set('series', DRAFT);
+        for (const path of inOrder) form.append('items', `${w.idOf(path)}:1`);
+        expect(await runInboxBulk('series', form)).toMatchObject({ status: 'done' });
+        expect((await readAuthoredRecord(w.f.root, 'series', DRAFT))!.photoIds).toEqual([...before, ...['kutch/4', 'top', 'walks/1', 'kutch/2', 'walks/3'].map((name) => w.photoOf(`${name}.jpg`))]);
+    });
+
     it('go into a series in that order, whatever order the form sent, after what the series already holds', async () => {
         const w = await pass(FILES);
         const before = (await readAuthoredRecord(w.f.root, 'series', DRAFT))!.photoIds;

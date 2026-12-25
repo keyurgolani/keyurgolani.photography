@@ -229,7 +229,9 @@ describe('the bulk actions', () => {
 
     it('put a checkbox on each row a bulk action can take, named for the row, and none on a settled one, a missing source (S1) or a saved series it would drop (S2)', () => {
         render(<InboxList view={view({ items: [...three(), item(5, { seriesChosen: true, status: 'deferred', group: 'deferred' })] })} query={ANY} />);
-        const boxes = screen.getAllByRole('checkbox');
+        const [folder, ...boxes] = screen.getAllByRole('checkbox');
+        // Their folder's own box comes first, over them (curator-4).
+        expect(folder).toHaveAccessibleName('Select the 2 in trips/');
         expect(boxes.map((box) => box.getAttribute('aria-label') ?? box.closest('label')?.textContent)).toEqual(['Select photo-1.jpg', 'Select photo-2.jpg']);
         expect(boxes.map((box) => (box as HTMLInputElement).value)).toEqual([`${EVT(1)}:2`, `${EVT(2)}:5`]);
         expect(screen.getByRole('button', { name: 'Decide later on selected' })).toBeInTheDocument();
@@ -247,7 +249,7 @@ describe('the bulk actions', () => {
         expect(rows).toHaveLength(4);
         expect(list.querySelectorAll(':scope > ul > li > a[data-row], :scope > div > ul > li > a[data-row]')).toHaveLength(4);
         for (const row of rows) expect(row.closest('form')).toBeNull();
-        for (const box of screen.getAllByRole('checkbox') as HTMLInputElement[]) {
+        for (const box of screen.getAllByRole('checkbox', { name: /^Select photo-/ }) as HTMLInputElement[]) {
             expect(box.closest('form')).toBeNull();
             expect(box.form).toBe(bulk);
         }
@@ -259,7 +261,7 @@ describe('the bulk actions', () => {
         render(<InboxList view={view({ items: three() })} query={ANY} />);
         const bulk = document.getElementById('inbox-bulk') as HTMLElement;
         const count = within(bulk).getByRole('status', { name: 'Rows selected' });
-        const boxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+        const boxes = screen.getAllByRole('checkbox', { name: /^Select photo-/ }) as HTMLInputElement[];
         expect(bulk).not.toHaveAttribute('data-picked');
         fireEvent.click(boxes[1]);
         expect(bulk).toHaveAttribute('data-picked', 'true');
@@ -274,6 +276,49 @@ describe('the bulk actions', () => {
         expect(rememberedPicks()).toEqual([]);
         // The bar went, so the focus is back on the first row that was ticked.
         expect(boxes[0]).toHaveFocus();
+    });
+
+    it('tick a folder from its heading, which shows all, some or none of its rows ticked (curator-4)', () => {
+        const rows = [item(1), item(2), item(3), item(4, { sourcePath: 'walks/a.jpg' }), item(5, { sourcePath: 'walks/b.jpg' })];
+        const page = render(<InboxList view={view({ items: rows })} query={ANY} />);
+        const folder = screen.getByRole('checkbox', { name: 'Select the 3 in trips/' }) as HTMLInputElement;
+        const row = (n: number) => document.getElementById(`pick-${EVT(n)}`) as HTMLInputElement;
+        const ticks = () => [1, 2, 3, 4, 5].map((n) => row(n).checked);
+        fireEvent.click(folder);
+        expect(ticks()).toEqual([true, true, true, false, false]);
+        expect(screen.getByRole('status', { name: 'Rows selected' })).toHaveTextContent('3 selected');
+        expect(rememberedPicks()).toHaveLength(3);
+        fireEvent.click(row(2));
+        expect([folder.checked, folder.indeterminate]).toEqual([false, true]);
+        // The tab keeps them, so the heading comes back as it was.
+        page.unmount();
+        render(<InboxList view={view({ items: rows })} query={ANY} />);
+        const again = screen.getByRole('checkbox', { name: 'Select the 3 in trips/' }) as HTMLInputElement;
+        expect(again.indeterminate).toBe(true);
+        fireEvent.click(again);
+        expect(ticks()).toEqual([true, true, true, false, false]);
+        fireEvent.click(again);
+        expect(ticks()).toEqual([false, false, false, false, false]);
+        expect(document.getElementById('inbox-bulk')).not.toHaveAttribute('data-picked');
+    });
+
+    it('tick every row between two presses with Shift, across folders, and untick them the same way (curator-4)', () => {
+        render(<InboxList view={view({ items: [item(1), item(2), item(3), item(4, { sourcePath: 'walks/a.jpg' }), item(5, { sourcePath: 'walks/b.jpg' })] })} query={ANY} />);
+        const row = (n: number) => document.getElementById(`pick-${EVT(n)}`) as HTMLInputElement;
+        const ticks = () => [1, 2, 3, 4, 5].map((n) => row(n).checked);
+        fireEvent.click(row(2));
+        fireEvent.click(row(4), { shiftKey: true });
+        expect(ticks()).toEqual([false, true, true, true, false]);
+        expect(screen.getByRole('status', { name: 'Rows selected' })).toHaveTextContent('3 selected');
+        expect(rememberedPicks()).toHaveLength(3);
+        fireEvent.click(row(3), { shiftKey: true });
+        expect(ticks()).toEqual([false, true, false, false, false]);
+    });
+
+    it('say how many of a folder are on this page, where it goes on to the next (curator-4)', () => {
+        render(<InboxList view={view({ items: Array.from({ length: 60 }, (_, index) => item(index + 1)) })} query={ANY} />);
+        const box = screen.getByRole('checkbox', { name: 'Select the 50 on this page in trips/' });
+        expect(box.closest('label')).toHaveTextContent('50 of 60');
     });
 
     it('ask which series Put in series means, offer the last one, and send it with the ticked rows (m-250)', async () => {

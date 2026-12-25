@@ -74,6 +74,8 @@ describe('the public routes', () => {
             'app/curation/inbox/EventBadge.tsx',
             // The list's header and its filters' fold.
             'app/curation/inbox/FilterFold.tsx',
+            // Round five: a folder's heading, which ticks its rows.
+            'app/curation/inbox/FolderPick.tsx',
             // Opens the next item inside the page after an approval.
             'app/curation/inbox/InPage.tsx',
             'app/curation/inbox/InboxDetailView.tsx',
@@ -96,6 +98,7 @@ describe('the public routes', () => {
             'app/curation/inbox/journey.ts',
             'app/curation/inbox/loading.tsx',
             'app/curation/inbox/page.tsx',
+            'app/curation/inbox/ticks.ts',
             // #14: the wait for hydration that the Inbox's bulk and item forms share.
             'app/curation/inbox/useHydrated.ts',
             // Round four: what this tab keeps of a reason, a path or a new series' title.

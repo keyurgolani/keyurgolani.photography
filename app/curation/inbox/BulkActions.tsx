@@ -1,12 +1,13 @@
 'use client';
 
-import { Fragment, startTransition, useActionState, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, startTransition, useActionState, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Check } from 'lucide-react';
 import styles from '../curator.module.css';
 import { EARLIER_ROW, keepPage } from '../keepPage';
 import { bulkItems } from './actions';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
-import { carryDraft, forgetPicks, holdsDraft, lastSeries, rememberedPicks, rememberPick, rememberSeries } from './journey';
+import { carryDraft, forgetPicks, holdsDraft, lastSeries, rememberedPicks, rememberSeries } from './journey';
+import { boxesOf, pressTick, sayTicked, setTicks, TICKED_EVENT, type Ticked } from './ticks';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
 import { BULK_FORM_ID, BULK_IDLE, bulkNotes, DEFER_LABEL } from '@/lib/curation/inbox-view';
 
@@ -28,9 +29,6 @@ interface BulkActionsProps {
     /** The first checkbox's ID, which a refusal about the selection links to. */
     firstPick: string | null;
 }
-
-/** The rows' checkboxes, which stand outside the form that owns them. */
-const boxesOf = (form: HTMLFormElement | null) => [...(form?.elements ?? [])].filter((element): element is HTMLInputElement => element instanceof HTMLInputElement && element.name === 'items');
 
 const sendBulk = keepPage(bulkItems);
 /** Why an approval left a row alone: what's typed on it is in this tab only, which the server can't see. */
@@ -96,23 +94,29 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
             lastTicked.current = target.checked ? target : null;
             recount();
         };
+        // A folder's box, or a range, sets the rows' own boxes, which say nothing themselves.
+        const set = (event: Event) => {
+            const { ticked, from } = (event as CustomEvent<Ticked>).detail;
+            lastTicked.current = ticked ? from : null;
+            recount();
+        };
         document.addEventListener('change', heard);
-        return () => document.removeEventListener('change', heard);
+        document.addEventListener(TICKED_EVENT, set);
+        return () => {
+            document.removeEventListener('change', heard);
+            document.removeEventListener(TICKED_EVENT, set);
+        };
     }, [recount]);
     const picked = count.ticked > 0;
     /** Nothing ticked is a new photograph, which is all an approval takes (gc-10). */
     const noneNew = picked && count.fresh === 0;
     useEffect(() => {
         // The bar comes up over the foot of the list, so a row ticked there scrolls clear of it.
-        if (picked) lastTicked.current?.closest('li')?.scrollIntoView?.({ block: 'nearest' });
+        const box = picked ? lastTicked.current : null;
+        (box?.closest('li') ?? box?.closest('label'))?.scrollIntoView?.({ block: 'nearest' });
     }, [picked]);
     const tickAll = (ticked: boolean) => {
-        const change = boxesOf(formRef.current).filter((box) => box.checked !== ticked);
-        for (const box of change) {
-            box.checked = ticked;
-            rememberPick(box.value, ticked);
-        }
-        recount();
+        const change = setTicks(boxesOf(formRef.current), ticked);
         // Clearing takes the bar away, and the focus with it, so it goes back to the first row that was ticked.
         if (!ticked) change[0]?.focus({ preventScroll: true });
     };
@@ -130,8 +134,15 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
         const heard = ({ target }: Event) => {
             if ((target instanceof HTMLInputElement && target.checked && target.form?.id === BULK_FORM_ID) || (target instanceof HTMLSelectElement && target.id === 'bulk-series')) setTicked(state);
         };
+        const set = (event: Event) => {
+            if ((event as CustomEvent<Ticked>).detail.ticked) setTicked(state);
+        };
         document.addEventListener('change', heard);
-        return () => document.removeEventListener('change', heard);
+        document.addEventListener(TICKED_EVENT, set);
+        return () => {
+            document.removeEventListener('change', heard);
+            document.removeEventListener(TICKED_EVENT, set);
+        };
     }, [state]);
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -266,12 +277,21 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
  * A row's checkbox for the bulk actions, which InboxList's Pick puts beside the row's link. It's this form's by its
  * `form` attribute, and its own client component so that it takes keepEnterOffChoices(): Enter on a ticked box would
  * otherwise send this form by its first button, Decide later on selected. The tab keeps its tick, so opening an item to
- * look at it and coming back leaves the selection as it was. Only the rows on the page are ever sent.
+ * look at it and coming back leaves the selection as it was. Only the rows on the page are ever sent. With Shift held,
+ * a press ticks every row from the last one pressed (pressTick()).
  */
 export function PickBox({ id, value, approvable = true }: { id: string; value: string; approvable?: boolean }) {
     const ref = useRef<HTMLInputElement>(null);
     useEffect(() => {
-        if (ref.current && rememberedPicks().includes(value)) ref.current.checked = true;
+        if (!ref.current || ref.current.checked || !rememberedPicks().includes(value)) return;
+        ref.current.checked = true;
+        sayTicked({ ticked: false, from: null });
     }, [value]);
-    return <input ref={ref} onChange={(event) => rememberPick(value, event.target.checked)} autoComplete="off" className={styles.pickBox} type="checkbox" name="items" data-approvable={approvable ? undefined : 'no'} form={BULK_FORM_ID} id={id} value={value} onKeyDown={keepEnterOffChoices} />;
+    const press = (event: ChangeEvent<HTMLInputElement>) => {
+        const { shiftKey } = event.nativeEvent as MouseEvent;
+        pressTick(event.target, shiftKey === true);
+        if (shiftKey) event.target.focus({ preventScroll: true });
+    };
+    // Shift would otherwise select the text of the rows between, and leave them marked.
+    return <input ref={ref} onMouseDown={(event) => event.shiftKey && event.preventDefault()} onChange={press} autoComplete="off" className={styles.pickBox} type="checkbox" name="items" data-approvable={approvable ? undefined : 'no'} form={BULK_FORM_ID} id={id} value={value} onKeyDown={keepEnterOffChoices} />;
 }

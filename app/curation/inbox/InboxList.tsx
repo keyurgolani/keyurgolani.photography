@@ -1,13 +1,14 @@
 import { Fragment, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import styles from '../curator.module.css';
+import FolderPick from './FolderPick';
 import { ArrivingThumbnail, PictureNote, PictureWatch, RowThumbnail } from './ArrivingPicture';
 import BulkActions, { PickBox, type BulkRow } from './BulkActions';
 import EmptyArrival from './EmptyArrival';
 import EventBadge from './EventBadge';
 import FilterFold from './FilterFold';
 import ReturnToRow from './ReturnToRow';
-import { ageLabel, ANY_QUERY, bulkChoices, inboxQueryString, listPage, rowLabels, STATUS_FILTERS, TYPE_FILTERS, type InboxQuery } from '@/lib/curation/inbox-list';
+import { ageLabel, ANY_QUERY, bulkChoices, inboxQueryString, listPage, matchesQuery, rowLabels, STATUS_FILTERS, TYPE_FILTERS, type InboxQuery } from '@/lib/curation/inbox-list';
 import { BADGE_LABELS, fileParts, itemName, summaryText, visibilityNote, titleAdds, type InboxItem, type InboxView, type ItemGroup } from '@/lib/curation/inbox-view';
 
 type ReadyView = Extract<InboxView, { state: 'ready' }>;
@@ -110,15 +111,15 @@ function folderRuns(items: readonly InboxItem[]): FolderRun[] {
     return runs;
 }
 
-/** One group's rows, each folder named once above its own. `label` names the group's lists. */
-function Rows({ items, label, row }: { items: readonly InboxItem[]; label: string; row: (item: InboxItem, folder: string | null) => ReactNode }) {
+/** One group's rows, each folder named once above its own, by `heading`. `label` names the group's lists. */
+function Rows({ items, label, row, heading }: { items: readonly InboxItem[]; label: string; row: (item: InboxItem, folder: string | null) => ReactNode; heading: (folder: string, items: readonly InboxItem[]) => ReactNode }) {
     const runs = folderRuns(items);
     // Under another folder's heading a file at the library's top would read as in that folder, so it says where it is.
     const top = runs.some((run) => run.heading !== null) ? 'Top folder' : null;
     const own = (item: InboxItem) => (folderOf(item) === null ? (item.type === 'library-unavailable' ? null : top) : `${folderOf(item)}/`);
     return runs.map((run) => (
         <Fragment key={run.items[0].id}>
-            {run.heading === null ? null : <p className={styles.folder}>{run.heading}/</p>}
+            {run.heading === null ? null : heading(run.heading, run.items)}
             <ul className={styles.items} aria-label={run.heading === null ? label : `${label}, ${run.heading}`}>
                 {run.items.map((item) => row(item, run.heading === null ? own(item) : null))}
             </ul>
@@ -218,10 +219,17 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
     const making = shown.items.filter((item) => item.making && !item.waiting).map((item) => item.id);
     const range = shown.total === 0 ? null : shown.pages > 1 ? `Showing ${shown.from} to ${shown.to} of ${shown.total} items` : filtered ? `${shown.total} ${shown.total === 1 ? 'item matches' : 'items match'} these filters` : null;
     const link = (item: InboxItem, folder: string | null) => <ItemLink key={item.id} item={item} folder={folder} selected={item.id === selectedId} query={listQuery} readAt={view.readAt} pick={pickOf(item)} />;
+    /** A folder's heading, which ticks its rows where a bulk action could take two or more of them. */
+    const heading = (folder: string, items: readonly InboxItem[]) => {
+        const boxes = items.filter((item) => pickOf(item)?.pickable).map((item) => `pick-${item.id}`);
+        if (boxes.length < 2) return <p className={styles.folder}>{folder}/</p>;
+        const all = shown.pages === 1 ? items.length : view.items.filter((item) => matchesQuery(item, query) && listGroupOf(item) === listGroupOf(items[0]) && folderOf(item) === folder).length;
+        return <FolderPick folder={`${folder}/`} boxes={boxes} total={all > items.length ? all : undefined} />;
+    };
     const groups = (
         <>
             {judgment.length > 0 ? (
-                <Rows items={judgment} label="Needs a decision" row={link} />
+                <Rows items={judgment} label="Needs a decision" row={link} heading={heading} />
             ) : view.items.length > 0 && !filtered ? (
                 <p className={styles.empty} id="inbox-empty" tabIndex={-1}>
                     Nothing needs a decision right now.
@@ -238,14 +246,14 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
                                     {HELD_HEADING} ({view.held})
                                 </h2>
                             </summary>
-                            <Rows items={items} label={HELD_HEADING} row={link} />
+                            <Rows items={items} label={HELD_HEADING} row={link} heading={heading} />
                         </details>
                     ) : (
                         <div key={group}>
                             <h2 className={styles.groupHeading} id={`group-${group}`}>
                                 {GROUP_HEADINGS[group]}
                             </h2>
-                            <Rows items={items} label={GROUP_HEADINGS[group]} row={link} />
+                            <Rows items={items} label={GROUP_HEADINGS[group]} row={link} heading={heading} />
                         </div>
                     ),
                 )}
