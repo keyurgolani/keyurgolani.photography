@@ -224,7 +224,8 @@
 /* On an upright phone or tablet the photograph is whole above the words (HomeSequence.module.css), which stand on the ground, so
    there's nothing to wash. Where a long title, large text or a failure's note lifts them past its foot, the ground comes up
    with them, to the copy's top, in place of every wash above. The words are the ground's ink there
-   (useCopyTone.ts). */
+   (useCopyTone.ts). Before that's measured, or with no script to, none of it comes up: a guess at the title covered a
+   tablet's photograph's foot. */
 @media (max-width: 68.75rem) and (orientation: portrait) {
   /* Bare round the photograph here, so Dark's is its own, not the black behind a full screen. */
   .root {
@@ -232,7 +233,7 @@
   }
 
   .vignette {
-    --home-hold-at: calc(100% - var(--home-copy-top, 66%) + 0.75rem) !important;
+    --home-hold-at: calc(100% - var(--home-copy-top, 100%) + 0.75rem) !important;
     background: linear-gradient(0deg, var(--home-ground, #000) var(--home-hold-at), transparent calc(var(--home-hold-at) + 1rem)) !important;
   }
 

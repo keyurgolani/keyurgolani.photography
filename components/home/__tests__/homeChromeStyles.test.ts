@@ -148,3 +148,11 @@ describe("Home's words before the photograph is measured", () => {
     expect(stops).toEqual(['home-words 0%, 80%', 'home-words-in from']);
   });
 });
+
+describe('the ground behind the words on an upright phone or tablet', () => {
+  it('waits for the title to be measured, so a guess never covers the foot of the photograph', () => {
+    const holds: string[] = [];
+    sheet.walkDecls('--home-hold-at', (decl) => void (decl.important && holds.push(decl.value)));
+    expect(holds).toEqual(['calc(100% - var(--home-copy-top, 100%) + 0.75rem)']);
+  });
+});
