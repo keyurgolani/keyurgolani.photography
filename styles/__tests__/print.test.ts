@@ -67,6 +67,19 @@ describe('the print sheet', () => {
         }
     });
 
+    it("sizes Home's photograph by the sheet where the screen sizes it by its slide, which has no height on paper", () => {
+        const set = (selector: string) => {
+            const values: Record<string, string> = {};
+            sheet.walkRules((rule) => {
+                if (rule.selectors.includes(selector)) rule.walkDecls((decl) => void (values[decl.prop] = decl.value));
+            });
+            return values;
+        };
+        expect(read('components/home/HomeSequence.module.css')).toContain('container-type: size');
+        expect(set('[data-photo-id]')['container-type']).toBe('normal');
+        expect(set('[data-photo-id] > picture')).toMatchObject({ width: 'auto', height: 'auto' });
+    });
+
     it("prints Home's photograph as wide as the sheet, whatever size the screen asked for, and a tall one whole", () => {
         const image: Record<string, string> = {};
         sheet.walkRules((rule) => {

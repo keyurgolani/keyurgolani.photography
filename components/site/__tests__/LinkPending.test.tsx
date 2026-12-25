@@ -32,6 +32,14 @@ describe('a link whose page is on the way', () => {
     for (const link of links) expect(link.querySelector('[data-pending]')).not.toBeVisible();
   });
 
+  it('a photograph dims behind any link of its own that is waiting: Close, the next series, or the name', () => {
+    const css = fs.readFileSync(path.join(process.cwd(), 'components/viewer/StoryViewer.module.css'), 'utf8');
+    expect(css).toMatch(/\.viewer:has\(\[aria-busy='true'\], \[data-pending\]\) \[data-viewer-current\] \{\s*animation: waiting/);
+    for (const [file, link] of [['StoryViewer.tsx', 'NEXT_SERIES_LABEL}'], ['ViewerChrome.tsx', '{CLOSE_LABEL}'], ['ViewerCopyright.tsx', '{COPYRIGHT}']]) {
+      expect(fs.readFileSync(path.join(process.cwd(), 'components/viewer', file), 'utf8'), link).toMatch(new RegExp(`${link.replace(/[{}]/g, '\\$&')}[^<]*<LinkPending />`));
+    }
+  });
+
   it.each(['components/work/SeriesCatalog.module.css', 'components/series/SeriesPage.module.css', 'app/about/about.module.css'])('%s lowers and thickens a waiting end link', (file) => {
     const css = fs.readFileSync(path.join(process.cwd(), file), 'utf8');
     expect(css).toMatch(/\.(footLink|allWork):is\(:active, :has\(\[data-pending\]\)\) \{\s*text-decoration-thickness: 2px/);
