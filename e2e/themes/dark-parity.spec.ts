@@ -20,7 +20,7 @@ import { INBOX_HYDRATION_TIMEOUT, waitForInboxForms } from '../../test/helpers/i
 // Dark is the site as the base has it, exactly. This loads the same page states from two builds, the base
 // (PARITY_BASE_DIR) and the head, on the same fixtures, a dark device and reduced motion. The base was `next` before
 // the five themes (be35250a) until v2.1.0, whose three rounds of polish changed Dark on purpose, page by page, with the
-// owner's yes to each, as the fourth round (#310) did after it. It's `next` with all four in now, so the gate holds Dark
+// owner's yes to each, as the fourth and fifth rounds (#310, #316) did after it. It's `next` with all five in now, so the gate holds Dark
 // to the polished site, and no departure is named against it.
 //
 // The gate is computed style (the lead's ruling, 2026-10-29; spec §10; test/helpers/parityWalk.ts). The base doesn't render
@@ -345,6 +345,16 @@ async function open(
     else if (!pair.gateOnly) await Promise.race([pair.act?.(page).catch(() => undefined), page.waitForTimeout(3000)]);
     if (!js && head) await pair.headNoJsAct?.(page);
     await settleImages();
+    // A photograph opened before its own file is in stands on the series page's copy, over its blur (StoryViewer.tsx).
+    // Once the file is in, that copy is covered, and whether there was one, and at which width, hangs on the line's
+    // speed, in either build. So it goes before the walk, from a photograph that's in; the blur under it stays compared.
+    if (js) {
+        await page.evaluate(() => {
+            for (const image of document.querySelectorAll<HTMLImageElement>('[data-surface="viewer"] img')) {
+                if (image.complete && image.naturalWidth > 0) image.style.backgroundImage = image.style.backgroundImage.replace(/^url\("https?:[^"]*"\), /, '');
+            }
+        });
+    }
     if (motion && js) {
         await page.evaluate(() => {
             for (const animation of document.getAnimations()) {
@@ -1136,7 +1146,7 @@ const STYLE_DETAILS = path.join(OUT, 'dark-styles.details');
 /** A walk of `pair` in one build: every element's computed style and box, and the tokens, from a fresh settled load. */
 /**
  * The gate's named allowances (spec §10): a departure of Dark from the base, sanctioned by name, with why. None since the
- * base moved to `next` with the polish in, v2.1.0's and the fourth round's. Name one here for a change that means to
+ * base moved to `next` with the polish in, v2.1.0's, the fourth round's and the fifth's. Name one here for a change that means to
  * move Dark in a small way, and move the base (PARITY_BASE in .github/workflows/ci.yml) for one that changes whole pages.
  */
 const ALLOWANCES: Allowance[] = [];
