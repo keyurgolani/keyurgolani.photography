@@ -468,7 +468,6 @@ describe('the page', () => {
         const derived = content.series[0].derived;
         const years = [derived.capturedFrom, derived.capturedTo].map((date) => date?.slice(0, 4));
         expect(rows).toEqual([
-            { term: 'Photographs', source: 'published-sequence', text: '6' },
             { term: 'Captured', source: 'capture-dates', text: `${years[0]} to ${years[1]}5 of 6 dated` },
             { term: 'Locations', source: 'photograph-records', text: 'Fixture location oneFixture location two2 of 6 with a place' },
         ]);
@@ -487,10 +486,10 @@ describe('the page', () => {
         expect([...(row?.querySelectorAll('dd li') ?? [])].map((place) => place.textContent)).toEqual(places);
     });
 
-    it('shows one year when every date falls in it, and no Captured row when nothing is dated', async () => {
+    it('shows one year when every date falls in it, and no facts at all when nothing is dated or placed', async () => {
         const doc = await documentOf('fixture-b');
         const terms = [...doc.querySelectorAll('section[aria-labelledby="series-facts"] dt')].map((term) => term.textContent);
-        expect(terms).toEqual(['Photographs', 'Captured']);
+        expect(terms).toEqual(['Captured']);
         const year = content.series[1].derived.capturedFrom?.slice(0, 4);
         expect(doc.querySelector('dd[data-source="capture-dates"]')?.textContent).toBe(String(year));
         const undated = structuredClone(content);
@@ -499,7 +498,7 @@ describe('the page', () => {
         delete undated.series[1].derived.capturedTo;
         state.catalog = served(undated);
         const bare = await documentOf('fixture-b');
-        expect([...bare.querySelectorAll('section[aria-labelledby="series-facts"] dt')].map((term) => term.textContent)).toEqual(['Photographs']);
+        expect(bare.querySelector('section[aria-labelledby="series-facts"]')).toBeNull();
     });
 
     it('shows the cover as the one decisive photograph, loaded at once, with its description, focal point, and crop', async () => {

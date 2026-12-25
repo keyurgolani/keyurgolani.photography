@@ -33,9 +33,13 @@ export const NEXT_SERIES = 'Next series';
  */
 export const ALL_WORK_TOP_NAME = `${ALL_WORK}, back to the series list`;
 
-/** The derived facts, under a heading of their own, so none reads as authored copy. A fact that only some of the photographs carry says how many. */
+/**
+ * The derived facts, under a heading of their own, so none reads as authored copy. A fact that only some of the photographs
+ * carry says how many. How many there are is under the cover ("4 of 20"), so with no year and no place there's no block.
+ */
 function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
     const captured = facts.captured;
+    if (captured === null && facts.locations === null) return null;
     const dated = captured && datedNote(captured.datedCount, total);
     const placed = facts.locations && placedNote(facts.locations.placedCount, total);
     return (
@@ -44,10 +48,6 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
                 {FACTS_HEADING}
             </h2>
             <dl className={styles.factList}>
-                <div className={styles.fact}>
-                    <dt>Photographs</dt>
-                    <dd data-source={facts.photoCount.source}>{facts.photoCount.value}</dd>
-                </div>
                 {captured !== null && (
                     <div className={styles.fact}>
                         <dt>Captured</dt>
