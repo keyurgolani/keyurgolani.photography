@@ -10,7 +10,7 @@ vi.mock('../actions', () => {
     const make = (action: string) => async (_previous: InboxActionState, form: FormData) => ({ status: 'done', action, eventId: String(form.get('eventId')), message: 'Done.', serial: 1 });
     return Object.fromEntries(['approve', 'edit', 'defer', 'dismiss', 'retry', 'reopen', 'confirm', 'bind', 'archive', 'restore', 'release', 'resolve'].map((name) => [`${name}Item`, make(name)]));
 });
-vi.mock('../../series/actions', () => ({ saveSeries: async () => ({ status: 'done', action: 'edit', seriesId: 'ser_harbor', message: 'Saved.', serial: 1 }) }));
+vi.mock('../../series/actions', () => ({ createSeries: async () => ({ status: 'idle' }), saveSeries: async () => ({ status: 'done', action: 'edit', seriesId: 'ser_harbor', message: 'Saved.', serial: 1 }) }));
 
 const { default: ItemActions } = await import('../ItemActions');
 const { default: SeriesEditForm } = await import('../../series/SeriesEditForm');

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, CircleAlert } from 'lucide-react';
 import styles from '../curator.module.css';
 import { setArrivalSlot } from './arrivalSlot';
 import { itemUrl, takeArrival, type Arrival } from './journey';
@@ -41,18 +41,20 @@ export default function ArrivalStrip({ itemId }: { itemId: string }) {
 }
 
 /**
- * The answer and the way back to the item it decided, in the done tone. The list's empty state shows the same. With
+ * The answer and the way back to the item it decided, in the done tone, or
+ * the change tone for a photograph approved into no series, whose way back is to
+ * put it in one. The list's empty state shows the same. With
  * `next`, there's a photograph under it, whose form puts its "Put this next one in … too" beside the way back.
  */
 export function ArrivalNote({ arrival, next = false }: { arrival: Arrival; next?: boolean }) {
     return (
-        <div className={`${styles.notice} ${styles.arrival}`} data-tone="done" data-state="done">
-            <Check size={17} aria-hidden="true" />
+        <div className={`${styles.notice} ${styles.arrival}`} data-tone={arrival.noSeries ? 'change' : 'done'} data-state="done">
+            {arrival.noSeries ? <CircleAlert size={17} aria-hidden="true" /> : <Check size={17} aria-hidden="true" />}
             <p>{arrival.message}</p>
             <div className={styles.arrivalWays}>
                 {next ? <span ref={setArrivalSlot} style={{ display: 'contents' }} /> : null}
                 <a className={styles.linkButton} href={itemUrl(arrival.from)}>
-                    Open {arrival.fromName} again
+                    {arrival.noSeries ? `Put ${arrival.fromName} in a series` : `Open ${arrival.fromName} again`}
                 </a>
             </div>
         </div>

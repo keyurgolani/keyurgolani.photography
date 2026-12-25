@@ -1,7 +1,10 @@
 import { references, ReferenceScanError, type AssetReference } from '../catalog/references';
 import type { AuthoredSeries } from '../catalog/types';
 import { readAuthoredSeries } from '../catalog/working-layer';
-import { approvalReopened, settledByPlacement, settlesByPlacement, unplacedApproval, type CurationEvent } from './events';
+import type { Registry } from '../identity/types';
+import { readRegistry } from '../identity/registry';
+import { approvalReopened, approvedInNoSeries, settledByPlacement, settlesByPlacement, unplacedApproval, type CurationEvent } from './events';
+import { listEvents } from './repository';
 
 /**
  * Where each photograph is placed, for the inbox's judgment count: the
@@ -84,6 +87,8 @@ export interface ItemPlacements {
     reopened: Map<string, string>;
     /** Approved items whose photo nothing holds now (unplacedApproval()), each with the series their last approval named. */
     unplaced: Map<string, string>;
+    /** Approved items whose photo nothing holds (approvedInNoSeries()), those in `unplaced` too. */
+    noSeries: Set<string>;
     /** Why no map could be filled, or null. */
     unknown: ReferenceScanError | null;
 }
@@ -96,18 +101,27 @@ const approvedNew = (event: CurationEvent) => event.type === 'new' && event.stat
  * could be either. When it can't tell, the maps stay empty, so each item
  * counts as stored.
  */
-export async function placedItems(root: string, events: readonly CurationEvent[]): Promise<ItemPlacements> {
+export async function placedItems(root: string, events: readonly CurationEvent[], registry: Registry | null = null): Promise<ItemPlacements> {
     const placed = new Map<string, string>();
     const reopened = new Map<string, string>();
     const unplaced = new Map<string, string>();
-    if (!events.some((event) => settlesByPlacement(event) || approvedNew(event))) return { placed, reopened, unplaced, unknown: null };
+    const noSeries = new Set<string>();
+    if (!events.some((event) => settlesByPlacement(event) || approvedNew(event))) return { placed, reopened, unplaced, noSeries, unknown: null };
     const index = await placementIndex(root);
-    if ('unknown' in index) return { placed, reopened, unplaced, unknown: index.unknown };
+    if ('unknown' in index) return { placed, reopened, unplaced, noSeries, unknown: index.unknown };
     for (const event of events) {
         const found = event.photoId === null ? undefined : index.get(event.photoId);
         if (found && settledByPlacement(event, found)) (approvalReopened(event) ? reopened : placed).set(event.id, `its photo is in ${found.holders.join(' and ')}`);
         const series = unplacedApproval(event, found?.holders ?? []);
         if (series !== null) unplaced.set(event.id, series);
+        if (event.photoId !== null && approvedInNoSeries(event, found?.holders ?? [], registry?.photos[event.photoId])) noSeries.add(event.id);
     }
-    return { placed, reopened, unplaced, unknown: null };
+    return { placed, reopened, unplaced, noSeries, unknown: null };
+}
+
+/** How many approved photographs are in no series, for Publish: as many as the Inbox lists under its In no series filter. */
+export async function countInNoSeries(root: string): Promise<number> {
+    const { events } = await listEvents(root);
+    const registry = await readRegistry(root);
+    return (await placedItems(root, events, registry)).noSeries.size;
 }

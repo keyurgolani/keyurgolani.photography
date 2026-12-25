@@ -429,7 +429,7 @@ describe('the detail', () => {
         renderInbox();
         const series = screen.getByRole('combobox', { name: 'Series' });
         expect(series).toHaveValue('ser_harbor');
-        expect(within(series).getAllByRole('option').map((option) => option.textContent)).toEqual(['Harbor', 'Draft series (draft)', 'Leave unassigned']);
+        expect(within(series).getAllByRole('option').map((option) => option.textContent)).toEqual(['Harbor', 'Draft series (draft)', 'Leave unassigned', 'New series…']);
         const position = screen.getByRole('combobox', { name: 'Position in the series' });
         expect(position).toHaveValue(`after:${P(1)}`);
         expect(within(position).getAllByRole('option').map((option) => option.textContent)).toEqual([
@@ -679,9 +679,19 @@ describe('the forms', () => {
     it('send "Leave unassigned" when it is the shown default, as it is with no rules file', async () => {
         renderInbox(view({ selected: detail({ suggestions: { series: { value: null, confidence: 'low', producedBy: 'rules@none', producedAt: '2026-02-01T00:00:00.000Z', evidence: [] }, placement: null } }) }));
         expect(screen.getByRole('combobox', { name: 'Series' })).toHaveValue('unassigned');
-        await press(screen.getByRole('button', { name: 'Approve into draft' }));
+        await press(screen.getByRole('button', { name: 'Approve, no series' }));
         expect(sent.forms[0].fields).toMatchObject({ series: 'unassigned', intent: 'approve' });
-        expect(sent.forms[0].fields.seriesTouched).toBeUndefined();
+                expect(sent.forms[0].fields.seriesTouched).toBeUndefined();
+    });
+
+    it('name Approve for no series only while the Series list says so', () => {
+        renderInbox();
+        const choose = (value: string) => fireEvent.change(screen.getByRole('combobox', { name: 'Series' }), { target: { value } });
+        choose('unassigned');
+        expect(screen.getByRole('button', { name: 'Approve, no series' })).toBeInTheDocument();
+        choose('ser_harbor');
+        expect(screen.getByRole('button', { name: 'Approve into draft' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Approve, no series' })).toBeNull();
     });
 
     it('hold the position select disabled with no rules file, saying the photo is left unassigned', () => {
@@ -1302,12 +1312,19 @@ describe('moving on after a decision', () => {
     });
 
     /** An answer an approval or Decide later carried to the page it opens. */
-    const carry = (to: string | null, fields: Partial<{ from: string; fromName: string; message: string; at: number }> = {}) =>
+    const carry = (to: string | null, fields: Partial<{ from: string; fromName: string; message: string; at: number; noSeries: boolean }> = {}) =>
         window.sessionStorage.setItem(
             'curation-inbox:arrival',
             JSON.stringify({ to, from: EVT(5), fromName: 'harbor-0.jpg', message: 'Approved harbor-0.jpg into the draft. Nothing is published until you publish.', at: Date.now(), ...fields }),
         );
     const strip = () => document.querySelector<HTMLElement>('#item [role="status"]')!;
+
+    it('leads from an approval with no series back to its item, to put it in one', () => {
+        carry(EVT(1), { noSeries: true });
+        renderInbox();
+        expect(within(strip()).getByRole('link', { name: 'Put harbor-0.jpg in a series' })).toHaveAttribute('href', `/curation/inbox?item=${EVT(5)}#item`);
+        expect(strip().querySelector('[data-tone="change"]')).not.toBeNull();
+    });
 
     it('says at the top of the next item what was done, naming the file, with the way back to it', () => {
         carry(EVT(1));

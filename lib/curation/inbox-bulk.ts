@@ -101,7 +101,7 @@ export async function runInboxBulk(kind: BulkKind, form: unknown, options: Param
     }
     const results: BulkResult[] = [];
     const root = dataRootStatus().root;
-    let into = 'into the draft, unassigned';
+    let into = 'with no series, in the draft';
     let series = 'unassigned';
     if (kind === 'series') {
         // The series is the whole selection's choice, so one that isn't there refuses it whole, once.

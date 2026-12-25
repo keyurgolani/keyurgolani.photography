@@ -867,6 +867,8 @@ interface PublishScreenProps {
     action: (previous: PublishState, form: FormData) => Promise<PublishState>;
     /** 15-4's History section: the layout's last area, under the ledger (or under the panel when nothing is pending). */
     history?: ReactNode;
+    /** The heading's line about approved photographs in no series (InNoSeries.tsx). */
+    inNoSeries?: ReactNode;
     /** How many History entries the page shows and the revision it checked (`?history=`, `?check=`), which an answer keeps. */
     historyParams?: { shown: number | null; check: number | null };
     /** A9: the read-only server action the watch asks every 60 s (./actions.ts's watchPublish), passed down like `action`. */
@@ -876,7 +878,7 @@ interface PublishScreenProps {
 /** Answers that moved the live revision from this page or saw it move; the watch has nothing to add after one. */
 const POINTER_MOVED: ReadonlySet<Answer['kind']> = new Set(['published', 'already-live', 'someone-published']);
 
-export default function PublishScreen({ view, previewHref, openFix, action, history, historyParams, watch }: PublishScreenProps) {
+export default function PublishScreen({ view, previewHref, openFix, action, history, historyParams, inNoSeries, watch }: PublishScreenProps) {
     const [state, dispatch, pending] = useActionState(useKeptAction(action), IDLE_STATE);
     // A9's watch: what it last announced, and the live revision once the base moved.
     const [watchLine, setWatchLine] = useState('');
@@ -1058,6 +1060,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                             </a>
                         </p>
                     ))}
+                    {inNoSeries}
                     {facts.countLine ? (
                         <p className={styles.countLine} data-tone={facts.countAlert ? 'alert' : undefined}>
                             {facts.countAlert ? <CircleAlert size={16} aria-hidden="true" /> : null}

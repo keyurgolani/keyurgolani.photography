@@ -6,7 +6,7 @@ import { readAuthoredRecord } from '../../catalog/working-layer';
 import { writeWatcherHeartbeat } from '../../identity/heartbeat';
 import { editEvent, reopenEvent, deferEvent } from '../actions';
 import { EVENT_STATUSES, EVENT_TYPES, eventIdOf, eventKey, type CurationEvent } from '../events';
-import { loadInbox, loadInboxSummary } from '../inbox';
+import { loadInbox, loadInboxPictures, loadInboxSummary } from '../inbox';
 import { MAX_BULK_ITEMS, runInboxBulk } from '../inbox-bulk';
 import {
     ageLabel,
@@ -92,11 +92,11 @@ describe('the list query', () => {
         expect(inboxQueryString({ status: null, type: 'new', page: 1 }, { item: 'evt_000000000000000000000001' })).toBe('?type=new&item=evt_000000000000000000000001');
     });
 
-    it('builds the Type filter from EVENT_TYPES, so it lists library-unavailable, and Status from EVENT_STATUSES, then Held (#17)', () => {
+    it('builds the Type filter from EVENT_TYPES, so it lists library-unavailable, and Status from EVENT_STATUSES, then In no series and Held (#17)', () => {
         expect(TYPE_FILTERS.map((option) => option.value)).toEqual([...EVENT_TYPES]);
         expect(TYPE_FILTERS.find((option) => option.value === 'library-unavailable')?.label).toBe('Library unavailable');
-        expect(STATUS_FILTERS.map((option) => option.value)).toEqual([...EVENT_STATUSES, 'held']);
-        expect(new Set(STATUS_FILTERS.map((option) => option.label)).size).toBe(EVENT_STATUSES.length + 1);
+        expect(STATUS_FILTERS.map((option) => option.value)).toEqual([...EVENT_STATUSES, 'no-series', 'held']);
+        expect(new Set(STATUS_FILTERS.map((option) => option.label)).size).toBe(EVENT_STATUSES.length + 2);
     });
 });
 
@@ -122,15 +122,16 @@ describe('paging', () => {
 });
 
 describe('age labels', () => {
-    it('say how long ago the item opened, in the Inbox short words, rounded down', () => {
+    it('say how long ago the watcher found it, in the Inbox short words, rounded down', () => {
         const at = '2026-02-01T03:00:00.000Z';
-        expect(ageLabel(at, '2026-02-01T02:59:30.000Z')).toBe('Opened under a minute ago');
-        expect(ageLabel(at, '2026-02-01T02:01:00.000Z')).toBe('Opened 59 min ago');
-        expect(ageLabel(at, '2026-01-31T00:00:00.000Z')).toBe('Opened 27 h ago');
-        expect(ageLabel(at, '2026-01-20T00:00:00.000Z')).toBe('Opened 12 days ago');
+        expect(ageLabel(at, { observedAt: '2026-02-01T02:59:30.000Z', type: 'new' })).toBe('Arrived under a minute ago');
+        expect(ageLabel(at, { observedAt: '2026-02-01T02:01:00.000Z', type: 'new' })).toBe('Arrived 59 min ago');
+        expect(ageLabel(at, { observedAt: '2026-01-31T00:00:00.000Z', type: 'new' })).toBe('Arrived 27 h ago');
+        expect(ageLabel(at, { observedAt: '2026-01-20T00:00:00.000Z', type: 'new' })).toBe('Arrived 12 days ago');
         // A stamp ahead of the server's clock is never "-3 min ago".
-        expect(ageLabel(at, '2026-02-01T03:10:00.000Z')).toBe('Opened under a minute ago');
-        expect(ageLabel(at, 'not a time')).toBe('');
+        expect(ageLabel(at, { observedAt: '2026-02-01T03:10:00.000Z', type: 'new' })).toBe('Arrived under a minute ago');
+        expect(ageLabel(at, { observedAt: '2026-01-31T00:00:00.000Z', type: 'missing' })).toBe('Noticed 27 h ago');
+        expect(ageLabel(at, { observedAt: 'not a time', type: 'new' })).toBe('');
     });
 });
 
@@ -251,6 +252,34 @@ describe('loadInboxSummary', () => {
     });
 });
 
+describe('the pictures still being made', () => {
+    it('are marked on their rows, and answered once each settles: its thumbnail, or null for one that failed', async () => {
+        const f = await served({ fresh: 3 });
+        await createCurationSink({ root: f.root, logger: quiet })(f.fresh.map((photoId) => f.fact('new', photoId)));
+        const [made, broken, waits] = f.fresh.map((photoId) => newId(f, photoId));
+        const row = async (id: string) => ready(await loadInbox(null)).items.find((entry) => entry.id === id);
+        expect(await row(made)).toMatchObject({ making: true, thumbnailUrl: null });
+        expect(await loadInboxPictures([made, broken, waits])).toEqual({});
+
+        const registry = await readRegistry(f.root);
+        const set = (photoId: string, entry: object) => ((registry.photos[photoId].revisions[f.revisionOf(photoId)].profiles as Record<string, object>)[f.catalog.profileId] = entry);
+        set(f.fresh[0], { state: 'ready', attempts: 1, readyAt: '2026-02-01T00:00:00.000Z' });
+        set(f.fresh[1], { state: 'failed', attempts: 3, error: 'fixture failure' });
+        await writeRegistry(f.root, registry, registry.version);
+        const url = `/api/curation/media/${f.fresh[0]}/${f.revisionOf(f.fresh[0])}/${f.catalog.profileId}/w400.webp`;
+        expect(await loadInboxPictures([made, broken, waits])).toEqual({ [made]: url, [broken]: null });
+        expect(await row(made)).toMatchObject({ thumbnailUrl: url });
+        expect((await row(made))?.making).toBeUndefined();
+        expect((await row(broken))?.making).toBeUndefined();
+        // The browser takes the URL the server writes, and nothing else.
+        const { fetchInboxPictures } = await import('../inbox-watch');
+        const answers = (pictures: unknown) => async () => ({ status: 200, ok: true, type: 'basic', json: async () => ({ pictures }) }) as Response;
+        expect(await fetchInboxPictures([made, broken], answers({ [made]: url, [broken]: null, [waits]: url }))).toEqual({ kind: 'summary', pictures: { [made]: url, [broken]: null } });
+        expect(await fetchInboxPictures([made], answers({ [made]: 'https://example.com/w400.webp' }))).toEqual({ kind: 'summary', pictures: {} });
+        expect(await fetchInboxPictures([made], async () => ({ status: 401, ok: false, type: 'basic' }) as Response)).toEqual({ kind: 'signed-out' });
+    });
+});
+
 describe('the bulk actions', () => {
     const bulkForm = (base: string | null, entries: string[], extra: Record<string, string> = {}) => {
         const form = new FormData();
@@ -282,7 +311,7 @@ describe('the bulk actions', () => {
         const [a, b] = f.fresh.map((photoId) => newId(f, photoId));
         expect(await editEvent({ root: f.root, eventId: a, expectedVersion: 1, expectedBase: null, actor: 'curator:web', choices: { description: { kind: 'described', text: 'Harbor wall at dawn.' } } })).toMatchObject({ ok: true });
         const state = await runInboxBulk('unassigned', bulkForm(null, [`${a}:2`, `${b}:1`]));
-        expect(state).toMatchObject({ status: 'done', kind: 'unassigned', message: 'Approved 2 new photographs into the draft, unassigned. Nothing is published until you publish.' });
+        expect(state).toMatchObject({ status: 'done', kind: 'unassigned', message: 'Approved 2 new photographs with no series, in the draft. Nothing is published until you publish.' });
         for (const id of [a, b]) expect((await readEvent(f.root, id))?.status).toBe('approved');
         expect((await readAuthoredRecord(f.root, 'photo', f.fresh[0]))?.alt).toMatchObject({ kind: 'described', text: 'Harbor wall at dawn.', reviewed: true });
         const series = await readAuthoredRecord(f.root, 'series', DRAFT);

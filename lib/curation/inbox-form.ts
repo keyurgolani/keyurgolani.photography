@@ -495,7 +495,7 @@ async function watchPartial(kind: InboxActionKind, root: string, eventId: string
             return async () => {
                 const after = await approvalFootprint(root, photoId).catch(() => null);
                 if (after === null) return null;
-                const again = 'but the item still waits. Press Approve into draft again to finish it.';
+                const again = 'but the item still waits. Press Approve again to finish it.';
                 const joined = after.series.find((entry) => !before.series.some((had) => had.id === entry.id));
                 const old = after.series.find((entry) => entry.id === form.get('moveFrom') && entry.id !== form.get('series'));
                 const name = (entry: { title: string }) => entry.title.trim() || 'that series';
@@ -534,6 +534,15 @@ async function restoreDone(root: string, event: CurationEvent): Promise<string> 
     } catch {
         return DONE.restore;
     }
+}
+
+/** Where an approval put the photograph, from the decision it wrote: the series' title, or null for no series. */
+async function placeOf(root: string, event: CurationEvent): Promise<{ into?: string | null }> {
+    const seriesId = event.decisions.at(-1)?.seriesId;
+    if (seriesId === undefined) return {};
+    if (seriesId === null) return { into: null };
+    const title = (await readAuthoredRecord(root, 'series', seriesId).catch(() => null))?.title.trim();
+    return title ? { into: printable(title) } : {};
 }
 
 let serial = 0;
@@ -653,7 +662,8 @@ export async function runInboxAction(
         // Decide later that put an earlier revision back changed the draft, so it can't say nothing did. One that kept a
         // replacement's new version in the draft says the next publish uses it, as the CLI's defer does.
         const head = kind === 'defer' && (outcome.event.decisions.at(-1)?.writes?.length ?? 0) > 0 ? DONE_ANSWER.putBack : ((await replacementAnswer(input.root, kind, outcome.event)) ?? DONE[kind]);
-        return answer('done', outcome.event.id, [head, ...extra].join(' '));
+        const said = answer('done', outcome.event.id, [head, ...extra].join(' '));
+        return kind === 'approve' ? { ...said, ...(await placeOf(input.root, outcome.event)) } : said;
     }
     // Refreshing doesn't change what the draft holds, so this refusal names what changed and what to do, with no refresh to offer.
     if (kind === 'defer' && outcome.code === 'stale' && MOVED_REFUSAL.test(outcome.message)) return answer('refused', input.eventId, MOVED_ANSWER);

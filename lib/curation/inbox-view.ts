@@ -176,10 +176,14 @@ const ARRIVAL_HEAD: Record<ArrivalAnswer, (fileName: string) => string> = {
  * page shows another item, or none, so the answer names the file it decided
  * (design review, 2026-10-25). `message` is the action's own answer; any
  * notes after its first sentences, such as a missing description, follow.
+ * `into` is where the approval put it: a series' title, null for no series,
+ * which says what that means, or undefined when it can't be told.
  */
-export function arrivalMessage(action: 'approve' | 'defer', fileName: string, message: string): string {
+export function arrivalMessage(action: 'approve' | 'defer', fileName: string, message: string, into?: string | null): string {
     const answer: ArrivalAnswer = action === 'approve' ? 'approve' : (['putBack', 'keepsNew'] as const).find((kind) => message.startsWith(DONE_ANSWER[kind])) ?? 'defer';
-    const head = ARRIVAL_HEAD[answer](fileName);
+    const head = answer !== 'approve' || into === undefined ? ARRIVAL_HEAD[answer](fileName)
+        : into === null ? `Approved ${fileName} with no series. It's in the draft, but publishing leaves it out until it's in a series.`
+        : `Approved ${fileName} into ${into}, in the draft. Nothing is published until you publish.`;
     const notes = message.startsWith(DONE_ANSWER[answer]) ? message.slice(DONE_ANSWER[answer].length).trim() : '';
     return notes ? `${head} ${notes}` : head;
 }
@@ -235,6 +239,8 @@ export interface InboxItem {
     sourcePath: string;
     /** A curator-only URL for the row's thumbnail, the ready set's w400 WebP, or null when no set is ready. */
     thumbnailUrl: string | null;
+    /** The picture is still being made, so the row says so and its watch fills it in. Without it, a null URL is one that won't come. */
+    making?: boolean;
     waiting: string | null;
     /** What holds its photo, for an item settled by placement, or one whose approval was reopened, or null. */
     placedBy: string | null;
@@ -249,6 +255,8 @@ export interface InboxItem {
      * library couldn't be reached. It counts as held, not as needing judgment, and the Status filter's Held lists it.
      */
     held: boolean;
+    /** Approved, and nothing holds its photograph (approvedInNoSeries()), so a publish leaves it out. */
+    noSeries?: boolean;
 }
 
 /** What names an item's file in the list and its heading. A6's library item has no file: it's the library (#14, A8). */
@@ -989,10 +997,11 @@ export function descriptionHint(detail: Pick<InboxDetail, 'edits' | 'placed'>): 
 type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'restoreWaiting' | 'fileBack' | 'replacement' | 'resolvedBy' | 'sourcePath' | 'identified'>>;
 
 /** The status beside the item's identity, from its status and where it sits now, so an approval nothing holds never reads approved. */
-export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references' | 'restoreWaiting' | 'fileBack' | 'restores' | 'placed'>>): { text: string | null; tone: 'approved' | 'change' | null } {
+export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references' | 'restoreWaiting' | 'fileBack' | 'restores' | 'placed' | 'noSeries'>>): { text: string | null; tone: 'approved' | 'change' | null } {
     // Restore records an approval, but nothing is in the draft until the watcher applies it.
     if (item.restoreWaiting) return { text: 'Restore waiting', tone: 'change' };
     if (item.group === 'unplaced') return { text: 'Approved, no longer placed', tone: 'change' };
+    if (item.noSeries) return { text: 'Approved, in no series', tone: 'change' };
     // Only #17's archive approves a missing item. The watcher refuses one whose file came back first, and Restore undoes one.
     if (item.type === 'missing' && item.status === 'approved') return { text: item.fileBack ? 'Back in the library' : 'Archived', tone: null };
     if (item.status === 'open') {
@@ -1076,11 +1085,11 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
         const live = item.references?.some((ref) => ref.kind === 'revision') ?? false;
         const held = item.placed?.seriesIds ?? [];
         if (live) {
-            const draft = item.placed === null ? '' : held.length > 0 ? `, and in ${joined(held.map(labelOf))} in the draft` : ', and unassigned in the draft';
+            const draft = item.placed === null ? '' : held.length > 0 ? `, and in ${joined(held.map(labelOf))} in the draft` : ', and in no series in the draft';
             return `Live on the site${draft}. Draft changes publish only when you publish.`;
         }
         if (item.placed === null) return 'Approved into the draft. Nothing publishes until you publish.';
-        return held.length > 0 ? `In the draft, in ${joined(held.map(labelOf))}. Nothing publishes until you publish.` : 'In the draft, unassigned. Nothing publishes until you publish.';
+        return held.length > 0 ? `In the draft, in ${joined(held.map(labelOf))}. Nothing publishes until you publish.` : "In the draft, in no series, so publishing leaves it out until it's in one.";
     }
     // #17: the watcher, not the curator, dismisses a missing item whose same bytes came back at its own path.
     if (item.status === 'dismissed' && item.type === 'missing' && item.resolvedBy?.kind === 'same-file') return 'The same file came back at its path, so nothing a visitor sees changed.';
@@ -1272,6 +1281,13 @@ export function nextItemId(seen: readonly string[], currentId: string, open: rea
 /** What a curator action answered, as the page shows it. #118 added confirm, bind and archive, #17 restore and release, and m-257 resolve. */
 export type InboxActionKind = 'approve' | 'edit' | 'defer' | 'dismiss' | 'retry' | 'reopen' | 'confirm' | 'bind' | 'archive' | 'restore' | 'release' | 'resolve';
 
+/** A series New series… made on the way to an approval: its ID and title, and what making it answered. */
+export interface MadeSeries {
+    id: string;
+    title: string;
+    said: string;
+}
+
 export type InboxActionState =
     | { status: 'idle' }
     | {
@@ -1281,7 +1297,11 @@ export type InboxActionState =
           eventId: string | null;
           message: string;
           /** The form field the answer is about, when it's about one, so the page shows it there. */
-          field?: 'title' | 'description' | 'reason' | 'path' | 'bindTo';
+          field?: 'title' | 'description' | 'reason' | 'path' | 'bindTo' | 'newSeries';
+          /** The series this press made first. The page adds it. */
+          made?: MadeSeries;
+          /** Where an approval put the photograph: the series' title, or null for no series. Left out when it can't be told. */
+          into?: string | null;
           /** Counts up, so the page can tell one answer from the next. */
           serial: number;
       };
@@ -1338,7 +1358,8 @@ export type InboxBulkState =
           kind: BulkKind;
           message: string;
           results: BulkResult[];
-          field?: 'items' | 'series';
+          field?: 'items' | 'series' | 'newSeries';
+          made?: MadeSeries;
           serial: number;
       };
 
