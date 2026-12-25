@@ -5,6 +5,7 @@ import { readAuthoredRecord } from '../lib/catalog/working-layer';
 import { writeAuthoredRecord } from '../lib/catalog/working-layer-writer';
 import { READY_TIMEOUT, startCatalogServer, type CatalogServer } from './support/catalogServer';
 import { waitForHydration } from './support/hydration';
+import { expectSaid, recordPages } from './support/pageAnnouncer';
 import { expect, test } from './support/test';
 
 // What a visitor meets when a page isn't there: a dead series or photograph link, with scripts and without, by its own
@@ -103,16 +104,15 @@ test('the tab says so by any way in, and a page opened directly leaves focus whe
     }
     await page.goto(`${origin()}/work`);
     await waitForHydration(page);
+    const heard = await recordPages(page);
     await moveTo(page, '/work/none');
     await expect(heading(page)).toBeFocused();
     await expect(page).toHaveTitle(TITLE);
-    // Said once, by the heading; then the next page is announced as ever.
-    const announcer = page.locator('next-route-announcer');
-    await expect(announcer).toHaveAttribute('aria-hidden', 'true');
+    // Said once, by the heading; then the next page is said as ever.
+    await expectSaid(page, heard, []);
     await actions(page).first().click();
     await expect(page.getByRole('heading', { level: 1, name: 'Bodies of work' })).toBeVisible();
-    await expect(announcer).not.toHaveAttribute('aria-hidden');
-    await expect.poll(() => announcer.evaluate((host) => host.shadowRoot?.textContent)).toBe('Work · Keyur Golani Photography');
+    await expectSaid(page, heard, ['Bodies of work']);
 });
 
 test("a dead link shows the theme's ground, the words and the ways on before any script is in, and nothing moves when they are", async ({ page }) => {

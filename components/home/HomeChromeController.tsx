@@ -533,6 +533,7 @@ export default function HomeChromeController({
       <main
         ref={rootRef}
         className={styles.root}
+        data-page-name="Home"
         data-interface-state={state.visibility}
         data-chrome-holds={holdsKey}
         data-home-loading={String(state.loading)}
