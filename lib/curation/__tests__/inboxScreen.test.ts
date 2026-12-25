@@ -122,15 +122,16 @@ describe('paging', () => {
 });
 
 describe('age labels', () => {
-    it('say how long ago the item opened, in the Inbox short words, rounded down', () => {
+    it('say how long ago the watcher found it, in the Inbox short words, rounded down', () => {
         const at = '2026-02-01T03:00:00.000Z';
-        expect(ageLabel(at, '2026-02-01T02:59:30.000Z')).toBe('Opened under a minute ago');
-        expect(ageLabel(at, '2026-02-01T02:01:00.000Z')).toBe('Opened 59 min ago');
-        expect(ageLabel(at, '2026-01-31T00:00:00.000Z')).toBe('Opened 27 h ago');
-        expect(ageLabel(at, '2026-01-20T00:00:00.000Z')).toBe('Opened 12 days ago');
+        expect(ageLabel(at, { observedAt: '2026-02-01T02:59:30.000Z', type: 'new' })).toBe('Arrived under a minute ago');
+        expect(ageLabel(at, { observedAt: '2026-02-01T02:01:00.000Z', type: 'new' })).toBe('Arrived 59 min ago');
+        expect(ageLabel(at, { observedAt: '2026-01-31T00:00:00.000Z', type: 'new' })).toBe('Arrived 27 h ago');
+        expect(ageLabel(at, { observedAt: '2026-01-20T00:00:00.000Z', type: 'new' })).toBe('Arrived 12 days ago');
         // A stamp ahead of the server's clock is never "-3 min ago".
-        expect(ageLabel(at, '2026-02-01T03:10:00.000Z')).toBe('Opened under a minute ago');
-        expect(ageLabel(at, 'not a time')).toBe('');
+        expect(ageLabel(at, { observedAt: '2026-02-01T03:10:00.000Z', type: 'new' })).toBe('Arrived under a minute ago');
+        expect(ageLabel(at, { observedAt: '2026-01-31T00:00:00.000Z', type: 'missing' })).toBe('Noticed 27 h ago');
+        expect(ageLabel(at, { observedAt: 'not a time', type: 'new' })).toBe('');
     });
 });
 

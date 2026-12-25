@@ -99,14 +99,16 @@ export function listPage<T extends Pick<InboxItem, 'status' | 'type' | 'held'>>(
 }
 
 /**
- * How long ago the item opened, from when the page read the inbox: "Opened 3 h ago", in ageText()'s short words. A
- * stamp ahead of the server's clock reads as under a minute, and one that isn't a time says nothing.
+ * How long ago the watcher found what the item is about, from when the page read the inbox, in ageText()'s short words:
+ * "Arrived 3 h ago" for a new photograph and "Noticed 3 h ago" for the rest. Never "Opened", which reads as if the
+ * photograph had been looked at. A stamp ahead of the server's clock reads as under a minute, and one that isn't a
+ * time says nothing.
  */
-export function ageLabel(readAt: string, observedAt: string): string {
+export function ageLabel(readAt: string, { observedAt, type }: Pick<InboxItem, 'observedAt' | 'type'>): string {
     const now = Date.parse(readAt);
     const then = Date.parse(observedAt);
     if (Number.isNaN(now) || Number.isNaN(then)) return '';
-    return `Opened ${ageText(Math.max(0, now - then))} ago`;
+    return `${type === 'new' ? 'Arrived' : 'Noticed'} ${ageText(Math.max(0, now - then))} ago`;
 }
 
 /** The types bulk Decide later takes (A8 review S1): never the library item, a replacement, a missing source or an identity question. */

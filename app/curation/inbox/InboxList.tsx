@@ -67,7 +67,7 @@ function Pick({ item, label, pickable }: { item: InboxItem; label: string; picka
  * and the folder when no heading above the row says it (`folder`).
  */
 function ItemLink({ item, selected, query, readAt, pick, folder }: { item: InboxItem; selected: boolean; query: InboxQuery; readAt: string; pick: { label: string; pickable: boolean } | null; folder: string | null }) {
-    const age = ageLabel(readAt, item.observedAt);
+    const age = ageLabel(readAt, item);
     return (
         <li className={pick ? styles.pickRow : undefined}>
             {pick ? <Pick item={item} {...pick} /> : null}

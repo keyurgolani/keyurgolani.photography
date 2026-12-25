@@ -413,9 +413,9 @@ test("reads times in the browser's zone with no hydration error, from server HTM
     // state, since the page streams in behind it, so this reads the server's HTML rather than a page with JavaScript off.)
     const html = await (await page.request.get(url.replace(/#item$/, ''))).text();
     const all = [...html.matchAll(/<time datetime="([^"]+T[^"]+)">([^<]+)<\/time>/gi)].map(([, at, text]) => ({ at, text }));
-    // A8's row ages ("Opened 3 h ago") are relative, counted on the server from its read, so they name no zone, and the
+    // A8's row ages ("Arrived 3 h ago") are relative, counted on the server from its read, so they name no zone, and the
     // browser keeps the server's words. Every other time is a stored time, in UTC with the zone named.
-    const age = /^Opened (under a minute|\d+ (min|h|days)) ago$/;
+    const age = /^(Arrived|Noticed) (under a minute|\d+ (min|h|days)) ago$/;
     expect(all.some(({ text }) => age.test(text))).toBe(true);
     const times = all.filter(({ text }) => !age.test(text));
     expect(times.length).toBeGreaterThan(0);

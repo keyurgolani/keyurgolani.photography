@@ -197,11 +197,11 @@ describe('the filters, paging and age labels', () => {
         expect(screen.queryByRole('navigation', { name: 'Inbox pages' })).toBeNull();
     });
 
-    it('label each row with how long ago it opened, from the time the page read the inbox', () => {
+    it('label each row with how long ago it arrived, from the time the page read the inbox', () => {
         render(<InboxList view={view({ items: [item(1), item(2, { observedAt: '2026-01-20T00:00:00.000Z' })] })} query={ANY} />);
         const rows = screen.getAllByRole('link', { name: /photo-\d\.jpg/ });
-        expect(within(rows[0]).getByText('Opened 3 h ago')).toBeInTheDocument();
-        expect(within(rows[1]).getByText('Opened 12 days ago').closest('time')).toHaveAttribute('dateTime', '2026-01-20T00:00:00.000Z');
+        expect(within(rows[0]).getByText('Arrived 3 h ago')).toBeInTheDocument();
+        expect(within(rows[1]).getByText('Arrived 12 days ago').closest('time')).toHaveAttribute('dateTime', '2026-01-20T00:00:00.000Z');
     });
 
     it('list the library-unavailable item by the library, and show it in full', () => {
