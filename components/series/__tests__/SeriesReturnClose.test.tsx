@@ -66,6 +66,7 @@ function model(n: number): PublishedViewerPhoto {
         total: 3,
         previousPhotoId: n > 1 ? id(n - 1) : null,
         nextPhotoId: n < 3 ? id(n + 1) : null,
+        ends: [id(1), id(3)],
     };
 }
 

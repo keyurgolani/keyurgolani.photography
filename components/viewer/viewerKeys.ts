@@ -1,6 +1,13 @@
 // The Viewer's key rule and route test (#9), with no imports, so a unit test reads them alone.
 
 export type ViewerStep = 'previous' | 'next';
+/** What a move is asked for by: the arrows' one photograph over, or the series' first or last (Home and End). */
+export type ViewerMove = ViewerStep | 'first' | 'last';
+
+/** The way a move goes, which is the side its photograph comes in from. */
+export function wayOf(move: ViewerMove): ViewerStep {
+    return move === 'first' ? 'previous' : move === 'last' ? 'next' : move;
+}
 
 /** Form fields and editable text keep their own arrow keys. */
 const EDITABLE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
@@ -34,6 +41,22 @@ export function plainKey(event: StepKey, typed = false): boolean {
 export function stepForKey(event: StepKey, zoomed: boolean): ViewerStep | null {
     const step = event.key === 'ArrowLeft' ? 'previous' : event.key === 'ArrowRight' ? 'next' : null;
     return step === null || zoomed || !plainKey(event) ? null : step;
+}
+
+/** The end Home or End asks for, or null. Whether the page needs the key itself, to scroll, is the shell's to say. */
+export function endForKey(event: StepKey): ViewerMove | null {
+    const end = event.key === 'Home' ? 'first' : event.key === 'End' ? 'last' : null;
+    return end !== null && plainKey(event) ? end : null;
+}
+
+/**
+ * Whether a key asks for the zoomed photograph (`+`, and `=`, the same key without Shift) or the fitted one (`-`, `0`),
+ * or null. Shift only types the character here, as it does the plus on most keyboards and every digit on some. With
+ * Ctrl or Command they're the browser's own zoom.
+ */
+export function zoomForKey(event: StepKey): boolean | null {
+    const zoom = event.key === '+' || event.key === '=' ? true : event.key === '-' || event.key === '0' ? false : null;
+    return zoom !== null && plainKey(event, true) ? zoom : null;
 }
 
 /** How far one arrow press moves the zoomed photograph, in CSS px. */
