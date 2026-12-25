@@ -11,6 +11,7 @@ import { startCatalogServer, READY_TIMEOUT, type CatalogServer } from './support
 import { signIn, startCuratorServer, type CuratorServer } from './support/curatorServer';
 import { expectFocusRingVisible, expectRingNotClipped } from './support/focus';
 import { holdNextPost } from './support/holdPost';
+import { recordLive } from './support/liveRecord';
 import { checkSurface } from './support/surface';
 import { waitForHydration } from './support/hydration';
 import { expectMinTargetSize } from './support/targets';
@@ -466,6 +467,7 @@ test('changes a placed photograph\'s words in its row, keeps them through a relo
     await name.click();
     await expect(title).toHaveValue('A fixture title');
     await row.getByRole('textbox', { name: /^Caption: / }).fill('A fixture caption. Not real copy.');
+    await row.getByRole('textbox', { name: /^Location: / }).fill('A fixture place');
     await page.keyboard.press('Tab');
     await checkSurface(page, { controls: [row.getByRole('button'), row.getByRole('textbox')] });
     await row.getByRole('button', { name: /^Save words/ }).click();
@@ -473,7 +475,7 @@ test('changes a placed photograph\'s words in its row, keeps them through a relo
     await expect(name).toBeFocused();
     await expect(name).toHaveText('A fixture title');
     await expect(row).not.toContainText('Words not saved yet');
-    expect(await photo()).toMatchObject({ version: start.version + 1, title: 'A fixture title', caption: 'A fixture caption. Not real copy.', alt: start.alt });
+    expect(await photo()).toMatchObject({ version: start.version + 1, title: 'A fixture title', caption: 'A fixture caption. Not real copy.', location: 'A fixture place', alt: start.alt });
     await page.getByRole('button', { name: 'Put it back: A fixture title had other words before' }).click();
     await expect(answerIn(page, 'Sequence', 'done')).toHaveText(/^Put the words of .+ back as they were\./);
     const { version, ...after } = await photo();
@@ -492,6 +494,7 @@ test('describes the photographs without a description one after another, and los
 
     await open(page, `/curation/series/${HARBOR.id}`);
     await expect(page.locator(`[data-photo="${first}"]`)).toContainText('No description');
+    const heard = await recordLive(page, '[data-page-announcer], [data-view-announcer]');
     await page.getByRole('link', { name: 'Describe the 2 without a description' }).click();
     await expect(page).toHaveURL(`${curatorOrigin()}/curation/series/${HARBOR.id}?describe=1`);
     const form = page.getByRole('form', { name: /^Words of / });
@@ -499,6 +502,8 @@ test('describes the photographs without a description one after another, and los
     await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
     await expect(description).toBeFocused();
     await expect(description).toBeInViewport();
+    // The same address but for its query, and still said, once (#266).
+    await expect.poll(heard).toEqual(['Descriptions']);
     await form.locator('summary').click();
     await page.keyboard.press('Tab');
     await checkSurface(page, { controls: [form.getByRole('button'), form.getByRole('textbox')] });

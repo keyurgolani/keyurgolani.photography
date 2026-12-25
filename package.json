@@ -32,7 +32,6 @@
   "dependencies": {
     "chokidar": "^5.0.0",
     "exif-reader": "^2.0.3",
-    "framer-motion": "^12.27.1",
     "lucide-react": "^1.60.0",
     "next": "^16.4.5",
     "react": "^19.3.1",

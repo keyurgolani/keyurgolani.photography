@@ -36,47 +36,25 @@
   grid-column: 1 / -1;
 }
 
-/* From 85rem the story yields the badge's lane: the copy ends where the
-   panel, fade included, stops 16 px short of v1.1.0's badge, so the badge
-   lands in v1.1.0's exact place beside a two-line title. --badge-lane comes
-   from components/badgePlace.ts (V110_LANE), set only where Home has the
-   badge. Below 85rem the title would need a third line, so the badge moves
-   right of the story instead (badgePlace()), as it does for a title that still
-   reaches the lane. One that fits a line at its own width keeps it
-   (useOneLineTitle.ts), and only the statement yields. */
-@media (min-width: 85rem) {
-  .copy[data-badge-lane] {
-    --copy-lane: calc(50vw - var(--badge-lane) - var(--panel-fade) - var(--home-print-inline, var(--site-gutter)));
-  }
-
-  .copy[data-badge-lane]:not([data-one-line]) {
-    max-width: var(--copy-lane);
-  }
-
-  .copy[data-one-line] .statement {
-    max-width: min(39ch, var(--copy-lane, 39ch));
-  }
-}
-
 /* On a wide screen this shade, behind the title and statement alone, is all
    that carries them over a white photograph (rule 8), and it fades out past
    their edges, so the rest of the photograph stays as it is. It's in the
-   chrome, so it shows and hides with it. An upright phone has the vignette.
-   It's an element of its own, not a pseudo-element, so the badge can measure
-   its box and keep clear of it (components/badgePlace.ts). */
+   chrome, so it shows and hides with it. An upright phone's
+   or tablet's stand on the ground (HomeChrome.module.css).
+   It's an element of its own, not a pseudo-element, so the tone can be measured
+   under its box (useCopyTone.ts). */
 .panel {
   display: none;
 }
 
-@media (min-width: 40rem), (min-width: 30rem) and (orientation: landscape) {
+@media (min-width: 68.76rem), (min-width: 30rem) and (orientation: landscape) {
   .panel {
     display: block;
     position: absolute;
     z-index: -1;
     /* From the title, not from the top of the box round it. */
     grid-row-start: 1;
-    /* It starts at the print's edge, not the screen's, so it never washes a theme's margin or frame. This box is what the
-       portrait keeps 16 px clear of, and the shade may spill into that much. */
+    /* It starts at the print's edge, not the screen's, so it never washes a theme's margin or frame. */
     inset: -3rem calc(-1 * var(--panel-fade)) -1.5rem calc(var(--gah-stage-inset, 0px) - var(--home-print-inline, var(--site-gutter)));
     clip-path: inset(-8rem -1rem -8rem 0);
     pointer-events: none;
@@ -91,6 +69,17 @@
     border-radius: 0 8rem 4rem 0;
     background: rgb(var(--gah-scrim-rgb, 8 10 9) / var(--gah-panel-alpha, 0.78));
     filter: blur(2.5rem);
+  }
+}
+
+/* Beside a photograph shown whole the words stand on the ground, which needs no shade. */
+@media (min-width: 60rem) and (min-height: 30.01rem) and (orientation: landscape) {
+  .panel::before {
+    transition: opacity var(--motion-slow);
+  }
+
+  :global(main:not([data-text-enlarged]):has([data-shape][aria-hidden='false'])) .panel::before {
+    opacity: 0;
   }
 }
 
@@ -320,7 +309,7 @@
 /* On a phone held sideways the note, its actions and the controls stand in one row, as low as the controls alone: stacked,
    they ran off the foot of the screen, Retry with them. From 46rem a long note folds instead of the row. Below it the
    controls take a row of their own when they must, and where that's still too tall the statement gives up its place until
-   a photograph lands, and the portrait doesn't take it. Enlarged text scrolls, and keeps the stack. */
+   a photograph lands. Enlarged text scrolls, and keeps the stack. */
 @media (max-height: 30rem) {
   :global(main:not([data-text-enlarged])) .sequence:has(.failure[data-failed]) {
     flex-flow: wrap;
@@ -340,7 +329,7 @@
 }
 
 @media (max-width: 45.99rem) and (max-height: 24rem) {
-  :global(main:not([data-text-enlarged])):has(.failure[data-failed]) :is(.statement, :global([data-home-badge])) {
+  :global(main:not([data-text-enlarged])):has(.failure[data-failed]) .statement {
     display: none;
   }
 }

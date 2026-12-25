@@ -178,6 +178,7 @@ describe('viewerPhotoOf on a revision', () => {
                 total: 5,
                 previousPhotoId: P[0],
                 nextPhotoId: P[2],
+                ends: [P[0], P[4]],
             },
         });
     });
@@ -409,7 +410,7 @@ describe('the Viewer projection', () => {
     it('returns only the approved fields: no credit, location, focal point, crop, date, profile, or source', () => {
         const reader = createCatalogReader(content, { revisionId: REVISION_A, revisionNumber: 3 });
         const result = viewer(reader.getViewerPhoto('fixture-a', P[0]));
-        expect(Object.keys(result).sort()).toEqual(['catalogRevision', 'nextPhotoId', 'photo', 'position', 'previousPhotoId', 'series', 'total']);
+        expect(Object.keys(result).sort()).toEqual(['catalogRevision', 'ends', 'nextPhotoId', 'photo', 'position', 'previousPhotoId', 'series', 'total']);
         expect(Object.keys(result.series).sort()).toEqual(['accent', 'id', 'slug', 'title']);
         expect(Object.keys(result.photo).sort()).toEqual([
             'accent', 'alt', 'caption', 'description', 'descriptionPending', 'id', 'image', 'namedByPlace', 'shareImage', 'technical', 'title',

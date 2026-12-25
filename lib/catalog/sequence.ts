@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
+import { forgetLeftOut } from '../curation/left-out';
 import { readRegistry } from '../identity/registry';
 import type { Registry } from '../identity/types';
 import { dataRootStatus } from '../storage/config';
@@ -415,6 +416,7 @@ async function applyUnderHold(root: string, op: SequenceOp, options: ApplyOption
     const writeOptions = { expectedVersion: found, lock: hold, root, hooks: options.hooks, ...(review ? { review } : {}) };
     try {
         const written = record.kind === 'site' ? await writeAuthoredRecord(record, writeOptions) : await writeAuthoredRecord(record, writeOptions);
+        if (op.kind === 'insert' || op.kind === 'remove') await forgetLeftOut(root, op.photoId, hold);
         return { ok: true, changed: true, version: written.version, actor: options.actor, consequences: result.consequences };
     } catch (error) {
         // Under the hold only a hand edit, or a writer past its lease, can get in between, and it wins.

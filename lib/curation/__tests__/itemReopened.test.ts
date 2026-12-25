@@ -24,7 +24,7 @@ describe('a photograph whose approval is reopened (fc-1)', () => {
         expect((await inboxAlerts(w.f.root)).counts.needsReview).toBe(1);
         expect(placedText(item.references, reopened.series, placedReopened(item))).toMatch(/choose Decide later to keep it as it is\. Until you do/);
         // A series holds it, so the list never offers to approve it unassigned, or into another one.
-        expect(bulkChoices(item)).toEqual({ defer: true, unassigned: false });
+        expect(bulkChoices(item)).toEqual({ defer: true, unassigned: false, leaveOut: false, listAgain: false });
 
         await w.send('defer');
         const later = await view(w.id);

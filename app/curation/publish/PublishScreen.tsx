@@ -176,6 +176,7 @@ function PublishedNotice({ text, offers, onUndo, ctx }: { text: string | null; o
                     <input type="hidden" name="version" value={offer.version} />
                     <input type="hidden" name="valueHash" value={offer.valueHash} />
                     <input type="hidden" name="active" value={offer.active} />
+                    {offer.photographs ? <input type="hidden" name="photographs" value="yes" /> : null}
                     <p>{offer.text}</p>
                     <button type="submit" className={curator.button} aria-disabled={ctx.busy || undefined} onClick={(event) => ctx.guard(event, 'undo-published')}>
                         <Undo2 size={16} aria-hidden="true" />
@@ -493,7 +494,7 @@ function Group({ heading, rows, sets = [], tone, facts, ctx }: { heading: string
             <>
                 <Strip set={set} />
                 {folded.length > 0 ? (
-                    <Fold label={foldLabel(set, folded.length)} about={set.series}>
+                    <Fold label={foldLabel(set, folded.map((member) => member.id))} about={set.series}>
                         <ul className={styles.rows}>{folded.map((member) => plain(member))}</ul>
                     </Fold>
                 ) : null}
@@ -1043,7 +1044,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
     const nothing = facts.mode === 'nothing';
     const published = <PublishedNotice text={nothing ? reverted?.replace(VALIDATE_AGAIN, '') ?? null : reverted} offers={pointerMoved || baseMoved ? [] : undos.filter((undo) => undo.active === view.active.revisionId)} onUndo={(undo) => (undoing.current = undo)} ctx={ctx} />;
     return (
-        <main className={styles.body} data-layout={nothing ? 'column' : 'columns'}>
+        <main className={styles.body} data-layout={nothing ? 'column' : 'columns'} data-page-name="Preview &amp; publish">
             {/* The screen's one live region: there from the first paint and empty, so the text a press puts in it is read. */}
             <p role="status" className={curator.visuallyHidden}>
                 {live}

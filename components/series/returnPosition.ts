@@ -2,6 +2,7 @@
 // history entry when a photograph opens the Viewer, and how it puts the
 // visitor back. No React. The return contract with #6 (the stored extent
 // and the restored event) comes from seriesContinuation.ts.
+import { landing } from '@/components/site/pageLanding';
 import { PHOTO_PARAM, photoParamOf } from '@/lib/catalog/routes';
 import { readSeriesPages, SERIES_RESTORED_EVENT } from './seriesContinuation';
 
@@ -320,6 +321,7 @@ export function scheduleRestore(record: SeriesReturn, series: SeriesOnPage, onMi
     const stop = () => {
         window.removeEventListener(SERIES_RESTORED_EVENT, onRestored);
         window.clearTimeout(timer);
+        landing.path = null;
         for (const type of INPUT_EVENTS) window.removeEventListener(type, onInput, true);
     };
     function onRestored() {
@@ -332,7 +334,10 @@ export function scheduleRestore(record: SeriesReturn, series: SeriesOnPage, onMi
     function onTimeout() {
         late();
         clearReturn();
+        landing.path = null;
     }
+    // The heading may yet be where focus goes, if the photograph is gone.
+    landing.path = window.location.pathname;
     for (const type of INPUT_EVENTS) window.addEventListener(type, onInput, { capture: true, passive: true });
     window.addEventListener(SERIES_RESTORED_EVENT, onRestored);
     const timer = window.setTimeout(onTimeout, RESTORE_WAIT_MS);

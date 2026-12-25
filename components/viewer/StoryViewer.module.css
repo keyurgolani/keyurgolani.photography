@@ -148,8 +148,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  /* Closer on a small phone, where the buttons' own padding keeps the title clear of them. */
-  gap: 0.5rem clamp(0.25rem, 5vw - 0.75rem, 1rem);
+  /* Closer on a small phone, where the buttons' own padding keeps the title clear of them: at 360 px the longest
+     name still has its number beside it. */
+  gap: 0.5rem clamp(0.25rem, 5vw - 1rem, 1rem);
   min-height: var(--viewer-header);
   /* The accent rule is a hairline, so the photograph is the loudest thing on screen. The padding takes the rest of the
      4 px every height here counts for it. */
@@ -195,7 +196,8 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: center;
-  gap: 0.125rem 0.75rem;
+  /* 12 px from 390 px wide, and 6 at 360. */
+  gap: 0.125rem clamp(0.25rem, 20vw - 4.125rem, 0.75rem);
   min-width: 0;
   text-align: center;
 }
@@ -237,7 +239,7 @@
 }
 
 .position {
-  min-width: calc((var(--digits) * 2 + 2.25) * 1ch);
+  min-width: calc((var(--digits) * 2 + 2) * 1ch);
   color: var(--cc-label);
   font-size: var(--gah-type-label);
   font-variant-numeric: tabular-nums;
@@ -253,7 +255,7 @@
   min-width: 44px;
   min-height: 44px;
   align-items: center;
-  gap: 0.5rem;
+  gap: clamp(0.25rem, 5vw - 0.75rem, 0.5rem);
   padding: 0 1rem;
   /* #1's rule 8: an outlined control's boundary keeps 3:1 on the ground, above the mockup's fainter rule (styles/__tests__/surfaces.test.ts). */
   border: 1px solid var(--cc-rule-strong);
@@ -386,9 +388,10 @@
   user-select: none;
 }
 
-/* The next photograph's page is slow: the one still here dims, so the press is seen to have been heard. An ordinary move
-   lands well before that. An animation and not a transition, whose wait reduced motion takes away. */
-.viewport[aria-busy='true'] [data-viewer-current] {
+/* The next photograph's page is slow, or the page a link here leads to: the one still here dims, so the press is seen to
+   have been heard. An ordinary move lands well before that. An animation and not a transition, whose wait reduced motion
+   takes away. */
+.viewer:has([aria-busy='true'], [data-pending]) [data-viewer-current] {
   animation: waiting var(--motion-base) 400ms forwards;
 }
 
@@ -747,11 +750,12 @@
   width: 0;
   min-width: 100%;
   min-height: 44px;
-  /* Clear of the arrow, which the row centres it on: half of this. */
-  margin-top: 8rem;
+  /* Clear of the arrow, which the row centres it on: half of this. With the words, however large they are. */
+  margin-top: 10.7em;
   /* Its column is the arrow and the gutter, so half a gutter back is the arrow's middle. */
   translate: calc(-0.5 * var(--site-gutter));
-  font-size: var(--gah-type-label);
+  /* Enlarged text stops where a title's longest word would break in two. */
+  font-size: min(var(--gah-type-label), (44px + var(--site-gutter)) / 5.1);
   line-height: 1.4;
   text-align: center;
   text-decoration: underline;

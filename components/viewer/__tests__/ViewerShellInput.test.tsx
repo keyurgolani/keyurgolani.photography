@@ -24,6 +24,7 @@ const router = vi.hoisted(() => ({ replace: vi.fn(), back: vi.fn(), push: vi.fn(
 const params = vi.hoisted(() => ({ value: { slug: 'fixture', photoId: '' } as Record<string, string> }));
 vi.mock('next/navigation', () => ({ useRouter: () => router, useParams: () => params.value }));
 vi.mock('next/link', () => ({
+    useLinkStatus: () => ({ pending: false }),
     default: ({ href, replace, prefetch, children, ...rest }: { href: string; replace?: boolean; prefetch?: boolean | null; children: ReactNode }) => (
         <a href={href} data-replace={String(Boolean(replace))} data-prefetch={String(prefetch)} {...rest}>
             {children}
@@ -105,6 +106,7 @@ function model(n: number, { withImage = false, revision = REVISION, technical = 
         total: 3,
         previousPhotoId: n > 1 ? id(n - 1) : null,
         nextPhotoId: n < 3 ? id(n + 1) : null,
+        ends: [id(1), id(3)],
     };
 }
 
@@ -187,6 +189,60 @@ function drag(dx: number, { x = 200, pointerType = 'touch' }: { x?: number; poin
     pointer(stage(), 'pointermove', { x: x + dx / 2, pointerType });
     pointer(stage(), 'pointerup', { x: x + dx, pointerType });
 }
+
+describe('Home, End, plus, minus and nought', () => {
+    const press = (mode: ViewerMode, key: string, more = {}) => fireEvent.keyDown(mode === 'modal' ? root() : document.body, { key, ...more });
+
+    it.each(['page', 'modal'] as const)('in the %s, End goes to the last photograph and Home to the first, and at an end they say so', (mode) => {
+        const { move } = renderShell(mode, 1);
+        expect(press(mode, 'End')).toBe(false);
+        expect(router.replace).toHaveBeenLastCalledWith(photoHref(3), { scroll: false });
+        move(3);
+        router.replace.mockClear();
+        press(mode, 'End');
+        expect(router.replace).not.toHaveBeenCalled();
+        expect(announcer()).toHaveTextContent('Last photograph in Fixture series.');
+        press(mode, 'Home');
+        expect(router.replace).toHaveBeenLastCalledWith(photoHref(1), { scroll: false });
+    });
+
+    it.each(['page', 'modal'] as const)('in the %s, read down the page, Home and End are the page’s own', (mode) => {
+        renderShell(mode, 2);
+        const scroller = mode === 'modal' ? root() : document.documentElement;
+        Object.defineProperty(document, 'scrollingElement', { configurable: true, value: document.documentElement });
+        scroller.scrollTop = 40;
+        expect(press(mode, 'Home')).toBe(true);
+        scroller.scrollTop = 0;
+        expect(press(mode, 'Home')).toBe(false);
+        expect(router.replace).toHaveBeenCalledOnce();
+        Reflect.deleteProperty(document, 'scrollingElement');
+    });
+
+    it('asked for offline, names the photograph it goes to', () => {
+        renderShell('page', 1);
+        const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+        press('page', 'End');
+        expect(announcer()).toHaveTextContent('You’re offline. The last photograph will load once you’re back online.');
+        onLine.mockRestore();
+    });
+
+    it('zooms with + and =, and ends the zoom with - and 0, once each, and leaves Home and End to the zoomed photograph', () => {
+        renderShell('page', 2, { withImage: true });
+        press('page', '-');
+        expect(stage()).not.toHaveAttribute('data-zoomed');
+        for (const [zoomIn, zoomOut] of [['+', '-'], ['=', '0']]) {
+            press('page', zoomIn);
+            press('page', zoomIn);
+            expect(stage()).toHaveAttribute('data-zoomed');
+            expect(press('page', 'End')).toBe(true);
+            press('page', zoomOut);
+            expect(stage()).not.toHaveAttribute('data-zoomed');
+        }
+        expect(press('page', '+', { ctrlKey: true })).toBe(true);
+        expect(stage()).not.toHaveAttribute('data-zoomed');
+        expect(router.replace).not.toHaveBeenCalled();
+    });
+});
 
 describe('bug 3: every press at an end is announced', () => {
     it.each(['page', 'modal'] as const)('in the %s, two presses at the last photograph land the end message twice, on the same node', (mode) => {
@@ -1204,7 +1260,7 @@ describe('Escape while zoomed (#178)', () => {
         expect(stage()).not.toHaveAttribute('data-zoomed');
     });
 
-    it('on a page, Escape resets the zoom and puts focus on Zoom; it never navigates', () => {
+    it('on a page, Escape resets the zoom and puts focus on Zoom, and doesn\'t leave', () => {
         renderShell('page', 2, { withImage: true });
         fireEvent.click(zoom());
         stage().focus();

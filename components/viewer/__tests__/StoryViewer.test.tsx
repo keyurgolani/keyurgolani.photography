@@ -11,6 +11,7 @@ import { FAILED_LABEL, RETRY_LABEL, TECHNICAL_LABEL, UNAVAILABLE_LABEL, accentVa
 
 // The props Link gets, as attributes, so a test can see a move replaces the history entry and nothing prefetches.
 vi.mock('next/link', () => ({
+    useLinkStatus: () => ({ pending: false }),
     default: ({ href, replace, prefetch, children, ...rest }: { href: string; replace?: boolean; prefetch?: boolean | null; children: ReactNode }) => (
         <a href={href} data-replace={String(Boolean(replace))} data-prefetch={String(prefetch)} {...rest}>
             {children}
@@ -58,6 +59,7 @@ function model(photo: Partial<PublishedViewerPhoto['photo']> = {}, rest: Partial
         total: 12,
         previousPhotoId: 'ph_00000000-0000-4000-8000-000000000002',
         nextPhotoId: 'ph_00000000-0000-4000-8000-000000000004',
+        ends: ['ph_00000000-0000-4000-8000-000000000001', 'ph_00000000-0000-4000-8000-000000000012'],
         ...rest,
     };
 }

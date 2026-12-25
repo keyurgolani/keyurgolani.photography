@@ -92,7 +92,7 @@ const eventOf = (photoId: string) => eventIdOf(eventKey('new', { photoId, assetR
 const layers = () => ({ catalog: folderBytes(path.join(data().root, 'catalog')) });
 /** The answer the last action gave, in the page's polite status region, or for a stale one the alert beside it (#14, A8). */
 const answer = (page: Page, state: 'done' | 'stale' | 'invalid' | 'refused') =>
-    // Inside the item, so Next's own route announcer, also an alert, never matches (A8 review B3).
+    // Inside the item, so no other alert on the page matches (A8 review B3).
     state === 'stale' ? page.locator('#item [role="alert"][data-state="stale"]') : page.getByRole('status').locator(`[data-state="${state}"]`);
 /** What the last approval or Decide later did, in the strip at the top of the item it opened. */
 const arrival = (page: Page) => page.locator('#item > [role="status"] [data-state="done"]');
@@ -570,6 +570,18 @@ test('approves "Leave unassigned" when no rules file suggests a series, from the
     await page.goto(`${curatorOrigin()}/curation/publish`);
     await page.getByRole('link', { name: 'Put it in a series' }).click();
     await expect(page.getByRole('list', { name: 'Approved, in no series' }).getByRole('link', { name: /arrival-unassigned\.jpg/ })).toBeVisible();
+    // Left out on purpose, it's off Publish's count and that list, and found again under its own filter, which lists it again.
+    await openInbox(page, eventOf(FRESH.unassigned));
+    await page.getByRole('button', { name: 'Leave out on purpose' }).click();
+    await expect(answer(page, 'done')).toHaveText(/^Left out on purpose\./);
+    await page.goto(`${curatorOrigin()}/curation/publish`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Put it in a series' })).toHaveCount(0);
+    await page.goto(`${curatorOrigin()}/curation/inbox?status=left-out`);
+    await expect(page.getByRole('list', { name: 'Left out on purpose' }).getByRole('link', { name: /arrival-unassigned\.jpg/ })).toBeVisible();
+    await openInbox(page, eventOf(FRESH.unassigned));
+    await page.getByRole('button', { name: 'List it again' }).click();
+    await expect(answer(page, 'done')).toHaveText(/^Back in Approved, in no series/);
 });
 
 test('clears a decorative flag on a reopened item, so the description gate holds the photo back', async ({ page }) => {

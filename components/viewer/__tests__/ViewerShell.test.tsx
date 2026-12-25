@@ -20,6 +20,7 @@ Element.prototype.scrollIntoView = () => undefined;
 const router = vi.hoisted(() => ({ replace: vi.fn(), back: vi.fn(), push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), forward: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('next/link', () => ({
+    useLinkStatus: () => ({ pending: false }),
     default: ({ href, replace, prefetch, children, ...rest }: { href: string; replace?: boolean; prefetch?: boolean | null; children: ReactNode }) => (
         <a href={href} data-replace={String(Boolean(replace))} data-prefetch={String(prefetch)} {...rest}>
             {children}
@@ -88,6 +89,7 @@ function model(n: number, technical = true, withImage = false): PublishedViewerP
         total: 3,
         previousPhotoId: n > 1 ? id(n - 1) : null,
         nextPhotoId: n < 3 ? id(n + 1) : null,
+        ends: [id(1), id(3)],
     };
 }
 
@@ -222,7 +224,7 @@ describe('ViewerShell, on a page', () => {
         expect(announcer()).toHaveTextContent('First photograph in Fixture series.');
     });
 
-    it('takes Left and Right from the document, but not with a modifier, and Escape does nothing on a page', () => {
+    it('takes Left and Right from the document, but not with a modifier', () => {
         renderShell('page', 2);
         // A move takes the key, so it doesn't also scroll the page sideways (fireEvent returns false once the default is prevented).
         expect(fireEvent.keyDown(document.body, { key: 'ArrowRight' })).toBe(false);
@@ -231,9 +233,17 @@ describe('ViewerShell, on a page', () => {
         for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey']) {
             expect(fireEvent.keyDown(document.body, { key: 'ArrowLeft', [modifier]: true })).toBe(true);
         }
-        fireEvent.keyDown(document.body, { key: 'Escape' });
         expect(router.replace).not.toHaveBeenCalled();
-        expect(router.back).not.toHaveBeenCalled();
+    });
+
+    it('presses Close for Escape on a page, once, and not for a modifier, a held key or a key someone took', () => {
+        renderShell('page', 2);
+        const pressed = vi.fn((event: Event) => event.preventDefault());
+        screen.getByRole('link', { name: 'Close' }).addEventListener('click', pressed);
+        for (const more of [{ shiftKey: true }, { ctrlKey: true }, { altKey: true }, { metaKey: true }, { repeat: true }, { isComposing: true }]) fireEvent.keyDown(document.body, { key: 'Escape', ...more });
+        expect(pressed).not.toHaveBeenCalled();
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+        expect(pressed).toHaveBeenCalledOnce();
     });
 
     it('puts focus on the control for the direction moved when the photograph that held it leaves', () => {

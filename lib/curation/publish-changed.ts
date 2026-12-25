@@ -1,5 +1,5 @@
 import type { CatalogChange, CatalogDiff } from '../catalog/diff';
-import { canPutOldBack, oldValueOf, type OldValue } from '../catalog/old-value-rules';
+import { canPutOldBack, oldPlaceOf, oldValueOf, PLACE_FIELD, type OldPlaceRefusal, type OldValue } from '../catalog/old-value-rules';
 import type { ReviewContext } from '../catalog/review';
 import type { RevisionContent, WorkingLayer } from '../catalog/types';
 import type { Registry } from '../identity/types';
@@ -9,8 +9,9 @@ import { compareOf, fieldName, Names, summaryOf, type LedgerInput } from './publ
 /**
  * History's "What it changed", on the live entry: the differences between
  * the revision that was live before and the live one, in the ledger's words.
- * A cover, words or an order also carries what puts the old one back in the
- * draft, or why it can't go. Pure: changed-load.ts reads the data root.
+ * A cover, words, an order, or a photograph added to a series or taken out
+ * of one also carries what puts the old one back in the draft, or why it
+ * can't go. Pure: changed-load.ts reads the data root.
  */
 
 export interface ChangedInput {
@@ -35,6 +36,17 @@ const WHY: Record<Extract<OldValue, { ok: false }>['code'], string> = {
     'no-value': '',
 };
 
+const WHY_PLACE: Record<OldPlaceRefusal, string> = {
+    back: 'The draft has it as it was before. Publish it for visitors to see the change.',
+    moved: "You moved it again in the draft, so it can't go back from here.",
+    inbox: 'An Inbox item needs a decision first.',
+    'new-image': "The photograph has a new image in the draft, so it can't go back as it was.",
+    'in-use': "It's the cover, the opening photograph or a chapter's first photograph in the draft, so choose another there first.",
+    series: "The series it was in isn't published in the draft now, so it can't go back.",
+    gone: "Its file isn't in the library now, so it can't go back.",
+    'no-value': '',
+};
+
 export function changedView({ diff, layer, review, registry, before, live }: ChangedInput): ChangedView {
     // The ledger's own words and comparisons, with the revision before as the published side and the live one as the draft's.
     const input: LedgerInput = { diff, layer, review, registry, active: before.content, candidate: live.content, activations: [], issues: null, media: { draft: (url) => url, live: (url) => url } };
@@ -55,7 +67,9 @@ export function changedView({ diff, layer, review, registry, before, live }: Cha
         // A new series is one change, and its photographs come with it.
         if (record.kind === 'photo' && category === 'new' && inNewSeries(record.id)) continue;
         const summary = summaryOf(change, input, names);
-        if (record.kind !== 'site' && category === 'authored' && canPutOldBack(record.kind, field)) fields.push(itemOf({ kind: record.kind, id: record.id }, field, { summary, ...compareOf(change, input, names) }));
+        const place = record.kind === 'photo' && (category === 'new' || category === 'removed' || (category === 'moved' && field === PLACE_FIELD)) ? placeOf(record.id, summary) : null;
+        if (place) fields.push(place);
+        else if (record.kind !== 'site' && category === 'authored' && canPutOldBack(record.kind, field)) fields.push(itemOf({ kind: record.kind, id: record.id }, field, { summary, ...compareOf(change, input, names) }));
         else others.push({ key: `other-${change.id}`, summary });
     }
     for (const [id, moves] of orders) {
@@ -66,6 +80,15 @@ export function changedView({ diff, layer, review, registry, before, live }: Cha
         fields.push(itemOf({ kind: 'series', id }, 'photoIds', { summary: `${names.series(id)}: the order changes`, ...shown }));
     }
     return { items: [...fields, ...others.slice(0, OTHERS_MOST)], more: Math.max(0, others.length - OTHERS_MOST) };
+
+    /** A photograph added to a series, taken out of one, or moved. Null when it came or went with its series, which is listed itself. */
+    function placeOf(photoId: string, summary: string): ChangedItem | null {
+        const old = oldPlaceOf({ layer, review, registry, before: before.content, live, photoId });
+        const key = `old-photo-${photoId}-${PLACE_FIELD}`;
+        if (!old.ok) return WHY_PLACE[old.code] ? { key, summary, why: WHY_PLACE[old.code], ...(old.code === 'back' ? { back: true as const } : {}) } : null;
+        const label = old.to ? `Put it back in ${names.series(old.to.series.id)}` : `Take it out of ${names.series(old.from!.id)}`;
+        return { key, summary, old: { kind: 'photo', id: photoId, field: PLACE_FIELD, valueHash: old.liveHash, oldHash: old.oldHash, before: before.revisionId, live: live.revisionId, record: names.photo(photoId), label } };
+    }
 
     function itemOf(ref: { kind: 'series' | 'photo'; id: string }, field: string, shown: Pick<ChangedItem, 'summary' | 'detail' | 'compare'>): ChangedItem {
         const key = `old-${ref.kind}-${ref.id}-${field}`;

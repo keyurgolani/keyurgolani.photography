@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, X, ZoomIn, ZoomOut } from 'lucide-react';
 import Link from 'next/link';
 import type { MouseEvent } from 'react';
 import { isBefore, markViewerClose } from '@/components/series/returnPosition';
+import LinkPending from '@/components/site/LinkPending';
 import type { ViewerChromeState, ViewerMode } from './viewerContext';
 import type { ViewerStep } from './viewerKeys';
 import { LONE_ICON, WORD_ICON } from '../iconSizes';
@@ -110,9 +111,10 @@ export default function ViewerChrome({ state, mode, headingId, zoomed, onZoom, a
                         {CLOSE_LABEL}
                     </button>
                 ) : (
-                    <Link href={closeHref} replace prefetch={false} className={styles.control} onClick={mode === 'page' ? (event) => onPageClose(event, closeHref, actions) : undefined}>
+                    <Link href={closeHref} replace prefetch={false} className={styles.control} onClick={mode === 'page' ? (event) => onPageClose(event, closeHref, actions) : undefined} data-viewer-close="">
                         <X aria-hidden="true" {...WORD_ICON} />
                         {CLOSE_LABEL}
+                        <LinkPending />
                     </Link>
                 )}
                 <div className={styles.heading} id={headingId}>

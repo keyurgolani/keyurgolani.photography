@@ -22,6 +22,7 @@ async function holdPages(page: Page): Promise<() => void> {
 for (const [name, from, link, to] of [
     ['a series on Work', '/work', '#series-long a', LONG],
     ['a photograph in a series', LONG, `[id="photo-${photo(5)}"]`, `${LONG}/photo/${photo(5)}`],
+    ['the name under a shared photograph', `${LONG}/photo/${photo(5)}`, 'a[data-copyright]', '/about'],
 ] as const) {
     test(`${name} stays marked from the press until its page is here`, async ({ page }) => {
         await page.goto(`${origin()}${from}`);

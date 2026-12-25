@@ -26,6 +26,9 @@ describe('the sequence\'s layout', () => {
         expect(byWidth('.item', 'width')).toEqual({
             '(min-width: 40rem)': 'calc((100% - var(--gaps) * var(--column-gap)) * var(--share) - 0.1px)',
             '(min-width: 64rem)': 'calc((100% - var(--wide-gaps) * var(--column-gap)) * var(--wide-share) - 0.1px)',
+            // Enlarged text, by the list's own width in the page's rem: two across, so no caption breaks inside a word.
+            '(max-width: 33rem)': 'calc((100% - var(--column-gap)) / 2 - 0.1px)',
         });
+        expect(byWidth('.entries', 'container-type')).toEqual({ '(min-width: 40rem)': 'inline-size' });
     });
 });

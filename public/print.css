@@ -133,10 +133,18 @@ main[data-interface-state],
 }
 
 /* On screen the photograph's <picture> is laid over its slide (HomeSequence.module.css), which left the slide with no height
-   here and the title on top of the photograph. */
+   here and the title on top of the photograph. A sheet is also as narrow as an upright tablet, whose slide is a size
+   container and sizes that box from itself: with neither, the photograph printed as nothing. */
+[data-photo-id] {
+  container-type: normal !important;
+}
+
 [data-photo-id] > picture {
   position: static !important;
   display: block !important;
+  width: auto !important;
+  height: auto !important;
+  box-shadow: none !important;
 }
 
 [data-photo-id] img {

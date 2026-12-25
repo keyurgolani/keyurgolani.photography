@@ -51,74 +51,36 @@
   left: 50%;
   z-index: 42;
   pointer-events: none;
-  /* The badge's place, which the landing glides to on v1.1.0's curve and
-     timing: its center --badge-dx and --badge-dy from the screen's center,
-     at --badge-scale. This is v1.1.0's, centered 280 px above the bottom at
-     0.85, kept exactly wherever it clears the nav, the series title and the
-     title's panel by 16 px. Where it doesn't, badgePlace() (components/badgePlace.ts) sets them from
-     the chrome's measured boxes. */
+  /* The badge's place, which badgePlace() (components/badgePlace.ts) sets from the chrome's measured boxes: its center
+     --badge-dx and --badge-dy from the screen's center, at --badge-scale. The landing glides there on v1.1.0's curve.
+     Until the script has measured, the center at full size: without them the transform is void, and the portrait hung
+     from its corner there, off the hole it covers. */
   --badge-dx: 0px;
-  --badge-dy: calc(50dvh - 280px);
-  --badge-scale: 0.85;
+  --badge-dy: 0px;
+  --badge-scale: 1;
 }
 
-/* The badge shows for 3 s once it's in place (data-lingering), or until the
-   visitor does something (data-home-met), then exactly when Home's chrome does. It fades with v1.1.0's 1 s ease-in-out at the end
-   of the 3 s, and with the chrome's own fade from then on (below). It sits
-   above the scrim, so no theme's wash fogs the face; it comes before the
-   chrome in the DOM, so the chrome still paints over it, and badgePlace()
-   keeps it clear of the chrome's text, and of its panel above the story
-   (P1-1). */
+/* In its place beside the title it stays through the controls' first showing and goes with them, or as soon as the visitor
+   does something (data-home-met), and doesn't come back: the menu has About. It sits above the chrome (z-index 50), clear of
+   its words, so neither the wash nor the title's shade fogs the face. */
 .badge {
-  z-index: 50;
+  z-index: 51;
   opacity: 0;
-  transition: opacity 1s ease-in-out;
+  transition: opacity var(--motion-base) var(--ease-standard), visibility var(--motion-base);
 }
 
-/* Beside the story is badgePlace()'s place where nothing above the story clears, as on a phone held sideways: today's
-   place, a quarter of the width right of the center, taken wherever it keeps 16 px from the series title, its
-   statement and both links, whatever the nav, the panel's fade or the edges. Where it meets them the badge goes above
-   the story, and where neither fits ('none') the intro lands it beside the story and it goes. With the text
-   enlarged (HeroReveal's data-text-enlarged on Home's root) the chrome scrolls, so the copy can move under it, and
-   above the scrim the title's ink would lie on the portrait, so it goes back under the scrim, and the scrim carries the
-   copy over it. */
-main[data-text-enlarged] .badge[data-badge-place='side'] {
-  z-index: 42;
+.badge[data-landed] {
+  opacity: 1;
 }
 
-/* A badge with no clear place stays out of sight, so it never lies on the copy in any theme, nor half off the screen
-   behind enlarged text. Nothing is lost: it's About's portrait, and the nav's About link reaches the same. */
+/* With no room for it, it has shrunk away, and nothing reads it out either. */
 .badge[data-badge-place='none'] {
   visibility: hidden;
 }
 
-main:not([data-home-met]) .badge[data-lingering],
-[data-interface-state='interactive'] .badge[data-landed],
-main:has([data-home-chrome] :is(:focus-visible, [data-pending])) .badge[data-landed] {
-  opacity: 1;
-}
-
-/* Once its 3 s are over it's one of the controls, so it comes and goes with them, in the chrome's own time. The 1 s fade
-   is the opening's, for the end of those 3 s. */
-:is([data-interface-state='interactive'], [data-interface-state='receding']) .badge[data-landed]:not([data-lingering]) {
-  transition: opacity var(--motion-base) var(--ease-standard);
-}
-
-/* On an upright phone it stands over the middle of the photograph, so it's there for the opening and the controls' first
-   showing alone, not each time they wake: the menu has About. */
-@media (max-width: 47.99rem) and (orientation: portrait) {
-  main[data-home-met] .badge {
-    visibility: hidden;
-  }
-}
-
-/* A visitor who steps on, or presses a key, during that showing ends it, on every screen: it fades and isn't cut. */
-main[data-home-met='now'] .badge {
-  opacity: 0 !important;
-}
-
 main[data-home-met] .badge {
-  transition: opacity var(--motion-base) var(--ease-standard), visibility var(--motion-base) !important;
+  opacity: 0;
+  visibility: hidden;
 }
 
 /* The intro never shows under reduced motion. HeroReveal renders none of it

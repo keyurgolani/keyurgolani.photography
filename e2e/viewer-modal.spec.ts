@@ -6,7 +6,7 @@ import { HARBOR, P, href, useViewerCatalog } from './support/viewerCatalog';
 
 // #9 PR 1: the Viewer's semantics, keys, and focus, on #7's published
 // fixture, on both #1 projects. A directly loaded Viewer is a page: no
-// dialog, nothing inert, focus left alone, Escape never leaves, and
+// dialog, nothing inert, focus left alone, Escape goes where Close does, and
 // Previous and Next keep focus on the same element across moves, with each
 // move and each end announced politely. Opened from #5's series page, the
 // Viewer is a native modal dialog with a name: focus moves in, Tab stays
@@ -71,16 +71,24 @@ test.describe('a directly loaded Viewer is a page', () => {
         expect(await heard(), 'nothing announced since the page began loading').toEqual([]);
     });
 
-    test('Escape never leaves a page, from the document or from a control', async ({ page }) => {
-        await page.goto(`${origin()}/`);
-        await page.goto(`${origin()}${href(P[1])}`);
-        await waitForHydration(page);
-        await page.keyboard.press('Escape');
-        await control(page, 'Next photograph').focus();
-        await page.keyboard.press('Escape');
-        await expect(page).toHaveURL(`${origin()}${href(P[1])}`);
-        await expect(control(page, 'Next photograph')).toBeFocused();
-    });
+    for (const from of ['the document', 'a control'] as const) {
+        test(`Escape from ${from} goes to the series as Close does, with focus on the photograph and no step added`, async ({ page }) => {
+            await page.goto(`${origin()}/`);
+            await page.goto(`${origin()}${href(P[1])}`);
+            await waitForHydration(page);
+            const length = await page.evaluate(() => history.length);
+            if (from === 'a control') await control(page, 'Next photograph').focus();
+            // Zoomed, the first one only ends the zoom.
+            await control(page, 'Zoom').click();
+            await page.keyboard.press('Escape');
+            await expect(control(page, 'Zoom')).toHaveAttribute('aria-pressed', 'false');
+            await expect(page).toHaveURL(`${origin()}${href(P[1])}`);
+            await page.keyboard.press('Escape');
+            await expect(page).toHaveURL(`${origin()}/work/harbor?photo=${P[1]}`);
+            await expect(page.locator(`#photo-${P[1]}`)).toBeFocused();
+            expect(await page.evaluate(() => history.length)).toBe(length);
+        });
+    }
 
     test('Next keeps focus on the same button across moves and announces each one, and the end announces itself and stays', async ({ page }) => {
         await page.goto(`${origin()}${href(P[0])}`);

@@ -19,7 +19,7 @@ import { plainer } from './text';
 import { BUSY_ANSWER, NOTHING_PUBLIC, type PhotoWords, type WordsActionKind, type WordsActionState, type WordsField } from './series-view';
 
 /**
- * A placed photograph's title, description and caption, changed from its row
+ * A placed photograph's title, description, caption and location, changed from its row
  * on a series' page, where before they could only be changed by reopening
  * its Inbox item. app/curation/series/actions.ts calls runWordsAction() only
  * after requireCurator() lets the request in.
@@ -28,8 +28,12 @@ import { BUSY_ANSWER, NOTHING_PUBLIC, type PhotoWords, type WordsActionKind, typ
  * checkText(), the record's version and the live revision checked under one
  * hold of the authored lock, and only the fields that changed stamped as the
  * curator's review. A suggested description that's left as it was stays a
- * suggestion. Location and credit aren't this form's, so nothing else the
- * form sends is read. Nothing is public until Publish.
+ * suggestion. The credit isn't this form's, so nothing else the form sends
+ * is read. Nothing is public until Publish.
+ *
+ * The location is the published place name, under the same rules, and only
+ * what the owner types: nothing here reads the file or the watcher's facts.
+ * Coordinates typed there are refused, which `photos edit` leaves to them.
  *
  * `back` takes back the save that made the version it names, and only while
  * that's still the newest: the version before it holds the words, their
@@ -48,6 +52,7 @@ export function photoWords(photo: AuthoredPhoto | undefined): PhotoWords | null 
         decorative: alt?.kind === 'decorative',
         suggested: alt?.kind === 'described' && !alt.reviewed,
         caption: photo.caption ?? '',
+        location: photo.location ?? '',
     };
 }
 
@@ -77,12 +82,13 @@ const FIELDS: Record<string, { field: WordsField; label: string }> = {
     title: { field: 'title', label: 'The title' },
     'alt.text': { field: 'description', label: 'The description' },
     caption: { field: 'caption', label: 'The caption' },
+    location: { field: 'location', label: 'The location' },
 };
 
 /** The form's words, cleaned as `photos edit` cleans them, and refused by the first field at fault. */
-function cleaned(form: FormData): { title: string; alt: AuthoredPhoto['alt']; caption: string } {
+function cleaned(form: FormData): { title: string; alt: AuthoredPhoto['alt']; caption: string; location: string } {
     const decorative = text(form, 'decorative') === 'on';
-    const words = { title: text(form, 'title'), alt: { kind: 'described' as const, text: decorative ? '' : text(form, 'description'), reviewed: true }, caption: text(form, 'caption') };
+    const words = { title: text(form, 'title'), alt: { kind: 'described' as const, text: decorative ? '' : text(form, 'description'), reviewed: true }, caption: text(form, 'caption'), location: text(form, 'location') };
     const found = checkText(words, 'photo').map((problem) => {
         const name = problem.split(' ', 1)[0];
         return { ...FIELDS[name], problem: plainer(problem.slice(name.length), text(form, FIELDS[name].field)) };
@@ -91,13 +97,19 @@ function cleaned(form: FormData): { title: string; alt: AuthoredPhoto['alt']; ca
     return { ...words, alt: decorative ? { kind: 'decorative' } : words.alt.text === '' ? null : words.alt };
 }
 
-/** The record with the form's words in. An empty title or caption is none. */
-function withWords(current: AuthoredPhoto, { title, alt, caption }: ReturnType<typeof cleaned>): AuthoredPhoto {
+/** Degrees, two decimal numbers together, or a plus code: a point on a map, not the name of a place. */
+const COORDINATES = /\d\s*°|\d{1,3}\.\d{2,}\s*[NSEW]?\s*[,;\s]\s*[-+]?\d{1,3}\.\d{2,}|\b[2-9CFGHJMPQRVWX]{4,8}\+[2-9CFGHJMPQRVWX]{2,}/i;
+
+/** The record with the form's words in. An empty title, caption or location is none. */
+function withWords(current: AuthoredPhoto, { title, alt, caption, location }: ReturnType<typeof cleaned>): AuthoredPhoto {
     const next = { ...current };
     if (title === '') delete next.title;
     else next.title = title;
     if (caption === '') delete next.caption;
     else next.caption = caption;
+    if (location !== (current.location ?? '') && COORDINATES.test(location)) invalid(`The location is the name of a place, so it can't hold coordinates. ${NOTHING}`, 'location');
+    if (location === '') delete next.location;
+    else next.location = location;
     // The same words keep the review they have, so saving a title never reviews a suggested description.
     next.alt = current.alt?.kind === 'described' && alt?.kind === 'described' && current.alt.text === alt.text ? current.alt : alt;
     if (canonicalJson(next) === canonicalJson(current)) throw new NotWritten('unchanged', 'Nothing changed, so there is nothing to save.');
@@ -105,7 +117,7 @@ function withWords(current: AuthoredPhoto, { title, alt, caption }: ReturnType<t
 }
 
 /** What a save changes: the words, and the carry-over marker a description takes off. */
-const WORDS = ['title', 'alt', 'caption', 'carryOver'] as const;
+const WORDS = ['title', 'alt', 'caption', 'location', 'carryOver'] as const;
 const SAVED_WITH = new Set<string>([...WORDS, 'version', 'review']);
 
 /** The record as it was before version `now.version`, when that version is a change of words and nothing else. */
@@ -158,7 +170,7 @@ export async function runWordsAction(form: unknown, options: WordsActionOptions 
                 const next = withWords(current, words);
                 // The words came from an inbox item, so their new stamps still name it, and reopening it makes them stale again.
                 const stamps = current.review?.fields;
-                const event = stamps?.alt?.event ?? stamps?.title?.event ?? stamps?.caption?.event;
+                const event = stamps?.alt?.event ?? stamps?.title?.event ?? stamps?.caption?.event ?? stamps?.location?.event;
                 lock.signal.throwIfAborted();
                 return writeAuthoredRecord(next, { expectedVersion: current.version, root, lock, review: { ...review, ...(event ? { event } : {}) } });
             }
@@ -170,7 +182,7 @@ export async function runWordsAction(form: unknown, options: WordsActionOptions 
                 if (was[key] === undefined) delete next[key];
                 else next[key] = was[key];
             }
-            const putBack: Record<string, FieldReview | null> = Object.fromEntries(['title', 'alt', 'caption'].map((field) => [field, stamps[field] ?? null]));
+            const putBack: Record<string, FieldReview | null> = Object.fromEntries(['title', 'alt', 'caption', 'location'].map((field) => [field, stamps[field] ?? null]));
             lock.signal.throwIfAborted();
             return writeAuthoredRecord(next as unknown as AuthoredPhoto, { expectedVersion: current.version, root, lock, carryOver: was.carryOver !== undefined, review: { ...review, putBack } });
         });

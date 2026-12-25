@@ -34,6 +34,8 @@ export interface ViewerChromeState {
     /** The neighbors, by ID, or null at an end. */
     previousPhotoId: string | null;
     nextPhotoId: string | null;
+    /** The series' first photograph and its last, by ID, which Home and End go to. */
+    ends: [first: string, last: string];
     /** This photograph's own set, so it can peek back in once the Viewer has moved on from it. */
     image: ViewerImage | null;
     /** The authored title and the description, for the move's announcement (#178). */
@@ -68,8 +70,11 @@ export interface ViewerShellContext {
      * motion, where nothing follows the finger, and until then, so a first load shows one photograph (#6).
      */
     peeks: ReadonlyMap<string, ViewerPeek>;
-    /** After two quick moves the same way, the photograph left first, beyond its neighbor, until the slide lands. */
-    farther: { side: ViewerStep; peek: ViewerPeek } | null;
+    /**
+     * After two quick moves the same way, the photograph left first, beyond its neighbor, until the slide lands. After
+     * Home or End, the photograph left, `near`: in the neighbor's own place, though it isn't one.
+     */
+    farther: { side: ViewerStep; peek: ViewerPeek; near?: boolean } | null;
     /** True from a move's press to its photograph's arrival, so the stage says it's busy (#178). */
     busy: boolean;
     /** ViewerUnavailable says it's showing (true) and gone (false), so the shell drops the controls for a photograph that isn't there (#178). */

@@ -92,11 +92,11 @@ describe('the list query', () => {
         expect(inboxQueryString({ status: null, type: 'new', page: 1 }, { item: 'evt_000000000000000000000001' })).toBe('?type=new&item=evt_000000000000000000000001');
     });
 
-    it('builds the Type filter from EVENT_TYPES, so it lists library-unavailable, and Status from EVENT_STATUSES, then In no series and Held (#17)', () => {
+    it('builds the Type filter from EVENT_TYPES, so it lists library-unavailable, and Status from EVENT_STATUSES, then In no series, Left out on purpose and Held (#17)', () => {
         expect(TYPE_FILTERS.map((option) => option.value)).toEqual([...EVENT_TYPES]);
         expect(TYPE_FILTERS.find((option) => option.value === 'library-unavailable')?.label).toBe('Library unavailable');
-        expect(STATUS_FILTERS.map((option) => option.value)).toEqual([...EVENT_STATUSES, 'no-series', 'held']);
-        expect(new Set(STATUS_FILTERS.map((option) => option.label)).size).toBe(EVENT_STATUSES.length + 2);
+        expect(STATUS_FILTERS.map((option) => option.value)).toEqual([...EVENT_STATUSES, 'no-series', 'left-out', 'held']);
+        expect(new Set(STATUS_FILTERS.map((option) => option.label)).size).toBe(EVENT_STATUSES.length + 3);
     });
 });
 
@@ -137,13 +137,15 @@ describe('age labels', () => {
 
 describe('bulk choices and row names', () => {
     it('offer Decide later to open and failed items, and Leave unassigned only to a new photograph a series does not hold', () => {
-        expect(bulkChoices(item(1))).toEqual({ defer: true, unassigned: true });
-        expect(bulkChoices(item(1, { status: 'deferred', group: 'deferred' }))).toEqual({ defer: false, unassigned: true });
-        expect(bulkChoices(item(1, { group: 'placed', placedBy: 'Harbor' }))).toEqual({ defer: true, unassigned: false });
+        expect(bulkChoices(item(1))).toEqual({ defer: true, unassigned: true, leaveOut: false, listAgain: false });
+        expect(bulkChoices(item(1, { status: 'deferred', group: 'deferred' }))).toEqual({ defer: false, unassigned: true, leaveOut: false, listAgain: false });
+        expect(bulkChoices(item(1, { group: 'placed', placedBy: 'Harbor' }))).toEqual({ defer: true, unassigned: false, leaveOut: false, listAgain: false });
         // A8 review S1: a missing source is never bulk-deferred.
-        expect(bulkChoices(item(1, { type: 'missing' }))).toEqual({ defer: false, unassigned: false });
-        expect(bulkChoices(item(1, { type: 'processing-failure', status: 'failed' }))).toEqual({ defer: true, unassigned: false });
-        expect(bulkChoices(item(1, { status: 'approved', group: 'settled' }))).toEqual({ defer: false, unassigned: false });
+        expect(bulkChoices(item(1, { type: 'missing' }))).toEqual({ defer: false, unassigned: false, leaveOut: false, listAgain: false });
+        expect(bulkChoices(item(1, { type: 'processing-failure', status: 'failed' }))).toEqual({ defer: true, unassigned: false, leaveOut: false, listAgain: false });
+        expect(bulkChoices(item(1, { status: 'approved', group: 'settled', noSeries: true }))).toEqual({ defer: false, unassigned: false, leaveOut: true, listAgain: false });
+        expect(bulkChoices(item(1, { status: 'approved', group: 'settled', leftOut: true }))).toEqual({ defer: false, unassigned: false, leaveOut: false, listAgain: true });
+        expect(bulkChoices(item(1, { status: 'approved', group: 'settled' }))).toEqual({ defer: false, unassigned: false, leaveOut: false, listAgain: false });
     });
 
     it('name every row by its file, and tell two alike apart by folder, then photo ID, then place', () => {
@@ -163,6 +165,13 @@ describe('bulk choices and row names', () => {
         expect(labels.get(rows[3].id)).toBe('dawn.jpg, Source file missing');
         expect(labels.get(rows[4].id)).toMatch(/^pier\.jpg, /);
         expect(labels.get(rows[6].id)).toBe('The photo library');
+    });
+
+    it('never call a photograph approved into no series uncurated', () => {
+        const alike = [item(1, { sourcePath: 'c/dawn.jpg', status: 'approved', group: 'settled', leftOut: true }), item(2, { sourcePath: 'c/dawn.jpg', status: 'approved', group: 'settled', noSeries: true }), item(3, { sourcePath: 'c/dawn.jpg', type: 'missing', title: 'Source file missing' })];
+        const said = [...rowLabels(alike).values()];
+        expect(new Set(said).size).toBe(3);
+        for (const label of said.slice(0, 2)) expect(label).toContain('dawn.jpg, New photograph');
     });
 });
 

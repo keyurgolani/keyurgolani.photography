@@ -87,7 +87,12 @@ describe('what is never folded away', () => {
 
     it("says how many it folds, and that others stay", () => {
         const [set] = ledgerOf([begins('ser_harvest', 3), ...harvest.photoIds.map((photoId) => adds(photoId))], [harvest]).ledger.sets!;
-        expect(foldLabel(set, 3)(false)).toBe('Show each of the 3 photographs');
-        expect(foldLabel(set, 2)(true)).toBe('Hide the other 2 photographs');
+        expect(foldLabel(set, set.rows)(false)).toBe('Show each of the 3 photographs, with 3 descriptions');
+        expect(foldLabel(set, set.rows.slice(1))(true)).toBe('Hide the other 2 photographs, with 2 descriptions');
+        expect(foldLabel({ ...set, described: [set.rows[0]] }, set.rows)(false)).toBe('Show each of the 3 photographs, with 1 description');
+        // One left in the open is read there, so the fold doesn't count it; and photographs that only move are on the site already.
+        expect(foldLabel({ ...set, described: [set.rows[0]] }, set.rows.slice(1))(false)).toBe('Show the other 2 photographs');
+        const [moved] = ledgerOf([moves('ser_winter', id(105), 9, 5), moves('ser_winter', id(131), 28, 31)], [winter]).ledger.sets!;
+        expect(foldLabel(moved, moved.rows)(false)).toBe('Show each of the 2 photographs');
     });
 });

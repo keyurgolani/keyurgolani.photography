@@ -4,14 +4,14 @@ import type { WordsField } from '@/lib/curation/series-view';
 
 /** What the tab keeps of a placed photograph's words, typed in its row on a series' page and not saved (journey.ts). */
 
-const TEXTS = ['title', 'description', 'caption'] as const satisfies readonly WordsField[];
+const TEXTS = ['title', 'description', 'caption', 'location'] as const satisfies readonly WordsField[];
 /** What the form holds and sends. */
 export type Typed = Record<WordsField, string> & { decorative: boolean };
 
 /** Where this tab keeps a photograph's words, apart from its Inbox item's. */
 export const keyOf = (photoId: string) => `words:${photoId}`;
-/** What was typed was typed over these, not over a version, which a publish moves on too. */
-export const basisOf = (words: Typed) => JSON.stringify([...TEXTS.map((name) => words[name]), words.decorative]);
+/** What was typed was typed over these, not over a version, which a publish moves on too. A photograph with no location reads as it did before the form had one, so what a tab kept then stands. */
+export const basisOf = ({ title, description, caption, location, decorative }: Typed) => JSON.stringify([title, description, caption, decorative, ...(location === '' ? [] : [location])]);
 
 /** Whether two sets of words are stored as one. A decorative photograph has no description, whatever its field holds. */
 export function sameWords(a: Typed, b: Typed): boolean {
@@ -73,5 +73,5 @@ export function opening(photoId: string, words: Typed): { typed: Typed; older: R
         }),
     ) as Record<WordsField, string[]>;
     const { decorative, ...draft } = (there?.basis === basis ? there.fields : rememberedDraft(key, basis)) ?? {};
-    return { typed: { title: words.title, description: words.description, caption: words.caption, ...draft, decorative: decorative === undefined ? words.decorative : decorative === 'on' }, older };
+    return { typed: { title: words.title, description: words.description, caption: words.caption, location: words.location, ...draft, decorative: decorative === undefined ? words.decorative : decorative === 'on' }, older };
 }

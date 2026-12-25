@@ -15,6 +15,7 @@ import '../styles/glass.css';
 import { sans, serif } from './fonts';
 import FreshOnReturn from '../components/site/FreshOnReturn';
 import OnePress from '../components/site/OnePress';
+import PageAnnouncer from '../components/site/PageAnnouncer';
 import { ThemeProvider } from '../components/ThemeContext';
 import { SUBMIT_GATE_SCRIPT } from '../components/site/submitGateScript';
 import { THEME_INIT_SCRIPT } from '../components/site/themeScript';
@@ -84,6 +85,8 @@ export default function RootLayout({
         </noscript>
         <LostConnection />
         <ThemeProvider>{children}</ThemeProvider>
+        {/* After the page, so its effects, which can move focus, run first. */}
+        <PageAnnouncer />
         <GlassLight />
         <FreshOnReturn />
         <OnePress />

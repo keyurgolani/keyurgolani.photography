@@ -4,6 +4,7 @@ import { readAuthoredSeries } from '../catalog/working-layer';
 import type { Registry } from '../identity/types';
 import { readRegistry } from '../identity/registry';
 import { approvalReopened, approvedInNoSeries, settledByPlacement, settlesByPlacement, unplacedApproval, type CurationEvent } from './events';
+import { isLeftOut, readLeftOut } from './left-out';
 import { listEvents } from './repository';
 
 /**
@@ -85,10 +86,12 @@ export interface ItemPlacements {
     placed: Map<string, string>;
     /** Items placement would settle, but whose approval was reopened (approvalReopened()), so they need a decision, each with what holds its photo. */
     reopened: Map<string, string>;
-    /** Approved items whose photo nothing holds now (unplacedApproval()), each with the series their last approval named. */
+    /** Approved items whose photo nothing holds now (unplacedApproval()), each with the series their last approval named, but for those in `leftOut`. */
     unplaced: Map<string, string>;
-    /** Approved items whose photo nothing holds (approvedInNoSeries()), those in `unplaced` too. */
+    /** Approved items whose photo nothing holds (approvedInNoSeries()), those in `unplaced` too, but for those in `leftOut`. */
     noSeries: Set<string>;
+    /** Approved items whose photo nothing holds, and which the owner left out on purpose (left-out.ts). */
+    leftOut: Set<string>;
     /** Why no map could be filled, or null. */
     unknown: ReferenceScanError | null;
 }
@@ -106,20 +109,25 @@ export async function placedItems(root: string, events: readonly CurationEvent[]
     const reopened = new Map<string, string>();
     const unplaced = new Map<string, string>();
     const noSeries = new Set<string>();
-    if (!events.some((event) => settlesByPlacement(event) || approvedNew(event))) return { placed, reopened, unplaced, noSeries, unknown: null };
+    const leftOut = new Set<string>();
+    if (!events.some((event) => settlesByPlacement(event) || approvedNew(event))) return { placed, reopened, unplaced, noSeries, leftOut, unknown: null };
     const index = await placementIndex(root);
-    if ('unknown' in index) return { placed, reopened, unplaced, noSeries, unknown: index.unknown };
+    if ('unknown' in index) return { placed, reopened, unplaced, noSeries, leftOut, unknown: index.unknown };
+    const marks = await readLeftOut(root);
     for (const event of events) {
         const found = event.photoId === null ? undefined : index.get(event.photoId);
         if (found && settledByPlacement(event, found)) (approvalReopened(event) ? reopened : placed).set(event.id, `its photo is in ${found.holders.join(' and ')}`);
-        const series = unplacedApproval(event, found?.holders ?? []);
+        // One left out on purpose is where the owner wants it, so it isn't also one that lost its place.
+        const apart = event.photoId !== null && approvedInNoSeries(event, found?.holders ?? [], registry?.photos[event.photoId]);
+        const chosen = apart && isLeftOut(event, marks);
+        if (apart) (chosen ? leftOut : noSeries).add(event.id);
+        const series = chosen ? null : unplacedApproval(event, found?.holders ?? []);
         if (series !== null) unplaced.set(event.id, series);
-        if (event.photoId !== null && approvedInNoSeries(event, found?.holders ?? [], registry?.photos[event.photoId])) noSeries.add(event.id);
     }
-    return { placed, reopened, unplaced, noSeries, unknown: null };
+    return { placed, reopened, unplaced, noSeries, leftOut, unknown: null };
 }
 
-/** How many approved photographs are in no series, for Publish: as many as the Inbox lists under its In no series filter. */
+/** How many approved photographs are in no series and not left out on purpose, for Publish: as many as the Inbox lists under its In no series filter. */
 export async function countInNoSeries(root: string): Promise<number> {
     const { events } = await listEvents(root);
     const registry = await readRegistry(root);

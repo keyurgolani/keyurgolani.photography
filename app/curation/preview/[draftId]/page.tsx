@@ -28,7 +28,7 @@ export default async function PreviewFramePage({ params }: FrameProps) {
     if (preview === null) notFound();
     const { draftId } = preview;
     return (
-        <main>
+        <main data-page-name="Preview">
             <PreviewFrame src={previewBasePath(draftId)} presets draftHash={draftId.slice(4, 12)} backHref="/curation/publish" />
         </main>
     );

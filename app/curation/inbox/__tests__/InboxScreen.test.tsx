@@ -36,6 +36,8 @@ vi.mock('../actions', () => {
         restoreItem: make('restore'),
         releaseItem: make('release'),
         resolveItem: make('resolve'),
+        leaveOutItem: make('leaveOut'),
+        listAgainItem: make('listAgain'),
         bulkItems: async (_previous: InboxBulkState, form: FormData): Promise<InboxBulkState> => {
             sent.forms.push({ action: 'bulk', fields: [...form.entries()].map(([name, value]) => [name, String(value)]) });
             if (sent.hold) await sent.hold;
@@ -140,7 +142,7 @@ describe('the filters, paging and age labels', () => {
         expect(types).toEqual(['Any type', 'New photograph', 'Replacement', 'Missing source', 'Source reappeared', 'Ambiguous match', 'Processing failure', 'Library unavailable']);
         const status = within(form).getByRole('combobox', { name: 'Status' });
         // Any status, the six stored ones, In no series, and #17's Held.
-        expect(within(status).getAllByRole('option')).toHaveLength(9);
+        expect(within(status).getAllByRole('option')).toHaveLength(10);
         expect(within(form).getByRole('button', { name: 'Apply filters' })).toHaveAttribute('type', 'submit');
         expect(screen.queryByRole('link', { name: 'Clear filters' })).toBeNull();
     });

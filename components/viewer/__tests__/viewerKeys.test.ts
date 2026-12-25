@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isViewerPath, panForKey, stepForKey, type StepKey } from '../viewerKeys';
+import { endForKey, isViewerPath, panForKey, stepForKey, zoomForKey, type StepKey } from '../viewerKeys';
 
 function key(name: string, modifiers: Partial<Pick<StepKey, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'>> = {}, target: EventTarget | null = document.body): StepKey {
     return { key: name, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, target, ...modifiers };
@@ -52,6 +52,24 @@ describe('stepForKey', () => {
         expect(stepForKey(key('ArrowLeft', {}, document), false)).toBe('previous');
         expect(stepForKey(key('ArrowLeft', {}, null), false)).toBe('previous');
         document.body.innerHTML = '';
+    });
+});
+
+describe('endForKey and zoomForKey', () => {
+    it('name Home and End, and the plus, minus and nought however the keyboard types them', () => {
+        expect(['Home', 'End', 'PageUp'].map((name) => endForKey(key(name)))).toEqual(['first', 'last', null]);
+        expect(['+', '=', '-', '0', '1', 'z'].map((name) => zoomForKey(key(name)))).toEqual([true, true, false, false, null, null]);
+        expect(zoomForKey(key('+', { shiftKey: true }))).toBe(true);
+        expect(endForKey(key('End', { shiftKey: true }))).toBeNull();
+    });
+
+    it("leave the browser's own zoom, a held, composing or taken key, and a field's, to their owner", () => {
+        for (const name of ['Home', '+', '0']) {
+            const ask = name === 'Home' ? endForKey : zoomForKey;
+            for (const modifier of ['altKey', 'ctrlKey', 'metaKey'] as const) expect(ask(key(name, { [modifier]: true })), `${modifier} ${name}`).toBeNull();
+            for (const taken of ['repeat', 'isComposing', 'defaultPrevented']) expect(ask({ ...key(name), [taken]: true }), `${taken} ${name}`).toBeNull();
+            expect(ask(key(name, {}, document.createElement('textarea')))).toBeNull();
+        }
     });
 });
 
