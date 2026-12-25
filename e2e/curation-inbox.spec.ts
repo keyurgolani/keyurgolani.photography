@@ -92,7 +92,7 @@ const eventOf = (photoId: string) => eventIdOf(eventKey('new', { photoId, assetR
 const layers = () => ({ catalog: folderBytes(path.join(data().root, 'catalog')) });
 /** The answer the last action gave, in the page's polite status region, or for a stale one the alert beside it (#14, A8). */
 const answer = (page: Page, state: 'done' | 'stale' | 'invalid' | 'refused') =>
-    // Inside the item, so Next's own route announcer, also an alert, never matches (A8 review B3).
+    // Inside the item, so no other alert on the page matches (A8 review B3).
     state === 'stale' ? page.locator('#item [role="alert"][data-state="stale"]') : page.getByRole('status').locator(`[data-state="${state}"]`);
 /** What the last approval or Decide later did, in the strip at the top of the item it opened. */
 const arrival = (page: Page) => page.locator('#item > [role="status"] [data-state="done"]');

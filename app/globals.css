@@ -93,6 +93,11 @@ h1, h2, h3, h4, h5, h6 {
     font-size: var(--gah-type-label);
 }
 
+/* The site says each page change itself (components/site/PageAnnouncer.tsx), so Next's announcer never speaks. */
+next-route-announcer {
+    display: none;
+}
+
 /* Reduced-motion baseline for every route: animations and transitions end at
    once, so fades, cross-fades, shimmer, and pulses still reach their end
    state without moving. It sets no transform, which would break centering. */

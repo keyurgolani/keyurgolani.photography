@@ -23,7 +23,7 @@ export interface AboutViewProps {
 export default function AboutView({ profile, portrait, destinations }: AboutViewProps) {
   const { name, alias } = profile;
   return (
-    <main data-surface="about" className={styles.root}>
+    <main data-surface="about" data-page-name="About" className={styles.root}>
       <div className={styles.layout}>
         <ArtistPortrait portrait={portrait} name={name} alias={alias} />
         <article className={styles.article}>

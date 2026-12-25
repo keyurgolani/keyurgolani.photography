@@ -17,7 +17,6 @@ import type { PeekPhotoState } from '@/lib/catalog/projections/viewer';
 import { StageMotion } from './stageMotion';
 import ViewerChrome, { type ViewerChromeActions } from './ViewerChrome';
 import { focusAfterPress, pressedByPointer } from './pressFocus';
-import { quietRouteAnnouncer } from './routeAnnouncer';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type ViewerPeek, type ViewerShellContext } from './viewerContext';
 import { isPinched } from './swipe';
 import { PAN_STEP, isViewerPath, panForKey, stepForKey, type ViewerStep } from './viewerKeys';
@@ -173,8 +172,8 @@ export interface ViewerShellProps {
  * message still settling; a repeat of the same message clears the region
  * first, so every press at an end is heard (bug 3). Each message leaves the
  * region once it's been heard (useLiveMessage), so reading on never meets it
- * again (#246). While the Viewer is mounted, Next's route announcer is kept
- * quiet (quietRouteAnnouncer), so its line is a move's one announcement (#247).
+ * again (#246). PageAnnouncer leaves moves to it, so its line is a move's one
+ * announcement (#247).
  * Keys ignore auto-repeat, composition and a key already taken; Escape while
  * zoomed only resets the zoom, and focus that was in the zoomed region goes
  * to Zoom. Offline, a move says so by the controls and waits for the connection. One
@@ -291,8 +290,6 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         setChrome((current) => (sameChrome(current, state) ? current : state));
     }, []);
 
-    // Next's route announcer says nothing while the Viewer is here, and speaks again as it goes (#247).
-    useLayoutEffect(() => quietRouteAnnouncer(), []);
 
     /** Drops a message still settling, and a repeat still waiting to land. */
     const clearAnnouncement = useCallback(() => {

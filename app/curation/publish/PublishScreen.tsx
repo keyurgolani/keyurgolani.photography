@@ -1043,7 +1043,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
     const nothing = facts.mode === 'nothing';
     const published = <PublishedNotice text={nothing ? reverted?.replace(VALIDATE_AGAIN, '') ?? null : reverted} offers={pointerMoved || baseMoved ? [] : undos.filter((undo) => undo.active === view.active.revisionId)} onUndo={(undo) => (undoing.current = undo)} ctx={ctx} />;
     return (
-        <main className={styles.body} data-layout={nothing ? 'column' : 'columns'}>
+        <main className={styles.body} data-layout={nothing ? 'column' : 'columns'} data-page-name="Preview &amp; publish">
             {/* The screen's one live region: there from the first paint and empty, so the text a press puts in it is read. */}
             <p role="status" className={curator.visuallyHidden}>
                 {live}

@@ -14,6 +14,7 @@ import SequenceEditor from '../SequenceEditor';
 import SeriesEditForm from '../SeriesEditForm';
 import { Turns } from '../Turns';
 import series from '../series.module.css';
+import ViewChange from './ViewChange';
 import { requireCurator } from '@/lib/curation/auth';
 import { loadSeriesDetail } from '@/lib/curation/series-form';
 import { photoCountLabel, seriesName, VISIBILITY_LABEL } from '@/lib/curation/series-view';
@@ -89,6 +90,7 @@ export default async function SeriesDetailPage({ params, searchParams }: SeriesD
         return (
             <div className={styles.page}>
                 <CuratorHeader active="series" />
+                <ViewChange describing name="Descriptions" />
                 <main className={series.body}>
                     <Link href={`/curation/series/${encodeURIComponent(seriesId)}`} className={series.back}>
                         <ArrowLeft size={16} aria-hidden="true" />
@@ -105,6 +107,7 @@ export default async function SeriesDetailPage({ params, searchParams }: SeriesD
     return (
         <div className={styles.page}>
             <CuratorHeader active="series" />
+            {loaded !== 'failed' && loaded.state === 'ready' ? <ViewChange describing={false} name={seriesName(loaded.detail.title)} /> : null}
             {loaded === 'failed' || loaded.state === 'not-ready' ? (
                 <main className={styles.state}>
                     <h1>This series can&apos;t be read right now</h1>
