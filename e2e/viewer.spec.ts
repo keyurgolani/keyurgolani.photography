@@ -238,21 +238,24 @@ test('the last photograph has the next series in sight, from its page and from t
         for (const [width, height] of [[390, 844], [320, 568], [844, 390], [768, 1024], [1280, 720], [1440, 900]]) {
             await page.setViewportSize({ width, height });
             await expect(onward, `${width}x${height}`).toBeInViewport({ ratio: 1 });
-            const { clear, same } = await onward.evaluate((link) => {
-                const box = link.getBoundingClientRect();
-                const image = document.querySelector('[data-viewer-current] img')!;
-                const others = [image, ...document.querySelectorAll('[data-viewer-step]')].map((element) => element.getBoundingClientRect());
-                const before = image.getBoundingClientRect();
-                (link as HTMLElement).style.display = 'none';
-                const after = image.getBoundingClientRect();
-                (link as HTMLElement).style.display = '';
-                return {
-                    clear: others.every((other) => other.right <= box.left || box.right <= other.left || other.bottom <= box.top || box.bottom <= other.top),
-                    same: before.width === after.width && before.left === after.left && Math.abs(before.top - after.top) < 1,
-                };
-            });
-            expect(clear, `${width}x${height}: clear of the arrows and the photograph`).toBe(true);
-            expect(same, `${width}x${height}: the photograph's size`).toBe(true);
+            // A turned screen takes a frame or two to lay the photograph out again.
+            await expect(async () => {
+                const { clear, same } = await onward.evaluate((link) => {
+                    const box = link.getBoundingClientRect();
+                    const image = document.querySelector('[data-viewer-current] img')!;
+                    const others = [image, ...document.querySelectorAll('[data-viewer-step]')].map((element) => element.getBoundingClientRect());
+                    const before = image.getBoundingClientRect();
+                    (link as HTMLElement).style.display = 'none';
+                    const after = image.getBoundingClientRect();
+                    (link as HTMLElement).style.display = '';
+                    return {
+                        clear: others.every((other) => other.right <= box.left || box.right <= other.left || other.bottom <= box.top || box.bottom <= other.top),
+                        same: before.width === after.width && before.left === after.left && Math.abs(before.top - after.top) < 1,
+                    };
+                });
+                expect(clear, `${width}x${height}: clear of the arrows and the photograph`).toBe(true);
+                expect(same, `${width}x${height}: the photograph's size`).toBe(true);
+            }).toPass({ timeout: 5000 });
         }
         await onward.click();
         await expect(page).toHaveURL(`${origin()}/work/ridge`);
