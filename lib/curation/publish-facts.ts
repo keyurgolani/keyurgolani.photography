@@ -101,6 +101,36 @@ export interface UndoPublished {
     text: string;
 }
 
+/** One field whose old value can go back: what the page saw of it, and the two revisions. `record` names it for the button. */
+export interface OldValueOffer {
+    kind: 'series' | 'photo';
+    id: string;
+    field: string;
+    valueHash: string;
+    oldHash: string;
+    before: string;
+    live: string;
+    record: string;
+}
+
+/** One thing the live revision changed: its line, what it was and is, and the old value's way back, or why it has none. */
+export interface ChangedItem {
+    key: string;
+    summary: string;
+    detail?: string;
+    compare?: Compare;
+    old?: OldValueOffer;
+    why?: string;
+    /** The old one is in the draft already. */
+    back?: true;
+}
+
+export interface ChangedView {
+    items: ChangedItem[];
+    /** How many more there are than `items` lists. */
+    more: number;
+}
+
 /** A link out to the control that clears a blocker: "Put it on Work: Monsoon". */
 export interface Way {
     label: string;
@@ -124,11 +154,55 @@ export interface LedgerRow {
     putBack?: { seriesId: string; version: number; name: string };
 }
 
+/** One small picture of a series, by its place there. */
+export interface StripEntry {
+    at: number;
+    src: string | null;
+    /** This change moves it or adds it, so it's outlined. */
+    changed?: boolean;
+    /** The place it had, for one that moves. */
+    was?: number;
+}
+
+/**
+ * What one series' photographs do, told once: a new series' photographs, or several that join or move in one. Its
+ * rows are the ledger's own, which count and block as before; only how they're shown changes.
+ */
+export interface SeriesSet {
+    id: string;
+    kind: 'new' | 'added' | 'moved';
+    series: string;
+    /** A new series' own row, which leads the set. The others lead with `summary`. */
+    head: string | null;
+    summary: string;
+    /** The rows, one for each photograph, in the ledger's order. */
+    rows: string[];
+    /** The series as it will be, the places around what changes when it's long. */
+    strip: StripEntry[];
+    /** How many of its photographs come after the last one shown. */
+    after: number;
+}
+
 export interface Ledger {
     authored: LedgerRow[];
     derived: LedgerRow[];
     health: LedgerRow[];
+    /** The sets the authored rows fall into, their rows together, each set's head first. */
+    sets?: SeriesSet[];
 }
+
+/** The disclosure's words: every photograph of the set, or the others when some stay in the open under it. */
+export function foldLabel(set: SeriesSet, folded: number) {
+    const noun = folded === 1 ? 'photograph' : 'photographs';
+    const which = folded === set.rows.length ? `each of the ${folded} ${noun}` : `the other ${folded} ${noun}`;
+    return (open: boolean) => `${open ? 'Hide' : 'Show'} ${which}`;
+}
+
+const WAITING: ReadonlySet<ReviewLabel> = new Set(['not-reviewed', 'stale', 'generated', 'conflict']);
+
+/** Whether a row asks something of the curator: it blocks, waits on a review, warns, or holds a control. One that does is never folded away. */
+export const asksForYou = (row: LedgerRow, warnings: readonly PublishWarning[]): boolean =>
+    row.blocks || WAITING.has(row.review) || Boolean(row.fix || row.ways || row.usePublished || row.putBack) || warnings.some((warning) => warning.rows?.includes(row.id));
 
 export type BlockerLink = { type: 'description'; name: string } | { type: 'restamp'; name: string } | { type: 'inbox' | 'describe'; record: string; eventId: string } | { type: 'row'; record: string } | { type: 'none' };
 
@@ -161,6 +235,8 @@ export interface PublishWarning {
     message: string;
     hint: string | null;
     link: WarningLink | null;
+    /** The ledger's rows about the photograph it warns of. */
+    rows?: string[];
 }
 
 /** The answer's line about the warnings listed above it, where the focus lands, or none. */
@@ -223,6 +299,8 @@ export interface ScreenView {
     draftId: string;
     draftNumber: number;
     draftHash: string;
+    /** When the page was read, so a review made today doesn't also name the day. */
+    readAt?: string;
     active: RevisionFacts;
     /** The activation before the active one, what `photos rollback` returns to now. */
     previous: RevisionFacts | null;
@@ -272,7 +350,7 @@ export interface Publisher {
     at: string;
 }
 
-export type Intent = 'validate' | 'publish' | 'mark-description' | 'mark-reviewed' | 'use-published' | 'undo-published' | 'put-back-series' | 'finish';
+export type Intent = 'validate' | 'publish' | 'mark-description' | 'mark-reviewed' | 'use-published' | 'undo-published' | 'put-back-series' | 'put-old-back' | 'finish';
 
 /**
  * A9's watch (lib/curation/publish-watch.ts): what the server says when the
@@ -354,12 +432,13 @@ export const FAILED_MOVED_COUNT = "The publish didn't finish. Publish again to f
 
 const changes = (n: number) => `${n} ${n === 1 ? 'change' : 'changes'}`;
 
-/** "9 changes for visitors: 5 you made, 4 automatic. 2 block publishing." Health rows never count. */
+/** "9 changes for visitors: 5 you made, 4 automatic. 2 block publishing." With one kind only, "12 changes for visitors, all yours." Health rows never count. */
 export function countLine(ledger: Ledger, blockers: number, live = false): string {
     const authored = ledger.authored.length;
     const derived = ledger.derived.length;
     const total = authored + derived;
-    const head = live ? `${changes(total)} went live: ${authored} you made, ${derived} automatic.` : `${changes(total)} for visitors: ${authored} you made, ${derived} automatic.`;
+    const whose = total < 2 ? '' : derived === 0 ? ', all yours' : authored === 0 ? ', all automatic' : `: ${authored} you made, ${derived} automatic`;
+    const head = `${changes(total)} ${live ? 'went live' : 'for visitors'}${whose}.`;
     if (live || blockers === 0) return head;
     return `${head} ${blockers} ${blockers === 1 ? 'blocks' : 'block'} publishing.`;
 }
@@ -489,7 +568,7 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
     const n = view.draftNumber;
     const fresh = answer && (answer.kind === 'blocked' || answer.kind === 'blocked-at-publish') ? answer : null;
     // A passing Validate is the gate's word: no row blocks then, whatever the page predicted on load.
-    const cleared = (ledger: Ledger): Ledger => ({ authored: ledger.authored.map((row) => ({ ...row, blocks: false })), derived: ledger.derived.map((row) => ({ ...row, blocks: false })), health: ledger.health });
+    const cleared = (ledger: Ledger): Ledger => ({ ...ledger, authored: ledger.authored.map((row) => ({ ...row, blocks: false })), derived: ledger.derived.map((row) => ({ ...row, blocks: false })) });
     const ledger = fresh?.ledger ?? (answer?.kind === 'valid' ? cleared(view.ledger) : view.ledger);
     const blockers = fresh?.blockers ?? (answer?.kind === 'valid' ? [] : view.blockers);
     // A warning never blocks: the latest check's, when it carries them, else what the last check of this draft found.

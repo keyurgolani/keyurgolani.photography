@@ -262,9 +262,11 @@ const was18 = { revisionId: REV(2), number: 18, hash: '22222222' };
 
 describe('facts by state', () => {
     it('counts in the owner’s words, with the singular forms, and leaves the blocking sentence out at none', () => {
-        expect(countLine({ authored: [row()], derived: [], health: [row()] }, 1)).toBe('1 change for visitors: 1 you made, 0 automatic. 1 blocks publishing.');
+        expect(countLine({ authored: [row()], derived: [], health: [row()] }, 1)).toBe('1 change for visitors. 1 blocks publishing.');
         expect(countLine({ authored: [row(), row()], derived: [row()], health: [] }, 0)).toBe('3 changes for visitors: 2 you made, 1 automatic.');
-        expect(countLine(empty, 0, true)).toBe('0 changes went live: 0 you made, 0 automatic.');
+        expect(countLine({ authored: [row(), row()], derived: [], health: [] }, 0)).toBe('2 changes for visitors, all yours.');
+        expect(countLine({ authored: [], derived: [row(), row()], health: [] }, 0, true)).toBe('2 changes went live, all automatic.');
+        expect(countLine(empty, 0, true)).toBe('0 changes went live.');
     });
 
     it('names a pending draft as the approved mockup does', () => {
@@ -450,9 +452,9 @@ describe('warnings, which never block a publish', () => {
         expect(localize(ledger.authored[0].detail ?? '')).toBe('The series has no cover. Set a cover from its photographs. Reviewed on 26 October.');
         expect(blockers.map((blocker) => [blocker.record, blocker.field, blocker.link.type])).toEqual([['View test', 'cover', 'none'], ['Home', 'featured series', 'none']]);
         const facts = displayFacts(view({ ledger, blockers }), null, null);
-        expect(facts.countLine).toBe('1 change for visitors: 1 you made, 0 automatic. 2 block publishing.');
+        expect(facts.countLine).toBe('1 change for visitors. 2 block publishing.');
         // A check that passes is the gate's word.
-        expect(displayFacts(view({ ledger, blockers }), { kind: 'valid', stakes: '' }, null).countLine).toBe('1 change for visitors: 1 you made, 0 automatic.');
+        expect(displayFacts(view({ ledger, blockers }), { kind: 'valid', stakes: '' }, null).countLine).toBe('1 change for visitors.');
     });
 
     it('lists none when there are none, or no check has run', () => {
@@ -598,6 +600,6 @@ describe("the panel's line on a series' copy", () => {
         const without = { ...content, series: [] };
         expect(lines('Words.', without)).toBe('New series.');
         expect(lines(' ', without)).toBe('New series. It has no statement yet.');
-        expect(lines('S', content)).toBe('The statement stays as published.');
+        expect(lines('S', content)).toBe('');
     });
 });

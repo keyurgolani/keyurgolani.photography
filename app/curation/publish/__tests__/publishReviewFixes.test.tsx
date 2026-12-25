@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readAuthoredRecord } from '@/lib/catalog/working-layer';
 import { writeAuthoredRecord } from '@/lib/catalog/working-layer-writer';
-import { IDLE_STATE, type LedgerRow, type PublishState, type ScreenView, type WatchAnswer } from '@/lib/curation/publish-facts';
+import { asksForYou, IDLE_STATE, type LedgerRow, type PublishState, type ScreenView, type WatchAnswer } from '@/lib/curation/publish-facts';
 import { setDataDir } from '@/test/helpers/tempDataRoot';
 import { BREAKWATER_TITLE, createPublishFixture, fixBoth, publishFromCli, SALT_ROADS, type PublishFixture } from '@/test/helpers/publishFixture';
 
@@ -78,7 +78,7 @@ function padded(screenView: ScreenView): ScreenView {
 }
 
 describe('the review fixes on the screen', () => {
-    it('opens a collapsed group for "Review and mark description ready", so focus lands on the open fix (blocker 1)', async () => {
+    it('keeps what blocks out of a collapsed group, so "Review and mark description ready" lands on the open fix (blocker 1)', async () => {
         const { default: PublishScreen } = await import('../PublishScreen');
         const { container } = render(<PublishScreen view={padded(view)} previewHref="/curation/preview/x" openFix={null} action={action} />);
         const details = container.querySelector('section[data-group="authored"] details') as HTMLDetailsElement;
@@ -88,15 +88,18 @@ describe('the review fixes on the screen', () => {
         await act(async () => {
             fireEvent.click(screen.getByRole('link', { name: new RegExp(`^Review and mark description ready\\s*: ${BREAKWATER_TITLE}$`) }));
         });
-        expect(details.open).toBe(true);
         expect(document.activeElement?.id).toBe('fix-heading');
+        expect(document.activeElement?.closest('details')).toBeNull();
+        for (const row of container.querySelectorAll('li[data-blocks="true"]')) expect(row.closest('details')).toBeNull();
     });
 
-    it('renders the group open when the URL opens a fix inside it, for a page without JavaScript (blocker 1)', async () => {
+    it('shows the fix the URL opens outside a collapsed group, for a page without JavaScript (blocker 1)', async () => {
         const { default: PublishScreen } = await import('../PublishScreen');
         const row = view.ledger.authored.find((entry) => entry.fix?.type === 'description') as LedgerRow;
         const { container } = render(<PublishScreen view={padded(view)} previewHref="/curation/preview/x" openFix={row.id} action={action} />);
-        expect((container.querySelector('section[data-group="authored"] details') as HTMLDetailsElement).open).toBe(true);
+        expect((container.querySelector('section[data-group="authored"] details') as HTMLDetailsElement).open).toBe(false);
+        expect(container.querySelector('#open-fix')).not.toBeNull();
+        expect(container.querySelector('#open-fix')?.closest('details')).toBeNull();
     });
 
     it('gives every control its own name with two moves and two chapter changes in one series (should-fix 2)', async () => {
@@ -168,13 +171,13 @@ describe('the review fixes on the screen', () => {
         const { default: PublishScreen } = await import('../PublishScreen');
         const { container } = render(<PublishScreen view={padded(view)} previewHref="/curation/preview/x" openFix={null} action={action} />);
         const details = container.querySelector('section[data-group="authored"] details') as HTMLDetailsElement;
-        const n = padded(view).ledger.authored.length;
-        expect(details.querySelector('summary')).toHaveTextContent(`Show all ${n} changes in this group`);
+        const n = padded(view).ledger.authored.filter((row) => !asksForYou(row, [])).length;
+        expect(details.querySelector('summary')).toHaveTextContent(`Show the other ${n} changes in this group`);
         await act(async () => {
             details.open = true;
             fireEvent(details, new Event('toggle'));
         });
-        expect(details.querySelector('summary')).toHaveTextContent(`Hide the ${n} changes in this group`);
+        expect(details.querySelector('summary')).toHaveTextContent(`Hide the other ${n} changes in this group`);
         expect(details.querySelector('summary svg')).not.toBeNull();
     });
 });

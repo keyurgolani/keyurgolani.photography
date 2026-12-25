@@ -8,6 +8,7 @@ import { readAuthoredRecord } from '@/lib/catalog/working-layer';
 import { readRegistry } from '@/lib/identity/registry';
 import type { Registry } from '@/lib/identity/types';
 import { revisionPhotoNames } from '@/lib/curation/publish-view';
+import { loadChanged } from './changed-load';
 import { damagedText, readVerifyRecord } from '@/lib/catalog/verify';
 import {
     blockingReasons,
@@ -20,6 +21,7 @@ import {
     impactLines,
     PLAN_BUDGET,
     restorableRevisions,
+    type ChangeNames,
     type EntryInput,
     type HistoryView,
     type PlanStatus,
@@ -89,15 +91,24 @@ export async function loadHistoryView(root: string, options: HistoryLoadOptions)
         if (!before || !after) return undefined;
         return { featured: !same(before.site.featuredSeriesIds, after.site.featuredSeriesIds), order: !same(seriesOrder(before), seriesOrder(after)) };
     };
+    // The file names an untitled photograph goes by. A registry that can't be read costs the names, not History.
+    const registry = await readRegistry(root).catch(() => null);
+    // An entry's names, from the two revisions it compares, each file read once for this load.
+    const namesBetween = async (fromId: string, toId: string): Promise<{ names?: ChangeNames }> => {
+        const [before, after] = await Promise.all([contentOf(fromId), contentOf(toId)]);
+        if (!before || !after) return {};
+        const titles = new Map([...before.series, ...after.series].map((series) => [series.id, series.title]));
+        return { names: { series: (id) => titles.get(id) || shortId(id), photo: revisionPhotoNames([after, before], registry) } };
+    };
     const rows: EntryInput[] = await Promise.all(
         history.rows.map(async (row): Promise<EntryInput> => {
             const base: EntryInput = { activation: row.activation, state: row.state, live: row.live, summary: row.summary };
             if (row.state !== 'committed' || !newestShown.has(row.activation.activationId)) return base;
             if (row.activation.kind !== 'rollback') {
                 const parent = row.summary?.parentRevisionId ?? null;
-                if (!row.summary?.changes?.site || parent === null) return base;
-                const site = await siteBetween(parent, row.activation.revisionId);
-                return site ? { ...base, site } : base;
+                if (!row.summary?.changes || parent === null) return base;
+                const site = row.summary.changes.site ? await siteBetween(parent, row.activation.revisionId) : undefined;
+                return { ...base, ...(site ? { site } : {}), ...(await namesBetween(parent, row.activation.revisionId)) };
             }
             // A shown restore reads as what it changed against the revision it replaced, the impact the owner confirmed.
             const previous = row.activation.previousRevisionId;
@@ -105,9 +116,15 @@ export async function loadHistoryView(root: string, options: HistoryLoadOptions)
             const [before, after] = await Promise.all([contentOf(previous), contentOf(row.activation.revisionId)]);
             const replaced: RevisionChanges | null = before && after ? changesBetween(before, after) : null;
             const site = replaced?.site ? await siteBetween(previous, row.activation.revisionId) : undefined;
-            return { ...base, replaced, ...(site ? { site } : {}) };
+            return { ...base, replaced, ...(site ? { site } : {}), ...(await namesBetween(previous, row.activation.revisionId)) };
         }),
     );
+
+    // The live entry, when it's shown: what it changed against the revision it was published over, or the one a restore replaced.
+    const liveEntry = rows.slice(-shown).find((row) => row.live && row.state === 'committed');
+    const over = liveEntry?.activation.kind === 'rollback' ? liveEntry.activation.previousRevisionId : liveEntry?.summary?.parentRevisionId ?? null;
+    const changed = liveEntry && over !== null ? await loadChanged(root, over, liveEntry.activation.revisionId) : null;
+    if (liveEntry && changed) liveEntry.changed = changed;
 
     // The planning budget: the newest 10 restorable revisions, plus one asked for with Check revision N.
     const candidates = restorableRevisions(rows, shown);
@@ -122,8 +139,6 @@ export async function loadHistoryView(root: string, options: HistoryLoadOptions)
     // #181's A7: the verify record, read once for every plan. One that can't be read refuses them all, so the log says why once.
     const verifyRecord = toPlan.length > 0 ? await readVerifyRecord(root) : undefined;
     if (verifyRecord?.state === 'damaged') console.error(`[curation] status/verify.json can't be read: ${damagedText(verifyRecord.cause)} History offers no Restore until photos verify records a new check.`);
-    // The file names an untitled photograph goes by. A registry that can't be read costs the names, not History.
-    const registry = toPlan.length > 0 ? await readRegistry(root).catch(() => null) : null;
     for (const revisionId of toPlan) {
         const plan = await planRollback({ dataRoot: root, to: { revisionId }, verifyRecord });
         const names = await namesFor(plan, contentOf, registry);

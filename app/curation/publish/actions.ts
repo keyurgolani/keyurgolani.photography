@@ -6,14 +6,16 @@ import { previewDraftId } from '@/lib/catalog/preview-reader';
 import { listActivations, readRevisionFile, revisionNumberFor } from '@/lib/catalog/repository';
 import { rollback, VERIFY_FAILED_ACCEPT } from '@/lib/catalog/rollback';
 import { REVISION_ID_RE } from '@/lib/catalog/schema';
-import { hashValue } from '@/lib/catalog/review';
+import { hashValue, publishedValue } from '@/lib/catalog/review';
 import type { AuthoredKind } from '@/lib/catalog/schema';
 import type { AuthoredRecord } from '@/lib/catalog/types';
 import { checkReviewable, markFieldsReviewed, ReviewRefusedError } from '@/lib/catalog/review-write';
 import { readActivePointer, readAuthoredRecord } from '@/lib/catalog/working-layer';
 import { AuthoredWriteError, writeAuthoredRecord } from '@/lib/catalog/working-layer-writer';
 import { canUndoPublished, undoPublishedValue, writePublishedValue } from '@/lib/catalog/use-published';
-import { canUsePublished } from '@/lib/catalog/use-published-rules';
+import { OldValueRefusedError, putOldValueBack } from '@/lib/catalog/old-value';
+import { canPutOldBack } from '@/lib/catalog/old-value-rules';
+import { authoredFromPublished, canUsePublished } from '@/lib/catalog/use-published-rules';
 import { requireCurator } from '@/lib/curation/auth';
 import { WEB_ACTOR } from '@/lib/curation/inbox-form';
 import { runSeriesAction } from '@/lib/curation/series-form';
@@ -37,7 +39,7 @@ import { ledgerOf, pointerFacts, readinessOf, readSnapshot, revisionFacts, type 
  */
 
 const REASON = 'Publish screen';
-const INTENTS: readonly Intent[] = ['validate', 'publish', 'mark-description', 'mark-reviewed', 'use-published', 'undo-published', 'put-back-series', 'finish'];
+const INTENTS: readonly Intent[] = ['validate', 'publish', 'mark-description', 'mark-reviewed', 'use-published', 'undo-published', 'put-back-series', 'put-old-back', 'finish'];
 const AUTHORED_KINDS: readonly AuthoredKind[] = ['site', 'series', 'photo'];
 
 const text = (form: FormData, name: string): string | null => {
@@ -216,12 +218,13 @@ async function stamp<T>(
         written = await write(status.root, pageActive);
     } catch (error) {
         if (error instanceof FixRefused) return next(previous, intent, { kind: 'fix-refused', rowId, text: error.message });
+        if (error instanceof OldValueRefusedError) return next(previous, intent, { kind: 'fix-refused', rowId, text: OLD_REFUSED[error.code] });
         if (error instanceof ReviewRefusedError) return reviewRefused(previous, intent, rowId, what, error);
         if (error instanceof AuthoredWriteError && error.code === 'VERSION_CONFLICT') return refused(previous, intent, rowId, what);
         if (error instanceof AuthoredWriteError && error.code === 'AUTHORED_LOCKED') return next(previous, intent, { kind: 'fix-refused', rowId, text: 'Another write holds the working catalog, so nothing was written. Try again in a moment.', retry: true });
         console.error('[curation] A Publish screen review could not be written:', error);
         // The failure names the action that failed (A9 review).
-        const failed = intent === 'use-published' ? "The published value couldn't be written" : intent === 'undo-published' ? "Your value couldn't be put back" : "The review couldn't be written";
+        const failed = intent === 'use-published' ? "The published value couldn't be written" : intent === 'undo-published' ? "Your value couldn't be put back" : intent === 'put-old-back' ? "The old one couldn't be put back" : "The review couldn't be written";
         return next(previous, intent, { kind: 'fix-refused', rowId, text: `${failed}, so nothing changed. The server log names what failed.`, retry: true });
     }
     // A fix changes the review context, so the page reads the ledger again and the curator validates again.
@@ -355,7 +358,60 @@ async function undoPublished(previous: PublishState, form: FormData): Promise<Pu
         '',
         `The ${label}`,
         (root, base) => undoPublishedValue({ root, ...writerInput(shown), baseRevisionId: base, actor: WEB_ACTOR }),
-        (record) => ({ kind: 'reverted', text: `Your ${label} of ${titleOf(record, shown.id)} is back in the draft, and needs your decision again before you publish.` }),
+        async (record, root, active) => ({
+            kind: 'reverted',
+            // After Put the old one back it's the live value again, which waits for nothing.
+            text: (await isLive(root, active, record, shown)) ? `Your ${label} of ${titleOf(record, shown.id)} is back in the draft, as visitors see it now.` : `Your ${label} of ${titleOf(record, shown.id)} is back in the draft, and needs your decision again before you publish.`,
+        }),
+    );
+}
+
+/** Whether the draft's value is the one visitors see. False when that can't be read, which promises less. */
+async function isLive(root: string, active: string, record: AuthoredRecord, { kind, id, field }: { kind: AuthoredKind; id: string; field: string }): Promise<boolean> {
+    const live = await readRevisionFile(root, active).catch(() => null);
+    const value = live && authoredFromPublished(record, field, publishedValue(live.content, { record: { kind, id }, field }));
+    return value !== null && value.ok && hashValue(value.value) === hashValue((record as unknown as Record<string, unknown>)[field]);
+}
+
+const OLD_REFUSED: Record<OldValueRefusedError['code'], string> = {
+    'active-moved': 'The live revision changed since the page loaded, so nothing was written.',
+    moved: 'It changed again since the page loaded, so nothing was written.',
+    back: 'The old one is in the draft already.',
+    photographs: 'The draft holds other photographs in this series now, so nothing was written.',
+    'new-image': "The photograph has a new image in the draft, which the old one doesn't fit, so nothing was written.",
+    inbox: INBOX_FIRST,
+    'no-value': "There's no old one to put back, so nothing was written.",
+};
+
+/**
+ * History's Put the old one back: one cover, one text or one order as the
+ * revision before the live one had it, into the draft (old-value.ts). The
+ * page names the two revisions and what it showed of the value; the writer
+ * reads them itself and refuses when either isn't so any more.
+ */
+async function putOldBack(previous: PublishState, form: FormData): Promise<PublishState> {
+    const kind = text(form, 'kind');
+    const id = text(form, 'id') ?? '';
+    const field = text(form, 'field') ?? '';
+    const before = previewDraftId(text(form, 'before'));
+    const [valueHash, oldHash] = [text(form, 'valueHash') ?? '', text(form, 'oldHash') ?? ''];
+    if ((kind !== 'series' && kind !== 'photo') || !RECORD_ID_RE.test(id) || !canPutOldBack(kind, field) || before === null || !HASH_RE.test(valueHash) || !HASH_RE.test(oldHash)) {
+        return next(previous, 'put-old-back', { kind: 'fix-refused', rowId: '', text: NOT_SHOWN });
+    }
+    const label = fieldName({ record: { kind, id }, field });
+    return stamp(
+        previous,
+        form,
+        'put-old-back',
+        `old-${kind}-${id}-${field}`,
+        `The ${label}`,
+        (root, base) => putOldValueBack({ root, record: { kind, id }, field, beforeRevisionId: before, liveRevisionId: base ?? '', valueHash, oldHash, actor: WEB_ACTOR }),
+        async ({ record, wrote }, root, active) => {
+            const title = titleOf(record, id);
+            const text = `The old ${label} of ${title} is back in the draft. Check it, then publish it for visitors to see it.`;
+            if (!wrote || !(await canUndoPublished(root, record, field))) return { kind: 'reverted', text };
+            return { kind: 'reverted', text, undo: { kind, id, field, version: record.version, valueHash: oldHash, active, record: `${label} of ${title}`, text: `The draft has the old ${label} of ${title} in place of the live one.` } };
+        },
     );
 }
 
@@ -442,6 +498,7 @@ export async function publishAction(previous: PublishState, form: FormData): Pro
     if (intent === 'use-published') return putBackPublished(previous, form);
     if (intent === 'undo-published') return undoPublished(previous, form);
     if (intent === 'put-back-series') return putBackSeries(previous, form);
+    if (intent === 'put-old-back') return putOldBack(previous, form);
     return previous;
 }
 
