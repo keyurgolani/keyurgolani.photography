@@ -17,10 +17,12 @@ import { OldValueRefusedError, putOldValueBack } from '@/lib/catalog/old-value';
 import { canPutOldBack } from '@/lib/catalog/old-value-rules';
 import { authoredFromPublished, canUsePublished } from '@/lib/catalog/use-published-rules';
 import { requireCurator } from '@/lib/curation/auth';
+import { photoName } from '@/lib/curation/inbox';
 import { WEB_ACTOR } from '@/lib/curation/inbox-form';
 import { runSeriesAction } from '@/lib/curation/series-form';
 import { countLine, rollbackStakes, VALIDATE_AGAIN, type Answer, type Intent, type Publisher, type PublishState, type WatchAnswer } from '@/lib/curation/publish-facts';
 import { fieldName, revisionPhotoNames } from '@/lib/curation/publish-view';
+import { seriesName } from '@/lib/curation/series-view';
 import { blockingReasons, editorialWords, restoreResult, type RestoreAnswer, type RestoreState } from '@/lib/curation/publish-history';
 import { readRegistry } from '@/lib/identity/registry';
 import { dataRootStatus } from '@/lib/storage/config';
@@ -323,7 +325,7 @@ async function putBackPublished(previous: PublishState, form: FormData): Promise
         `The ${label}`,
         (root, base) => writePublishedValue({ root, ...writerInput(shown), baseRevisionId: base, actor: WEB_ACTOR }),
         async (record, root, active) => {
-            const title = titleOf(record, id);
+            const title = await titleOf(root, record, id);
             const text = `The published ${label} of ${title} is back in the draft.${VALIDATE_AGAIN}`;
             if (!(await canUndoPublished(root, record, field))) return { kind: 'reverted', text };
             const valueHash = hashValue((record as unknown as Record<string, unknown>)[field]);
@@ -344,7 +346,12 @@ function publishedField(form: FormData): { kind: AuthoredKind; id: string; field
 }
 
 const writerInput = ({ kind, id, ...rest }: NonNullable<ReturnType<typeof publishedField>>) => ({ record: { kind, id }, ...rest });
-const titleOf = (record: AuthoredRecord, id: string) => (record.kind === 'site' ? 'Home' : record.title || id);
+
+/** What an answer calls the record: a photograph with no title goes by its file's name, as its row does. Never its ID. */
+async function titleOf(root: string, record: AuthoredRecord, id: string): Promise<string> {
+    if (record.kind === 'site') return 'Home';
+    return record.kind === 'photo' ? photoName(record, await readRegistry(root).catch(() => null), id) : seriesName(record.title);
+}
 
 /** Put it back, after Use the published value: the draft's own value again, waiting for the decision it waited for before (use-published.ts). No row goes with it, so its refusal names none. */
 async function undoPublished(previous: PublishState, form: FormData): Promise<PublishState> {
@@ -358,11 +365,14 @@ async function undoPublished(previous: PublishState, form: FormData): Promise<Pu
         '',
         `The ${label}`,
         (root, base) => undoPublishedValue({ root, ...writerInput(shown), baseRevisionId: base, actor: WEB_ACTOR }),
-        async (record, root, active) => ({
-            kind: 'reverted',
-            // After Put the old one back it's the live value again, which waits for nothing.
-            text: (await isLive(root, active, record, shown)) ? `Your ${label} of ${titleOf(record, shown.id)} is back in the draft, as visitors see it now.` : `Your ${label} of ${titleOf(record, shown.id)} is back in the draft, and needs your decision again before you publish.`,
-        }),
+        async (record, root, active) => {
+            const title = await titleOf(root, record, shown.id);
+            return {
+                kind: 'reverted',
+                // After Put the old one back it's the live value again, which waits for nothing.
+                text: (await isLive(root, active, record, shown)) ? `Your ${label} of ${title} is back in the draft, as visitors see it now.` : `Your ${label} of ${title} is back in the draft, and needs your decision again before you publish.`,
+            };
+        },
     );
 }
 
@@ -407,7 +417,7 @@ async function putOldBack(previous: PublishState, form: FormData): Promise<Publi
         `The ${label}`,
         (root, base) => putOldValueBack({ root, record: { kind, id }, field, beforeRevisionId: before, liveRevisionId: base ?? '', valueHash, oldHash, actor: WEB_ACTOR }),
         async ({ record, wrote }, root, active) => {
-            const title = titleOf(record, id);
+            const title = await titleOf(root, record, id);
             const text = `The old ${label} of ${title} is back in the draft. Check it, then publish it for visitors to see it.`;
             if (!wrote || !(await canUndoPublished(root, record, field))) return { kind: 'reverted', text };
             return { kind: 'reverted', text, undo: { kind, id, field, version: record.version, valueHash: oldHash, active, record: `${label} of ${title}`, text: `The draft has the old ${label} of ${title} in place of the live one.` } };

@@ -147,6 +147,18 @@ describe('Put the old one back', () => {
         expect((await itemFor(id, field)).old).toBeUndefined();
     }, 60_000);
 
+    it('calls a photograph with no title by its file, never its ID, and so does taking it back', async () => {
+        await edit('photo', PHOTO, () => ({ title: undefined, caption: 'Before the rain.' }));
+        await publishFromCli(fixture);
+        const { old } = await itemFor(PHOTO, 'caption');
+        const answer = await post(old!);
+        const undone = await publishAction(IDLE_STATE, undoOf(answer));
+        for (const { answer: said } of [answer, undone]) {
+            expect(said).toMatchObject({ kind: 'reverted', text: expect.stringMatching(/ of [^ ]+\.jpg is back in the draft/) });
+            expect(JSON.stringify(said)).not.toMatch(/ of ph_/);
+        }
+    }, 60_000);
+
     it('goes back beside another change to the same series, and leaves that one', async () => {
         const { old } = await itemFor(LOW_TIDE, 'cover');
         await edit('series', LOW_TIDE, () => ({ shortStatement: 'Mornings, on the estuary.' }));
