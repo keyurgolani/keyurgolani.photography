@@ -747,11 +747,12 @@
   width: 0;
   min-width: 100%;
   min-height: 44px;
-  /* Clear of the arrow, which the row centres it on: half of this. */
-  margin-top: 8rem;
+  /* Clear of the arrow, which the row centres it on: half of this. With the words, however large they are. */
+  margin-top: 10.7em;
   /* Its column is the arrow and the gutter, so half a gutter back is the arrow's middle. */
   translate: calc(-0.5 * var(--site-gutter));
-  font-size: var(--gah-type-label);
+  /* Enlarged text stops where a title's longest word would break in two. */
+  font-size: min(var(--gah-type-label), (44px + var(--site-gutter)) / 5.1);
   line-height: 1.4;
   text-align: center;
   text-decoration: underline;
