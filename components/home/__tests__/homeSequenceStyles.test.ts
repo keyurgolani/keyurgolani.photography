@@ -109,7 +109,7 @@ describe("Home's change of photograph", () => {
   it('leaves the words room for their second row of links on the narrowest phones', () => {
     const rooms: string[] = [];
     root.walkRules('.carousel > .slide', (rule) => rule.walkDecls('padding-bottom', (decl) => void rooms.push(`${(decl.parent!.parent as AtRule).params} ${decl.value}`)));
-    expect(rooms).toEqual(['(max-width: 22.49rem) and (orientation: portrait) calc(min(20rem, 56dvh) + 3.25rem)']);
+    expect(rooms).toEqual(['(max-width: 22.49rem) and (orientation: portrait) calc(min(20rem, 56dvh) + min(3.25rem, 9.2dvh))']);
   });
 
   it('shows a tall photograph and a panorama whole on a wide window too, by the same rules as on an upright phone', () => {

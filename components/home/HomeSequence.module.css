@@ -181,7 +181,8 @@
 /* On the narrowest the second link has a row of its own (CatalogHome.module.css), so the words stand that much higher. */
 @media (max-width: 22.49rem) and (orientation: portrait) {
   .carousel > .slide {
-    padding-bottom: calc(min(20rem, 56dvh) + 3.25rem);
+    /* That row is a finger tall whatever the text's size: grown with the text, it left the photograph the size of a stamp. */
+    padding-bottom: calc(min(20rem, 56dvh) + min(3.25rem, 9.2dvh));
   }
 }
 
