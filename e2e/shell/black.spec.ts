@@ -159,6 +159,8 @@ test("Home's slides dip to black: each half of the crossfade, the next after the
     await page.addInitScript(() => localStorage.setItem('theme', 'black'));
     await page.goto('/');
     await waitForHydration(page);
+    // For its first second a photograph's change counts as a quick step, which doesn't dip (CatalogSequence.tsx).
+    await page.waitForTimeout(1200);
     const timing = await page.locator('[class*="slide"][class*="active"]').first().evaluate((el) => {
         const style = getComputedStyle(el);
         const ms = (value: string) => parseFloat(value) * (value.endsWith('ms') ? 1 : 1000);
