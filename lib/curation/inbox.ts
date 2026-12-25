@@ -49,6 +49,7 @@ import {
 } from './inbox-view';
 import { cursorIssued, readArrivals } from './arrivals';
 import { ANY_QUERY, matchesQuery, type InboxQuery } from './inbox-list';
+import type { InboxPictures } from './inbox-watch';
 import { heldMissingIds, LIBRARY_EVENT_ID, libraryCauseText, libraryOpen } from './library';
 import { readDraftPlan } from './pins';
 import { placedItems } from './placement';
@@ -109,7 +110,7 @@ const GROUP_ORDER: Record<ItemGroup, number> = { judgment: 0, unplaced: 1, waiti
 const orderOf = (item: InboxItem): number => (item.held ? 4 : GROUP_ORDER[item.group]);
 
 function itemOf(event: CurationEvent, registry: Registry | null, waiting: string | null, placed: string | null, reopened: string | null, unplaced: string | null, held: boolean): InboxItem {
-    const ready = readyProfile(event, registry);
+    const thumbnailUrl = thumbnailOf(event, registry);
     return {
         id: event.id,
         version: event.version,
@@ -122,7 +123,8 @@ function itemOf(event: CurationEvent, registry: Registry | null, waiting: string
         photoId: event.photoId,
         shortId: shortIdOf(event.photoId),
         sourcePath: printable(event.derivedFacts.sourcePath),
-        thumbnailUrl: ready && event.photoId && event.assetRevision ? curatorThumbnailUrl(event.photoId, event.assetRevision, ready) : null,
+        thumbnailUrl,
+        ...(thumbnailUrl === null && pictureOnItsWay(event, registry) ? { making: true } : {}),
         waiting,
         placedBy: placed ?? reopened,
         unplacedSeries: unplaced,
@@ -206,6 +208,18 @@ function readyProfile(event: CurationEvent, registry: Registry | null): string |
     const profileId = currentProfileId();
     if (revision.profiles[profileId]?.state === 'ready') return profileId;
     return Object.entries(revision.profiles).find(([, entry]) => entry.state === 'ready')?.[0] ?? null;
+}
+
+/** The w400 thumbnail of the item's own ready set, or null when none is ready. */
+function thumbnailOf(event: CurationEvent, registry: Registry | null): string | null {
+    const ready = readyProfile(event, registry);
+    return ready && event.photoId && event.assetRevision ? curatorThumbnailUrl(event.photoId, event.assetRevision, ready) : null;
+}
+
+/** Whether the watcher is still making the set of the file the item is about, which its photograph still has. */
+function pictureOnItsWay(event: CurationEvent, registry: Registry | null): boolean {
+    if (registry === null || event.photoId === null || event.assetRevision === null || movedOn(event, registry) || cannotBeRead(registry, event.photoId, event.assetRevision)) return false;
+    return registry.photos[event.photoId]?.sourceHealth === 'present' && candidateOf(registry, event.photoId, event.assetRevision).state === 'pending';
 }
 
 /** Each profile's state, and how many tries a failed one took. A build's error text may name a host path, so it never shows. */
@@ -849,4 +863,22 @@ export async function loadInboxSummary(itemId: string | null, options: Pick<Load
         watcher: await watcherOf(root),
         item: open ? { id: open.id, version: open.version, status: open.status } : null,
     };
+}
+
+/**
+ * The pictures of `itemIds` that settled, for the list's rows still waiting for one: each ready thumbnail's URL, or null
+ * for one that won't come. One still being made is left out, so the list asks again. It writes nothing.
+ */
+export async function loadInboxPictures(itemIds: readonly string[]): Promise<InboxPictures | null> {
+    const status = dataRootStatus();
+    if (status.state !== 'ready' || status.root === null) return null;
+    const root = status.root;
+    const registry = await readRegistry(root);
+    const pictures: InboxPictures = {};
+    for (const id of itemIds) {
+        const event = EVENT_ID_RE.test(id) ? await readEvent(root, id).catch(() => null) : null;
+        const url = event && thumbnailOf(event, registry);
+        if (url !== null || event === null || !pictureOnItsWay(event, registry)) pictures[id] = url;
+    }
+    return pictures;
 }

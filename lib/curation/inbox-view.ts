@@ -235,6 +235,8 @@ export interface InboxItem {
     sourcePath: string;
     /** A curator-only URL for the row's thumbnail, the ready set's w400 WebP, or null when no set is ready. */
     thumbnailUrl: string | null;
+    /** The picture is still being made, so the row says so and its watch fills it in. Without it, a null URL is one that won't come. */
+    making?: boolean;
     waiting: string | null;
     /** What holds its photo, for an item settled by placement, or one whose approval was reopened, or null. */
     placedBy: string | null;

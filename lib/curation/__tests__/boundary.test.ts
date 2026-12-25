@@ -51,6 +51,8 @@ describe('the public routes', () => {
         const preview = curator.filter((file) => file.startsWith('app/curation/preview/'));
         expect(preview).toEqual(expect.arrayContaining(['app/curation/preview/[draftId]/page.tsx', 'app/curation/preview/[draftId]/site/page.tsx']));
         expect(curator.filter((file) => !preview.includes(file))).toEqual([
+            // Round five: the pictures made since the Inbox loaded, behind requireCurator().
+            'app/api/curation/inbox/pictures/route.ts',
             // #14 (v2.0.0 A8): the summary the Inbox's poll reads, behind requireCurator().
             'app/api/curation/inbox/summary/route.ts',
             'app/api/curation/login/route.ts',
@@ -62,6 +64,8 @@ describe('the public routes', () => {
             'app/curation/PressLost.tsx',
             'app/curation/SignOut.tsx',
             'app/curation/inbox/ArrivalStrip.tsx',
+            // Round five: a row's picture that is still being made.
+            'app/curation/inbox/ArrivingPicture.tsx',
             // #14 (v2.0.0 A8): the bulk form, the error summary, and the poll with its offline state.
             'app/curation/inbox/BulkActions.tsx',
             'app/curation/inbox/DraftNote.tsx',

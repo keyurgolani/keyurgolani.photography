@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
-import { ImageOff, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import styles from '../curator.module.css';
+import { ArrivingThumbnail, PictureNote, PictureWatch, RowThumbnail } from './ArrivingPicture';
 import BulkActions, { PickBox, type BulkRow } from './BulkActions';
 import EmptyArrival from './EmptyArrival';
 import EventBadge from './EventBadge';
@@ -20,26 +21,6 @@ const GROUP_HEADINGS: Record<Exclude<ItemGroup, 'judgment'>, string> = {
 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-/** 56 CSS px square, so a row is the same height whether its thumbnail has loaded, is still loading, or has none. */
-const THUMB = 56;
-
-/**
- * The row's thumbnail: the ready set's w400 WebP from the curator-only
- * route, never the original, loaded only as the row nears the screen. Its
- * alt is empty, since the file name beside it names the photograph. With no
- * ready set, a neutral square holds its place.
- */
-function Thumbnail({ url }: { url: string | null }) {
-    if (url === null) {
-        return (
-            <span className={styles.thumb} data-thumb="none" aria-hidden="true">
-                <ImageOff size={18} />
-            </span>
-        );
-    }
-    return <img className={styles.thumb} src={url} alt="" width={THUMB} height={THUMB} loading="lazy" decoding="async" />;
-}
 
 /** A row's link, which keeps the list's filters and page, so a wide screen's list stays as it was beside the item. */
 const rowHref = (item: Pick<InboxItem, 'id'>, query: InboxQuery) => `/curation/inbox${inboxQueryString(query, { item: item.id })}#item`;
@@ -68,12 +49,15 @@ function Pick({ item, label, pickable }: { item: InboxItem; label: string; picka
  */
 function ItemLink({ item, selected, query, readAt, pick, folder }: { item: InboxItem; selected: boolean; query: InboxQuery; readAt: string; pick: { label: string; pickable: boolean } | null; folder: string | null }) {
     const age = ageLabel(readAt, item);
+    const since = <time dateTime={item.observedAt}>{age}</time>;
+    // A replacement that waits says so in words of its own, and is decided only once the page is read again.
+    const making = item.making && !item.waiting;
     return (
         <li className={pick ? styles.pickRow : undefined}>
             {pick ? <Pick item={item} {...pick} /> : null}
             {/* `#item` lands on the item itself: on a phone it's all the page shows, and a keyboard starts in its form. */}
             <a className={styles.item} id={`row-${item.id}`} data-row={item.id} href={rowHref(item, query)} aria-current={selected ? 'true' : undefined}>
-                <Thumbnail url={item.thumbnailUrl} />
+                {item.making ? <ArrivingThumbnail id={item.id} /> : <RowThumbnail url={item.thumbnailUrl} />}
                 <span className={styles.itemText}>
                     <strong className={styles.itemName}>{itemName(item)}</strong>
                     {/* A screen reader can't see that a badge is missing, so the row's name still says it. */}
@@ -83,7 +67,7 @@ function ItemLink({ item, selected, query, readAt, pick, folder }: { item: Inbox
                         {folder === null ? null : <span className={styles.itemFile}>{folder}</span>}
                         {age ? (
                             <span className={styles.itemAge}>
-                                <time dateTime={item.observedAt}>{age}</time>
+                                {making ? <PictureNote id={item.id}>{since}</PictureNote> : since}
                             </span>
                         ) : null}
                     </span>
@@ -226,6 +210,7 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
     const rows: Record<string, BulkRow> = Object.fromEntries(shown.items.map((item) => [item.id, { label: labels.get(item.id) ?? itemName(item), href: rowHref(item, listQuery) }]));
     const intoSeries = view.series.map((option) => ({ id: option.id, label: `${option.label}${visibilityNote(option)}` }));
     const firstPick = shown.items.find((item) => pickOf(item)?.pickable)?.id ?? null;
+    const making = shown.items.filter((item) => item.making && !item.waiting).map((item) => item.id);
     const range = shown.total === 0 ? null : shown.pages > 1 ? `Showing ${shown.from} to ${shown.to} of ${shown.total} items` : filtered ? `${shown.total} ${shown.total === 1 ? 'item matches' : 'items match'} these filters` : null;
     const link = (item: InboxItem, folder: string | null) => <ItemLink key={item.id} item={item} folder={folder} selected={item.id === selectedId} query={listQuery} readAt={view.readAt} pick={pickOf(item)} />;
     const groups = (
@@ -314,6 +299,7 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
                 </div>
             ) : null}
             {groups}
+            {making.length > 0 ? <PictureWatch ids={making} /> : null}
             {/* The bulk form after the rows, which stay in lists of their own: each checkbox names the form. It's there while
                 there are rows at all, so its answer outlasts the last row it could take. */}
             {shown.items.length > 0 ? <BulkActions base={view.activeRevisionId} rows={rows} canDefer={canDefer} canUnassign={canUnassign} series={intoSeries} firstPick={firstPick === null ? null : `pick-${firstPick}`} /> : null}

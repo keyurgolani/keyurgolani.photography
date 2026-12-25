@@ -262,6 +262,11 @@
   color: var(--gah-ink-muted);
 }
 
+/* One still being made: the square its picture lands in, with nothing crossed out. */
+.thumb[data-thumb='making'] {
+  border: 1px solid var(--curator-rule);
+}
+
 .itemText {
   display: flex;
   min-width: 0;

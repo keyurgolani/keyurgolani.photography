@@ -4,7 +4,7 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BULK_IDLE, type InboxActionState, type InboxBulkState, type InboxDetail, type InboxItem, type InboxView, type ReadyInboxSummary, type SeriesOption } from '@/lib/curation/inbox-view';
 import styles from '../../curator.module.css';
-import { INBOX_WATCH_INTERVAL_MS, INBOX_WATCH_ONLINE_GAP_MS, OFFLINE_TEXT } from '@/lib/curation/inbox-watch';
+import { INBOX_WATCH_INTERVAL_MS, INBOX_WATCH_ONLINE_GAP_MS, OFFLINE_TEXT, PICTURES_WATCH_MS } from '@/lib/curation/inbox-watch';
 import { SUBMIT_GATE_SCRIPT } from '@/components/site/submitGateScript';
 
 // #14's A8 on the Inbox's pieces: the filters, paging and age labels, the bulk actions and their error summary, an
@@ -721,6 +721,29 @@ describe('the poll', () => {
             await vi.advanceTimersByTimeAsync(ms);
         });
     };
+
+    it('fills in only the pictures made since, every 10 s, and stops once each has settled', async () => {
+        const url = (n: number) => `/api/curation/media/${P(n)}/${REV}/p1/w400.webp`;
+        const answer = (pictures: Record<string, string | null>) => fetcher.mockImplementation(async () => ({ status: 200, ok: true, type: 'basic', json: async () => ({ pictures }) }) as Response);
+        render(<InboxList view={view({ items: [item(1, { making: true }), item(2, { making: true }), item(3)], selected: null })} query={ANY} />);
+        const row = (n: number) => screen.getByRole('link', { name: new RegExp(`photo-${n}\\.jpg`) });
+        const square = (n: number) => row(n).querySelector('[data-thumb]')?.getAttribute('data-thumb');
+        expect([square(1), square(2), square(3)]).toEqual(['making', 'making', 'none']);
+        expect(row(1)).toHaveTextContent('Picture on its way');
+        expect(row(3)).toHaveTextContent('Arrived 3 h ago');
+        answer({ [EVT(1)]: url(1) });
+        await tick(PICTURES_WATCH_MS);
+        expect(fetcher.mock.calls.map(([path]) => path)).toEqual([`/api/curation/inbox/pictures?item=${EVT(1)}&item=${EVT(2)}`]);
+        expect(row(1).querySelector('img')).toHaveAttribute('src', url(1));
+        expect(row(1)).toHaveTextContent('Arrived 3 h ago');
+        expect(row(2)).toHaveTextContent('Picture on its way');
+        answer({ [EVT(2)]: null });
+        await tick(PICTURES_WATCH_MS);
+        expect(fetcher.mock.calls.at(-1)?.[0]).toBe(`/api/curation/inbox/pictures?item=${EVT(2)}`);
+        expect(square(2)).toBe('none');
+        await tick(5 * PICTURES_WATCH_MS);
+        expect(fetcher).toHaveBeenCalledTimes(2);
+    });
 
     it('asks again every 60 s, and says new items once in its polite region, with a way to refresh', async () => {
         render(<InboxWatch watcher={{ state: 'running' }} cursor={7} needsJudgment={2} item={{ id: EVT(1), version: 2 }} />);
