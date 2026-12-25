@@ -106,6 +106,12 @@ describe("Home's change of photograph", () => {
     expect(found.background).toBe('var(--gah-ground)');
   });
 
+  it('leaves the words room for their second row of links on the narrowest phones', () => {
+    const rooms: string[] = [];
+    root.walkDecls('padding-bottom', (decl) => void rooms.push(`${(decl.parent!.parent as AtRule).params} ${decl.value}`));
+    expect(rooms).toEqual(['(max-width: 22.49rem) and (orientation: portrait) calc(min(20rem, 56dvh) + 3.25rem)']);
+  });
+
   it('goes at one pace in every theme, Black included, only in motion', () => {
     const paces: string[] = [];
     root.walkDecls('--transition-duration', (decl) => void paces.push(`${(decl.parent as Rule).selector} ${decl.value} ${(decl.parent!.parent as AtRule).params}`));

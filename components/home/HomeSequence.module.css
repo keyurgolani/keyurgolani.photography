@@ -185,3 +185,10 @@
     animation: none;
   }
 }
+
+/* On the narrowest the second link has a row of its own (CatalogHome.module.css), so the words stand that much higher. */
+@media (max-width: 22.49rem) and (orientation: portrait) {
+  .carousel > .slide {
+    padding-bottom: calc(min(20rem, 56dvh) + 3.25rem);
+  }
+}
