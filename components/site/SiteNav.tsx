@@ -14,9 +14,8 @@ import styles from './SiteNav.module.css';
 /**
  * The site navigation: a skip link that shows only under keyboard focus, then
  * the wordmark, the Home, Work, and About links, and the theme toggle. Home's chrome places it there and
- * decides when it shows. On a phone's Work, series and About pages it comes back over the page as the visitor scrolls up
- * (returningMenu.ts). Its hrefs come from
- * the site's RouteBuilder, so inside #16's preview they stay in the preview.
+ * decides when it shows. On Work, a series and About it comes back over the page as the visitor scrolls up
+ * (returningMenu.ts). Its hrefs come from the site's RouteBuilder, so inside #16's preview they stay in the preview.
  * It looks the same on every page, but for the glass Home's floats on. Its links fetch their pages on a visitor's
  * intent (IntentPrefetchLink), not on sight: every page asked for all of them, twice, and most were never pressed.
  *

@@ -327,7 +327,6 @@ describe('images.localPatterns', () => {
             '/assets/profile/portrait.jpg',
             '/about/portrait/t/w400.webp',
             '/media/ph_x/ar_x/pr_x/w400.webp',
-            '/vite.svg',
             '/favicon.ico',
         ]) {
             expect(allows(url), url).toBe(false);

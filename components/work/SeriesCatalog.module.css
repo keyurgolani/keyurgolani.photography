@@ -253,56 +253,14 @@
   }
 }
 
-/* The pointed-at entry steps forward: its cropped cover grows slowly inside its frame, its count fills as a pill with an
-   arrow beside it, and the other photographs step back. Keyboard focus does the same, but for the pill. The neighbours dim by filter, not
-   opacity, which scroll-grow drives, and only their photographs do, so no words lose contrast. The arrow is drawn, not
-   said. At rest nothing here changes the page. */
+/* The pointed-at entry steps forward: its cropped cover grows slowly inside its frame, for the keyboard as for the pointer.
+   With the title's line that's all of it, so the photographs beside it stay as they are. */
 .frame {
-  transition: filter var(--motion-base) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
+  transition: transform var(--motion-fast) var(--ease-standard);
 }
 
 .cover {
   transition: transform var(--motion-slow) var(--ease-standard);
-}
-
-/* No pill here: the focus ring runs along the entry's edge and would cut through it. */
-.entry:has(.link:focus-visible) .count {
-  position: relative;
-  width: fit-content;
-  color: var(--gah-ink);
-}
-
-.entry:has(.link:focus-visible) .count::after {
-  content: '\2192';
-  content: '\2192' / '';
-  position: absolute;
-  left: calc(100% + 0.75em);
-}
-
-.list:has(.link:focus-visible) .entry:not(:has(.link:focus-visible)) .frame {
-  filter: opacity(0.92) saturate(0.9);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .entry:hover .count {
-    position: relative;
-    width: fit-content;
-    border-radius: 999px;
-    background-color: color-mix(in srgb, var(--gah-ink) 14%, var(--gah-ground));
-    box-shadow: 0 0 0 0.35em color-mix(in srgb, var(--gah-ink) 14%, var(--gah-ground));
-    color: var(--gah-ink);
-  }
-
-  .entry:hover .count::after {
-    content: '\2192';
-    content: '\2192' / '';
-    position: absolute;
-    left: calc(100% + 0.75em);
-  }
-
-  .list:has(.entry:hover) .entry:not(:hover) .frame {
-    filter: opacity(0.92) saturate(0.9);
-  }
 }
 
 /* What moves, only where motion is allowed. */
@@ -310,23 +268,11 @@
   .entry:has(.link:focus-visible) .frame[data-cover='cover'] .cover {
     transform: scale(1.03);
   }
-
-  .entry:has(.link:focus-visible) .count::after {
-    animation: arrow-in var(--motion-base) var(--ease-enter);
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
   .entry:hover .frame[data-cover='cover'] .cover {
     transform: scale(1.03);
-  }
-
-  .entry:hover .count {
-    transition: background-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
-  }
-
-  .entry:hover .count::after {
-    animation: arrow-in var(--motion-base) var(--ease-enter);
   }
 }
 
@@ -345,13 +291,6 @@
 @keyframes waiting {
   to {
     opacity: 0.5;
-  }
-}
-
-@keyframes arrow-in {
-  from {
-    opacity: 0;
-    translate: -4px 0;
   }
 }
 

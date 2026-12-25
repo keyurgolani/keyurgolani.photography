@@ -34,6 +34,14 @@ describe('a cover between Work and its series page', () => {
         expect(read('components/ThemeContext.tsx')).toContain("setAttribute('data-theme-fade', '')");
     });
 
+    it("holds back Black's hover line over the place it lands in, and never the keyboard's ring", () => {
+        const css = read('styles/cover-travel.css');
+        expect(css).toContain("html[data-theme='black']:active-view-transition #series-cover:not(:focus-visible) ::after {\n  visibility: hidden;");
+        // A rule of its own, so a browser without the pseudo-class loses it alone. The page's own rule sets no visibility.
+        expect(read('components/series/SeriesPage.module.css')).toContain('.coverLink:hover:not(:focus-visible) .coverFrame::after');
+        expect(read('components/series/returnPosition.ts')).toContain("COVER_ID = 'series-cover'");
+    });
+
     it('stays still under reduced motion', () => {
         const reduced = read('styles/cover-travel.css').split('@media (prefers-reduced-motion: reduce)')[1];
         expect(reduced).toMatch(/::view-transition-group\(\*\),\s*::view-transition-old\(\*\),\s*::view-transition-new\(\*\) \{\s*animation: none !important;/);
