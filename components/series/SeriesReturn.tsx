@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import { useLandingHold } from '@/components/viewer/routeAnnouncer';
+import { landing } from '@/components/site/pageLanding';
 import { isViewerPath, photoIdOf } from '@/components/viewer/viewerKeys';
 import { PHOTO_PARAM, photoParamOf } from '@/lib/catalog/routes';
 import { redirectLocation } from '@/lib/site/redirect';
@@ -36,11 +36,11 @@ export interface SeriesReturnProps {
     revisionId: string;
     /** Every member that resolves, which bounds #6's extent. */
     total: number;
-    /** The first position of the server's page: 1, or later for `?photo=` (B5), when #6 may load pages before it. */
+    /** The first position of the server's page: 1, or later for `?photo=` (#195), when #6 may load pages before it. */
     firstPosition: number;
     /**
      * The photograph `?photo=` named, as the server found it in this
-     * revision (B5), or null: no parameter, or one that names none of this
+     * revision (#195), or null: no parameter, or one that names none of this
      * series' photographs. The page the server rendered holds it.
      */
     focusPhotoId: string | null;
@@ -87,24 +87,21 @@ let pendingFind: (HeldKeys & { path: string; timer: ReturnType<typeof setTimeout
 function endFind(): void {
     if (pendingFind !== null) clearTimeout(pendingFind.timer);
     pendingFind = null;
+    landing.path = null;
 }
 
 /**
  * Focus `held`'s photograph if it's on the page, else the heading, and use the
  * record up. Focus the visitor moved during the round trip stays where it is.
- * Returns whether focus went to the heading, whose landing then takes the
- * landing hold (#255).
  */
-function landReturn(held: HeldKeys): boolean {
-    let onHeading = false;
+function landReturn(held: HeldKeys): void {
     const focused = document.activeElement;
     if (focused === null || focused === document.body) {
         const target = openerElement(held.record);
-        if (target === null) onHeading = focusHeading() !== null;
+        if (target === null) focusHeading();
         else focusInView(target);
     }
     clearReturn();
-    return onHeading;
 }
 
 /** The document's own navigation type: `reload`, `back_forward`, or `navigate`. */
@@ -124,7 +121,7 @@ function navigationType(): string | undefined {
  *   Viewer then pushes its own entry, and its Previous and Next replace that
  *   one, so this record still names the photograph that opened it.
  * - The URL's `?photo=` comes only from outside: an inbound deep link, or
- *   Close on a directly loaded photograph (B5). With no return record, a
+ *   Close on a directly loaded photograph (#195). With no return record, a
  *   document load or a soft navigation to it focuses that photograph's
  *   entry, in the middle of the view, once per history entry, and only when
  *   the server found it. A photograph the server didn't find gets the plain
@@ -139,8 +136,8 @@ function navigationType(): string | undefined {
  *   focus go to the series heading. If the answer never lands,
  *   RESTORE_WAIT_MS later focus goes there. Either way it moves focus only
  *   from the body, never from where the visitor put it, and the record is
- *   used up. The heading says the page's name, so each landing on it takes
- *   the landing hold, and Next's route announcer doesn't say it too (#255).
+ *   used up. The heading says the page's name, so PageAnnouncer waits for
+ *   the landing (pageLanding.ts) and doesn't say it too (#255).
  * - Back to a series page that mounts again (after a reload on the Viewer,
  *   or any return that renders the page afresh) restores the scroll offset
  *   and focuses the opener. When the opener is past what's loaded and #6 is
@@ -154,9 +151,9 @@ function navigationType(): string | undefined {
  * - A Close on the photograph's own page (the Viewer loaded directly) is a
  *   link here with `?photo=`, which focuses the entry as above. When the
  *   photograph isn't on the page (a publish dropped it), focus goes to the
- *   series heading instead, under the landing hold, as the modal's Close
- *   does (#256). The Close marks itself when it's activated (ViewerChrome),
- *   and the next series page to mount uses the mark up.
+ *   series heading instead, as the modal's Close does (#256). The Close
+ *   marks itself when it's activated (ViewerChrome), and the next series page
+ *   to mount uses the mark up.
  * - Every restore, and the reload that skips one, takes the record out of the
  *   entry. So a later Back to the series from anywhere but the Viewer (Work,
  *   another site) leaves the visitor where the browser puts them. Forward to
@@ -173,9 +170,6 @@ export default function SeriesReturn({ path, slug, revisionId, total, firstPosit
     const previousPath = useRef<string | null>(null);
     /** Set when this mount is the page a return asked the server for, which the layout effect has already handled. */
     const landed = useRef(false);
-    const holdLanding = useLandingHold();
-    /** Set when the layout effect below landed a return on the heading, for the passive effect after it to take the hold. */
-    const landedOnHeading = useRef(false);
 
     useEffect(() => {
         const onClick = (event: MouseEvent) => {
@@ -208,15 +202,7 @@ export default function SeriesReturn({ path, slug, revisionId, total, firstPosit
         landed.current = true;
         writeBack(held);
         window.history.replaceState(withArrival(window.history.state, held.record.photoId), '');
-        if (landReturn(held)) landedOnHeading.current = true;
-    });
-
-    // The landing hold for a heading the layout effect above focused, taken here, in the passive flush of the answer's
-    // commit, where Next's announcer queues that navigation's write: from a layout effect it would end before the write.
-    useEffect(() => {
-        if (!landedOnHeading.current) return;
-        landedOnHeading.current = false;
-        holdLanding();
+        landReturn(held);
     });
 
     useEffect(() => {
@@ -244,9 +230,8 @@ export default function SeriesReturn({ path, slug, revisionId, total, firstPosit
             // The saved pages couldn't bring the photograph back. When this page is already the server's answer for it,
             // it left the revision; else ask the server once for the page that holds it, with ?photo=.
             const missing = (lost: ReturnRecord) => {
-                // In this mount's passive effect for the Back's commit, or on #6's event after it, as the hold needs.
                 if (photoInUrl() === lost.photoId) {
-                    if (focusHeading() !== null) holdLanding();
+                    focusHeading();
                     return;
                 }
                 endFind();
@@ -255,9 +240,10 @@ export default function SeriesReturn({ path, slug, revisionId, total, firstPosit
                     // The answer never landed: put focus somewhere sensible and use the record up.
                     if (pendingFind?.timer !== timer) return;
                     endFind();
-                    if (landReturn(held)) holdLanding();
+                    landReturn(held);
                 }, RESTORE_WAIT_MS);
                 pendingFind = { ...held, timer };
+                landing.path = path;
                 router.replace(hrefWithPhoto(path, lost.photoId), { scroll: false });
             };
             return scheduleRestore(record, { slug, revisionId, total, first: firstPosition }, missing);
@@ -265,10 +251,10 @@ export default function SeriesReturn({ path, slug, revisionId, total, firstPosit
         if (asked === null || arrivalOf(state) === asked) return;
         const target = asked === focusPhotoId ? document.getElementById(entryId(asked)) : null;
         if (target !== null) focusInView(target);
-        // A Close on the photograph's own page whose photograph isn't here lands on the heading, as the modal's does,
-        // under the landing hold, in this mount's passive effect for the Close's commit (#256). Any other way here moves nothing.
+        // A Close on the photograph's own page whose photograph isn't here lands on the heading, as the modal's does
+        // (#256). Any other way here moves nothing.
         else if (!closed) return;
-        else if (focusHeading() !== null) holdLanding();
+        else focusHeading();
         window.history.replaceState(withArrival(window.history.state, asked), '');
         // Once per mount, with the props it arrived on: a refresh in place is no return.
         // eslint-disable-next-line react-hooks/exhaustive-deps

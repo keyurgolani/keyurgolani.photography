@@ -106,25 +106,51 @@ describe('SeriesSequence', () => {
         expect(window.location.href).toBe(href);
     });
 
-    it('gives a series of upright photographs alone upright frames, and any other the usual ones', () => {
-        const file = { url: '/media/x.webp', width: 400 };
-        const variants = Object.fromEntries(['w400', 'w800', 'w1200', 'w1920'].map((rung) => [rung, { avif: file, webp: file }]));
-        const shaped = (...ratios: [number, number][]) => ratios.map(([width, height], index) => ({ ...entry(index + 1), image: { width, height, variants } as unknown as SeriesEntry['image'] }));
-        const shapeOf = (overrides: Partial<SeriesSequenceProps>) => {
-            const view = show({ nextHref: null, chapters: [], ...overrides });
-            const shape = view.container.querySelector('section')?.getAttribute('data-shape');
-            view.unmount();
-            return shape;
+    it('brings a photograph the Tab key moved to into view when some of it is off screen, and leaves any other focus where it is', () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
+        const scroll = vi.fn();
+        render(
+            <main>
+                <SeriesSequence {...props()} />
+            </main>,
+        );
+        const third = link(3)!;
+        third.scrollIntoView = scroll;
+        let top = window.innerHeight - 40;
+        third.getBoundingClientRect = () => new DOMRect(0, top, 300, 200);
+        const press = (key: string) => {
+            fireEvent.keyDown(document.body, { key });
+            third.focus();
+            frames.splice(0).forEach((frame) => frame(0));
         };
-        expect(shapeOf({ entries: shaped([4, 5], [2, 3]), total: 2 })).toBe('tall');
-        expect(shapeOf({ entries: shaped([4, 5], [3, 2]), total: 2 })).toBeNull();
-        expect(shapeOf({ entries: shaped([4, 5], [1, 1]), total: 2 })).toBeNull();
-        // One it can't measure, or a page still to come, keeps the usual frame.
-        expect(shapeOf({ entries: [...shaped([4, 5]), entry(2)], total: 2 })).toBeNull();
-        expect(shapeOf({ entries: shaped([4, 5], [4, 5]), total: 150, nextHref: PAGE_2 })).toBeNull();
+        // Closing a photograph focuses its entry with no Tab.
+        press('Escape');
+        expect(scroll).not.toHaveBeenCalled();
+        press('Tab');
+        expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+        top = 100;
+        press('Tab');
+        expect(scroll).toHaveBeenCalledTimes(1);
     });
 
-    it('appends the next page in authored order, keeping the earlier entries in place, and moves focus to the first new entry (B5)', async () => {
+    it('gives each photograph its shape and its part of its row, and splits every page by itself, so one that arrives moves none', async () => {
+        const styleOf = (position: number) => {
+            const { style } = link(position)!.closest('li')!;
+            return ['--photo-ratio', '--share', '--gaps', '--wide-share', '--wide-gaps'].map((name) => style.getPropertyValue(name));
+        };
+        show();
+        // A missing photograph counts as 3:2: two side by side, or three on a wide screen.
+        expect(styleOf(1)).toEqual(['', '0.5', '1', '0.33333', '2']);
+        // 100 is the end of its page, and not of a row of four with three of the next.
+        const before = Array.from({ length: 100 }, (_, n) => styleOf(n + 1));
+        fireEvent.click(more());
+        await flush();
+        expect(link(101)).not.toBeNull();
+        expect(Array.from({ length: 100 }, (_, n) => styleOf(n + 1))).toEqual(before);
+    });
+
+    it('appends the next page in authored order, keeping the earlier entries in place, and moves focus to the first new entry (#195)', async () => {
         show();
         const first = link(1);
         more().focus();
@@ -321,7 +347,7 @@ describe('SeriesSequence', () => {
         expect(window.history.state).toEqual({ __NA: true, kept: 'yes', [SERIES_PAGES_KEY]: { revisionId: REVISION, slug: 'fixture-long', first: 1, loaded: 200 } });
     });
 
-    // #6 gap 28 (mutation d28): the held extent is cleared once it's written, so a later Back never writes it again
+    // #6 gap 28: the held extent is cleared once it's written, so a later Back never writes it again
     // over a newer extent the series entry has since been given.
     it('clears an extent it held once the series entry has it, so a later Back never puts it back over a newer one', async () => {
         let resolve: (response: Response) => void = () => undefined;
@@ -450,7 +476,7 @@ describe('SeriesSequence on Back', () => {
     });
 });
 
-describe('SeriesSequence on a deep entry (?photo=, B5)', () => {
+describe('SeriesSequence on a deep entry (?photo=, #195)', () => {
     /** The server's page for ?photo= of photograph 150: 101 to 200, with the pages on either side. */
     const deep = (overrides: Partial<SeriesSequenceProps> = {}) => show({ entries: range(101, 200), prevHref: PAGE_1, nextHref: PAGE_3, ...overrides });
     const earlier = () => screen.getByRole('button', { name: SHOW_EARLIER });
@@ -657,7 +683,7 @@ describe('SeriesSequence on a deep entry (?photo=, B5)', () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 
-    it('reads an extent written before B5, with no first, as starting at 1', async () => {
+    it('reads an extent written before #195, with no first, as starting at 1', async () => {
         window.history.replaceState({ __NA: true, [SERIES_PAGES_KEY]: { revisionId: REVISION, slug: 'fixture-long', loaded: 200 } }, '');
         show();
         await flush();

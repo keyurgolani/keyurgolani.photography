@@ -30,7 +30,7 @@
 }
 
 /* A focused element that fits between these scrolls into view with room around it. */
-/* No scroll-behavior: smooth on html: Work's entry reveal measures in the frame after the browser's focus scroll (components/work/WorkEntryLink.tsx), so that scroll must be done by then. */
+/* No scroll-behavior: smooth on html: Work's entry reveal measures in the frame after the browser's focus scroll (components/work/WorkEntryLink.tsx), and a series after a Tab, so that scroll must be done by then. */
 html {
     scroll-padding-top: 6rem;
     scroll-padding-bottom: 8rem;
@@ -62,7 +62,7 @@ body {
     background-color: var(--gah-ground);
     color: var(--gah-ink);
     font-family: var(--font-secondary); /* Body font */
-    /* No transition: a theme change crossfades through the view transition (--motion-base), or swaps in one frame (P2-7). */
+    /* No transition: a theme change crossfades through the view transition (--motion-base), or swaps in one frame. */
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     line-height: 1.6;
@@ -91,6 +91,11 @@ h1, h2, h3, h4, h5, h6 {
     margin: 1.25rem 0 0;
     color: var(--gah-ink-muted);
     font-size: var(--gah-type-label);
+}
+
+/* The site says each page change itself (components/site/PageAnnouncer.tsx), so Next's announcer never speaks. */
+next-route-announcer {
+    display: none;
 }
 
 /* Reduced-motion baseline for every route: animations and transitions end at

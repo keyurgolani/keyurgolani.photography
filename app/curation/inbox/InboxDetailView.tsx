@@ -16,6 +16,7 @@ import {
     fileParts,
     identityLine,
     itemName,
+    lacksDescription,
     largerUrl,
     placedReopened,
     placedText,
@@ -170,7 +171,7 @@ function TypeBox({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
             </section>
         );
     }
-    // A6's library item (#14, A8): what it holds back, and how that ends. What happened says the rest.
+    // #196's library item (#14): what it holds back, and how that ends. What happened says the rest.
     if (detail.type === 'library-unavailable' && detail.group !== 'settled') {
         return (
             <section className={styles.box} aria-labelledby="type-box">
@@ -245,6 +246,7 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
     const status = statusLabel(detail);
     const failure = failureNotice(detail);
     const response = systemResponse(detail, labelOf, deleted);
+    const lacks = lacksDescription(detail);
     const retry = detail.retryWaiting ? (
         <>
             You asked for another try on <LocalTime at={detail.retryWaiting} />. The watcher does it on its next pass.
@@ -340,6 +342,16 @@ export default function InboxDetailView({ view, query = ANY_QUERY }: { view: Rea
                     ]}
                 />
                 <TypeBox view={view} detail={detail} />
+                {lacks ? (
+                    <div className={styles.notice} data-tone="change" data-state="no-description">
+                        <p>{lacks.text}</p>
+                        {lacks.href ? (
+                            <a className={styles.linkButton} href={lacks.href}>
+                                Describe it
+                            </a>
+                        ) : null}
+                    </div>
+                ) : null}
                 <ItemActions
                     key={detail.id}
                     detail={detail}

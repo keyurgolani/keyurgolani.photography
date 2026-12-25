@@ -8,7 +8,7 @@ import { CLOSE_REASONS, CURATION_SCHEMA_VERSION, eventIdOf, type CurationEvent, 
 import { listEvents, readEvent, withCurationLock, writeEvent } from './repository';
 
 /**
- * A6 (#17): the curation inbox's one `library-unavailable` item, and the
+ * #17: the curation inbox's one `library-unavailable` item, and the
  * hold it puts on missing items.
  *
  * - The watcher's identity step reports each pass's verdict here
@@ -83,7 +83,7 @@ export function libraryCauseText(facts: LibraryFacts | undefined): string {
         case 'empty':
             return 'the library root is empty while the registry has present photos';
         case 'unreadable':
-            // A6 review: many files at once (`EACCES on 21 of 30 files`), or the root itself (`EACCES`).
+            // #196's review: many files at once (`EACCES on 21 of 30 files`), or the root itself (`EACCES`).
             return / files$/.test(facts.detail ?? '') ? `the library's files can't be read (${facts.detail})` : `the library root can't be read (${facts.detail ?? 'unknown'})`;
         case 'mass-missing':
             return `one pass found ${facts.missing ?? 0} of ${facts.bound ?? 0} bound sources missing`;
@@ -165,14 +165,14 @@ export interface LibraryStateOptions {
     /** How long to wait for the curation lock. A busy lock throws, and the next pass reports again. */
     waitMs?: number;
     /**
-     * A6 review (2a): called with the outage's id (outageIdOf()) before an
+     * #196's review: called with the outage's id (outageIdOf()) before an
      * open item closes, outside the curation lock, since the step's requeue
      * takes the registry lock, which comes first.
      */
     beforeClose?: (outageId: string) => Promise<void>;
 }
 
-/** A6 review (2a): one outage's id, persisted with the item: its ID and when the outage began. A restart reads the same one. */
+/** #196's review: one outage's id, persisted with the item: its ID and when the outage began. A restart reads the same one. */
 export function outageIdOf(item: CurationEvent): string {
     return `${item.id}@${sinceOf(item)}`;
 }

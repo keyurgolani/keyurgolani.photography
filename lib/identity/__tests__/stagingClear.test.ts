@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { removeAbandonedStaging } from '../derivatives';
 
 /**
- * #181's A10 review, the coordinator's item 11: the watcher's start-up clear
+ * #181's review: the watcher's start-up clear
  * of `staging/` stays on the delete rail with a guard. It removes only direct
  * children of `staging/` that builds left, follows no symlink (one is
  * unlinked as a link), and stays inside `staging/` by dev:inode, checked again
@@ -52,7 +52,7 @@ function setup() {
     return { dir, root, staging, library };
 }
 
-describe("the watcher's start-up staging clear (item 11)", () => {
+describe("the watcher's start-up staging clear", () => {
     afterEach(() => vi.restoreAllMocks());
 
     it('unlinks a symlink planted in staging/ as a link, and leaves assets/ and a library folder it points at byte for byte', async () => {
@@ -106,7 +106,7 @@ describe("the watcher's start-up staging clear (item 11)", () => {
         expect(fs.existsSync(path.join(dir, 'staging-moved', 'killed-build', 'w400.webp'))).toBe(true);
     });
 
-    it("leaves an entry on another device than staging/ alone, as a mount there would be (item 23)", async () => {
+    it("leaves an entry on another device than staging/ alone, as a mount there would be", async () => {
         const { root, staging } = setup();
         const target = path.join(staging, 'killed-build');
         const real = fs.lstatSync;

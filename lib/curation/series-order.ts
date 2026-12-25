@@ -697,7 +697,7 @@ export async function seriesOrderView(root: string, record: AuthoredSeries): Pro
     const shown = (photoId: string): SequencePhoto => ({ id: photoId, name: photoName(photos.get(photoId), registry, photoId), thumbnailUrl: photoThumbnail(registry, photoId, photos.get(photoId)?.assetRevision) });
     const members = record.photoIds.map((photoId) => ({ ...shown(photoId), words: photoWords(photos.get(photoId)) }));
     const published = record.visibility === 'published';
-    // What refs.membership refuses once this one is published too: a draft may share a photograph with a published series (gc-9).
+    // What refs.membership refuses once this one is published too: a draft may share a photograph with a published series.
     const shared = layer.series.flatMap((entry) => {
         const both = entry.id === record.id || entry.visibility !== 'published' ? [] : record.photoIds.filter((photoId) => entry.photoIds.includes(photoId));
         return both.length > 0 ? [{ title: seriesName(entry.title), count: both.length, first: both[0] }] : [];

@@ -9,6 +9,7 @@ import { pendingAnswerAt, pendingArchiveOf, pendingBindOf, pendingMergeOf } from
 import { printable, scrub } from './commands';
 import { couldntFinish } from './failure';
 import { photoHolderEntries } from './holders';
+import { leaveOut } from './leave-out';
 import { EVENT_ID_RE, type CurationEvent, type CuratorDescription } from './events';
 import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DAMAGED_FILE, DONE_ANSWER, MOVED_ANSWER, fileParts, matchAnswer, parsePlacementValue, RELEASED_ANSWER, RELEASED_NO_REASON, restoreAnswer, unseenByVisitors, type InboxActionKind, type InboxActionState } from './inbox-view';
 import { readDraftPlan } from './pins';
@@ -17,7 +18,7 @@ import { archiveMissing, bindAmbiguous, bindReplacement, confirmMissing, confirm
 import { MAX_DESCRIPTION_LENGTH, MAX_REASON_LENGTH, ownerText, plainer } from './text';
 
 /**
- * The inbox page's forms, read into 14-1's actions (lib/curation/actions.ts)
+ * The inbox page's forms, read into #14's actions (lib/curation/actions.ts)
  * and their answers read back for the page. app/curation/inbox/actions.ts
  * calls runInboxAction() only after requireCurator() lets the request in.
  *
@@ -26,7 +27,7 @@ import { MAX_DESCRIPTION_LENGTH, MAX_REASON_LENGTH, ownerText, plainer } from '.
  * that moved since the page loaded is `stale` and nothing is written.
  *
  * Descriptions: only text the curator typed in the description field, or the
- * decorative flag, reaches an action, and 14-1 stores either as reviewed.
+ * decorative flag, reaches an action, and #14 stores either as reviewed.
  * Nothing generated is ever read from the form, since no field carries it.
  *
  * #118 adds #17's resolutions: Confirm (confirmReplacement()), Bind
@@ -89,7 +90,7 @@ function itemFields(form: FormData): Pick<ActionInput, 'eventId' | 'expectedVers
  *   approval stores what the curator saw. `seriesTouched` says they changed
  *   it, which is what Save edits counts.
  * - `placement` only once the curator picks a position, so a suggested
- *   position stays a suggestion as 14-1 resolves it.
+ *   position stays a suggestion as #14 resolves it.
  * - `title`, and `titleWas`, the one the page opened on: a title left as it
  *   was isn't sent on, so one changed elsewhere since stays, and an emptied
  *   one takes the title off.
@@ -227,15 +228,17 @@ const DONE: Record<InboxActionKind, string> = {
     release: RELEASED_ANSWER,
     // resolveDone() names the photograph.
     resolve: matchAnswer(null),
+    leaveOut: DONE_ANSWER.leaveOut,
+    listAgain: DONE_ANSWER.listAgain,
 };
 
 const ANSWER_WAITS = "An answer for this file already waits for the watcher's next pass. Refresh after it runs. Nothing was saved.";
 
 const LINK_PATH = 'Type the library path of the file that replaces it.';
 
-/** 14-1's and #17's answers that speak to the CLI, with its flags and commands, in the page's words. */
+/** #14's and #17's answers that speak to the CLI, with its flags and commands, in the page's words. */
 const PAGE_WORDING: [RegExp, string][] = [
-    // m-257's match, whose candidates also show these without their last sentence.
+    // An ambiguous match, whose candidates also show these without their last sentence.
     [/^The decision \S+, requested at /, ANSWER_WAITS],
     [/ isn't one of the photographs .* may be: /, "The watcher doesn't think this file may be that photograph any more. Refresh the inbox. Nothing was saved."],
     [/ is present at .*the watcher gives a file only to /, "That photograph's own file is still in the library, so this file can't be it. Nothing was saved."],
@@ -258,9 +261,9 @@ const PAGE_WORDING: [RegExp, string][] = [
     [/^A bind for \S+ waits for the watcher's next pass/, "A bind waiting for the watcher's next pass gives this photograph a file, so it can't be archived yet. Refresh after the watcher runs, and archive it then if the bind didn't go through. Nothing was saved."],
 ];
 
-/** Refusals 14-1 words with IDs, in the page's words. The page already says which item. */
+/** Refusals #14 words with IDs, in the page's words. The page already says which item. */
 const REFUSAL_WORDING: [RegExp, (match: RegExpMatchArray) => string][] = [
-    // A8 review S2: bulk Leave unassigned on an item with a series saved on it.
+    // #201's review: bulk Leave unassigned on an item with a series saved on it.
     [/has the series \S+ saved on it, so leaving it unassigned would drop that choice/, () => 'This item has a series saved on it, so Leave unassigned would drop that choice. Open it to approve it into that series, or change it there. Nothing was saved.'],
     [/has the series \S+ saved on it, so putting it in another would drop that choice/, () => 'This item has another series saved on it. Open it to approve it into that series, or change it there. Nothing was saved.'],
     [/is already in .*an approval doesn't take a photograph out of a series/, () => "This photograph is already in a series, and approving doesn't take it out of one. Keep its series to approve it. Nothing was saved."],
@@ -284,7 +287,7 @@ const REFUSAL_WORDING: [RegExp, (match: RegExpMatchArray) => string][] = [
     // #17's Decide later on a confirmed replacement, when the earlier version it would put back has no set that checks out.
     [/, the revision to put back, has no ready derivative set/, () => `${BLOCKED_WHY} Nothing was saved. ${BLOCKED_NEXT}`],
     [/doesn't check out .*so it can't be put back\./, () => "The earlier version of this photograph has web copies that don't check out, so Decide later can't put it back. The draft keeps the new version. Nothing was saved. The server log names the problem."],
-    // 14-1's approve of a new item whose photograph's record pins other bytes: #118's Confirm, on its replacement item, is the way.
+    // #14's approve of a new item whose photograph's record pins other bytes: #118's Confirm, on its replacement item, is the way.
     [/photo record pins /, () => "The draft holds another version of this photograph, so approving can't place this one. Use the new version from its replacement item instead. Nothing was saved."],
     // #17's confirm.
     [/^Only a replacement is confirmed/, () => "Only a replacement has a new version to use. Nothing was saved."],
@@ -342,7 +345,7 @@ async function replacementAnswer(root: string, kind: InboxActionKind, event: Cur
     if (event.type !== 'replacement' || event.photoId === null || event.assetRevision === null) return null;
     const photoId = event.photoId;
     try {
-        // 16-1: readDraftPlan() reads the photo record itself, so it can see the record's confirm stamp.
+        // #16: readDraftPlan() reads the photo record itself, so it can see the record's confirm stamp.
         const readRecord = () => readAuthoredRecord(root, 'photo', photoId);
         // A `blocked` put back gets the plain answer: Decide later can't change the draft then.
         if (kind === 'reopen') return (await readDraftPlan(root, event, readRecord)).kind === 'put-back' ? DONE_ANSWER.reopenedPutBack : null;
@@ -353,13 +356,13 @@ async function replacementAnswer(root: string, kind: InboxActionKind, event: Cur
     return null;
 }
 
-/** A stale answer, by what moved. 14-1's own text names IDs and the CLI, so none of it shows. */
+/** A stale answer, by what moved. #14's own text names IDs and the CLI, so none of it shows. */
 function staleWording(code: 'stale' | 'not-found', message: string): string {
     if (code === 'not-found') return "This item isn't in the inbox any more, so nothing was saved. Refresh the inbox.";
     // #17's bind and archive, once the missing source came back: the watcher closes the item.
     if (/source is back at /.test(message)) return 'Its file is back in the library, so nothing was saved, and the watcher closes this item on its next pass. Refresh after it runs.';
     if (/active revision/.test(message)) return 'A publish or rollback happened since the page loaded, so nothing was saved. Refresh and review it again.';
-    // m-257: the watcher settled the file by itself.
+    // The watcher settled the file by itself.
     if (/no longer holds .* in doubt/.test(message)) return "The watcher isn't in doubt about this file any more, so nothing was saved, and it closes this item on its next pass. Refresh after it runs.";
     const words = /'s (title|description) changed since/.exec(message)?.[1];
     if (words) return `The photograph's ${words} changed since the page loaded, as from its series' page, so nothing was saved. Refresh and review it again.`;
@@ -495,7 +498,7 @@ async function watchPartial(kind: InboxActionKind, root: string, eventId: string
             return async () => {
                 const after = await approvalFootprint(root, photoId).catch(() => null);
                 if (after === null) return null;
-                const again = 'but the item still waits. Press Approve into draft again to finish it.';
+                const again = 'but the item still waits. Press Approve again to finish it.';
                 const joined = after.series.find((entry) => !before.series.some((had) => had.id === entry.id));
                 const old = after.series.find((entry) => entry.id === form.get('moveFrom') && entry.id !== form.get('series'));
                 const name = (entry: { title: string }) => entry.title.trim() || 'that series';
@@ -536,12 +539,21 @@ async function restoreDone(root: string, event: CurationEvent): Promise<string> 
     }
 }
 
+/** Where an approval put the photograph, from the decision it wrote: the series' title, or null for no series. */
+async function placeOf(root: string, event: CurationEvent): Promise<{ into?: string | null }> {
+    const seriesId = event.decisions.at(-1)?.seriesId;
+    if (seriesId === undefined) return {};
+    if (seriesId === null) return { into: null };
+    const title = (await readAuthoredRecord(root, 'series', seriesId).catch(() => null))?.title.trim();
+    return title ? { into: printable(title) } : {};
+}
+
 let serial = 0;
 
 /** The commands' refusals say nothing was written, which on the page is nothing saved. */
 const saved = (message: string) => message.replace(/\b(N|n)othing was written\b/g, '$1othing was saved');
 
-/** m-257: the match's answer: a photograph the page listed, by its ID, or `new`. */
+/** The match's answer: a photograph the page listed, by its ID, or `new`. */
 async function answerMatch(input: ActionInput, to: string): Promise<ActionOutcome> {
     if (to !== 'new' && !PHOTO_ID_RE.test(to)) invalid("That isn't one of the photographs this file may be. Refresh the inbox. Nothing was saved.");
     // One the item never came to record, as when its own write failed, waits all the same.
@@ -566,7 +578,7 @@ async function resolveDone(root: string, event: CurationEvent): Promise<string> 
 export async function runInboxAction(
     kind: InboxActionKind,
     form: unknown,
-    options: { actor?: string; clock?: () => number; waitMs?: number; /** A8 review S2: an approval refuses an item with a series saved on it. */ keepSavedSeries?: boolean } = {},
+    options: { actor?: string; clock?: () => number; waitMs?: number; /** #201's review: an approval refuses an item with a series saved on it. */ keepSavedSeries?: boolean } = {},
 ): Promise<InboxActionState> {
     serial += 1;
     const answer = (status: Exclude<InboxActionState, { status: 'idle' }>['status'], eventId: string | null, message: string, field?: FormField): InboxActionState => {
@@ -595,7 +607,7 @@ export async function runInboxAction(
                 outcome = await editEvent({ ...input, choices: choicesFrom(form, 'edit') });
                 break;
             case 'defer':
-                // As the CLI's defer: #17's leaveInDraft(), which is 14-1's defer for every type but a replacement. On a
+                // As the CLI's defer: #17's leaveInDraft(), which is #14's defer for every type but a replacement. On a
                 // reopened replacement whose confirm landed, it puts back the revision that confirm replaced, as reopen's note says.
                 outcome = await leaveInDraft({ ...input, reason: reasonFrom(form) });
                 break;
@@ -622,9 +634,14 @@ export async function runInboxAction(
             case 'restore':
                 outcome = await approveEvent({ ...input, choices: {}, keepPlaced: true, restoreOnly: true });
                 break;
-            // m-257: as the CLI's bind --to and resolve --as new, on an ambiguous match.
+            // As the CLI's bind --to and resolve --as new, on an ambiguous match.
             case 'resolve':
                 outcome = await answerMatch(input, field(form, 'answer') ?? '');
+                break;
+            // Private to the curator, and the item itself is left as it is.
+            case 'leaveOut':
+            case 'listAgain':
+                outcome = await leaveOut({ ...input, on: kind === 'leaveOut' });
                 break;
             // #17: as the CLI's confirm-missing, which releases a held missing item.
             case 'release':
@@ -653,7 +670,8 @@ export async function runInboxAction(
         // Decide later that put an earlier revision back changed the draft, so it can't say nothing did. One that kept a
         // replacement's new version in the draft says the next publish uses it, as the CLI's defer does.
         const head = kind === 'defer' && (outcome.event.decisions.at(-1)?.writes?.length ?? 0) > 0 ? DONE_ANSWER.putBack : ((await replacementAnswer(input.root, kind, outcome.event)) ?? DONE[kind]);
-        return answer('done', outcome.event.id, [head, ...extra].join(' '));
+        const said = answer('done', outcome.event.id, [head, ...extra].join(' '));
+        return kind === 'approve' ? { ...said, ...(await placeOf(input.root, outcome.event)) } : said;
     }
     // Refreshing doesn't change what the draft holds, so this refusal names what changed and what to do, with no refresh to offer.
     if (kind === 'defer' && outcome.code === 'stale' && MOVED_REFUSAL.test(outcome.message)) return answer('refused', input.eventId, MOVED_ANSWER);
@@ -669,7 +687,7 @@ export async function runInboxAction(
     if (outcome.code === 'stale' || outcome.code === 'not-found') return answer('stale', input.eventId, staleWording(outcome.code, outcome.message));
     if (outcome.code === 'locked') return answer('busy', input.eventId, 'Another change is being saved right now, so nothing was saved. Try again in a moment.');
     const status = STATUS_FOR[outcome.code] as 'refused' | 'invalid' | 'failed';
-    // 14-1's own words, IDs and all, stay in the server log.
+    // #14's own words, IDs and all, stay in the server log.
     if (status === 'failed') console.warn(`[curation] The inbox ${kind} on ${input.eventId} failed: ${scrub(outcome.message, [dataRootStatus().root, configuredLibraryRoot()])}`);
     const named = kind === 'approve' && status === 'refused' ? await namedRefusal(input.root, outcome.message) : null;
     return answer(status, input.eventId, named ?? pageWording(outcome.message, status), kind === 'bind' ? bindField(outcome.message) : undefined);

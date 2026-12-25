@@ -1,3 +1,16 @@
+/* 256 px, 320 px from md up, and never wider than the window however large the text. */
+.box {
+  position: relative;
+  width: min(16rem, 80vw);
+  aspect-ratio: 1;
+}
+
+@media (min-width: 48rem) {
+  .box {
+    width: min(20rem, 80vw);
+  }
+}
+
 /* The portrait at v1.1.0's painted size: the frame's full width, at
    v1.1.0's 3394 x 3620 shape, so 324 x 345.6 from md up and 260 x 277.3
    below. Any photo fills that oval at its focal point. A photo with
@@ -48,7 +61,7 @@
   box-shadow: 0 0 0 4px rgb(255 255 255 / 0.19);
 }
 
-/* Black's portrait has no ring and no rim light (the OLED review's P2-2): a photograph with nothing round it. */
+/* Black's portrait has no ring and no rim light (the OLED review): a photograph with nothing round it. */
 [data-theme='black'] .face,
 [data-theme='black'] .face::after {
   box-shadow: none;

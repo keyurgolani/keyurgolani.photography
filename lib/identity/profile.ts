@@ -29,7 +29,7 @@ export const PROFILE_1 = {
 } as const;
 
 /**
- * A6 (#17): the most pixels, width times height, a source may have before a
+ * #17: the most pixels, width times height, a source may have before a
  * build decodes it. Larger ones fail as `too-large` (lib/identity/failures.ts),
  * checked against #10's recorded size and passed to Sharp as
  * `limitInputPixels`, which enforces it as it decodes. A 150 MP medium-format

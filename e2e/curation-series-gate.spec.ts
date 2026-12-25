@@ -39,7 +39,7 @@ test.beforeEach(async () => {
     root = path.join(temp, 'data');
     const library = path.join(temp, 'library');
     fs.mkdirSync(library);
-    // Harbor holds 1 to 3, with a chapter at 1; Coast holds 4; Roads and Marsh, drafts off Work, hold 5 and 6; 7 is in none.
+    // Harbor holds 1 to 3, with a chapter at 1 and a focal point on its cover, whose two boxes show only with one; Coast holds 4; Roads and Marsh, drafts off Work, hold 5 and 6; 7 is in none.
     const photo = (n: number) => ({ id: P(n), width: 900, height: 600 });
     await createTestCatalog({
         root,
@@ -47,7 +47,7 @@ test.beforeEach(async () => {
         withAssets: true,
         photos: [1, 2, 3, 4, 5, 6, 7].map(photo),
         series: [
-            { ...HARBOR, photoIds: [P(1), P(2), P(3)], chapters: [{ id: 'ch-gate-dawn', title: 'Dawn', startPhotoId: P(1) }] },
+            { ...HARBOR, photoIds: [P(1), P(2), P(3)], cover: { photoId: P(1), focalPoint: { x: 0.4, y: 0.6 } }, chapters: [{ id: 'ch-gate-dawn', title: 'Dawn', startPhotoId: P(1) }] },
             { ...COAST, photoIds: [P(4)] },
             { ...ROADS, photoIds: [P(5)], visibility: 'draft' },
             { ...MARSH, photoIds: [P(6)], visibility: 'draft' },
@@ -164,14 +164,14 @@ test.describe('with JavaScript, before the page hydrates', () => {
         const covered = await pressEveryFormEarly(page, { name: "a series' page", forms, root: dataRoot(), watch });
 
         const title = page.locator('main form[aria-label="Edit series"] input[name="title"]');
-        const at = page.getByRole('radio', { name: 'At the point below' });
+        const none = page.getByRole('radio', { name: 'None: crop around the middle' });
         const opening = 'main form[aria-labelledby="opening-form-heading"] select';
-        const shown = async () => ({ title: await title.inputValue(), at: await at.isChecked(), opening: await page.locator(opening).inputValue() });
+        const shown = async () => ({ title: await title.inputValue(), none: await none.isChecked(), opening: await page.locator(opening).inputValue() });
         const was = await shown();
         await title.click();
         await page.keyboard.press('End');
         await page.keyboard.type(', typed before the page was ready');
-        await at.click();
+        await none.click();
         const key = await moveKey(page, opening);
         await page.locator(opening).focus();
         await page.keyboard.press(key);

@@ -186,7 +186,7 @@ export const ASSET_RULES: readonly Rule[] = [
             }))),
     }),
     rule({
-        // #15's purge (#181's A10): no revision that shows a taken-down asset goes live, by publish or rollback, and verify fails it.
+        // #15's purge (#181): no revision that shows a taken-down asset goes live, by publish or rollback, and verify fails it.
         id: 'assets.tombstoned',
         check: (ctx) => {
             const root = ctx.roots.dataRoot;

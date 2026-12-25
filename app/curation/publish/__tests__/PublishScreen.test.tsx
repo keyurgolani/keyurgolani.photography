@@ -4,7 +4,7 @@ import type { Answer, LedgerRow, PublishState, PublishWarning, ScreenView, Watch
 import { setDataDir } from '@/test/helpers/tempDataRoot';
 import { BREAKWATER_TITLE, createPublishFixture, type PublishFixture } from '@/test/helpers/publishFixture';
 
-// #16's Publish screen (16-3): the client screen rendered from a real page
+// #16's Publish screen: the client screen rendered from a real page
 // read, for the markup the browser tests and shots can't see. One live region,
 // present and empty; the bar's form; the badge before the review state; the
 // summary as the row's focus target; and the frame out of the Tab order with
@@ -138,7 +138,7 @@ describe('PublishScreen', () => {
         expect(screen.getByRole('button', { name: 'Finish restoring' })).not.toHaveAttribute('aria-disabled');
     });
 
-    // A9 (#182).
+    // #182.
     it('shows a text change with <del> and <ins>, each with a hidden word a screen reader says', async () => {
         const { default: PublishScreen } = await import('../PublishScreen');
         const { container } = render(<PublishScreen view={view} previewHref="/curation/preview/x" openFix={null} action={action} />);
@@ -162,7 +162,7 @@ describe('PublishScreen', () => {
         expect(screen.getByText('This puts back the whole published order of Salt Roads.')).toBeInTheDocument();
     });
 
-    it('keeps Put it back through other answers, with nothing left to publish too, until it is used or refused for good (left-3)', async () => {
+    it('keeps Put it back through other answers, with nothing left to publish too, until it is used or refused for good', async () => {
         const { default: PublishScreen } = await import('../PublishScreen');
         Element.prototype.scrollIntoView = () => undefined;
         const undo = { kind: 'series' as const, id: 'ser_salt', field: 'photoIds', version: 9, valueHash: 'a'.repeat(64), active: view.active.revisionId, record: 'order of Salt Roads', text: 'The published order of Salt Roads took the place of yours.' };
@@ -219,6 +219,35 @@ describe('PublishScreen', () => {
         unmount();
         const fifty = render(<PublishScreen view={many(50)} previewHref="/curation/preview/x" openFix={null} action={action} />);
         expect(fifty.container.querySelector('section[data-group="derived"] details')).toBeNull();
+    });
+
+    it("folds a series' settled photographs into one row, and never one that asks for something", async () => {
+        const { default: PublishScreen } = await import('../PublishScreen');
+        const base = { ...(view.ledger.authored.find((row) => !row.blocks) as LedgerRow), compare: undefined, review: 'reviewed' as const };
+        const rowAt = (n: number, over: Partial<LedgerRow> = {}): LedgerRow => ({ ...base, id: `chg-set${n}`, summary: `Add number ${n}`, ...over });
+        const blocking = rowAt(3, { blocks: true, review: 'not-reviewed' });
+        const set = { id: 'set-1', kind: 'new' as const, series: 'Harvest', head: 'chg-set0', summary: '', rows: [1, 2, 3, 4, 5].map((n) => `chg-set${n}`), strip: [{ at: 1, src: '/a.webp' }, { at: 2, src: null }], after: 3 };
+        const shown = (third: LedgerRow): ScreenView => ({ ...view, blockers: [], warnings: [{ key: 'w', record: 'Four', field: 'description', message: 'Long.', hint: null, link: null, rows: ['chg-set4'] }], ledger: { authored: [rowAt(0, { summary: 'Harvest is published, with 5 photographs' }), rowAt(1), rowAt(2), third, rowAt(4), rowAt(5)], derived: [], health: [], sets: [set] } });
+        const page = (screenView: ScreenView) => <PublishScreen view={screenView} previewHref="/curation/preview/x" openFix={null} action={action} />;
+        const { container, rerender } = render(page(shown(blocking)));
+        const group = container.querySelector('section[data-group="authored"]') as HTMLElement;
+        expect(within(group).getByRole('heading', { level: 3 })).toHaveTextContent('Your changes (6)');
+        const details = group.querySelector('details') as HTMLDetailsElement;
+        expect(details.open).toBe(false);
+        expect(details.querySelector('summary')).toHaveTextContent('Show the other 3 photographs: Harvest');
+        const folded = () => [1, 2, 3, 4, 5].filter((n) => container.querySelector(`#chg-set${n}`)?.closest('details'));
+        expect(folded()).toEqual([1, 2, 5]);
+        expect(group.querySelectorAll('[aria-hidden="true"] img[alt=""]')).toHaveLength(1);
+        // Settled on this page, it stays where it was pressed.
+        rerender(page(shown(rowAt(3))));
+        expect(folded()).toEqual([1, 2, 5]);
+        // A link to a folded row opens the fold.
+        const { jumpTo } = await import('../jump');
+        const target = container.querySelector('#chg-set5-summary') as HTMLElement;
+        target.scrollIntoView = () => undefined;
+        jumpTo({ preventDefault: () => undefined } as never, 'chg-set5-summary');
+        expect(details.open).toBe(true);
+        expect(target).toHaveFocus();
     });
 
     it('opens a collapsed group when a link jumps to a row inside it', async () => {

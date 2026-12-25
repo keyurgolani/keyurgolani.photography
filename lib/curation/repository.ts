@@ -188,7 +188,7 @@ export async function writeEvent(root: string, event: CurationEvent, expectedVer
     await ensureDirectory(paths.events, { syncParent });
     const folder = await eventFolderProblem(root, event.id);
     if (folder !== null) throw new EventUnusableError({ id: event.id, reason: 'file-name', message: folder });
-    // #14 (A8 review, 4a): whether this write is an arrival, which needs the status it leaves, read under the same hold.
+    // #14: whether this write is an arrival, which needs the status it leaves, read under the same hold.
     const previous = expectedVersion === 0 ? null : arrives(null, parsed.event.status) ? await previousStatus(root, event.id) : undefined;
     let written: CurationEvent;
     try {

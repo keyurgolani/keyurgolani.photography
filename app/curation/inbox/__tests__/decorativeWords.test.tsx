@@ -15,7 +15,7 @@ const type = (text: string) => fireEvent.change(description(), { target: { value
 const decorative = { version: 4, edits: { description: { kind: 'decorative' }, editedAt: '', editedBy: '' } } as unknown as Partial<InboxDetail>;
 const described = { version: 5, edits: { description: { kind: 'described', text: 'New words.' }, editedAt: '', editedBy: '' } } as unknown as Partial<InboxDetail>;
 
-describe('a description typed, then Decorative ticked (m-430)', () => {
+describe('a description typed, then Decorative ticked', () => {
     it('is said to stay in the tab, and is back once the box is unticked after a save', async () => {
         const first = render(item());
         type('Boats on sand.');

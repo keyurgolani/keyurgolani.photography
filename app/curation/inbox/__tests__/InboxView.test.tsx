@@ -53,7 +53,9 @@ vi.mock('../actions', () => {
         restoreItem: make('restore'),
         releaseItem: make('release'),
         resolveItem: make('resolve'),
-        // #14's A8: the list's bulk form. InboxScreen.test.tsx checks what it sends.
+        leaveOutItem: make('leaveOut'),
+        listAgainItem: make('listAgain'),
+        // #14: the list's bulk form. InboxScreen.test.tsx checks what it sends.
         bulkItems: async () => ({ status: 'idle' }),
     };
 });
@@ -200,7 +202,7 @@ describe('the list', () => {
         }
     });
 
-    it('leads each row with its file name, and says the folder its rows share once, above them (m-252)', () => {
+    it('leads each row with its file name, and says the folder its rows share once, above them', () => {
         renderInbox(view({ items: [item(), item({ id: EVT(2), photoId: P(10), shortId: SHORT(10), sourcePath: 'trips/harbor-2.jpg' }), item({ id: EVT(3), photoId: P(11), shortId: SHORT(11), sourcePath: 'top.jpg' }), item({ id: EVT(4), photoId: P(12), shortId: SHORT(12), sourcePath: 'returned/one.jpg' })] }));
         const links = screen.getAllByRole('link', { name: /New photograph/ });
         // The bold slot is what tells the rows apart. The type's title would only say the badge again, so it isn't there.
@@ -237,7 +239,7 @@ describe('the list', () => {
         expect(screen.queryByText(/its suggestion shows here/)).toBeNull();
         expect(screen.queryByRole('form')).toBeNull();
         expect(screen.getAllByText(/Nothing needs a decision/)).toHaveLength(1);
-        // What's next, once the last photograph is decided (m-255).
+        // What's next, once the last photograph is decided.
         expect(screen.getByRole('link', { name: 'Preview & publish' })).toHaveAttribute('href', '/curation/publish');
     });
 
@@ -410,6 +412,25 @@ describe('the detail', () => {
         expect(screen.queryAllByText(/Approved into the draft/)).toHaveLength(0);
     });
 
+    it('says an approved photograph has no description, and leads to where one is written without reopening it', () => {
+        const approved = { status: 'approved' as const, group: 'settled' as const, can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false } };
+        const { unmount } = renderInbox(view({ selected: detail({ ...approved, placed: { alt: null, seriesIds: ['ser_draft'] } }) }));
+        expect(screen.getByText('It has no description yet, so publishing it waits until one is added.')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Describe it' })).toHaveAttribute('href', `/curation/series/ser_draft?describe=${P(9)}`);
+        unmount();
+        // In no series there is no row to write one in.
+        const alone = renderInbox(view({ selected: detail({ ...approved, placed: { alt: null, seriesIds: [] } }) }));
+        expect(screen.getByText(/^It has no description yet.*Reopen it to write one\.$/)).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Describe it' })).toBeNull();
+        alone.unmount();
+        // Nothing to add with one written, one suggested, which Publish asks about, or none needed.
+        for (const placed of [{ alt: { kind: 'described' as const, text: 'Boats' }, seriesIds: ['ser_draft'] }, { alt: { kind: 'decorative' as const }, seriesIds: ['ser_draft'] }, { alt: null, suggested: true as const, seriesIds: ['ser_draft'] }]) {
+            const { unmount: gone } = renderInbox(view({ selected: detail({ ...approved, placed }) }));
+            expect(screen.queryByText(/It has no description yet/)).toBeNull();
+            gone();
+        }
+    });
+
     it('says what a confirmed replacement holds, with no Decide later hint and no series or description to change (#17)', () => {
         const live = [{ kind: 'revision' as const, id: ACTIVE }, { kind: 'series' as const, id: 'ser_harbor' }];
         renderInbox(view({ selected: detail({ type: 'replacement', status: 'approved', group: 'settled', references: live, replacement: { draft: 'new', live: false, decideLater: 'put-back' }, can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false }, primaryUnavailable: null }) }));
@@ -429,7 +450,7 @@ describe('the detail', () => {
         renderInbox();
         const series = screen.getByRole('combobox', { name: 'Series' });
         expect(series).toHaveValue('ser_harbor');
-        expect(within(series).getAllByRole('option').map((option) => option.textContent)).toEqual(['Harbor', 'Draft series (draft)', 'Leave unassigned']);
+        expect(within(series).getAllByRole('option').map((option) => option.textContent)).toEqual(['Harbor', 'Draft series (draft)', 'Leave unassigned', 'New series…']);
         const position = screen.getByRole('combobox', { name: 'Position in the series' });
         expect(position).toHaveValue(`after:${P(1)}`);
         expect(within(position).getAllByRole('option').map((option) => option.textContent)).toEqual([
@@ -509,7 +530,7 @@ describe('the detail', () => {
         expect(screen.getByRole('button', { name: 'Reopen' })).toBeInTheDocument();
     });
 
-    it('asks which photograph it is only while an ambiguous item is open, with no command to run (m-257)', () => {
+    it('asks which photograph it is only while an ambiguous item is open, with no command to run', () => {
         const none = { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: false, confirm: false, bind: false, archive: false };
         const { unmount } = renderInbox(view({ selected: detail({ type: 'ambiguous', can: { ...none, dismiss: true }, primaryUnavailable: null, match: { candidates: [], open: true, note: null } }) }));
         const question = screen.getByRole('heading', { name: 'Which photograph is this?' }).closest('section') as HTMLElement;
@@ -679,9 +700,19 @@ describe('the forms', () => {
     it('send "Leave unassigned" when it is the shown default, as it is with no rules file', async () => {
         renderInbox(view({ selected: detail({ suggestions: { series: { value: null, confidence: 'low', producedBy: 'rules@none', producedAt: '2026-02-01T00:00:00.000Z', evidence: [] }, placement: null } }) }));
         expect(screen.getByRole('combobox', { name: 'Series' })).toHaveValue('unassigned');
-        await press(screen.getByRole('button', { name: 'Approve into draft' }));
+        await press(screen.getByRole('button', { name: 'Approve, no series' }));
         expect(sent.forms[0].fields).toMatchObject({ series: 'unassigned', intent: 'approve' });
-        expect(sent.forms[0].fields.seriesTouched).toBeUndefined();
+                expect(sent.forms[0].fields.seriesTouched).toBeUndefined();
+    });
+
+    it('name Approve for no series only while the Series list says so', () => {
+        renderInbox();
+        const choose = (value: string) => fireEvent.change(screen.getByRole('combobox', { name: 'Series' }), { target: { value } });
+        choose('unassigned');
+        expect(screen.getByRole('button', { name: 'Approve, no series' })).toBeInTheDocument();
+        choose('ser_harbor');
+        expect(screen.getByRole('button', { name: 'Approve into draft' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Approve, no series' })).toBeNull();
     });
 
     it('hold the position select disabled with no rules file, saying the photo is left unassigned', () => {
@@ -769,7 +800,7 @@ describe('the forms', () => {
     it('post every form, so a click before hydration never puts the typed text in a URL', () => {
         renderInbox();
         for (const form of document.querySelectorAll('form')) {
-            // Refresh and A8's filters are plain GETs of the page, which carry nothing typed.
+            // Refresh and #201's filters are plain GETs of the page, which carry nothing typed.
             if (form.querySelector('[aria-label="Refresh inbox"]') || form.getAttribute('role') === 'search') continue;
             expect(form.getAttribute('method')).toBe('post');
         }
@@ -1302,12 +1333,19 @@ describe('moving on after a decision', () => {
     });
 
     /** An answer an approval or Decide later carried to the page it opens. */
-    const carry = (to: string | null, fields: Partial<{ from: string; fromName: string; message: string; at: number }> = {}) =>
+    const carry = (to: string | null, fields: Partial<{ from: string; fromName: string; message: string; at: number; noSeries: boolean }> = {}) =>
         window.sessionStorage.setItem(
             'curation-inbox:arrival',
             JSON.stringify({ to, from: EVT(5), fromName: 'harbor-0.jpg', message: 'Approved harbor-0.jpg into the draft. Nothing is published until you publish.', at: Date.now(), ...fields }),
         );
     const strip = () => document.querySelector<HTMLElement>('#item [role="status"]')!;
+
+    it('leads from an approval with no series back to its item, to put it in one', () => {
+        carry(EVT(1), { noSeries: true });
+        renderInbox();
+        expect(within(strip()).getByRole('link', { name: 'Put harbor-0.jpg in a series' })).toHaveAttribute('href', `/curation/inbox?item=${EVT(5)}#item`);
+        expect(strip().querySelector('[data-tone="change"]')).not.toBeNull();
+    });
 
     it('says at the top of the next item what was done, naming the file, with the way back to it', () => {
         carry(EVT(1));
@@ -1376,7 +1414,7 @@ describe('moving on after a decision', () => {
         carry(null, { from: EVT(1), fromName: 'harbor-1.jpg', message: 'Left harbor-1.jpg for later. Nothing in the draft changed.' });
         renderInbox(view({ items: [item({ status: 'deferred', group: 'deferred' })], needsJudgment: 0, selected: null }), true);
         // Said once: the line that takes focus already says nothing requires judgment.
-        // A8's bulk form has its own named region, empty until a bulk action answers.
+        // #201's bulk form has its own named region, empty until a bulk action answers.
         expect(screen.getAllByRole('status').filter((region) => !region.hasAttribute('aria-label'))).toHaveLength(1);
         expect(screen.getAllByRole('status').find((region) => !region.hasAttribute('aria-label'))).toHaveTextContent(/^Left harbor-1\.jpg for later\. Nothing in the draft changed\.Open harbor-1\.jpg again$/);
         expect(screen.getByRole('status', { name: 'Bulk answer' })).toBeEmptyDOMElement();
@@ -1629,7 +1667,7 @@ describe('the watcher notice (#14)', () => {
 });
 
 describe("the poll's word that the open item changed", () => {
-    it('blames another tab or the command line, unless a press here got no answer: then it may be that one (m-424)', async () => {
+    it('blames another tab or the command line, unless a press here got no answer: then it may be that one', async () => {
         const changed = (id: string) => act(async () => void window.dispatchEvent(new CustomEvent(ITEM_CHANGED_EVENT, { detail: { id, version: 3 } })));
         const mine = view({ items: [item({ id: EVT(77) })], selected: detail({ id: EVT(77) }) });
         const first = renderInbox(mine);

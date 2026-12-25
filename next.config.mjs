@@ -19,6 +19,10 @@ const nextConfig = {
   reactStrictMode: true,
   output: 'standalone',
   poweredByHeader: false,
+  // Every visitor's page has its title, description and share tags in its head. Next streams them after the body
+  // when they take a moment, and moves them by script, so About, which reads the portrait's file for its share picture,
+  // now and then had none for a reader without scripts, or for a crawler Next doesn't know.
+  htmlLimitedBots: /.*/,
   // Every curator response: never cached, indexed, framed, or sent as a
   // referrer. The framing policy is its own entry, so #16's preview can
   // override it for its own path. lib/curation/auth/policy.ts holds the same

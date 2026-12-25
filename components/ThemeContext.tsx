@@ -56,7 +56,7 @@ const resolveTheme = (choice: ThemeChoice): Theme => (choice === 'system' ? (pre
 /**
  * Applies a choice at once and stores it. With `animate`, motion allowed and view transitions available, the page's
  * colours crossfade over --motion-base (styles/themes.css); otherwise they swap in one frame. Keyboard changes don't animate:
- * arrowing from System to Black passes Light, Bright and Dark, two full-page flashes in a dark room (P3-12). Storage that
+ * arrowing from System to Black passes Light, Bright and Dark, two full-page flashes in a dark room. Storage that
  * throws (site data blocked) only loses the choice on reload.
  */
 const setThemeChoice = (choice: ThemeChoice, {animate = false}: {animate?: boolean} = {}) => {
@@ -86,7 +86,7 @@ const setThemeChoice = (choice: ThemeChoice, {animate = false}: {animate?: boole
 const BAR: Record<Theme, string> = {light: '#ebe5d9', bright: '#ffffff', dark: '#080a09', black: '#000000'};
 
 /**
- * The browser's bar (P3-10). The layout sends System's pair, a light and a dark `theme-color` meta, each with its
+ * The browser's bar. The layout sends System's pair, a light and a dark `theme-color` meta, each with its
  * media query. An explicit choice paints both with its own ground, so Bright and Black get theirs whatever the device;
  * System puts the pair back. The inline script can't do it: it runs before Next writes the metas. Next writes the pair afresh
  * on every navigation, so the provider runs this again whenever the head gains or loses an element.
@@ -100,7 +100,7 @@ const syncThemeColor = () => {
 };
 
 /**
- * A theme change swaps in one frame (P2-7). Under reduced motion the motion baseline (app/globals.css) gives every
+ * A theme change swaps in one frame. Under reduced motion the motion baseline (app/globals.css) gives every
  * element a 0.01 ms transition of `all`, so a change of what paints, which changes colours on every element, would start
  * one transition per element and property: about 45,000 on a 5,000-photo series, each with its events, seconds of a
  * slow phone's main thread, and its scroll stays slower after (the v1.3.0 phone scroll regression). So while the new

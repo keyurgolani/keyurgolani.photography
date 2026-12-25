@@ -63,7 +63,7 @@ export interface BuildOptions {
     lock?: { waitMs?: number; leaseMs?: number };
     logger?: Logger;
     /**
-     * A6 (#17): retry a transient failure (one with no code, lib/identity/failures.ts)
+     * #17: retry a transient failure (one with no code, lib/identity/failures.ts)
      * after each of `delaysMs`, by leaving the entry pending with its next try,
      * then record `retries-exhausted`. Without it, as for a direct call, every
      * failure is recorded as failed, as before. The worker passes one.
@@ -80,10 +80,10 @@ export type BuildOutcome =
     | { status: 'failed'; error: string; cause?: unknown }
     /** Left pending. The source changed since the last pass, so run another, or the registry lock was busy. */
     | { status: 'pending'; reason: 'digest-mismatch' | 'source-changing' | 'locked' }
-    /** A6: a transient failure, left pending for its retry number `retries`, due at `retryAt`. */
+    /** #196: a transient failure, left pending for its retry number `retries`, due at `retryAt`. */
     | { status: 'pending'; reason: 'retrying'; retries: number; retryAt: string; error: string }
     /**
-     * A6 review: reading the source failed while the library root itself
+     * #196's review: reading the source failed while the library root itself
      * can't be read or is gone. Nothing is recorded, and the worker pauses
      * until a pass finds the library again.
      */
@@ -104,7 +104,7 @@ export function stagingLockName(id: string): string {
 /**
  * The lock a build holds for one asset revision, from before its staging
  * folder exists through the publish, and `photos gc --set-aside` holds for
- * the folder it moves (#181's A10 review, item 40a). Photo IDs hold `_`, which
+ * the folder it moves (#181's review). Photo IDs hold `_`, which
  * a lock name can't, so it is a digest of the pair.
  */
 export function assetLockName(photoId: string, assetRevision: string): string {
@@ -134,7 +134,7 @@ class DecodeFailure extends Error {
 }
 
 /**
- * A6 review: the reason a build that threw records. An IntegrityError is
+ * #196's review: the reason a build that threw records. An IntegrityError is
  * `corrupt-destination` (`integrity: ...`) only for the set's own folder,
  * `finalDir`; one for any other folder, such as staging checked before the
  * rename, names no code, so it retries.
@@ -172,7 +172,7 @@ async function decoding<T>(step: () => Promise<T>): Promise<T> {
  * alone, and a folder that can't be removed is logged and left for the next
  * start. Returns the names removed.
  *
- * #181's A10 guard: it removes only direct children of `staging/`, follows
+ * #181's guard: it removes only direct children of `staging/`, follows
  * no symlink (an entry that is a symlink is unlinked as a link), and stays
  * inside `staging/` by dev:inode: `staging/` must be a real folder, and
  * right before each delete it must still be the folder first listed, by
@@ -331,7 +331,7 @@ export async function buildDerivativeSet(job: DerivativeJob, options: BuildOptio
         let written: ProfileEntry | null = null;
         const next = (current: ProfileEntry): ProfileEntry => {
             const attempts = current.attempts + 1;
-            // The requeue an io-error already had (A6 review) stays with the entry, so it isn't given again.
+            // The requeue an io-error already had (#196's review) stays with the entry, so it isn't given again.
             const requeued = current.requeuedFor === undefined ? {} : { requeuedFor: current.requeuedFor };
             if (delays === undefined || failureCodeOf(error) !== null) {
                 written = { state: 'failed', attempts, error, ...requeued };
@@ -380,7 +380,7 @@ export async function buildDerivativeSet(job: DerivativeJob, options: BuildOptio
     }
     const writeFile = faults.writeFile ?? ((file: string, data: Uint8Array) => fs.promises.writeFile(file, data, { mode: PRIVATE_FILE_MODE, flag: 'wx' }));
 
-    // The asset's lock, taken without waiting before the source is read (item 51's N3) and held through the publish, then the folder's:
+    // The asset's lock, taken without waiting before the source is read and held through the publish, then the folder's:
     // --set-aside can't move this asset while the build reads, stages or publishes it, and a build never waits on it.
     let assetLocked = false;
     let outcome: BuildOutcome | null;
@@ -391,7 +391,7 @@ export async function buildDerivativeSet(job: DerivativeJob, options: BuildOptio
             try {
                 source = await fs.promises.readFile(path.join(library, photo.source.path));
             } catch (error) {
-                // A6 review: an outage, not this file. Record nothing, so no set fails for a share that dropped out.
+                // #196's review: an outage, not this file. Record nothing, so no set fails for a share that dropped out.
                 if (!await libraryReadable(library)) return { status: 'pending', reason: 'library-unavailable' };
                 if (hasErrorCode(error, 'ENOENT', 'ENOTDIR')) return { status: 'pending', reason: 'source-changing' };
                 return recordFailed(`source unreadable: ${errorText(error)}`, error);
@@ -399,7 +399,7 @@ export async function buildDerivativeSet(job: DerivativeJob, options: BuildOptio
             if (assetRevisionOf(source, hasher) !== job.assetRevision) return { status: 'pending', reason: 'digest-mismatch' };
             if (revision.width === null || revision.height === null) return recordFailed('undecodable');
             const { width: orientedWidth, height: orientedHeight } = revision;
-            // A6: the pixel cap, from #10's recorded size before anything is decoded, and Sharp's own as it decodes.
+            // #196: the pixel cap, from #10's recorded size before anything is decoded, and Sharp's own as it decodes.
             const maxPixels = options.maxSourcePixels ?? MAX_SOURCE_PIXELS;
             if (orientedWidth * orientedHeight > maxPixels) return recordFailed(`too-large: ${orientedWidth}x${orientedHeight} is over the ${maxPixels}-pixel cap`);
 
@@ -437,7 +437,7 @@ export async function buildDerivativeSet(job: DerivativeJob, options: BuildOptio
                     await faults.beforePublish?.();
                     // A build that stalled past its lease may have lost the folder to a starting worker.
                     signal.throwIfAborted();
-                    // Or the asset to --set-aside: then it publishes nothing and the entry stays pending for the next pass (item 51's N2).
+                    // Or the asset to --set-aside: then it publishes nothing and the entry stays pending for the next pass.
                     if (assetLock.signal.aborted || !(await assetLock.isHeld().catch(() => false))) throw new AssetLockLostError();
                     await publishDirectory(staging, finalDir);
                     return null;

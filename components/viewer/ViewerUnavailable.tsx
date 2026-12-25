@@ -42,7 +42,7 @@ export default function ViewerUnavailable() {
                     {UNAVAILABLE_BACK}
                 </button>
             ) : (
-                <Link href={seriesHref(slug)} prefetch={false} className={styles.control}>
+                <Link href={seriesHref(slug)} prefetch={false} className={styles.control} data-viewer-close="">
                     {UNAVAILABLE_BACK}
                 </Link>
             )}

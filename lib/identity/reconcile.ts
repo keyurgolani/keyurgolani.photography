@@ -6,7 +6,7 @@ import type { AssetRevisionRecord, DerivativeJob, Hold, IdentityFact, PhotoRecor
 
 /**
  * Whether a revision can't be decoded: no pixel digest and no size. One over
- * the pixel cap (A6 review) has its header's size and no digest, so it is
+ * the pixel cap (#196's review) has its header's size and no digest, so it is
  * queued, and its build fails as `too-large`.
  */
 export function isUndecodable(revision: Pick<AssetRevisionRecord, 'pixelDigest' | 'width'>): boolean {
@@ -17,13 +17,13 @@ export function isUndecodable(revision: Pick<AssetRevisionRecord, 'pixelDigest' 
 export const STABILITY_MS = 5_000;
 
 /**
- * A6 (#17): a file that reads EACCES, EPERM or EIO this many passes in a row
+ * #17: a file that reads EACCES, EPERM or EIO this many passes in a row
  * is reported as `processing-failed` with `io-error` (lib/identity/pass.ts).
  * Until then it is skipped, and its photo, if it has one, stays as it was.
  */
 export const IO_ERROR_AFTER_PASSES = 3;
 
-/** A6 review: and those passes must span this long, so a flap across a few quick passes reports nothing. */
+/** #196's review: and those passes must span this long, so a flap across a few quick passes reports nothing. */
 export const IO_ERROR_MIN_SPAN_MS = 10 * 60_000;
 
 /**
@@ -617,7 +617,7 @@ export function reconcile(scan: LibraryScan, registry: Registry, inspect: Inspec
     }
 
     /**
-     * restore (A5, #17): bring an archived photo back under its old ID. The
+     * restore (#17): bring an archived photo back under its old ID. The
      * path its bytes came back to is bound to it as bind() binds one, with
      * the duplicate a pass made of them named to merge, so its own bytes
      * come back as a rename or a reappearance, and other bytes with the same
@@ -910,7 +910,7 @@ export function reconcile(scan: LibraryScan, registry: Registry, inspect: Inspec
     const captureOf = (revision: { curatorOnly?: { dateTimeOriginal?: { value: string } } }) => revision.curatorOnly?.dateTimeOriginal?.value;
 
     /**
-     * A5 (#17): the missing photo a new file with other pixels may be: one
+     * #17: the missing photo a new file with other pixels may be: one
      * whose path was gone before this pass or went this pass, not retired or
      * rebound, with the same file name, else one of its revisions taken at
      * the same moment, the most recently seen first. Only a suggestion, for

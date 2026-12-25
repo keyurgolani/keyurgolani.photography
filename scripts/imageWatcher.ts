@@ -19,7 +19,7 @@
  * The library root is PHOTOGRAPHY_LIBRARY_DIR, /data/library in both compose
  * files, with no default. Both modes exit 1 if it's unset or the root is
  * missing, and watch mode also exits 1 if the root disappears while it runs.
- * Since v2.0.0 (A6) a missing root is first reported as the inbox's
+ * Since v2.0.0 (#196) a missing root is first reported as the inbox's
  * `library-unavailable` item in the data root, which `photos status --check`
  * fails on, and a root that is empty or can't be read keeps the watcher
  * running, refusing each pass, looking again after 1 minute and then less
@@ -107,7 +107,7 @@ const SHUTDOWN_GRACE_MS = 8000;
 const ROOT_CHECK_MS = 5000;
 
 /**
- * A6 (#17, review 7): where the library root stands, by errno, so only a
+ * #17: where the library root stands, by errno, so only a
  * root that is really gone exits at once. `missing`: ENOENT or ENOTDIR, not a
  * directory, or a host folder deleted from under a bind mount, which still
  * stats as a directory with no links left. `unreadable`: EACCES or EPERM.
@@ -128,7 +128,7 @@ function libraryRootState(root: string): 'present' | 'missing' | 'unreadable' | 
 }
 
 /**
- * A6 review (7a): the exit code when an unreadable or emptied library root
+ * #196's review: the exit code when an unreadable or emptied library root
  * has lasted LIBRARY_REBIND_AFTER_MS, so `restart: always` starts the
  * watcher again and Docker re-binds a share remounted on the host. 75 is
  * EX_TEMPFAIL: try again later.
@@ -136,7 +136,7 @@ function libraryRootState(root: string): 'present' | 'missing' | 'unreadable' | 
 const LIBRARY_REBIND_EXIT_CODE = 75;
 
 /**
- * A6 (#17): record the library as missing in the data root's inbox, before
+ * #17: record the library as missing in the data root's inbox, before
  * an exit, so `photos status --check` sees it. Best effort: with no ready
  * data root it logs why and records nothing. Docker restarts the container
  * with its own backoff, and each start finds the same open item, so a
@@ -268,7 +268,7 @@ async function startWatcher(): Promise<void> {
         (code === 0 ? console.log : console.error)(`[ImageWatcher] ${reason}. Shutting down...`);
         watch?.stop();
         identity.stop();
-        // A6: a bind mount whose host folder went needs a restart to see it again, so report it before going.
+        // #196: a bind mount whose host folder went needs a restart to see it again, so report it before going.
         if (libraryGone) await reportMissingLibrary();
         try {
             await watcher.close();

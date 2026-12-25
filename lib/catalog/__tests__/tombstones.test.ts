@@ -14,7 +14,7 @@ import { readActivePointer } from '../working-layer';
 import { cleanupPurgeTemplates, purgeFixture, quiet, writeRevoke, writeTombstone, type PurgeFixture } from './purgeFixtures';
 
 /**
- * #181's A10: reading tombstones, and what a standing one stops: a publish,
+ * #181: reading tombstones, and what a standing one stops: a publish,
  * a rollback, and photos verify, through `assets.tombstoned`, with History's
  * plain words. Test values only.
  */
@@ -74,7 +74,7 @@ describe('readTombstones()', { timeout: 120_000 }, () => {
         ]);
     });
 
-    it("reads a GC marker's paths only in the asset folder shape, and only folders its tombstone lists (N2)", async () => {
+    it("reads a GC marker's paths only in the asset folder shape, and only folders its tombstone lists", async () => {
         const built = await fixture();
         const one = writeTombstone(built.root, { photoId: built.d, assetRevisions: [built.first[built.d]] }, 1);
         const digest = `gc_${'a'.repeat(64)}`;

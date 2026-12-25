@@ -13,7 +13,7 @@ import { photoWords, runWordsAction } from '../photo-words';
 import { loadSeriesDetail } from '../series-form';
 import { NO_ID, oneNew } from './itemWorld';
 
-// Round four (m-282): a placed photograph's title, description and caption, changed from its row on the series' page,
+// Round four: a placed photograph's title, description and caption, changed from its row on the series' page,
 // and put back exactly as they were, on a real data root.
 
 const SERIES = 'ser_fixture-00';
@@ -37,7 +37,7 @@ async function world(words: Partial<AuthoredPhoto> = {}) {
         const now = await photo();
         const form = new FormData();
         const shown = photoWords(now)!;
-        const as = { op: 'save', photoId: id, version: String(now.version), base: 'none', title: shown.title, description: shown.description, decorative: shown.decorative ? 'on' : 'off', caption: shown.caption };
+        const as = { op: 'save', photoId: id, version: String(now.version), base: 'none', title: shown.title, description: shown.description, decorative: shown.decorative ? 'on' : 'off', caption: shown.caption, location: shown.location };
         for (const [name, value] of Object.entries({ ...as, ...fields })) form.set(name, value);
         const answer = await runWordsAction(form, options);
         expect('message' in answer && answer.message).not.toMatch(NO_ID);
@@ -57,6 +57,31 @@ describe('Saving a placed photograph’s words', { timeout: 30_000 }, () => {
         expect(after.review?.fields.credit).toEqual(before.review?.fields.credit);
         const page = await loadSeriesDetail(SERIES);
         expect(page.state === 'ready' && page.order.photos[0]).toMatchObject({ name: 'Night ferry', words: { version: after.version, title: 'Night ferry', description: 'A ferry at night', decorative: false, suggested: false, caption: 'One\nmore' } });
+    });
+
+    it('writes the location as the owner types it, by the rules photos edit has, and puts it back', async () => {
+        const { photo, send, bytes } = await world();
+        expect(await send({ location: '  Bhuj, Kutch ' })).toMatchObject({ status: 'done' });
+        const placed = await photo();
+        expect(placed).toMatchObject({ location: 'Bhuj, Kutch', title: 'Ferry', caption: 'One\n\nTwo', credit: 'Someone' });
+        expect(placed.review?.fields.location).toMatchObject({ actor: WEB_ACTOR, origin: 'curator' });
+        const was = bytes();
+        expect(await send({ location: 'x'.repeat(201) })).toMatchObject({ status: 'invalid', field: 'location', message: 'The location is 201 characters long, over its limit of 200. Nothing was written.' });
+        expect(await send({ location: 'Bhuj\nKutch' })).toMatchObject({ status: 'invalid', field: 'location' });
+        for (const point of ['23.2420, 69.6669', '23.2420 N 69.6669 E', '23° 14′ N', 'https://maps.example/@23.24,69.66,12z', '7JRQ6MR8+Q5']) expect(await send({ location: point })).toMatchObject({ status: 'invalid', field: 'location', message: expect.stringContaining("can't hold coordinates") });
+        expect(bytes()).toEqual(was);
+        expect(await send({ op: 'back' })).toMatchObject({ status: 'done', action: 'back' });
+        expect(await photo()).not.toHaveProperty('location');
+        // Names with numbers in them are names.
+        for (const name of ['Route 66, Arizona', 'Pier 39', 'Km 12.5, coast road']) expect(await send({ location: name })).toMatchObject({ status: 'done' });
+        expect(await send({ location: '' })).toMatchObject({ status: 'done' });
+        expect(await photo()).not.toHaveProperty('location');
+    });
+
+    it('never fills the location in, from the file or anything else', async () => {
+        const { photo } = await world();
+        expect(photoWords(await photo())!.location).toBe('');
+        expect(await loadSeriesDetail(SERIES)).toMatchObject({ order: { photos: [{ words: { location: '' } }, { words: { location: '' } }] } });
     });
 
     it('leaves a suggested description a suggestion while only the title changes, and reviews it once it’s changed', async () => {
@@ -112,7 +137,7 @@ describe('Saving a placed photograph’s words', { timeout: 30_000 }, () => {
         expect(await send('approve', { series: SERIES, description: 'Harbor cranes', decorative: 'off' })).toMatchObject({ status: 'done' });
         const placed = (await readAuthoredRecord(f.root, 'photo', photoId))!;
         const form = new FormData();
-        for (const [name, value] of Object.entries({ op: 'save', photoId, version: String(placed.version), base: 'none', title: '', description: 'Cranes', decorative: 'off', caption: '' })) form.set(name, value);
+        for (const [name, value] of Object.entries({ op: 'save', photoId, version: String(placed.version), base: 'none', title: '', description: 'Cranes', decorative: 'off', caption: '', location: '' })) form.set(name, value);
         expect(await runWordsAction(form)).toMatchObject({ status: 'done' });
         expect((await readAuthoredRecord(f.root, 'photo', photoId))!.review?.fields.alt).toMatchObject({ actor: WEB_ACTOR, event: { id } });
     });

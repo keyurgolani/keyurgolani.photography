@@ -10,7 +10,7 @@ import { ageText, type InboxWatcher } from '@/lib/curation/inbox-view';
  * under the header, above the list and the item, so a phone sees it on
  * either side, and the item view points a phone's deep link back to it
  * (WatcherPointer). It's in the page from the first byte, so it's no live
- * region; A8's poll can make it one. While the watcher checks in, it
+ * region; #201's poll can make it one. While the watcher checks in, it
  * renders nothing.
  */
 /**

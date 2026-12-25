@@ -14,7 +14,7 @@ import { writeAuthoredRecord } from '../working-layer-writer';
 import { VARIANT_BYTES } from './catalogFixtures';
 
 /**
- * #181's A10 fixtures: a data root with three published revisions, every
+ * #181's fixtures: a data root with three published revisions, every
  * case #15's purge and GC rules name, built once and copied for each test.
  * Test values only.
  *

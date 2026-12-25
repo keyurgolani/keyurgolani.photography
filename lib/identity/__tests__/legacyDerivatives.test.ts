@@ -9,7 +9,7 @@ import { runTsx } from '../../../test/helpers/runTsx';
 import { writeDataRootMarker } from '../../../test/helpers/tempDataRoot';
 import { buildLegacyManifest, legacyManifestFile, NESTED_REASON, sealLegacyManifest, type LegacyFolder } from '../legacy-derivatives';
 
-// `photos legacy-derivatives` (#15, v2.0.0 A12) vouches for the legacy
+// `photos legacy-derivatives` (#15) vouches for the legacy
 // folders scripts/host/legacy-move-aside.sh may move. A name is never enough,
 // so it records a folder only when every file in it is one the v1.x pipeline
 // wrote for an original the scan sees at the library root, by name, header

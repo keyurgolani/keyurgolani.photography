@@ -6,11 +6,12 @@ import { publishAction, restoreAction, watchPublish } from './actions';
 import { numberFrom } from './history-load';
 import HistorySection from './HistorySection';
 import { loadPublishPage } from './load';
+import InNoSeries from './InNoSeries';
 import PublishScreen from './PublishScreen';
 import publish from './publish.module.css';
 
 /**
- * `/curation/publish` (#16's 16-3), the approved Gallery After Hours Publish
+ * `/curation/publish` (#16), the approved Gallery After Hours Publish
  * screen: what the next publish changes for visitors, checked by Validate
  * and published by the same publish() the CLI runs. It reads per request,
  * behind requireCurator(), and writes nothing; its forms post to
@@ -30,7 +31,7 @@ export default async function PublishPage({ searchParams }: PublishPageProps) {
     await requireCurator({ read: true });
     const params = await searchParams;
     const fix = typeof params.fix === 'string' && ROW_ID_RE.test(params.fix) ? params.fix : null;
-    // 15-4's History: how many entries, one revision to check past the planning budget, a done restore, and a dialog opened by URL.
+    // #15's History: how many entries, one revision to check past the planning budget, a done restore, and a dialog opened by URL.
     const one = (name: string) => (typeof params[name] === 'string' ? (params[name] as string) : null);
     const restore = numberFrom(one('restore'));
     const history = { shown: numberFrom(one('history')), check: numberFrom(one('check')) };
@@ -46,6 +47,7 @@ export default async function PublishPage({ searchParams }: PublishPageProps) {
                     action={publishAction}
                     watch={watchPublish}
                     historyParams={history}
+                    inNoSeries={<InNoSeries count={page.inNoSeries} />}
                     history={<HistorySection view={page.history} action={restoreAction} openRestore={restore} />}
                 />
             ) : page.state === 'not-launched' ? (

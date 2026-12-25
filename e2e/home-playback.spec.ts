@@ -278,6 +278,29 @@ test.describe('normal motion', () => {
         await expect(position(page)).toHaveText(at(0));
     });
 
+    test('quick steps never let the ground through: what is beneath holds until the next photograph covers it', async ({ page }) => {
+        await openHome(page);
+        // How much of the ground the photographs hide, frame by frame, from each one's own opacity, in the order they lie.
+        await page.evaluate(() => {
+            const seen: number[] = [];
+            (window as unknown as { __cover: number[] }).__cover = seen;
+            const sample = () => {
+                const through = [...document.querySelectorAll<HTMLElement>('[data-photo-id]')].reduce((left, slide) => left * (1 - Number(getComputedStyle(slide).opacity)), 1);
+                seen.push(1 - through);
+                requestAnimationFrame(sample);
+            };
+            requestAnimationFrame(sample);
+        });
+        for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowRight']) {
+            await page.keyboard.press(key);
+            await page.waitForTimeout(300);
+        }
+        await page.waitForTimeout(800);
+        const cover = await page.evaluate(() => (window as unknown as { __cover: number[] }).__cover);
+        expect(cover.length).toBeGreaterThan(20);
+        expect(Math.min(...cover)).toBeGreaterThan(0.95);
+    });
+
     test('Pause and Play take the same width, so Previous, the position, and Next stay put', async ({ page }) => {
         await openHome(page);
         const lefts = async () => Promise.all([previous(page), position(page), next(page)].map(async (target) => (await box(target)).left));

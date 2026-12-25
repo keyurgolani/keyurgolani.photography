@@ -15,6 +15,15 @@ function values(selector: string, prop: string): string[] {
     return found;
 }
 
+describe('the title beside the cover, once the text is enlarged', () => {
+    it('has a column its longest word fits, whatever else the page holds, and leaves the cover half the screen', () => {
+        expect(values('.page > [data-cover]', 'grid-template')[0]).toMatch(/\/ minmax\(min-content, 1fr\) minmax\(0, min\(62%/);
+        expect(values('[data-cover] .title', 'overflow-wrap')).toEqual(['break-word']);
+        expect(values('.page > [data-cover] > *', 'contain')).toEqual(['inline-size']);
+        for (const height of values('.page > [data-cover]', '--cover-height')) expect(height).toMatch(/^(clamp|max)\(50svh, /);
+    });
+});
+
 describe('the dot between two places', () => {
     it('is held to the place before it, so no line starts with one, and is a pause to a screen reader', () => {
         // A no-break space before it, an ordinary one after.

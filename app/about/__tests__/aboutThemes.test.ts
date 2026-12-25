@@ -5,7 +5,7 @@ import postcss, { type Declaration, type Rule } from 'postcss';
 import { describe, expect, it } from 'vitest';
 import { ABOUT_THEMES_CSS } from '../aboutThemes';
 
-// About in each theme (spec §5, R2-P1-2, P3-3; Black from the OLED spec's round 2), from the stylesheet AboutPage hoists: every text pair at
+// About in each theme (spec §5; Black from the OLED spec's round 2), from the stylesheet AboutPage hoists: every text pair at
 // 4.5:1 and the link rule at 3:1 on the paper, and the caption on what sits under it. Dark takes the shell's own tokens.
 
 /** The paper, the inks and the strong rule are the site's: a `var(--gah-*)` is the theme's own in styles/themes.css, or Dark's in styles/tokens.css. */
@@ -120,7 +120,7 @@ describe('About in each theme', () => {
     for (const theme of ['light', 'bright']) expect(themeTokens(theme)['--lts-links-flush'], theme).toBeUndefined();
   });
 
-  it.each(['light', 'bright'])("puts %s's caption on the mat under the print (P3-3), not on a band", (theme) => {
+  it.each(['light', 'bright'])("puts %s's caption on the mat under the print, not on a band", (theme) => {
     const t = themeTokens(theme);
     expect(t['--lts-caption-bg']).toBe(t['--lts-frame']);
   });

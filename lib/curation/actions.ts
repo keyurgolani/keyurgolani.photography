@@ -252,7 +252,7 @@ export function dismissEvent(input: ActionInput & { reason: string }): Promise<A
     });
 }
 
-/** That a dismissal takes a photograph an approval placed out of no series, naming each that holds it (gc-1). */
+/** That a dismissal takes a photograph an approval placed out of no series, naming each that holds it. */
 async function stillHeld(root: string, event: CurationEvent): Promise<string[]> {
     if (event.type !== 'new' || event.photoId === null || !event.decisions.some((decision) => decision.action === 'approve')) return [];
     const index = await placementIndex(root);
@@ -379,7 +379,7 @@ function resolveChoices(event: CurationEvent, choices: Choices): { seriesId: str
 }
 
 /**
- * A8 review S3: the suggested position, again, against the series now. A capture-date suggestion (placement@2) is
+ * #201's review: the suggested position, again, against the series now. A capture-date suggestion (placement@2) is
  * worked out again among the series' dated photographs, the photograph itself left out; any other suggestion keeps
  * its position while its anchor is still in the series, and goes at the end once it isn't.
  */
@@ -435,12 +435,12 @@ export function approveEvent(
          * Refuse "unassigned" for a photograph a series holds, or while a series
          * can't be read. The inbox page sets it, since "Leave unassigned" there
          * reads as taking the photo out. The CLI leaves it off: `--unassigned`
-         * records that the last approval chose no series, which D6's placement
+         * records that the last approval chose no series, which the shared placement
          * lookup reads once the series drops the photo.
          */
         keepPlaced?: boolean;
         /**
-         * A8 review S2: refuse any other choice for an item with a series saved on it, which the inbox's bulk Leave
+         * #201's review: refuse any other choice for an item with a series saved on it, which the inbox's bulk Leave
          * unassigned and Put in series would otherwise drop. Checked under the lock, so a series saved after the page
          * loaded counts, and so does another series that holds the photograph by then.
          */
@@ -494,7 +494,7 @@ export function approveEvent(
             const now = !photo ? 'is not in the registry' : photo.mergedInto !== undefined ? `was merged into ${photo.mergedInto}` : photo.sourceHealth !== 'present' ? `is ${photo.sourceHealth}` : `is now ${photo.source.observedRevision}`;
             fail('stale', `The source changed since this event: ${photoId} ${now}. Review the newer event instead. Nothing was written.`);
         }
-        // #17, A5 (Decided 10): an archived photograph whose bytes came back returns under its old ID.
+        // #17: an archived photograph whose bytes came back returns under its old ID.
         const original = photo.duplicateOf === null ? undefined : registry.photos[photo.duplicateOf];
         if (original !== undefined && original.sourceHealth === 'archived' && original.mergedInto === undefined) {
             return restoreArchived(step, input, root, photoId, original.photoId, photo.source.path);
@@ -554,7 +554,7 @@ export function approveEvent(
                     series = await readAuthored<AuthoredSeries>(root, 'series', seriesId);
                     if (series === null || isDeletedSeries(series)) fail('refused', `There is no series ${seriesId}. Nothing was written.`);
                     const target = series as AuthoredSeries;
-                    // A8 review S3: a suggested position was worked out when the item opened, so it's worked out again
+                    // #201's review: a suggested position was worked out when the item opened, so it's worked out again
                     // here, against the series as the authored lock holds it: a batch then lands in date order, and an
                     // anchor that left the series falls back to the end. A position the curator picked is theirs.
                     if (!picked && resolved.suggested) {
@@ -671,7 +671,7 @@ export function approveEvent(
 
 /**
  * Approving a new photograph whose bytes or pixels are an archived
- * photograph's (#17, A5): it writes #10's `restore` decision, which brings
+ * photograph's (#17): it writes #10's `restore` decision, which brings
  * the archived one back under its old ID with this file and merges this
  * photograph into it, and the event. It writes no photo record: the
  * archived photograph keeps its own, copy and all. Its own new item opens

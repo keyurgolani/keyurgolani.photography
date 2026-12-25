@@ -20,7 +20,7 @@ const answerOf = (status: 'refused' | 'partial', message: string, results: ['don
 const box = (n: number) => document.getElementById(`pick-${n}`) as HTMLInputElement;
 
 let version = 0;
-describe('a bulk press after one that got no answer (fc-6)', () => {
+describe('a bulk press after one that got no answer', () => {
     beforeEach(() => {
         freshPage();
         // Its own version each time: the records an unanswered press named are kept for the page's life.
@@ -51,8 +51,8 @@ describe('a bulk press after one that got no answer (fc-6)', () => {
         expect(within(summary).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['photo-1.jpg', 'photo-2.jpg']);
     });
 
-    it('offers an approval only while a new photograph is ticked, and says why (gc-10)', async () => {
-        render(<PickBox id="pick-3" value={`${id(3)}:${version}`} approvable={false} />);
+    it('offers an approval only while a new photograph is ticked, and says why', async () => {
+        render(<PickBox id="pick-3" value={`${id(3)}:${version}`} takes="defer" />);
         const approve = () => screen.getByRole('button', { name: 'Leave unassigned: selected rows' });
         fireEvent.click(box(3));
         expect(approve()).toHaveAttribute('aria-disabled', 'true');

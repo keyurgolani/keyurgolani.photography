@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compare, completeHiddenSegments, failures, type Walk, type Walked } from '../test/helpers/parityWalk';
 
-// #14's A8, from its CI: Dark parity's gate helpers. Without JavaScript, React leaves a streamed segment in a hidden
+// #14, from its CI: Dark parity's gate helpers. Without JavaScript, React leaves a streamed segment in a hidden
 // <div id="S:n"> at the end of the body and a <template id="P:n"> where it goes, and how the page's payload splits into
 // segments follows its size, not its structure. Inside content no-JS never shows (the Inbox streams in behind its
 // loading state), the walk puts each segment where it goes, as React's $RS would, in both builds. And a sanctioned

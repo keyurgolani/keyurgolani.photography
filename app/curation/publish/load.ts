@@ -12,6 +12,7 @@ import { readActivePointer, readWorkingLayer } from '@/lib/catalog/working-layer
 import type { ReviewContext } from '@/lib/catalog/review';
 import { readRegistry } from '@/lib/identity/registry';
 import type { Registry } from '@/lib/identity/types';
+import { countInNoSeries } from '@/lib/curation/placement';
 import { dataRootStatus } from '@/lib/storage/config';
 import type { Blocker, KeptBack, Ledger, PublishWarning, RevisionFacts, RollbackReadiness, ScreenView } from '@/lib/curation/publish-facts';
 import { buildLedger, Names, panelLines, panelTarget } from '@/lib/curation/publish-view';
@@ -19,15 +20,15 @@ import type { HistoryView } from '@/lib/curation/publish-history';
 import { loadHistoryView, type HistoryLoadOptions } from './history-load';
 
 /**
- * The Publish screen's read (16-3): the data root's status, #13's snapshot
- * read without a lock and compileCandidate() (as 16-2's preview reader
+ * The Publish screen's read (#16): the data root's status, #13's snapshot
+ * read without a lock and compileCandidate() (as #16's preview reader
  * compiles), the active pointer and the activations, the review context, and
  * diffCatalog(). Writes nothing. Each page and action calls requireCurator()
  * before anything here.
  */
 
 export type PublishPage =
-    | { state: 'ready'; view: ScreenView; previewHref: string; history: HistoryView }
+    | { state: 'ready'; view: ScreenView; previewHref: string; history: HistoryView; inNoSeries: number }
     | { state: 'not-launched' }
     | { state: 'unreadable' };
 
@@ -162,6 +163,7 @@ export function viewOf(snapshot: Snapshot, rollbackReady: RollbackReadiness = { 
         draftId,
         draftNumber: revisionNumberFor(activations, draftId),
         draftHash: draftId.slice(4, 12),
+        readAt: new Date().toISOString(),
         active: revisionFacts(activations, active.revisionId),
         previous: previousId ? revisionFacts(activations, previousId) : null,
         kind,
@@ -203,7 +205,17 @@ export function conflictRows(view: ScreenView): { rowId: string; record: string 
     return rows.map((row) => ({ rowId: row.id, record: view.blockers.find((blocker) => blocker.rowId === row.id)?.record ?? row.summary }));
 }
 
-/** The page's query: 15-4's `?history=`, `?check=` and `?restored=`. */
+/** The approved photographs in no series. An Inbox that can't be read leaves the line out, and the page as it is. */
+async function inNoSeries(root: string): Promise<number> {
+    try {
+        return await countInNoSeries(root);
+    } catch (error) {
+        console.error('[curation] The Publish screen could not count the photographs in no series:', error);
+        return 0;
+    }
+}
+
+/** The page's query: #15's `?history=`, `?check=` and `?restored=`. */
 export type PageQuery = Pick<HistoryLoadOptions, 'shown' | 'check' | 'restored'>;
 
 /** The page's read. A read error is logged without its details on the page, which can name a host path. */
@@ -220,7 +232,7 @@ export async function loadPublishPage(query: PageQuery = {}): Promise<PublishPag
         console.error('[curation] The Publish screen could not be read:', error);
         return { state: 'unreadable' };
     }
-    return { state: 'ready', view, previewHref: previewFrameHref(snapshot.compiled.candidateId), history };
+    return { state: 'ready', view, previewHref: previewFrameHref(snapshot.compiled.candidateId), history, inNoSeries: await inNoSeries(snapshot.root) };
 }
 
 /** The visitor site's base inside the preview of `draftId`, re-exported for the screen's frame. */

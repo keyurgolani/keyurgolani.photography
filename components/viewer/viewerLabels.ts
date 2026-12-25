@@ -1,6 +1,8 @@
 // Interface copy and labels for the Viewer (#7). Nothing from the catalog, so
 // the client component and its tests read them without pulling it in.
 
+import type { ViewerMove } from './viewerKeys';
+
 export const CLOSE_LABEL = 'Close';
 export const ZOOM_LABEL = 'Zoom';
 /** The series page's missing-image copy (#5), for a photo whose revision holds no usable set. */
@@ -125,13 +127,13 @@ export function failedText(moved: string | null): string {
 }
 
 /** A move asked for offline, by the controls and in the live region (#178). The shell makes it once back online. */
-export function offlineText(step: 'previous' | 'next'): string {
-    return `You’re offline. The ${step} photograph will load once you’re back online.`;
+export function offlineText(move: ViewerMove): string {
+    return `You’re offline. The ${move} photograph will load once you’re back online.`;
 }
 
 /** A move that has taken too long with the connection still there (MOVE_WAIT_MS): the photograph stays, and a press asks again. */
-export function lateText(step: 'previous' | 'next'): string {
-    return `The ${step} photograph is taking a long time. Try again.`;
+export function lateText(move: ViewerMove): string {
+    return `The ${move} photograph is taking a long time. Try again.`;
 }
 
 /** A photograph unpublished, or moved to another series, while the Viewer had it open or was moving to it (#178). */

@@ -920,7 +920,10 @@ describe('HomeChromeController', () => {
 
     it("ends the portrait's first showing as soon as the visitor acts, until the controls next rest", () => {
       for (const visitorActs of [() => act(() => api.reportAct()), () => key('keydown', 'ArrowRight'), () => key('keydown', 'Tab')]) {
-        const { unmount } = renderHome({ fresh: true });
+        const { unmount } = renderHome({ loading: true });
+        act(() => api.reportPhoto('shown'));
+        act(() => api.reportIntro('settled'));
+        advance(HOME_CHROME_FIRST_MS);
         expect(state()).toBe('interactive');
         expect(main()).not.toHaveAttribute('data-home-met');
         key('keydown', 'Shift');
@@ -936,6 +939,12 @@ describe('HomeChromeController', () => {
         expect(main()).toHaveAttribute('data-home-met', '');
         unmount();
       }
+    });
+
+    it('counts the portrait as met from the start for someone coming back to Home', () => {
+      renderHome({ fresh: true });
+      expect(state()).toBe('interactive');
+      expect(main()).toHaveAttribute('data-home-met', '');
     });
 
     it('keeps the portrait for the end of an opening the visitor cut short', () => {

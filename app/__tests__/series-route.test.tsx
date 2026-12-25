@@ -447,11 +447,11 @@ describe('generateMetadata on a published series', () => {
 });
 
 describe('the page', () => {
-    it('opens with the title and the statement as plain-text paragraphs', async () => {
+    it('opens with the title, the cover, then the statement as plain-text paragraphs', async () => {
         const doc = await documentOf();
         const header = doc.querySelector('main article header');
         expect(header?.querySelector('h1')?.textContent).toBe('Fixture series A');
-        const paragraphs = [...(header?.querySelectorAll('h1 + div > p') ?? [])].map((p) => p.textContent);
+        const paragraphs = [...doc.querySelectorAll('main article > header + figure + div > p')].map((p) => p.textContent);
         expect(paragraphs).toEqual(['Fixture statement, first paragraph.', 'Second <b>paragraph</b> & more.']);
         expect(doc.querySelector('main b')).toBeNull();
     });
@@ -460,6 +460,8 @@ describe('the page', () => {
         const doc = await documentOf();
         const facts = doc.querySelector('section[aria-labelledby="series-facts"]');
         expect(facts?.querySelector('h2')?.textContent).toBe('In this series');
+        // After the photographs, so nothing stands between the words and the first of them.
+        expect(facts?.previousElementSibling).toBe(doc.querySelector('section[aria-labelledby="series-sequence"]'));
         const rows = [...(facts?.querySelectorAll('dl > div') ?? [])].map((row) => ({
             term: row.querySelector('dt')?.textContent,
             source: row.querySelector('dd')?.getAttribute('data-source'),
@@ -468,7 +470,6 @@ describe('the page', () => {
         const derived = content.series[0].derived;
         const years = [derived.capturedFrom, derived.capturedTo].map((date) => date?.slice(0, 4));
         expect(rows).toEqual([
-            { term: 'Photographs', source: 'published-sequence', text: '6' },
             { term: 'Captured', source: 'capture-dates', text: `${years[0]} to ${years[1]}5 of 6 dated` },
             { term: 'Locations', source: 'photograph-records', text: 'Fixture location oneFixture location two2 of 6 with a place' },
         ]);
@@ -487,10 +488,10 @@ describe('the page', () => {
         expect([...(row?.querySelectorAll('dd li') ?? [])].map((place) => place.textContent)).toEqual(places);
     });
 
-    it('shows one year when every date falls in it, and no Captured row when nothing is dated', async () => {
+    it('shows one year when every date falls in it, and no facts at all when nothing is dated or placed', async () => {
         const doc = await documentOf('fixture-b');
         const terms = [...doc.querySelectorAll('section[aria-labelledby="series-facts"] dt')].map((term) => term.textContent);
-        expect(terms).toEqual(['Photographs', 'Captured']);
+        expect(terms).toEqual(['Captured']);
         const year = content.series[1].derived.capturedFrom?.slice(0, 4);
         expect(doc.querySelector('dd[data-source="capture-dates"]')?.textContent).toBe(String(year));
         const undated = structuredClone(content);
@@ -499,7 +500,7 @@ describe('the page', () => {
         delete undated.series[1].derived.capturedTo;
         state.catalog = served(undated);
         const bare = await documentOf('fixture-b');
-        expect([...bare.querySelectorAll('section[aria-labelledby="series-facts"] dt')].map((term) => term.textContent)).toEqual(['Photographs']);
+        expect(bare.querySelector('section[aria-labelledby="series-facts"]')).toBeNull();
     });
 
     it('shows the cover as the one decisive photograph, loaded at once, with its description, focal point, and crop', async () => {
@@ -633,9 +634,10 @@ describe('the page', () => {
         expect(cover.closest('figure')?.querySelector('figcaption')?.closest('a')).toBeNull();
         // The link takes the photograph's own ratio, so the width cap and the ring fit it.
         const { width, height } = photoOf(P[1]);
-        expect(cover.getAttribute('style')).toContain(`--ratio:${width} / ${height}`);
+        const article = cover.closest('article')?.getAttribute('style');
+        expect(article).toContain(`--ratio:${width} / ${height}`);
         // The widest file there is, so a small photograph is never drawn past it.
-        expect(cover.getAttribute('style')).toMatch(/--file-width:\d+px/);
+        expect(article).toMatch(/--file-width:\d+px/);
     });
 
     it('leads the cover\'s name with its photograph\'s title, as its entry\'s does (#5)', async () => {
@@ -805,7 +807,7 @@ describe('no discovery through the page', () => {
     });
 });
 
-describe('?photo= (#5, #6 deep entry, B5)', () => {
+describe('?photo= (#5, #6 deep entry)', () => {
     async function htmlWith(query: Record<string, string | string[] | undefined>, slug = 'fixture-a'): Promise<string> {
         const result = await answer(slug, query);
         if (!('html' in result)) throw new Error(`/work/${slug} did not render: ${JSON.stringify(result)}`);

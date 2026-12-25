@@ -53,7 +53,7 @@ export function usePhotoWords(photos: readonly SequencePhoto[], base: string) {
     }, []);
     const [{ answer, saved, lost, shown }, dispatch, saving] = useActionState(run, { answer: IDLE_WORDS, saved: null, lost: null, shown: '' });
     const { old, press } = useAnswerAmong(answer);
-    /** The finished save that words were typed after: "Saved the words" isn't said beside "Not saved yet" (gc-6). */
+    /** The finished save that words were typed after: "Saved the words" isn't said beside "Not saved yet". */
     const [typedSince, setTypedSince] = useState<WordsActionState | null>(null);
     const typed = () => {
         if (answer.status === 'done' || answer.status === 'unchanged') setTypedSince(answer);
@@ -64,7 +64,7 @@ export function usePhotoWords(photos: readonly SequencePhoto[], base: string) {
         if (saving) return;
         const form = new FormData();
         const { typed, photoId } = sent;
-        for (const [name, value] of Object.entries({ op, photoId, version: String(version), base, title: typed.title, description: typed.description, caption: typed.caption, decorative: typed.decorative ? 'on' : 'off' })) form.set(name, value);
+        for (const [name, value] of Object.entries({ op, photoId, version: String(version), base, title: typed.title, description: typed.description, caption: typed.caption, location: typed.location, decorative: typed.decorative ? 'on' : 'off' })) form.set(name, value);
         press();
         startTransition(() => dispatch({ form, saved: sent, shown: shownNow(photoId) }));
     };

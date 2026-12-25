@@ -102,6 +102,8 @@ export interface PublishedViewerPhoto {
     previousPhotoId: string | null;
     /** Null at the last photograph. */
     nextPhotoId: string | null;
+    /** The first photograph and the last, which Home and End go to. */
+    ends: [first: string, last: string];
     /** On the last photograph only: the series Work lists after this one, as the series page's end names it. Absent when there is none. */
     nextSeries?: { slug: string; title: string };
 }
@@ -273,7 +275,8 @@ export function viewerPhotoOf(source: ViewerSource, slug: unknown, photoId: unkn
         if (source.seriesBySlug(series.slug)?.series !== series) return NOT_FOUND;
         return { kind: 'redirect', slug: series.slug, photoId: record.id, reason };
     }
-    const position = sequencePosition({ photoIds: source.photosOf(series.id).map((member) => member.id) }, record.id);
+    const photoIds = source.photosOf(series.id).map((member) => member.id);
+    const position = sequencePosition({ photoIds }, record.id);
     if (position === null) return NOT_FOUND;
     const image = viewerImageOf(record);
     const nextSeries = position.nextPhotoId === null ? nextOpenSeries(source, series) : null;
@@ -297,6 +300,7 @@ export function viewerPhotoOf(source: ViewerSource, slug: unknown, photoId: unkn
             total: position.total,
             previousPhotoId: position.previousPhotoId,
             nextPhotoId: position.nextPhotoId,
+            ends: [photoIds[0], photoIds[photoIds.length - 1]],
             ...(nextSeries && { nextSeries: { slug: nextSeries.slug, title: curly(nextSeries.title) } }),
         },
     };

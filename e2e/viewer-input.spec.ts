@@ -159,6 +159,33 @@ test.describe('keys (#178)', () => {
         await holdsStill(page, HARBOR[1], '2 / 3');
     });
 
+    test('End and Home go to the last and the first photograph, and scroll the page from further down it', async ({ page }) => {
+        await openPage(page, HARBOR[0]);
+        await page.keyboard.press('End');
+        await holdsStill(page, HARBOR[2], '3 / 3');
+        await expect(announcer(page)).toHaveText(/^Photograph 3 of 3/);
+        await page.keyboard.press('Home');
+        await holdsStill(page, HARBOR[0], '1 / 3');
+        await page.setViewportSize({ width: 800, height: 400 });
+        await page.evaluate(() => window.scrollTo({ top: 60, behavior: 'instant' }));
+        await page.keyboard.press('End');
+        await expect.poll(() => page.evaluate(() => Math.round(window.scrollY + window.innerHeight - document.documentElement.scrollHeight))).toBeGreaterThan(-2);
+        await holdsStill(page, HARBOR[0], '1 / 3');
+    });
+
+    test('+ zooms, and - and 0 end the zoom, with focus kept', async ({ page }) => {
+        await openPage(page, HARBOR[0]);
+        for (const out of ['-', '0']) {
+            await page.keyboard.press('+');
+            await expect(button(page, 'Zoom')).toHaveAttribute('aria-pressed', 'true');
+            await stage(page).focus();
+            await page.keyboard.press(out);
+            await expect(stage(page)).not.toHaveAttribute('data-zoomed');
+            await expect(button(page, 'Zoom')).toBeFocused();
+        }
+        await holdsStill(page, HARBOR[0], '1 / 3');
+    });
+
     test('on a page, Escape while zoomed resets the zoom and never leaves', async ({ page }) => {
         await openPage(page, HARBOR[0]);
         await button(page, 'Zoom').click();

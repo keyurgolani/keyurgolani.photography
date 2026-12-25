@@ -24,14 +24,14 @@ import { writerGate, type WriterKind } from './data-root-owner';
  * it fails closed.
  *
  * Read here means it takes no lock and writes nothing under the data root,
- * as traced over each command's run and its lock calls (round 3b): status,
+ * as traced over each command's run and its lock calls: status,
  * list, validate, diff, history, identity status, curation list and show,
  * describe --import --dry-run, carry-over without --apply, migrate --dry-run
  * --out outside the data root, and the credential commands with an --out
  * outside it. A lock is a write, a lock file in locks/, so a dry run or read
  * that takes a lock refuses too, as locking-read: purge and purge --revoke
  * without --yes, gc without --apply or --set-aside, and every rollback
- * without --yes, terminal or not (round 4, option b). To the live revision,
+ * without --yes, terminal or not. To the live revision,
  * rollback settles a crashed activation under the catalog lock, as it
  * always has; in a terminal it asks and then writes. A dry run that writes files is a
  * writer: publish --dry-run writes its candidate and diagnostics, and
@@ -62,7 +62,7 @@ function valueOf(args: readonly string[], name: string): string | undefined {
 
 /**
  * Whether <child> lands inside <parent>, by the realpath of each one's
- * nearest existing folder (round 4), so a symlink into the data root, or a
+ * nearest existing folder, so a symlink into the data root, or a
  * data root that is itself a symlink, can't make a path look outside it.
  */
 const inside = (child: string, parent: string) => isInside(realpathLoose(child), realpathLoose(parent));
@@ -99,7 +99,7 @@ export const CURATION_ACCESS: Record<(typeof CURATION_COMMANDS)[number] | (typeo
     resolve: 'curation',
     'confirm-missing': 'curation',
     // They write only their --out file, mode 0400, and never the data root on their own: PHOTOS_ACCESS.curation
-    // makes either one a writer when its --out resolves inside the data root (round 4).
+    // makes either one a writer when its --out resolves inside the data root.
     'hash-passphrase': 'read',
     'session-secret': 'read',
 };
@@ -113,7 +113,7 @@ export const PHOTOS_ACCESS: Record<string, Rule> = {
         if (out !== undefined && out !== '' && !outInside(args, root)) return 'read';
         return 'migration-plan';
     },
-    // Round 4: a subcommand the table doesn't know fails closed, as a writer; its usage error still follows for the owner.
+    // A subcommand the table doesn't know fails closed, as a writer; its usage error still follows for the owner.
     identity: (args) => (Object.hasOwn(IDENTITY_ACCESS, args[0] ?? '') ? IDENTITY_ACCESS[args[0] as keyof typeof IDENTITY_ACCESS] : 'identity'),
     status: 'read',
     list: 'read',
@@ -128,7 +128,7 @@ export const PHOTOS_ACCESS: Record<string, Rule> = {
     diff: 'read',
     review: 'authored',
     history: 'read',
-    // Round 4, option (b): without --yes it settles a crashed activation under the catalog lock when the target is live, and in a terminal it asks and then writes.
+    // Without --yes it settles a crashed activation under the catalog lock when the target is live, and in a terminal it asks and then writes.
     rollback: (args) => (has(args, 'yes') ? 'catalog' : 'locking-read'),
     verify: 'verify',
     curation: (args, { root }) => {
@@ -137,7 +137,7 @@ export const PHOTOS_ACCESS: Record<string, Rule> = {
         if ((sub === 'hash-passphrase' || sub === 'session-secret') && outInside(args, root)) return 'credential';
         return CURATION_ACCESS[sub as keyof typeof CURATION_ACCESS];
     },
-    // Round 3b: their dry runs take the catalog lock, and purge's and gc's the authored lock too, to read.
+    // Their dry runs take the catalog lock, and purge's and gc's the authored lock too, to read.
     purge: (args) => {
         if (!has(args, 'yes')) return 'locking-read';
         return has(args, 'revoke') ? 'revoke' : 'tombstone';

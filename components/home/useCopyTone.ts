@@ -40,7 +40,7 @@ function showWords(root: HTMLElement) {
 /**
  * The tone of the photograph under Home's copy, on Home's root as `data-copy-tone`: measured once the photograph on
  * screen (`photoId`, in the slide stack under `carousel`) has loaded, at each slide change, and again whenever its
- * image loads a new source (a rotation or a wider window picks a larger srcset candidate, M5) or the copy or the
+ * image loads a new source (a rotation or a wider window picks a larger srcset candidate) or the copy or the
  * window changes size, settled for TONE_SETTLE_MS. Light's and Bright's copy takes a dark scrim over a dark photograph
  * (HomeChrome.module.css; spec §5). Before it's measured, with no copy on the page, or over a contain photograph (#4),
  * there's no tone, which is the theme's own scrim. A measure that can't read the image now keeps the tone it has.
@@ -92,7 +92,7 @@ export function useCopyTone(carousel: RefObject<HTMLElement | null>, photoId: st
       return;
     }
     let current = true;
-    // Only the newest measure writes, however the samples resolve (L6).
+    // Only the newest measure writes, however the samples resolve.
     let latest = 0;
     let settle: ReturnType<typeof setTimeout> | undefined;
     let pending: AbortController | undefined;

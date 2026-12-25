@@ -243,7 +243,7 @@ function aroundOf(viewer: HTMLElement): HTMLElement {
         const { opacity } = getComputedStyle(part);
         const copy = part.cloneNode(true) as HTMLElement;
         for (const named of [copy, ...copy.querySelectorAll('[id]')]) named.removeAttribute('id');
-        // Nor the page's heading: Next names a page whose title is still on its way by the first h1 it finds.
+        // Nor the page's heading: PageAnnouncer names a page by the first h1 it finds.
         for (const title of copy.querySelectorAll('h1')) {
             const words = document.createElement('h2');
             words.className = title.className;

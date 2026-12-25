@@ -6,7 +6,7 @@
  *           no paper.
  *   Light   Light's own paper and mat: toned paper, a matted portrait.
  *   Bright  the shade lit white:
- *           a white mat in a 2px black line, the caption on the mat under the print (P3-3), not a band over the frame's dark ground.
+ *           a white mat in a 2px black line, the caption on the mat under the print, not a band over the frame's dark ground.
  *   Black   the screen's own black (OLED, the OLED spec's round 2): no paper,
  *           no mat, no room for one, or shadow round the portrait and no frame ground under it,
  *           neutral ink, the caption on the black under the print, and no box round a link: it lights on

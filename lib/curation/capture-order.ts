@@ -5,7 +5,7 @@ import type { CurationEvent } from './events';
  * The order photographs were taken in, then their files' names. Files the
  * watcher finds in one pass share a time, and their items' IDs are hashes, so
  * without this a folder of photographs is listed, and placed, in no order at
- * all (fc-3). It only orders: the time of day stays the registry's
+ * all. It only orders: the time of day stays the registry's
  * curator-only EXIF, which no page shows.
  */
 
@@ -30,6 +30,22 @@ export function byCapture(registry: Registry | null): (a: Ordered, b: Ordered) =
         const [here, there] = [a.derivedFacts.sourcePath, b.derivedFacts.sourcePath];
         return names.compare(here, there) || order(here, there) || order(a.id, b.id);
     };
+}
+
+/** The folder a source path is in, '' at the library's top. */
+const folderOf = (event: Ordered) => event.derivedFacts.sourcePath.split('/').slice(0, -1).join('/');
+
+/**
+ * The order the Inbox lists what waits for a decision, from its own order (`events`). New files stand one folder after
+ * another, by the earliest photograph in each, and by capture time in it, so a batch copied in a few passes still
+ * stands together. The library's own item comes before them, and the questions about photographs already here after.
+ */
+export function inFolders<T extends Ordered & Pick<CurationEvent, 'type'>>(events: readonly T[], registry: Registry | null): T[] {
+    const arrived = events.filter((event) => event.type === 'new' || event.type === 'processing-failure');
+    const folders = new Map<string, T[]>();
+    for (const event of arrived.sort(byCapture(registry))) folders.set(folderOf(event), [...(folders.get(folderOf(event)) ?? []), event]);
+    const library = events.filter((event) => event.type === 'library-unavailable');
+    return [...library, ...[...folders.values()].flat(), ...events.filter((event) => !library.includes(event) && event.type !== 'new' && event.type !== 'processing-failure')];
 }
 
 /** The inbox's own order: what the watcher saw first, then, of one pass, by capture time and path. */

@@ -48,8 +48,12 @@ test.describe('with JavaScript, before the page hydrates', () => {
         const release = await holdScripts(page);
         await page.goto(`${origin()}/curation/publish?restore=2#restore-heading`, { waitUntil: 'domcontentloaded' });
         const watch = watchPosts(page);
-        const forms = page.locator('main form');
-        await expect(forms, 'the restore form, the only one').toHaveCount(1);
+        const forms = page.locator('#restore-dialog form');
+        await expect(forms, 'the restore form, the only one in the dialog').toHaveCount(1);
+        // Behind it, the page's own: Check it's and the live entry's Put the old one back. Every one waits too.
+        const every = page.locator('main form');
+        const count = await every.count();
+        await expect(page.locator('main form[data-submit-gate="waiting"]'), 'every form waits at the gate').toHaveCount(count);
         await expect(page.locator('#restore-heading')).toHaveText('Restore revision 2?');
         expect(await page.locator('html[data-hydrated]').count(), 'the page is held back from hydrating').toBe(0);
         const submit = page.locator('#restore-submit');
@@ -74,6 +78,7 @@ test.describe('with JavaScript, before the page hydrates', () => {
         await release();
         await nothingOnceReady(page, { name: 'History', root: data().root, before, watch });
         await expect(forms.first(), 'the form is ready').toHaveAttribute('data-submit-gate', 'ready');
+        await expect(page.locator('main form[data-submit-gate="ready"]'), 'every form is ready').toHaveCount(count);
 
         // Once ready, the form works: the reason takes typing, and Restore posts and restores.
         const activations = (await listActivations(data().root)).length;

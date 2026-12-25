@@ -453,7 +453,7 @@ function factLines(event: CurationEvent): string[] {
     if (facts.duplicateOf) lines.push(`Same bytes as ${facts.duplicateOf}.`);
     if (facts.suggestedFor) lines.push(`Maybe the missing photograph ${facts.suggestedFor}: ${facts.suggestedBy === 'capture-time' ? 'taken at the same moment' : 'the same file name'}, with other pixels. Its missing item's bind takes it.`);
     if (facts.failure) lines.push(`Failure: ${facts.failure}. ${FAILURE_TEXT[facts.failure]}`);
-    // A6 (#17): the library item says why and since when; the missing items it holds count as held, not missing.
+    // #17: the library item says why and since when; the missing items it holds count as held, not missing.
     if (facts.library) {
         lines.push(`Library: ${libraryCauseText(facts.library)}, since ${facts.library.since}. The watcher changes nothing and marks nothing missing while it can't see the library, and closes this once a pass finds it again.`);
         if (facts.library.cause === 'mass-missing') lines.push('The missing items that pass opened are held, and count as held in photos status, until then. curation confirm-missing <eventId> releases one; dismissing this item releases them all.');
@@ -511,7 +511,7 @@ async function replacementLines(root: string, event: CurationEvent, registry: Re
 
 /**
  * What became of the item's latest bind, resolve, or restore: still waiting for the watcher, with when the curator
- * asked and who (A5), or refused, with #10's reason.
+ * asked and who (#192), or refused, with #10's reason.
  */
 async function bindLines(root: string, event: CurationEvent): Promise<string[]> {
     const bind = event.decisions.findLast((decision) => (decision.action === 'bind' || decision.action === 'resolve' || (decision.action === 'approve' && decision.restores !== undefined)) && decision.identityDecisionId !== undefined);
@@ -530,7 +530,7 @@ async function bindLines(root: string, event: CurationEvent): Promise<string[]> 
     }
 }
 
-/** A5 (#17): a replacement's before and after, and what its review should look at. */
+/** #17: a replacement's before and after, and what its review should look at. */
 function comparisonLines(event: CurationEvent): string[] {
     const comparison = event.derivedFacts.comparison;
     if (event.type !== 'replacement' || !comparison) return [];
@@ -552,7 +552,7 @@ function comparisonLines(event: CurationEvent): string[] {
     ];
 }
 
-/** A5 (#17): who said a missing source is gone on purpose, and when. */
+/** #17: who said a missing source is gone on purpose, and when. */
 function confirmedMissingLines(event: CurationEvent): string[] {
     const confirmed = event.decisions.findLast((decision) => decision.action === 'confirm-missing');
     return confirmed ? [`Confirmed missing by ${printable(confirmed.by)} at ${confirmed.at}: the file is gone on purpose. Bind or archive still settles it.`] : [];
@@ -586,7 +586,7 @@ async function missingLines(root: string, event: CurationEvent, registry: Regist
     for (const item of linked) {
         lines.push(`Linked: ${printable(item.derivedFacts.sourcePath)} holds other bytes at its last path, the new photograph ${shortPhotoId(item.photoId)} (${item.id}). curation bind gives them to ${event.photoId}.`);
     }
-    // A5: only a suggestion, since another shoot's IMG_0001.JPG has the same name. The owner picks it with --path.
+    // #192: only a suggestion, since another shoot's IMG_0001.JPG has the same name. The owner picks it with --path.
     // The Inbox's Bind offers the same files, from the same function (lib/curation/inbox.ts).
     for (const { item, by } of await bindSuggestions(root, event.photoId, registry)) {
         const why = by === 'capture-time' ? 'was taken at the same moment' : 'has its file name';

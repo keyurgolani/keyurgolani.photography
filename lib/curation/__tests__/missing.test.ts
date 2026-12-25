@@ -146,7 +146,7 @@ describe('a source that disappears', { timeout: 60_000 }, () => {
 
 /**
  * Closed by the watcher because the same bytes came back: resolved by the
- * sources sink, or, at the same path once 14-1's round 5 lands, dismissed by
+ * sources sink, or, at the same path, dismissed by
  * #14's sink, which then opens no reappeared item.
  */
 function expectClosedAsBack(item: CurationEvent): void {
@@ -252,7 +252,7 @@ describe('the same bytes back', { timeout: 60_000 }, () => {
         const fresh = (await listEvents(w.root)).events.find((event) => event.type === 'new' && event.photoId === r) as CurationEvent;
         fs.rmSync(w.lib.file(R_PATH));
         await w.pass();
-        // A5: no revision or series lists R, so its going takes nothing down, and there is nothing to place.
+        // #192: no revision or series lists R, so its going takes nothing down, and there is nothing to place.
         const withdrawn = await w.event(id);
         expect(withdrawn).toMatchObject({ status: 'resolved', photoId: r });
         expect(withdrawn.decisions.at(-1)).toMatchObject({ action: 'close', by: 'watcher', resolution: 'withdrawn' });
@@ -735,7 +735,7 @@ describe('a file copied over another photo', { timeout: 60_000 }, () => {
         expect(registry.photos[r].mergedInto).toBeUndefined();
         expect((await w.event(w.missingId)).status).toBe('resolved');
         // R keeps its own items: none closes saying a bind gave its bytes away. Nothing lists R, so its going
-        // withdraws them (A5) instead of asking for a bind or an archive.
+        // withdraws them (#192) instead of asking for a bind or an archive.
         const rNew = await w.event(rItem.id);
         expect(JSON.stringify(rNew.decisions)).not.toContain('A bind gave these bytes');
         expect(rNew.decisions.at(-1)).toMatchObject({ action: 'close', resolution: 'withdrawn' });
@@ -885,7 +885,7 @@ describe('an ambiguous item (#14)', { timeout: 60_000 }, () => {
         // The page counts both settled, says what closed them, and drops the identity question.
         const { detail, response } = await pageItem(bound.id);
         expect(detail).toMatchObject({ group: 'settled', resolvedBy: { kind: 'identified' } });
-        // Which photograph it is (fc-16), and without one to name, only that it's known.
+        // Which photograph it is, and without one to name, only that it's known.
         expect(response).toMatch(/^This is Fixture title for .+, in Fixture harbor\.$/);
         expect((await pageItem(split.id)).response).toBe('This is a photograph of its own now, and its own item is where you place it.');
         expect(resolvedResponse({ kind: 'identified' }, 'ambiguous')).toBe("The watcher now knows whose file this is, so there's nothing left to decide here.");
@@ -1442,7 +1442,7 @@ describe('a build that stays failed', { timeout: 60_000 }, () => {
         const { r, job } = await failedR(w);
         fs.rmSync(w.lib.file(R_PATH));
         await w.pass();
-        // A failed build still asks for judgment, so R's missing item isn't withdrawn (A5 review) and archive still settles it.
+        // A failed build still asks for judgment, so R's missing item isn't withdrawn (#192's review) and archive still settles it.
         const missing = await w.event(missingEventId(r, job.assetRevision));
         expect(missing.status).toBe('open');
         expect(await archiveMissing({ root: w.root, eventId: missing.id, expectedVersion: missing.version, expectedBase: w.revisionId, actor: ACTOR })).toMatchObject({ ok: true });

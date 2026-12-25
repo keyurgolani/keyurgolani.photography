@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useReturningMenu } from '../returningMenu';
 
 const HEIGHT = 56;
-let phone = true;
 
 function Menu({ on = true }: { on?: boolean }) {
   const nav = useRef<HTMLElement>(null);
@@ -22,8 +21,10 @@ function Menu({ on = true }: { on?: boolean }) {
 }
 
 const place = () => screen.getByRole('navigation').dataset.place;
-/** Scrolls there as a finger does, in steps, each read in its own frame. */
-const scrollTo = async (to: number, step = 20) => {
+type Hand = 'touchstart' | 'wheel' | 'pointerdown' | null;
+/** Scrolls there as a finger does, or as `hand` does, in steps, each read in its own frame. Null is a page that moves on its own. */
+const scrollTo = async (to: number, step = 20, hand: Hand = 'touchstart') => {
+  if (hand) window.dispatchEvent(new Event(hand));
   while (window.scrollY !== to) {
     const left = to - window.scrollY;
     await jumpTo(window.scrollY + Math.sign(left) * Math.min(step, Math.abs(left)));
@@ -40,11 +41,9 @@ const at = (element: HTMLElement, top: number) =>
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout'] });
-  phone = true;
   vi.stubGlobal('scrollY', 0);
   vi.stubGlobal('innerHeight', 800);
   vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { scale: 1 }));
-  vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { get matches() { return phone; } }));
   vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(5000);
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(HEIGHT);
 });
@@ -85,16 +84,79 @@ describe('the returning menu', () => {
     expect(screen.getByTestId('room')).toHaveTextContent('40');
   });
 
-  it('is for phones, and for the pages that ask', async () => {
-    phone = false;
-    const { rerender } = render(<Menu />);
+  it('is for the pages that ask', async () => {
+    render(<Menu on={false} />);
     await scrollTo(1000);
-    await scrollTo(800);
-    expect(place()).toBe('top');
-    phone = true;
-    rerender(<Menu on={false} />);
     await scrollTo(700);
     expect(place()).toBe('top');
+  });
+
+  it.each(['wheel', 'pointerdown'] as const)('takes more than a notch of a wheel to come, or as much of a trackpad or the scrollbar (%s)', async (hand) => {
+    render(<Menu />);
+    await scrollTo(1000, 20, hand);
+    await scrollTo(880, 120, hand);
+    expect(place(), 'one notch').toBe('ready');
+    await scrollTo(760, 120, hand);
+    expect(place(), 'a second').toBe('back');
+    await scrollTo(880, 120, hand);
+    expect(place()).toBe('away');
+    for (let drift = 0; drift < 4; drift++) {
+      await scrollTo(840, 8, hand);
+      await scrollTo(880, 8, hand);
+    }
+    expect(place(), 'a trackpad under a resting hand').toBe('away');
+  });
+
+  it('never comes for a page that moves on its own, or by a key, a link or a narrower window', async () => {
+    render(<Menu />);
+    await scrollTo(3000, 20, null);
+    await scrollTo(2800, 20, null);
+    expect(place(), 'before any hand').toBe('ready');
+    const others: [string, () => void][] = [
+      ['a key', () => window.dispatchEvent(new Event('keydown'))],
+      ['a link', () => window.dispatchEvent(new Event('click'))],
+      ['a narrower window', () => {
+        vi.stubGlobal('innerWidth', window.innerWidth - 100);
+        window.dispatchEvent(new Event('resize'));
+      }],
+    ];
+    for (const [name, move] of others) {
+      await scrollTo(3000, 20, 'wheel');
+      move();
+      await scrollTo(2700, 20, null);
+      expect(place(), name).toBe('ready');
+      // What it moved isn't added to the visitor's own next scroll.
+      await scrollTo(2620, 20, 'wheel');
+      expect(place(), name).toBe('ready');
+    }
+    await scrollTo(2500, 20, 'wheel');
+    expect(place()).toBe('back');
+    window.dispatchEvent(new Event('keydown'));
+    await scrollTo(2460, 20, null);
+    expect(place(), 'and a key takes it off').toBe('away');
+  });
+
+  it("isn't put off by a phone's own bars, which change the height alone", async () => {
+    render(<Menu />);
+    await scrollTo(1000);
+    vi.stubGlobal('innerHeight', 740);
+    window.dispatchEvent(new Event('resize'));
+    await scrollTo(940, 20, null);
+    expect(place()).toBe('back');
+  });
+
+  it('stays off while a photograph is open over the page, and as it closes', async () => {
+    render(<Menu />);
+    await scrollTo(1000, 20, 'wheel');
+    const photograph = document.body.appendChild(document.createElement('dialog'));
+    photograph.setAttribute('open', '');
+    await scrollTo(700, 20, 'wheel');
+    expect(place()).toBe('ready');
+    photograph.remove();
+    await scrollTo(500, 20, null);
+    expect(place()).toBe('ready');
+    await scrollTo(300, 20, 'wheel');
+    expect(place()).toBe('back');
   });
 
   it("takes neither a page put elsewhere nor the spring back at the page's foot for a scroll up", async () => {

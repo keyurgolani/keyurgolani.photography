@@ -145,8 +145,8 @@ export default function HomeChromeController({
 
   // The portrait's first showing ends with the controls' own, or 'now', once the visitor does something: it's gone until
   // the controls rest, and then comes and goes with them, but for an upright phone, where it was there to be met and
-  // leaves the middle of the photograph alone from here on (HeroReveal.module.css).
-  const [met, setMet] = useState<'now' | '' | undefined>();
+  // leaves the middle of the photograph alone from here on (HeroReveal.module.css). Someone coming back to Home has met it.
+  const [met, setMet] = useState<'now' | '' | undefined>(initialIntro === 'settled' ? '' : undefined);
   useEffect(() => {
     if (introduced.current && state.visibility === 'immersive') setMet('');
   }, [state.visibility]);
@@ -534,6 +534,7 @@ export default function HomeChromeController({
       <main
         ref={rootRef}
         className={styles.root}
+        data-page-name="Home"
         data-interface-state={state.visibility}
         data-chrome-holds={holdsKey}
         data-home-loading={String(state.loading)}

@@ -1,7 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 
 /**
- * The curator passphrase hash (#14's 14-2, the layer the owner approved on
+ * The curator passphrase hash (#14, the layer the owner approved on
  * 2026-10-25). `curation hash-passphrase` writes one line in this format to
  * a file under `./secrets/`, and login checks a passphrase against it:
  *

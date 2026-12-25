@@ -240,7 +240,7 @@ test('the series has its title, statement, canonical link, and share metadata on
     expect(share.headers()['content-type']).toBe('image/jpeg');
 });
 
-test('the page opens with the title, the statement as text, the derived facts apart, and the cover', async ({ page }) => {
+test('the page opens with the title, the cover, the statement as text, and the derived facts apart', async ({ page }) => {
     await openHarbor(page);
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { level: 1 })).toHaveText('Fixture harbor');
@@ -248,8 +248,7 @@ test('the page opens with the title, the statement as text, the derived facts ap
     await expect(main.getByText('A second <b>paragraph</b>.')).toBeVisible();
     await expect(main.locator('b')).toHaveCount(0);
     const facts = main.getByRole('region', { name: 'In this series' });
-    await expect(facts.locator('dt')).toHaveText(['Photographs', 'Captured', 'Location']);
-    await expect(facts.locator('dd[data-source="published-sequence"]')).toContainText('5');
+    await expect(facts.locator('dt')).toHaveText(['Captured', 'Location']);
     await expect(facts.locator('dd[data-source="photograph-records"]')).toContainText('Fixture quay');
     const cover = main.locator('figure img');
     await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
@@ -353,58 +352,72 @@ test('each cover keeps its own aspect ratio under the height cap, around its foc
     }
 });
 
-/** Where the cover and the title stand, once the cover has its size. */
+/** Where the title, the cover and the statement stand, once the cover has its size. */
 async function openingOf(page: Page, slug: string, size: { width: number; height: number }) {
     await page.setViewportSize(size);
     await page.goto(`${origin()}/work/${slug}`);
     await waitForHydration(page);
     const { box: cover } = await coverOf(page);
     const title = await page.getByRole('main').getByRole('heading', { level: 1 }).boundingBox();
-    if (!cover || !title) throw new Error(`No cover or title at ${size.width}x${size.height}`);
-    return { cover, title };
+    const statement = await page.locator('main article > figure + div').boundingBox();
+    if (!cover || !title || !statement) throw new Error(`No cover, title or statement at ${size.width}x${size.height}`);
+    return { cover, title, statement };
 }
 
-test('a wide cover stands beside the words in a low window, and under them in a taller one', async ({ page }, testInfo) => {
+test('every series opens on its whole cover: beside the words on a wide screen and a phone held sideways, between them elsewhere', async ({ page }, testInfo) => {
     test.skip(testInfo.project.use.isMobile === true, 'It sets its own window sizes, on the desktop project.');
-    // A small phone held sideways, a laptop's window, and one at the last height.
-    for (const size of [{ width: 568, height: 320 }, { width: 1366, height: 650 }, { width: 1024, height: 704 }]) {
-        const { cover, title } = await openingOf(page, 'harbor', size);
-        const label = `${size.width}x${size.height}`;
-        expect(cover.x, `${label}: the cover starts right of the title`).toBeGreaterThanOrEqual(title.x + title.width);
-        expect(cover.y + cover.height, `${label}: the whole cover is on the first screen`).toBeLessThanOrEqual(size.height);
+    for (const { slug } of COVERS) {
+        for (const size of [{ width: 568, height: 320 }, { width: 844, height: 390 }, { width: 1024, height: 768 }, { width: 1366, height: 650 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
+            const { cover, title, statement } = await openingOf(page, slug, size);
+            const label = `${slug} at ${size.width}x${size.height}`;
+            expect(cover.x, `${label}: the cover starts right of the title`).toBeGreaterThanOrEqual(title.x + title.width);
+            expect(cover.y + cover.height, `${label}: the whole cover is on the first screen`).toBeLessThanOrEqual(size.height);
+            // The page says title, cover, statement, and so does the eye, row by row (the contract's rule 6).
+            expect(Math.abs(cover.y - title.y), `${label}: the title and the cover start level`).toBeLessThanOrEqual(8);
+            expect(statement.y, `${label}: the statement is under the title`).toBeGreaterThanOrEqual(title.y + title.height);
+            expect(statement.x + statement.width, `${label}: the statement is beside the cover`).toBeLessThanOrEqual(cover.x);
+        }
+        for (const size of [{ width: 390, height: 844 }, { width: 768, height: 1024 }]) {
+            const { cover, title, statement } = await openingOf(page, slug, size);
+            const label = `${slug} at ${size.width}x${size.height}`;
+            expect(cover.y, label).toBeGreaterThan(title.y + title.height);
+            expect(cover.y + cover.height, `${label}: the whole cover is on the first screen`).toBeLessThanOrEqual(size.height);
+            expect(statement.y, label).toBeGreaterThan(cover.y + cover.height);
+        }
     }
-    const { cover, title } = await openingOf(page, 'harbor', { width: 1024, height: 760 });
-    expect(cover.y).toBeGreaterThan(title.y + title.height);
 });
 
-test('an upright cover stands beside the words, whole on the first screen, on every wide screen', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.use.isMobile === true, 'It sets its own window sizes, on the desktop project.');
-    for (const size of [{ width: 1024, height: 768 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
-        const { cover, title } = await openingOf(page, 'tall', size);
-        expect(cover.x, `${size.width}x${size.height}`).toBeGreaterThanOrEqual(title.x + title.width);
-        expect(cover.y + cover.height, `${size.width}x${size.height}`).toBeLessThanOrEqual(size.height);
-    }
-    // On a tablet held upright it's under the words, as every cover is.
-    const { cover, title } = await openingOf(page, 'tall', { width: 768, height: 1024 });
-    expect(cover.y).toBeGreaterThan(title.y + title.height);
-});
-
-test('each sequence thumbnail keeps its box, 3:2 or, one across on a phone, its own shape, and shows the whole photograph', async ({ page }, testInfo) => {
+test('each sequence thumbnail is its photograph\'s own shape, whole, and on a wide screen each row fills the page at one height', async ({ page }, testInfo) => {
     // At rest, where the layout puts it: scroll-grow scales a card by where it sits on the screen.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHarbor(page);
+    const lists = new Map<string, NonNullable<Box>[]>();
     for (const photoId of HARBOR) {
         const link = entry(page, photoId);
         await link.scrollIntoViewIfNeeded();
         const box = await link.locator('[data-photo]').boundingBox();
         expect(box?.height ?? 0, `${photoId} has a height`).toBeGreaterThan(0);
-        // The missing photograph's box has no shape of its own, so it's 3:2 everywhere.
-        const own = testInfo.project.use.isMobile && photoId !== BROKEN;
-        const shape = own ? await link.locator('img').evaluate((image) => Number(image.getAttribute('width')) / Number(image.getAttribute('height'))) : 3 / 2;
-        expect((box?.width ?? 0) / (box?.height ?? 1), `${photoId} keeps its shape`).toBeCloseTo(shape, 1);
+        // The missing photograph's box keeps its photograph's shape too, so its row stays level.
+        const shape = photoId === BROKEN ? 3 / 2 : await link.locator('img').evaluate((image) => Number(image.getAttribute('width')) / Number(image.getAttribute('height')));
+        // To under a hundredth, so whether it's authored cover or contain, the whole photograph shows.
+        expect((box?.width ?? 0) / (box?.height ?? 1), `${photoId} keeps its shape`).toBeCloseTo(shape, 2);
+        const list = (await link.locator('xpath=ancestor::ol').getAttribute('start')) ?? '';
+        const top = await page.evaluate(() => window.scrollY);
+        if (box) lists.set(list, [...(lists.get(list) ?? []), { ...box, y: box.y + top }]);
         if (photoId === BROKEN) continue;
         expectFillsFrame(await link.locator('img').boundingBox(), box, photoId);
-        expect(await link.locator('img').evaluate((image) => getComputedStyle(image).objectFit), photoId).toBe('contain');
+    }
+    if (testInfo.project.use.isMobile) return;
+    // Two before the chapter, three in it: each a row of its own.
+    expect([...lists.values()].map((row) => row.length)).toEqual([2, 3]);
+    for (const [list, row] of lists) {
+        const ol = await page.locator(`main ol[start="${list}"]`).boundingBox();
+        for (const box of row) {
+            expect(Math.abs(box.y - row[0].y), 'a row starts level').toBeLessThan(1);
+            expect(Math.abs(box.height - row[0].height), 'and ends level').toBeLessThan(1);
+        }
+        const last = row[row.length - 1];
+        expect(Math.abs((ol?.x ?? 0) + (ol?.width ?? 0) - last.x - last.width), 'and fills the page').toBeLessThan(1);
     }
 });
 

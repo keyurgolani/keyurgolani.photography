@@ -40,7 +40,7 @@ export { errorText };
  * flagged rules in `acceptedRules`, never an accept for a rule that isn't
  * flagged.
  *
- * #181's A7: a target `status/verify.json` records a failed `photos verify`
+ * #181: a target `status/verify.json` records a failed `photos verify`
  * for, or any target while that record can't be read, ends VERIFY_FAILED and
  * writes nothing, as rollbackReadiness() reads the record. Only the CLI's
  * `--accept verify.failed` brings it back, as the typed `verifyOverride`,
@@ -162,7 +162,7 @@ export interface RollbackOptions {
      */
     acceptedRules?: readonly string[];
     /**
-     * #181's A7: go on past a recorded `photos verify` failure, or a record
+     * #181: go on past a recorded `photos verify` failure, or a record
      * that can't be read. `photos rollback --accept verify.failed` is the only
      * caller that sets it. VERIFY_FAILED_ACCEPT in `acceptedRules` is ignored.
      */
@@ -341,7 +341,7 @@ async function plan(root: string, to: RollbackTarget, verifyRecord?: VerifyRecor
             verify: null,
         };
     }
-    // #181's A7: then the verify record, after the rules, so an integrity error still reads as VALIDATION_FAILED.
+    // #181: then the verify record, after the rules, so an integrity error still reads as VALIDATION_FAILED.
     const verify = await recordedVerifyFailure(root, target.revisionId, verifyRecord);
     if (verify) return { ...base, outcome: 'VERIFY_FAILED', message: verifyFailedMessage(target, verify), issues: ordered, blocking, editorial, verify };
     return { ...base, outcome: 'READY', message: `Ready to roll back from ${named(active)} to ${named(target)}.`, issues: ordered, blocking, editorial, verify: null };
@@ -495,7 +495,7 @@ export async function rollback(options: RollbackOptions): Promise<RollbackResult
                 : `${named(planned.active)} is active now, not ${options.expectedActiveRevisionId}, so the impact you confirmed is out of date. Nothing was rolled back. Check it again.`;
             return finish('ACTIVE_CHANGED', why);
         }
-        // #181's A7: a recorded verify failure goes on only with the CLI's accept for it, read under the lock too.
+        // #181: a recorded verify failure goes on only with the CLI's accept for it, read under the lock too.
         const verifyAccepted = planned.outcome === 'VERIFY_FAILED' && options.verifyOverride === true;
         if (planned.outcome !== 'READY' && !verifyAccepted) return finish(planned.outcome, planned.message);
         // #117: every editorial rule flagged on the target needs its own accept, checked under the lock against the

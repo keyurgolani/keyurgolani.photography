@@ -51,7 +51,7 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
   // the popover never opens unstyled; a press that early opens it the moment they land.
   const [wanted, setWanted] = useState(false);
   const [ready, setReady] = useState(false);
-  // A press before the styles land waits for them, marked busy (R2-P3-3).
+  // A press before the styles land waits for them, marked busy.
   const [pending, setPending] = useState(false);
   const [styles, setStyles] = useState(latest);
   const failed = useRef(false);
@@ -61,7 +61,7 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
   const byPointer = useRef(false);
   const want = useCallback(() => setWanted(true), []);
   const onReady = useCallback(() => setReady(true), []);
-  // A press waiting on styles that didn't come stops waiting, so the button isn't left busy (D5). The next press asks
+  // A press waiting on styles that didn't come stops waiting, so the button isn't left busy. The next press asks
   // for them again.
   const onFailed = useCallback(() => {
     failed.current = true;
@@ -145,7 +145,7 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
         data-theme-control=""
         aria-busy={pending || undefined}
         popoverTarget={ready ? popoverId : undefined}
-        // No CSS reads it yet; the curator PR's anchor rule will (P2-4).
+        // No CSS reads it yet; the curator PR's anchor rule will.
         data-placement={placement}
         // An arrow key on the open menu's button goes to the checked choice, where the arrows choose, instead of
         // scrolling the page, which would carry the button off and close the menu, or changing Home's photograph.
@@ -199,7 +199,7 @@ export default function ThemeMenu({ placement = 'nav' }: { placement?: 'nav' | '
               // Cleared just after the press ends, wherever it ends: the change a click causes runs inside the click,
               // which follows pointerup in the same task, so a press that changes nothing (the checked row, the legend,
               // a drag off) can't leave the next arrow key crossfading.
-              // One controller per press, so the listener that doesn't fire goes with the one that does (D6).
+              // One controller per press, so the listener that doesn't fire goes with the one that does.
               const press = new AbortController();
               const clear = () => {
                 press.abort();

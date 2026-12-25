@@ -10,7 +10,7 @@ const member = (n: number, name: string) => ({ photoId: P(n), shortId: `ph_${n}`
 const KUTCH = SERIES[0] as SeriesOption;
 const members = KUTCH.members;
 
-describe('the position of a photograph its series already holds (fc-4)', () => {
+describe('the position of a photograph its series already holds', () => {
     beforeEach(() => {
         freshPage();
         // The item's own photograph, P(9), is second of three.

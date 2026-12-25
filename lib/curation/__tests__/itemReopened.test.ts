@@ -11,7 +11,7 @@ import { oneNew } from './itemWorld';
 const view = async (id: string) => (await loadInbox(id)) as Extract<InboxView, { state: 'ready' }>;
 const list = async (root: string) => JSON.parse((await runCurationCli(['list', '--json'], { dataRoot: root }, {})).output) as { needsJudgment: number; placed: number };
 
-describe('a photograph whose approval is reopened (fc-1)', () => {
+describe('a photograph whose approval is reopened', () => {
     it('needs a decision again, everywhere the inbox is counted, and Decide later settles it', async () => {
         const w = await oneNew();
         await w.send('approve', { series: DRAFT, decorative: 'on' });
@@ -24,7 +24,7 @@ describe('a photograph whose approval is reopened (fc-1)', () => {
         expect((await inboxAlerts(w.f.root)).counts.needsReview).toBe(1);
         expect(placedText(item.references, reopened.series, placedReopened(item))).toMatch(/choose Decide later to keep it as it is\. Until you do/);
         // A series holds it, so the list never offers to approve it unassigned, or into another one.
-        expect(bulkChoices(item)).toEqual({ defer: true, unassigned: false });
+        expect(bulkChoices(item)).toEqual({ defer: true, unassigned: false, leaveOut: false, listAgain: false });
 
         await w.send('defer');
         const later = await view(w.id);

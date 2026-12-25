@@ -89,7 +89,7 @@ export interface Walk {
  * walk hides nothing. `pseudo` is what its ::before and ::after, where they render, may not paint either.
  * A border is read by its widths, not its styles: the reset (Tailwind's preflight) gives every element and its
  * ::before and ::after `border: 0 solid`, which draws nothing, and a style of none or hidden computes its width to 0,
- * so a width of 0 is no border either way (B3's CI).
+ * so a width of 0 is no border either way (#200's CI).
  */
 export const FOLD_PAINT = {
     inherited: [
@@ -268,7 +268,7 @@ export function walk(page: EvaluatingPage, selectors: string[] = [], leaveOut: s
             }
             if (el.matches('input, textarea')) pseudos['::placeholder'] = read(view.getComputedStyle(el, '::placeholder'));
             if (view.getComputedStyle(el).display === 'list-item') pseudos['::marker'] = read(view.getComputedStyle(el, '::marker'));
-            // A modal dialog's backdrop, which the modal Viewer paints (#126's review, L2).
+            // A modal dialog's backdrop, which the modal Viewer paints (#126's review).
             if (el.matches('dialog:modal')) pseudos['::backdrop'] = read(view.getComputedStyle(el, '::backdrop'));
             const box = el.getBoundingClientRect();
             const slot = isSlot(el);

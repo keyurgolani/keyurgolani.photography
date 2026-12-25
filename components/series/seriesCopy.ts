@@ -6,56 +6,41 @@
  */
 
 import { photoSizes, type PhotoBox } from '@/components/photoSizes';
-
-/** Where the cover stands beside the words, on a phone held sideways and in a low window: 56% of the page at most. */
-const BESIDE = ['(min-width: 35rem) and (max-height: 30rem)', '(min-width: 64rem) and (max-height: 44rem)'];
+import type { RowShare } from './rows';
 
 /**
- * The cover's box: the column, the window less its two gutters, which are
- * clamp(1rem, 3.3vw, 3rem) each (styles/tokens.css), so 2rem off under 485 px
- * and 6.6vw off over it, and at most 82svh tall, or 72svh on a laptop (SeriesPage.module.css).
+ * The cover's box (SeriesPage.module.css). Beside the words, on a computer and a phone held sideways, 62% of the column,
+ * or in Black that and the gutter, 62vw at most. Under the title it's the column, the window less its two gutters, which are
+ * clamp(1rem, 3.3vw, 3rem) each (styles/tokens.css), so 2rem off under 485 px and 6.6vw off over it. Never more than
+ * 82svh tall, and beside the words no more than what the menu and the link over the title leave: about 75vh, or 67vh on
+ * a phone held sideways.
  */
 const COVER_BOXES: PhotoBox[] = [
-    ...BESIDE.map((media) => ({ media, vw: 56, heightVh: 82 })),
-    { media: '(min-width: 64rem) and (max-height: 50rem)', vw: 93.4, heightVh: 72 },
+    { media: '(min-width: 64rem)', vw: 62, heightVh: 75 },
+    { media: '(min-width: 35rem) and (max-height: 30rem)', vw: 62, heightVh: 67 },
     { media: '(min-width: 485px)', vw: 93.4, heightVh: 82 },
     { vw: 100, lessRem: 2, heightVh: 82 },
 ];
-
-/** A cover taller than it's wide, or as good as square, stands beside the words on every wide screen. */
-export const tallCover = (image: { width: number; height: number }) => image.width / image.height < 1.1;
-const TALL_BOX: PhotoBox = { media: '(min-width: 64rem)', vw: 56, heightVh: 82 };
 
 /**
  * The cover's sizes by #6's size rule: drawn at its own shape, it's shown
  * whole, so it asks for the column until the height cap makes the box
  * narrower than that, as it does for most photographs on a wide screen.
- * Without its dimensions, the column.
  */
-export const coverSizes = (image: { width: number; height: number } | null) =>
-    image === null ? '(min-width: 485px) 93.4vw, calc(100vw - 2rem)' : photoSizes(image, 'contain', tallCover(image) ? [TALL_BOX, ...COVER_BOXES] : COVER_BOXES);
+export const coverSizes = (image: { width: number; height: number }) => photoSizes(image, 'contain', COVER_BOXES);
+
+const rowPart = (width: string, { share, gaps }: RowShare, gapRem: number) => (gaps === 0 ? `calc(${width} * ${share})` : `calc((${width} - ${gaps * gapRem}rem) * ${share})`);
 
 /**
- * A sequence frame's width from two across up: a quarter, a third or half of the window, less its share of the gutters
- * and gaps (SeriesPage.module.css, .entries). Light's and Bright's mats make it a little narrower, never wider.
+ * A sequence thumbnail's sizes: its share of its row, less the gaps (rows.ts; SeriesPage.module.css, .item), half the
+ * window where two stand side by side, and the column on a phone. The row is the window less its gutters, which stop
+ * growing at 3rem each. Light's and Bright's mats make it a little narrower, never wider.
  */
-const ENTRY_WIDTHS = [
-    { media: '(min-width: 64rem)', vw: 25, lessRem: 2 },
-    { media: '(min-width: 40rem)', vw: 33, lessRem: 1.25 },
-    { media: '(min-width: 30rem)', vw: 50, lessRem: 1.25 },
-];
+export const entrySizes = ({ narrow, wide }: { narrow: RowShare; wide: RowShare }) =>
+    `(min-width: 64rem) ${rowPart('max(93.4vw, 100vw - 6rem)', wide, 1.25)}, (min-width: 40rem) ${rowPart('93.4vw', narrow, 0.75)}, (min-width: 30rem) calc(50vw - 1.25rem), calc(100vw - 2rem)`;
 
-/**
- * A sequence thumbnail's sizes: it's shown whole in a frame of `slotRatio`, so an upright one asks for less than the
- * frame's width. One across on a phone, its frame is its own shape and the column wide. Without its dimensions there's
- * no photograph, and the frame's width stands.
- */
-export const entrySizes = (image: { width: number; height: number } | null, slotRatio: number) =>
-    `${photoSizes(image ?? { width: slotRatio, height: 1 }, 'contain', ENTRY_WIDTHS.map((width) => ({ ...width, ratio: slotRatio })))}, calc(100vw - 2rem)`;
-
-/** The frames' shapes, as SeriesPage.module.css has them: 3:2, and 4:5 where every photograph is upright. */
+/** The shape of a missing photograph's box, as SeriesPage.module.css has it. */
 export const SLOT_RATIO = 3 / 2;
-export const TALL_SLOT_RATIO = 4 / 5;
 
 /**
  * The next series' cover at the end: the column on a phone, and from there up a third of the window, or its shape at 60svh where that's
@@ -68,7 +53,7 @@ export const nextSizes = (image: { width: number; height: number } | null) =>
 export const SEQUENCE_HEADING = 'Photographs';
 
 /**
- * #6's continuation copy, final (B5). The buttons keep short names, apart
+ * #6's continuation copy, final (#195). The buttons keep short names, apart
  * from Try again, which names the range it asks for again. Every state goes
  * through the one polite status line under the sequence, with the range it
  * added and whether it reached an end.

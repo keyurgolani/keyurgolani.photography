@@ -257,7 +257,7 @@ test("offers Restore in Approve's place on a new photograph whose bytes are an a
     const review = page.getByRole('form', { name: 'Review' });
     const restore = review.getByRole('button', { name: 'Restore' });
     await expect(restore).toBeVisible();
-    await expect(review.getByRole('button', { name: 'Approve into draft' })).toHaveCount(0);
+    await expect(review.getByRole('button', { name: /^Approve/ })).toHaveCount(0);
     await expect(review.getByRole('button', { name: 'Save edits' })).toHaveCount(0);
     await expect(review.getByRole('combobox')).toHaveCount(0);
     await expect(review.getByRole('textbox')).toHaveCount(0);

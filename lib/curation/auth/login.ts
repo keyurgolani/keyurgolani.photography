@@ -3,7 +3,7 @@ import { createSession } from './sessions';
 import { globalSlot, slotKey } from '../../globalSlot';
 
 /**
- * Curator login (#14's 14-2): the passphrase check and the lockout.
+ * Curator login (#14): the passphrase check and the lockout.
  *
  * Five failed logins within 15 minutes lock login for 15 minutes. The lock
  * is global, one for the whole curator, not one per client. By default every

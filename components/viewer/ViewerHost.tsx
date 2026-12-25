@@ -4,7 +4,6 @@ import { usePathname, useSelectedLayoutSegments } from 'next/navigation';
 import { use, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { entryId, focusHeading, noteViewer, revealOnBack } from '@/components/series/returnPosition';
 import { focusAfterPress, watchPresses } from './pressFocus';
-import { useLandingHold } from './routeAnnouncer';
 import type { ViewerMode } from './viewerContext';
 import { cancelViewerShellLoad, loadViewerShell, preloadViewerShell, viewerShellLoaded, type LinkOf } from './viewerShellLoader';
 import { isViewerPath, photoIdOf } from './viewerKeys';
@@ -23,7 +22,7 @@ function ViewerShell(props: { mode: ViewerMode; linkOf?: LinkOf; children: React
 // A direct load of a photo page asks for the shell as soon as this module runs, ahead of hydration.
 if (typeof window !== 'undefined' && isViewerPath(window.location.pathname)) void loadViewerShell('page');
 
-/** Marks a photo link busy while its open waits on the shell (the review's L4), and clears it. */
+/** Marks a photo link busy while its open waits on the shell, and clears it. */
 function markBusy(link: HTMLElement | null, busy: boolean): void {
     if (link === null) return;
     if (busy) {
@@ -66,8 +65,7 @@ interface Opener {
  * the link after all, and if the link is no longer in the document, focus goes to the series entry of the photograph that
  * opened the modal, `photo-<photoId>`, and if that's gone too (a publish
  * dropped it), to the series heading, `#series-title` (#178). The heading says
- * the page's name, so that landing takes the landing hold, and Next's route
- * announcer doesn't say it too (#255).
+ * the page's name, so PageAnnouncer doesn't say it too (#255).
  */
 export default function ViewerHost({ children, modal }: { children: ReactNode; modal: ReactNode }) {
     const pathname = usePathname();
@@ -80,7 +78,6 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
     /** The photograph the modal showed last. */
     const shown = useRef('');
     const busy = useRef<HTMLElement | null>(null);
-    const holdLanding = useLandingHold();
 
     // After the effects of a page this commit mounted, which read what was shown before it (SeriesReturn).
     useEffect(() => noteViewer(isViewerPath(pathname) ? pathname : null), [pathname]);
@@ -144,19 +141,19 @@ export default function ViewerHost({ children, modal }: { children: ReactNode; m
             // The series page stays mounted under the modal, so the opener is normally the same node. If the series re-rendered its
             // entries (Show more, #6), the old node is gone: focus the entry for the photograph that opened the modal instead.
             // Neither there (a publish dropped the photograph, #178): the series heading, as #5's return does, which says the
-            // page's name. This effect runs in the passive flush of the close's commit, as the landing hold needs (#255).
+            // page's name. This effect runs before PageAnnouncer's for the same commit, so it finds the heading focused (#255).
             if (recorded !== null) {
                 const moved = shown.current === recorded.photoId ? null : document.getElementById(entryId(shown.current));
                 const entry = moved ?? (recorded.element.isConnected ? recorded.element : document.getElementById(entryId(recorded.photoId)));
                 if (entry !== null) focusAfterPress(entry, { preventScroll: moved !== null });
-                else if (focusHeading() !== null) holdLanding();
+                else focusHeading();
             } else if (document.getElementById(entryId(shown.current)) === null && (document.activeElement ?? document.body) === document.body) {
                 // Come to by Forward, with nothing pressed, and the photograph is gone: the heading here too.
-                if (focusHeading() !== null) holdLanding();
+                focusHeading();
             }
         }
         wasOpen.current = modalOpen;
-    }, [modalOpen, pathname, holdLanding]);
+    }, [modalOpen, pathname]);
 
     /** The photograph's place on the series page, for the modal's opening and closing (viewerShellLoader's LinkOf). */
     const linkOf = useCallback<LinkOf>((photoId, closing = false) => {

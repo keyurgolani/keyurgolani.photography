@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
-import { motion, useMotionValue, useTransform, animate, type AnimationPlaybackControls } from 'framer-motion';
 import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
 import { badgePlace, boxOf, chromeOverflows, copyAboveDarkWash, homeCopyTop, textEnlarged, type BadgePlace, type Box, type StoryBox } from './badgePlace';
 import ProfilePicture from './ProfilePicture';
 import { HOME_LOADING_TIMEOUT_MS } from './home/homeChromeConfig';
+import { glide } from './motion/glide';
 import { usePrefersReducedMotion } from './motion/usePrefersReducedMotion';
 import styles from './HeroReveal.module.css';
 
@@ -32,25 +32,35 @@ interface HeroRevealProps {
 
 /** At least one ripple cycle plays before the reveal. A photograph that's ready isn't held back for more. */
 const MIN_RIPPLE_MS = 1200;
+/**
+ * How long the visitor has had the opening in front of them: since the page's first paint, which on a slow connection is
+ * seconds before this script runs, or since Home came up where the browser has no paint to tell.
+ */
+function seenFor(mountedAt: number) {
+  const painted = performance.getEntriesByName?.('first-contentful-paint')[0];
+  return painted ? performance.now() - painted.startTime : Date.now() - mountedAt;
+}
 /** The ripples fade this long before the mask starts to open. */
 const RIPPLE_FADE_LEAD_MS = 300;
 /** How long the mask takes to open from the portrait to the whole viewport. */
-const REVEAL_S = 1.2;
+const REVEAL_MS = 1200;
 /** v1.1.0's handoff: the portrait leaves the center this long after the mask starts opening, */
 const LAND_DELAY_MS = 300;
 /** takes this long to reach its place above the bottom, */
-const LAND_S = 0.8;
+const LAND_MS = 800;
 /** on the project's standard easing, */
-const LAND_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const LAND_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 /** and the intro settles this long after it lands. */
 const SETTLE_AFTER_LANDING_MS = 50;
 /** The exit, from the ripples' fade to the settle: the mask's 1.2 s, or the landing, whichever ends later. */
-const EXIT_MS = RIPPLE_FADE_LEAD_MS + Math.max(REVEAL_S * 1000, LAND_DELAY_MS + LAND_S * 1000 + SETTLE_AFTER_LANDING_MS);
+const EXIT_MS = RIPPLE_FADE_LEAD_MS + Math.max(REVEAL_MS, LAND_DELAY_MS + LAND_MS + SETTLE_AFTER_LANDING_MS);
 /**
  * The intro ends within Home's 6 s loading bound, exit included, so its exit
  * starts by this long after mount whether or not the photograph has arrived.
  */
 const HERO_EXIT_DEADLINE_MS = HOME_LOADING_TIMEOUT_MS - EXIT_MS;
+/** A ripple's life: it grows to 3.5 times the portrait as it fades. */
+const RIPPLE_MS = 2000;
 /** v1.1.0: the badge stays this long once it's in place, then shows and hides with Home's chrome. */
 export const BADGE_LINGER_MS = 3000;
 
@@ -62,6 +72,46 @@ export const BADGE_LINGER_MS = 3000;
  */
 const landingTransform = (p: number) =>
   `translate(-50%, -50%) translate(calc(${p} * var(--badge-dx)), calc(${p} * var(--badge-dy))) scale(calc(1 - ${p} * (1 - var(--badge-scale))))`;
+
+/** The grain's mask, a transparent hole at the center with a small feather (3%) for a soft edge. */
+const hole = (radius: number) => `radial-gradient(circle ${radius}px at 50% 50%, transparent 0%, transparent 97%, black 100%)`;
+
+/** One soft radial pulse around the portrait, gone once it has faded. */
+function Ripple({ id, radius, onDone }: { id: number; radius: number; onDone: (id: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = ref.current!;
+    return glide(
+      element,
+      { ms: RIPPLE_MS, ease: 'ease-out' },
+      (p) => {
+        element.style.transform = `scale(${1 + 2.5 * p})`;
+        element.style.opacity = String(0.3 * (1 - p));
+      },
+      () => onDone(id),
+    );
+  }, [id, onDone]);
+  return (
+    <div
+      ref={ref}
+      style={{
+        position: 'fixed',
+        top: '50%',
+        left: '50%',
+        width: radius * 2,
+        height: radius * 2,
+        marginLeft: -radius,
+        marginTop: -radius,
+        borderRadius: '50%',
+        background: 'radial-gradient(circle, transparent 40%, var(--gah-ink) 55%, transparent 70%)',
+        filter: 'blur(8px)',
+        zIndex: 41,
+        pointerEvents: 'none',
+        opacity: 0.3,
+      }}
+    />
+  );
+}
 
 /**
  * Home's loading state on a first visit with motion: a grain overlay with
@@ -97,8 +147,10 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
   const landTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const landedTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const revealEndRef = useRef<NodeJS.Timeout | null>(null);
-  const revealAnimationRef = useRef<AnimationPlaybackControls | null>(null);
-  const landAnimationRef = useRef<AnimationPlaybackControls | null>(null);
+  const stopRevealRef = useRef<(() => void) | null>(null);
+  const stopLandingRef = useRef<(() => void) | null>(null);
+  const grainRef = useRef<HTMLDivElement>(null);
+  const portraitRef = useRef<HTMLDivElement>(null);
   const revealInitiatedRef = useRef(!isLoading);
   const mountedRef = useRef(false);
   const notifiedRef = useRef(false);
@@ -106,20 +158,15 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
 
   const showPortrait = portrait !== null && !portraitFailed;
 
-  // Motion value for reveal progress: 0 = fully covered, 1 = fully revealed
-  const revealProgress = useMotionValue(0);
-  // The portrait's way from the center (0) to its place as the badge (1).
-  const landing = useMotionValue(phase === 'settled' ? 1 : 0);
-  const portraitTransform = useTransform(landing, landingTransform);
+  // Where React draws the portrait, from which the landing moves it: the center, or already in its place.
+  const [portraitTransform] = useState(() => landingTransform(phase === 'settled' ? 1 : 0));
 
-  // Generate mask-image from revealProgress — expands a transparent hole from center.
   // With no portrait over the center, the hole starts closed.
   const startRadius = showPortrait ? profileRadius : 0;
-  const maskImage = useTransform(revealProgress, (v: number) => {
-    const radius = startRadius + v * (maxRadius - startRadius);
-    // Use a small feather (3% spread) for a soft edge on the reveal circle
-    return `radial-gradient(circle ${radius}px at 50% 50%, transparent 0%, transparent 97%, black 100%)`;
-  });
+  const radiiRef = useRef({ from: startRadius, to: maxRadius });
+  useLayoutEffect(() => {
+    radiiRef.current = { from: startRadius, to: maxRadius };
+  }, [startRadius, maxRadius]);
 
   const clearIntroTimers = useCallback(() => {
     for (const timer of [rippleWaitRef, exitDeadlineRef, revealTimeoutRef, landTimeoutRef, landedTimeoutRef, revealEndRef]) {
@@ -135,13 +182,13 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
     if (settledRef.current) return;
     settledRef.current = true;
     clearIntroTimers();
-    revealAnimationRef.current?.stop();
-    landAnimationRef.current?.stop();
-    landing.set(1);
+    stopRevealRef.current?.();
+    stopLandingRef.current?.();
+    if (portraitRef.current) portraitRef.current.style.transform = landingTransform(1);
     setPhase('settled');
     // Reduced motion before the exit puts the badge in place only once loading ends.
     if (revealInitiatedRef.current) setLanded(true);
-  }, [clearIntroTimers, landing]);
+  }, [clearIntroTimers]);
 
   // No intro timer or animation outlives the component.
   useEffect(() => {
@@ -149,8 +196,8 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
     return () => {
       mountedRef.current = false;
       clearIntroTimers();
-      revealAnimationRef.current?.stop();
-      landAnimationRef.current?.stop();
+      stopRevealRef.current?.();
+      stopLandingRef.current?.();
     };
   }, [clearIntroTimers]);
 
@@ -186,7 +233,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
 
   // The reveal opens from the portrait's size to the viewport's diagonal.
   useEffect(() => {
-    setProfileRadius(window.innerWidth >= 768 ? 160 : 128);
+    setProfileRadius((current) => (portraitRef.current?.offsetWidth ?? 0) / 2 || current);
     setMaxRadius(Math.ceil(Math.sqrt(window.innerWidth ** 2 + window.innerHeight ** 2)));
   }, []);
 
@@ -225,28 +272,39 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
     revealTimeoutRef.current = setTimeout(() => {
       revealTimeoutRef.current = null;
       setPhase('revealing');
-      revealAnimationRef.current = animate(revealProgress, 1, { duration: REVEAL_S, ease: 'easeInOut' });
+      const grain = grainRef.current;
+      if (grain) {
+        stopRevealRef.current = glide(grain, { ms: REVEAL_MS, ease: 'ease-in-out' }, (p) => {
+          const { from, to } = radiiRef.current;
+          grain.style.maskImage = grain.style.webkitMaskImage = hole(from + p * (to - from));
+        });
+      }
       landTimeoutRef.current = setTimeout(() => {
         landTimeoutRef.current = null;
-        landAnimationRef.current = animate(landing, 1, {
-          duration: LAND_S,
-          ease: LAND_EASE,
-          onComplete: () => {
+        if (!grain) return;
+        // The grain keeps its time, so with no portrait to land the intro ends when it would have.
+        stopLandingRef.current = glide(
+          grain,
+          { ms: LAND_MS, ease: LAND_EASE },
+          (p) => {
+            if (portraitRef.current) portraitRef.current.style.transform = landingTransform(p);
+          },
+          () => {
             // Reduced motion may have settled the intro mid-landing, or Home may be gone.
             if (!mountedRef.current || settledRef.current) return;
             landedTimeoutRef.current = setTimeout(settle, SETTLE_AFTER_LANDING_MS);
           },
-        });
+        );
       }, LAND_DELAY_MS);
     }, RIPPLE_FADE_LEAD_MS);
     // The exit's end on the clock, too, in case an animation's last frame comes late or not at all, as in a hidden tab.
     revealEndRef.current = setTimeout(settle, EXIT_MS);
-  }, [clearIntroTimers, revealProgress, landing, settle]);
+  }, [clearIntroTimers, settle]);
 
   // Loading ending starts the exit once a ripple cycle has played, or at once when it's brief.
   useEffect(() => {
     if (isLoading || reducedMotion || revealInitiatedRef.current || settledRef.current) return;
-    const waitForRipples = brief ? 0 : Math.max(0, MIN_RIPPLE_MS - (Date.now() - mountTimeRef.current));
+    const waitForRipples = brief ? 0 : Math.max(0, MIN_RIPPLE_MS - seenFor(mountTimeRef.current));
     rippleWaitRef.current = setTimeout(beginExit, waitForRipples);
     return () => {
       if (rippleWaitRef.current) clearTimeout(rippleWaitRef.current);
@@ -286,7 +344,6 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
   // nav or the story changes size, or the story's copy changes (`copyKey`), and once the fonts are in, since a title
   // that re-wraps in its own face can change no box the observer watches. The chrome is in the document while it's
   // hidden, so its boxes are there to measure.
-  const portraitRef = useRef<HTMLDivElement>(null);
   const [placeKind, setPlaceKind] = useState<BadgePlace['kind'] | null>(null);
   useLayoutEffect(() => {
     const element = portraitRef.current;
@@ -330,9 +387,9 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
   // The copy's top, for the phone wash (HomeChrome.module.css), with or without a portrait. It's measured against the
   // scrim that paints it ([data-home-vignette], inside the stage's inset) and written there, again whenever Home, the
   // story or any of its copy changes size, and once the fonts are in, since a title that re-wraps in its own face
-  // changes no box the observer watches (M2). New copy (`copyKey`) measures again and observes its own elements. When
+  // changes no box the observer watches. New copy (`copyKey`) measures again and observes its own elements. When
   // the chrome scrolls, as large text can make it, the copy moves under a fixed scrim, so the hold covers the whole
-  // print instead (M1). With the text enlarged Home's root says so too, and Black's wash then follows the copy as the
+  // print instead. With the text enlarged Home's root says so too, and Black's wash then follows the copy as the
   // other themes' does (spec §10); at default text it doesn't. Where the title or the statement starts higher than
   // Dark's fixed phone wash holds it (copyAboveDarkWash()), Home's root says that too, and Dark's wash follows the copy
   // there; everywhere else, a chrome that scrolls included, Dark keeps today's wash.
@@ -400,19 +457,20 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
           </svg>
 
           {/* Grain Overlay — covers viewport, hole expands via mask-image */}
-          <motion.div
+          <div
+            ref={grainRef}
             className={styles.grainOverlay}
             data-home-opening=""
             style={{
-              WebkitMaskImage: maskImage,
-              maskImage: maskImage,
+              WebkitMaskImage: hole(startRadius),
+              maskImage: hole(startRadius),
             }}
           >
             {/* Solid themed background */}
             <div className={styles.grainBackground} />
             {/* Grain texture layer — opacity controlled per theme in CSS */}
             <div className={styles.grainTexture} />
-          </motion.div>
+          </div>
 
           {/* Ripple Glows — soft radial pulses, faded out as a group on exit */}
           <div
@@ -423,28 +481,8 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
               transition: 'opacity 0.5s ease-out',
             }}
           >
-            {ripples.map(id => (
-              <motion.div
-                key={id}
-                style={{
-                  position: 'fixed',
-                  top: '50%',
-                  left: '50%',
-                  width: profileRadius * 2,
-                  height: profileRadius * 2,
-                  marginLeft: -profileRadius,
-                  marginTop: -profileRadius,
-                  borderRadius: '50%',
-                  background: 'radial-gradient(circle, transparent 40%, var(--gah-ink) 55%, transparent 70%)',
-                  filter: 'blur(8px)',
-                  zIndex: 41,
-                  pointerEvents: 'none' as const,
-                }}
-                initial={{ scale: 1, opacity: 0.3 }}
-                animate={{ scale: 3.5, opacity: 0 }}
-                transition={{ duration: 2, ease: 'easeOut' }}
-                onAnimationComplete={() => handleRippleComplete(id)}
-              />
+            {ripples.map((id) => (
+              <Ripple key={id} id={id} radius={profileRadius} onDone={handleRippleComplete} />
             ))}
           </div>
         </>
@@ -452,7 +490,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
 
       {/* The portrait: one element from the center to its place, so the handoff never restarts it. */}
       {showPortrait && (
-        <motion.div
+        <div
           ref={portraitRef}
           className={phase === 'settled' ? styles.badge : styles.portrait}
           style={{ transform: portraitTransform }}
@@ -466,7 +504,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
           data-lingering={phase === 'settled' && landed && lingering ? '' : undefined}
         >
           <ProfilePicture portrait={portrait} still={reducedMotion} onUnusable={handleUnusable} />
-        </motion.div>
+        </div>
       )}
     </>
   );

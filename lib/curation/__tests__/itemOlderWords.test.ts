@@ -25,7 +25,7 @@ async function reopened() {
     const row = async (fields: Record<string, string>) => {
         const shown = photoWords(await record())!;
         const form = new FormData();
-        const as = { op: 'save', photoId: w.photoId, version: String(shown.version), base: 'none', title: shown.title, description: shown.description, decorative: shown.decorative ? 'on' : 'off', caption: shown.caption };
+        const as = { op: 'save', photoId: w.photoId, version: String(shown.version), base: 'none', title: shown.title, description: shown.description, decorative: shown.decorative ? 'on' : 'off', caption: shown.caption, location: shown.location };
         for (const [name, value] of Object.entries({ ...as, ...fields })) form.set(name, value);
         expect(await runWordsAction(form)).toMatchObject({ status: 'done' });
     };
@@ -42,7 +42,7 @@ async function reopened() {
     return { ...w, record, page, row, bulk, held };
 }
 
-describe('a description changed elsewhere while its item is open (rc-1)', { timeout: 30_000 }, () => {
+describe('a description changed elsewhere while its item is open', { timeout: 30_000 }, () => {
     it('stays when the page left its own alone', async () => {
         const w = await reopened();
         const open = await w.page();
@@ -90,7 +90,7 @@ describe('a description changed elsewhere while its item is open (rc-1)', { time
     });
 });
 
-describe('words saved on an item before the photograph’s own changed (rc-2)', { timeout: 30_000 }, () => {
+describe('words saved on an item before the photograph’s own changed', { timeout: 30_000 }, () => {
     const SAVED = { title: 'Ebb tide', description: 'Saved on the item.' };
     const NEWER = { title: 'Newest title', description: 'Newest words.' };
 

@@ -76,6 +76,9 @@ jobs:
       - name: Check the build traced no project files into .next/standalone
         run: bash ci/check-standalone.sh
       - run: npm run check:prerender
+      # Each route's first-load JS against its ceiling (ci/perf/stats.mjs JS_CEILINGS, #276).
+      - name: Check the JavaScript budget
+        run: node ci/perf/first-load-js.mjs
       - run: npm run smoke:media
 
   e2e:
@@ -172,10 +175,11 @@ jobs:
     # check against itself), the head, and the head on the preview's stored `charcoal`.
     timeout-minutes: 75
     env:
-      # next with the fourth round of polish in (#310), after v2.1.0's three (#290 to #306), each approved by the owner.
+      # next with the fifth round of polish in (#316), after v2.1.0's three (#290 to #306) and the fourth (#310), each approved by
+      # the owner.
       # Dark must paint as it does there, and the CSS budget counts from there. Move it only for a change that isn't a
       # theme's and moves Dark on purpose, and say so in that PR.
-      PARITY_BASE: ea89be77297c891d86cf8d0cf630484b33938685
+      PARITY_BASE: fe11d68b88b01ca6f1113471979b8511cf03b530
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v7
@@ -214,7 +218,7 @@ jobs:
       - name: Dark against the base (computed style)
         run: PARITY_BUILD=1 PARITY_BASE_DIR="$(cd ../parity-base && pwd)" npx playwright test -c e2e/themes/parity.config.ts
 
-      # Each visitor route's first-load CSS, from the two builds' manifests: at most +2,500 B gzipped (R2-P2-1), and none
+      # Each visitor route's first-load CSS, from the two builds' manifests: at most +2,500 B gzipped, and none
       # of it from app/curation/ (ci/curator-css.mjs). It runs whether parity passed or not.
       - name: Check the CSS budget
         if: ${{ !cancelled() }}

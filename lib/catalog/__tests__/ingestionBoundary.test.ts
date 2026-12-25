@@ -30,7 +30,7 @@ async function restrictedImports(relativePath: string, source: string): Promise<
 const importing = (specifier: string) => `import * as probe from '${specifier}';\nexport { probe };\n`;
 
 /** What the watcher process must never load: the operations, the writer, and the curation modules that use them. */
-const FORBIDDEN = /^lib\/catalog\/(?:sequence[^/]*|working-layer-writer)\.ts$|^lib\/curation\/(?:actions|photo-words|policy|resolutions|series-form|series-order)\.ts$/;
+const FORBIDDEN = /^lib\/catalog\/(?:sequence[^/]*|working-layer-writer)\.ts$|^lib\/curation\/(?:actions|leave-out|photo-words|policy|resolutions|series-form|series-order)\.ts$/;
 const forbidden = (files: string[]) => files.filter((file) => FORBIDDEN.test(file));
 
 describe('the ingestion lint rule', { timeout: 60_000 }, () => {
@@ -62,6 +62,7 @@ describe('the ingestion lint rule', { timeout: 60_000 }, () => {
         ['lib/catalog/sequence.ts', importing('./working-layer-writer')],
         ['lib/catalog/sequence-commands.ts', importing('./sequence')],
         ['lib/curation/actions.ts', importing('../catalog/sequence')],
+        ['lib/curation/leave-out.ts', importing('../catalog/working-layer-writer')],
         ['lib/curation/policy.ts', importing('../catalog/sequence')],
         ['lib/curation/resolutions.ts', importing('../catalog/working-layer-writer')],
         ['lib/curation/series-form.ts', importing('../catalog/working-layer-writer')],
@@ -97,9 +98,9 @@ describe('the watcher process import graph', () => {
         expect(source).toMatch(/function factSinks\(\) \{\n\s+return \[jsonLogSink\(\), createCurationSink\(\), createCandidateSink\(\{ owed \}\), createSourcesSink\(\{ owed: owedSources \}\)\];/);
         expect(source).toMatch(/createIdentityStep\(\{\n\s+sinks: factSinks\(\),\n\s+worker: workerBuilds\(\),\n\s+library: createLibraryReporter\(\),/);
         expect(source).toMatch(/runIdentityOnce\(\{ sinks: factSinks\(\), worker: workerBuilds\(\), library: createLibraryReporter\(\) \}\)/);
-        // A6 (#17): a library root that is missing at start, or goes while watch mode runs, is reported before the exit.
+        // #17: a library root that is missing at start, or goes while watch mode runs, is reported before the exit.
         expect(source.match(/await reportMissingLibrary\(/g)).toHaveLength(2);
-        // A6 review (7a): an unreadable or emptied share exits with its own code, so Docker's restart re-binds it.
+        // #196's review: an unreadable or emptied share exits with its own code, so Docker's restart re-binds it.
         expect(source).toMatch(/onRebind: \(cause\) => void shutdown\(LIBRARY_REBIND_EXIT_CODE, /);
         expect(source).toMatch(/^const LIBRARY_REBIND_EXIT_CODE = 75;$/m);
         // #17: every build records its set on the revision's replacement item, and a failure that stays gets an item, or the build owes them to the sinks, which share `owed` and `owedSources`.

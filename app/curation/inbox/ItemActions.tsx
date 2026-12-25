@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { ArchiveRestore, Check, Plus, Save } from 'lucide-react';
 import styles from '../curator.module.css';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
-import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, releaseItem, reopenItem, resolveItem, restoreItem, retryItem } from './actions';
+import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, leaveOutItem, listAgainItem, releaseItem, reopenItem, resolveItem, restoreItem, retryItem } from './actions';
 import { keepPage, pressUnanswered } from '../keepPage';
 import PressButton from '../PressButton';
 import { useMissing } from '../useMissing';
@@ -13,6 +13,8 @@ import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import { useArrivalSlot } from './arrivalSlot';
 import DraftNote from './DraftNote';
 import MoreSummary from './MoreSummary';
+import { alreadyThere, madeOnly, makeSeriesFirst, NEW_SERIES, useMadeSeries } from './newSeries';
+import NewSeriesTitle from './NewSeriesTitle';
 import OlderWords from './OlderWords';
 import { carryDraft, discardSaved, draftOf, dropOlderWords, forgetDraft, holdsWords, isDiscarded, itemBasis, itemUrl, keepOlderWords, keepUnderDecorative, lastSeries, moveOn, olderWords, rememberDraft, rememberedDraft, rememberSeries, setAside, underDecorative } from './journey';
 import { KEPT_FIELD, keptFieldKey, useKeptText } from './useKeptText';
@@ -77,14 +79,37 @@ const ACTIONS: Record<InboxActionKind, (previous: InboxActionState, form: FormDa
     restore: restoreItem,
     release: releaseItem,
     resolve: resolveItem,
+    leaveOut: leaveOutItem,
+    listAgain: listAgainItem,
 };
 
 /** Every form's submit button names its action as `intent`, and this sends the form to that action. */
-const dispatchByIntent = keepPage(async (previous: InboxActionState, form: FormData): Promise<InboxActionState> => {
+const send = keepPage(async (previous: InboxActionState, form: FormData): Promise<InboxActionState> => {
     const intent = form.get('intent');
     const action = typeof intent === 'string' && Object.hasOwn(ACTIONS, intent) ? ACTIONS[intent as InboxActionKind] : null;
     return action ? action(previous, form) : previous;
 });
+
+let serial = 0;
+
+/** The same, with the series New series… asks for made first, for the two actions that save one. */
+async function dispatchByIntent(previous: InboxActionState, form: FormData): Promise<InboxActionState> {
+    const intent = form.get('intent');
+    if (intent !== 'approve' && intent !== 'edit') return send(previous, form);
+    const first = await makeSeriesFirst(form);
+    if ('lost' in first) return previous;
+    if ('refused' in first) {
+        const { status, message, field } = first.refused;
+        serial += 1;
+        return { status: status === 'done' || status === 'unchanged' ? 'failed' : status, action: intent, eventId: String(form.get('eventId')), message, ...(field === 'title' ? { field: 'newSeries' as const } : {}), serial: -serial };
+    }
+    const state = await send(previous, form);
+    const { made } = first;
+    if (made === null || state === previous || state.status === 'idle') return state;
+    if (state.status !== 'done') return { ...state, made, message: madeOnly(made, intent === 'approve' ? 'the approval' : 'the save', state.message) };
+    // An approval's own words go on to the next item, after these (moveOn below).
+    return { ...state, made, ...(intent === 'edit' ? { message: `${made.said} ${state.message}` } : {}) };
+}
 
 interface ItemActionsProps {
     detail: InboxDetail;
@@ -133,9 +158,10 @@ function reloadItem(event: MouseEvent<HTMLAnchorElement>) {
 
 type Answered = Exclude<InboxActionState, { status: 'idle' }>;
 
-/** #14 (A8): each field an answer can be about, by the ID of the control to focus and the words that name it. */
+/** #14: each field an answer can be about, by the ID of the control to focus and the words that name it. */
 const FIELDS: Record<NonNullable<Answered['field']>, { target: (action: InboxActionKind) => string; label: (action: InboxActionKind) => string }> = {
     title: { target: () => 'item-title', label: () => 'Title' },
+    newSeries: { target: () => 'item-new-series', label: () => 'Title of the new series' },
     description: { target: () => 'item-description', label: () => 'Draft description' },
     reason: {
         target: (action) => (action === 'archive' ? 'archive-reason' : action === 'release' ? 'release-reason' : 'dismiss-reason'),
@@ -148,7 +174,7 @@ const FIELDS: Record<NonNullable<Answered['field']>, { target: (action: InboxAct
 const failedSubmit = (state: InboxActionState): Answered | null => (state.status === 'refused' || state.status === 'invalid' || state.status === 'failed' ? state : null);
 
 /**
- * #14 (A8): whether a failed answer shows by its own field too, which then takes focus and reads it out. Then the
+ * #14: whether a failed answer shows by its own field too, which then takes focus and reads it out. Then the
  * summary only links the field, and stays out of the live region, so it's said once. Every field shows its refusal
  * but Dismiss's reason, and the files to bind when none is listed.
  */
@@ -169,7 +195,7 @@ function summaryEntries(state: Answered, detail: InboxDetail): SummaryEntry[] {
     return entries;
 }
 
-/** #14 (A8): what the stale alert adds when the item has a form the curator may have typed in, which nothing resets. */
+/** #14: what the stale alert adds when the item has a form the curator may have typed in, which nothing resets. */
 /** What the form's unsaved edits come to once the page is refreshed: words are kept while the browser keeps this tab's draft. */
 const EDITS = {
     kept: ' Your words are kept in this tab.',
@@ -188,14 +214,14 @@ function editsNow(id: string): string {
     return `${words ? (kept ? EDITS.kept : EDITS.lost) : ''}${draft?.picked ? EDITS.picked : ''}`;
 }
 
-/** #14 (A8): what the stale alert says when the poll, not an action, sees the item move. */
+/** #14: what the stale alert says when the poll, not an action, sees the item move. */
 export const POLLED_STALE = 'This item changed since the page loaded, somewhere else or by the watcher, so an action on it now would save nothing.';
 
 /** The same, when a press here got no answer: what the poll saw may be that press, saved after all. */
 const POLLED_OWN = 'This item changed since the page loaded. Your earlier press, the one that got no answer, may have been saved.';
 
 /**
- * #14 (A8): an item that changed since the page loaded, from an action's stale answer or the poll. `role="alert"`, so
+ * #14: an item that changed since the page loaded, from an action's stale answer or the poll. `role="alert"`, so
  * it's said at once and once, outside the polite region. It leaves the form as it is, so what was typed stays there.
  */
 function StaleAlert({ message, detail }: { message: string; detail: InboxDetail }) {
@@ -229,7 +255,7 @@ function KeptWords({ detail }: { detail: InboxDetail }) {
 
 function Notice({ state, detail }: { state: InboxActionState; detail: InboxDetail }) {
     if (state.status === 'idle') return null;
-    // #14 (A8): a failed submit is one error summary, with its message as the heading and a link to the item and field.
+    // #14: a failed submit is one error summary, with its message as the heading and a link to the item and field.
     const failed = failedSubmit(state);
     if (failed) return <ErrorSummary id={`answer-${failed.action}`} title={failed.message} entries={summaryEntries(failed, detail)} state={failed.status} />;
     // #118: a bind, or a match's answer, that went through only waits for the watcher, so it takes the waiting tone, not the done one.
@@ -250,8 +276,8 @@ type AnswerSlot = 'description' | 'match' | 'dismiss' | 'bind' | 'archive' | 're
 function slotOf(state: InboxActionState, can: InboxDetail['can'], release: boolean, match: boolean): AnswerSlot | null {
     if (state.status === 'idle') return null;
     if (state.action === 'resolve' && match) return 'match';
-    // #14 (A8): a refused title or description shows by the field, and its error summary under the buttons that sent it.
-    if (state.field === 'description' || state.field === 'title') return 'actions';
+    // #14: a refused title or description shows by the field, and its error summary under the buttons that sent it.
+    if (state.field === 'description' || state.field === 'title' || state.field === 'newSeries') return 'actions';
     // A dismissal that went through leaves no Dismiss to show it in, so its answer shows under the buttons, by Reopen.
     // So does a bind or an archive once the refresh after it takes its form away (#118).
     if (state.action === 'dismiss' && can.dismiss) return 'dismiss';
@@ -269,7 +295,7 @@ function slotOf(state: InboxActionState, can: InboxDetail['can'], release: boole
  * gone after the refresh, so focus never drops to the page's body.
  */
 function AnswerRegion({ show, state, detail, regionRef, announce }: { show: boolean; state: InboxActionState; detail: InboxDetail; regionRef?: RefObject<HTMLDivElement | null>; announce?: { text: string; serial: number } | null }) {
-    // #14 (A8): a refusal its field shows and reads out on focus gets a summary outside this region, so it's said once;
+    // #14: a refusal its field shows and reads out on focus gets a summary outside this region, so it's said once;
     // a stale answer is an alert of its own beside it.
     const failed = show ? failedSubmit(state) : null;
     const byField = failed !== null && shownByField(failed, detail) ? failed : null;
@@ -307,6 +333,8 @@ const WORKING: Record<InboxActionKind, string> = {
     restore: 'Restoring…',
     release: 'Releasing…',
     resolve: 'Recording…',
+    leaveOut: 'Leaving…',
+    listAgain: 'Listing…',
 };
 
 /** An action's submit button. `out` is the action whose press is out, if one is. */
@@ -328,7 +356,7 @@ interface ResolveProps {
 }
 
 /**
- * m-257: an ambiguous match, asked with the pictures: each photograph its file may be, with its series and where its
+ * An ambiguous match, asked with the pictures: each photograph its file may be, with its series and where its
  * own file was, and one press to say it's that one, or a new one. It's the CLI's bind --to and resolve --as new: it
  * records the answer, which the watcher applies on its next pass, and publishes nothing. Until then the question
  * stays with the answer in place of the buttons, so there's nothing to press twice.
@@ -512,7 +540,7 @@ function BindForm({ detail, activeRevisionId, state, pending, out, ready, slot, 
                     </ActionButton>
                 </div>
             </form>
-            {/* A refused path or file shows by its field, with its summary here (#14, A8); every other answer to Bind shows here too, while Bind is still offered. */}
+            {/* A refused path or file shows by its field, with its summary here (#14); every other answer to Bind shows here too, while Bind is still offered. */}
             <AnswerRegion show={slot === 'bind'} state={state} detail={detail} />
         </details>
     );
@@ -674,7 +702,7 @@ function ReleaseForm({ detail, activeRevisionId, state, pending, out, ready, slo
     );
 }
 
-/** What dismissing leaves in a series, and the way to the photograph's row there, where Remove is (gc-1). */
+/** What dismissing leaves in a series, and the way to the photograph's row there, where Remove is. */
 function StillPlaced({ leaves }: { leaves: NonNullable<ReturnType<typeof dismissLeaves>> }) {
     return (
         <>
@@ -743,14 +771,28 @@ function DismissForm({ detail, activeRevisionId, series, state, pending, out, re
 }
 
 /** The suggestion a new photograph comes with, as fields the curator can change before approving. */
-function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, saving }: Pick<ItemActionsProps, 'detail' | 'series' | 'gone' | 'seriesProblem'> & { answer: InboxActionState; saving: boolean }) {
+function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, saving, onNoSeries }: Pick<ItemActionsProps, 'detail' | 'series' | 'gone' | 'seriesProblem'> & { answer: InboxActionState; saving: boolean; onNoSeries: (none: boolean) => void }) {
     const start = formStart(detail, series.map((option) => option.id));
     const initialSeries = start.series;
     const known = (id: string) => series.some((option) => option.id === id);
     const initialValue = initialSeries === undefined ? '' : initialSeries === null ? 'unassigned' : known(initialSeries) ? initialSeries : '';
     const [seriesValue, setSeriesValue] = useState<string>(initialValue);
     const [seriesTouched, setSeriesTouched] = useState(false);
+    // Approve names it before the press.
+    useLayoutEffect(() => onNoSeries(seriesValue === 'unassigned'), [seriesValue, onNoSeries]);
     const chosen = series.find((option) => option.id === seriesValue) ?? null;
+    const making = seriesValue === NEW_SERIES;
+    const [newTitle, setNewTitle] = useState('');
+    // Once it's made it's in the list, and chosen, whether or not the rest of that press went through.
+    const made = useMadeSeries();
+    const madeBefore = useRef(made);
+    useEffect(() => {
+        if (made === madeBefore.current) return;
+        madeBefore.current = made;
+        if (made === null || !making) return;
+        setSeriesValue(made.id);
+        setNewTitle('');
+    }, [made, making]);
     // Photographs come in batches, so the series the last one went to is offered on one press. Never chosen for the curator.
     const [last, setLast] = useState<string | null>(null);
     useEffect(() => setLast(lastSeries()), []);
@@ -759,7 +801,7 @@ function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, sa
     const arrivalSlot = useArrivalSlot();
     const seriesRef = useRef<HTMLSelectElement>(null);
     // A photograph a series already holds moves: approving it into another takes it out of the one it's in.
-    const from = movesFrom(detail, start, chosen?.id ?? null);
+    const from = movesFrom(detail, start, making ? NEW_SERIES : (chosen?.id ?? null));
     // One the series holds already stays where it is unless a position is picked, so the list says so.
     const place = chosen ? keepsPlace(detail, chosen) : null;
     const stay = place === null ? null : `Stay at ${String(place).padStart(2, '0')}`;
@@ -783,7 +825,7 @@ function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, sa
     const restored = useRef(false);
     useEffect(() => {
         if (restored.current) {
-            if (unsaved) setKept(rememberDraft(detail.id, basis, { title, description, decorative: decorative ? 'on' : 'off', ...(seriesTouched ? { series: seriesValue } : {}), ...(placement === null ? {} : { placement }) }));
+            if (unsaved) setKept(rememberDraft(detail.id, basis, { title, description, decorative: decorative ? 'on' : 'off', ...(seriesTouched ? { series: seriesValue } : {}), ...(making && newTitle !== '' ? { newTitle } : {}), ...(placement === null ? {} : { placement }) }));
             else forgetDraft(detail.id);
             return;
         }
@@ -805,16 +847,17 @@ function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, sa
         setDescription(draft.description ?? savedText);
         setDecorative(draft.decorative === 'on');
         // A series or a position the page no longer offers is left out, and a position never moves to another series.
-        const seriesKept = draft.series !== undefined && (draft.series === 'unassigned' || known(draft.series)) ? draft.series : null;
+        const seriesKept = draft.series !== undefined && (draft.series === 'unassigned' || draft.series === NEW_SERIES || known(draft.series)) ? draft.series : null;
         if (seriesKept !== null) {
             setSeriesValue(seriesKept);
             setSeriesTouched(true);
+            setNewTitle(draft.newTitle ?? '');
         } else if (draft.series !== undefined) return;
         const into = series.find((option) => option.id === (seriesKept ?? seriesValue));
         if (draft.placement !== undefined && into && (draft.placement === 'start' || draft.placement === 'end' || into.members.some((member) => `after:${member.photoId}` === draft.placement))) setPlacement(draft.placement);
         // Only what the form holds writes the draft.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [title, description, decorative, seriesValue, seriesTouched, placement]);
+    }, [title, description, decorative, seriesValue, seriesTouched, placement, newTitle]);
 
     const suggested = detail.suggestions.series;
     const suggestedPlacement = detail.suggestions.placement;
@@ -826,18 +869,21 @@ function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, sa
         seriesValue === initialValue && initialValue !== ''
             ? seriesCaption(detail, start, labelOf, deleted)
             : seriesCaption(detail, suggested ? { series: suggested.value, from: 'suggestion' } : { series: undefined, from: 'none' }, labelOf, deleted);
-    const move = moveText(detail, from, chosen?.id ?? null, labelOf);
+    const move = moveText(detail, from, making ? NEW_SERIES : (chosen?.id ?? null), (id) => (id === NEW_SERIES ? 'the new series' : labelOf(id)));
     const evidence = suggestionEvidence(suggested);
     // A refused title or description shows by the field, and the field takes focus, so the curator is where the fix goes.
     const titleError = answer.status === 'invalid' && answer.field === 'title' ? answer.message : null;
     const descriptionError = answer.status === 'invalid' && answer.field === 'description' ? answer.message : null;
+    const newTitleError = answer.status === 'invalid' && answer.field === 'newSeries' && making ? answer.message : null;
+    const newTitleRef = useRef<HTMLInputElement>(null);
     const titleRef = useRef<HTMLInputElement>(null);
     const descriptionRef = useRef<HTMLTextAreaElement>(null);
     const answerSerial = answer.status === 'idle' ? 0 : answer.serial;
     useEffect(() => {
-        if (titleError) titleRef.current?.focus();
+        if (newTitleError) newTitleRef.current?.focus();
+        else if (titleError) titleRef.current?.focus();
         else if (descriptionError) descriptionRef.current?.focus();
-    }, [answerSerial, titleError, descriptionError]);
+    }, [answerSerial, newTitleError, titleError, descriptionError]);
     // The box grows with what's typed: CSS does it where field-sizing works, and this elsewhere, again whenever the
     // box's width changes or the fonts arrive, since either rewraps the text.
     useEffect(() => {
@@ -915,7 +961,7 @@ function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, sa
             {...submitOff(saving)}
         >
             <Plus size={16} aria-hidden="true" />
-            {/* In the strip, "it" would be the photograph the strip is about, the one just left (gc-7). */}
+            {/* In the strip, "it" would be the photograph the strip is about, the one just left. */}
             {movesFrom(detail, start, again.id) ? `Move ${arrivalSlot ? 'this next one' : 'it'} to ${again.label}` : `Put ${arrivalSlot ? 'this next one' : 'it'} in ${again.label} too`}
         </button>
     ) : null;
@@ -944,8 +990,10 @@ function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, sa
                         </option>
                     ))}
                     <option value="unassigned">Leave unassigned</option>
+                    <option value={NEW_SERIES}>New series…</option>
                 </select>
             </label>
+            {making ? <NewSeriesTitle ref={newTitleRef} id="item-new-series" value={newTitle} readOnly={saving} onChange={(event) => setNewTitle(oneLine(event.target.value))} error={newTitleError} twin={alreadyThere(newTitle, series)} /> : null}
             {caption ? <p className={styles.hint}>{caption}</p> : null}
             {move ? <p className={styles.hint}>{move}</p> : null}
             {from ? <input type="hidden" name="moveFrom" value={from} /> : null}
@@ -1052,7 +1100,7 @@ function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, sa
                     }}
                     onKeyDown={keepEnterOffChoices}
                 >
-                    {!chosen ? <option value={placementShown}>{seriesValue === 'unassigned' ? 'No position: left unassigned' : 'Choose a series first'}</option> : null}
+                    {!chosen ? <option value={placementShown}>{seriesValue === 'unassigned' ? 'No position: left unassigned' : making ? 'First in the new series' : 'Choose a series first'}</option> : null}
                     {stay ? <option value={STAY}>{stay}</option> : null}
                     {chosen
                         ? options.map((value) => (
@@ -1116,13 +1164,16 @@ const SAVES_NO_FIELDS: readonly unknown[] = ['defer', 'dismiss', 'reopen', 'retr
 /** The actions that keep their button, or open the next item, so their answer has no focus to catch. */
 const MOVES_ON: readonly InboxActionKind[] = ['edit', 'approve', 'defer'];
 
-/** 14-1's actions on the selected item, each a form the page's server actions take. */
-export default function ItemActions({ detail, order, open, activeRevisionId, series, gone, seriesProblem }: ItemActionsProps) {
+/** #14's actions on the selected item, each a form the page's server actions take. */
+export default function ItemActions({ detail, order, open, activeRevisionId, series: listed, gone, seriesProblem }: ItemActionsProps) {
+    const made = useMadeSeries();
+    // One made here, until the page's own list has it.
+    const series = made === null || listed.some((option) => option.id === made.id) ? listed : [...listed, { id: made.id, label: made.title, visibility: 'draft' as const, members: [] }];
     const [answered, dispatch, pending] = useActionState(dispatchByIntent, IDLE);
     const [pressed, setPressed] = useState<InboxActionKind | null>(null);
     const out = pending ? pressed : null;
     const ready = useHydrated();
-    // A8 review S4: the version the last press was sent for. A stale answer stands only while the page still shows
+    // #201's review: the version the last press was sent for. A stale answer stands only while the page still shows
     // that version: once a refresh shows a newer one, it's about a page that's gone.
     const [sentFor, setSentFor] = useState<number | null>(null);
     const state = answered.status === 'stale' && sentFor !== detail.version ? IDLE : answered;
@@ -1205,13 +1256,13 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
     useEffect(() => {
         if (state.status !== 'done' || (state.action !== 'approve' && state.action !== 'defer') || state.eventId !== detail.id) return;
         if (sentVersion.current === null || detail.version === sentVersion.current) return;
-        if (state.action === 'approve' && sentSeries.current) rememberSeries(sentSeries.current);
+        if (state.action === 'approve' && sentSeries.current) rememberSeries(state.made?.id ?? sentSeries.current);
         sentVersion.current = null;
         const fromName = fileParts(detail.sourcePath).name;
-        moveOn({ to: nextItemId(seen, detail.id, open), from: detail.id, fromName, message: arrivalMessage(state.action, fromName, state.message) });
+        moveOn({ to: nextItemId(seen, detail.id, open), from: detail.id, fromName, message: [state.made?.said, arrivalMessage(state.action, fromName, state.message, state.into)].filter(Boolean).join(' '), ...(state.action === 'approve' && state.into === null ? { noSeries: true } : {}) });
     }, [state, detail.id, detail.version, detail.sourcePath, seen, open]);
-    // #14 (A8): the poll saw this item change since the page loaded. Its alert says so, and the form keeps what was typed.
-    // A8 review S4: it records the version the poll compared against, and shows only while the page still shows that
+    // #14: the poll saw this item change since the page loaded. Its alert says so, and the form keeps what was typed.
+    // #201's review: it records the version the poll compared against, and shows only while the page still shows that
     // one, so a poll in flight during the curator's own Save, which compared against the version before it, says nothing.
     const [polledFor, setPolledFor] = useState<number | null>(null);
     useEffect(() => {
@@ -1223,6 +1274,8 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         return () => window.removeEventListener(ITEM_CHANGED_EVENT, heard);
     }, [detail.id]);
     const primary = PRIMARY_ACTION[detail.type];
+    /** The Series list says Leave unassigned, as the form's fields report it. */
+    const [noSeries, setNoSeries] = useState(() => detail.type === 'new' && formStart(detail, series.map((option) => option.id)).series === null);
     const { can } = detail;
     const retryForm = can.retry ? (
         <form method="post" onSubmit={submit} className={styles.actions} {...submitGate(ready)}>
@@ -1272,7 +1325,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
             <form method="post" onSubmit={submit} aria-label="Review" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 {/* The form version the page showed, so a form left open across a refresh never reads as another item's. */}
-                {fields ? <SuggestionFields key={detail.version} detail={detail} series={series} gone={gone} seriesProblem={seriesProblem} answer={state} saving={pending} /> : null}
+                {fields ? <SuggestionFields key={detail.version} detail={detail} series={series} gone={gone} seriesProblem={seriesProblem} answer={state} saving={pending} onNoSeries={setNoSeries} /> : null}
                 {anyButton ? (
                     <div className={`${styles.actions} ${styles.reviewActions}`}>
                         {/* An action the inbox can't take yet stays visible with its reason, before the live ones and quieter than them. */}
@@ -1305,7 +1358,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                         {primary && detail.type === 'new' && can.approve && !restoring ? (
                             <ActionButton action="approve" out={out} off={pending} className={`${styles.button} ${styles.primary}`}>
                                 <Save size={16} aria-hidden="true" />
-                                {primary}
+                                {noSeries ? 'Approve, no series' : primary}
                             </ActionButton>
                         ) : null}
                         {/* #17: in Approve's place. It writes the restore for the watcher's next pass, and no photo record. */}
@@ -1338,7 +1391,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                 {detail.type === 'new' && !fields && can.reopen ? <KeptWords detail={detail} /> : null}
             </form>
 
-            {/* The same damaged bytes fail the same way, so there it's folded away, under what does help (gc-5). */}
+            {/* The same damaged bytes fail the same way, so there it's folded away, under what does help. */}
             {can.retry && detail.failureCode === 'undecodable' ? (
                 <details className={styles.more}>
                     <MoreSummary>Try the same file again</MoreSummary>
@@ -1357,6 +1410,17 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                     <ActionButton action="reopen" out={out} off={pending} className={styles.button}>
                         Reopen
                     </ActionButton>
+                    {/* Two buttons, not one that changes: a second press of the first can't undo it. */}
+                    {detail.noSeries ? (
+                        <ActionButton key="leaveOut" action="leaveOut" out={out} off={pending} className={styles.button}>
+                            Leave out on purpose
+                        </ActionButton>
+                    ) : null}
+                    {detail.leftOut ? (
+                        <ActionButton key="listAgain" action="listAgain" out={out} off={pending} className={styles.button}>
+                            List it again
+                        </ActionButton>
+                    ) : null}
                 </form>
             ) : null}
 
@@ -1364,7 +1428,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
             <AnswerRegion show={slot === 'actions'} state={state} detail={detail} regionRef={answerRef} />
             {/* Under its own answer, and still there each time the dismissed item is opened. */}
             {leftIn ? <StillPlaced leaves={leftIn} /> : null}
-            {/* #14 (A8): the poll's word that the item moved, unless an action already said so. */}
+            {/* #14: the poll's word that the item moved, unless an action already said so. */}
             {polledFor === detail.version && state.status !== 'stale' ? <StaleAlert message={pressUnanswered(detail.id, detail.version) ? POLLED_OWN : POLLED_STALE} detail={detail} /> : null}
 
             {/* #17: on a held missing item, before Bind and Archive, which settle it once it's released. */}

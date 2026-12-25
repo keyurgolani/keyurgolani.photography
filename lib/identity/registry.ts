@@ -141,13 +141,13 @@ export interface StatCacheEntry {
     /** Also compared, so an in-place edit that keeps the size and restores the mtime is still read again. */
     ctimeMs: number;
     ino: number;
-    /** A6: `unreadable` for a file that read EACCES, EPERM or EIO, kept only to count `skipped`. v1.7.x reads such an entry as changed. */
+    /** #196: `unreadable` for a file that read EACCES, EPERM or EIO, kept only to count `skipped`. v1.7.x reads such an entry as changed. */
     inspection: ImageInspection | UnsupportedInspection | UnreadableInspection;
     /** Keys of failure facts already emitted for this version of the file, so they aren't repeated every pass. */
     emitted: string[];
-    /** A6: how many passes in a row this version of the file was skipped as unreadable. */
+    /** #196: how many passes in a row this version of the file was skipped as unreadable. */
     skipped?: number;
-    /** A6 review: when the first of those passes ran. The io-error report waits for IO_ERROR_MIN_SPAN_MS from it. */
+    /** #196's review: when the first of those passes ran. The io-error report waits for IO_ERROR_MIN_SPAN_MS from it. */
     firstSkippedAt?: string;
 }
 

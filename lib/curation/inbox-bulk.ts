@@ -6,12 +6,12 @@ import { byCapture } from './capture-order';
 import { printable } from './commands';
 import { EVENT_ID_RE, type CurationEvent } from './events';
 import { runInboxAction } from './inbox-form';
-import { DONE_ANSWER, type BulkKind, type BulkResult, type InboxBulkState } from './inbox-view';
+import { BULK_KINDS, DONE_ANSWER, type BulkKind, type BulkResult, type InboxBulkState } from './inbox-view';
 import { BULK_DEFER_TYPES, INBOX_PAGE_SIZE } from './inbox-list';
 import { readEvent } from './repository';
 
 /**
- * #14 (A8): the Inbox list's bulk actions, Decide later (the mockup's "Leave
+ * #14: the Inbox list's bulk actions, Decide later (the mockup's "Leave
  * in draft"), Leave unassigned and Put in series, on the rows the curator checked. Each row
  * sends its own item and the version the page showed (`items`, as
  * `evt_…:<version>`), and the form the active revision, so each item is
@@ -22,25 +22,27 @@ import { readEvent } from './repository';
  * after requireCurator() lets the request in.
  *
  * - Decide later is the page's own defer: #17's leaveInDraft(), and only for
- *   a new photograph or a file the watcher couldn't process (A8 review S1).
+ *   a new photograph or a file the watcher couldn't process (#201's review).
  *   Any other type is refused here, item by item: what Decide later does to
  *   a replacement's draft or the library is decided on that item alone.
  * - Leave unassigned approves a new photograph into the draft with no series
- *   (14-1's approve, with `keepPlaced`, so a photograph a series holds is
+ *   (#14's approve, with `keepPlaced`, so a photograph a series holds is
  *   refused), keeping any description saved on the item. An item with a
- *   series saved on it is refused under the lock (`keepSavedSeries`, S2).
+ *   series saved on it is refused under the lock (`keepSavedSeries`).
  * - Put in series approves each one into the one series the form names, as its
  *   own form does with no position picked: where its capture date puts it when
  *   that series was suggested, else at the end, one after another in the order
  *   they were taken (lib/curation/capture-order.ts). An item
  *   with another series saved on it, or that another series holds, is refused.
+ * - Leave out on purpose, and List again, mark an approved photograph in no
+ *   series and take the mark off (leave-out.ts). Any other is refused.
  *
  * An item that went through with an answer of its own, such as an approval
  * that says publishing waits for a description, is marked `note`, so the page
  * lists it.
  */
 
-/** What bulk Decide later answers for a type it doesn't take (A8 review S1). */
+/** What bulk Decide later answers for a type it doesn't take (#201's review). */
 export const DEFER_TYPE_REFUSAL = "Decide later on selected takes new photographs and files the watcher couldn't process. Open this item to decide it on its own. Nothing was saved.";
 
 /** As many as one page of the list shows, which is all a curator can check at once. */
@@ -53,7 +55,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 let serial = 0;
 
 /**
- * What the whole action says, by how many went through. What was left alone is the error summary's alone (N1), and
+ * What the whole action says, by how many went through. What was left alone is the error summary's alone, and
  * each item's own answer is in `results`.
  */
 function headline(kind: BulkKind, done: number, total: number, into: string): string {
@@ -61,13 +63,18 @@ function headline(kind: BulkKind, done: number, total: number, into: string): st
         if (done === 0) return 'Nothing was left for later.';
         return `Left ${done === total ? plural(done, 'item', 'items') : `${done} of ${plural(total, 'item', 'items')}`} for later.`;
     }
+    if (kind === 'leaveOut' || kind === 'listAgain') {
+        if (done === 0) return 'Nothing changed.';
+        const count = done === total ? plural(done, 'photograph', 'photographs') : `${done} of ${plural(total, 'photograph', 'photographs')}`;
+        return kind === 'leaveOut' ? `Left ${count} out on purpose. The Status filter lists ${done === 1 ? 'it' : 'them'} under Left out on purpose.` : `Put ${count} back in Approved, in no series.`;
+    }
     if (done === 0) return 'Nothing was approved.';
     const count = done === total ? plural(done, 'new photograph', 'new photographs') : `${done} of ${plural(total, 'new photograph', 'new photographs')}`;
     return `Approved ${count} ${into}. Nothing is published until you publish.`;
 }
 
-/** The answer an item gets when nothing more needs saying; any other done answer is a note (S1). */
-const PLAIN: Record<BulkKind, string> = { defer: DONE_ANSWER.defer, unassigned: DONE_ANSWER.approve, series: DONE_ANSWER.approve };
+/** The answer an item gets when nothing more needs saying; any other done answer is a note. */
+const PLAIN: Record<BulkKind, string> = { defer: DONE_ANSWER.defer, unassigned: DONE_ANSWER.approve, series: DONE_ANSWER.approve, leaveOut: DONE_ANSWER.leaveOut, listAgain: DONE_ANSWER.listAgain };
 
 /** The items in the order they were taken, which is the order they go into the series. One that can't be read goes last, for its writer to refuse. */
 async function asTaken<T extends { eventId: string }>(root: string, items: readonly T[]): Promise<T[]> {
@@ -83,7 +90,8 @@ async function asTaken<T extends { eventId: string }>(root: string, items: reado
 /** Run one bulk action from its form. Never throws for anything the form or the data holds. */
 export async function runInboxBulk(kind: BulkKind, form: unknown, options: Parameters<typeof runInboxAction>[2] = {}): Promise<InboxBulkState> {
     serial += 1;
-    const safeKind: BulkKind = kind === 'unassigned' || kind === 'series' ? kind : 'defer';
+    const safeKind: BulkKind = BULK_KINDS.find((one) => one === kind) ?? 'defer';
+    const approves = kind === 'unassigned' || kind === 'series';
     const refuse = (message: string, field: 'items' | 'series' = 'items'): InboxBulkState => ({ status: 'invalid', kind: safeKind, message, field, results: [], serial });
     if (kind !== safeKind) return refuse('That bulk action is not one the inbox offers. Refresh the inbox. Nothing was saved.');
     if (!(form instanceof FormData)) return refuse('The form was empty. Refresh the inbox. Nothing was saved.');
@@ -101,7 +109,7 @@ export async function runInboxBulk(kind: BulkKind, form: unknown, options: Param
     }
     const results: BulkResult[] = [];
     const root = dataRootStatus().root;
-    let into = 'into the draft, unassigned';
+    let into = 'with no series, in the draft';
     let series = 'unassigned';
     if (kind === 'series') {
         // The series is the whole selection's choice, so one that isn't there refuses it whole, once.
@@ -112,7 +120,7 @@ export async function runInboxBulk(kind: BulkKind, form: unknown, options: Param
         series = wanted;
         into = `into ${printable(record.title.trim()) || 'the series'}, in the draft`;
     }
-    /** Rows that are no new photograph, which an approval leaves as they are and its headline doesn't count (gc-10). */
+    /** Rows that are no new photograph, which an approval leaves as they are and its headline doesn't count. */
     let others = 0;
     for (const { eventId, version } of kind === 'series' && root !== null ? await asTaken(root, items) : items) {
         // A type never changes, so this read needs no lock: a moved item is still the writer's to call stale.
@@ -121,17 +129,17 @@ export async function runInboxBulk(kind: BulkKind, form: unknown, options: Param
             results.push({ eventId, status: 'refused', message: DEFER_TYPE_REFUSAL });
             continue;
         }
-        if (kind !== 'defer' && type !== null && type !== 'new') others += 1;
+        if (approves && type !== null && type !== 'new') others += 1;
         const single = new FormData();
         single.set('eventId', eventId);
         single.set('version', version);
         single.set('base', base);
-        if (kind !== 'defer') {
+        if (approves) {
             // As the item's own form sends an approval, with nothing typed and no position picked: what's saved stays.
             single.set('series', series);
             single.set('decorative', 'off');
         }
-        const answer = await runInboxAction(kind === 'defer' ? 'defer' : 'approve', single, { ...options, ...(kind === 'defer' ? {} : { keepSavedSeries: true }) });
+        const answer = await runInboxAction(approves ? 'approve' : kind, single, { ...options, ...(approves ? { keepSavedSeries: true } : {}) });
         if (answer.status === 'idle') results.push({ eventId, status: 'failed', message: "The inbox couldn't finish that. Nothing was saved." });
         else results.push({ eventId, status: answer.status, message: answer.message, ...(answer.status === 'done' && answer.message !== PLAIN[kind] ? { note: true } : {}) });
     }

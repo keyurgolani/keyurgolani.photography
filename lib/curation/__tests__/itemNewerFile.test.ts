@@ -19,7 +19,7 @@ afterEach(async () => {
     for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-describe('a failed file with a good copy in its place since (fc-15)', () => {
+describe('a failed file with a good copy in its place since', () => {
     /** The failure's item, and the step that puts a good copy at its path, with or without the item it opens. */
     async function failed() {
         const f = await createCurationFixture();

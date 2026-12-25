@@ -303,7 +303,7 @@ test.describe("About's portrait in the intro", () => {
         expect(await page.locator('main img').evaluateAll((images) => images.filter((el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth === 0).length)).toBe(0);
     });
 
-    test('a return visit skips the intro and starts with the controls up and the badge in its place, for its 3 s', async ({ page }, testInfo) => {
+    test('a return visit skips the intro and starts with the controls up, and the badge in its place but on an upright phone, which has met it', async ({ page }, testInfo) => {
         runsOn(testInfo, 'desktop', 'mobile');
         setPhotoFixtures(page, ['white', 'gray', 'black']);
         await page.goto('/');
@@ -325,7 +325,8 @@ test.describe("About's portrait in the intro", () => {
         await expect(main(page)).toHaveAttribute('data-home-intro', 'settled');
         await expect(page.locator('[class*="grainOverlay"]')).toHaveCount(0);
         await inItsPlace(page);
-        expect(await opacityOf(badge(page))).toBe(1);
+        if (testInfo.project.name === 'desktop') await expect.poll(() => opacityOf(badge(page))).toBe(1);
+        else await expect(badge(page)).toBeHidden();
         await expect(badge(page)).not.toHaveAttribute('data-lingering', { timeout: LINGER + 2000 });
     });
 

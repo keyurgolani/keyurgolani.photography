@@ -1,8 +1,10 @@
 import type { Metadata, ResolvingMetadata } from 'next';
 import React from 'react';
+import StructuredData from '../../components/site/StructuredData';
 import { artist } from '../../data/artist';
 import { curly } from '../../lib/site/curly';
 import { pageMetadata } from '../../lib/site/metadata';
+import { photographerData } from '../../lib/site/structuredData';
 import { portraitShareImage } from '../../lib/siteConfig/portraitVariants';
 import { assertPublishableCopy } from '../../utils/artistProfile';
 import AboutPage from './AboutPage';
@@ -32,5 +34,10 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
 export const dynamic = 'force-dynamic';
 
 export default function About() {
-  return <AboutPage />;
+  return (
+    <>
+      <AboutPage />
+      <StructuredData data={photographerData(artist)} />
+    </>
+  );
 }

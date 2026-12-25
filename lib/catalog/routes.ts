@@ -8,7 +8,7 @@ import { redirectLocation } from '../site/redirect';
  * `basePath` the server used. reader.ts re-exports it.
  */
 
-/** #6's deep-entry parameter on a series URL (B5): `/work/<slug>?photo=<photoId>` opens the series on that photograph's page. */
+/** #6's deep-entry parameter on a series URL (#195): `/work/<slug>?photo=<photoId>` opens the series on that photograph's page. */
 export const PHOTO_PARAM = 'photo';
 
 /**
@@ -28,7 +28,7 @@ export function photoParamOf(value: unknown): string | null {
     return typeof value === 'string' && PHOTO_ID.test(value) ? value : null;
 }
 
-/** Where a series link puts the visitor: on `focusPhotoId`'s entry, through `?photo=` (B5). */
+/** Where a series link puts the visitor: on `focusPhotoId`'s entry, through `?photo=` (#195). */
 export interface SeriesHrefOptions {
     focusPhotoId?: string | null;
 }

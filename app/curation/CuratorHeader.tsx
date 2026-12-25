@@ -15,7 +15,7 @@ interface CuratorHeaderProps {
  * The curator's header, from the approved Gallery After Hours mockup
  * (`CuratorHeader`): "Portfolio curation" back to the site, the Inbox, #150's
  * Series and "Preview & publish" screens, and View site, plus
- * 14-2b's Sign out. #14's Inbox renders it first, and #16's Publish screen
+ * #14's Sign out. #14's Inbox renders it first, and #16's Publish screen
  * and #150's Series screen reuse it with `active="publish"` and `"series"`.
  */
 export default function CuratorHeader({ active }: CuratorHeaderProps) {
@@ -48,7 +48,7 @@ export default function CuratorHeader({ active }: CuratorHeaderProps) {
                     View site
                 </Link>
                 <SignOut buttonClassName={styles.signOut} />
-                {/* Last, as in the visitor nav, where the control is always the top right corner (P2-4). */}
+                {/* Last, as in the visitor nav, where the control is always the top right corner. */}
                 <ThemeMenu placement="curator" />
             </div>
             <PressLost />

@@ -540,7 +540,7 @@ describe('what photos gc never deletes', () => {
     });
 });
 
-describe('round 2: the protections a removal would otherwise leave untested', () => {
+describe('the protections a removal would otherwise leave untested', () => {
     it('keeps a candidate an activation names when its revision file is gone, and deletes it once nothing names it', async () => {
         const catalog = await fixture();
         const id = candidate(catalog.root, variant(catalog.content, 11), OLD);

@@ -17,7 +17,7 @@ import { keepWatcherAlive, type WatcherBeat } from './watcher';
  * The Inbox e2e's data: a published catalog (one published series, one
  * draft series) plus photographs the registry holds, with ready derivative
  * sets, that no revision or working-layer record holds yet, as new sources
- * arrive. inboxFacts() then opens their inbox items through 14-1's sink, the
+ * arrive. inboxFacts() then opens their inbox items through #14's sink, the
  * way the watcher would. Sample values only; nothing here is real.
  */
 
@@ -100,7 +100,7 @@ export async function createInboxFixture(): Promise<InboxFixture> {
     };
 }
 
-/** A fact as #10's pass would commit it for `photoId`, or for an unbound file. A8's spec opens its own items with it. */
+/** A fact as #10's pass would commit it for `photoId`, or for an unbound file. #201's spec opens its own items with it. */
 export function fact(fixture: InboxFixture, type: IdentityFactType, photoId: string | null, extra: Partial<IdentityFact> = {}): IdentityFact {
     const assetRevision = extra.assetRevision ?? (photoId ? fixture.revisionOf(photoId) : `sha256-${'e'.repeat(64)}`);
     const sourcePath = extra.path ?? (photoId ? fixture.catalog.registry.photos[photoId].source.path : FAILED_SOURCE);
@@ -130,7 +130,7 @@ const OPENED: readonly (readonly [IdentityFactType, string | null, Partial<Ident
     ['processing-failed', null, { reason: 'unsupported-format', observedAt: '2026-02-01T00:03:00.000Z' }],
 ];
 
-/** How many items openInboxItems() opens, each needing judgment, so Dark parity can name every row (A8's INBOX_PICK_ROWS). */
+/** How many items openInboxItems() opens, each needing judgment, so Dark parity can name every row (#201's INBOX_PICK_ROWS). */
 export const OPENED_INBOX_ITEMS = OPENED.length;
 
 /** Open the spec's inbox items, as the watcher's next pass would: the new photographs, a missing published one, and a file the watcher can't read. */

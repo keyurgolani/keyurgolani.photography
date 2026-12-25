@@ -19,7 +19,7 @@
   --gah-label: var(--gah-ink-soft);
   --gah-ink-muted: var(--gah-ink-soft);
   font-family: var(--gah-font-sans);
-  /* Body's line height, so the curator's .page (1.45) doesn't tighten the rows (P3-3). */
+  /* Body's line height, so the curator's .page (1.45) doesn't tighten the rows. */
   line-height: 1.6;
 }
 
@@ -84,7 +84,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  /* A lift on every sheet: --gah-surface sits under the dark sheets, so hover vanished in the near-black sheet (design check P3-2). */
+  /* A lift on every sheet: --gah-surface sits under the dark sheets, so hover vanished in the near-black sheet. */
   .theme-menu-option:hover {
     background: color-mix(in srgb, var(--gah-ink) 6%, transparent);
   }
@@ -129,7 +129,7 @@
 .theme-menu-preview[data-preview='bright'] .theme-menu-preview-photo { width: 1.375rem; height: 0.875rem; box-shadow: 0 0 0 3px #ffffff, 0 0 0 4px #0b0b0b; }
 .theme-menu-preview[data-preview='dark'] { background: #080a09; }
 .theme-menu-preview[data-preview='dark'] .theme-menu-preview-photo { border-radius: 1px; }
-/* Black's is the print alone, edge to edge in a square tile: the OLED review's P2-3, so it never twins Dark's inset print. */
+/* Black's is the print alone, edge to edge in a square tile: the OLED review, so it never twins Dark's inset print. */
 .theme-menu-preview[data-preview='black'] { overflow: hidden; border-radius: 0; background: #000000; }
 .theme-menu-preview[data-preview='black'] .theme-menu-preview-photo { width: 100%; height: 100%; border-radius: 0; }
 .theme-menu-preview[data-preview='system'] { background: linear-gradient(135deg, #ebe5d9 0 50%, #080a09 50% 100%); }
@@ -150,7 +150,7 @@
   color: var(--gah-ink-muted);
   font-size: var(--gah-type-label);
   line-height: 1.35;
-  /* System's note otherwise leaves "set" alone on its second line (P3-1). */
+  /* System's note otherwise leaves "set" alone on its second line. */
   text-wrap: balance;
 }
 
@@ -168,7 +168,7 @@
   visibility: hidden;
 }
 
-/* visibility, not a transparent colour, which forced colours would repaint, putting a check on every row (P2-5). */
+/* visibility, not a transparent colour, which forced colours would repaint, putting a check on every row. */
 .theme-menu-option:has(.theme-menu-radio:checked) .theme-menu-check {
   visibility: visible;
 }

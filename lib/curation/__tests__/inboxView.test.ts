@@ -145,11 +145,18 @@ describe('the status and the system response', () => {
         expect(systemResponse(unplaced, labelOf)).toBe('It was approved into Draft series, but no series holds it now, so it sits in the draft unassigned. Nothing is published.');
     });
 
+    it('names the series an approval went into, and says what none means', () => {
+        expect(arrivalMessage('approve', 'a.jpg', DONE_ANSWER.approve, 'Kutch')).toBe('Approved a.jpg into Kutch, in the draft. Nothing is published until you publish.');
+        expect(arrivalMessage('approve', 'a.jpg', `${DONE_ANSWER.approve} A note.`, null)).toBe("Approved a.jpg with no series. It's in the draft, but publishing leaves it out until it's in a series. A note.");
+        expect(arrivalMessage('defer', 'a.jpg', DONE_ANSWER.defer, null)).toBe('Left a.jpg for later. Nothing in the draft changed.');
+        expect(statusLabel({ status: 'approved', group: 'settled', noSeries: true })).toEqual({ text: 'Approved, in no series', tone: 'change' });
+    });
+
     it('says an approval is in the draft, in its series', () => {
         const approved = item({ status: 'approved', group: 'settled', placed: { alt: null, seriesIds: ['ser_draft'] }, lastApprovedSeries: 'ser_draft' });
         expect(statusLabel(approved)).toEqual({ text: 'Approved', tone: 'approved' });
         expect(systemResponse(approved, labelOf)).toBe('In the draft, in Draft series. Nothing publishes until you publish.');
-        expect(systemResponse(item({ status: 'approved', group: 'settled', placed: { alt: null, seriesIds: [] } }), labelOf)).toBe('In the draft, unassigned. Nothing publishes until you publish.');
+        expect(systemResponse(item({ status: 'approved', group: 'settled', placed: { alt: null, seriesIds: [] } }), labelOf)).toBe("In the draft, in no series, so publishing leaves it out until it's in one.");
     });
 
     it('leads with live for an approval the active revision already shows, and never says nothing publishes', () => {
@@ -157,7 +164,7 @@ describe('the status and the system response', () => {
         const placed = item({ status: 'approved', group: 'settled', placed: { alt: null, seriesIds: ['ser_harbor'] }, references: live });
         expect(systemResponse(placed, labelOf)).toBe('Live on the site, and in Harbor in the draft. Draft changes publish only when you publish.');
         const unassigned = item({ status: 'approved', group: 'settled', placed: { alt: null, seriesIds: [] }, references: [{ kind: 'revision', id: REV }] });
-        expect(systemResponse(unassigned, labelOf)).toBe('Live on the site, and unassigned in the draft. Draft changes publish only when you publish.');
+        expect(systemResponse(unassigned, labelOf)).toBe('Live on the site, and in no series in the draft. Draft changes publish only when you publish.');
         for (const text of [systemResponse(placed, labelOf), systemResponse(unassigned, labelOf)]) expect(text).not.toContain('Nothing publishes');
         // A series that holds it in the draft alone is not live, and when the holders can't be read the line claims nothing about live.
         expect(systemResponse(item({ status: 'approved', group: 'settled', placed: { alt: null, seriesIds: ['ser_harbor'] }, references: [{ kind: 'series', id: 'ser_harbor' }] }), labelOf)).toBe('In the draft, in Harbor. Nothing publishes until you publish.');
@@ -248,7 +255,7 @@ describe('the status and the system response', () => {
         // A new photograph's item can stay open after its photograph went live another way.
         expect(statusLabel(item({ references: live }))).toEqual({ text: 'Already live', tone: null });
         expect(statusLabel(item({ references: null }))).toEqual({ text: null, tone: null });
-        // It's in the draft only once an approval put it there (fc-12): in a series, or with a record and in none.
+        // It's in the draft only once an approval put it there: in a series, or with a record and in none.
         const placed = { alt: null, seriesIds: [] };
         expect(statusLabel({ ...item({ references: [] }), placed: null })).toEqual({ text: 'Not placed yet', tone: null });
         expect(statusLabel({ ...item({ references: [{ kind: 'series', id: 'ser_draft' }] }), placed: null })).toEqual({ text: 'Draft only', tone: null });
@@ -582,7 +589,7 @@ describe('a processing failure', () => {
             expect(notice.next).toMatch(/dismiss this one with a reason/);
             expect(notice.next).toMatch(/Decide later keeps it here meanwhile\.$/);
         }
-        // The same bytes fail each time, so Retry isn't the advice even while it's there (gc-5).
+        // The same bytes fail each time, so Retry isn't the advice even while it's there.
         const retry = { approve: false, edit: true, defer: true, dismiss: true, retry: true, reopen: false, confirm: false, bind: false, archive: false };
         for (const can of [retry, { ...retry, retry: false }]) {
             expect(failed('undecodable', { can })!.next).toBe('Put a good copy in its place in the library: it shows up here as a new version. Then dismiss this one with a reason. Decide later keeps it here meanwhile.');
@@ -623,7 +630,7 @@ describe('a processing failure', () => {
     });
 });
 
-describe('what a bulk answer adds to its headline (m-251)', () => {
+describe('what a bulk answer adds to its headline', () => {
     const none = `${DONE_ANSWER.approve} It has no description yet, so publishing it waits until one is added and reviewed.`;
 
     it('says each thing once, with every item it is about, and leaves out what the headline says', () => {

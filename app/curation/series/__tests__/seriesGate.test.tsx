@@ -8,7 +8,7 @@ import { disabledSet, gateMarks, serverHtml } from '@/test/helpers/submitGateFor
 
 // The Series screens' forms at the submit gate (components/site/submitGateScript.ts): New series, Put on Work and
 // Featured on Home on the Series screen; Edit series, Add a photograph, Cover, Opening photograph, Delete, Put it back,
-// each chapter's Move the start and Add a chapter on a series' page. Each submits by hand, from its handler, so the
+// each chapter's Move the start and Add a chapter on a series' page, and a photograph's words in its describing view. Each submits by hand, from its handler, so the
 // head's script drops a press on it until it has mounted. In the server HTML each waits; once mounted each is ready;
 // nothing is disabled for the gate, so with no JavaScript, where nothing gates, the server's markup is all there is;
 // and with the head's script, a press before the page hydrates sends nothing, and one after it is sent.
@@ -30,6 +30,7 @@ vi.mock('../actions', () => {
 const { default: NewSeriesForm } = await import('../NewSeriesForm');
 const { default: SeriesEditForm } = await import('../SeriesEditForm');
 const { default: SequenceEditor } = await import('../SequenceEditor');
+const { default: DescribeView } = await import('../DescribeView');
 const { default: CoverForm } = await import('../CoverForm');
 const { default: ChapterEditor } = await import('../ChapterEditor');
 const { default: DeletedSeries } = await import('../DeletedSeries');
@@ -81,6 +82,7 @@ const SCREENS: { name: string; element: () => ReactElement; forms: string[] }[] 
     { name: 'Featured on Home', element: () => <FeaturedForm work={WORK} activeRevisionId={LIVE} />, forms: ['Featured on Home'] },
     { name: 'Edit series', element: () => <SeriesEditForm detail={DETAIL} activeRevisionId={LIVE} />, forms: ['Edit series'] },
     { name: 'the sequence', element: () => <SequenceEditor seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Add a photograph'] },
+    { name: 'the describing view', element: () => <DescribeView seriesId={SERIES} photos={[{ ...ORDER.photos[0], words: { version: 1, title: '', description: '', decorative: false, suggested: false, caption: '', location: '' } }]} waiting={[P(1)]} start={P(1)} activeRevisionId={LIVE} />, forms: ['Words of 1. Ferry at dawn'] },
     { name: 'the cover', element: () => <CoverForm seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Cover', 'Opening photograph'] },
     { name: 'Delete', element: () => <DeleteSeries detail={{ ...DETAIL, photoCount: 0, goes: { live: true, wasPublic: true, onHome: false, onlyOnHome: false } }} activeRevisionId={LIVE} />, forms: ['Delete this series'] },
     { name: 'Put it back', element: () => <DeletedSeries seriesId={SERIES} title="Harbor" live wasPublic version={5} activeRevisionId={LIVE} canPutBack />, forms: ['Put this series back'] },
@@ -108,8 +110,8 @@ describe("the Series screens' forms at the submit gate", () => {
         });
     }
 
-    it('holds eleven form sites in all, a chapter move counted once', () => {
-        expect(new Set(SCREENS.flatMap(({ forms }) => forms.map((form) => form.replace(/^Move the start of .*/, 'Move the start')))).size).toBe(11);
+    it('holds twelve form sites in all, a chapter move counted once', () => {
+        expect(new Set(SCREENS.flatMap(({ forms }) => forms.map((form) => form.replace(/^Move the start of .*/, 'Move the start')))).size).toBe(12);
     });
 });
 

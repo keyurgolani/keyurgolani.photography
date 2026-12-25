@@ -12,7 +12,7 @@ import { createCurationSink } from '../sink';
 import { createCurationFixture, DRAFT, type CurationFixture } from './curationFixtures';
 
 /**
- * #14 and #17 (v2.0.0, A2): `photos status` counts what needs review and
+ * #14 and #17: `photos status` counts what needs review and
  * what is open, and `--check` is the monitor's exit code on today's event
  * types: 1 on an open missing, failed, or ambiguous item, on a failed last
  * pass, or on a heartbeat over 5 minutes old, and 0 otherwise.
@@ -179,7 +179,7 @@ describe('photos status --check', () => {
     });
 });
 
-describe('photos status --check, after the review (v2.0.0 A2)', () => {
+describe('photos status --check, after the review (#188)', () => {
     it("exits 1 when an inbox item can't be read, since it may be an open missing source", async () => {
         const f = await fixture();
         await beat(f, 30_000);
@@ -243,7 +243,7 @@ describe('photos status --check, after the review (v2.0.0 A2)', () => {
         expect((await status(f, { check: true })).output).toContain('the pass under way started 35 min ago');
     });
 
-    it('fails on a last pass that refused an empty library, even with no library-unavailable item to say so (A6 review)', async () => {
+    it('fails on a last pass that refused an empty library, even with no library-unavailable item to say so (#196)', async () => {
         const f = await fixture();
         await beat(f, 30_000, 'library-empty');
         const result = await status(f, { check: true });

@@ -4,7 +4,7 @@ import { HOME_FIXTURE_CATALOG, VARIETY_FIXTURE_CATALOG } from '@/test/helpers/ho
 import { buildTestAssetFiles } from '@/lib/catalog/testing';
 import { canvasSampler, copyTone, coverSource, regionLevel, toneFor, TONE_SAMPLE_WIDTH, type Box, type CopyTone, type Source } from '../badgePlace';
 
-// The tone from the fetched file is the tone from the image on screen (v2.0.0 TBT). Each fixture's own derivative
+// The tone from the fetched file is the tone from the image on screen (#208). Each fixture's own derivative
 // files, as /media serves them, go through copyTone() and canvasSampler(), which fetch the file the slide shows and
 // decode the Blob. The answer to match is the pre-#193 sampler's, which scaled the image on screen itself: the same
 // file, decoded straight from its bytes, with no fetch and no Blob, scaled to TONE_SAMPLE_WIDTH and read over the same

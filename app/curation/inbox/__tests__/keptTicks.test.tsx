@@ -23,7 +23,7 @@ const list = (...values: string[]) => (
 );
 const box = (id: string) => document.getElementById(`pick-${id}`) as HTMLInputElement;
 
-describe('rows ticked for a bulk action (m-248)', () => {
+describe('rows ticked for a bulk action', () => {
     it('are ticked again after opening an item and coming back, unless the item changed', () => {
         const first = render(list(`${EVT}:3`, `${EVT2}:1`));
         fireEvent.click(box(EVT));

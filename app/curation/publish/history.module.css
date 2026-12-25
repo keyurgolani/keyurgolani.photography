@@ -1,12 +1,12 @@
-/* #15's 15-4: the History section and restore dialog on the Publish screen,
-   on the curator tokens that .page sets and 16-3's publish styles. A box like
+/* #15: the History section and restore dialog on the Publish screen,
+   on the curator tokens that .page sets and #16's publish styles. A box like
    the ledger, last on the screen; no primary-styled control outside the
    dialog. States are text with an icon, never colour alone; every control is
    at least 44 px; hover only under a fine pointer; nothing moves. */
 
 .history {
   grid-area: history;
-  /* The entries stack by History's own width, not the window's (build design review P2-3). A size container
+  /* The entries stack by History's own width, not the window's (build design review). A size container
      doesn't size itself by its content, so it takes the full width of its place in either layout. */
   container-type: inline-size;
   box-sizing: border-box;
@@ -73,7 +73,7 @@
   border-bottom: 0;
 }
 
-/* A jump or Show older lands on the title: the entry takes a static tint, as 16-3's rows do. */
+/* A jump or Show older lands on the title: the entry takes a static tint, as #16's rows do. */
 .entry:has(.title:focus) {
   background: var(--curator-active);
   box-shadow: 0 0 0 0.625rem var(--curator-active);
@@ -107,7 +107,7 @@
   text-wrap: pretty;
 }
 
-/* The owner's own words, in quotes, or a CLI note: the sans at the label size, below the title (review r1 P2-6). */
+/* The owner's own words, in quotes, or a CLI note: the sans at the label size, below the title. */
 .reason {
   max-width: 62ch;
   margin: 0.3rem 0 0;
@@ -128,7 +128,7 @@
   font-size: var(--gah-type-label);
 }
 
-/* Restore is a link with role="button", so the rules name both. Paused, it reads as 16-3's unavailable buttons do. */
+/* Restore is a link with role="button", so the rules name both. Paused, it reads as #16's unavailable buttons do. */
 .action [data-off='true'] {
   border-color: var(--gah-rule-strong);
   color: var(--gah-ink-muted);
@@ -220,7 +220,7 @@
 
 .dialogBody {
   min-height: 0;
-  /* Fills the dialog, so the actions sit at its foot on a phone (review r1 P3-1). */
+  /* Fills the dialog, so the actions sit at its foot on a phone. */
   flex: 1 1 auto;
   overflow-y: auto;
   scroll-padding-block: 1rem;
@@ -419,7 +419,7 @@
   margin-top: 1.25rem;
 }
 
-/* The answers' headings are h3 here (h2 in 16-3's slot): the sans, as 16-3's. */
+/* The answers' headings are h3 here (h2 in #16's slot): the sans, as #16's. */
 .dialog .dialogResult h3,
 .history .done h3 {
   font-family: var(--gah-font-sans);
@@ -523,4 +523,35 @@
     justify-content: center;
     text-align: center;
   }
+}
+
+/* The live entry's What it changed, the ledger's rows in the entry's own box. */
+.changed {
+  margin-top: 0.25rem;
+}
+
+.changedLine {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.changedWhy {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.changedWhy svg {
+  flex: none;
+  margin-top: 0.2rem;
+}
+
+.changed form {
+  margin-top: 0.625rem;
+}
+
+.changed li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
 }

@@ -7,7 +7,7 @@ import { actorPhrase, countLine, displayFacts, keptBackLine, orderRuns, resultCo
 import { localize } from '../publish-history';
 import { buildLedger, Names, panelLines, revisionPhotoNames } from '../publish-view';
 
-// #16's Publish screen (16-3): the join over 16-1's reason list, and the
+// #16's Publish screen: the join over #16's reason list, and the
 // facts each state shows, on hand-made inputs. The real data roots are in
 // app/curation/publish/__tests__/publish.test.ts. Test values only.
 
@@ -55,7 +55,7 @@ const ledgerFor = (changes: CatalogChange[], issues: Parameters<typeof buildLedg
     return buildLedger({ diff, layer, active: content, candidate: content as CandidateContent, registry: null, review, activations: [], issues, diagnostics, media: { draft: (url) => `/draft${url}`, live: (url) => url } });
 };
 
-describe('the join, over 16-1 reasons', () => {
+describe('the join, over #16 reasons', () => {
     const cases: [FieldReviewReason, string][] = [
         ['generated', 'description'],
         ['active-moved', 'restamp'],
@@ -100,7 +100,7 @@ describe('the join, over 16-1 reasons', () => {
         expect([ledger.authored[1].fix, ledger.authored[3].fix, blockers[1].link]).toEqual(Array(3).fill({ type: 'inbox', record: 'Pier lamps', eventId }));
     });
 
-    it("lists a series' photographs by their place in it, and those that leave by the place they had (gc-8)", () => {
+    it("lists a series' photographs by their place in it, and those that leave by the place they had", () => {
         const id = (n: number) => `ph_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
         const [order, was] = [[id(4), id(2), id(5), id(1)], [id(9), id(3), id(1), id(4)]];
         const at = (photoIds: string[]) => ({ ...content, series: [{ ...content.series[0], photoIds }] });
@@ -121,10 +121,11 @@ describe('the join, over 16-1 reasons', () => {
         const added = change('no-stamp', { record, field: '', category: 'new', before: null, review: { state: 'unreviewed', fields: [unstamped] } });
         const candidate = { ...content, photos: [{ id: PHOTO, variants: {}, alt: { kind: 'pending' } }] } as unknown as CandidateContent;
         const eventId = 'evt_fedcba9876543210fedcba98';
-        const show = (status: string | null, issues: Issue[] | null) => {
+        const item = `/curation/inbox?item=${eventId}#item`;
+        const show = (status: string | null, issues: Issue[] | null, held = { ...layer, series: layer.series.map((one) => ({ ...one, photoIds: [] })) } as unknown as typeof layer) => {
             const inbox = new Map(status === null ? [] : [[eventId, { id: eventId, photoId: PHOTO, type: 'new', status, lastObservedAt: '2026-10-25T08:30:00.000Z' }]]);
             const diff: CatalogDiff = { activeRevisionId: REV(2), empty: false, changes: [added] };
-            return buildLedger({ diff, layer, active: content, candidate, registry: null, review: { ...review, inbox }, activations: [], issues, media: { draft: (url) => url, live: (url) => url } });
+            return buildLedger({ diff, layer: held, active: content, candidate, registry: null, review: { ...review, inbox }, activations: [], issues, media: { draft: (url) => url, live: (url) => url } });
         };
         const refused: Issue[] = [
             { code: 'review.authored-change', severity: 'error', record, field: 'alt', message: 'Not reviewed.' },
@@ -133,12 +134,21 @@ describe('the join, over 16-1 reasons', () => {
         for (const issues of [null, refused]) {
             const { ledger, blockers } = show('approved', issues);
             expect(ledger.authored).toHaveLength(1);
-            expect(ledger.authored[0]).toMatchObject({ blocks: true, review: 'reviewed', detail: 'It has no description yet. Reopen its Inbox item to write one, or to mark it decorative.', fix: { type: 'describe', eventId } });
-            expect(blockers).toEqual([expect.objectContaining({ record: 'Pier lamps', field: 'description', message: 'It has no description yet.', link: { type: 'describe', record: 'Pier lamps', eventId } })]);
+            expect(ledger.authored[0]).toMatchObject({ blocks: true, review: 'reviewed', detail: 'It has no description yet. Reopen its Inbox item to write one, or to mark it decorative.', fix: { type: 'describe', href: item, eventId } });
+            expect(blockers).toEqual([expect.objectContaining({ record: 'Pier lamps', field: 'description', message: 'It has no description yet.', link: { type: 'describe', record: 'Pier lamps', href: item } })]);
         }
         expect(show('deferred', null).ledger.authored[0].detail).toBe('It has no description yet. Write one in its Inbox item, or mark it decorative.');
         // No item holds it: the command that does it, never a review.
         expect(show(null, null).ledger.authored[0]).toMatchObject({ detail: 'It has no description yet.', fix: { type: 'hint', command: `photos edit ${PHOTO}` } });
+        // Its series' page writes one without reopening anything, whether or not an item holds it, a published series' first.
+        const [one] = layer.series;
+        const holding = { ...layer, series: [{ ...one, id: 'ser_drafted', visibility: 'draft', photoIds: [PHOTO] }, { ...one, visibility: 'published', photoIds: [PHOTO] }] } as unknown as typeof layer;
+        const href = `/curation/series/${one.id}?describe=${PHOTO}`;
+        for (const status of ['approved', null]) {
+            const { ledger, blockers } = show(status, refused, holding);
+            expect(ledger.authored[0]).toMatchObject({ blocks: true, detail: 'It has no description yet. Write one, or mark it decorative.', fix: { type: 'describe', href } });
+            expect(blockers).toEqual([expect.objectContaining({ link: { type: 'describe', record: 'Pier lamps', href } })]);
+        }
     });
 
     it('marks the row a diagnostic names after Validate, and lists a diagnostic with no row on its own, with no link', () => {
@@ -232,7 +242,7 @@ describe('the join, over 16-1 reasons', () => {
         const { ledger, blockers } = ledgerFor([reviewed, missing]);
         expect(blockers).toEqual([]);
         expect(localize(ledger.authored[0].detail ?? '')).toBe('Reviewed on 26 October.');
-        // The day is named where it's rendered, in the owner's zone, as History's are (15-4 build design review P2-2).
+        // The day is named where it's rendered, in the owner's zone, as History's are (#15 build design review).
         const late = change('edited', { review: { state: 'reviewed', fields: [{ record: { kind: 'series', id: SERIES }, field: 'statement', state: 'reviewed', by: 'curator:web', at: '2026-10-28T00:27:00.000Z' }] } });
         const lateRow = ledgerFor([late]).ledger.authored[0];
         expect(localize(lateRow.detail ?? '', 'America/Los_Angeles')).toBe('Reviewed on 27 October.');
@@ -262,9 +272,11 @@ const was18 = { revisionId: REV(2), number: 18, hash: '22222222' };
 
 describe('facts by state', () => {
     it('counts in the owner’s words, with the singular forms, and leaves the blocking sentence out at none', () => {
-        expect(countLine({ authored: [row()], derived: [], health: [row()] }, 1)).toBe('1 change for visitors: 1 you made, 0 automatic. 1 blocks publishing.');
+        expect(countLine({ authored: [row()], derived: [], health: [row()] }, 1)).toBe('1 change for visitors. 1 blocks publishing.');
         expect(countLine({ authored: [row(), row()], derived: [row()], health: [] }, 0)).toBe('3 changes for visitors: 2 you made, 1 automatic.');
-        expect(countLine(empty, 0, true)).toBe('0 changes went live: 0 you made, 0 automatic.');
+        expect(countLine({ authored: [row(), row()], derived: [], health: [] }, 0)).toBe('2 changes for visitors, all yours.');
+        expect(countLine({ authored: [], derived: [row(), row()], health: [] }, 0, true)).toBe('2 changes went live, all automatic.');
+        expect(countLine(empty, 0, true)).toBe('0 changes went live.');
     });
 
     it('names a pending draft as the approved mockup does', () => {
@@ -450,9 +462,9 @@ describe('warnings, which never block a publish', () => {
         expect(localize(ledger.authored[0].detail ?? '')).toBe('The series has no cover. Set a cover from its photographs. Reviewed on 26 October.');
         expect(blockers.map((blocker) => [blocker.record, blocker.field, blocker.link.type])).toEqual([['View test', 'cover', 'none'], ['Home', 'featured series', 'none']]);
         const facts = displayFacts(view({ ledger, blockers }), null, null);
-        expect(facts.countLine).toBe('1 change for visitors: 1 you made, 0 automatic. 2 block publishing.');
+        expect(facts.countLine).toBe('1 change for visitors. 2 block publishing.');
         // A check that passes is the gate's word.
-        expect(displayFacts(view({ ledger, blockers }), { kind: 'valid', stakes: '' }, null).countLine).toBe('1 change for visitors: 1 you made, 0 automatic.');
+        expect(displayFacts(view({ ledger, blockers }), { kind: 'valid', stakes: '' }, null).countLine).toBe('1 change for visitors.');
     });
 
     it('lists none when there are none, or no check has run', () => {
@@ -461,7 +473,7 @@ describe('warnings, which never block a publish', () => {
         expect(ledgerFor([], [blocking]).warnings).toEqual([]);
     });
 
-    it('puts a file in doubt plainly, and links the Inbox item that settles it, never the series (gc-4)', () => {
+    it('puts a file in doubt plainly, and links the Inbox item that settles it, never the series', () => {
         const other = 'ph_00000000-0000-4000-8000-000000000002';
         const both = { ...layer, photos: [...layer.photos, { ...layer.photos[0], id: other, title: 'Salt lines' }] } as unknown as WorkingLayer;
         const doubt = (id: string, at: number) => issue('order.unpublishable-member', 'error', { kind: 'series', id: SERIES }, `photoIds[${at}]`, `${id} is ambiguous: its source could be more than one file.`);
@@ -598,6 +610,6 @@ describe("the panel's line on a series' copy", () => {
         const without = { ...content, series: [] };
         expect(lines('Words.', without)).toBe('New series.');
         expect(lines(' ', without)).toBe('New series. It has no statement yet.');
-        expect(lines('S', content)).toBe('The statement stays as published.');
+        expect(lines('S', content)).toBe('');
     });
 });

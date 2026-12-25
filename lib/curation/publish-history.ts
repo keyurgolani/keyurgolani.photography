@@ -1,9 +1,9 @@
 import type { ChangeSet, RevisionChanges } from '@/lib/catalog/history';
 import type { RollbackOutcome } from '@/lib/catalog/rollback';
 import type { Activation, Issue } from '@/lib/catalog/types';
-import { actorPhrase, dayOf, timeOf } from './publish-facts';
+import { actorPhrase, dayOf, timeOf, type ChangedView } from './publish-facts';
 
-// Times. The server words History, and the browser names its times, in the owner's zone, as 16-3's answers do: a
+// Times. The server words History, and the browser names its times, in the owner's zone, as #16's answers do: a
 // time or a day goes into the text as a token, and localize() fills it in where it's rendered.
 const TOKEN = /\{\{(day|time):([^}]+)\}\}/g;
 export const dayToken = (iso: string) => `{{day:${iso}}}`;
@@ -29,17 +29,33 @@ export function localize(text: string, timeZone = 'UTC'): string {
     return text.replace(TOKEN, (_, kind: string, iso: string) => (kind === 'time' ? `${timeOf(iso, timeZone)}${timeZone === 'UTC' ? ' UTC' : ''}` : dayIn(iso, timeZone)));
 }
 
+const REVIEWED_ON = /\s*(?:Reviewed|Confirmed) on \{\{day:([^}]+)\}\}\./;
+
 /**
- * #15's 15-4: History and restore on the Publish screen. The view the
+ * A row's detail without the day it was reviewed, when that's `today` in `timeZone`: its badge already says Reviewed.
+ * An earlier day stays, and so does a review the photos command signed.
+ */
+export function withoutToday(detail: string, today: string | undefined, timeZone = 'UTC'): string {
+    const at = REVIEWED_ON.exec(detail)?.[1];
+    if (at === undefined || today === undefined) return detail;
+    const day = (iso: string) => {
+        const time = new Date(iso);
+        return Number.isNaN(time.getTime()) ? iso : new Intl.DateTimeFormat('en-GB', { timeZone, dateStyle: 'short' }).format(time);
+    };
+    return day(at) === day(today) ? detail.replace(REVIEWED_ON, '').trim() : detail;
+}
+
+/**
+ * #15: History and restore on the Publish screen. The view the
  * section and its restore dialog render, already in the owner's words, and
- * the pure functions that make it from 15-2's library results:
+ * the pure functions that make it from #15's library results:
  * `readHistory()`'s rows, `planRollback()`'s plans and `rollback()`'s
  * outcomes. Client-safe, as publish-facts.ts is: types and pure functions
  * only. app/curation/publish/history-load.ts reads the data root, and
  * ./actions.ts runs the restore. Spec: photography-15-4-spec.md revision 2.
  */
 
-/** 16-3's fixed reason for a publish from the screen, never shown as if the owner wrote it. */
+/** #16's fixed reason for a publish from the screen, never shown as if the owner wrote it. */
 export const SCREEN_REASON = 'Publish screen';
 
 /** Entries a load shows by default, and the most it shows at all. */
@@ -50,10 +66,9 @@ export const PLAN_BUDGET = 10;
 
 export const HISTORY_LEAD = 'Every publish and restore, newest first. Restoring one makes it live again as a new entry. Nothing is deleted.';
 export const SINGLE_LEAD = 'Revision 1 is the first, and the only one so far. Each publish adds an entry here, and any earlier one can be restored.';
-export const LIVE_TEXT = "This is what visitors see, so there's nothing to restore.";
 export const UNREADABLE_TEXT = "Its saved copy can't be read, so it can't come back. The server log names what failed.";
 export const UNCHECKED_TEXT = "It can't be checked right now, so it can't come back yet. The server log names what failed.";
-/** #181's A7: the verify record refuses it. Only the command line's --accept verify.failed overrides that, so no Restore here. */
+/** #181: the verify record refuses it. Only the command line's --accept verify.failed overrides that, so no Restore here. */
 export const VERIFY_FAILED_TEXT = "It failed its last check, so it can't come back from here. Run photos verify to see what to fix.";
 export const VERIFY_DAMAGED_TEXT = "The record of the last check can't be read, so it can't come back from here. Run photos verify to check it again.";
 
@@ -82,6 +97,8 @@ export interface EntryView {
     extra?: string;
     facts: string;
     eligibility: Eligibility;
+    /** On the live entry: what it changed. */
+    changed?: ChangedView;
 }
 
 export interface ImpactLine {
@@ -176,13 +193,36 @@ export function byPhrase(actor: string): string {
     return ` by you, ${actorPhrase(actor)}`;
 }
 
-function counts(set: ChangeSet, noun: string, nouns: string, verbs: { added: string; removed: string; changed: string }, order: ('removed' | 'added' | 'changed')[]): string[] {
+/** Up to this many are named in an entry's line. More read as a count. */
+const NAMED_MOST = 3;
+const NAME_MOST = 40;
+const listed = (parts: readonly string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
+const shortened = (name: string) => (name.length > NAME_MOST ? `${name.slice(0, NAME_MOST).replace(/[\s,;:.]+\S*$/, '')}…` : name);
+
+/** What an entry's line calls the records it changed, from the two revisions it compares. */
+export interface ChangeNames {
+    series: (id: string) => string;
+    photo: (id: string) => string;
+}
+
+type Verbs = [key: keyof ChangeSet, verb: string][];
+
+/** "changed Monsoon and Winter Lights", or "changed 5 series" past three, or where two share a name and naming them says less than their number. */
+function changeParts(set: ChangeSet, noun: string, nouns: string, verbs: Verbs, nameOf?: (id: string) => string): string[] {
     const parts: string[] = [];
-    for (const key of order) {
+    let counted = false;
+    for (const [key, verb] of verbs) {
         const n = set[key].length;
         if (n === 0) continue;
-        // The noun goes on the first count only: "2 photographs added, 1 removed".
-        parts.push(parts.length === 0 ? verbs[key].replace('%', `${n} ${n === 1 ? noun : nouns}`) : verbs[key].replace('%', String(n)));
+        const names = nameOf && n <= NAMED_MOST ? set[key].map((id) => shortened(nameOf(id))) : [];
+        if (names.length > 0 && new Set(names).size === n) {
+            // A photograph's name alone could be a series'.
+            parts.push(`${verb} ${noun === 'series' ? '' : `the ${n === 1 ? noun : nouns} `}${listed(names)}`);
+            continue;
+        }
+        // The noun goes on the first count only: "added 2 photographs, removed 1".
+        parts.push(counted ? `${verb} ${n}` : `${verb} ${n} ${n === 1 ? noun : nouns}`);
+        counted = true;
     }
     return parts;
 }
@@ -197,31 +237,24 @@ export interface SiteChange {
     order: boolean;
 }
 
-/** The site's part of a change, in a list's or a restore's words. */
-function siteWords(changed: boolean, site: SiteChange | undefined, restore: boolean): string[] {
+/** The site's part of a change. */
+function siteWords(changed: boolean, site: SiteChange | undefined): string[] {
     if (!changed) return [];
-    if (!site || (!site.featured && !site.order)) return [restore ? "changed Home's featured series or the order of series on Work" : "Home's featured series or the order of series on Work changed"];
-    return [
-        ...(site.featured ? [restore ? "changed Home's featured series" : "Home's featured series changed"] : []),
-        ...(site.order ? [restore ? 'changed the order of series on Work' : 'the order of series on Work changed'] : []),
-    ];
+    if (!site || (!site.featured && !site.order)) return ["changed Home's featured series or the order of series on Work"];
+    return [...(site.featured ? ["changed Home's featured series"] : []), ...(site.order ? ['changed the order of series on Work'] : [])];
 }
 
-/** A publish's change against its parent: "2 photographs added, 1 removed, 1 series changed". Null when nothing differs. */
-export function publishWords(changes: RevisionChanges, site?: SiteChange): string | null {
-    const verbs = { added: '% added', removed: '% removed', changed: '% changed' };
-    const order: ('added' | 'removed' | 'changed')[] = ['added', 'removed', 'changed'];
-    const parts = [...counts(changes.photos, 'photograph', 'photographs', verbs, order), ...counts(changes.series, 'series', 'series', verbs, order), ...siteWords(changes.site, site, false)];
+/** A change in one line, series first: which ones, then their photographs, then the site's own lists. Null when nothing differs. */
+function changeWords(changes: RevisionChanges, verbs: Verbs, site?: SiteChange, names?: ChangeNames): string | null {
+    const parts = [...changeParts(changes.series, 'series', 'series', verbs, names?.series), ...changeParts(changes.photos, 'photograph', 'photographs', verbs, names?.photo), ...siteWords(changes.site, site)];
     return parts.length ? parts.join(', ') : null;
 }
 
-/** A restore's change against the revision it replaced, in the dialog's verbs: "removed 2 photographs, brought back 1, changed 1 series". */
-export function restoreWords(changes: RevisionChanges, site?: SiteChange): string | null {
-    const verbs = { removed: 'removed %', added: 'brought back %', changed: 'changed %' };
-    const order: ('removed' | 'added' | 'changed')[] = ['removed', 'added', 'changed'];
-    const parts = [...counts(changes.photos, 'photograph', 'photographs', verbs, order), ...counts(changes.series, 'series', 'series', verbs, order), ...siteWords(changes.site, site, true)];
-    return parts.length ? parts.join(', ') : null;
-}
+/** A publish's change against its parent: "changed Monsoon and Winter Lights, added 5 photographs". */
+export const publishWords = (changes: RevisionChanges, site?: SiteChange, names?: ChangeNames) => changeWords(changes, [['added', 'added'], ['removed', 'removed'], ['changed', 'changed']], site, names);
+
+/** A restore's change against the revision it replaced, in the dialog's verbs: "removed Harvest, brought back 5 photographs". */
+export const restoreWords = (changes: RevisionChanges, site?: SiteChange, names?: ChangeNames) => changeWords(changes, [['removed', 'removed'], ['added', 'brought back'], ['changed', 'changed']], site, names);
 
 // The list.
 
@@ -235,6 +268,10 @@ export interface EntryInput {
     replaced?: RevisionChanges | null;
     /** For a shown entry whose change touched the site: which of its two lists changed. */
     site?: SiteChange;
+    /** For the live entry: what it changed, and what can go back. */
+    changed?: ChangedView;
+    /** For a shown entry: the names of what it changed. */
+    names?: ChangeNames;
 }
 
 /** What one planRollback() said about a revision, for its entry. */
@@ -348,7 +385,7 @@ function entryOf(row: EntryInput, index: Map<string, EntryInput>, liveRow: Entry
 
     let from: string;
     if (restore) {
-        const words = row.replaced ? restoreWords(row.replaced, row.site) : null;
+        const words = row.replaced ? restoreWords(row.replaced, row.site, row.names) : null;
         from = row.replaced === undefined || row.replaced === null ? `${replaced}.` : `${replaced}: ${words ?? 'nothing visitors see changed'}.`;
     } else if (summary === null) {
         from = activation.previousRevisionId === null ? 'The first revision.' : `${replaced}.`;
@@ -357,7 +394,7 @@ function entryOf(row: EntryInput, index: Map<string, EntryInput>, liveRow: Entry
     } else {
         const parent = numberOf(summary.parentRevisionId);
         const lead = parent === null ? 'Replaced an earlier revision' : `Replaced revision ${parent}`;
-        from = summary.changes === null ? `${lead}.` : `${lead}: ${publishWords(summary.changes, row.site) ?? 'nothing visitors see changed'}.`;
+        from = summary.changes === null ? `${lead}.` : `${lead}: ${publishWords(summary.changes, row.site, row.names) ?? 'nothing visitors see changed'}.`;
     }
 
     const extra = [
@@ -366,7 +403,8 @@ function entryOf(row: EntryInput, index: Map<string, EntryInput>, liveRow: Entry
     ].filter(Boolean).join(' ');
 
     const eligibility = ((): Eligibility => {
-        if (live) return { type: 'text', text: LIVE_TEXT, tone: 'quiet' };
+        // Its Live now badge says it all.
+        if (live) return { type: 'none' };
         if (summary === null) return { type: 'text', text: UNREADABLE_TEXT, tone: 'alert' };
         if (liveRow && liveRow.activation.revisionId === activation.revisionId) {
             const day = dayToken(liveRow.activation.committedAt ?? liveRow.activation.startedAt);
@@ -396,6 +434,7 @@ function entryOf(row: EntryInput, index: Map<string, EntryInput>, liveRow: Entry
         ...(extra ? { extra } : {}),
         facts: `Entry ${activation.sequence} · ${hashOf(activation.revisionId)}`,
         eligibility,
+        ...(live && row.changed ? { changed: row.changed } : {}),
     };
 }
 
@@ -662,7 +701,7 @@ export interface OutcomeFacts {
 }
 
 /**
- * Who made the live revision live, in one sentence, the way 16-3's answers
+ * Who made the live revision live, in one sentence, the way #16's answers
  * say it (publish-facts.ts's publisherLine()), so one fact reads the same
  * everywhere on the screen. The time is a token, named where it's rendered.
  */

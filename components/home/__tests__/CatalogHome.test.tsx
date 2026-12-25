@@ -1655,17 +1655,17 @@ describe('CatalogHome', () => {
         expect(busy()).toEqual([]);
       });
 
-      it('mounts only the photograph on screen, the one it moves to, and the one after that, and lets the one before go once it has faded', async () => {
+      it('mounts only the photograph on screen, the one it moves to, and the one after that, and lets the ones before go once it has covered them', async () => {
         await renderHome();
         load(3);
         click('Next photograph');
         load(0);
         click('Next photograph');
         load(4);
-        // 3 is long gone; 0 is fading out, 4 is on screen, 1 is next.
-        expect(new Set(mountedIds())).toEqual(new Set([id(0), id(4), id(1)]));
+        // 3 and 0 hold beneath 4, which is on its way in, and 1 is next.
+        expect(new Set(mountedIds())).toEqual(new Set([id(3), id(0), id(4), id(1)]));
         act(() => {
-          fireEvent.transitionEnd(document.querySelector(`[data-photo-id="${id(0)}"]`)!, { propertyName: 'opacity' });
+          fireEvent.transitionEnd(document.querySelector(`[data-photo-id="${id(4)}"]`)!, { propertyName: 'opacity' });
         });
         expect(new Set(mountedIds())).toEqual(new Set([id(4), id(1)]));
       });
@@ -2305,7 +2305,7 @@ describe('CatalogHome', () => {
     });
   });
 
-  describe('framing, the Work link and the position (#4, v2.0.0 B7)', () => {
+  describe('framing, the Work link and the position (#4)', () => {
     const slideOf = (n: number) => document.querySelector<HTMLElement>(`[data-photo-id="${id(n)}"]`)!;
     /** Home opening on 3 framed on (0.25, 0.75), and 0, the one after it, a contain crop. */
     const framed = () =>
@@ -2324,13 +2324,13 @@ describe('CatalogHome', () => {
       expect(slideImage(3)?.style.getPropertyValue('--focal-x')).toBe('');
     });
 
-    it('rounds the focal percentages to two places (B7 review)', async () => {
+    it('rounds the focal percentages to two places (#205)', async () => {
       // 0.07 * 100 is 7.000000000000001 in floating point.
       await renderHome(published({ photos: ORDER.map((n) => photo(n, n === 3 ? { focalPoint: { x: 0.07, y: 1 / 3 } } : {})) }));
       expect([slideOf(3).style.getPropertyValue('--focal-x'), slideOf(3).style.getPropertyValue('--focal-y')]).toEqual(['7%', '33.33%']);
     });
 
-    it('marks each slide decoded once its image has, which is when a contain slide drops its LQIP (B7 review)', async () => {
+    it('marks each slide decoded once its image has, which is when a contain slide drops its LQIP (#205)', async () => {
       await renderHome(framed());
       expect(slideOf(3)).not.toHaveAttribute('data-decoded');
       load(3);
@@ -2341,7 +2341,7 @@ describe('CatalogHome', () => {
       expect(slideOf(0)).toHaveAttribute('data-decoded', '');
     });
 
-    it("asks a contain slide for #6's contain rung, and the opening's preload follows it (B7 review)", async () => {
+    it("asks a contain slide for #6's contain rung, and the opening's preload follows it (#205)", async () => {
       const { default: CatalogHome } = await import('../CatalogHome');
       const home = published({ photos: ORDER.map((n) => photo(n, n === 3 ? { crop: 'contain' } : {})) });
       const host = document.createElement('div');

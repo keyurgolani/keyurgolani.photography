@@ -22,7 +22,7 @@ import { expectSingleTapActivates } from './support/touch';
 // payload, the /gallery 308, the #1 surface checks, Enter and a single tap on
 // an entry, and the cover fallback. Each entry is a heading link named by its
 // title, its statement and count its description, its ::after the whole
-// entry's target and ring in every theme (#171, B3). Each project's worker
+// entry's target and ring in every theme (#171). Each project's worker
 // publishes its own fixture catalog and serves it from a second `next start`,
 // so the harness server stays unpublished for every other spec. Try again
 // after a missing pointer has a server of its own, which has never loaded.
@@ -153,7 +153,7 @@ const entry = (page: Page, slug: string) => page.getByRole('main').locator(`a[hr
 /** The entry's list item: its cover, title, statement and count. */
 const items = (page: Page) => page.getByRole('main').getByRole('listitem');
 // `has` is queried inside each list item, so it names the link from there: `entry`'s main, which no list item holds,
-// would match none, and every wait on the item would run out (B3's CI).
+// would match none, and every wait on the item would run out (#200's CI).
 const item = (page: Page, slug: string) => items(page).filter({ has: page.locator(`a[href="/work/${slug}"]`) });
 /** Where an entry draws its target and its ring: the link's ::after, stretched over the whole entry. */
 const STRETCHED = { pseudo: '::after' } as const;
@@ -305,9 +305,9 @@ for (const theme of THEMES) {
             const own = await measure(link);
             expect(own.outline.style, `${series.slug}'s title draws no ring of its own`).toBe('none');
             expect(own.boxShadow, `${series.slug}'s title draws no band of its own`).toBe('none');
-            // The ring never paints over the copy (B3's review, 1): every line of the title, statement and count lies
+            // The ring never paints over the copy (#200's review): every line of the title, statement and count lies
             // inside the target shrunk by what the ring paints, its outline and band (width plus offset). Keyboard focus
-            // can move the page: an entry partly off screen is revealed in the frame after the focus (B10), so the
+            // can move the page: an entry partly off screen is revealed in the frame after the focus (#212), so the
             // target and the copy are both measured once focus has settled, at one scroll position. The target measured
             // above, before the focus, is from before that scroll.
             const scrollAt = await listItem.evaluate(
@@ -346,7 +346,7 @@ for (const theme of THEMES) {
 /** Each entry's target, the link's ::after, in Work order. */
 const targets = async (page: Page) => Promise.all(PUBLISHED.map((series) => measure(entry(page, series.slug), STRETCHED).then((m) => m.box)));
 
-// B3's review, 1: the target grows past the copy by the ring's width and offset, so it must still stay on screen at the
+// #200's review: the target grows past the copy by the ring's width and offset, so it must still stay on screen at the
 // narrowest phone, inside the gutter where the theme has one, and two neighbours' must never meet at the narrowest
 // column gap, at 768.
 test.describe('the grown target', () => {
@@ -379,8 +379,8 @@ test.describe('the grown target', () => {
     }
 });
 
-// Work's revision marker (#171, B3): the list carries the revision its entries came from, as Home's main (B6) and the
-// series page's main (B4) do, for B12's freshness rows.
+// Work's revision marker (#171): the list carries the revision its entries came from, as Home's main (#202) and the
+// series page's main (#190) do, for #218's freshness rows.
 test('the series list carries the served revision, the one /api/ready names', async ({ page, request }) => {
     await openWork(page);
     expect(revisionId, 'the publish named its revision').toMatch(/^rev_/);
@@ -388,7 +388,7 @@ test('the series list carries the served revision, the one /api/ready names', as
     await expect(page.locator('[data-catalog-revision]')).toHaveCount(1);
     const ready = (await (await request.get(`${origin()}/api/ready`)).json()) as { revisionId: string | null };
     expect(ready.revisionId).toBe(revisionId);
-    // In the server HTML too, so B12 reads it without a script.
+    // In the server HTML too, so #218 reads it without a script.
     const html = await (await request.get(`${origin()}/work`)).text();
     expect(html).toMatch(new RegExp(`<ul [^>]*data-catalog-revision="${revisionId}"`));
 });
@@ -408,6 +408,50 @@ test('Tab reaches the entries right after SiteNav, in order, and Enter opens the
     await expect(page).toHaveURL(`${origin()}/work/${PUBLISHED[1].slug}`);
 });
 
+test("the browser's Back and Forward between Work and a series move the page as a press does, each to where it was left, with focus on its link", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await openWork(page);
+    // The last series whose cover's files are there: a fallback has nothing to move.
+    const link = page.getByRole('main').getByRole('link', { name: 'Fixture field' });
+    const slug = new URL((await link.getAttribute('href')) ?? '', origin()).pathname;
+    await link.focus();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    const settled = async () => {
+        let last = -1;
+        await expect.poll(async () => {
+            const now = await page.evaluate(() => window.scrollY);
+            const still = now === last;
+            last = now;
+            return still;
+        }).toBe(true);
+        return last;
+    };
+    const top = await settled();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(`${origin()}${slug}`);
+    await expect(page.locator('#series-title')).toBeVisible();
+    await page.evaluate(() => {
+        const counted = window as unknown as { kgMoves: number };
+        counted.kgMoves = 0;
+        const start = document.startViewTransition.bind(document);
+        document.startViewTransition = (update) => {
+            counted.kgMoves += 1;
+            return start(update);
+        };
+    });
+    const moves = () => page.evaluate(() => (window as unknown as { kgMoves: number }).kgMoves);
+    await page.evaluate(() => window.scrollTo({ top: 60, behavior: 'instant' }));
+    const seriesTop = await settled();
+    await page.goBack();
+    await expect(link).toBeFocused();
+    expect(await moves()).toBe(1);
+    expect(Math.abs((await settled()) - top)).toBeLessThanOrEqual(1);
+    await page.goForward();
+    await expect(page.locator('#series-title')).toBeVisible();
+    await expect.poll(moves).toBe(2);
+    expect(Math.abs((await settled()) - seriesTop)).toBeLessThanOrEqual(1);
+});
+
 test('Top, after the last entry, brings back the navigation and puts focus on the title', async ({ page }) => {
     await openWork(page);
     await entry(page, PUBLISHED[PUBLISHED.length - 1].slug).focus();
@@ -423,7 +467,7 @@ test('Top, after the last entry, brings back the navigation and puts focus on th
     await expect(entry(page, PUBLISHED[0].slug)).toBeFocused();
 });
 
-// B3's body, item 93, in B10: the browser scrolls only the focused title into view, so Shift+Tab back up the list
+// #212: the browser scrolls only the focused title into view, so Shift+Tab back up the list
 // could leave a cover's top above the screen, and Tab down it, where Chromium centres the title, could too. Keyboard
 // focus on an entry brings the whole entry into view, in the frame after the browser's own scroll. The room is the
 // screen less html's scroll paddings, as expectNotObscured() measures it: an entry that fits it scrolls into it, one
@@ -433,7 +477,7 @@ test.describe('Tab down and Shift+Tab back up Work', () => {
 
     /**
      * Where the focused entry sits once its reveal has run, two frames after the focus, with no wait for a scroll: its
-     * target and ring, the link's ::after (B3), which reaches past the entry by --work-reach, its cover's
+     * target and ring, the link's ::after (#200), which reaches past the entry by --work-reach, its cover's
      * top, its title, and the room between the root scroll paddings, as expectNotObscured() measures it.
      */
     async function placed(page: Page, slug: string) {
@@ -491,6 +535,20 @@ test.describe('Tab down and Shift+Tab back up Work', () => {
             }
         });
     }
+});
+
+test("the browser's Forward to a series puts focus back on the link that had it when Back left", async ({ page }) => {
+    await openWork(page);
+    const link = entries(page).first();
+    await link.focus();
+    await page.keyboard.press('Enter');
+    const photo = page.locator('ol a[id^="photo-"]').first();
+    await photo.focus();
+    await expect(photo).toBeFocused();
+    await page.goBack();
+    await expect(link).toBeFocused();
+    await page.goForward();
+    await expect(photo).toBeFocused();
 });
 
 test('one tap on an entry opens its series', async ({ page }, testInfo) => {
@@ -657,7 +715,7 @@ async function settled(count: () => number): Promise<void> {
         .toBe(true);
 }
 
-// #6 item 9 (B10): an entry's link prefetches its series only on intent, through IntentPrefetchLink. Coming into view
+// #6 item 9: an entry's link prefetches its series only on intent, through IntentPrefetchLink. Coming into view
 // prefetches nothing.
 test('pointing at or focusing an entry prefetches that series, and only once the visitor does', async ({ page, isMobile }) => {
     const asked: string[] = [];
@@ -685,7 +743,7 @@ test('pointing at or focusing an entry prefetches that series, and only once the
     expect(new Set(asked)).toEqual(new Set([`/work/${PUBLISHED[1].slug}`, `/work/${PUBLISHED[2].slug}`]));
 });
 
-// #171's request check, moved from B1 to B10: it can't pass while each entry's Link prefetches its series as it
+// #171's request check, moved from #191 to #212: it can't pass while each entry's Link prefetches its series as it
 // comes into view, since this build prefetches force-dynamic pages.
 test.describe('on a phone held sideways', () => {
     test.skip(({ isMobile }) => isMobile, 'It sets its own sizes. The desktop project covers it.');
@@ -800,7 +858,7 @@ const asHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;
 test('the server HTML holds the h1, and every published series title and short statement, in Work order', async ({ request }) => {
     const html = await (await request.get(`${origin()}/work`)).text();
     expect(html).toMatch(/<h1[^>]*>Bodies of work<\/h1>/);
-    // Each title is its h2's one link (#171, B3).
+    // Each title is its h2's one link (#171).
     const titles = [...html.matchAll(/<h2[^>]*><a [^>]*>([^<]*)<\/a><\/h2>/g)].map(([, title]) => title);
     expect(titles).toEqual(PUBLISHED.map((series) => asHtml(series.title)));
     let from = 0;
@@ -896,7 +954,7 @@ test.describe('at 320 px with 200% text', () => {
     });
 });
 
-// #171 (B3), from the old Work browser suite: a missing pointer gives #21's 500 with Try again and no path, and once
+// #171, from the old Work browser suite: a missing pointer gives #21's 500 with Try again and no path, and once
 // the pointer is back, Try again brings the entries back with no reload. It needs a server that has never loaded a
 // revision: one that has serves its last revision while the pointer is missing (lib/catalog/public-reader.ts). So it
 // has a catalog and a server of its own, and the rest of the file never sees its pointer go.

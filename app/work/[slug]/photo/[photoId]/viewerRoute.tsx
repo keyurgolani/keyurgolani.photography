@@ -3,10 +3,12 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 import Failed from '@/components/site/Failed';
 import Missing from '@/components/site/Missing';
+import StructuredData from '@/components/site/StructuredData';
 import StoryViewer from '@/components/viewer/StoryViewer';
 import { DESCRIPTION_PENDING_COPY } from '@/lib/catalog/projections/viewer';
 import { CatalogUnavailableError, publicRoutes } from '@/lib/catalog/public-reader';
 import { redirectLocation } from '@/lib/site/redirect';
+import { photographData } from '@/lib/site/structuredData';
 import { answerFor, seriesLeftFor, type ViewerRouteProps } from './viewerLookup';
 
 /**
@@ -48,13 +50,17 @@ async function viewerAnswer({ params, searchParams }: ViewerRouteProps, { interc
             const { viewer } = result;
             const step = (id: string | null) => (id === null ? null : publicRoutes.photoHref(viewer.series.slug, id));
             return (
-                <StoryViewer
-                    viewer={viewer}
-                    closeHref={publicRoutes.seriesHref(viewer.series.slug, { focusPhotoId: viewer.photo.id })}
-                    previousHref={step(viewer.previousPhotoId)}
-                    nextHref={step(viewer.nextPhotoId)}
-                    pendingCopy={viewer.photo.descriptionPending ? DESCRIPTION_PENDING_COPY : null}
-                />
+                <>
+                    <StoryViewer
+                        viewer={viewer}
+                        closeHref={publicRoutes.seriesHref(viewer.series.slug, { focusPhotoId: viewer.photo.id })}
+                        previousHref={step(viewer.previousPhotoId)}
+                        nextHref={step(viewer.nextPhotoId)}
+                        pendingCopy={viewer.photo.descriptionPending ? DESCRIPTION_PENDING_COPY : null}
+                    />
+                    {/* On the page itself, which is what a search engine opens, not each step a visitor takes from it. */}
+                    {!intercepted && <StructuredData data={photographData(viewer)} />}
+                </>
             );
         }
     }

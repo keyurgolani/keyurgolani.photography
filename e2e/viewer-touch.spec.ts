@@ -13,7 +13,7 @@ import { CLAIM_SLOP, PEEK_GAP, SETTLE_SLOW, rubberBand } from '../components/vie
 // #9 PR 2: touch and presentation, on #7's published fixture. Swipes run on
 // the touch projects: real touches through CDP on `mobile`, and synthetic
 // pointer events on `mobile-webkit`, where Playwright sends only whole taps
-// (support/touch.ts). The arrow keys under the open modal (review finding 3)
+// (support/touch.ts). The arrow keys under the open modal
 // run on all three projects, so WebKit's focus after a tap is covered.
 // Reduced motion, 200% zoom, the #1 checks on the modal, and Enter and Space
 // on its buttons run on desktop and mobile, as the contract asks. The page
@@ -927,12 +927,12 @@ test.describe('double-tap', () => {
         }
     });
 
-    test('a double-tap that zooms out where Previous or Next sit unzoomed presses neither, and the Viewer stays', async ({ page }) => {
-        // Zoomed out, the stage shrinks, and the second tap's click would land on whatever now sits under the finger.
-        // Only real touches make that click, so this runs on Chromium; WebKit's synthetic taps make none.
+    test('a double-tap that zooms out right above Previous or Next presses neither, and the Viewer stays', async ({ page }) => {
+        // The second tap's click lands on whatever sits under the finger once zoomed out. Only real touches make that
+        // click, so this runs on Chromium; WebKit's synthetic taps make none.
         runsOn(test.info(), 'mobile');
-        // The tall photograph between two others: zoomed, it's taller than the fixed stage (9a), so the stage grows over
-        // the arrows' row. A 3:2 one zoomed is shorter than the stage, which then keeps its height and covers nothing.
+        // The tall photograph between two others: zoomed, it's taller than the fixed stage (9a), which keeps its height, so
+        // it fills the stage to the arrows' row and never covers them.
         await page.goto(`${origin()}${href(SHAPES[1], 'shapes')}`);
         await waitForHydration(page);
         await expect(header(page)).toContainText('2 / 3');
@@ -942,10 +942,13 @@ test.describe('double-tap', () => {
             const zoom = button(page, 'Zoom');
             await zoom.tap();
             await expect(zoom).toHaveAttribute('aria-pressed', 'true');
-            const onPhotograph = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-zoomed]') != null, at);
-            expect(onPhotograph, `zoomed, the photograph covers where ${name} sits unzoomed`).toBe(true);
+            expect(await centerOf(button(page, name)), `zoomed, ${name} stays where it was`).toEqual(at);
+            const stage = (await page.locator('[data-zoomed]').boundingBox())!;
+            const above = { x: at.x, y: stage.y + stage.height - 4 };
+            const onPhotograph = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-zoomed]') != null, above);
+            expect(onPhotograph, `zoomed, the photograph runs down to ${name}`).toBe(true);
             await settled(page);
-            await doubleTap(page, at);
+            await doubleTap(page, above);
             await expect(zoom).toHaveAttribute('aria-pressed', 'false');
             await page.waitForTimeout(300);
             await expect(page).toHaveURL(`${origin()}${href(SHAPES[1], 'shapes')}`);

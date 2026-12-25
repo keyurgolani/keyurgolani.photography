@@ -195,7 +195,7 @@ describe("a series' sequence", () => {
         await press(down);
         expect(down).toHaveFocus();
         const on = within(sequence()).getAllByRole('button').filter((button) => button.getAttribute('aria-disabled') !== 'true');
-        // It shows at its new place already, where further presses move it on (m-383). A number only opens its form, whose own buttons are off.
+        // It shows at its new place already, where further presses move it on. A number only opens its form, whose own buttons are off.
         expect(on.filter((button) => button.dataset.control !== 'place').map((button) => button.getAttribute('aria-label'))).toEqual(['Move up: 2. Ferry at dawn', 'Move down: 2. Ferry at dawn']);
         await press(screen.getByRole('button', { name: 'Remove: 1. harbor-2.jpg' }));
         expect(sent.forms).toHaveLength(1);
@@ -396,10 +396,14 @@ describe('the cover and the opening photograph', () => {
         expect(form.getByRole('radio', { name: 'At the point below' })).toBeChecked();
         expect(form.getByLabelText('Across, %')).toHaveValue(40);
         expect(form.getByLabelText('Down, %')).toHaveValue(25.5);
-        expect(form.getByRole('group', { name: 'Focal point' })).toHaveAccessibleDescription(/0% across is the left edge/);
+        expect(form.getByLabelText('Across, %')).toHaveAccessibleDescription('0% across is the left edge, and 0% down the top.');
         fireEvent.change(form.getByLabelText('Cover photograph'), { target: { value: P(2) } });
         // The point was the other photograph's.
         expect(form.getByRole('radio', { name: 'None: crop around the middle' })).toBeChecked();
+        // With none there's no number to give.
+        expect(form.queryByLabelText('Across, %')).toBeNull();
+        expect(form.queryByLabelText('Down, %')).toBeNull();
+        fireEvent.click(form.getByRole('radio', { name: 'At the point below' }));
         fireEvent.change(form.getByLabelText('Across, %'), { target: { value: '60' } });
         await press(form.getByRole('button', { name: 'Set cover' }));
         expect(sent.forms).toEqual([{ action: 'series', fields: { photoId: P(2), focal: 'set', focalX: '60', focalY: '50', ...CARRIED, op: 'cover' } }]);
@@ -439,6 +443,7 @@ describe('the cover and the opening photograph', () => {
         const picture = form.querySelector<HTMLImageElement>('[data-focal] img')!;
         expect(picture).toHaveAttribute('src', '/thumb-2.webp');
         const box = picture.parentElement!;
+        expect(within(form).getByText('Press the photograph where a crop should keep its centre.')).toBeInTheDocument();
         // Only a pointer's way in: the list and the two numbers say the same to a screen reader.
         expect(box).toHaveAttribute('aria-hidden', 'true');
         expect(box.querySelector('span')).toBeNull();
@@ -539,7 +544,7 @@ describe('chapters', () => {
         expect(form.getByLabelText('Chapter title')).toHaveValue('');
     });
 
-    it('keeps a typed title and its start in the tab, for its own series, until the chapter is added (left-2)', async () => {
+    it('keeps a typed title and its start in the tab, for its own series, until the chapter is added', async () => {
         const note = 'Not saved yet. Kept in this tab.';
         const show = (id: string, photos = order().photos) => render(<ChapterEditor seriesId={id} order={order({ photos })} activeRevisionId={LIVE} />);
         const form = () => within(screen.getByRole('form', { name: 'Add a chapter' }));

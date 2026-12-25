@@ -77,8 +77,8 @@
   justify-content: center;
   width: 2rem;
   height: 2rem;
-  /* The mark's own tokens, which only Black sets: its KG is filled, a white disc with black letters (the OLED review's
-     P2-1), the one lit mark on a page of type on nothing. Elsewhere today's ring on the page's ink. */
+  /* The mark's own tokens, which only Black sets: its KG is filled, a white disc with black letters (the OLED
+     review), the one lit mark on a page of type on nothing. Elsewhere today's ring on the page's ink. */
   border: 1px solid var(--gah-mark-rule, var(--gah-rule-strong));
   border-radius: 50%;
   background: var(--gah-mark-fill, none);
@@ -175,9 +175,9 @@
   color: var(--gah-ink);
 }
 
-/* Down a long page on a phone: above the screen until the visitor scrolls up (returningMenu.ts), then over the page, glass
-   since photographs pass under it. Fixed, not sticky: a browser scrolls the page towards a sticky menu's own place as the
-   keyboard moves in it. SiteNav keeps its room at the page's top, so nothing below moves. */
+/* Down a long page: above the screen until the visitor scrolls up (returningMenu.ts), then over the page, glass since
+   photographs pass under it. Fixed, not sticky: a browser scrolls the page towards a sticky menu's own place as the keyboard
+   moves in it. SiteNav keeps its room at the page's top, so nothing below moves. */
 nav.nav[data-menu] {
   position: fixed;
   z-index: 3;

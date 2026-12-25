@@ -133,7 +133,7 @@ describe('imageWatcher --once', { timeout: 120_000 }, () => {
         expect(run.output).toContain(`Library root not found: ${lib.root}`);
         expect(fs.existsSync(lib.root)).toBe(false);
         expect(newestRegistryVersion(data.root)).toBe(0);
-        // A6 (#17): reported in the data root's inbox, for photos status --check.
+        // #17: reported in the data root's inbox, for photos status --check.
         expect(await readLibraryItem(data.root)).toMatchObject({ type: 'library-unavailable', status: 'open', derivedFacts: { library: { cause: 'missing' } } });
     });
 
@@ -236,7 +236,7 @@ describe('imageWatcher --watch', { timeout: 120_000 }, () => {
         expect(watcher.output).toMatch(/Library root (removed|disappeared): /);
     });
 
-    it('reports the library unavailable in the data root before it exits on a root that disappears (A6)', async () => {
+    it('reports the library unavailable in the data root before it exits on a root that disappears (#196)', async () => {
         lib = await createTempLibrary({ fixtures: 'basic' });
         data = createTempDataRoot();
         const root = data.root;

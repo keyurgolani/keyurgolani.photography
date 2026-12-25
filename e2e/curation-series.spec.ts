@@ -11,6 +11,7 @@ import { startCatalogServer, READY_TIMEOUT, type CatalogServer } from './support
 import { signIn, startCuratorServer, type CuratorServer } from './support/curatorServer';
 import { expectFocusRingVisible, expectRingNotClipped } from './support/focus';
 import { holdNextPost } from './support/holdPost';
+import { recordLive } from './support/liveRecord';
 import { checkSurface } from './support/surface';
 import { waitForHydration } from './support/hydration';
 import { expectMinTargetSize } from './support/targets';
@@ -466,6 +467,7 @@ test('changes a placed photograph\'s words in its row, keeps them through a relo
     await name.click();
     await expect(title).toHaveValue('A fixture title');
     await row.getByRole('textbox', { name: /^Caption: / }).fill('A fixture caption. Not real copy.');
+    await row.getByRole('textbox', { name: /^Location: / }).fill('A fixture place');
     await page.keyboard.press('Tab');
     await checkSurface(page, { controls: [row.getByRole('button'), row.getByRole('textbox')] });
     await row.getByRole('button', { name: /^Save words/ }).click();
@@ -473,13 +475,95 @@ test('changes a placed photograph\'s words in its row, keeps them through a relo
     await expect(name).toBeFocused();
     await expect(name).toHaveText('A fixture title');
     await expect(row).not.toContainText('Words not saved yet');
-    expect(await photo()).toMatchObject({ version: start.version + 1, title: 'A fixture title', caption: 'A fixture caption. Not real copy.', alt: start.alt });
+    expect(await photo()).toMatchObject({ version: start.version + 1, title: 'A fixture title', caption: 'A fixture caption. Not real copy.', location: 'A fixture place', alt: start.alt });
     await page.getByRole('button', { name: 'Put it back: A fixture title had other words before' }).click();
     await expect(answerIn(page, 'Sequence', 'done')).toHaveText(/^Put the words of .+ back as they were\./);
     const { version, ...after } = await photo();
     const { version: was, ...before } = start;
     expect(version).toBe(was + 2);
     expect(after).toEqual(before);
+});
+
+test('describes the photographs without a description one after another, and loses nothing typed to a reload, Skip, a lost answer or a second tab (round five)', async ({ page, context }) => {
+    const { root } = data();
+    const photo = async (id: string) => (await readAuthoredRecord(root, 'photo', id)) as AuthoredPhoto;
+    const held = (await record(HARBOR.id)).photoIds.slice(0, 2);
+    const start = await Promise.all(held.map(photo));
+    for (const one of start) await writeAuthoredRecord({ ...one, alt: null }, { expectedVersion: one.version, root });
+    const [first, second] = held;
+
+    await open(page, `/curation/series/${HARBOR.id}`);
+    await expect(page.locator(`[data-photo="${first}"]`)).toContainText('No description');
+    const heard = await recordLive(page, '[data-page-announcer], [data-view-announcer]');
+    await page.getByRole('link', { name: 'Describe the 2 without a description' }).click();
+    await expect(page).toHaveURL(`${curatorOrigin()}/curation/series/${HARBOR.id}?describe=1`);
+    const form = page.getByRole('form', { name: /^Words of / });
+    const description = form.getByRole('textbox', { name: /^Description: / });
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
+    await expect(description).toBeFocused();
+    await expect(description).toBeInViewport();
+    // The same address but for its query, and still said, once (#266).
+    await expect.poll(heard).toEqual(['Descriptions']);
+    await form.locator('summary').click();
+    await page.keyboard.press('Tab');
+    await checkSurface(page, { controls: [form.getByRole('button'), form.getByRole('textbox')] });
+    // Chromium gives a summary no role, so the names check above can't read its own words.
+    await expectMinTargetSize(form.locator('summary'));
+    await expectFocusRingVisible(form.locator('summary'));
+    await expectRingNotClipped(form.locator('summary'));
+
+    // Skipped half written, and read again: it's there once this one comes round.
+    await description.fill('Half a sentence.');
+    await form.getByRole('button', { name: /^Skip: / }).click();
+    await expect(page).toHaveURL(new RegExp(`\\?describe=${second}$`));
+    await expect(description).toHaveValue('');
+    await description.fill('A second fixture description.');
+    await page.reload();
+    await waitForHydration(page);
+    await expect(description).toHaveValue('A second fixture description.');
+    // A save the server made, whose answer never came, is written once.
+    await page.route('**/curation/series/**', async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback();
+        await route.fetch();
+        await route.abort();
+    });
+    await form.getByRole('button', { name: /^Save and next: / }).click();
+    await expect.poll(async () => (await photo(second)).alt).toMatchObject({ kind: 'described', text: 'A second fixture description.' });
+    await expect(form.getByRole('button', { name: /^Save and next: / })).toBeVisible();
+    await expect(description).toHaveValue('A second fixture description.');
+    await page.unroute('**/curation/series/**');
+    const written = (await photo(second)).version;
+    await page.reload();
+    await waitForHydration(page);
+    await expect(description).toHaveValue('A second fixture description.');
+    await form.getByRole('button', { name: /^Save and next: / }).click();
+    await expect(page.getByRole('heading', { name: '1 still has no description' })).toBeFocused();
+    expect((await photo(second)).version).toBe(written);
+
+    // A second tab describes the first meanwhile: this one writes over nothing, and offers what was typed here.
+    await page.getByRole('button', { name: 'Describe the one without a description' }).click();
+    await expect(description).toHaveValue('Half a sentence.');
+    const other = await context.newPage();
+    await open(other, `/curation/series/${HARBOR.id}?describe=1`);
+    const theirs = other.getByRole('textbox', { name: /^Description: / });
+    await expect(theirs).toHaveValue('');
+    await theirs.fill('Written in the other tab.');
+    await other.getByRole('button', { name: /^Save and next: / }).click();
+    await expect(other.getByRole('heading', { name: 'No photograph here is waiting for a description' })).toBeFocused();
+    await other.close();
+    await form.getByRole('button', { name: /^Save and next: / }).click();
+    await page.getByRole('link', { name: 'Refresh' }).click();
+    await expect(description).toHaveValue('Written in the other tab.');
+    await form.getByRole('button', { name: /^Use these words/ }).click();
+    await expect(description).toHaveValue('Half a sentence.');
+    await form.getByRole('button', { name: /^Save and next: / }).click();
+    await expect(page.getByRole('heading', { name: 'No photograph here is waiting for a description' })).toBeFocused();
+    expect((await photo(first)).alt).toMatchObject({ kind: 'described', text: 'Half a sentence.' });
+
+    // Back leaves the view, whatever it went through.
+    await page.goBack();
+    await expect(page.getByRole('heading', { level: 1, name: RENAMED.title })).toBeVisible();
+    for (const one of start) await writeAuthoredRecord({ ...one, version: (await photo(one.id)).version }, { expectedVersion: (await photo(one.id)).version, root });
 });
 
 test('reorders Work from the Series screen by keyboard, and the draft Preview shows the new order', async ({ page }) => {

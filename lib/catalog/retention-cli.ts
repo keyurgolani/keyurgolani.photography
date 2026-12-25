@@ -4,7 +4,7 @@ import { PERMANENT_TEXT } from './tombstones';
 import { GC_DIGEST_RE, GC_EXIT_CODES, runGc, runSetAside, SET_ASIDE_EXIT_CODES, type SetAsideOptions, type GcEntry, type GcKeptReason, type GcOptions, type GcPlan, type GcProtection, type GcResult } from './retention';
 
 /**
- * `photos gc` and `photos gc --apply <planDigest>`, #15's 15-3: argv
+ * `photos gc` and `photos gc --apply <planDigest>`, #15: argv
  * parsing and report text, kept here so tests can run them in-process.
  * Nothing but the CLI and its tests imports this module.
  */

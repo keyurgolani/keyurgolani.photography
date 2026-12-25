@@ -28,10 +28,10 @@ import { checkSurface } from './support/surface';
 import { expectMinTargetSize } from './support/targets';
 import { expect, test } from './support/test';
 
-// #15's 15-4: History and restore on #16's Publish screen, on both #1
+// #15: History and restore on #16's Publish screen, on both #1
 // projects, against a real data root its own curator server serves. Each
 // test rebuilds the data root in place: the History fixture (revisions 1 to
-// 3, nothing pending) or 16-3's (revision 2 live and a draft). The walk:
+// 3, nothing pending) or #16's (revision 2 live and a draft). The walk:
 // anonymous denial that replays the restore action itself; restore done;
 // refused by today's checks; changed under you; lock held; a restore while
 // a draft is pending, with its conflict in the ledger; History following a
@@ -79,7 +79,7 @@ async function open(page: Page, query = ''): Promise<void> {
 }
 
 const dialog = (page: Page) => page.locator('dialog#restore-dialog');
-// A link with role="button": it opens the dialog, and without JavaScript its URL does (build design review P2-1).
+// A link with role="button": it opens the dialog, and without JavaScript its URL does (build design review).
 const restoreLink = (page: Page, revision: number) => page.locator('#history').getByRole('button', { name: `Restore revision ${revision}`, exact: true });
 const submit = (page: Page) => page.locator('#restore-submit');
 const answer = (page: Page) => page.locator('#restore-result-heading');
@@ -267,7 +267,7 @@ test('follows a publish from this screen: Restore waits while it runs, then the 
     await expect(restoreLink(page, 1)).toHaveAttribute('aria-disabled', 'true');
     await expect(restoreLink(page, 1)).toHaveAttribute('aria-describedby', 'history-paused');
     await expect(page.locator('#history-paused')).toHaveText('You can restore again once this publish finishes.');
-    // Paused, it looks it: the muted ink of 16-3's unavailable buttons.
+    // Paused, it looks it: the muted ink of #16's unavailable buttons.
     const muted = await page.locator('#history').evaluate((element) => getComputedStyle(element).getPropertyValue('--gah-ink-muted').trim());
     const probe = await page.evaluate((value) => {
         const span = document.createElement('span');
@@ -349,7 +349,7 @@ test.describe('the #1 checks', () => {
             if (width === 390) {
                 // On a phone Restore spans the entry, as the mockup has it.
                 const button = await restoreLink(page, 1).boundingBox();
-                const list = await page.locator('#history ol').boundingBox();
+                const list = await page.locator('#history ol').first().boundingBox();
                 expect(button && list && Math.abs(button.width - list.width) <= 1).toBe(true);
             }
             await restoreLink(page, 1).focus();
@@ -359,6 +359,36 @@ test.describe('the #1 checks', () => {
         });
     }
 });
+
+for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+] as const) {
+    test(`the live entry puts one old order back in the draft at ${width} px, and visitors keep the live one`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await open(page);
+        const live = (await readActivePointer(fixture.root))?.revisionId;
+        const entries = (await listActivations(fixture.root)).length;
+        const what = page.locator('#history summary', { hasText: 'What it changed' });
+        await expect(what, 'on the live entry only').toHaveCount(1);
+        await what.focus();
+        await page.keyboard.press('Enter');
+        const put = page.locator('#history').getByRole('button', { name: /^Put the old one back\s*: the order of Salt Roads$/ });
+        // Playwright gives a summary no role, so checkSurface can't read its name: its target and ring are checked here.
+        await expectMinTargetSize(what);
+        await expectFocusRingVisible(what);
+        await expectRingNotClipped(what);
+        await checkSurface(page, { controls: [put] });
+        await put.focus();
+        await page.keyboard.press('Enter');
+        // Focus goes to the answer, at the top of the ledger, and the change waits there like any other.
+        await expect(page.locator('#reverted-notice')).toContainText('The old order of Salt Roads is back in the draft. Check it, then publish it for visitors to see it.');
+        await expect.poll(() => page.evaluate(() => document.activeElement?.closest('#reverted-notice') !== null)).toBe(true);
+        await expect(page.getByRole('button', { name: 'Check it' })).toBeVisible();
+        expect((await readActivePointer(fixture.root))?.revisionId).toBe(live);
+        expect((await listActivations(fixture.root)).length).toBe(entries);
+    });
+}
 
 test('a restore that removes many photographs names 5 and opens the rest by keyboard', async ({ page }) => {
     fixture = await createRemovalsFixture({ dir: DIR });

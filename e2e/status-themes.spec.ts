@@ -98,7 +98,7 @@ const SCHEMES = ['light', 'dark'] as const;
 /**
  * System, with nothing stored: the page paints Light on a light device and Dark on a dark one, then follows the device
  * when it switches with the page open. The 404 gets there through the layout's inline script; the error page, which
- * React renders on the client from the start, through useStoredChoice (#126's review, L1″).
+ * React renders on the client from the start, through useStoredChoice (#126's review).
  */
 async function expectSystemFollows(page: Page, scheme: (typeof SCHEMES)[number]) {
     const html = page.locator('html');
@@ -216,7 +216,7 @@ test.describe('the error page', () => {
         });
     }
 
-    // #126's review, L3″: with site data blocked, the menu's choice lives only on <html>, so a device switch must keep
+    // #126's review: with site data blocked, the menu's choice lives only on <html>, so a device switch must keep
     // it rather than read a storage that says System. The hook before this fix painted Dark here.
     test('with storage blocked, a choice from the menu survives a device switch', async ({ page }) => {
         if (!server) throw new Error('The failing server did not start');

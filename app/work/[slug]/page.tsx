@@ -4,6 +4,7 @@ import { cache } from 'react';
 import SeriesPage from '@/components/series/SeriesPage';
 import Failed from '@/components/site/Failed';
 import KeepOnTurn from '@/components/site/KeepOnTurn';
+import BackTravel from '@/components/site/BackTravel';
 import KeepPlace from '@/components/site/KeepPlace';
 import Missing from '@/components/site/Missing';
 import SiteNav from '@/components/site/SiteNav';
@@ -22,7 +23,7 @@ export const dynamic = 'force-dynamic';
 
 interface SeriesRouteProps {
     params: Promise<{ slug: string }>;
-    /** `?photo=` (B5), and the whole query for a redirect, which keeps it. Optional, since the tests don't always pass it. */
+    /** `?photo=` (#195), and the whole query for a redirect, which keeps it. Optional, since the tests don't always pass it. */
     searchParams?: Promise<PageSearchParams>;
 }
 
@@ -74,7 +75,7 @@ export async function generateMetadata({ params, searchParams }: SeriesRouteProp
  * A published series (#5). The canonical slug renders the series, a former
  * slug or a letter-case variant answers 308 to the canonical one with the
  * query kept, and everything else (malformed, unknown, draft, hidden,
- * removed) is the one public not-found. `?photo=<photoId>` (B5) opens it on
+ * removed) is the one public not-found. `?photo=<photoId>` (#195) opens it on
  * the page that holds that photograph, which the page then focuses; a value
  * that isn't one of the series' photographs in this revision gets the plain
  * page, never an error, and the value itself never reaches the HTML. The Location is the projection's
@@ -98,6 +99,7 @@ export default async function SeriesRoute({ params, searchParams }: SeriesRouteP
                     {/* Outside main, so the nav landmark isn't part of the page's content. */}
                     <SiteNav />
                     <SeriesPage page={result.page} />
+                    <BackTravel />
                     <KeepPlace />
                     <KeepOnTurn />
                 </>

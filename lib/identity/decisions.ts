@@ -21,7 +21,7 @@ import { identityPaths } from './registry';
 
 export const DECISION_SCHEMA_VERSION = 1;
 /**
- * `restore` (A5, #17) brings an archived photo back under its old ID: the
+ * `restore` (#17) brings an archived photo back under its old ID: the
  * path its bytes came back to is bound to it, merging the duplicate a pass
  * made of them, which `merge` names. v1.7.x doesn't know the type, so a
  * restore still waiting when the image rolls back is rejected, with its

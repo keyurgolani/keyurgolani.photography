@@ -17,6 +17,8 @@ import { withLock } from '../../storage/lock';
 import { approveEvent, deferEvent, reopenEvent } from '../actions';
 import { eventIdOf, eventKey, type CurationEvent, type CurationEventType } from '../events';
 import { printable, runCurationCli } from '../commands';
+import { listPage, parseInboxQuery } from '../inbox-list';
+import { countInNoSeries } from '../placement';
 import { loadInbox, loadItemName } from '../inbox';
 import { pageWording, runInboxAction, WEB_ACTOR } from '../inbox-form';
 import {
@@ -51,8 +53,8 @@ vi.mock('../repository', async (importOriginal) => {
     return { ...actual, writeEvent: vi.fn(actual.writeEvent) };
 });
 
-// #14's 14-3: what the Inbox page reads, and what its forms do through
-// 14-1's actions. The server actions in app/curation/inbox/actions.ts call
+// #14: what the Inbox page reads, and what its forms do through
+// #14's actions. The server actions in app/curation/inbox/actions.ts call
 // runInboxAction() once requireCurator() passes; the route-inventory test
 // covers the refusals.
 
@@ -144,7 +146,7 @@ describe('loadInbox', () => {
         expect(JSON.stringify(broken)).not.toContain(root);
     });
 
-    it("names an item for the browser's tab by its file, and says nothing for one that isn't there or can't be read (m-280)", async () => {
+    it("names an item for the browser's tab by its file, and says nothing for one that isn't there or can't be read", async () => {
         const { f, ids } = await inbox((fx) => [fx.fact('processing-failed', null, { reason: 'unsupported-format', path: 'trips/unbound.heic' })]);
         expect(await loadItemName(ids[0])).toBe('unbound.heic');
         expect(await loadItemName(`evt_${'0'.repeat(32)}`)).toBeNull();
@@ -199,6 +201,27 @@ describe('loadInbox', () => {
         const listed = JSON.parse((await runCurationCli(['list', '--json'], { dataRoot: f.root })).output);
         expect({ needsJudgment: listed.needsJudgment, placed: listed.placed, unplaced: listed.unplaced }).toEqual({ needsJudgment: view.needsJudgment, placed: view.placed, unplaced: view.unplaced });
         expect(view.selected?.id).toBe(ids[1]);
+    });
+
+    it('lists an approval with no series on its own, and counts it for Publish until a series holds it', async () => {
+        const { f, ids } = await inbox((fx) => [fx.fact('new', fx.fresh[0]), fx.fact('new', fx.fresh[1])]);
+        const [none, placed] = await Promise.all(ids.map((id) => readEvent(f.root, id)));
+        expect(await runInboxAction('approve', itemForm(none!, null, { series: 'unassigned', decorative: 'off' }))).toMatchObject({ status: 'done', into: null });
+        expect(await runInboxAction('approve', itemForm(placed!, null, { series: DRAFT, decorative: 'off' }))).toMatchObject({ status: 'done', into: (await readAuthoredRecord(f.root, 'series', DRAFT))!.title });
+        const view = ready(await loadInbox(null));
+        expect(view.items.map((item) => [item.id, item.group, item.noSeries])).toEqual([[ids[0], 'settled', true], [ids[1], 'settled', undefined]]);
+        expect(listPage(view.items, parseInboxQuery({ status: 'no-series' })).items.map((item) => item.id)).toEqual([ids[0]]);
+        expect(await countInNoSeries(f.root)).toBe(1);
+        // One taken out of its series since is in none as well, so Publish counts it, though its own group lists it.
+        const draft = (await readAuthoredRecord(f.root, 'series', DRAFT))!;
+        await writeAuthoredRecord({ ...draft, photoIds: [...draft.photoIds.filter((id) => id !== f.fresh[1]), f.fresh[0]] }, { expectedVersion: draft.version, root: f.root });
+        expect(ready(await loadInbox(null)).items.map((item) => [item.id, item.group, item.noSeries])).toEqual([[ids[1], 'unplaced', true], [ids[0], 'settled', undefined]]);
+        expect(await countInNoSeries(f.root)).toBe(1);
+        // An archived photograph is meant to be in none.
+        const registry = await readRegistry(f.root);
+        registry.photos[f.fresh[1]].sourceHealth = 'archived';
+        await writeRegistry(f.root, registry, registry.version);
+        expect(await countInNoSeries(f.root)).toBe(0);
     });
 
     it('shows an approval no longer placed the way `curation show` describes it', async () => {
@@ -443,7 +466,7 @@ describe('runInboxAction', () => {
         expect(event.edits?.description).toBeNull();
         const approved = await runInboxAction('approve', itemForm(event, f.catalog.revisionId, { series: PUBLISHED, ...unchecked }));
         done(approved);
-        // 14-1's note for #13's description gate. The e2e runs the gate itself on a catalog with ready assets.
+        // #14's note for #13's description gate. The e2e runs the gate itself on a catalog with ready assets.
         expect(approved).toMatchObject({ message: expect.stringMatching(/no description yet, so publishing it waits/) });
         expect((await readAuthoredRecord(f.root, 'photo', event.photoId!))?.alt).toBeNull();
     });

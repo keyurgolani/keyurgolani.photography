@@ -4,7 +4,7 @@ import type { LockContext } from '../storage/lock';
 import { EVENT_ID_RE, type CurationEventStatus } from './events';
 
 /**
- * #14 (A8 review, 4a): the curation inbox's arrival sequence, the order the
+ * #14: the curation inbox's arrival sequence, the order the
  * server owns in which items came to need judgment. The Inbox's poll asks
  * how many arrived after a cursor this answered before, so an item opened
  * while another was decided elsewhere still counts, and no clock, the

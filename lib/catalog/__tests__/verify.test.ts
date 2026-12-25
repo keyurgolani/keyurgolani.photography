@@ -256,7 +256,7 @@ describe('photos verify', { timeout: 60_000 }, () => {
         for (const entry of recordOf(root).revisions) expect(JSON.stringify(entry)).not.toContain('route.');
     });
 
-    // #181 (A7): a pass with --revision clears that revision's recorded failure, and only that one's.
+    // #181: a pass with --revision clears that revision's recorded failure, and only that one's.
     it("checks one revision with --revision, and records only a pass that clears its own failure, never another's", async () => {
         const { root, one, two } = await twoRevisions();
         const { file } = await variantOf(root, two);
@@ -458,7 +458,7 @@ describe('lastKnownGood()', { timeout: 60_000 }, () => {
         fs.writeFileSync(file, `${bytes.toString('utf8').trimEnd()}x`);
         expect((await run(root)).code).toBe(0);
         fs.writeFileSync(file, bytes);
-        // #181 (A7): a recorded failure refuses the rollback unless the CLI's typed override accepts it.
+        // #181: a recorded failure refuses the rollback unless the CLI's typed override accepts it.
         const back = await rollback({ dataRoot: root, revisionId: one, expectedActiveRevisionId: two, actor: 'test', reason: 'restore', verifyOverride: true, logger: quiet });
         expect(back.outcome).toBe('ROLLED_BACK');
         expect(await lastKnownGood(root)).toBeNull();

@@ -6,11 +6,12 @@ import { WORD_ICON } from '@/components/iconSizes';
 import IntentPrefetchLink from '@/components/IntentPrefetchLink';
 import { keepRoads } from '@/components/keepRoads';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
-import Copyright from '@/components/site/Copyright';
+import Copyright from './ViewerCopyright';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 // Types only: the projection pulls the catalog schema and node:crypto in, which must stay out of the client bundle.
 import type { PublishedViewerPhoto } from '@/lib/catalog/projections/viewer';
 import { useWhenBackOnline } from '@/components/site/onlineStatus';
+import LinkPending from '@/components/site/LinkPending';
 import ViewerChrome from './ViewerChrome';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerPeek } from './viewerContext';
 import {
@@ -258,11 +259,12 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
             revisionId: viewer.catalogRevision,
             previousPhotoId: viewer.previousPhotoId,
             nextPhotoId: viewer.nextPhotoId,
+            ends: viewer.ends,
             image,
             title: photo.title,
             description: photo.description,
         }),
-        [photo.id, photo.namedByPlace, photo.title, photo.description, series.title, series.slug, closeHref, previousHref, nextHref, position, total, image, failed, accent, viewer.catalogRevision, viewer.previousPhotoId, viewer.nextPhotoId],
+        [photo.id, photo.namedByPlace, photo.title, photo.description, series.title, series.slug, closeHref, previousHref, nextHref, position, total, image, failed, accent, viewer.catalogRevision, viewer.previousPhotoId, viewer.nextPhotoId, viewer.ends],
     );
     const report = shell?.report;
     // Before paint, so the shell's controls replace these in the same frame and show this photograph's state.
@@ -285,9 +287,10 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
     // The neighbors that peek in while the photograph follows the finger (9a), once the shell has them. Never zoomed.
     const peeks = shell?.peeks;
     const peekOf = (photoId: string | null) => (zoomedIn || photoId === null ? undefined : peeks?.get(peekKey(viewer.catalogRevision, photoId)));
-    const previousPeek = peekOf(viewer.previousPhotoId);
-    const nextPeek = peekOf(viewer.nextPhotoId);
     const farther = zoomedIn ? null : (shell?.farther ?? null);
+    const inPlaceOf = farther?.near ? farther.side : null;
+    const previousPeek = inPlaceOf === 'previous' ? undefined : peekOf(viewer.previousPhotoId);
+    const nextPeek = inPlaceOf === 'next' ? undefined : peekOf(viewer.nextPhotoId);
 
     const content: ReactNode = (
         <>
@@ -338,9 +341,23 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                         />
                     )}
                     {nextPeek && <Peek key={viewer.nextPhotoId} side="next" peek={nextPeek} />}
-                    {farther && <Peek side={farther.side} peek={farther.peek} far />}
+                    {farther && <Peek side={farther.side} peek={farther.peek} far={!farther.near} />}
                 </div>
             </div>
+
+            {/* The Viewer stops at the last photograph, so the way on is by Next, in sight as the photograph lands. Out of
+                sight while zoomed, when the photograph runs under it, but keeping its room, so Zoom moves nothing. */}
+            {nextSeries && (
+                <IntentPrefetchLink
+                    href={seriesHref(nextSeries.slug)}
+                    className={styles.onward}
+                    style={{ visibility: zoomedIn ? 'hidden' : undefined }}
+                    data-viewer-onward=""
+                >
+                    {NEXT_SERIES_LABEL} {keepRoads(nextSeries.title)}
+                    <LinkPending />
+                </IntentPrefetchLink>
+            )}
 
             {/* An untitled photograph named by its place says it on the image alone: no heading, so no region named the same. */}
             <section className={styles.reading} aria-labelledby={placeOnly ? undefined : readingId} data-viewer-reading="">
@@ -395,14 +412,6 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                             </dl>
                         </div>
                     </div>
-                )}
-                {/* The Viewer stops at the last photograph, so its words end with the way on. After them, so it moves nothing. */}
-                {nextSeries && (
-                    <p>
-                        <IntentPrefetchLink href={seriesHref(nextSeries.slug)} className={styles.control}>
-                            {NEXT_SERIES_LABEL} {keepRoads(nextSeries.title)}
-                        </IntentPrefetchLink>
-                    </p>
                 )}
                 <Copyright />
             </section>

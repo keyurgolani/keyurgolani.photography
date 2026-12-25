@@ -25,9 +25,11 @@
   opacity: 0;
 }
 
-/* A contain crop is shown whole and centred: the focal point is where a cover crop is cut, and this one isn't. */
+/* A contain crop is shown whole and centred: the focal point is where a cover crop is cut, and this one isn't. It brings the
+   carousel's mat with it, so it covers the photograph beneath as the others do. */
 .slide[data-crop='contain'] {
   --photo-lqip-position: center;
+  background-color: var(--gah-mat-fill, #000);
 }
 
 .slide.active {
@@ -53,16 +55,16 @@
   }
 }
 
-/* Everywhere else the next photograph fades in over the last, which stays whole beneath until it's covered, then goes.
-   Fading both at once let a quarter of the ground through midway, a dark or a white blink. A photograph shown whole on
-   its mat doesn't cover the one beneath, so there both still fade. */
+/* Everywhere else the next photograph fades in over the ones before, which hold the strength they had until it covers them,
+   however quickly it was asked for, and then go (CatalogSequence). Fading both let the ground through midway, a blink. */
 @media (prefers-reduced-motion: no-preference) {
-  :global(html:not([data-theme='black'])) .slide.active {
-    z-index: 1;
+  :global(html:not([data-theme='black'])) .slide.beneath {
+    transition: opacity 0s 99s;
   }
 
-  :global(html:not([data-theme='black'])) .carousel:not(:has(.active[data-crop='contain'])) .slide.outgoing {
-    transition: opacity var(--motion-fast) linear var(--transition-duration);
+  /* Stepped through quickly, Black has no dip: the next photograph waiting out each one kept the screen black. */
+  .carousel[data-skimming] .slide.active {
+    transition-delay: 0s !important;
   }
 }
 
@@ -120,8 +122,7 @@
   content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E");
 }
 
-/* The print sits on the carousel's ground, the theme's mat (--gah-mat-fill; Dark's and Black's black), and the slide
-   paints nothing of its own over it. ResponsivePhoto draws the LQIP as an inline `background-size: cover` across the
+/* The print sits on the theme's mat (--gah-mat-fill; Dark's and Black's black). ResponsivePhoto draws the LQIP as an inline `background-size: cover` across the
    whole box, which would wash the mat, so the LQIP takes the print's box too: only !important outranks inline. */
 .slide[data-crop='contain'] .slideImage {
   object-fit: contain;
@@ -138,23 +139,21 @@
 
 /* On an upright phone each photograph is shown whole, on the theme's own ground, between the menu and the words: filling
    the screen showed a third of a landscape one. The foot is the room the words and the controls take there. Nothing grows,
-   which would crop it again. Two of different shapes don't cover each other, so both fade, and their light adds up: what
-   one loses the other gains, so the ground never shows through where both are. */
+   which would crop it again. Each slide brings the ground with it, so one photograph covers another of any shape. */
 @media (max-width: 39.99rem) and (orientation: portrait) {
   .carousel {
     position: absolute;
-    inset: calc(var(--site-nav-height) + var(--gah-room-sm, 0px)) var(--gah-stage-inset, 0px) calc(min(20rem, 56dvh) + var(--gah-room-sm, 0px));
+    inset: 0;
     width: auto;
     height: auto;
-    container-type: size;
-    overflow: visible;
     box-shadow: none;
-    background: none;
-    isolation: isolate;
   }
 
-  .slide {
-    mix-blend-mode: plus-lighter;
+  .carousel > .slide {
+    display: grid;
+    padding: calc(var(--site-nav-height) + var(--gah-room-sm, 0px)) var(--gah-stage-inset, 0px) calc(min(20rem, 56dvh) + var(--gah-room-sm, 0px));
+    container-type: size;
+    background: var(--gah-ground);
   }
 
   .slideImage {
@@ -169,9 +168,10 @@
     background-image: none !important;
   }
 
-  /* The theme's mat hangs on the photograph itself, whose box is its own shape (CatalogSequence's --shape). The carousel
+  /* The theme's mat hangs on the photograph itself, whose box is its own shape (CatalogSequence's --shape). The slide
      leaves room for it over and under a tall one. */
   .slide > picture {
+    position: relative;
     width: min(100cqw, 100cqh * var(--shape));
     height: min(100cqh, 100cqw / var(--shape));
     margin: auto;
@@ -186,8 +186,10 @@
   }
 }
 
-@media (max-width: 39.99rem) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
-  :global(html:not([data-theme='black'])) .carousel:not(:has(.active[data-crop='contain'])) .slide.outgoing {
-    transition: opacity var(--transition-duration) var(--transition-ease);
+/* On the narrowest the second link has a row of its own (CatalogHome.module.css), so the words stand that much higher. */
+@media (max-width: 22.49rem) and (orientation: portrait) {
+  .carousel > .slide {
+    /* That row is a finger tall whatever the text's size: grown with the text, it left the photograph the size of a stamp. */
+    padding-bottom: calc(min(20rem, 56dvh) + min(3.25rem, 9.2dvh));
   }
 }

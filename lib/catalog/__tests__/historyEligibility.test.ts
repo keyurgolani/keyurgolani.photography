@@ -20,7 +20,7 @@ import { writeAuthoredRecord } from '../working-layer-writer';
 import { VARIANT_BYTES } from './catalogFixtures';
 
 /**
- * #181's A7: `photos history --json --limit --revisions`, and rollback
+ * #181: `photos history --json --limit --revisions`, and rollback
  * eligibility that reads `status/verify.json` the way rollbackReadiness()
  * does: a revision whose recorded verify failed, or any revision while the
  * record can't be read, is refused, in the CLI and in History, with a reason
@@ -363,13 +363,13 @@ describe('photos rollback --accept verify.failed', { timeout: 60_000 }, () => {
 });
 
 /**
- * The A7 review: the --revision clear can't bring back a stale record, a
+ * #194's review: the --revision clear can't bring back a stale record, a
  * failing --revision run writes nothing, --revisions exits 4 when a plan
  * can't be made, an accepted failure prints every problem, and a damaged
  * record says why. Then the nits: the override is a typed option, a
  * trimmed entry still counts its problems, and the edge cases' words.
  */
-describe('the A7 review', { timeout: 60_000 }, () => {
+describe('the #194 review', { timeout: 60_000 }, () => {
     const args = (overrides: Partial<RollbackArgs> = {}): RollbackArgs => ({ to: { revisionNumber: 1 }, reason: 'back', actor: 'curator', accept: [], yes: false, ...overrides });
     const recordText = (root: string) => fs.readFileSync(verifyRecordPath(root), 'utf8');
     const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -399,7 +399,7 @@ describe('the A7 review', { timeout: 60_000 }, () => {
         return `${JSON.stringify(record, null, 2)}\n`;
     }
 
-    it('S1a: clears nothing when the recorded run finished after this pass started, and says to run it again', async () => {
+    it('clears nothing when the recorded run finished after this pass started, and says to run it again', async () => {
         const { root, one } = await twoRevisions(741);
         await recordFailure(root, one);
         const before = recordText(root);
@@ -412,7 +412,7 @@ describe('the A7 review', { timeout: 60_000 }, () => {
         expect(out.lines).toContain(`[photos] A full photos verify finished after this pass started, so this pass cleared nothing. Run photos verify --revision ${one} again.`);
     });
 
-    it('S1b: the clear waits for the record lock, and re-reads the record under it, so a newer full run is never written over', async () => {
+    it('the clear waits for the record lock, and re-reads the record under it, so a newer full run is never written over', async () => {
         const { root, one } = await twoRevisions(742);
         await recordFailure(root, one);
         const before = recordText(root);
@@ -434,7 +434,7 @@ describe('the A7 review', { timeout: 60_000 }, () => {
         expect(recordText(root)).toBe(newer);
     });
 
-    it('S1b: a full run waits for the record lock too, and leaves a newer record it finds under it', async () => {
+    it('a full run waits for the record lock too, and leaves a newer record it finds under it', async () => {
         const { root, one } = await twoRevisions(743);
         expect(await runVerifyCommand(root, { json: false }, io())).toBe(0);
         const lock = await holdRecordLock(root);
@@ -455,7 +455,7 @@ describe('the A7 review', { timeout: 60_000 }, () => {
         expect(out.lines).toContain("[photos] A newer photos verify recorded its run while this one ran, so this run wasn't recorded. The checks above still stand.");
     });
 
-    it('S2: a failing --revision run exits 1 and leaves the record byte-identical', async () => {
+    it('a failing --revision run exits 1 and leaves the record byte-identical', async () => {
         const { root, one } = await twoRevisions(744);
         expect(await runVerifyCommand(root, { json: false }, io())).toBe(0);
         const before = recordText(root);
@@ -476,7 +476,7 @@ describe('the A7 review', { timeout: 60_000 }, () => {
         }
     });
 
-    it('S3: --revisions exits 4 when a revision can\'t be planned, and says so on its line', async () => {
+    it('--revisions exits 4 when a revision can\'t be planned, and says so on its line', async () => {
         const { root, one, two } = await twoRevisions(745);
         const registryDir = path.join(root, 'identity', 'registry');
         const newest = fs.readdirSync(registryDir).filter((name) => /^v\d+\.json$/.test(name)).sort((a, b) => Number(b.slice(1, -5)) - Number(a.slice(1, -5)))[0];
@@ -489,7 +489,7 @@ describe('the A7 review', { timeout: 60_000 }, () => {
         expect((await runHistoryCommand(root, { json: true, limit: null, revisions: true })).exitCode).toBe(4);
     });
 
-    it('S4: with --accept verify.failed, prints every recorded problem, and without it the rest as "also found"', async () => {
+    it('with --accept verify.failed, prints every recorded problem, and without it the rest as "also found"', async () => {
         const { root, one } = await twoRevisions(746);
         await recordFailure(root, one);
         markFailed(root, one, ['ph_a: w800.webp does not match its sha256', 'ph_b: w400.avif is missing', 'ph_c: the manifest is damaged'], 5);
@@ -506,7 +506,7 @@ describe('the A7 review', { timeout: 60_000 }, () => {
         expect(refused.errors).toEqual(expect.arrayContaining(['Its last photos verify also found: ph_b: w400.avif is missing', 'Its last photos verify also found: ph_c: the manifest is damaged']));
     });
 
-    it('S5: a damaged record carries its cause, and the refusal and the --revision pass say it', async () => {
+    it('a damaged record carries its cause, and the refusal and the --revision pass say it', async () => {
         const { root, one } = await twoRevisions(747);
         expect(await runVerifyCommand(root, { json: false }, io())).toBe(0);
         const good = recordText(root);

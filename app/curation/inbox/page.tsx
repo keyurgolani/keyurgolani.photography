@@ -11,11 +11,11 @@ import { parseInboxQuery } from '@/lib/curation/inbox-list';
 import type { InboxView } from '@/lib/curation/inbox-view';
 
 /**
- * `/curation/inbox` (#14's 14-3), the approved Gallery After Hours Inbox:
+ * `/curation/inbox` (#14), the approved Gallery After Hours Inbox:
  * the items that need judgment, the ones waiting on the watcher, and the
- * selected item in full, with its suggestion, its source facts, and 14-1's
+ * selected item in full, with its suggestion, its source facts, and #14's
  * actions. It reads per request, behind requireCurator(), and writes nothing;
- * the forms post to ./actions.ts. #14's A8 adds the list's Status and Type
+ * the forms post to ./actions.ts. #14 adds the list's Status and Type
  * filters and its pages of 50 (`?status=`, `?type=`, `?page=`), the bulk
  * actions, and the poll of /api/curation/inbox/summary with its offline state.
  */
@@ -67,7 +67,7 @@ export default async function InboxPage({ searchParams }: InboxPageProps) {
                 </main>
             ) : (
                 <>
-                    {/* #14: new photographs don't arrive while the watcher is down, so the Inbox says so above both sides. A8's poll
+                    {/* #14: new photographs don't arrive while the watcher is down, so the Inbox says so above both sides. #201's poll
                         keeps that strip current, and says what changed since the page loaded. Keyed by the read, so a refresh starts it anew. */}
                     <InPage />
                     <InboxWatch

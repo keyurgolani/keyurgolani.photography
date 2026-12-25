@@ -46,7 +46,7 @@ export class LibraryRootMissingError extends Error {
     }
 }
 
-/** A6 (#17): the library root exists but can't be listed or searched. `code` is the errno, such as EACCES. */
+/** #17: the library root exists but can't be listed or searched. `code` is the errno, such as EACCES. */
 export class LibraryRootUnreadableError extends Error {
     readonly root: string;
     readonly code: string;
@@ -99,7 +99,7 @@ export function isScanExcluded(relativePath: string): boolean {
  * Walk the library with lstat. Skips symlinks, dot-entries at any depth, and
  * the root-level legacy output folders. Throws LibraryRootMissingError when
  * the root is missing, so an unmounted library never reads as an empty one,
- * and LibraryRootUnreadableError when it can't be read (A6). It only reads.
+ * and LibraryRootUnreadableError when it can't be read (#196). It only reads.
  */
 export async function scanLibrary(root: string, { clock = Date.now }: { clock?: () => number } = {}): Promise<LibraryScan> {
     const observedAt = clock();

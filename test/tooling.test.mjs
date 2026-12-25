@@ -93,7 +93,7 @@ describe('the image build', () => {
   // the image keeps that imports from either breaks the image build with TS2307
   // while every local check stays green: every top-level folder and file is
   // scanned but the ones the image context drops, or that are built or installed
-  // (A8's CI: __tests__/ imported e2e/, and only app/, components/ and lib/ were).
+  // (#201's CI: __tests__/ imported e2e/, and only app/, components/ and lib/ were).
   const DROPPED = ['ci', 'e2e'];
   const SHIPPED = ['app', 'components', 'lib'];
   const UNSCANNED = new Set([...DROPPED, 'node_modules', '.git', '.next', 'dist', 'docs', '.github', 'test-results', 'playwright-report', 'blob-report', 'portfolio-data', 'site-config', 'public', 'playwright.config.ts']);

@@ -253,7 +253,7 @@ export function restampable(record: AuthoredRecord, fields: readonly string[], b
  * Publish screen marks reviewed, the one its stamp already named. That
  * review vouches for the value against the live revision, not for the inbox
  * item, so the item stays linked, and reopening it still makes the field
- * stale (16-3).
+ * stale (#16).
  */
 function eventFor(inputs: StampInputs, kept: FieldReview | undefined): { event?: { id: string; version: number } } {
     const event = inputs.event ?? kept?.event;
@@ -487,7 +487,7 @@ const short = (id: string | null) => (id === null ? 'none' : id.slice(0, 12));
  * stamp settled none or that item is still settled. fieldReview() asks this
  * after the base and the bytes, and the Publish screen asks it on its own
  * before "Still right, mark reviewed", since a stale base reads first and
- * would hide an item that needs a decision again (16-3).
+ * would hide an item that needs a decision again (#16).
  */
 export function inboxReview(ref: FieldRef, stamp: FieldReview, env: ReviewEnv): FieldReviewState | null {
     if (!stamp.event) return null;

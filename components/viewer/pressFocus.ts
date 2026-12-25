@@ -19,6 +19,11 @@ export function watchPresses(): () => void {
     };
 }
 
+/** Whether the last press was a pointer's. */
+export function pressedByPointer(): boolean {
+    return pointer;
+}
+
 /**
  * focus() for a press that moves it by script. Safari takes focus set by script for a keyboard's and draws its ring after
  * a tap, where the other browsers go by what was pressed. A key's press keeps its ring. Focus that's there already, set by

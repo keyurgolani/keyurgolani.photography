@@ -1,5 +1,5 @@
 /**
- * A6 (#17): why a derivative build failed, as a code. A failure with a code
+ * #17: why a derivative build failed, as a code. A failure with a code
  * is permanent: the same bytes fail the same way, so the worker never
  * retries it, and only a `retry` decision (`curation retry`) or new bytes
  * bring it back. A failure without one is transient, such as a full disk or
@@ -57,18 +57,18 @@ export function isRetryable(error: string | undefined): boolean {
 export function classifyDecodeFailure(error: unknown): Extract<FailureCode, 'too-large' | 'unsupported-format' | 'decode-error'> | null {
     if (typeof error === 'object' && error !== null && typeof (error as NodeJS.ErrnoException).code === 'string') return null;
     const message = error instanceof Error ? error.message : String(error);
-    // A6 review: memory first, since libvips names the loader when an allocation fails in it too.
+    // #196's review: memory first, since libvips names the loader when an allocation fails in it too.
     if (ALLOCATION_FAILURE.test(message)) return null;
     if (/pixel limit/i.test(message)) return 'too-large';
     if (/unsupported image format/i.test(message)) return 'unsupported-format';
     return DECODE_FAILURES.some((pattern) => pattern.test(message)) ? 'decode-error' : null;
 }
 
-/** A6 review: a libvips allocation failure, which can pass, so it's transient. */
+/** #196's review: a libvips allocation failure, which can pass, so it's transient. */
 const ALLOCATION_FAILURE = /out of memory|cannot allocate|vips_malloc|memory allocation/i;
 
 /**
- * A6 review: the decoder errors that mean the bytes themselves are bad, by
+ * #196's review: the decoder errors that mean the bytes themselves are bad, by
  * the messages Sharp and libvips give. Anything else from the decoder is
  * transient, so it retries.
  */
