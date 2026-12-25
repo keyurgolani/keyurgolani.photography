@@ -47,6 +47,12 @@ html:not([data-theme-fade]) nav[aria-label='Primary']:not([data-glass]) {
   animation-timing-function: var(--ease-standard);
 }
 
+/* The pointer that pressed Next series often rests where the next cover lands. Black's hover line, which the series page
+   draws over the photograph, waits for it there. */
+html[data-theme='black']:active-view-transition #series-cover:not(:focus-visible) ::after {
+  visibility: hidden;
+}
+
 /* A click while it travels lands on the page, which is already there. */
 ::view-transition {
   pointer-events: none;
