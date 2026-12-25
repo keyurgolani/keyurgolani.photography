@@ -106,6 +106,34 @@ describe('SeriesSequence', () => {
         expect(window.location.href).toBe(href);
     });
 
+    it('brings a photograph the Tab key moved to into view when some of it is off screen, and leaves any other focus where it is', () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
+        const scroll = vi.fn();
+        render(
+            <main>
+                <SeriesSequence {...props()} />
+            </main>,
+        );
+        const third = link(3)!;
+        third.scrollIntoView = scroll;
+        let top = window.innerHeight - 40;
+        third.getBoundingClientRect = () => new DOMRect(0, top, 300, 200);
+        const press = (key: string) => {
+            fireEvent.keyDown(document.body, { key });
+            third.focus();
+            frames.splice(0).forEach((frame) => frame(0));
+        };
+        // Closing a photograph focuses its entry with no Tab.
+        press('Escape');
+        expect(scroll).not.toHaveBeenCalled();
+        press('Tab');
+        expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+        top = 100;
+        press('Tab');
+        expect(scroll).toHaveBeenCalledTimes(1);
+    });
+
     it('gives a series of upright photographs alone upright frames, and any other the usual ones', () => {
         const file = { url: '/media/x.webp', width: 400 };
         const variants = Object.fromEntries(['w400', 'w800', 'w1200', 'w1920'].map((rung) => [rung, { avif: file, webp: file }]));

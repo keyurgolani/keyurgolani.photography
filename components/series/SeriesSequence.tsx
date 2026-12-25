@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { bringIntoRoom, px } from '@/components/bringIntoRoom';
 import { keepRoads } from '@/components/keepRoads';
 import LinkPending from '@/components/site/LinkPending';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
@@ -95,6 +96,22 @@ function focusById(id: string): void {
     target.focus({ preventScroll: true });
     const box = target.getBoundingClientRect();
     if (box.top < 0 || box.bottom > window.innerHeight) target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+}
+
+/**
+ * Tab to a photograph shows all of it, ring included. Firefox leaves one that already shows a strip where it is. In the
+ * next frame, once focus and the browser's own scroll are done, and only for the Tab key: closing a photograph, or the
+ * window coming back, puts focus on one too, and those land where they were.
+ */
+function revealOnTab(event: KeyboardEvent): void {
+    if (event.key !== 'Tab') return;
+    requestAnimationFrame(() => {
+        const link = document.activeElement;
+        if (!(link instanceof HTMLElement) || !link.matches('main a[data-ring-room]')) return;
+        const ring = getComputedStyle(link);
+        const reach = px(ring.outlineOffset) + px(ring.outlineWidth);
+        bringIntoRoom(link, reach, reach);
+    });
 }
 
 /**
@@ -220,6 +237,11 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
             for (const controller of active) controller.abort();
             active.clear();
         };
+    }, []);
+
+    useEffect(() => {
+        window.addEventListener('keydown', revealOnTab, true);
+        return () => window.removeEventListener('keydown', revealOnTab, true);
     }, []);
 
     const recordExtent = useCallback(
