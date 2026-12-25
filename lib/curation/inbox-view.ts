@@ -1281,6 +1281,13 @@ export function nextItemId(seen: readonly string[], currentId: string, open: rea
 /** What a curator action answered, as the page shows it. #118 added confirm, bind and archive, #17 restore and release, and m-257 resolve. */
 export type InboxActionKind = 'approve' | 'edit' | 'defer' | 'dismiss' | 'retry' | 'reopen' | 'confirm' | 'bind' | 'archive' | 'restore' | 'release' | 'resolve';
 
+/** A series New series… made on the way to an approval: its ID and title, and what making it answered. */
+export interface MadeSeries {
+    id: string;
+    title: string;
+    said: string;
+}
+
 export type InboxActionState =
     | { status: 'idle' }
     | {
@@ -1290,7 +1297,9 @@ export type InboxActionState =
           eventId: string | null;
           message: string;
           /** The form field the answer is about, when it's about one, so the page shows it there. */
-          field?: 'title' | 'description' | 'reason' | 'path' | 'bindTo';
+          field?: 'title' | 'description' | 'reason' | 'path' | 'bindTo' | 'newSeries';
+          /** The series this press made first. The page adds it. */
+          made?: MadeSeries;
           /** Where an approval put the photograph: the series' title, or null for no series. Left out when it can't be told. */
           into?: string | null;
           /** Counts up, so the page can tell one answer from the next. */
@@ -1349,7 +1358,8 @@ export type InboxBulkState =
           kind: BulkKind;
           message: string;
           results: BulkResult[];
-          field?: 'items' | 'series';
+          field?: 'items' | 'series' | 'newSeries';
+          made?: MadeSeries;
           serial: number;
       };
 

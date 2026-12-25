@@ -1843,6 +1843,29 @@ main.state {
   display: none;
 }
 
+/* New series…'s title goes under the list, on the row of the button that makes it. */
+.bulkInto > .newSeriesTitle {
+  display: contents;
+}
+
+.bulkInto > .newSeriesTitle > * {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.bulkInto > .newSeriesTitle > .control {
+  grid-area: 4 / 1;
+}
+
+.bulkInto > .newSeriesTitle ~ .button {
+  grid-area: 4 / 2;
+}
+
+/* What's under the field keeps clear of its focus ring. */
+.newSeriesTitle > .control + p {
+  margin-top: calc(var(--focus-ring-width) + var(--focus-ring-offset) + 0.25rem);
+}
+
 /* The bar stands taller while it asks. */
 .list:has(> .bulk[data-picked] > .bulkInto:not([hidden])) > :not(.bulk) :is(li, .item, .pickBox) {
   scroll-margin-bottom: 16rem;

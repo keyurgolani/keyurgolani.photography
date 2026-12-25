@@ -13,6 +13,8 @@ import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import { useArrivalSlot } from './arrivalSlot';
 import DraftNote from './DraftNote';
 import MoreSummary from './MoreSummary';
+import { alreadyThere, madeOnly, makeSeriesFirst, NEW_SERIES, useMadeSeries } from './newSeries';
+import NewSeriesTitle from './NewSeriesTitle';
 import OlderWords from './OlderWords';
 import { carryDraft, discardSaved, draftOf, dropOlderWords, forgetDraft, holdsWords, isDiscarded, itemBasis, itemUrl, keepOlderWords, keepUnderDecorative, lastSeries, moveOn, olderWords, rememberDraft, rememberedDraft, rememberSeries, setAside, underDecorative } from './journey';
 import { KEPT_FIELD, keptFieldKey, useKeptText } from './useKeptText';
@@ -80,11 +82,32 @@ const ACTIONS: Record<InboxActionKind, (previous: InboxActionState, form: FormDa
 };
 
 /** Every form's submit button names its action as `intent`, and this sends the form to that action. */
-const dispatchByIntent = keepPage(async (previous: InboxActionState, form: FormData): Promise<InboxActionState> => {
+const send = keepPage(async (previous: InboxActionState, form: FormData): Promise<InboxActionState> => {
     const intent = form.get('intent');
     const action = typeof intent === 'string' && Object.hasOwn(ACTIONS, intent) ? ACTIONS[intent as InboxActionKind] : null;
     return action ? action(previous, form) : previous;
 });
+
+let serial = 0;
+
+/** The same, with the series New series… asks for made first, for the two actions that save one. */
+async function dispatchByIntent(previous: InboxActionState, form: FormData): Promise<InboxActionState> {
+    const intent = form.get('intent');
+    if (intent !== 'approve' && intent !== 'edit') return send(previous, form);
+    const first = await makeSeriesFirst(form);
+    if ('lost' in first) return previous;
+    if ('refused' in first) {
+        const { status, message, field } = first.refused;
+        serial += 1;
+        return { status: status === 'done' || status === 'unchanged' ? 'failed' : status, action: intent, eventId: String(form.get('eventId')), message, ...(field === 'title' ? { field: 'newSeries' as const } : {}), serial: -serial };
+    }
+    const state = await send(previous, form);
+    const { made } = first;
+    if (made === null || state === previous || state.status === 'idle') return state;
+    if (state.status !== 'done') return { ...state, made, message: madeOnly(made, intent === 'approve' ? 'the approval' : 'the save', state.message) };
+    // An approval's own words go on to the next item, after these (moveOn below).
+    return { ...state, made, ...(intent === 'edit' ? { message: `${made.said} ${state.message}` } : {}) };
+}
 
 interface ItemActionsProps {
     detail: InboxDetail;
@@ -136,6 +159,7 @@ type Answered = Exclude<InboxActionState, { status: 'idle' }>;
 /** #14 (A8): each field an answer can be about, by the ID of the control to focus and the words that name it. */
 const FIELDS: Record<NonNullable<Answered['field']>, { target: (action: InboxActionKind) => string; label: (action: InboxActionKind) => string }> = {
     title: { target: () => 'item-title', label: () => 'Title' },
+    newSeries: { target: () => 'item-new-series', label: () => 'Title of the new series' },
     description: { target: () => 'item-description', label: () => 'Draft description' },
     reason: {
         target: (action) => (action === 'archive' ? 'archive-reason' : action === 'release' ? 'release-reason' : 'dismiss-reason'),
@@ -251,7 +275,7 @@ function slotOf(state: InboxActionState, can: InboxDetail['can'], release: boole
     if (state.status === 'idle') return null;
     if (state.action === 'resolve' && match) return 'match';
     // #14 (A8): a refused title or description shows by the field, and its error summary under the buttons that sent it.
-    if (state.field === 'description' || state.field === 'title') return 'actions';
+    if (state.field === 'description' || state.field === 'title' || state.field === 'newSeries') return 'actions';
     // A dismissal that went through leaves no Dismiss to show it in, so its answer shows under the buttons, by Reopen.
     // So does a bind or an archive once the refresh after it takes its form away (#118).
     if (state.action === 'dismiss' && can.dismiss) return 'dismiss';
@@ -753,6 +777,18 @@ function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, sa
     // Approve names it before the press.
     useLayoutEffect(() => onNoSeries(seriesValue === 'unassigned'), [seriesValue, onNoSeries]);
     const chosen = series.find((option) => option.id === seriesValue) ?? null;
+    const making = seriesValue === NEW_SERIES;
+    const [newTitle, setNewTitle] = useState('');
+    // Once it's made it's in the list, and chosen, whether or not the rest of that press went through.
+    const made = useMadeSeries();
+    const madeBefore = useRef(made);
+    useEffect(() => {
+        if (made === madeBefore.current) return;
+        madeBefore.current = made;
+        if (made === null || !making) return;
+        setSeriesValue(made.id);
+        setNewTitle('');
+    }, [made, making]);
     // Photographs come in batches, so the series the last one went to is offered on one press. Never chosen for the curator.
     const [last, setLast] = useState<string | null>(null);
     useEffect(() => setLast(lastSeries()), []);
@@ -761,7 +797,7 @@ function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, sa
     const arrivalSlot = useArrivalSlot();
     const seriesRef = useRef<HTMLSelectElement>(null);
     // A photograph a series already holds moves: approving it into another takes it out of the one it's in.
-    const from = movesFrom(detail, start, chosen?.id ?? null);
+    const from = movesFrom(detail, start, making ? NEW_SERIES : (chosen?.id ?? null));
     // One the series holds already stays where it is unless a position is picked, so the list says so.
     const place = chosen ? keepsPlace(detail, chosen) : null;
     const stay = place === null ? null : `Stay at ${String(place).padStart(2, '0')}`;
@@ -785,7 +821,7 @@ function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, sa
     const restored = useRef(false);
     useEffect(() => {
         if (restored.current) {
-            if (unsaved) setKept(rememberDraft(detail.id, basis, { title, description, decorative: decorative ? 'on' : 'off', ...(seriesTouched ? { series: seriesValue } : {}), ...(placement === null ? {} : { placement }) }));
+            if (unsaved) setKept(rememberDraft(detail.id, basis, { title, description, decorative: decorative ? 'on' : 'off', ...(seriesTouched ? { series: seriesValue } : {}), ...(making && newTitle !== '' ? { newTitle } : {}), ...(placement === null ? {} : { placement }) }));
             else forgetDraft(detail.id);
             return;
         }
@@ -807,16 +843,17 @@ function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, sa
         setDescription(draft.description ?? savedText);
         setDecorative(draft.decorative === 'on');
         // A series or a position the page no longer offers is left out, and a position never moves to another series.
-        const seriesKept = draft.series !== undefined && (draft.series === 'unassigned' || known(draft.series)) ? draft.series : null;
+        const seriesKept = draft.series !== undefined && (draft.series === 'unassigned' || draft.series === NEW_SERIES || known(draft.series)) ? draft.series : null;
         if (seriesKept !== null) {
             setSeriesValue(seriesKept);
             setSeriesTouched(true);
+            setNewTitle(draft.newTitle ?? '');
         } else if (draft.series !== undefined) return;
         const into = series.find((option) => option.id === (seriesKept ?? seriesValue));
         if (draft.placement !== undefined && into && (draft.placement === 'start' || draft.placement === 'end' || into.members.some((member) => `after:${member.photoId}` === draft.placement))) setPlacement(draft.placement);
         // Only what the form holds writes the draft.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [title, description, decorative, seriesValue, seriesTouched, placement]);
+    }, [title, description, decorative, seriesValue, seriesTouched, placement, newTitle]);
 
     const suggested = detail.suggestions.series;
     const suggestedPlacement = detail.suggestions.placement;
@@ -828,18 +865,21 @@ function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, sa
         seriesValue === initialValue && initialValue !== ''
             ? seriesCaption(detail, start, labelOf, deleted)
             : seriesCaption(detail, suggested ? { series: suggested.value, from: 'suggestion' } : { series: undefined, from: 'none' }, labelOf, deleted);
-    const move = moveText(detail, from, chosen?.id ?? null, labelOf);
+    const move = moveText(detail, from, making ? NEW_SERIES : (chosen?.id ?? null), (id) => (id === NEW_SERIES ? 'the new series' : labelOf(id)));
     const evidence = suggestionEvidence(suggested);
     // A refused title or description shows by the field, and the field takes focus, so the curator is where the fix goes.
     const titleError = answer.status === 'invalid' && answer.field === 'title' ? answer.message : null;
     const descriptionError = answer.status === 'invalid' && answer.field === 'description' ? answer.message : null;
+    const newTitleError = answer.status === 'invalid' && answer.field === 'newSeries' && making ? answer.message : null;
+    const newTitleRef = useRef<HTMLInputElement>(null);
     const titleRef = useRef<HTMLInputElement>(null);
     const descriptionRef = useRef<HTMLTextAreaElement>(null);
     const answerSerial = answer.status === 'idle' ? 0 : answer.serial;
     useEffect(() => {
-        if (titleError) titleRef.current?.focus();
+        if (newTitleError) newTitleRef.current?.focus();
+        else if (titleError) titleRef.current?.focus();
         else if (descriptionError) descriptionRef.current?.focus();
-    }, [answerSerial, titleError, descriptionError]);
+    }, [answerSerial, newTitleError, titleError, descriptionError]);
     // The box grows with what's typed: CSS does it where field-sizing works, and this elsewhere, again whenever the
     // box's width changes or the fonts arrive, since either rewraps the text.
     useEffect(() => {
@@ -946,8 +986,10 @@ function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, sa
                         </option>
                     ))}
                     <option value="unassigned">Leave unassigned</option>
+                    <option value={NEW_SERIES}>New series…</option>
                 </select>
             </label>
+            {making ? <NewSeriesTitle ref={newTitleRef} id="item-new-series" value={newTitle} readOnly={saving} onChange={(event) => setNewTitle(oneLine(event.target.value))} error={newTitleError} twin={alreadyThere(newTitle, series)} /> : null}
             {caption ? <p className={styles.hint}>{caption}</p> : null}
             {move ? <p className={styles.hint}>{move}</p> : null}
             {from ? <input type="hidden" name="moveFrom" value={from} /> : null}
@@ -1054,7 +1096,7 @@ function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, sa
                     }}
                     onKeyDown={keepEnterOffChoices}
                 >
-                    {!chosen ? <option value={placementShown}>{seriesValue === 'unassigned' ? 'No position: left unassigned' : 'Choose a series first'}</option> : null}
+                    {!chosen ? <option value={placementShown}>{seriesValue === 'unassigned' ? 'No position: left unassigned' : making ? 'First in the new series' : 'Choose a series first'}</option> : null}
                     {stay ? <option value={STAY}>{stay}</option> : null}
                     {chosen
                         ? options.map((value) => (
@@ -1119,7 +1161,10 @@ const SAVES_NO_FIELDS: readonly unknown[] = ['defer', 'dismiss', 'reopen', 'retr
 const MOVES_ON: readonly InboxActionKind[] = ['edit', 'approve', 'defer'];
 
 /** 14-1's actions on the selected item, each a form the page's server actions take. */
-export default function ItemActions({ detail, order, open, activeRevisionId, series, gone, seriesProblem }: ItemActionsProps) {
+export default function ItemActions({ detail, order, open, activeRevisionId, series: listed, gone, seriesProblem }: ItemActionsProps) {
+    const made = useMadeSeries();
+    // One made here, until the page's own list has it.
+    const series = made === null || listed.some((option) => option.id === made.id) ? listed : [...listed, { id: made.id, label: made.title, visibility: 'draft' as const, members: [] }];
     const [answered, dispatch, pending] = useActionState(dispatchByIntent, IDLE);
     const [pressed, setPressed] = useState<InboxActionKind | null>(null);
     const out = pending ? pressed : null;
@@ -1207,10 +1252,10 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
     useEffect(() => {
         if (state.status !== 'done' || (state.action !== 'approve' && state.action !== 'defer') || state.eventId !== detail.id) return;
         if (sentVersion.current === null || detail.version === sentVersion.current) return;
-        if (state.action === 'approve' && sentSeries.current) rememberSeries(sentSeries.current);
+        if (state.action === 'approve' && sentSeries.current) rememberSeries(state.made?.id ?? sentSeries.current);
         sentVersion.current = null;
         const fromName = fileParts(detail.sourcePath).name;
-        moveOn({ to: nextItemId(seen, detail.id, open), from: detail.id, fromName, message: arrivalMessage(state.action, fromName, state.message, state.into), ...(state.action === 'approve' && state.into === null ? { noSeries: true } : {}) });
+        moveOn({ to: nextItemId(seen, detail.id, open), from: detail.id, fromName, message: [state.made?.said, arrivalMessage(state.action, fromName, state.message, state.into)].filter(Boolean).join(' '), ...(state.action === 'approve' && state.into === null ? { noSeries: true } : {}) });
     }, [state, detail.id, detail.version, detail.sourcePath, seen, open]);
     // #14 (A8): the poll saw this item change since the page loaded. Its alert says so, and the form keeps what was typed.
     // A8 review S4: it records the version the poll compared against, and shows only while the page still shows that

@@ -87,6 +87,8 @@ describe('the public routes', () => {
             'app/curation/inbox/LibraryNotice.tsx',
             'app/curation/inbox/LocalTime.tsx',
             'app/curation/inbox/MoreSummary.tsx',
+            // Round five: New series… in the Inbox's lists of series.
+            'app/curation/inbox/NewSeriesTitle.tsx',
             // Round four: words typed before an item changed, offered above the field they were typed in.
             'app/curation/inbox/OlderWords.tsx',
             'app/curation/inbox/ReturnToRow.tsx',
@@ -97,6 +99,7 @@ describe('the public routes', () => {
             'app/curation/inbox/arrivalSlot.ts',
             'app/curation/inbox/journey.ts',
             'app/curation/inbox/loading.tsx',
+            'app/curation/inbox/newSeries.ts',
             'app/curation/inbox/page.tsx',
             'app/curation/inbox/ticks.ts',
             // #14: the wait for hydration that the Inbox's bulk and item forms share.

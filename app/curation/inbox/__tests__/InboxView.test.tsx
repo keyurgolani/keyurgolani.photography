@@ -429,7 +429,7 @@ describe('the detail', () => {
         renderInbox();
         const series = screen.getByRole('combobox', { name: 'Series' });
         expect(series).toHaveValue('ser_harbor');
-        expect(within(series).getAllByRole('option').map((option) => option.textContent)).toEqual(['Harbor', 'Draft series (draft)', 'Leave unassigned']);
+        expect(within(series).getAllByRole('option').map((option) => option.textContent)).toEqual(['Harbor', 'Draft series (draft)', 'Leave unassigned', 'New series…']);
         const position = screen.getByRole('combobox', { name: 'Position in the series' });
         expect(position).toHaveValue(`after:${P(1)}`);
         expect(within(position).getAllByRole('option').map((option) => option.textContent)).toEqual([

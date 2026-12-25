@@ -336,7 +336,7 @@ describe('the bulk actions', () => {
         fireEvent.click(ask);
         const select = screen.getByRole('combobox', { name: 'Series for the selected rows' });
         expect(select).toHaveValue('ser_kutch');
-        expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Choose a series', 'Harbor', 'Kutch (draft)']);
+        expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Choose a series', 'Harbor', 'Kutch (draft)', 'New series…']);
         await press(screen.getByRole('button', { name: 'Approve selected into this series' }));
         expect(sent.forms[0].fields).toEqual(expect.arrayContaining([['items', `${EVT(1)}:2`], ['series', 'ser_kutch'], ['intent', 'series']]));
         // The refusal links the series, and picking one answers it.
