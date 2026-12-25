@@ -416,7 +416,7 @@ describe('CatalogHome', () => {
       expect(links[0].getAttribute('imagesrcset')).toBe(avif.getAttribute('srcset'));
       // #6's size rule for the viewport-filling slide: the 2400 by 1600 fixture covers it at 150vh wide below 3:2,
       // and an upright phone shows it whole.
-      expect(links[0].getAttribute('imagesizes')).toBe('(max-width: 39.99rem) and (orientation: portrait) 100vw, (min-aspect-ratio: 1500/1000) 100vw, 150vh');
+      expect(links[0].getAttribute('imagesizes')).toBe('(max-width: 68.75rem) and (orientation: portrait) 100vw, (min-aspect-ratio: 1500/1000) 100vw, 150vh');
       expect(avif.getAttribute('sizes')).toBe(links[0].getAttribute('imagesizes'));
       expect(links[0].getAttribute('type')).toBe('image/avif');
       expect(links[0].hasAttribute('href')).toBe(false);

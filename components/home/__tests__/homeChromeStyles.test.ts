@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 const sheet = postcss.parse(fs.readFileSync(fileURLToPath(new URL('../HomeChrome.module.css', import.meta.url)), 'utf8'));
 /** An upright phone, whose photograph is whole and whose words stand on the ground. */
-const UPRIGHT = '(max-width: 39.99rem) and (orientation: portrait)';
+const UPRIGHT = '(max-width: 68.75rem) and (orientation: portrait)';
 const last = (selector: string, prop: string, upright = false) => {
   let value: string | undefined;
   sheet.walkRules((rule) => {
@@ -97,7 +97,7 @@ describe("Home on an upright phone", () => {
     expect(of('.slide > picture', 'height')).toBe('min(100cqh, 100cqw / var(--shape))');
     // The mat is outside the photograph, so the slide keeps room for it, and nothing clips it at the carousel's edge.
     expect(of('.carousel', 'inset')).toBe('0');
-    expect(of('.carousel > .slide', 'padding')).toContain('var(--gah-room-sm, 0px)');
+    expect(of('.carousel > .slide', 'padding')).toContain('var(--gah-room-md, 0px)');
   });
 
   it('shows the photograph whole, without the slow zoom that would crop it', () => {

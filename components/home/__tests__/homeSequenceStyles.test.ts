@@ -98,10 +98,10 @@ describe("Home's change of photograph", () => {
     ]);
   });
 
-  it('brings the ground with every photograph on an upright phone, so one covers another of any shape', () => {
+  it('brings the ground with every photograph on an upright phone or tablet, so one covers another of any shape', () => {
     const found: Record<string, string> = {};
     root.walkRules('.carousel > .slide', (rule: Rule) => {
-      if ((rule.parent as AtRule).params === '(max-width: 39.99rem) and (orientation: portrait)') rule.walkDecls((decl) => void (found[decl.prop] = decl.value));
+      if ((rule.parent as AtRule).params === '(max-width: 68.75rem) and (orientation: portrait)') rule.walkDecls((decl) => void (found[decl.prop] = decl.value));
     });
     expect(found.background).toBe('var(--gah-ground)');
   });

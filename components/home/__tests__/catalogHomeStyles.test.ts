@@ -120,7 +120,7 @@ const UPRIGHT = '(max-width: 39.99rem) and (orientation: portrait), (max-width: 
 describe('the wash and the panel behind the title', () => {
   it('leave no screen without one: the panel shows wherever the upright phone’s wash does not', () => {
     expect(atRule(CHROME, 'media', UPRIGHT)).toBeDefined();
-    const panel = atRule(sheet, 'media', '(min-width: 40rem), (min-width: 30rem) and (orientation: landscape)')!;
+    const panel = atRule(sheet, 'media', '(min-width: 68.76rem), (min-width: 30rem) and (orientation: landscape)')!;
     expect(declarations(panel, '.panel').display).toBe('block');
     expect(declarations(sheet, '.panel').display).toBe('none');
   });
@@ -134,7 +134,7 @@ describe('the wash and the panel behind the title', () => {
   });
 
   it('hold the soft ink at 4.5:1 over a white photograph on the shade alone, in Dark and in Black', () => {
-    const panel = atRule(sheet, 'media', '(min-width: 40rem), (min-width: 30rem) and (orientation: landscape)')!;
+    const panel = atRule(sheet, 'media', '(min-width: 68.76rem), (min-width: 30rem) and (orientation: landscape)')!;
     const alpha = Number(/--gah-panel-alpha, ([\d.]+)\)/.exec(declarations(panel, '.panel::before').background)![1]);
     const lum = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
     for (const scrim of [9, 0]) {

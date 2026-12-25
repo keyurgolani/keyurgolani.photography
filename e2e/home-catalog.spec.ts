@@ -724,7 +724,7 @@ const twoTone = (top: string, bottom: string) => async (format: 'avif' | 'webp')
 // context, at its own pixel density.
 for (const [size, viewport, scale] of [
     ['390 at DPR 3', { width: 390, height: 844 }, 3],
-    ['700 at DPR 3', { width: 700, height: 900 }, 3],
+    ['900 at DPR 3', { width: 900, height: 700 }, 3],
     ['1440 at DPR 2', { width: 1440, height: 900 }, 2],
 ] as const) {
     for (const theme of ['light', 'bright'] as const) {

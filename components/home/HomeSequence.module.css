@@ -137,10 +137,10 @@
   background-image: none !important;
 }
 
-/* On an upright phone each photograph is shown whole, on the theme's own ground, between the menu and the words: filling
-   the screen showed a third of a landscape one. The foot is the room the words and the controls take there. Nothing grows,
+/* On an upright phone or tablet each photograph is shown whole, on the theme's own ground, between the menu and the words: filling
+   the screen showed a third of a landscape one, or half on a tablet. The foot is the room the words and the controls take there. Nothing grows,
    which would crop it again. Each slide brings the ground with it, so one photograph covers another of any shape. */
-@media (max-width: 39.99rem) and (orientation: portrait) {
+@media (max-width: 68.75rem) and (orientation: portrait) {
   .carousel {
     position: absolute;
     inset: 0;
@@ -151,7 +151,7 @@
 
   .carousel > .slide {
     display: grid;
-    padding: calc(var(--site-nav-height) + var(--gah-room-sm, 0px)) var(--gah-stage-inset, 0px) calc(min(20rem, 56dvh) + var(--gah-room-sm, 0px));
+    padding: calc(var(--site-nav-height) + min(var(--gah-room-md, 0px), 2vw)) var(--gah-stage-inset, 0px) calc(min(20rem, 56dvh) + min(var(--gah-room-md, 0px), 2vw));
     container-type: size;
     background: var(--gah-ground);
   }

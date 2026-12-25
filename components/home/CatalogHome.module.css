@@ -39,14 +39,15 @@
 /* On a wide screen this shade, behind the title and statement alone, is all
    that carries them over a white photograph (rule 8), and it fades out past
    their edges, so the rest of the photograph stays as it is. It's in the
-   chrome, so it shows and hides with it. An upright phone has the vignette.
+   chrome, so it shows and hides with it. An upright phone's
+   or tablet's stand on the ground (HomeChrome.module.css).
    It's an element of its own, not a pseudo-element, so the tone can be measured
    under its box (useCopyTone.ts). */
 .panel {
   display: none;
 }
 
-@media (min-width: 40rem), (min-width: 30rem) and (orientation: landscape) {
+@media (min-width: 68.76rem), (min-width: 30rem) and (orientation: landscape) {
   .panel {
     display: block;
     position: absolute;

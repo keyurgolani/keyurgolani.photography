@@ -24,8 +24,8 @@ function turn(root: HTMLElement, tone: string | null) {
   for (const link of links) link.style.transition = '';
 }
 
-/** Where the words take the photograph's tone: an upright phone's stand on the ground (HomeChrome.module.css). */
-const TONED = '(min-width: 40rem), (orientation: landscape)';
+/** Where the words take the photograph's tone: an upright phone's or tablet's stand on the ground (HomeChrome.module.css). */
+const TONED = '(min-width: 68.76rem), (orientation: landscape)';
 
 /**
  * Ends the wait for the first measure (`data-copy-wait` on Home's root). Words already due, and held back by the
