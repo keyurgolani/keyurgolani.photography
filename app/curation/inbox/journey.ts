@@ -45,6 +45,8 @@ export interface Arrival {
     fromName: string;
     /** The action's own answer. */
     message: string;
+    /** It approved the photograph into no series, so the way back to it is to put it in one. */
+    noSeries?: boolean;
     at: number;
 }
 
@@ -184,7 +186,7 @@ export function takeArrival(to: string | null): Arrival | null {
     }
     const at = value.at as number;
     if (Date.now() - at > ARRIVAL_MS || at > Date.now() + 1_000) return null;
-    return { to, from: value.from as string, fromName: (value.fromName as string).slice(0, 300), message: (value.message as string).slice(0, 1_000), at };
+    return { to, from: value.from as string, fromName: (value.fromName as string).slice(0, 300), message: (value.message as string).slice(0, 1_000), ...(value.noSeries === true ? { noSeries: true } : {}), at };
 }
 
 /**

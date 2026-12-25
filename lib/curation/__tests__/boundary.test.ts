@@ -110,6 +110,8 @@ describe('the public routes', () => {
             'app/curation/page.tsx',
             'app/curation/publish/HistoryContext.tsx',
             'app/curation/publish/HistorySection.tsx',
+            // Round five: the approved photographs in no series.
+            'app/curation/publish/InNoSeries.tsx',
             'app/curation/publish/PublishScreen.tsx',
             'app/curation/publish/actions.ts',
             'app/curation/publish/history-load.ts',

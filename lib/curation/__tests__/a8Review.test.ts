@@ -63,7 +63,7 @@ describe('a group approval with a file that failed among it (gc-10)', () => {
         await createCurationSink({ root: f.root, logger: quiet })([f.fact('new', f.fresh[0]), f.fact('new', f.fresh[1]), failed]);
         const file = (await listEvents(f.root)).events.find((event) => event.type === 'processing-failure')!;
         const both = answers(await runInboxBulk('unassigned', bulkForm([`${newId(f, f.fresh[0])}:1`, `${newId(f, f.fresh[1])}:1`, `${file.id}:1`])));
-        expect(both).toMatchObject({ status: 'partial', message: 'Approved 2 new photographs into the draft, unassigned. Nothing is published until you publish.' });
+        expect(both).toMatchObject({ status: 'partial', message: 'Approved 2 new photographs with no series, in the draft. Nothing is published until you publish.' });
         expect(both.results.at(-1)).toMatchObject({ eventId: file.id, status: 'refused' });
         expect((await readEvent(f.root, file.id))!.version).toBe(file.version);
     });

@@ -743,13 +743,15 @@ function DismissForm({ detail, activeRevisionId, series, state, pending, out, re
 }
 
 /** The suggestion a new photograph comes with, as fields the curator can change before approving. */
-function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, saving }: Pick<ItemActionsProps, 'detail' | 'series' | 'gone' | 'seriesProblem'> & { answer: InboxActionState; saving: boolean }) {
+function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, saving, onNoSeries }: Pick<ItemActionsProps, 'detail' | 'series' | 'gone' | 'seriesProblem'> & { answer: InboxActionState; saving: boolean; onNoSeries: (none: boolean) => void }) {
     const start = formStart(detail, series.map((option) => option.id));
     const initialSeries = start.series;
     const known = (id: string) => series.some((option) => option.id === id);
     const initialValue = initialSeries === undefined ? '' : initialSeries === null ? 'unassigned' : known(initialSeries) ? initialSeries : '';
     const [seriesValue, setSeriesValue] = useState<string>(initialValue);
     const [seriesTouched, setSeriesTouched] = useState(false);
+    // Approve names it before the press.
+    useLayoutEffect(() => onNoSeries(seriesValue === 'unassigned'), [seriesValue, onNoSeries]);
     const chosen = series.find((option) => option.id === seriesValue) ?? null;
     // Photographs come in batches, so the series the last one went to is offered on one press. Never chosen for the curator.
     const [last, setLast] = useState<string | null>(null);
@@ -1208,7 +1210,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         if (state.action === 'approve' && sentSeries.current) rememberSeries(sentSeries.current);
         sentVersion.current = null;
         const fromName = fileParts(detail.sourcePath).name;
-        moveOn({ to: nextItemId(seen, detail.id, open), from: detail.id, fromName, message: arrivalMessage(state.action, fromName, state.message) });
+        moveOn({ to: nextItemId(seen, detail.id, open), from: detail.id, fromName, message: arrivalMessage(state.action, fromName, state.message, state.into), ...(state.action === 'approve' && state.into === null ? { noSeries: true } : {}) });
     }, [state, detail.id, detail.version, detail.sourcePath, seen, open]);
     // #14 (A8): the poll saw this item change since the page loaded. Its alert says so, and the form keeps what was typed.
     // A8 review S4: it records the version the poll compared against, and shows only while the page still shows that
@@ -1223,6 +1225,8 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         return () => window.removeEventListener(ITEM_CHANGED_EVENT, heard);
     }, [detail.id]);
     const primary = PRIMARY_ACTION[detail.type];
+    /** The Series list says Leave unassigned, as the form's fields report it. */
+    const [noSeries, setNoSeries] = useState(() => detail.type === 'new' && formStart(detail, series.map((option) => option.id)).series === null);
     const { can } = detail;
     const retryForm = can.retry ? (
         <form method="post" onSubmit={submit} className={styles.actions} {...submitGate(ready)}>
@@ -1272,7 +1276,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
             <form method="post" onSubmit={submit} aria-label="Review" {...submitGate(ready)}>
                 <ItemFields detail={detail} activeRevisionId={activeRevisionId} />
                 {/* The form version the page showed, so a form left open across a refresh never reads as another item's. */}
-                {fields ? <SuggestionFields key={detail.version} detail={detail} series={series} gone={gone} seriesProblem={seriesProblem} answer={state} saving={pending} /> : null}
+                {fields ? <SuggestionFields key={detail.version} detail={detail} series={series} gone={gone} seriesProblem={seriesProblem} answer={state} saving={pending} onNoSeries={setNoSeries} /> : null}
                 {anyButton ? (
                     <div className={`${styles.actions} ${styles.reviewActions}`}>
                         {/* An action the inbox can't take yet stays visible with its reason, before the live ones and quieter than them. */}
@@ -1305,7 +1309,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                         {primary && detail.type === 'new' && can.approve && !restoring ? (
                             <ActionButton action="approve" out={out} off={pending} className={`${styles.button} ${styles.primary}`}>
                                 <Save size={16} aria-hidden="true" />
-                                {primary}
+                                {noSeries ? 'Approve, no series' : primary}
                             </ActionButton>
                         ) : null}
                         {/* #17: in Approve's place. It writes the restore for the watcher's next pass, and no photo record. */}

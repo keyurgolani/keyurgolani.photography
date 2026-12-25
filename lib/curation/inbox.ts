@@ -106,10 +106,10 @@ function groupOf(event: CurationEvent, waiting: string | null, placed: boolean, 
 }
 
 const GROUP_ORDER: Record<ItemGroup, number> = { judgment: 0, unplaced: 1, waiting: 2, deferred: 3, placed: 5, settled: 6 };
-/** Items the open library item holds come after all there is to decide or look at again, and before what's done. */
-const orderOf = (item: InboxItem): number => (item.held ? 4 : GROUP_ORDER[item.group]);
+/** Approved photographs in no series come after what's left to decide. Items the open library item holds come after all there is to decide or look at again, and before what's done. */
+const orderOf = (item: InboxItem): number => (item.held ? 4 : item.group === 'settled' && item.noSeries ? 3.5 : GROUP_ORDER[item.group]);
 
-function itemOf(event: CurationEvent, registry: Registry | null, waiting: string | null, placed: string | null, reopened: string | null, unplaced: string | null, held: boolean): InboxItem {
+function itemOf(event: CurationEvent, registry: Registry | null, waiting: string | null, placed: string | null, reopened: string | null, unplaced: string | null, held: boolean, noSeries: boolean): InboxItem {
     const thumbnailUrl = thumbnailOf(event, registry);
     return {
         id: event.id,
@@ -132,6 +132,7 @@ function itemOf(event: CurationEvent, registry: Registry | null, waiting: string
         // A saved series, not a saved "Leave unassigned", which Leave unassigned keeps.
         seriesChosen: typeof event.edits?.seriesId === 'string',
         held,
+        ...(noSeries ? { noSeries } : {}),
     };
 }
 
@@ -755,9 +756,9 @@ async function readItems(root: string) {
     const held = new Set(heldMissingIds(events, library));
     const profileId = currentProfileId();
     // The same lookup `curation list` and `show` use, so the page and the CLI count alike.
-    const placements = await placedItems(root, events);
+    const placements = await placedItems(root, events, registry);
     const items = events
-        .map((event) => itemOf(event, registry, waitingReason(event, registry, profileId) && 'its new web copies are still being made', placements.placed.get(event.id) ?? null, placements.reopened.get(event.id) ?? null, placements.unplaced.get(event.id) ?? null, held.has(event.id)))
+        .map((event) => itemOf(event, registry, waitingReason(event, registry, profileId) && 'its new web copies are still being made', placements.placed.get(event.id) ?? null, placements.reopened.get(event.id) ?? null, placements.unplaced.get(event.id) ?? null, held.has(event.id), placements.noSeries.has(event.id)))
         .sort((a, b) => orderOf(a) - orderOf(b));
     const counts = {
         // A held item waits for the library, so it's left out of the judgment count, here and in the summary.

@@ -6,6 +6,7 @@ import { publishAction, restoreAction, watchPublish } from './actions';
 import { numberFrom } from './history-load';
 import HistorySection from './HistorySection';
 import { loadPublishPage } from './load';
+import InNoSeries from './InNoSeries';
 import PublishScreen from './PublishScreen';
 import publish from './publish.module.css';
 
@@ -46,6 +47,7 @@ export default async function PublishPage({ searchParams }: PublishPageProps) {
                     action={publishAction}
                     watch={watchPublish}
                     historyParams={history}
+                    inNoSeries={<InNoSeries count={page.inNoSeries} />}
                     history={<HistorySection view={page.history} action={restoreAction} openRestore={restore} />}
                 />
             ) : page.state === 'not-launched' ? (

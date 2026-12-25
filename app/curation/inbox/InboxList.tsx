@@ -12,10 +12,15 @@ import { BADGE_LABELS, fileParts, itemName, summaryText, visibilityNote, titleAd
 
 type ReadyView = Extract<InboxView, { state: 'ready' }>;
 
-const GROUP_HEADINGS: Record<Exclude<ItemGroup, 'judgment'>, string> = {
+/** Where a row is listed: its group, but approved photographs in no series, and the items the library holds, are listed apart. */
+type ListGroup = ItemGroup | 'no-series' | 'held';
+const listGroupOf = (item: InboxItem): ListGroup => (item.held ? 'held' : item.group === 'settled' && item.noSeries ? 'no-series' : item.group);
+
+const GROUP_HEADINGS: Record<Exclude<ListGroup, 'judgment' | 'held'>, string> = {
     unplaced: 'No longer placed',
     waiting: 'Waiting',
     deferred: 'Left for later',
+    'no-series': 'Approved, in no series',
     placed: 'Already placed',
     settled: 'Settled',
 };
@@ -205,7 +210,7 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
     const pickOf = (item: InboxItem) => (bulk ? { label: labels.get(item.id) ?? itemName(item), pickable: (choices.get(item.id)?.defer ?? false) || (choices.get(item.id)?.unassigned ?? false) } : null);
     const judgment = shown.items.filter((item) => item.group === 'judgment' && !item.held);
     // #17's held items stand as a group of their own, in readItems()'s order.
-    const others = (['unplaced', 'waiting', 'deferred', 'held', 'placed', 'settled'] as const).map((group) => ({ group, items: shown.items.filter((item) => (item.held ? 'held' : item.group) === group) }));
+    const others = (['unplaced', 'waiting', 'deferred', 'no-series', 'held', 'placed', 'settled'] as const).map((group) => ({ group, items: shown.items.filter((item) => listGroupOf(item) === group) }));
     const empty = view.items.length === 0 && view.problems.length === 0;
     const rows: Record<string, BulkRow> = Object.fromEntries(shown.items.map((item) => [item.id, { label: labels.get(item.id) ?? itemName(item), href: rowHref(item, listQuery) }]));
     const intoSeries = view.series.map((option) => ({ id: option.id, label: `${option.label}${visibilityNote(option)}` }));

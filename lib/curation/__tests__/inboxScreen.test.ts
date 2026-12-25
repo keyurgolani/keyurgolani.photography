@@ -92,11 +92,11 @@ describe('the list query', () => {
         expect(inboxQueryString({ status: null, type: 'new', page: 1 }, { item: 'evt_000000000000000000000001' })).toBe('?type=new&item=evt_000000000000000000000001');
     });
 
-    it('builds the Type filter from EVENT_TYPES, so it lists library-unavailable, and Status from EVENT_STATUSES, then Held (#17)', () => {
+    it('builds the Type filter from EVENT_TYPES, so it lists library-unavailable, and Status from EVENT_STATUSES, then In no series and Held (#17)', () => {
         expect(TYPE_FILTERS.map((option) => option.value)).toEqual([...EVENT_TYPES]);
         expect(TYPE_FILTERS.find((option) => option.value === 'library-unavailable')?.label).toBe('Library unavailable');
-        expect(STATUS_FILTERS.map((option) => option.value)).toEqual([...EVENT_STATUSES, 'held']);
-        expect(new Set(STATUS_FILTERS.map((option) => option.label)).size).toBe(EVENT_STATUSES.length + 1);
+        expect(STATUS_FILTERS.map((option) => option.value)).toEqual([...EVENT_STATUSES, 'no-series', 'held']);
+        expect(new Set(STATUS_FILTERS.map((option) => option.label)).size).toBe(EVENT_STATUSES.length + 2);
     });
 });
 
@@ -311,7 +311,7 @@ describe('the bulk actions', () => {
         const [a, b] = f.fresh.map((photoId) => newId(f, photoId));
         expect(await editEvent({ root: f.root, eventId: a, expectedVersion: 1, expectedBase: null, actor: 'curator:web', choices: { description: { kind: 'described', text: 'Harbor wall at dawn.' } } })).toMatchObject({ ok: true });
         const state = await runInboxBulk('unassigned', bulkForm(null, [`${a}:2`, `${b}:1`]));
-        expect(state).toMatchObject({ status: 'done', kind: 'unassigned', message: 'Approved 2 new photographs into the draft, unassigned. Nothing is published until you publish.' });
+        expect(state).toMatchObject({ status: 'done', kind: 'unassigned', message: 'Approved 2 new photographs with no series, in the draft. Nothing is published until you publish.' });
         for (const id of [a, b]) expect((await readEvent(f.root, id))?.status).toBe('approved');
         expect((await readAuthoredRecord(f.root, 'photo', f.fresh[0]))?.alt).toMatchObject({ kind: 'described', text: 'Harbor wall at dawn.', reviewed: true });
         const series = await readAuthoredRecord(f.root, 'series', DRAFT);

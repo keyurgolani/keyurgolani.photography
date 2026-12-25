@@ -139,8 +139,8 @@ describe('the filters, paging and age labels', () => {
         const types = within(type).getAllByRole('option').map((option) => option.textContent);
         expect(types).toEqual(['Any type', 'New photograph', 'Replacement', 'Missing source', 'Source reappeared', 'Ambiguous match', 'Processing failure', 'Library unavailable']);
         const status = within(form).getByRole('combobox', { name: 'Status' });
-        // Any status, the six stored ones, and #17's Held.
-        expect(within(status).getAllByRole('option')).toHaveLength(8);
+        // Any status, the six stored ones, In no series, and #17's Held.
+        expect(within(status).getAllByRole('option')).toHaveLength(9);
         expect(within(form).getByRole('button', { name: 'Apply filters' })).toHaveAttribute('type', 'submit');
         expect(screen.queryByRole('link', { name: 'Clear filters' })).toBeNull();
     });
