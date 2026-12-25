@@ -396,10 +396,14 @@ describe('the cover and the opening photograph', () => {
         expect(form.getByRole('radio', { name: 'At the point below' })).toBeChecked();
         expect(form.getByLabelText('Across, %')).toHaveValue(40);
         expect(form.getByLabelText('Down, %')).toHaveValue(25.5);
-        expect(form.getByRole('group', { name: 'Focal point' })).toHaveAccessibleDescription(/0% across is the left edge/);
+        expect(form.getByLabelText('Across, %')).toHaveAccessibleDescription('0% across is the left edge, and 0% down the top.');
         fireEvent.change(form.getByLabelText('Cover photograph'), { target: { value: P(2) } });
         // The point was the other photograph's.
         expect(form.getByRole('radio', { name: 'None: crop around the middle' })).toBeChecked();
+        // With none there's no number to give.
+        expect(form.queryByLabelText('Across, %')).toBeNull();
+        expect(form.queryByLabelText('Down, %')).toBeNull();
+        fireEvent.click(form.getByRole('radio', { name: 'At the point below' }));
         fireEvent.change(form.getByLabelText('Across, %'), { target: { value: '60' } });
         await press(form.getByRole('button', { name: 'Set cover' }));
         expect(sent.forms).toEqual([{ action: 'series', fields: { photoId: P(2), focal: 'set', focalX: '60', focalY: '50', ...CARRIED, op: 'cover' } }]);
@@ -439,6 +443,7 @@ describe('the cover and the opening photograph', () => {
         const picture = form.querySelector<HTMLImageElement>('[data-focal] img')!;
         expect(picture).toHaveAttribute('src', '/thumb-2.webp');
         const box = picture.parentElement!;
+        expect(within(form).getByText('Press the photograph where a crop should keep its centre.')).toBeInTheDocument();
         // Only a pointer's way in: the list and the two numbers say the same to a screen reader.
         expect(box).toHaveAttribute('aria-hidden', 'true');
         expect(box.querySelector('span')).toBeNull();
