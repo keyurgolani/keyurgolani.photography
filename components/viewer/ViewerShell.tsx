@@ -2,6 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import ResponsivePhoto from '@/components/ResponsivePhoto';
 import { DURATION_MS } from '@/components/motion/tokens';
 import { useDocumentVisible } from '@/components/motion/useDocumentVisible';
 import { usePrefersReducedMotion } from '@/components/motion/usePrefersReducedMotion';
@@ -14,7 +16,7 @@ import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import type { PeekPhotoState } from '@/lib/catalog/projections/viewer';
 import { StageMotion } from './stageMotion';
 import ViewerChrome, { type ViewerChromeActions } from './ViewerChrome';
-import { focusAfterPress } from './pressFocus';
+import { focusAfterPress, pressedByPointer } from './pressFocus';
 import { quietRouteAnnouncer } from './routeAnnouncer';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type ViewerPeek, type ViewerShellContext } from './viewerContext';
 import { isPinched } from './swipe';
@@ -27,6 +29,7 @@ import { usePullClose, type PullShell } from './usePullClose';
 import { STAGE_SELECTOR, useSwipe, type SwipeShell } from './useSwipe';
 import { useZoomPlace } from './useZoomPlace';
 import type { LinkOf } from './viewerShellLoader';
+import { fitSizes } from './viewerSizes';
 import { whenIdle } from './whenIdle';
 import { growFrom, zoomStart, type ZoomStart } from './zoomGrow';
 import { UNAVAILABLE_ANNOUNCEMENT, accentValue, boundaryText, failedText, lateText, moveText, offlineText } from './viewerLabels';
@@ -275,6 +278,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     /** Counts the arrivals' slides, so a slide stopped by the next one doesn't clear that one's `leaving`. */
     const slides = useRef(0);
     const requested = useRef(new Set<string>());
+    /** The way the visitor last moved, or is about to: a pointer on that arrow, or focus. Null until then. */
+    const [headed, setHeaded] = useState<ViewerStep | null>(null);
     /** The revision the last photograph shown came from. */
     const shownRevision = useRef<string | null>(null);
     /** A revision the shell has learned isn't served any more, until it drops the pages it prefetched (dropStalePages). */
@@ -386,6 +391,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             setLate(null);
             setZoomed(false);
             movedOnce.current = true;
+            setHeaded(direction);
             movedWith.current = { direction, held: document.activeElement };
             if (motion !== null) {
                 if (!settling) {
@@ -419,25 +425,29 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         router.refresh();
     }, [router]);
 
-    /** Ask for the current photograph's neighbors, once each, if a finger has gone down on the photograph. */
+    /** Ask for one of the current photograph's neighbors, once. */
+    const askForPeek = useCallback(
+        (state: ViewerChromeState, photoId: string) => {
+            // By revision too: after a publish, a neighbor's set from the revision before isn't this one's.
+            const key = peekKey(state.revisionId, photoId);
+            if (requested.current.has(key)) return;
+            requested.current.add(key);
+            void fetchPeek(catalogApiHref, state.seriesSlug, photoId, state.revisionId).then((peek) => {
+                if (isRevised(peek)) {
+                    outdated.current = state.revisionId;
+                    dropStalePages();
+                } else if (peek !== null) setPeeks((current) => (current.has(key) ? current : new Map(current).set(key, peek)));
+            });
+        },
+        [dropStalePages, catalogApiHref],
+    );
+    /** Ask for both, if a finger has gone down on the photograph. */
     const askForPeeks = useCallback(
         (state: ViewerChromeState | null) => {
             if (state === null || !engaged.current) return;
-            for (const photoId of [state.previousPhotoId, state.nextPhotoId]) {
-                if (photoId === null) continue;
-                // By revision too: after a publish, a neighbor's set from the revision before isn't this one's.
-                const key = peekKey(state.revisionId, photoId);
-                if (requested.current.has(key)) continue;
-                requested.current.add(key);
-                void fetchPeek(catalogApiHref, state.seriesSlug, photoId, state.revisionId).then((peek) => {
-                    if (isRevised(peek)) {
-                        outdated.current = state.revisionId;
-                        dropStalePages();
-                    } else if (peek !== null) setPeeks((current) => (current.has(key) ? current : new Map(current).set(key, peek)));
-                });
-            }
+            for (const photoId of [state.previousPhotoId, state.nextPhotoId]) if (photoId !== null) askForPeek(state, photoId);
         },
-        [dropStalePages, catalogApiHref],
+        [askForPeek],
     );
 
     // A new photograph: announce its position, and if focus was inside the photograph that left, put it on the control for the direction moved.
@@ -480,9 +490,11 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             motion.wordsIn();
         }
         // Read past the photograph's top, the next would come in part hidden under the bar: the page goes back up to it.
-        // Not with the technical details open, where the visitor is comparing them from one photograph to the next.
+        // Not with the technical details open, where the visitor is comparing them from one photograph to the next, unless
+        // this one has none to compare.
         const [top, bar] = [STAGE_SELECTOR, 'header'].map((selector) => root?.querySelector(selector)?.getBoundingClientRect());
-        if (root && top && bar && !technicalOpen && top.top < bar.bottom - 1) {
+        const comparing = technicalOpen && root?.querySelector('[data-viewer-focus="technical"]') != null;
+        if (root && top && bar && !comparing && top.top < bar.bottom - 1) {
             (root instanceof HTMLDialogElement ? root : window).scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' });
         }
         const active = document.activeElement;
@@ -503,7 +515,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         if (!reduced) askForPeeks(chrome);
     }, [chrome, reduced, askForPeeks]);
 
-    // Once the Viewer is idle, the neighbors' pages (their RSC payloads, no image), so a move's page is usually there
+    // Once the Viewer is idle, the neighbors' pages (their RSC payloads, no image: that is `ahead`), so a move's page is usually there
     // by the time its settle lands, and the words change with it. Next keeps one request per page however often it's asked.
     // Keyed on the revision too, so after a publish's refresh lands the neighbors are prefetched again from the revision
     // served (bug 5). Nothing ahead when the visitor saves data (#174), or while the photograph isn't there.
@@ -621,6 +633,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         showAround();
     }, [nothingToZoom, noteZoomFocus, showAround]);
 
+    /** Close, while it holds the focus a pointer's open gave it, which nobody asked to see. */
+    const givenFocus = useRef<Element | null>(null);
     // The modal: open it once the shell holds the controls (or the unavailable state), so showModal() moves focus inside.
     const ready = chrome !== null || unavailable;
     useLayoutEffect(() => {
@@ -639,7 +653,10 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         dialog.addEventListener('close', close);
         if (!dialog.open) {
             dialog.showModal();
-            if (dialog.contains(document.activeElement)) focusAfterPress(document.activeElement as HTMLElement, { preventScroll: true });
+            if (dialog.contains(document.activeElement)) {
+                focusAfterPress(document.activeElement as HTMLElement, { preventScroll: true });
+                if (pressedByPointer()) givenFocus.current = document.activeElement;
+            }
             if (!flight.current.reduced) openFrom(dialog, linkShown());
         }
         return () => {
@@ -849,6 +866,34 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         };
     }, [visible, unavailable, catalogApiHref]);
 
+    // One photograph's file ahead, the way the visitor is going, so the next comes sharp and not as its blur: once they
+    // have moved, or are on an arrow, and only when the photograph here is in and the Viewer idle. Never on a first load
+    // (#6), saving data (#174), offline or zoomed. A finger's photographs come beside the stage, files and all (9a).
+    const aheadId = (headed === 'next' ? chrome?.nextPhotoId : headed === 'previous' ? chrome?.previousPhotoId : null) ?? null;
+    const aheadKey = revisionId === null || aheadId === null || touched || zoomed || unavailable || savesData() ? null : peekKey(revisionId, aheadId);
+    /** The one whose turn has come, by peekKey. */
+    const [aheadNow, setAheadNow] = useState<string | null>(null);
+    useEffect(() => {
+        if (aheadKey === null || aheadId === null) return;
+        const image = rootRef.current?.querySelector<HTMLImageElement>(`${CURRENT_SELECTOR} img`);
+        let cancel = () => {};
+        const wait = () => {
+            cancel = whenIdle(() => {
+                if (chromeRef.current === null) return;
+                askForPeek(chromeRef.current, aheadId);
+                setAheadNow(aheadKey);
+            });
+        };
+        if (!image || image.complete) wait();
+        else image.addEventListener('load', wait, { once: true });
+        return () => {
+            image?.removeEventListener('load', wait);
+            cancel();
+        };
+    }, [aheadKey, aheadId, askForPeek]);
+    /** Off the page, where the file it picks is the one the photograph will ask for (the same markup and sizes), and it stops with its turn. */
+    const [offPage] = useState(() => (typeof document === 'undefined' ? null : document.createElement('div')));
+
     // Back online, the notice goes and the move it named is made, the last one asked for. One cut off on its way goes on
     // by itself (pageRequests). Neither while the visitor is zoomed in, perhaps long after the press: once the zoom ends.
     const online = useOnline();
@@ -972,6 +1017,15 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
                 const target = event.target;
                 const inside = root !== null && target instanceof Node && root.contains(target);
                 if (!inside && target !== document.body) return;
+                // Opened with a pointer, then an arrow: the browser would draw Close's ring at that key and keep it for the
+                // whole series. Focus goes to the dialog itself, and the next Tab lands on Close, ring and all.
+                if (root !== null && givenFocus.current !== null && (panForKey(event) !== null || event.key === 'Tab')) {
+                    if (event.key !== 'Tab' && givenFocus.current === document.activeElement) {
+                        root.tabIndex = -1;
+                        root.focus({ preventScroll: true });
+                    }
+                    givenFocus.current = null;
+                }
             }
             if (event.key === 'Escape') {
                 // A fresh Escape: whatever the last one took, this one decides afresh.
@@ -1063,7 +1117,7 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     }, [reduced, close]);
     usePullClose(rootRef, pullShell, mode === 'modal');
 
-    const actions = useMemo<ViewerChromeActions>(() => ({ step: (direction) => step(direction), close }), [step, close]);
+    const actions = useMemo<ViewerChromeActions>(() => ({ step: (direction) => step(direction), toward: setHeaded, close }), [step, close]);
     const busy = pending !== null;
     // What's beside the stage: every peek once a finger has been on the photograph, else only the one sliding out.
     const besideStage = useMemo<ReadonlyMap<string, ViewerPeek>>(() => {
@@ -1117,12 +1171,14 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
     const offlineNote = online ? null : offline;
     const surface = (shown?.accent ? { '--cc-accent': shown.accent } : undefined) as CSSProperties | undefined;
 
+    const ahead = online && aheadKey !== null && aheadKey === aheadNow ? peeks.get(aheadKey)?.image : null;
     const body = (
         <ViewerContext.Provider value={context}>
             {shown !== null && !unavailable && (
                 <ViewerChrome state={shown} mode={mode} headingId={headingId} zoomed={zoomed} onZoom={toggleZoom} actions={actions} />
             )}
             {children}
+            {ahead && offPage && createPortal(<ResponsivePhoto key={aheadKey} asset={ahead} alt="" sizes={fitSizes(ahead.width, ahead.height)} loading="eager" fetchPriority="low" />, offPage)}
             {/* By the controls (#178): the stage's foot, between Previous and Next. Named in the region too. */}
             {(offlineNote ?? late) !== null && !unavailable && (
                 <p className={styles.offline} data-viewer-offline="" data-faded={offlineNote !== null && offlineFaded ? '' : undefined}>

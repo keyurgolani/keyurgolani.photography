@@ -210,16 +210,20 @@ test('Previous and Next stay inside the series and stop at the ends', async ({ p
     await next(page).press('Enter');
     await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
     await expect(header(page)).toContainText('3 / 3');
-    // The one-photo series has neither, and nothing but Close and the next series links anywhere.
+    // The one-photo series has neither, and only Close, the next series and the photographer's name link anywhere.
     await page.goto(`${origin()}${href(P[3], 'ridge')}`);
     await waitForHydration(page);
     await expect(previous(page)).toHaveAttribute('aria-disabled', 'true');
     await expect(next(page)).toHaveAttribute('aria-disabled', 'true');
-    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Close', `Next series: ${SHAPES_TITLE}`]);
+    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Close', `Next series: ${SHAPES_TITLE}`, '© Keyur Golani']);
+    const person = page.getByRole('main').getByRole('link', { name: '© Keyur Golani' });
+    expect((await person.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await person.click();
+    await expect(page).toHaveURL(`${origin()}/about`);
 });
 
-test('the last photograph\'s words end with the next series, from its page and from the Viewer over the series, and Back returns', async ({ page }) => {
-    const onward = page.locator('[data-viewer-reading]').getByRole('link', { name: 'Next series: Fixture ridge' });
+test('the last photograph has the next series in sight, from its page and from the Viewer over the series, and Back returns', async ({ page }) => {
+    const onward = page.locator('[data-surface="viewer"]').getByRole('link', { name: 'Next series: Fixture ridge' });
     await openViewer(page, P[1]);
     await expect(onward).toHaveCount(0);
     for (const over of [false, true]) {
@@ -229,6 +233,27 @@ test('the last photograph\'s words end with the next series, from its page and f
             await page.locator(`[id="photo-${P[2]}"]`).click();
             await expect(page.locator('dialog[open]')).toHaveCount(1);
         } else await openViewer(page, P[2]);
+        // Whole on arrival, clear of the arrows and the photograph, whatever the screen, and the photograph's size is the
+        // one it has without it.
+        for (const [width, height] of [[390, 844], [320, 568], [844, 390], [768, 1024], [1280, 720], [1440, 900]]) {
+            await page.setViewportSize({ width, height });
+            await expect(onward, `${width}x${height}`).toBeInViewport({ ratio: 1 });
+            const { clear, same } = await onward.evaluate((link) => {
+                const box = link.getBoundingClientRect();
+                const image = document.querySelector('[data-viewer-current] img')!;
+                const others = [image, ...document.querySelectorAll('[data-viewer-step]')].map((element) => element.getBoundingClientRect());
+                const before = image.getBoundingClientRect();
+                (link as HTMLElement).style.display = 'none';
+                const after = image.getBoundingClientRect();
+                (link as HTMLElement).style.display = '';
+                return {
+                    clear: others.every((other) => other.right <= box.left || box.right <= other.left || other.bottom <= box.top || box.bottom <= other.top),
+                    same: before.width === after.width && before.left === after.left && Math.abs(before.top - after.top) < 1,
+                };
+            });
+            expect(clear, `${width}x${height}: clear of the arrows and the photograph`).toBe(true);
+            expect(same, `${width}x${height}: the photograph's size`).toBe(true);
+        }
         await onward.click();
         await expect(page).toHaveURL(`${origin()}/work/ridge`);
         await expect(page.getByRole('heading', { level: 1, name: 'Fixture ridge' })).toBeVisible();
@@ -511,7 +536,7 @@ test('the zoomed photograph\'s focus ring is whole, inside the stage and above t
     for (const side of [0, 1]) expect(ring.size[side]).toBeCloseTo(ring.stage[side], 0);
 });
 
-test('on a wide screen, Zoom keeps the stage, Previous and Next, and the reading area where they are', async ({ page }, testInfo) => {
+test('on a wide screen, Zoom keeps the stage, Previous and Next, and the reading area where they are, and takes the screen\'s whole width', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'The wide layout.');
     for (const size of [
         { width: 1440, height: 900 },
@@ -520,24 +545,30 @@ test('on a wide screen, Zoom keeps the stage, Previous and Next, and the reading
         await page.setViewportSize(size);
         await openViewer(page, P[0]);
         const places = async () => ({
-            // The room the photograph has: unzoomed, the stage runs on under the arrows to the screen's edges, as padding.
-            stage: await page.locator('[data-viewer-stage]').evaluate((element) => {
-                const [box, style] = [element.getBoundingClientRect(), getComputedStyle(element)];
-                const [left, right] = [parseFloat(style.paddingLeft), parseFloat(style.paddingRight)];
-                return { x: box.x + left, y: box.y, width: box.width - left - right, height: box.height };
-            }),
+            stage: await page.locator('[data-viewer-stage]').boundingBox(),
             next: await next(page).boundingBox(),
             reading: await page.locator('[data-viewer-reading]').boundingBox(),
         });
         const before = await places();
         await zoom(page).click();
         await expect(page.locator('[data-zoomed]')).toHaveCount(1);
-        const { stage: room, ...after } = await places();
-        const { stage: roomBefore, ...rest } = before;
-        expect(after, `${size.width} by ${size.height}`).toEqual(rest);
-        // Computed padding comes rounded to a hundredth of a pixel.
-        for (const side of ['x', 'y', 'width', 'height'] as const) expect(room[side], `the stage's ${side} at ${size.width} by ${size.height}`).toBeCloseTo(roomBefore[side], 1);
+        const after = await places();
+        expect(after, `${size.width} by ${size.height}`).toEqual(before);
+        // Unzoomed, what lies under the arrows is the stage's padding. Zoomed, it's the photograph's too.
+        expect(after.stage).toMatchObject({ x: 0, width: size.width });
+        expect(await page.locator('[data-viewer-stage]').evaluate((stage) => getComputedStyle(stage).paddingInline)).toBe('0px');
     }
+});
+
+test('on a phone, Zoom on an upright photograph leaves the arrows under the thumb', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'The narrow layout.');
+    await page.goto(`${origin()}${href(P[3], 'ridge')}`);
+    await waitForHydration(page);
+    const places = async () => [await page.locator('[data-viewer-stage]').boundingBox(), await next(page).boundingBox(), await previous(page).boundingBox()];
+    const before = await places();
+    await zoom(page).click();
+    await expect(page.locator('[data-zoomed]')).toHaveCount(1);
+    expect(await places()).toEqual(before);
 });
 
 test('on a phone, the stage takes the screen less a fixed reading allowance, with the photograph centered in it, and the reading area runs on to the foot of the page', async ({ page }, testInfo) => {

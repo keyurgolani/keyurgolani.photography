@@ -338,6 +338,15 @@ describe('ViewerShell, on a page', () => {
         expect(html).toContain('data-viewer-announcer');
     });
 
+    it("leads from the photographer's name to About on a photograph's own page, and not in the Viewer over a series", () => {
+        const { unmount } = render(<ViewerShell mode="page">{photo(1, true)}</ViewerShell>);
+        expect(screen.getByRole('link', { name: '© Keyur Golani' })).toHaveAttribute('href', '/about');
+        unmount();
+        render(<ViewerShell mode="modal">{photo(1, true)}</ViewerShell>);
+        expect(screen.getByText('© Keyur Golani')).toHaveAttribute('data-copyright');
+        expect(screen.queryByRole('link', { name: '© Keyur Golani' })).toBeNull();
+    });
+
     it('marks Zoom asleep in the server HTML alone, where it has something to enlarge and nothing answers it yet', () => {
         expect(renderToString(<ViewerShell mode="page">{photo(1, true)}</ViewerShell>)).toMatch(/<button(?=[^>]*data-viewer-zoom)(?=[^>]*data-asleep)/);
         expect(renderToString(<ViewerShell mode="page">{photo(1)}</ViewerShell>)).not.toContain('data-asleep');

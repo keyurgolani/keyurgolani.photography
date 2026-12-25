@@ -188,7 +188,7 @@ dialog[open] {
 [data-viewer-peek],
 [data-viewer-leaving],
 [data-viewer-offline],
-[data-viewer-reading] p:has(> a) {
+[data-viewer-onward] {
   display: none !important;
 }
 

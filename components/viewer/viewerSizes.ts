@@ -53,7 +53,9 @@ export const fitSizes = (width: number, height: number) =>
  * largest file's width, but never short of 1.6 times the fitted size: on a
  * large screen the file is no wider than the photograph already is, and a Zoom
  * that changes nothing reads as broken, so there it goes past the file, a
- * little soft. Before the fitted width is known (the server HTML), the largest
+ * little soft. On an upright phone the box may go on past this, until it fills
+ * the height (StoryViewer.module.css), and the file asked for follows the box
+ * (StoryViewer's `enlarged`). Before the fitted width is known (the server HTML), the largest
  * file's width.
  */
 export function zoomWidth(fitted: number | null, natural: number): number {

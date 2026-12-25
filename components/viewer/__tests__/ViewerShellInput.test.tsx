@@ -9,6 +9,7 @@ import { VARIANT_FORMATS, VARIANT_WIDTHS } from '@/lib/identity/variants';
 import { mediaUrl } from '@/lib/media/url';
 import { setPrefersReducedMotion } from '@/test/matchMedia';
 import StoryViewer from '../StoryViewer';
+import { watchPresses } from '../pressFocus';
 import ViewerShell, { MOVE_WAIT_MS, OFFLINE_NOTICE_MS } from '../ViewerShell';
 import * as pageRequests from '@/components/site/pageRequests';
 import { lateText, offlineText } from '../viewerLabels';
@@ -299,6 +300,10 @@ describe('a move after reading on', () => {
         fireEvent.click(step('Next photograph'));
         open.move(2);
         expect(scrollTo).not.toHaveBeenCalled();
+        // The next photograph has no details to compare, so it comes whole, as with none open.
+        fireEvent.click(step('Next photograph'));
+        open.move(3, { technical: false });
+        expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: 'smooth' });
         delete (Element.prototype as Partial<Element>).scrollIntoView;
     });
 });
@@ -503,6 +508,21 @@ describe('two fingers on the photograph', () => {
         lift();
         expect(zoomed()).toBe(false);
         expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it('take it as far as Zoom will: twice, and on an upright phone until it fills the height, four times at most', () => {
+        renderShell('page', 2, { withImage: true });
+        vi.spyOn(stage(), 'clientHeight', 'get').mockReturnValue(600);
+        const spread = (height: number) => {
+            vi.spyOn(image().closest('figure')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 390, height));
+            pinch(100, [900]);
+            const { transform } = image().style;
+            fireEvent.touchCancel(stage());
+            return transform;
+        };
+        expect(spread(200)).toMatch(/scale\(2\)$/);
+        stage().style.setProperty('--viewer-phone-stage', '600px');
+        expect([spread(200), spread(100), spread(500)]).toEqual([3, 4, 2].map((times) => expect.stringMatching(`scale\\(${times}\\)$`)));
     });
 
     it('let it go back when they spread too little, or a third lands', () => {
@@ -790,6 +810,40 @@ describe('keys (#178)', () => {
         for (let i = 0; i < 5; i++) fireEvent.keyDown(document.body, { key: 'ArrowRight', repeat: true });
         move(2);
         expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(2), { scroll: false });
+    });
+});
+
+describe('arrows after a pointer opened the modal', () => {
+    const closeButton = () => screen.getByRole('button', { name: 'Close' });
+    let stop: () => void;
+    beforeEach(() => {
+        stop = watchPresses();
+    });
+    afterEach(() => stop());
+
+    it('leave no ring on Close, which nobody chose: focus goes to the dialog, once, and the move is made', () => {
+        fireEvent.pointerDown(document.body);
+        renderShell('modal', 1);
+        expect(document.activeElement).toBe(closeButton());
+        fireEvent.keyDown(closeButton(), { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(root());
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(2), { scroll: false });
+        closeButton().focus();
+        fireEvent.keyDown(closeButton(), { key: 'ArrowRight' });
+        expect(document.activeElement, 'chosen since').toBe(closeButton());
+    });
+
+    it('leave focus on Close when a key opened it, or once Tab has been pressed', () => {
+        fireEvent.keyDown(document.body, { key: 'Enter' });
+        const opened = renderShell('modal', 1);
+        fireEvent.keyDown(closeButton(), { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(closeButton());
+        opened.unmount();
+        fireEvent.pointerDown(document.body);
+        renderShell('modal', 1);
+        fireEvent.keyDown(closeButton(), { key: 'Tab' });
+        fireEvent.keyDown(closeButton(), { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(closeButton());
     });
 });
 
@@ -1105,6 +1159,14 @@ describe('the arrows\' hints', () => {
         expect(step('Next photograph')).not.toHaveAttribute('title');
     });
 
+    it('go while zoomed, when the photograph runs under the arrows', () => {
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        expect(step('Next photograph').querySelector('[aria-hidden="true"]:not(svg)')).toBeNull();
+        fireEvent.click(zoom());
+        expect(step('Next photograph').querySelector('[aria-hidden="true"]:not(svg)')).toHaveTextContent('Next');
+    });
+
     it('show for a resting mouse alone: never on focus, a press or at an end', () => {
         const css = fs.readFileSync(path.join(process.cwd(), 'components/viewer/StoryViewer.module.css'), 'utf8');
         expect(css).toMatch(/\.hint \{[^}]*display: none;/);
@@ -1404,7 +1466,11 @@ describe('bug 5: the revision check, for every visitor', () => {
         advance(20_000);
         fireEvent.click(step('Next photograph'));
         move(2);
-        advance(10_000);
+        // Since the move, the next photograph is asked for too, for its file (see below). The check is the shown one's.
+        advance(1000);
+        await flush();
+        fetchMock.mockClear();
+        advance(9000);
         await flush();
         expect(checks()).toEqual([`/api/catalog/series/fixture/photos/${id(2)}?revision=${REVISION}`]);
     });
@@ -1561,6 +1627,88 @@ describe('saveData (#174)', () => {
         renderShell('page', 2);
         advance(5000);
         expect(router.prefetch).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('the next photograph\'s file, ahead of the press', () => {
+    /** The photographs loading off the page: each one's ID, the sizes it asks at, and whether it still loads. */
+    let made: HTMLElement[] = [];
+    const ahead = () =>
+        made
+            .filter((element) => !element.isConnected && element.querySelector('img[src]') !== null)
+            .map((element) => /ph_[0-9a-f-]+/.exec(element.querySelector('img')!.src)![0]);
+    const idle = async () => {
+        advance(2000);
+        await flush();
+    };
+    /** jsdom loads nothing, so the photograph shown is in once this says so. */
+    const loaded = () => fireEvent.load(document.querySelector('[data-viewer-current] img')!);
+    beforeEach(() => {
+        vi.useFakeTimers();
+        made = [];
+        const create = document.createElement.bind(document);
+        vi.spyOn(document, 'createElement').mockImplementation(((tag: string, options?: ElementCreationOptions) => {
+            const element = create(tag, options);
+            if (tag === 'picture') made.push(element);
+            return element;
+        }) as typeof document.createElement);
+        vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
+        fetchMock.mockImplementation(async (url: string) => {
+            const photoId = /photos\/([^/?]+)/.exec(url)![1];
+            return new Response(JSON.stringify({ revisionId: REVISION, photoId, image: imageOf(Number(photoId.slice(-1))), accent: null }), { status: 200 });
+        });
+    });
+    afterEach(() => {
+        delete (navigator as { connection?: unknown }).connection;
+    });
+
+    it('is asked for after a move, one, the way it went, once the photograph here is in, at the sizes it will show at', async () => {
+        const { move } = renderShell('page', 1, { withImage: true });
+        loaded();
+        await idle();
+        expect(fetchMock).not.toHaveBeenCalled();
+        fireEvent.click(step('Next photograph'));
+        move(2);
+        await idle();
+        expect(ahead()).toEqual([]);
+        loaded();
+        await idle();
+        expect(ahead()).toEqual([id(3)]);
+        const sizes = (root: ParentNode) => [...root.querySelectorAll('source')].map((source) => [source.media, source.type, source.sizes]);
+        expect(sizes(made.find((element) => !element.isConnected)!)).toEqual(sizes(document.querySelector('[data-viewer-current]')!));
+        expect(document.querySelectorAll('main picture')).toHaveLength(1);
+        // Zoomed, nothing loads but the photograph's own larger file.
+        fireEvent.click(zoom());
+        expect(ahead()).toEqual([id(2)]);
+    });
+
+    it('is asked for by a pointer on an arrow, and by focus on one, before any move, and the other way stops it', async () => {
+        renderShell('page', 2, { withImage: true });
+        loaded();
+        fireEvent.pointerEnter(step('Next photograph'));
+        await idle();
+        // Not in yet here, so it waits for the photograph shown.
+        expect(ahead()).toEqual([]);
+        loaded();
+        await idle();
+        expect(ahead()).toEqual([id(3)]);
+        act(() => step('Previous photograph').focus());
+        expect(ahead()).toEqual([]);
+        loaded();
+        await idle();
+        expect(ahead()).toEqual([id(1)]);
+    });
+
+    it('is never asked for by a visitor who saves data', async () => {
+        Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } });
+        const { move } = renderShell('page', 1, { withImage: true });
+        fireEvent.pointerEnter(step('Next photograph'));
+        fireEvent.click(step('Next photograph'));
+        move(2);
+        loaded();
+        await idle();
+        expect(ahead()).toEqual([]);
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });
 

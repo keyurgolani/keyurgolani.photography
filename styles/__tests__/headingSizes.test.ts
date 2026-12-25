@@ -15,6 +15,6 @@ describe('headings', () => {
   });
 
   it("gives a photograph's title a chapter's size", () => {
-    expect(value(PUBLIC_SHEETS.viewer, '.viewer', '--viewer-title-size')).toBe('var(--gah-type-subtitle)');
+    expect(value(PUBLIC_SHEETS.viewer, '.title', 'font-size')).toBe('var(--gah-type-subtitle)');
   });
 });

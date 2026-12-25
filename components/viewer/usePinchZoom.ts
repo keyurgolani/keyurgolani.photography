@@ -8,8 +8,17 @@ import { matOf } from './zoomGrow';
 
 /** Fingers this many times as far apart as they landed are Zoom, and closed by as much, back out. Less goes back. */
 export const PINCH_ZOOMS = 1.15;
-/** The photograph follows the fingers up to about the size Zoom gives it. */
-const PINCH_LIMIT = 2;
+/**
+ * How many times larger Zoom makes the photograph, about, which is as far as it follows the fingers: twice, and on an
+ * upright phone until it fills the height, up to four times (StoryViewer.module.css, whose --viewer-phone-stage is that
+ * layout's alone). Zoomed, how many times its fitted size it is.
+ */
+function pinchLimit(stage: HTMLElement, zoomed: boolean): number {
+    const box = stage.querySelector(CURRENT_SELECTOR)?.getBoundingClientRect();
+    if (!box?.height) return 2;
+    const upright = getComputedStyle(stage).getPropertyValue('--viewer-phone-stage') !== '';
+    return Math.min(4, Math.max(2, zoomed ? box.width / stage.clientWidth : upright ? stage.clientHeight / box.height : 2));
+}
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
 /** What the pinch reads from the shell as it goes, kept current there. */
@@ -32,6 +41,7 @@ interface Pinch {
     from: Point;
     /** How much further apart they are now, within what this pinch can do, and the point between them. */
     ratio: number;
+    limit: number;
     at: Point;
     zoomed: boolean;
     /** Whether it's the Viewer's: at once unzoomed, and zoomed once the fingers close. */
@@ -95,12 +105,12 @@ export function usePinchZoom(rootRef: RefObject<HTMLElement | null>, shellRef: R
         };
         const onStart = (event: TouchEvent) => {
             if (event.touches.length !== 2) return back();
-            const stage = root.querySelector(STAGE_SELECTOR);
+            const stage = root.querySelector<HTMLElement>(STAGE_SELECTOR);
             const both = [...event.touches].every(({ target }) => target instanceof Node && stage?.contains(target));
             if (!both || stage === null || !shellRef.current.ready() || isPinched(window.visualViewport?.scale)) return;
             const { gap, at } = spreadOf(event);
             const zoomed = stage.hasAttribute('data-zoomed');
-            if (gap > 0) pinch = { gap, from: at, ratio: 1, at, zoomed, claimed: !zoomed, held: null };
+            if (gap > 0) pinch = { gap, from: at, ratio: 1, limit: pinchLimit(stage, zoomed), at, zoomed, claimed: !zoomed, held: null };
         };
         const onMove = (event: TouchEvent) => {
             if (pinch === null || event.touches.length !== 2) return;
@@ -110,7 +120,7 @@ export function usePinchZoom(rootRef: RefObject<HTMLElement | null>, shellRef: R
             if (!pinch.claimed || !event.cancelable) return back();
             event.preventDefault();
             pinch.at = at;
-            pinch.ratio = Math.min(Math.max(gap / pinch.gap, pinch.zoomed ? 1 / PINCH_LIMIT : 1), pinch.zoomed ? 1 : PINCH_LIMIT);
+            pinch.ratio = Math.min(Math.max(gap / pinch.gap, pinch.zoomed ? 1 / pinch.limit : 1), pinch.zoomed ? 1 : pinch.limit);
             if (shellRef.current.motion) follow(pinch);
         };
         const onEnd = () => {
