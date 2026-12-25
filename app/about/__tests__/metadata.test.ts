@@ -15,6 +15,7 @@ vi.mock('@/lib/site/config', async (importOriginal) => {
 });
 
 const { generateMetadata } = await import('../page');
+const { photographerData } = await import('@/lib/site/structuredData');
 
 // The layout's share image, which Next hands a page as its parent's.
 const SITE_IMAGES = [{ url: 'https://photos.example.test/opengraph-image' }];
@@ -39,5 +40,23 @@ describe('the /about metadata', () => {
     const metadata = await metadataOf();
     expect(metadata).toEqual({ title: 'About', description: artist.profile.statementHeading });
     expect(JSON.stringify(metadata)).not.toMatch(/localhost|https?:/);
+  });
+});
+
+describe('what About tells search engines', () => {
+  it('is who the photographer is, with the profiles the page links to, and nothing without a valid SITE_URL', () => {
+    state.origin = new URL('https://photos.example.test');
+    expect(photographerData(artist)).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'Person',
+      name: 'Keyur Golani',
+      url: 'https://photos.example.test/about',
+      alternateName: 'ISerialClicker',
+      sameAs: ['https://www.instagram.com/iserialclicker', 'https://500px.com/p/iserialclicker', 'https://www.flickr.com/photos/iserialclicker'],
+    });
+    const off = { ...artist, destinations: artist.destinations.map((destination) => ({ ...destination, enabled: false })) };
+    expect(photographerData(off)).not.toHaveProperty('sameAs');
+    state.origin = null;
+    expect(photographerData(artist)).toBeNull();
   });
 });
