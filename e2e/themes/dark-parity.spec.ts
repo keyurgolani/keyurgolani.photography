@@ -345,6 +345,16 @@ async function open(
     else if (!pair.gateOnly) await Promise.race([pair.act?.(page).catch(() => undefined), page.waitForTimeout(3000)]);
     if (!js && head) await pair.headNoJsAct?.(page);
     await settleImages();
+    // A photograph opened before its own file is in stands on the series page's copy, over its blur (StoryViewer.tsx).
+    // Once the file is in, that copy is covered, and whether there was one, and at which width, hangs on the line's
+    // speed, in either build. So it goes before the walk, from a photograph that's in; the blur under it stays compared.
+    if (js) {
+        await page.evaluate(() => {
+            for (const image of document.querySelectorAll<HTMLImageElement>('[data-surface="viewer"] img')) {
+                if (image.complete && image.naturalWidth > 0) image.style.backgroundImage = image.style.backgroundImage.replace(/^url\("https?:[^"]*"\), /, '');
+            }
+        });
+    }
     if (motion && js) {
         await page.evaluate(() => {
             for (const animation of document.getAnimations()) {
