@@ -320,6 +320,20 @@
   }
 }
 
+/* With the text enlarged a row of three or four leaves an upright's words no room, and broke them inside a word, so there
+   are two across. A container's rem is the page's own, where a screen's isn't. */
+@media (min-width: 40rem) {
+  .entries {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 33rem) {
+    .item {
+      width: calc((100% - var(--column-gap)) / 2 - 0.1px);
+    }
+  }
+}
+
 /* One link per entry: the thumbnail. Its ::after makes the whole entry its target, the number and the words
    too, as Work's entries are; the box itself stays the thumbnail's, for the focus ring. The ring clears the thumbnail's
    sm surround ([data-ring-room], globals.css). */
