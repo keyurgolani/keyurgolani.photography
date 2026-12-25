@@ -589,7 +589,41 @@ describe('CatalogHome', () => {
       }
     });
 
+    describe('on a later visit', () => {
+      beforeEach(() => localStorage.removeItem('home-opening'));
+      afterEach(() => {
+        vi.restoreAllMocks();
+        localStorage.removeItem('home-opening');
+      });
+
+      it('remembers that the opening played to its end, and only then', async () => {
+        await renderHome();
+        expect(localStorage.getItem('home-opening')).toBeNull();
+        load(3);
+        expect(localStorage.getItem('home-opening')).toBe('met');
+      });
+
+      it('plays the brief opening', async () => {
+        localStorage.setItem('home-opening', 'met');
+        await renderHome();
+        expect(screen.getByTestId('hero-reveal')).toHaveAttribute('data-brief', 'true');
+      });
+
+      it('plays the full one, and nothing breaks, where the browser keeps nothing', async () => {
+        for (const method of ['getItem', 'setItem'] as const) {
+          vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+            throw new Error('off');
+          });
+        }
+        await renderHome();
+        expect(screen.getByTestId('hero-reveal')).toHaveAttribute('data-brief', 'false');
+        load(3);
+        expect(screen.queryByTestId('hero-reveal')).toBeNull();
+      });
+    });
+
     it('plays the brief opening when another page here led to it, and the full one when the browser opened it', async () => {
+      localStorage.removeItem('home-opening');
       const first = await renderHome();
       expect(screen.getByTestId('hero-reveal')).toHaveAttribute('data-brief', 'false');
       first.unmount();

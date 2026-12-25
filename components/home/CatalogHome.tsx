@@ -27,6 +27,7 @@ import { useHomePlayback, type HomePlayback } from './useHomePlayback';
 import { useHomeRecords } from './useHomeRecords';
 import { useHomeSwipe } from './useHomeSwipe';
 import { usePlaybackHolds } from './usePlaybackHolds';
+import { hasMetOpening, keepMetOpening } from './metOpening';
 import styles from './CatalogHome.module.css';
 
 /**
@@ -185,6 +186,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
   // Opened from another page here, whose menu already said whose site it is, so the opening is only the way in. The page
   // the browser itself opens mounts before ThemeProvider marks it hydrated.
   const [fromInside] = useState(() => typeof document !== 'undefined' && document.documentElement.hasAttribute('data-hydrated'));
+  const [met] = useState(hasMetOpening);
   /** Something has committed: the opening walk is over. */
   const [shown, setShown] = useState(false);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
@@ -532,7 +534,10 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
   });
 
   const focusNext = useCallback(() => nextRef.current?.focus(), []);
-  const handleSettled = useCallback(() => setIsSettled(true), []);
+  const handleSettled = useCallback(() => {
+    setIsSettled(true);
+    keepMetOpening();
+  }, []);
   const announce = playback.source === 'manual' ? 'polite' : 'off';
   // The visitor's own move, while the photograph before stays up in its place: the arrow says it was heard.
   const moving = playback.source === 'manual' && waitingOn !== null && waitingOn !== shownId;
@@ -540,7 +545,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
   return (
     <div ref={insideRef} className="contents" data-playback={playback.playbackState}>
       {/* The intro is Home's loading state on a first visit with motion, and leaves About's portrait beside the title for a moment. */}
-      <HeroReveal isLoading={loading} onSettled={handleSettled} onPhaseChange={reportIntro} portrait={portrait} copyKey={series.id} brief={fromInside} pressed={openingPressed} />
+      <HeroReveal isLoading={loading} onSettled={handleSettled} onPhaseChange={reportIntro} portrait={portrait} copyKey={series.id} brief={fromInside || met} pressed={openingPressed} />
 
       {/* This layer takes the pointer instead of the photograph, so a drag or a long press never picks up the image. */}
       <div className="absolute inset-0 z-0 [&>*]:pointer-events-none">
