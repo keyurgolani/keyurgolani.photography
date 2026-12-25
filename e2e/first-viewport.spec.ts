@@ -467,11 +467,15 @@ test.describe('a failed derivative keeps its box and the way on', () => {
         await page.getByRole('link', { name: featured().title }).first().click();
         await expect(page).toHaveURL(`${origin()}/work/${featured().slug}`);
         await expect(page.locator('ol > li > a [data-photo="unavailable"]').first()).toBeVisible();
-        // Fixed 3:2 thumbnail boxes, failed or not.
+        // Each thumbnail's box is its own photograph's shape, failed or not: a landscape, a portrait or a panorama.
         const frames = await page.locator('ol > li > a > span:first-child').evaluateAll((spans) =>
-            spans.slice(0, 10).map((span) => span.getBoundingClientRect()).map((box) => box.height / box.width),
+            spans.slice(0, 10).map((span) => span.getBoundingClientRect()).map((box) => box.width / box.height),
         );
-        for (const ratio of frames) expect(ratio).toBeCloseTo(2 / 3, 1);
+        const specs = new Map((BUDGET_FIXTURE.photos as { id?: string; width?: number; height?: number }[]).map((spec) => [spec.id, spec]));
+        for (const [index, ratio] of frames.entries()) {
+            const { width = 0, height = 1 } = specs.get(featured().photoIds[index]) ?? {};
+            expect(ratio, `box ${index + 1}`).toBeCloseTo(width / height, 1);
+        }
         // From the series the Viewer opens as #9's modal, a client render: the failed box keeps its shape, and Next and Close still work.
         await page.locator(`#photo-${featured().photoIds[0]}`).click();
         await expect(page).toHaveURL(`${origin()}/work/${featured().slug}/photo/${featured().photoIds[0]}`);

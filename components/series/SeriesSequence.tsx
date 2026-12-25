@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { bringIntoRoom, px } from '@/components/bringIntoRoom';
 import { keepRoads } from '@/components/keepRoads';
 import LinkPending from '@/components/site/LinkPending';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
@@ -9,6 +10,7 @@ import { skip } from '@/components/site/skip';
 import { photoEntryName } from '@/lib/a11y/photoName';
 import type { SeriesChapter, SeriesEntry } from '@/lib/catalog/projections/series';
 import { SERIES_PAGE_SIZE, sequenceSections } from '@/lib/catalog/series-sections';
+import { NARROW_ROWS, rowsOf, WIDE_ROWS, type RowShare } from './rows';
 import SeriesPhoto from './SeriesPhoto';
 import { fetchSeriesPage, readSeriesPages, SERIES_RESTORED_EVENT, writeSeriesPages, type PageAnswer, type SeriesExtent } from './seriesContinuation';
 import {
@@ -27,7 +29,6 @@ import {
     SKIP_PHOTOGRAPHS,
     SLOT_RATIO,
     START_OF_SERIES,
-    TALL_SLOT_RATIO,
     tryAgainLabel,
 } from './seriesCopy';
 import { altOf } from './seriesLabels';
@@ -98,11 +99,32 @@ function focusById(id: string): void {
 }
 
 /**
- * Whether every photograph of the series is upright, and all of them are on this first page: then its frames are upright
- * too, for the whole visit. One landscape among them, or a page still to come, keeps the usual 3:2.
+ * Tab to a photograph shows all of it, ring included. Firefox leaves one that already shows a strip where it is. In the
+ * next frame, once focus and the browser's own scroll are done, and only for the Tab key: closing a photograph, or the
+ * window coming back, puts focus on one too, and those land where they were.
  */
-function allUpright(entries: readonly SeriesEntry[], total: number): boolean {
-    return entries.length === total && entries.every(({ image }) => image !== null && image.width / image.height < 0.9);
+function revealOnTab(event: KeyboardEvent): void {
+    if (event.key !== 'Tab') return;
+    requestAnimationFrame(() => {
+        const link = document.activeElement;
+        if (!(link instanceof HTMLElement) || !link.matches('main a[data-ring-room]')) return;
+        const ring = getComputedStyle(link);
+        const reach = px(ring.outlineOffset) + px(ring.outlineWidth);
+        bringIntoRoom(link, reach, reach);
+    });
+}
+
+/** A photograph's shape, width over height. One with no size counts as 3:2, which its empty box is. */
+const ratioOf = ({ image }: SeriesEntry) => (image === null ? SLOT_RATIO : image.width / image.height);
+
+/** Each entry's part of its row, on a narrow screen and a wide one. Every page loaded is split by itself, so more photographs never move the ones already there. */
+function rowShares(entries: readonly SeriesEntry[]): { narrow: RowShare; wide: RowShare }[] {
+    const pages: number[][] = [];
+    for (const entry of entries) (pages[Math.floor((entry.position - 1) / SERIES_PAGE_SIZE)] ??= []).push(ratioOf(entry));
+    return pages.flatMap((ratios) => {
+        const [narrow, wide] = [rowsOf(ratios, NARROW_ROWS), rowsOf(ratios, WIDE_ROWS)];
+        return ratios.map((_, n) => ({ narrow: narrow[n], wide: wide[n] }));
+    });
 }
 
 const failureText = (from: number, to: number) => (typeof navigator !== 'undefined' && navigator.onLine === false ? `${failedLabel(from, to)} ${OFFLINE}` : failedLabel(from, to));
@@ -114,12 +136,27 @@ const failureText = (from: number, to: number) => (typeof navigator !== 'undefin
  * its number, title and note or description under it, visible without hover.
  * `id="photo-<photoId>"` is what #5's Back and #9's Close return to.
  */
-function EntryList({ entries, total, slotRatio }: { entries: SeriesEntry[]; total: number; slotRatio: number }) {
+function EntryList({ entries, total }: { entries: SeriesEntry[]; total: number }) {
+    const shares = rowShares(entries);
     return (
         // The role keeps it a list in Safari, which drops one whose markers are hidden.
         <ol role="list" className={styles.entries} start={entries[0]?.position ?? 1}>
-            {entries.map((entry) => (
-                <li key={entry.photoId} className={styles.item} data-grow="">
+            {entries.map((entry, index) => (
+                <li
+                    key={entry.photoId}
+                    className={styles.item}
+                    data-grow=""
+                    // Its shape, and its part of its row from 40rem and from 64rem (rows.ts).
+                    style={
+                        {
+                            '--photo-ratio': entry.image ? `${entry.image.width} / ${entry.image.height}` : undefined,
+                            '--share': shares[index].narrow.share,
+                            '--gaps': shares[index].narrow.gaps,
+                            '--wide-share': shares[index].wide.share,
+                            '--wide-gaps': shares[index].wide.gaps,
+                        } as CSSProperties
+                    }
+                >
                     <Link
                         id={`photo-${entry.photoId}`}
                         href={entry.href}
@@ -129,10 +166,8 @@ function EntryList({ entries, total, slotRatio }: { entries: SeriesEntry[]; tota
                         className={styles.entry}
                         // The focus ring clears the thumbnail's surround (--ring-room, SeriesPage.module.css).
                         data-ring-room=""
-                        // In Dark and Black, which show no mat, the link is the photograph's own shape, so the ring fits it.
-                        style={entry.image ? ({ '--photo-ratio': `${entry.image.width} / ${entry.image.height}` } as CSSProperties) : undefined}
                     >
-                        <SeriesPhoto image={entry.image} alt="" sizes={entrySizes(entry.image, slotRatio)} frameClassName={styles.thumbFrame} crop="contain" />
+                        <SeriesPhoto image={entry.image} alt="" sizes={entrySizes(shares[index])} frameClassName={styles.thumbFrame} crop="contain" />
                         <LinkPending />
                     </Link>
                     <p className={styles.caption} data-grow-copy="">
@@ -220,6 +255,11 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
             for (const controller of active) controller.abort();
             active.clear();
         };
+    }, []);
+
+    useEffect(() => {
+        window.addEventListener('keydown', revealOnTab, true);
+        return () => window.removeEventListener('keydown', revealOnTab, true);
     }, []);
 
     const recordExtent = useCallback(
@@ -397,8 +437,6 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
 
     const { entries } = view;
     const sections = sequenceSections(entries, chapters);
-    const tall = allUpright(serverPage, total);
-    const slotRatio = tall ? TALL_SLOT_RATIO : SLOT_RATIO;
     const waiting = loading !== null || restoring !== null;
     const more = rangeOf('more', entries, total);
     const earlier = rangeOf('earlier', entries, total);
@@ -410,7 +448,7 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
     const earlierState = restoring ? 'restoring' : loading === 'earlier' ? 'loading' : failed === 'earlier' ? 'error' : 'idle';
 
     return (
-        <section ref={section} className={styles.sequence} data-shape={tall ? 'tall' : undefined} aria-labelledby="series-sequence" aria-busy={restoring ? true : undefined}>
+        <section ref={section} className={styles.sequence} aria-labelledby="series-sequence" aria-busy={restoring ? true : undefined}>
             {/* A Tab stop for each photograph is a long way to the links at the end. Seen only while it has the keyboard's focus. */}
             <a href={`#${AFTER_ID}`} className={`${styles.moreButton} ${styles.skip}`} onClick={skip}>
                 {SKIP_PHOTOGRAPHS}
@@ -448,14 +486,14 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
             )}
 
             {sections.map((part, index) => {
-                if (part.chapter === null) return <EntryList key="lead" entries={part.entries} total={total} slotRatio={slotRatio} />;
+                if (part.chapter === null) return <EntryList key="lead" entries={part.entries} total={total} />;
                 const headingId = `series-chapter-${index}`;
                 return (
                     <section key={part.chapter.id} className={styles.chapter} aria-labelledby={headingId}>
                         <h3 id={headingId} className={styles.chapterTitle}>
                             {keepRoads(part.chapter.title)}
                         </h3>
-                        <EntryList entries={part.entries} total={total} slotRatio={slotRatio} />
+                        <EntryList entries={part.entries} total={total} />
                     </section>
                 );
             })}

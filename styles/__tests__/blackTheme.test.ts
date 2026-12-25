@@ -39,13 +39,11 @@ describe("Black's tokens", () => {
         expect(t['--gah-photo-radius']).toBe('0px');
     });
 
-    it("leave a sequence print in the slot's lower left corner, on its title, with the hover mark on the print, as Dark does; a mat centres it", () => {
-        expect(Object.keys(t).filter((name) => /^--gah-(print|slot)-/.test(name))).toEqual([]);
+    it('give a sequence photograph no surround, with the hover mark on its own edge, as Dark does', () => {
+        expect(Object.keys(t).filter((name) => /^--gah-(print|surround|room)/.test(name))).toEqual([]);
         const series = allRules('components/series/SeriesPage.module.css');
-        expect(series[".thumbFrame[data-photo='contain'] .image"].margin).toBe('var(--gah-print-margin, auto auto 0 0)');
-        expect(series[":is(.entry, .nextLink):focus-visible [data-photo='contain'] .image"]['box-shadow']).toBe('var(--gah-print-edge, 0 0 0 1px var(--gah-rule-strong))');
-        const themes = allRules('styles/themes.css');
-        for (const theme of ['light', 'bright']) expect(themes[`html[data-theme='${theme}']`]['--gah-print-margin'], theme).toBe('auto');
+        expect(series['.thumbFrame']['--thumb-surround']).toBe('var(--gah-surround-sm, none)');
+        expect(series['.thumbFrame']['--thumb-mark']).toBe('var(--gah-surround-sm, 0 0 0 1px var(--gah-rule-strong))');
     });
 
     it("draw the action, keep the focus ring's dark band, and fill the KG mark", () => {

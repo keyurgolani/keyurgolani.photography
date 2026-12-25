@@ -6,12 +6,13 @@ import Copyright from '@/components/site/Copyright';
 import LinkPending from '@/components/site/LinkPending';
 import type { PublishedSeriesPage, SeriesFacts } from '@/lib/catalog/projections/series';
 import { workEntryId } from '@/components/work/titleId';
+import { COVER_FIRST_SCRIPT } from './coverFirstScript';
 import NextSeries from './NextSeries';
 import SeriesEndLinks from './SeriesEndLinks';
 import SeriesPhoto from './SeriesPhoto';
 import SeriesReturn from './SeriesReturn';
 import SeriesSequence from './SeriesSequence';
-import { coverSizes, tallCover } from './seriesCopy';
+import { coverSizes } from './seriesCopy';
 import { altOf, coverEntryName, datedNote, placedNote, yearsLabel } from './seriesLabels';
 import { COVER_ID } from './returnPosition';
 import styles from './SeriesPage.module.css';
@@ -33,9 +34,13 @@ export const NEXT_SERIES = 'Next series';
  */
 export const ALL_WORK_TOP_NAME = `${ALL_WORK}, back to the series list`;
 
-/** The derived facts, under a heading of their own, so none reads as authored copy. A fact that only some of the photographs carry says how many. */
+/**
+ * The derived facts, under a heading of their own, so none reads as authored copy. A fact that only some of the photographs
+ * carry says how many. How many there are is under the cover ("4 of 20"), so with no year and no place there's no block.
+ */
 function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
     const captured = facts.captured;
+    if (captured === null && facts.locations === null) return null;
     const dated = captured && datedNote(captured.datedCount, total);
     const placed = facts.locations && placedNote(facts.locations.placedCount, total);
     return (
@@ -44,10 +49,6 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
                 {FACTS_HEADING}
             </h2>
             <dl className={styles.factList}>
-                <div className={styles.fact}>
-                    <dt>Photographs</dt>
-                    <dd data-source={facts.photoCount.source}>{facts.photoCount.value}</dd>
-                </div>
                 {captured !== null && (
                     <div className={styles.fact}>
                         <dt>Captured</dt>
@@ -76,10 +77,10 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
 }
 
 /**
- * A published series in Gallery After Hours (#5): the title, the authored
- * statement, the cover as the one decisive photograph, the derived facts set
- * apart under it, then the authored sequence, cut into its chapters without
- * reordering. An All bodies of work link sits above the title and another at the end,
+ * A published series in Gallery After Hours (#5): the title, the cover as
+ * the one decisive photograph, the authored statement, then the authored
+ * sequence, cut into its chapters without reordering, and the derived facts
+ * set apart after it. An All bodies of work link sits above the title and another at the end,
  * with Work's own end links (SeriesEndLinks), so the way on is there at both ends of a long sequence, and before the
  * end ones a link to the next series in the owner's order, by its cover and
  * its title; after the last series there's none. The sequence is
@@ -101,7 +102,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
     const workHref = `${page.workHref}#${workEntryId(page.slug)}`;
     return (
         <main className={styles.page} data-catalog-revision={page.catalogRevision}>
-            <article aria-labelledby="series-title" data-cover={cover && tallCover(cover.image) ? 'tall' : undefined} style={cover ? ({ '--cover-ratio': `${cover.image.width} / ${cover.image.height}` } as CSSProperties) : undefined}>
+            <article aria-labelledby="series-title" data-cover={cover ? '' : undefined} style={cover ? ({ '--ratio': `${cover.image.width} / ${cover.image.height}`, '--file-width': `${cover.image.variants.w1920.webp.width}px` } as CSSProperties) : undefined}>
                 <header className={styles.header}>
                     {/* A paragraph, not a nav: SiteNav is the page's one navigation landmark. */}
                     <p className={styles.back} data-no-print="">
@@ -113,25 +114,17 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                     <h1 id="series-title" className={styles.title}>
                         {keepRoads(page.authored.title)}
                     </h1>
-                    {page.authored.statement.length > 0 && (
-                        <div className={styles.statement}>
-                            {page.authored.statement.map((paragraph, index) => (
-                                <p key={index}>{keepRoads(paragraph)}</p>
-                            ))}
-                        </div>
-                    )}
                 </header>
 
                 {cover && (
                     <figure className={styles.stage}>
-                        {/* The cover opens its photograph's Viewer too. The ratio sizes the link to the photograph, so its ring fits it. */}
+                        {/* The cover opens its photograph's Viewer too. The article's --ratio sizes the link to the photograph, so its ring fits it. */}
                         <Link
                             id={COVER_ID}
                             href={cover.href}
                             prefetch={false}
                             aria-label={coverEntryName({ title: cover.title, alt: altOf(cover.description), position: cover.position, total })}
                             className={styles.coverLink}
-                            style={{ '--ratio': `${cover.image.width} / ${cover.image.height}`, '--file-width': `${cover.image.variants.w1920.webp.width}px` } as CSSProperties}
                             // The focus ring clears the cover's surround (--ring-room, SeriesPage.module.css).
                             data-ring-room=""
                         >
@@ -155,8 +148,14 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                     </figure>
                 )}
 
-                {/* After the cover, so the words lead straight to the first photograph. */}
-                <Facts facts={page.facts} total={total} />
+                {/* After the cover, so a series opens on its photograph on a phone too. On a wide screen it stands under the title, beside the cover. */}
+                {page.authored.statement.length > 0 && (
+                    <div className={styles.statement}>
+                        {page.authored.statement.map((paragraph, index) => (
+                            <p key={index}>{keepRoads(paragraph)}</p>
+                        ))}
+                    </div>
+                )}
 
                 {/* Keyed by revision, series, and the server's page, so a new revision's page, or another page after a refresh for
                     ?photo= (B5), starts its own sequence and drops the old one's pages. */}
@@ -172,6 +171,9 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                     chapters={page.chapters}
                 />
 
+                {/* After the photographs, for someone who has looked and wants the years and the places. */}
+                <Facts facts={page.facts} total={total} />
+
                 {/* Outside the sequence section, which SeriesSequence renders. */}
                 <SeriesReturn
                     path={page.href}
@@ -181,6 +183,8 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                     firstPosition={page.entries[0]?.position ?? 1}
                     focusPhotoId={page.focusPhotoId}
                 />
+
+                <script dangerouslySetInnerHTML={{ __html: COVER_FIRST_SCRIPT }} />
 
                 <div className={styles.end} data-no-print="">
                     {page.next !== null && <NextSeries next={page.next} label={NEXT_SERIES} />}

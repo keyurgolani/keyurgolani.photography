@@ -68,7 +68,7 @@ Work is the list of bodies of work, in the order I set. Each series is one link 
 
 ## Series pages
 
-A series page opens with its title and my statement for it, then the cover. Under the cover are the facts taken from the published photographs: how many there are, the years they were captured, and where, when the records say. They stand under a heading of their own, In this series, so none of it reads as something I wrote, and a fact only some of the photographs carry says how many do. Then comes the sequence in order, split into its chapters, each photograph with its number, its title and a line about it. A series of more than 100 photographs shows the first 100, and Show more photographs adds the rest. At the end is the next series, by its cover, and links back to the top, to all bodies of work, Home and About.
+A series page opens on its whole cover, with its title and my statement for it: beside it on a computer, over and under it on a phone. Then comes the sequence in order, split into its chapters, each photograph with its number, its title and a line about it. A series of more than 100 photographs shows the first 100, and Show more photographs adds the rest. After the photographs are the facts taken from the published photographs: the years they were captured, and where, when the records say. They stand under a heading of their own, In this series, so none of it reads as something I wrote, and a fact only some of the photographs carry says how many do. At the end is the next series, by its cover, and links back to the top, to all bodies of work, Home and About.
 
 **The Palouse, Dark**
 
