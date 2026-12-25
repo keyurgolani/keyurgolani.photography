@@ -95,8 +95,9 @@ describe("Home on an upright phone", () => {
     expect(of('.slide:not([data-failed]) > picture', 'box-shadow')).toBe('var(--gah-stage-surround, none)');
     expect(of('.slide > picture', 'width')).toBe('min(100cqw, 100cqh * var(--shape))');
     expect(of('.slide > picture', 'height')).toBe('min(100cqh, 100cqw / var(--shape))');
-    // The mat is outside the photograph, so nothing clips it at the carousel's edge.
-    expect(of('.carousel', 'overflow')).toBe('visible');
+    // The mat is outside the photograph, so the slide keeps room for it, and nothing clips it at the carousel's edge.
+    expect(of('.carousel', 'inset')).toBe('0');
+    expect(of('.carousel > .slide', 'padding')).toContain('var(--gah-room-sm, 0px)');
   });
 
   it('shows the photograph whole, without the slow zoom that would crop it', () => {

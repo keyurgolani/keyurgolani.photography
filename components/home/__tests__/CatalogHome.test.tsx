@@ -1655,17 +1655,17 @@ describe('CatalogHome', () => {
         expect(busy()).toEqual([]);
       });
 
-      it('mounts only the photograph on screen, the one it moves to, and the one after that, and lets the one before go once it has faded', async () => {
+      it('mounts only the photograph on screen, the one it moves to, and the one after that, and lets the ones before go once it has covered them', async () => {
         await renderHome();
         load(3);
         click('Next photograph');
         load(0);
         click('Next photograph');
         load(4);
-        // 3 is long gone; 0 is fading out, 4 is on screen, 1 is next.
-        expect(new Set(mountedIds())).toEqual(new Set([id(0), id(4), id(1)]));
+        // 3 and 0 hold beneath 4, which is on its way in, and 1 is next.
+        expect(new Set(mountedIds())).toEqual(new Set([id(3), id(0), id(4), id(1)]));
         act(() => {
-          fireEvent.transitionEnd(document.querySelector(`[data-photo-id="${id(0)}"]`)!, { propertyName: 'opacity' });
+          fireEvent.transitionEnd(document.querySelector(`[data-photo-id="${id(4)}"]`)!, { propertyName: 'opacity' });
         });
         expect(new Set(mountedIds())).toEqual(new Set([id(4), id(1)]));
       });

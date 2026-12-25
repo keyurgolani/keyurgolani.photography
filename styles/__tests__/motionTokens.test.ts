@@ -26,8 +26,8 @@ const SET_PIECES: Record<string, number> = {
     'components/HeroReveal.module.css': 1,
     'components/ProfilePicture.module.css': 2,
     'components/ParallaxCard.module.css': 1,
-    // Home's slow zoom.
-    'components/home/HomeSequence.module.css': 1,
+    // Home's slow zoom, the hold of a photograph under the one fading in over it, and Black's steps without a dip.
+    'components/home/HomeSequence.module.css': 3,
     // A loading page stays blank for its first second.
     'components/site/LoadingState.module.css': 1,
     // Home's count holds still until a move is 400 ms late, under reduced motion too.
