@@ -15,7 +15,7 @@ import SeriesAnswer from './SeriesAnswer';
 import { UNSENT, useLatest, useTurn } from './useTurn';
 import series from './series.module.css';
 import { asStored, oneLine } from '@/lib/catalog/plain-text';
-import { IDLE_SERIES, NOTHING_PUBLIC, publishNeeds, VISIBILITIES, VISIBILITY_HINT, VISIBILITY_LABEL, type SeriesActionState, type SeriesDetail, type SeriesField, type SeriesVisibility } from '@/lib/curation/series-view';
+import { IDLE_SERIES, publishNeeds, VISIBILITIES, VISIBILITY_HINT, VISIBILITY_LABEL, type SeriesActionState, type SeriesDetail, type SeriesField, type SeriesVisibility } from '@/lib/curation/series-view';
 
 const save = keepPage(saveSeries);
 
@@ -364,7 +364,6 @@ export default function SeriesEditForm({ detail, activeRevisionId }: { detail: S
             ) : null}
             <form method="post" onSubmit={submit} aria-label="Edit series" {...submitGate(ready)}>
                 <Fields key={`${textOf(detail)}${detail.visibility}`} detail={detail} activeRevisionId={activeRevisionId} state={state} refs={refs} saving={pending} onUnsaved={() => setTypedAfter(answered)} />
-                <p className={styles.hint}>Saving changes the draft only. {NOTHING_PUBLIC}</p>
                 <div className={styles.actions}>
                     <PressButton className={`${styles.button} ${styles.primary}`} off={pending} working={pending ? 'Saving…' : null}>
                         <Save size={16} aria-hidden="true" />
