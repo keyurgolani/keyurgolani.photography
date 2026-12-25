@@ -115,14 +115,34 @@ describe('one convention for dates', () => {
 
 describe('the change lines', () => {
     it('lead with the change and put the noun on the first count only', () => {
-        expect(publishWords(changes({ photos: { added: ['a', 'b'], removed: ['c'], changed: [] }, series: { added: [], removed: [], changed: ['s'] } }))).toBe('2 photographs added, 1 removed, 1 series changed');
-        expect(restoreWords(changes({ photos: { added: ['a'], removed: ['b', 'c'], changed: [] }, series: { added: [], removed: [], changed: ['s'] } }))).toBe('removed 2 photographs, brought back 1, changed 1 series');
-        expect(publishWords(changes({ site: true }))).toBe("Home's featured series or the order of series on Work changed");
+        expect(publishWords(changes({ photos: { added: ['a', 'b'], removed: ['c'], changed: [] }, series: { added: [], removed: [], changed: ['s'] } }))).toBe('changed 1 series, added 2 photographs, removed 1');
+        expect(restoreWords(changes({ photos: { added: ['a'], removed: ['b', 'c'], changed: [] }, series: { added: [], removed: [], changed: ['s'] } }))).toBe('changed 1 series, removed 2 photographs, brought back 1');
+        expect(publishWords(changes({ site: true }))).toBe("changed Home's featured series or the order of series on Work");
         // Read apart, as the dialog reads them (build design review P3-1).
-        expect(publishWords(changes({ site: true }), { featured: true, order: false })).toBe("Home's featured series changed");
-        expect(publishWords(changes({ site: true }), { featured: false, order: true })).toBe('the order of series on Work changed');
+        expect(publishWords(changes({ site: true }), { featured: true, order: false })).toBe("changed Home's featured series");
+        expect(publishWords(changes({ site: true }), { featured: false, order: true })).toBe('changed the order of series on Work');
         expect(restoreWords(changes({ site: true }), { featured: true, order: true })).toBe("changed Home's featured series, changed the order of series on Work");
         expect(publishWords(changes())).toBeNull();
+    });
+});
+
+describe('which ones an entry changed (r5 curator-8)', () => {
+    const names = { series: (id: string) => ({ m: 'Monsoon', w: 'Winter Lights', h: 'Harvest', k: 'Kutch' })[id] ?? id, photo: (id: string) => ({ camels: 'Two camels and a very long road that goes on past the last village', dust: 'Dust', dust2: 'Dust' })[id] ?? id };
+    const set = (added: string[] = [], removed: string[] = [], changed: string[] = []) => ({ added, removed, changed });
+
+    it('names up to three, and says a photograph is one', () => {
+        expect(publishWords(changes({ series: set([], [], ['m', 'w']) }), undefined, names)).toBe('changed Monsoon and Winter Lights');
+        expect(publishWords(changes({ series: set(['h'], [], ['m', 'w', 'k']), photos: set([], [], ['dust']) }), undefined, names)).toBe('added Harvest, changed Monsoon, Winter Lights and Kutch, changed the photograph Dust');
+        expect(restoreWords(changes({ series: set(['h'], ['k']) }), undefined, names)).toBe('removed Kutch, brought back Harvest');
+    });
+
+    it('cuts a long title at a word', () => {
+        expect(publishWords(changes({ photos: set([], [], ['camels']) }), undefined, names)).toBe('changed the photograph Two camels and a very long road that…');
+    });
+
+    it('keeps the count past three, and for photographs that share a title', () => {
+        expect(publishWords(changes({ series: set([], [], ['m', 'w', 'h', 'k']) }), undefined, names)).toBe('changed 4 series');
+        expect(publishWords(changes({ photos: set(['dust', 'dust2'], ['camels', 'a', 'b', 'c']) }), undefined, names)).toBe('added 2 photographs, removed 4');
     });
 });
 
@@ -144,7 +164,7 @@ describe('the list', () => {
         const [live, five, four, three, interrupted, two, one] = history.entries;
         expect(live).toMatchObject({ title: 'Revision 6', badge: { text: 'Live now', tone: 'done' }, kind: 'Publish', when: 'Published 26 October at 14:05 by you, from this screen.', facts: `Entry 7 · ${rev(6).slice(4, 12)}`, eligibility: { type: 'text', text: LIVE_TEXT, tone: 'quiet' } });
         expect(live.reason).toBeUndefined();
-        expect(live.from).toBe('Replaced revision 5: 2 photographs added, 1 removed, 1 series changed.');
+        expect(live.from).toBe('Replaced revision 5: changed 1 series, added 2 photographs, removed 1.');
         expect(live.held).toBe('3 series, 26 photographs in all.');
         expect(five.eligibility).toEqual({ type: 'restore', revision: 5 });
         expect(four).toMatchObject({ when: 'Published 26 October at 14:05 by you, from the command line.', reason: { text: 'Salt Roads order', quoted: false } });
@@ -180,7 +200,7 @@ describe('the list', () => {
         ];
         const history = view(after, { 6: { outcome: 'READY' } });
         const [restore, six, five] = history.entries;
-        expect(restore).toMatchObject({ title: 'Revision 5', kind: 'Restore', when: 'Restored 27 October at 09:12 by you, from this screen.', reason: { text: 'The new cover is cropped wrong.', quoted: true }, from: 'Replaced revision 6: removed 2 photographs, brought back 1, changed 1 series.', eligibility: { type: 'text', text: LIVE_TEXT, tone: 'quiet' } });
+        expect(restore).toMatchObject({ title: 'Revision 5', kind: 'Restore', when: 'Restored 27 October at 09:12 by you, from this screen.', reason: { text: 'The new cover is cropped wrong.', quoted: true }, from: 'Replaced revision 6: changed 1 series, removed 2 photographs, brought back 1.', eligibility: { type: 'text', text: LIVE_TEXT, tone: 'quiet' } });
         expect(six.eligibility).toEqual({ type: 'restore', revision: 6 });
         expect(five.eligibility).toEqual({ type: 'text', text: 'Live now: restored on 27 October, above.', tone: 'quiet' });
     });
