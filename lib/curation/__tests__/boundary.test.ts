@@ -107,11 +107,14 @@ describe('the public routes', () => {
             'app/curation/publish/HistoryContext.tsx',
             'app/curation/publish/HistorySection.tsx',
             'app/curation/publish/PublishScreen.tsx',
+            // One series' photographs told once, and the rows that never fold away.
+            'app/curation/publish/SeriesSet.tsx',
             'app/curation/publish/actions.ts',
             'app/curation/publish/history-load.ts',
             'app/curation/publish/jump.ts',
             'app/curation/publish/load.ts',
             'app/curation/publish/page.tsx',
+            'app/curation/publish/useInTheOpen.ts',
             // What Put it back did, on the page of the series it brought back.
             'app/curation/series/BackNotice.tsx',
             'app/curation/series/ChapterEditor.tsx',

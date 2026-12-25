@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useActionState, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
-import { Check, ChevronDown, CircleAlert, Clock, ExternalLink, FileCheck2, Link2, RefreshCw, Sparkles, TriangleAlert, Undo2, UploadCloud, type LucideIcon } from 'lucide-react';
+import { Check, CircleAlert, Clock, ExternalLink, FileCheck2, Link2, RefreshCw, Sparkles, TriangleAlert, Undo2, UploadCloud, type LucideIcon } from 'lucide-react';
 import curator from '../curator.module.css';
 import { itemUrl } from '../inbox/journey';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
@@ -10,8 +10,11 @@ import PreviewFrame from '@/components/curation/PreviewFrame';
 import { PublishAnswerContext } from './HistoryContext';
 import { localize, withoutToday } from '@/lib/curation/publish-history';
 import { jumpTo, openAncestors } from './jump';
+import { Fold, Strip } from './SeriesSet';
+import { useInTheOpen } from './useInTheOpen';
 import {
     displayFacts,
+    foldLabel,
     IDLE_STATE,
     keptBackLine,
     orderRuns,
@@ -31,6 +34,7 @@ import {
     type ReviewLabel,
     type RevisionFacts,
     type ScreenView,
+    type SeriesSet,
     type UndoPublished,
     type UsePublishedFix,
     type Way,
@@ -279,8 +283,6 @@ interface FixContext {
     /** The browser's time zone once the page runs, UTC before: the ledger's days read in it, as History's do. */
     zone: string;
     open: string | null;
-    /** The fix the URL opened (`?fix=`), so a collapsed group holding it renders open without JavaScript (A9 review). */
-    initialOpen: string | null;
     busy: boolean;
     /** `intent`: which fix was refused, so its own strip shows it (A9: a row can carry two). */
     refusal: Refusal | null;
@@ -572,7 +574,7 @@ function PutBackAction({ row, series, ctx }: { row: LedgerRow; series: NonNullab
     );
 }
 
-function Row({ row, facts, ctx }: { row: LedgerRow; facts: DisplayFacts; ctx: FixContext }) {
+function Row({ row, facts, ctx, children }: { row: LedgerRow; facts: DisplayFacts; ctx: FixContext; children?: ReactNode }) {
     const fixOpen = row.fix?.type === 'description' && ctx.open === row.id;
     const blocks = row.blocks && facts.mode === 'draft';
     const review: ReviewLabel = facts.publishedLabels && row.kind !== 'Source health' ? 'published' : row.review;
@@ -616,42 +618,92 @@ function Row({ row, facts, ctx }: { row: LedgerRow; facts: DisplayFacts; ctx: Fi
                     <PutBackAction row={row} series={row.putBack} ctx={ctx} />
                 </div>
             ) : null}
+            {children}
         </li>
     );
 }
 
-/** A9: a group of more rows than this starts collapsed, in a native disclosure. */
+/** A9: a group with more entries than this starts collapsed, in a native disclosure. One series' set is one entry. */
 export const GROUP_COLLAPSE_AFTER = 50;
 
-function Group({ heading, rows, tone, facts, ctx }: { heading: string; rows: LedgerRow[]; tone: 'authored' | 'derived' | 'health'; facts: DisplayFacts; ctx: FixContext }) {
-    const holds = ctx.initialOpen !== null && rows.some((row) => row.id === ctx.initialOpen);
-    // Whether the disclosure is open, for its summary's words; the element itself holds the state.
-    const [shown, setShown] = useState(holds);
+function Group({ heading, rows, sets = [], tone, facts, ctx }: { heading: string; rows: LedgerRow[]; sets?: SeriesSet[]; tone: 'authored' | 'derived' | 'health'; facts: DisplayFacts; ctx: FixContext }) {
+    const inTheOpen = useInTheOpen(rows, facts.warnings);
     if (rows.length === 0) return null;
-    const list = (
-        <ul className={styles.rows}>
-            {rows.map((row) => (
-                <Row key={row.id} row={row} facts={facts} ctx={ctx} />
-            ))}
-        </ul>
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const plain = (row: LedgerRow, inside?: ReactNode) => (
+        <Row key={row.id} row={row} facts={facts} ctx={ctx}>
+            {inside}
+        </Row>
     );
+    const setOf = new Map(sets.flatMap((set) => set.rows.map((id) => [id, set] as const)));
+    // Each entry: a row, or a set as one, then whatever of it asks for something as rows of its own. A new series' row is shown with its set.
+    const headed = new Set(sets.map((set) => set.head));
+    const entries: { key: string; asks: boolean; shown: ReactNode }[] = [];
+    for (const row of rows) {
+        const set = setOf.get(row.id);
+        if (!set) {
+            if (!headed.has(row.id)) entries.push({ key: row.id, asks: inTheOpen.has(row.id), shown: plain(row) });
+            continue;
+        }
+        if (set.rows[0] !== row.id) continue;
+        const members = set.rows.flatMap((id) => byId.get(id) ?? []);
+        const calm = members.filter((member) => !inTheOpen.has(member.id));
+        // Folding one row away saves nothing.
+        const folded = calm.length > 1 ? calm : [];
+        const inside = (
+            <>
+                <Strip set={set} />
+                {folded.length > 0 ? (
+                    <Fold label={foldLabel(set, folded.length)} about={set.series}>
+                        <ul className={styles.rows}>{folded.map((member) => plain(member))}</ul>
+                    </Fold>
+                ) : null}
+            </>
+        );
+        const head = set.head ? byId.get(set.head) : undefined;
+        entries.push({
+            key: set.id,
+            asks: members.some((member) => inTheOpen.has(member.id)) || (head !== undefined && inTheOpen.has(head.id)),
+            shown: (
+                <Fragment key={set.id}>
+                    {head ? (
+                        plain(head, inside)
+                    ) : (
+                        <li className={styles.row} id={set.id}>
+                            <div className={styles.rowMeta}>
+                                {members.every((member) => member.review === members[0].review) ? (
+                                    <>
+                                        <ReviewBadge review={facts.publishedLabels ? 'published' : members[0].review} />
+                                        <Pause />
+                                    </>
+                                ) : null}
+                                <span className={styles.kind}>{set.kind === 'moved' ? 'Moved' : 'New'}</span>
+                            </div>
+                            <p className={styles.summary}>{set.summary}</p>
+                            {inside}
+                        </li>
+                    )}
+                    {members.filter((member) => !folded.includes(member)).map((member) => plain(member))}
+                </Fragment>
+            ),
+        });
+    }
+    // Collapsed, a long group still shows every entry that asks for something.
+    const collapse = entries.length > GROUP_COLLAPSE_AFTER;
+    const first = collapse ? entries.filter((entry) => entry.asks) : entries;
+    const rest = collapse ? entries.filter((entry) => !entry.asks) : [];
+    const which = first.length === 0 ? `${rest.length} changes` : `other ${rest.length === 1 ? 'change' : `${rest.length} changes`}`;
     return (
         <section className={styles.group} data-group={tone} aria-labelledby={`group-${tone}`}>
             <h3 id={`group-${tone}`} className={styles.groupHeading}>
                 {heading} <span className={styles.count}>({rows.length})</span>
             </h3>
-            {rows.length > GROUP_COLLAPSE_AFTER ? (
-                // A link to a row inside opens it (jump.ts), and so does find in page.
-                <details className={styles.collapse} open={holds || undefined} onToggle={(event) => setShown(event.currentTarget.open)}>
-                    <summary className={styles.collapseSummary}>
-                        <ChevronDown size={16} aria-hidden="true" className={styles.chevron} />
-                        {shown ? `Hide the ${rows.length} changes in this group` : `Show all ${rows.length} changes in this group`}
-                    </summary>
-                    {list}
-                </details>
-            ) : (
-                list
-            )}
+            {first.length > 0 ? <ul className={styles.rows}>{first.map((entry) => entry.shown)}</ul> : null}
+            {rest.length > 0 ? (
+                <Fold label={(open) => `${open ? 'Hide the' : first.length === 0 ? 'Show all' : 'Show the'} ${which} in this group`}>
+                    <ul className={styles.rows}>{rest.map((entry) => entry.shown)}</ul>
+                </Fold>
+            ) : null}
         </section>
     );
 }
@@ -1064,7 +1116,6 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
         view,
         zone,
         open,
-        initialOpen: openFix,
         busy,
         refusal,
         dispatch,
@@ -1129,6 +1180,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
         const id = answer.kind === 'fix-refused' ? 'fix-refusal' : answer.kind === 'fixed' ? `${answer.rowId}-summary` : answer.kind === 'reverted' ? 'reverted-notice' : answer.kind === 'finished' || answer.kind === 'finish-refused' ? 'finish-notice' : 'result-heading';
         requestAnimationFrame(() => {
             const target = document.getElementById(id) ?? document.getElementById('ledger-heading');
+            if (target) openAncestors(target);
             target?.focus({ preventScroll: true });
             if (answer.kind === 'fixed' || answer.kind === 'reverted') {
                 target?.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -1204,7 +1256,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                         </h2>
                         {facts.outOfDate ? <p className={styles.outOfDate}>{facts.outOfDate}</p> : null}
                         {published}
-                        <Group heading={facts.groups.authored} rows={ledger.authored} tone="authored" facts={facts} ctx={ctx} />
+                        <Group heading={facts.groups.authored} rows={ledger.authored} sets={ledger.sets} tone="authored" facts={facts} ctx={ctx} />
                         <Group heading={facts.groups.derived} rows={ledger.derived} tone="derived" facts={facts} ctx={ctx} />
                         <Group heading="Source health" rows={ledger.health} tone="health" facts={facts} ctx={ctx} />
                         <OtherBlockers answer={state.result} facts={facts} ctx={ctx} />

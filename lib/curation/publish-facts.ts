@@ -124,11 +124,55 @@ export interface LedgerRow {
     putBack?: { seriesId: string; version: number; name: string };
 }
 
+/** One small picture of a series, by its place there. */
+export interface StripEntry {
+    at: number;
+    src: string | null;
+    /** This change moves it or adds it, so it's outlined. */
+    changed?: boolean;
+    /** The place it had, for one that moves. */
+    was?: number;
+}
+
+/**
+ * What one series' photographs do, told once: a new series' photographs, or several that join or move in one. Its
+ * rows are the ledger's own, which count and block as before; only how they're shown changes.
+ */
+export interface SeriesSet {
+    id: string;
+    kind: 'new' | 'added' | 'moved';
+    series: string;
+    /** A new series' own row, which leads the set. The others lead with `summary`. */
+    head: string | null;
+    summary: string;
+    /** The rows, one for each photograph, in the ledger's order. */
+    rows: string[];
+    /** The series as it will be, the places around what changes when it's long. */
+    strip: StripEntry[];
+    /** How many of its photographs come after the last one shown. */
+    after: number;
+}
+
 export interface Ledger {
     authored: LedgerRow[];
     derived: LedgerRow[];
     health: LedgerRow[];
+    /** The sets the authored rows fall into, their rows together, each set's head first. */
+    sets?: SeriesSet[];
 }
+
+/** The disclosure's words: every photograph of the set, or the others when some stay in the open under it. */
+export function foldLabel(set: SeriesSet, folded: number) {
+    const noun = folded === 1 ? 'photograph' : 'photographs';
+    const which = folded === set.rows.length ? `each of the ${folded} ${noun}` : `the other ${folded} ${noun}`;
+    return (open: boolean) => `${open ? 'Hide' : 'Show'} ${which}`;
+}
+
+const WAITING: ReadonlySet<ReviewLabel> = new Set(['not-reviewed', 'stale', 'generated', 'conflict']);
+
+/** Whether a row asks something of the curator: it blocks, waits on a review, warns, or holds a control. One that does is never folded away. */
+export const asksForYou = (row: LedgerRow, warnings: readonly PublishWarning[]): boolean =>
+    row.blocks || WAITING.has(row.review) || Boolean(row.fix || row.ways || row.usePublished || row.putBack) || warnings.some((warning) => warning.rows?.includes(row.id));
 
 export type BlockerLink = { type: 'description'; name: string } | { type: 'restamp'; name: string } | { type: 'inbox' | 'describe'; record: string; eventId: string } | { type: 'row'; record: string } | { type: 'none' };
 
@@ -161,6 +205,8 @@ export interface PublishWarning {
     message: string;
     hint: string | null;
     link: WarningLink | null;
+    /** The ledger's rows about the photograph it warns of. */
+    rows?: string[];
 }
 
 /** The answer's line about the warnings listed above it, where the focus lands, or none. */
@@ -492,7 +538,7 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
     const n = view.draftNumber;
     const fresh = answer && (answer.kind === 'blocked' || answer.kind === 'blocked-at-publish') ? answer : null;
     // A passing Validate is the gate's word: no row blocks then, whatever the page predicted on load.
-    const cleared = (ledger: Ledger): Ledger => ({ authored: ledger.authored.map((row) => ({ ...row, blocks: false })), derived: ledger.derived.map((row) => ({ ...row, blocks: false })), health: ledger.health });
+    const cleared = (ledger: Ledger): Ledger => ({ ...ledger, authored: ledger.authored.map((row) => ({ ...row, blocks: false })), derived: ledger.derived.map((row) => ({ ...row, blocks: false })) });
     const ledger = fresh?.ledger ?? (answer?.kind === 'valid' ? cleared(view.ledger) : view.ledger);
     const blockers = fresh?.blockers ?? (answer?.kind === 'valid' ? [] : view.blockers);
     // A warning never blocks: the latest check's, when it carries them, else what the last check of this draft found.
