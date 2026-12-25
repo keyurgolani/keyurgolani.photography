@@ -1,8 +1,8 @@
 /**
- * Where Home's portrait lands once the opening is over: small, beside the
- * series title, and never on a photograph shown whole. HeroReveal measures
- * and applies it; this stays pure, so every screen's rule is testable
- * without a browser.
+ * Where Home's badge lands: v1.1.0's place where it clears the chrome, and
+ * otherwise the nearest place that does, from the chrome's measured boxes.
+ * HeroReveal measures and applies it; this stays pure, so every screen's rule
+ * is testable without a browser.
  */
 
 /** A box on screen, as getBoundingClientRect gives it. */
@@ -13,67 +13,153 @@ export interface Box {
   bottom: number;
 }
 
-/** Where the portrait lands: px from the viewport's center, and its scale. 'none' has no room for it, so it shrinks away into the title. */
+/** One of the story's boxes: its title, statement or a link, or, flagged `panel`, the dark panel behind them. */
+export type StoryBox = Box & { panel?: true };
+
+/**
+ * Where the badge lands when it isn't v1.1.0's place: px from the viewport's center, and its scale. 'none' is where
+ * neither above the story nor beside it fits: it lands beside the story, as the intro always took it there, and stays
+ * out of sight (HeroReveal.module.css). That loses nothing: it's About's portrait, and the nav reaches
+ * About.
+ */
 export interface BadgePlace {
-  kind: 'beside' | 'above' | 'none';
+  kind: 'clear' | 'side' | 'none';
   dx: number;
   dy: number;
   scale: number;
 }
 
-/** What the portrait finds on screen as it lands. */
-export interface BadgeRoom {
-  view: { width: number; height: number };
-  /** ProfilePicture's box, unscaled: square, and this wide. */
-  card: number;
-  nav: Box | null;
-  /** The title's words, not the room it could have, and the line its last one stands on. */
-  title: Box;
-  baseline: number;
-  /** The photograph, where it's shown whole, clear of the title. One that fills the screen has the title on it. */
-  photo: Box | null;
-}
-
-/** How wide it is: on a screen held upright, where it stands at the right margin, and on a wide one, just after the title. */
-const UPRIGHT_SIZE = 88;
-const WIDE_SIZE = 120;
-/** A low window's is at most this share of its height. */
-const MOST_OF_HEIGHT = 0.3;
-/** Smaller than this it's a dot, and stays out. */
-const LEAST_SIZE = 56;
-/** The room it keeps from the title, and from the photograph's mat and the menu. */
-const TITLE_GAP = 20;
-const EDGE_GAP = 16;
-/** ProfilePicture.module.css's frame: v1.1.0's 3394 x 3620 shape, 4 px wider than the card and 2 px over its top. */
+/** v1.1.0's place: centered, 280 px above the bottom, at 0.85. */
+const V110_RISE = 280;
+const V110_SCALE = 0.85;
+/**
+ * The least room the painted oval keeps: from the nav, the series title, its statement and links, and the title's
+ * panel in v1.1.0's place and above the story; from the title, statement and links alone beside the story.
+ */
+const BADGE_CLEARANCE = 16;
+/** The room it keeps from the slideshow's controls, which only a phone held sideways brings under it. */
+const CONTROLS_CLEARANCE = 8;
+/** The ring around the oval. */
+const RING = 4;
+/** The smallest the badge gets in the first lift above the story, and its size beside the story. */
+const MIN_SCALE = 0.6;
+/** The smallest it gets above the story where beside it doesn't clear either, as on a short phone held upright. */
+const UPRIGHT_MIN_SCALE = 0.4;
+/** From 64rem the badge goes beside the story before above it, and takes at most this share of the window's height. */
+const WIDE_VIEW = 1024;
+const MAX_HEIGHT_SHARE = 0.4;
+/** ProfilePicture.module.css's frame: v1.1.0's 3394 x 3620 shape. */
 const FACE_HEIGHT_PER_WIDTH = 3620 / 3394;
 
 /**
- * The portrait's place, its foot on the title's own line. Where a photograph
- * shown whole leaves less room there, it's smaller, or stands over the title
- * instead, on the ground.
+ * How far the painted oval, ring included, reaches from the badge's center
+ * at `scale`, for the 256 or 320 px card: the frame is the card plus 4 px,
+ * its top 2 px above the card's, and it runs at v1.1.0's shape below.
  */
-export function badgePlace({ view, card, nav, title, baseline, photo }: BadgeRoom): BadgePlace {
-  const upright = view.width < view.height;
-  const most = Math.min(upright ? UPRIGHT_SIZE : WIDE_SIZE, MOST_OF_HEIGHT * view.height);
-  const menu = (nav?.bottom ?? 0) + EDGE_GAP;
-  /** The largest that stands on `foot` between two sides, against the left one or the right one. */
-  const fit = (kind: 'beside' | 'above', left: number, right: number, foot: number, atRight: boolean): BadgePlace | null => {
-    const inTheWay = photo !== null && photo.top < foot && photo.right > left && photo.left < right;
-    // Under the photograph, or to the left of it, whichever leaves it larger.
-    const rooms = inTheWay ? [{ ceiling: Math.max(menu, photo.bottom + EDGE_GAP), end: right }, { ceiling: menu, end: photo.left - EDGE_GAP }] : [{ ceiling: menu, end: right }];
-    const [{ size, end }] = rooms.map((room) => ({ size: Math.min(most, room.end - left, (foot - room.ceiling) / FACE_HEIGHT_PER_WIDTH), end: room.end })).sort((a, b) => b.size - a.size);
-    if (size < LEAST_SIZE) return null;
-    const scale = size / (card + 4);
-    const x = atRight ? end - size / 2 : left + size / 2;
-    // The frame's foot is this far under the card's own middle.
-    const y = foot - scale * ((card + 4) * FACE_HEIGHT_PER_WIDTH - card / 2 - 2);
-    return { kind, dx: x - view.width / 2, dy: y - view.height / 2, scale };
+function ovalReach(card: number, scale: number) {
+  const width = card + 4;
+  const above = card / 2 + 2;
+  return { half: (scale * width) / 2 + RING, above: scale * above + RING, below: scale * (width * FACE_HEIGHT_PER_WIDTH - above) + RING };
+}
+
+/** ProfilePicture's card from `md` (768 px) up, so on every screen from 85rem. */
+const WIDE_CARD = 320;
+
+/**
+ * The lane v1.1.0's badge takes on a wide screen: px from the screen's center
+ * to the left edge of its painted oval at 0.85 on the 320 px card, plus
+ * BADGE_CLEARANCE. From 85rem up, CatalogHome caps the story's copy so the
+ * title's panel, fade included, ends this far left of the center
+ * (CatalogHome.module.css), and the badge keeps v1.1.0's exact place beside
+ * the title. A title that still reaches it, such as one long word, falls back
+ * to badgePlace()'s measured lift.
+ */
+export const V110_LANE = ovalReach(WIDE_CARD, V110_SCALE).half + BADGE_CLEARANCE;
+
+const within = (a: Box, b: Box, gap: number) => a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap;
+
+/**
+ * The badge's place for a `view`-sized screen, from the measured boxes of the
+ * nav and the story's title, statement and links, and the dark panel behind
+ * the title and statement from 640 px wide (CatalogHome's `data-chrome-panel`,
+ * its fade included, flagged `panel`). Null keeps v1.1.0's exact place,
+ * wherever it clears all of them by BADGE_CLEARANCE. From 64rem wide it otherwise
+ * keeps that height and moves right, only as far as the story and its panel
+ * need, so a pixel of width, a theme's margin or a longer title shifts it a
+ * little instead of lifting it over the photograph, and a low window draws it
+ * smaller, at most 40% of the height. Otherwise the badge stays
+ * centered and moves the least from v1.1.0's place that clears them: up above
+ * the story (or down, under a nav it reached behind), at 0.85, scaled down
+ * toward 0.6 only when the room between the nav and the story is too short for
+ * it. With no room even at 0.6, as on a phone held sideways, it goes beside the
+ * story instead, as it always has: a quarter of the width right of the center,
+ * 10 px above the middle, at 0.6, wherever that keeps BADGE_CLEARANCE from the
+ * title, the statement and the links. That place looks at the text alone, so
+ * it may sit nearer the nav, or on the panel's fade, as it always has. Where the
+ * slideshow's `controls` reach under it there, it shrinks and lifts to stay
+ * CONTROLS_CLEARANCE above them, no nearer the nav than that. Where it
+ * meets the text, as on a short phone held upright, the badge shrinks further
+ * above the story, toward 0.4, and with no room even at 0.4 it is 'none'.
+ */
+export function badgePlace(view: { width: number; height: number }, card: number, nav: Box | null, story: StoryBox[], controls: Box | null = null): BadgePlace | null {
+  if (card <= 0 || view.width <= 0 || view.height <= 0) return null;
+  const cx = view.width / 2;
+  const home = view.height - V110_RISE;
+  const blockers = nav ? [nav, ...story] : story;
+  const text = story.filter((box) => !box.panel);
+  const clearOf = (boxes: Box[], x: number, cy: number, scale: number) => {
+    const reach = ovalReach(card, scale);
+    const oval = { left: x - reach.half, right: x + reach.half, top: cy - reach.above, bottom: cy + reach.below };
+    return boxes.every((box) => !within(oval, box, BADGE_CLEARANCE - 0.01));
   };
-  const margin = view.width - title.left;
-  return (
-    fit('beside', title.right + TITLE_GAP, margin, baseline, upright) ??
-    fit('above', title.left, margin, title.top - TITLE_GAP, false) ?? { kind: 'none', dx: title.right - view.width / 2, dy: baseline - view.height / 2, scale: 0 }
-  );
+  const clears = (x: number, cy: number, scale: number) => clearOf(blockers, x, cy, scale);
+  const wide = view.width >= WIDE_VIEW;
+  const full = ovalReach(card, 1);
+  const largest = wide ? Math.min(V110_SCALE, (MAX_HEIGHT_SHARE * view.height - 2 * RING) / (full.above + full.below - 2 * RING)) : V110_SCALE;
+  if (largest === V110_SCALE && clears(cx, home, V110_SCALE)) return null;
+  const ceiling = (nav ? nav.bottom : 0) + BADGE_CLEARANCE;
+  if (wide) {
+    const reach = ovalReach(card, largest);
+    const cy = Math.max(home, ceiling + reach.above);
+    const beside = blockers.filter((box) => within({ left: 0, right: view.width, top: cy - reach.above, bottom: cy + reach.below }, box, BADGE_CLEARANCE - 0.01));
+    const x = Math.max(cx, ...beside.map((box) => box.right + BADGE_CLEARANCE + reach.half));
+    if (x + reach.half <= view.width - BADGE_CLEARANCE && clears(x, cy, largest)) return { kind: 'clear', dx: x - cx, dy: cy - view.height / 2, scale: largest };
+  }
+  // Centered above the story, at the largest scale from `from` hundredths below 0.85 down to `least` that clears.
+  const above = (from: number, least: number): BadgePlace | null => {
+    for (let step = from; V110_SCALE - step / 100 >= least - 1e-9; step += 1) {
+      const scale = Math.min(largest, V110_SCALE - step / 100);
+      const reach = ovalReach(card, scale);
+      // The story in the badge's column, or near it, sets how low it may sit.
+      const floor = Math.min(
+        view.height - BADGE_CLEARANCE,
+        ...story.filter((box) => box.left < cx + reach.half + BADGE_CLEARANCE && cx - reach.half < box.right + BADGE_CLEARANCE).map((box) => box.top - BADGE_CLEARANCE),
+      );
+      if (floor - ceiling < reach.above + reach.below) continue;
+      // As close to v1.1.0's center as the room allows.
+      const cy = Math.min(Math.max(home, ceiling + reach.above), floor - reach.below);
+      if (clears(cx, cy, scale)) return { kind: 'clear', dx: 0, dy: cy - view.height / 2, scale };
+    }
+    return null;
+  };
+  const lifted = above(0, MIN_SCALE);
+  if (lifted) return lifted;
+  const side: BadgePlace = { kind: 'side', dx: view.width / 4, dy: -10, scale: Math.min(largest, MIN_SCALE) };
+  if (controls) {
+    const meets = (reach: ReturnType<typeof ovalReach>, cy: number) =>
+      within({ left: cx + side.dx - reach.half, right: cx + side.dx + reach.half, top: cy - reach.above, bottom: cy + reach.below }, controls, CONTROLS_CLEARANCE - 0.01);
+    const top = (nav ? nav.bottom : 0) + CONTROLS_CLEARANCE;
+    const bottom = controls.top - CONTROLS_CLEARANCE;
+    const reach = ovalReach(card, side.scale);
+    if (meets(reach, view.height / 2 + side.dy)) {
+      const size = reach.above + reach.below;
+      const scale = Math.max(UPRIGHT_MIN_SCALE, Math.min(side.scale, (side.scale * (bottom - top - 2 * RING)) / (size - 2 * RING)));
+      side.scale = Math.floor(scale * 100) / 100;
+      side.dy = bottom - ovalReach(card, side.scale).below - view.height / 2;
+    }
+  }
+  if (clearOf(text, cx + side.dx, view.height / 2 + side.dy, side.scale)) return side;
+  return above(Math.round((V110_SCALE - MIN_SCALE) * 100) + 1, UPRIGHT_MIN_SCALE) ?? { ...side, kind: 'none' };
 }
 
 /**

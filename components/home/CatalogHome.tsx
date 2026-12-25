@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, ViewTransition } from 'react';
+import { V110_LANE } from '@/components/badgePlace';
 import { coverTravelName, homeLeave } from '@/components/coverTravel';
 import HeroReveal from '@/components/HeroReveal';
 import { keepRoads } from '@/components/keepRoads';
@@ -26,8 +27,8 @@ import { useHomeChrome } from './useHomeChrome';
 import { useHomePlayback, type HomePlayback } from './useHomePlayback';
 import { useHomeRecords } from './useHomeRecords';
 import { useHomeSwipe } from './useHomeSwipe';
+import { useOneLineTitle } from './useOneLineTitle';
 import { usePlaybackHolds } from './usePlaybackHolds';
-import { hasMetOpening, keepMetOpening } from './metOpening';
 import styles from './CatalogHome.module.css';
 
 /**
@@ -186,7 +187,6 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
   // Opened from another page here, whose menu already said whose site it is, so the opening is only the way in. The page
   // the browser itself opens mounts before ThemeProvider marks it hydrated.
   const [fromInside] = useState(() => typeof document !== 'undefined' && document.documentElement.hasAttribute('data-hydrated'));
-  const [met] = useState(hasMetOpening);
   /** Something has committed: the opening walk is over. */
   const [shown, setShown] = useState(false);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
@@ -360,6 +360,8 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
   const previousRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const enterRef = useRef<HTMLAnchorElement>(null);
+  const copyRef = useRef<HTMLDivElement>(null);
+  useOneLineTitle(copyRef, series.title);
   const skipRef = useRef<HTMLButtonElement>(null);
   /** Retry or Skip had focus as they left: a move landed under them. */
   const focusLeft = useRef(false);
@@ -476,10 +478,6 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
     setWay('next');
     playback.next();
   }, [playback]);
-  // The portrait greets over the photograph Home opened on, and goes once the slideshow moves on.
-  useEffect(() => {
-    if (playback.moves > 0) reportAct();
-  }, [playback.moves, reportAct]);
   // Home's own moves start nothing the visitor would come back to.
   useEffect(() => {
     if (playback.source !== 'manual') origin.current = null;
@@ -534,18 +532,15 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
   });
 
   const focusNext = useCallback(() => nextRef.current?.focus(), []);
-  const handleSettled = useCallback(() => {
-    setIsSettled(true);
-    keepMetOpening();
-  }, []);
+  const handleSettled = useCallback(() => setIsSettled(true), []);
   const announce = playback.source === 'manual' ? 'polite' : 'off';
   // The visitor's own move, while the photograph before stays up in its place: the arrow says it was heard.
   const moving = playback.source === 'manual' && waitingOn !== null && waitingOn !== shownId;
 
   return (
     <div ref={insideRef} className="contents" data-playback={playback.playbackState}>
-      {/* The intro is Home's loading state on a first visit with motion, and leaves About's portrait beside the title for a moment. */}
-      <HeroReveal isLoading={loading} onSettled={handleSettled} onPhaseChange={reportIntro} portrait={portrait} copyKey={series.id} brief={fromInside || met} pressed={openingPressed} />
+      {/* The intro is Home's loading state on a first visit with motion, and leaves About's portrait as the badge. */}
+      <HeroReveal isLoading={loading} onSettled={handleSettled} onPhaseChange={reportIntro} portrait={portrait} copyKey={series.id} brief={fromInside} pressed={openingPressed} />
 
       {/* This layer takes the pointer instead of the photograph, so a drag or a long press never picks up the image. */}
       <div className="absolute inset-0 z-0 [&>*]:pointer-events-none">
@@ -574,7 +569,12 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
         nav={<SiteNav />}
         story={
           <div className={styles.story}>
-            <div className={styles.copy}>
+            <div
+              ref={copyRef}
+              className={styles.copy}
+              data-badge-lane={portrait ? '' : undefined}
+              style={portrait ? ({ '--badge-lane': `${V110_LANE}px` } as React.CSSProperties) : undefined}
+            >
               <span className={styles.panel} aria-hidden="true" data-chrome-panel="" />
               <h1 className={styles.title}>{keepRoads(series.title)}</h1>
               {series.shortStatement !== null && <p className={styles.statement}>{keepRoads(series.shortStatement)}</p>}

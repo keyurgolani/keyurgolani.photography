@@ -18,9 +18,9 @@ test('without JavaScript Home shows its photograph, menu, title and links, and t
     await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Work', exact: true })).toBeVisible();
     // The slideshow's buttons need a script.
     await expect(page.getByRole('button', { name: 'Next photograph' })).toBeHidden();
-    // On an upright phone or tablet the words stand on the theme's ground, from over the title down, not on the photograph.
+    // On an upright phone the words stand on the theme's ground, from over the title down, not on the photograph.
     const { width, height } = page.viewportSize()!;
-    if (width < 1100 && height > width) {
+    if (width < 640 && height > width) {
         const panel = page.locator('[data-chrome-panel]');
         await expect(panel).toBeVisible();
         expect((await panel.boundingBox())!.y).toBeLessThan((await page.getByRole('heading', { level: 1 }).boundingBox())!.y);

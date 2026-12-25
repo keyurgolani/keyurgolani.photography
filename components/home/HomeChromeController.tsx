@@ -143,14 +143,15 @@ export default function HomeChromeController({
     return () => clearTimeout(timer);
   }, [opening, documentVisible, reducedMotion, initialIntro, activity]);
 
-  // The portrait is there to be met once: it goes with the controls' first showing, or as soon as the visitor does something,
-  // and leaves the photograph alone from there on (HeroReveal.module.css). Someone coming back to Home has met it.
-  const [met, setMet] = useState(initialIntro === 'settled');
+  // The portrait's first showing ends with the controls' own, or 'now', once the visitor does something: it's gone until
+  // the controls rest, and then comes and goes with them, but for an upright phone, where it was there to be met and
+  // leaves the middle of the photograph alone from here on (HeroReveal.module.css). Someone coming back to Home has met it.
+  const [met, setMet] = useState<'now' | '' | undefined>(initialIntro === 'settled' ? '' : undefined);
   useEffect(() => {
-    if (introduced.current && state.visibility !== 'interactive') setMet(true);
+    if (introduced.current && state.visibility === 'immersive') setMet('');
   }, [state.visibility]);
   const reportAct = useCallback(() => {
-    if (stateRef.current.intro === 'settled') setMet(true);
+    if (stateRef.current.intro === 'settled') setMet((before) => before ?? 'now');
   }, []);
 
   // A step on the clear photograph: the controls alone, then their fade. Whatever wakes the rest fades it in beside them.
@@ -539,7 +540,7 @@ export default function HomeChromeController({
         data-home-loading={String(state.loading)}
         data-home-intro={state.intro}
         data-home-state={homeState}
-        data-home-met={met ? '' : undefined}
+        data-home-met={met}
         data-home-step={step === null ? undefined : awake ? 'waking' : step.phase}
         {...dataAttributes}
       >

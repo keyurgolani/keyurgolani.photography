@@ -3,7 +3,9 @@ import { StrictMode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { preloadsIn, serverHtml } from '@/test/helpers/serverHtml';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { V110_LANE } from '@/components/badgePlace';
 import type { HomeImage, HomePhoto, PublishedHome } from '@/lib/catalog/projections/home';
+import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
 import { HOME_CHROME_FIRST_MS, HOME_CHROME_IDLE_MS, HOME_LOADING_TIMEOUT_MS } from '../homeChromeConfig';
 import { HOME_AUTO_ADVANCE_MS } from '../homePlayback';
 import { heroSizes } from '../heroSizes';
@@ -416,7 +418,7 @@ describe('CatalogHome', () => {
       expect(links[0].getAttribute('imagesrcset')).toBe(avif.getAttribute('srcset'));
       // #6's size rule for the viewport-filling slide: the 2400 by 1600 fixture covers it at 150vh wide below 3:2,
       // and an upright phone shows it whole.
-      expect(links[0].getAttribute('imagesizes')).toBe('(max-width: 68.75rem) and (orientation: portrait) 100vw, (min-aspect-ratio: 1500/1000) 100vw, 150vh');
+      expect(links[0].getAttribute('imagesizes')).toBe('(max-width: 39.99rem) and (orientation: portrait) 100vw, (min-aspect-ratio: 1500/1000) 100vw, 150vh');
       expect(avif.getAttribute('sizes')).toBe(links[0].getAttribute('imagesizes'));
       expect(links[0].getAttribute('type')).toBe('image/avif');
       expect(links[0].hasAttribute('href')).toBe(false);
@@ -473,6 +475,23 @@ describe('CatalogHome', () => {
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('<em>Fixture</em> & series');
       expect(screen.getByText('**not** <b>bold</b>')).toBeInTheDocument();
       expect(document.querySelector('em, b')).toBeNull();
+    });
+
+    it("yields the badge's lane from 85rem only where Home has the badge, from badgePlace's own constant", async () => {
+      const { default: CatalogHome } = await import('../CatalogHome');
+      const portrait: AboutPortraitView = {
+        asset: { width: 1600, height: 2000, variants: {} as AboutPortraitView['asset']['variants'] },
+        alt: 'A stand-in portrait',
+        focalPoint: { x: 50, y: 32 },
+      };
+      const copy = () => document.querySelector('[data-chrome-region="story"] [data-chrome-panel]')!.parentElement!;
+      const view = render(<CatalogHome home={published()} portrait={portrait} />);
+      expect(copy()).toHaveAttribute('data-badge-lane', '');
+      expect(copy().style.getPropertyValue('--badge-lane')).toBe(`${V110_LANE}px`);
+      view.unmount();
+      render(<CatalogHome home={published()} />);
+      expect(copy()).not.toHaveAttribute('data-badge-lane');
+      expect(copy().style.getPropertyValue('--badge-lane')).toBe('');
     });
 
     it('leaves the statement out when it is blank', async () => {
@@ -589,41 +608,7 @@ describe('CatalogHome', () => {
       }
     });
 
-    describe('on a later visit', () => {
-      beforeEach(() => localStorage.removeItem('home-opening'));
-      afterEach(() => {
-        vi.restoreAllMocks();
-        localStorage.removeItem('home-opening');
-      });
-
-      it('remembers that the opening played to its end, and only then', async () => {
-        await renderHome();
-        expect(localStorage.getItem('home-opening')).toBeNull();
-        load(3);
-        expect(localStorage.getItem('home-opening')).toBe('met');
-      });
-
-      it('plays the brief opening', async () => {
-        localStorage.setItem('home-opening', 'met');
-        await renderHome();
-        expect(screen.getByTestId('hero-reveal')).toHaveAttribute('data-brief', 'true');
-      });
-
-      it('plays the full one, and nothing breaks, where the browser keeps nothing', async () => {
-        for (const method of ['getItem', 'setItem'] as const) {
-          vi.spyOn(Storage.prototype, method).mockImplementation(() => {
-            throw new Error('off');
-          });
-        }
-        await renderHome();
-        expect(screen.getByTestId('hero-reveal')).toHaveAttribute('data-brief', 'false');
-        load(3);
-        expect(screen.queryByTestId('hero-reveal')).toBeNull();
-      });
-    });
-
     it('plays the brief opening when another page here led to it, and the full one when the browser opened it', async () => {
-      localStorage.removeItem('home-opening');
       const first = await renderHome();
       expect(screen.getByTestId('hero-reveal')).toHaveAttribute('data-brief', 'false');
       first.unmount();

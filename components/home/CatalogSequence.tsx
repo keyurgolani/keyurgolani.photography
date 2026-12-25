@@ -9,7 +9,7 @@ import { arriveInFrame, useCoverStandIn } from '@/components/useCoverStandIn';
 import type { HomePhoto as CatalogPhoto } from '@/lib/catalog/projections/home';
 import type { PlaybackState } from './homePlayback';
 import styles from './HomeSequence.module.css';
-import { heroSizes, wholeShape } from './heroSizes';
+import { heroSizes } from './heroSizes';
 import { useCopyTone } from './useCopyTone';
 
 interface CatalogSequenceProps {
@@ -208,7 +208,6 @@ export default function CatalogSequence({ photoIds, photos, recordsFailed, faile
             aria-hidden={!on}
             data-photo-id={id}
             data-crop={crop}
-            data-shape={image && crop === 'cover' ? wholeShape(image) : undefined}
             data-decoded={decoded.has(id) ? '' : undefined}
             data-failed={failed.has(id) ? '' : undefined}
             style={{ ...frameOf(record), zIndex: place < 0 ? undefined : place }}
@@ -251,7 +250,7 @@ export default function CatalogSequence({ photoIds, photos, recordsFailed, faile
 /**
  * A slide's frame (#4): its photograph's focal point as `--focal-x` and
  * `--focal-y`, which HomeSequence.module.css cuts a cover crop on, its LQIP
- * included, and its shape as `--shape`, which it's drawn in where it's shown whole. On
+ * included, and its shape as `--shape`, which an upright phone draws it in. On
  * the slide, so the server HTML frames the opening photograph as the client
  * does. A contain crop is shown whole and centred instead.
  */

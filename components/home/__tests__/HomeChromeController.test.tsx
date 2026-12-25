@@ -903,23 +903,22 @@ describe('HomeChromeController', () => {
       expect(state()).toBe('immersive');
     });
 
-    it('says the first showing is over as soon as it starts to fade, for the portrait, and not while the opening plays', () => {
+    it('says once the first showing is over, for the portrait on a phone, and not while the opening plays', () => {
       renderHome({ loading: true });
       act(() => api.reportPhoto('shown'));
       act(() => api.reportIntro('settled'));
       advance(HOME_CHROME_FIRST_MS);
-      advance(IDLE - 1);
-      expect(main()).not.toHaveAttribute('data-home-met');
-      advance(1);
+      advance(IDLE);
       expect(state()).toBe('receding');
-      expect(main()).toHaveAttribute('data-home-met');
+      expect(main()).not.toHaveAttribute('data-home-met');
       advance(FADE);
+      expect(main()).toHaveAttribute('data-home-met');
       move();
       expect(state()).toBe('interactive');
       expect(main()).toHaveAttribute('data-home-met');
     });
 
-    it("ends the portrait's one showing as soon as the visitor acts", () => {
+    it("ends the portrait's first showing as soon as the visitor acts, until the controls next rest", () => {
       for (const visitorActs of [() => act(() => api.reportAct()), () => key('keydown', 'ArrowRight'), () => key('keydown', 'Tab')]) {
         const { unmount } = renderHome({ loading: true });
         act(() => api.reportPhoto('shown'));
@@ -930,11 +929,12 @@ describe('HomeChromeController', () => {
         key('keydown', 'Shift');
         expect(main()).not.toHaveAttribute('data-home-met');
         visitorActs();
-        expect(main()).toHaveAttribute('data-home-met', '');
+        expect(main()).toHaveAttribute('data-home-met', 'now');
         advance(IDLE);
         advance(FADE);
         expect(state()).toBe('immersive');
-        // The controls wake without it.
+        expect(main()).toHaveAttribute('data-home-met', '');
+        // Later acts leave it as it is: it comes and goes with the controls.
         visitorActs();
         expect(main()).toHaveAttribute('data-home-met', '');
         unmount();

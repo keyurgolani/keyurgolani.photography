@@ -20,8 +20,9 @@ describe('the inks and hairlines', () => {
     it("are the site's on Home, whose sentence takes the caption ink", () => {
         const chrome = read('components/home/HomeChrome.module.css');
         const own = [...chrome.matchAll(/([^\n}]*)\{[^}]*--gah-scrim-ink-soft:/g)].map((match) => match[1].trim());
-        expect(own, "only a dark photograph's light ink is Home's own").toEqual([":global(html[data-theme='light']) .root[data-copy-tone='dark']", ":global(html[data-theme='bright']) .root[data-copy-tone='dark']"]);
-        // On the ground there's no tone (useCopyTone.ts), and so the site's own.
+        expect(own, "only a dark photograph's light ink is Home's own").toEqual([":global(html[data-theme='light']) .root[data-copy-tone='dark']", ":global(html[data-theme='bright']) .root[data-copy-tone='dark']", ":global(html:is([data-theme='light'], [data-theme='bright'])) .root[data-copy-tone='dark']"]);
+        // The last is an upright phone's, whose words are on the ground: the site's own again.
+        expect(chrome).toContain('--gah-scrim-ink-soft: var(--gah-ink-soft);');
         expect(read('components/home/CatalogHome.module.css')).toContain('color: var(--gah-scrim-ink-soft, var(--gah-caption-ink, var(--gah-ink-soft)));');
     });
 

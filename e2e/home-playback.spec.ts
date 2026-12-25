@@ -185,13 +185,9 @@ function shortScreenChecks(state: 'advancing' | 'reduced-motion', screens: reado
     }
 }
 
-/** Under 60rem wide the fixture's tall opening photograph fills a wide window, zooming; over it, it's whole and still. */
-const FILLED = { width: 900, height: 700 };
-
 test.describe('normal motion', () => {
     test('Pause holds the photo and the zoom, Play moves once a full interval later, and holds never change the choice', async ({ page, isMobile }) => {
         test.setTimeout(90_000);
-        if (!isMobile) await page.setViewportSize(FILLED);
         // Installed before the load, so the slideshow's timer is the clock's from the start.
         await openHome(page, { clock: 'before' });
         const { width, height } = page.viewportSize()!;
@@ -511,7 +507,6 @@ test('static glass keeps its backdrop-filter under reduced motion', async ({ pag
 });
 
 test('a live preference change takes effect both ways without a reload or the intro', async ({ page, isMobile }) => {
-    if (!isMobile) await page.setViewportSize(FILLED);
     await openHome(page);
     await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
     // An upright phone shows the photograph whole, so nothing zooms there.

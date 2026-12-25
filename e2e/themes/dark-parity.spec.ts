@@ -80,15 +80,16 @@ const CLOCK_START = Date.UTC(2026, 0, 1);
  * both builds: React commits a ripple on the real clock, so a ripple's animation starts a few fake ms apart.
  */
 const LOADING: Motion = { at: 0, hold: true };
-/** Home past its intro, its badge landed: the exit's 6 s bound, then the 3 s a build before v2.3.0 keeps it on its own. */
+/** Home past its intro, its badge landed and done lingering: the exit's 6 s bound, then the badge's 3 s. */
 const SETTLED: Motion = { at: 12_000 };
 /**
  * Home with JavaScript is on that paused clock under reduced motion too, so none of its timers fires on its own between
- * the load and the walk, in either build: the badge's linger (before v2.3.0), the chrome's idle and fade, the loading bounds. On the real
+ * the load and the walk, in either build: the badge's linger, the chrome's idle and fade, the loading bounds. On the real
  * clock they did (A12's CI, runs 42210528925 and 42233383736): the badge wait could pass in the one commit where the
  * badge has landed and its linger hasn't started yet, so one build was walked with the badge lingering (opacity 1) and
  * the other after it (0); and in home-chrome the chrome recedes 4 s after the act. Paused, the linger starts and holds
- * until the clock runs past it, BADGE_LINGER_MS, and a revealed chrome stays up through the walk. Only the gate's
+ * until the clock runs past it, BADGE_LINGER_MS (HeroReveal's), and a revealed chrome stays up through the walk. A longer
+ * linger in HeroReveal leaves the badge lingering, and the badge wait then times out and fails the row. Only the gate's
  * walks are pinned. The pixel report, an artefact and not a gate, stays on the real clock: its paint wait is two
  * requestAnimationFrame calls, which the paused clock never runs (39c8f7a4 pinned it too, and every Home pair with a
  * pixel report hung to the test timeout in CI).
@@ -333,9 +334,8 @@ async function open(
         }
     }
     if (homeClock) {
-        // Landed, and the commit after it, where an older build's linger starts; then the clock runs past that, and stops.
-        await until("Home's badge landed", () => page.locator('[data-home-badge][data-landed]').count().then((n) => n > 0), 20_000);
-        await page.waitForTimeout(250);
+        // Lingering holds on the paused clock, so this can't pass early; then the clock runs past the linger, and stops.
+        await until("Home's badge lingering", () => page.locator('[data-home-badge][data-landed][data-lingering]').count().then((n) => n > 0), 20_000);
         await context.clock.runFor(BADGE_LINGER_MS);
     }
     if (js && pair.url === '/' && !motion?.hold) await until("Home's badge", () => page.locator('[data-home-badge][data-landed]:not([data-lingering])').count().then((n) => n > 0), 20_000);

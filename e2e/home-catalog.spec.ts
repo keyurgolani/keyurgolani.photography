@@ -426,7 +426,8 @@ test('the contrast reading is taken again when the text moves under it, and refu
  * Where the white-photograph case below runs: two desktop widths, and on mobile Pixel 7's own screen and the narrow
  * phones under 380 px, in Dark (the suite's System) and in Black, and 320 by 568 in every theme. From 360 px All bodies
  * of work sits beside Enter the series; at 320 it stays under Enter. 320 by 568 is the smallest phone, with the copy
- * highest up its screen. Reduced motion adds the controls' "Off with reduced
+ * highest up its screen: there Home's badge shrinks above the story (badgePlace()), since Light, Bright and Black raise
+ * it over the scrim, where no wash can hold the title over it. Reduced motion adds the controls' "Off with reduced
  * motion" hint, which lifts the copy about 25 px.
  */
 const WHITE_CASES = [
@@ -492,6 +493,68 @@ for (const { name: where, project, viewport, ...rest } of WHITE_CASES) {
         expect(await titleTop(), "the title's top without the link").toBeCloseTo(withLink, 1);
         await hidden.evaluate((node) => node.parentNode?.removeChild(node));
     });
+}
+
+/** How far apart two boxes are, negative when they overlap. */
+const gapBetween = (a: { left: number; top: number; right: number; bottom: number }, b: { left: number; top: number; right: number; bottom: number }) =>
+    Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
+
+// On a phone the badge never lies on the copy, in any theme: Light, Bright and Black raise it over the scrim, where no
+// wash can hold the title over it. 320 by 568 is the smallest phone, with the copy highest up its screen.
+for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 360, height: 640 },
+    { width: 390, height: 844 },
+]) {
+    for (const theme of ['light', 'bright', 'dark', 'black'] as const) {
+        test(`on a phone at ${viewport.width} by ${viewport.height} in ${theme}, the landed badge keeps 16 px from the series title, its statement and its links`, async ({ page }, testInfo) => {
+            runsOn(testInfo, 'mobile');
+            await page.setViewportSize(viewport);
+            await page.addInitScript((stored) => localStorage.setItem('theme', stored), theme);
+            // In the controls' own first showing: once they've gone, or the visitor presses anything, a phone leaves the
+            // badge out (home-loader.spec.ts).
+            await page.goto('/');
+            await waitForHydration(page);
+            await expect(page.locator('main')).toHaveAttribute('data-home-intro', 'settled', { timeout: 20_000 });
+            await expectShown(page, HOME_OPENING);
+            await expect(page.locator('main')).toHaveAttribute('data-interface-state', 'interactive');
+            const badge = page.locator('[data-home-badge]');
+            await expect(badge).toHaveAttribute('data-landed', '');
+            await expect(badge).toHaveCSS('opacity', '1');
+            const measure = () =>
+                page.evaluate(() => {
+                    const box = (el: Element | null) => {
+                        if (!el) return null;
+                        const { left, top, right, bottom } = el.getBoundingClientRect();
+                        return { left, top, right, bottom };
+                    };
+                    const face = box(document.querySelector('[data-home-badge] [class*="face"]'));
+                    const story = document.querySelector('[data-chrome-region="story"]')!;
+                    return {
+                        place: document.querySelector('[data-home-badge]')!.getAttribute('data-badge-place'),
+                        visibility: getComputedStyle(document.querySelector('[data-home-badge]')!).visibility,
+                        oval: face && { left: face.left - 4, top: face.top - 4, right: face.right + 4, bottom: face.bottom + 4 },
+                        nav: box(document.querySelector('nav[aria-label="Primary"]')),
+                        title: box(story.querySelector('h1')),
+                        statement: box(story.querySelector('p')),
+                        enter: box(story.querySelector('a:not([href="/work"])')),
+                        work: box(story.querySelector('a[href="/work"]')),
+                    };
+                });
+            // Measured again a moment later, so a badge still moving to its place fails.
+            const first = await measure();
+            await page.waitForTimeout(250);
+            const around = await measure();
+            console.log(`badge on a phone at ${viewport.width}x${viewport.height} in ${theme}: ${JSON.stringify(around)}`);
+            expect(around.oval, 'the badge paints its oval').not.toBeNull();
+            for (const key of ['left', 'top', 'right', 'bottom'] as const) expect(Math.abs(around.oval![key] - first.oval![key]), `the oval's ${key} a moment later`).toBeLessThanOrEqual(1);
+            expect(around.visibility, 'the badge shows at this size').toBe('visible');
+            for (const name of ['nav', 'title', 'statement', 'enter', 'work'] as const) {
+                expect(around[name], name).not.toBeNull();
+                expect(gapBetween(around.oval!, around[name]!), `the badge's room from the ${name}`).toBeGreaterThanOrEqual(15.5);
+            }
+        });
+    }
 }
 
 const solidPhoto = (colour: string) => (format: 'avif' | 'webp') => sharp({ create: { width: 1920, height: 1280, channels: 3, background: colour } })[format]().toBuffer();
@@ -674,14 +737,10 @@ test.describe('Dark on a phone, with a one-line title', () => {
     }
 });
 
-/** Under 60rem wide the fixture's tall opening photograph still fills a wide window, with the words on it. */
-const FILLED = { width: 900, height: 700 };
-
 for (const theme of ['light', 'bright'] as const) {
     test(`in ${theme}, the copy takes a dark scrim over a dark opening photograph and keeps 4.5:1, or stands clear of it on an upright phone`, async ({ page, isMobile }) => {
         await page.addInitScript((stored) => localStorage.setItem('theme', stored), theme);
         await openingAs(page, '#0a1018');
-        if (!isMobile) await page.setViewportSize(FILLED);
         await openHome(page);
         await expectShown(page, HOME_OPENING);
         if (isMobile) await expect(page.locator('main')).not.toHaveAttribute('data-copy-tone');
@@ -699,7 +758,6 @@ test('in Light, the copy keeps its paper scrim over a light opening photograph',
     test.skip(isMobile, 'An upright phone shows the words under the photograph.');
     await page.addInitScript(() => localStorage.setItem('theme', 'light'));
     await openingAs(page, '#f4f1ea');
-    await page.setViewportSize(FILLED);
     await openHome(page);
     await expectShown(page, HOME_OPENING);
     await expect(page.locator('main')).toHaveAttribute('data-copy-tone', 'light');
@@ -769,7 +827,7 @@ const twoTone = (top: string, bottom: string) => async (format: 'avif' | 'webp')
 // context, at its own pixel density.
 for (const [size, viewport, scale] of [
     ['390 at DPR 3', { width: 390, height: 844 }, 3],
-    ['900 at DPR 3', { width: 900, height: 700 }, 3],
+    ['700 at DPR 3', { width: 700, height: 900 }, 3],
     ['1440 at DPR 2', { width: 1440, height: 900 }, 2],
 ] as const) {
     for (const theme of ['light', 'bright'] as const) {
@@ -785,27 +843,18 @@ for (const [size, viewport, scale] of [
                     await page.addInitScript((stored) => localStorage.setItem('theme', stored), theme);
                     const [light, dark] = ['#f4f1ea', '#0a1018'];
                     const photo = bottom === 'dark' ? twoTone(light, dark) : twoTone(dark, light);
-                    // The opening is a tall one, whole at 1440 with the words clear of it, so there it's the next wide one's.
-                    const steps = viewport.width === 1440 ? 2 : 0;
-                    const measured = HOME_ORDER[(HOME_ORDER.indexOf(HOME_OPENING) + steps) % HOME_ORDER.length];
-                    await page.route(`**/media/${measured}/**`, async (route) => {
+                    await page.route(`**/media/${HOME_OPENING}/**`, async (route) => {
                         const format = new URL(route.request().url()).pathname.endsWith('.avif') ? 'avif' : 'webp';
                         await route.fulfill({ status: 200, contentType: `image/${format}`, body: await photo(format) });
                     });
                     await openHome(page);
                     await expectShown(page, HOME_OPENING);
-                    for (let step = 1; step <= steps; step++) {
-                        await page.keyboard.press('ArrowRight');
-                        await expectShown(page, HOME_ORDER[(HOME_ORDER.indexOf(HOME_OPENING) + step) % HOME_ORDER.length]);
-                    }
                     // The candidate the browser took is a scaled one, so this case is the one H1 is about.
                     expect(await shownImage(page).evaluate((image: HTMLImageElement) => image.naturalWidth), 'a natural size other than the intrinsic one').not.toBe(TWO_TONE_WIDTH);
                     // An upright phone's words stand on the ground under the photograph, so there's no tone to read.
                     if (viewport.width === 390) await expect(page.locator('main')).not.toHaveAttribute('data-copy-tone');
                     else await expect(page.locator('main')).toHaveAttribute('data-copy-tone', expected);
                     await revealByKeyboard(page);
-                    // A step brings the controls up alone, and the words fade in after them.
-                    await page.waitForFunction(() => !document.getAnimations().some((animation) => animation instanceof CSSTransition && animation.playState === 'running'));
                     for (const target of [page.getByRole('heading', { level: 1 }), page.locator('[data-chrome-region="story"] p')]) {
                         expect(await worstTextContrast(page, target), `${theme} at ${size} over a ${bottom} bottom half`).toBeGreaterThanOrEqual(4.5);
                     }

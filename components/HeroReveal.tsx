@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
-import { badgePlace, boxOf, chromeOverflows, copyAboveDarkWash, homeCopyTop, textEnlarged, type BadgePlace, type Box } from './badgePlace';
+import { badgePlace, boxOf, chromeOverflows, copyAboveDarkWash, homeCopyTop, textEnlarged, type BadgePlace, type Box, type StoryBox } from './badgePlace';
 import ProfilePicture from './ProfilePicture';
 import { HOME_LOADING_TIMEOUT_MS } from './home/homeChromeConfig';
 import { glide } from './motion/glide';
@@ -46,7 +46,7 @@ const RIPPLE_FADE_LEAD_MS = 300;
 const REVEAL_MS = 1200;
 /** v1.1.0's handoff: the portrait leaves the center this long after the mask starts opening, */
 const LAND_DELAY_MS = 300;
-/** takes this long to reach its place beside the title, */
+/** takes this long to reach its place above the bottom, */
 const LAND_MS = 800;
 /** on the project's standard easing, */
 const LAND_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -61,13 +61,14 @@ const EXIT_MS = RIPPLE_FADE_LEAD_MS + Math.max(REVEAL_MS, LAND_DELAY_MS + LAND_M
 const HERO_EXIT_DEADLINE_MS = HOME_LOADING_TIMEOUT_MS - EXIT_MS;
 /** A ripple's life: it grows to 3.5 times the portrait as it fades. */
 const RIPPLE_MS = 2000;
-/** How far over the foot of its box a title's last line stands, as a share of its size. */
-const DESCENT = 0.2;
+/** v1.1.0: the badge stays this long once it's in place, then shows and hides with Home's chrome. */
+export const BADGE_LINGER_MS = 3000;
 
 /**
  * The portrait's transform for landing progress `p`: from the viewport's
  * center at full size to the badge's place, `--badge-dx` and `--badge-dy`
- * from the center at `--badge-scale`, which badgePlace() (badgePlace.ts) gives.
+ * from the center at `--badge-scale`. HeroReveal.module.css gives v1.1.0's,
+ * and badgePlace() (badgePlace.ts) moves it where that doesn't clear the chrome.
  */
 const landingTransform = (p: number) =>
   `translate(-50%, -50%) translate(calc(${p} * var(--badge-dx)), calc(${p} * var(--badge-dy))) scale(calc(1 - ${p} * (1 - var(--badge-scale))))`;
@@ -116,11 +117,11 @@ function Ripple({ id, radius, onDone }: { id: number; radius: number; onDone: (i
  * Home's loading state on a first visit with motion: a grain overlay with
  * ripples around About's portrait at the center. Once loading ends, or at
  * the exit deadline if it hasn't, a hole opens from the center onto the
- * photograph, and the portrait glides and shrinks into its place beside the
- * series title, the badge. It greets once: it goes with the controls' first
- * showing (HeroReveal.module.css), and a return visit has none. Reduced
- * motion fades it in there once loading ends. With no usable portrait the
- * intro plays without one and there's no badge.
+ * photograph, and the portrait glides and shrinks into its place as the
+ * badge, v1.1.0's handoff. There it stays as Home's badge:
+ * for 3 s, then whenever Home's chrome shows. A return visit starts with the
+ * badge in place, and reduced motion fades it in there once loading ends.
+ * With no usable portrait the intro plays without one and there's no badge.
  */
 export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portrait = null, copyKey, brief = false, pressed = false }: HeroRevealProps) {
   const reducedMotion = usePrefersReducedMotion();
@@ -134,10 +135,10 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
   const [profileRadius, setProfileRadius] = useState(128);
   const [maxRadius, setMaxRadius] = useState(2000);
   const [portraitFailed, setPortraitFailed] = useState(false);
-  // The badge is in place: it landed, or reduced motion put it there.
-  const [landed, setLanded] = useState(false);
-  // Someone coming back to Home has met it.
-  const [greets] = useState(isLoading);
+  // The badge is in place: it landed, or a return visit or reduced motion put it there.
+  const [landed, setLanded] = useState(phase === 'settled' && !isLoading);
+  // Already in place at mount, as on a return visit, it shows at once, as v1.1.0's did, with no fade in.
+  const [lingering, setLingering] = useState(phase === 'settled' && !isLoading);
   const rippleIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const rippleIdRef = useRef(0);
   const rippleWaitRef = useRef<NodeJS.Timeout | null>(null);
@@ -155,7 +156,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
   const notifiedRef = useRef(false);
   const mountTimeRef = useRef(Date.now());
 
-  const showPortrait = greets && portrait !== null && !portraitFailed;
+  const showPortrait = portrait !== null && !portraitFailed;
 
   // Where React draws the portrait, from which the landing moves it: the center, or already in its place.
   const [portraitTransform] = useState(() => landingTransform(phase === 'settled' ? 1 : 0));
@@ -210,6 +211,14 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
   useEffect(() => {
     if (phase === 'settled' && !isLoading) setLanded(true);
   }, [phase, isLoading]);
+
+  // In place, the badge stays a while before it follows the chrome.
+  useEffect(() => {
+    if (!landed) return;
+    setLingering(true);
+    const timer = setTimeout(() => setLingering(false), BADGE_LINGER_MS);
+    return () => clearTimeout(timer);
+  }, [landed]);
 
   useEffect(() => {
     onPhaseChange?.(phase);
@@ -335,7 +344,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
   // nav or the story changes size, or the story's copy changes (`copyKey`), and once the fonts are in, since a title
   // that re-wraps in its own face can change no box the observer watches. The chrome is in the document while it's
   // hidden, so its boxes are there to measure.
-  const [placeKind, setPlaceKind] = useState<BadgePlace['kind']>();
+  const [placeKind, setPlaceKind] = useState<BadgePlace['kind'] | null>(null);
   useLayoutEffect(() => {
     const element = portraitRef.current;
     if (!element || !showPortrait) return;
@@ -343,40 +352,32 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
     let current = true;
     const measure = () => {
       if (!current) return;
-      const heading = root.querySelector('[data-chrome-region="story"] h1');
-      const chrome = root.querySelector('[data-home-chrome]');
-      const words = document.createRange();
-      if (heading) words.selectNodeContents(heading);
-      const box = boxOf(heading);
-      const lines = [...(words.getClientRects?.() ?? [])];
-      const title = box && { ...box, ...(lines.length > 0 && { left: Math.min(...lines.map((line) => line.left)), right: Math.max(...lines.map((line) => line.right)) }) };
-      const photo = boxOf(root.querySelector('[data-photo-id][aria-hidden="false"] > picture'));
-      const card = element.offsetWidth;
-      // Where large text makes the chrome scroll, the title would move and leave it behind.
-      const place: BadgePlace =
-        !heading || !title || card <= 0 || (chrome && chromeOverflows(chrome.scrollHeight, chrome.clientHeight))
-          ? { kind: 'none', dx: 0, dy: 0, scale: 0 }
-          : badgePlace({
-              view: { width: window.innerWidth, height: window.innerHeight },
-              card,
-              nav: boxOf(root.querySelector('[data-chrome-region="nav"]')),
-              title,
-              baseline: title.bottom - DESCENT * parseFloat(getComputedStyle(heading).fontSize),
-              photo: photo && (photo.bottom <= title.top || photo.left >= title.right) ? photo : null,
-            });
-      element.style.setProperty('--badge-dx', `${place.dx}px`);
-      element.style.setProperty('--badge-dy', `${place.dy}px`);
-      element.style.setProperty('--badge-scale', String(place.scale));
-      setPlaceKind(place.kind);
+      const place = badgePlace(
+        { width: window.innerWidth, height: window.innerHeight },
+        element.offsetWidth,
+        boxOf(root.querySelector('[data-chrome-region="nav"]')),
+        [...root.querySelectorAll('[data-chrome-region="story"] :is(h1, h2, p, a, [data-chrome-panel])')]
+          .map((element): StoryBox | null => {
+            const box = boxOf(element);
+            return box && element.hasAttribute('data-chrome-panel') ? { ...box, panel: true } : box;
+          })
+          .filter((box): box is StoryBox => box !== null),
+        boxOf(root.querySelector('[data-chrome-region="sequence"] [role="group"]')),
+      );
+      if (place === null) {
+        for (const name of ['--badge-dx', '--badge-dy', '--badge-scale']) element.style.removeProperty(name);
+      } else {
+        element.style.setProperty('--badge-dx', `${place.dx}px`);
+        element.style.setProperty('--badge-dy', `${place.dy}px`);
+        element.style.setProperty('--badge-scale', String(place.scale));
+      }
+      setPlaceKind(place?.kind ?? null);
     };
     measure();
     void document.fonts?.ready.then(measure);
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     observer?.observe(root);
-    // The title's widest line is counted in its own face's figures, so its box says when that's in.
-    const heading = root.querySelector('[data-chrome-region="story"] h1');
-    if (heading) observer?.observe(heading);
-    for (const region of root.querySelectorAll('[data-chrome-region="nav"], [data-chrome-region="story"]')) observer?.observe(region);
+    for (const region of root.querySelectorAll('[data-chrome-region="nav"], [data-chrome-region="story"], [data-chrome-panel]')) observer?.observe(region);
     return () => {
       current = false;
       observer?.disconnect();
@@ -410,10 +411,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
       if (!current) return;
       const stage = boxOf(scrim);
       const overflows = chrome instanceof HTMLElement && chromeOverflows(chrome.scrollHeight, chrome.clientHeight);
-      const words = copy().map(boxOf).filter((box): box is Box => box !== null);
-      // How far the words reach up the window, which a panorama stands clear of (HomeSequence.module.css).
-      if (words.length > 0) root.style.setProperty('--home-words', `${Math.ceil(root.getBoundingClientRect().bottom - Math.min(...words.map((box) => box.top)))}px`);
-      const top = overflows ? 0 : stage && homeCopyTop(stage, words);
+      const top = overflows ? 0 : stage && homeCopyTop(stage, copy().map(boxOf).filter((box): box is Box => box !== null));
       const value = top === null || top === undefined ? null : `${top}%`;
       if (value !== written) {
         if (value === null) scrim.style.removeProperty('--home-copy-top');
@@ -431,7 +429,6 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
       current = false;
       observer?.disconnect();
       scrim.style.removeProperty('--home-copy-top');
-      root.style.removeProperty('--home-words');
       root.removeAttribute('data-text-enlarged');
       root.removeAttribute('data-copy-high');
     };
@@ -497,13 +494,14 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
           ref={portraitRef}
           className={phase === 'settled' ? styles.badge : styles.portrait}
           style={{ transform: portraitTransform }}
-          data-badge-place={placeKind}
+          data-badge-place={placeKind ?? 'v1.1.0'}
           data-home-opening={phase === 'settled' ? undefined : ''}
           data-home-badge={phase === 'settled' ? '' : undefined}
           // Once the opening is over it's decoration: About has the portrait with its description, and here a screen reader
           // met it before the photograph, faded or not.
           aria-hidden={phase === 'settled' || undefined}
           data-landed={phase === 'settled' && landed ? '' : undefined}
+          data-lingering={phase === 'settled' && landed && lingering ? '' : undefined}
         >
           <ProfilePicture portrait={portrait} still={reducedMotion} onUnusable={handleUnusable} />
         </div>
