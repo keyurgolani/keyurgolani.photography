@@ -47,8 +47,10 @@ export default function PhotoWordsForm({ photoId, name, words, state, describing
     const [typed, setTyped] = useState<Typed>(start?.typed ?? words);
     const [older, setOlder] = useState<Record<WordsField, string[]>>(start?.older ?? { title: [], description: [], caption: [] });
     const [kept, setKept] = useState(true);
-    /** Whether the tab holds something for the fields the describing view folds away. */
-    const folded = ({ typed, older }: ReturnType<typeof opening>) => (['title', 'caption'] as const).some((name) => older[name].length > 0 || asStored(typed[name]) !== words[name]);
+    /** What the describing view folds away: a title waits in the open where there is none yet. By what's stored, so nothing moves as one is typed. */
+    const away: readonly WordsField[] = words.title === '' ? ['caption'] : ['title', 'caption'];
+    /** Whether the tab holds something for those. */
+    const folded = ({ typed, older }: ReturnType<typeof opening>) => away.some((name) => older[name].length > 0 || asStored(typed[name]) !== words[name]);
     const [openMore, setOpenMore] = useState(() => !!start && folded(start));
     if (ready && !start) {
         const held = opening(photoId, words);
@@ -86,7 +88,7 @@ export default function PhotoWordsForm({ photoId, name, words, state, describing
     const error = state.status === 'invalid' && state.field ? { field: state.field, message: state.message } : null;
     const serial = state.status === 'idle' ? 0 : state.serial;
     useEffect(() => {
-        if (error && error.field !== 'description' && more.current) more.current.open = true;
+        if (error && away.includes(error.field) && more.current) more.current.open = true;
         if (error) refs[error.field].current?.focus();
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -189,10 +191,11 @@ export default function PhotoWordsForm({ photoId, name, words, state, describing
             {describing ? (
                 <>
                     {descriptionField}
-                    {/* Folded, since a new photograph needs neither, but open where the tab holds something for them. */}
+                    {away.includes('title') ? null : titleField}
+                    {/* Folded, since a photograph needs none of it to be published, but open where the tab holds something for it. */}
                     <details ref={more} className={styles.more} open={openMore} onToggle={(event) => setOpenMore(event.currentTarget.open)}>
-                        <MoreSummary>Title and caption</MoreSummary>
-                        {titleField}
+                        <MoreSummary>{away.includes('title') ? 'Title and caption' : 'Caption'}</MoreSummary>
+                        {away.includes('title') ? titleField : null}
                         {captionField}
                     </details>
                 </>

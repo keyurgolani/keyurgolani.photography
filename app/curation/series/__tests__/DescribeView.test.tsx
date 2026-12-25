@@ -105,6 +105,23 @@ describe('describing a series’ photographs one after another (curator-2)', () 
         expect(Object.keys(window.sessionStorage)).toEqual([]);
     });
 
+    it('shows Title in the open for a photograph with none yet, and folds it away for one that has one', async () => {
+        server.photos = [photo(2, { title: '' }), photo(3)];
+        render(<Page />);
+        expect(field('Description')).toHaveFocus();
+        expect(more()).not.toContainElement(field('Title'));
+        expect(more().open).toBe(false);
+        expect(within(more()).getByText('Caption', { selector: 'summary' })).toBeInTheDocument();
+        // Typing one moves nothing.
+        type('Title', 'Salt');
+        expect(more()).not.toContainElement(field('Title'));
+        type('Description', 'Salt flats at dusk');
+        await press(/^Save and next: /);
+        expect(server.forms[0]).toMatchObject({ title: 'Salt', description: 'Salt flats at dusk' });
+        expect(more()).toContainElement(field('Title'));
+        expect(within(more()).getByText('Title and caption', { selector: 'summary' })).toBeInTheDocument();
+    });
+
     it('says when none is left, with focus there, and leads on to Preview & publish', async () => {
         render(<Page />);
         for (const n of [2, 3, 5]) {
