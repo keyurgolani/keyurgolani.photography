@@ -342,6 +342,19 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                 </div>
             </div>
 
+            {/* The Viewer stops at the last photograph, so the way on is by Next, in sight as the photograph lands. Out of
+                sight while zoomed, when the photograph runs under it, but keeping its room, so Zoom moves nothing. */}
+            {nextSeries && (
+                <IntentPrefetchLink
+                    href={seriesHref(nextSeries.slug)}
+                    className={styles.onward}
+                    style={{ visibility: zoomedIn ? 'hidden' : undefined }}
+                    data-viewer-onward=""
+                >
+                    {NEXT_SERIES_LABEL} {keepRoads(nextSeries.title)}
+                </IntentPrefetchLink>
+            )}
+
             {/* An untitled photograph named by its place says it on the image alone: no heading, so no region named the same. */}
             <section className={styles.reading} aria-labelledby={placeOnly ? undefined : readingId} data-viewer-reading="">
                 {/* The title line, which the first screen keeps in view on a wide screen, the same height with or without them. */}
@@ -395,14 +408,6 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                             </dl>
                         </div>
                     </div>
-                )}
-                {/* The Viewer stops at the last photograph, so its words end with the way on. After them, so it moves nothing. */}
-                {nextSeries && (
-                    <p>
-                        <IntentPrefetchLink href={seriesHref(nextSeries.slug)} className={styles.control}>
-                            {NEXT_SERIES_LABEL} {keepRoads(nextSeries.title)}
-                        </IntentPrefetchLink>
-                    </p>
                 )}
                 <Copyright />
             </section>

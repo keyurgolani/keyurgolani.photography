@@ -218,8 +218,8 @@ test('Previous and Next stay inside the series and stop at the ends', async ({ p
     await expect(page.getByRole('main').getByRole('link')).toHaveText(['Close', `Next series: ${SHAPES_TITLE}`]);
 });
 
-test('the last photograph\'s words end with the next series, from its page and from the Viewer over the series, and Back returns', async ({ page }) => {
-    const onward = page.locator('[data-viewer-reading]').getByRole('link', { name: 'Next series: Fixture ridge' });
+test('the last photograph has the next series in sight, from its page and from the Viewer over the series, and Back returns', async ({ page }) => {
+    const onward = page.locator('[data-surface="viewer"]').getByRole('link', { name: 'Next series: Fixture ridge' });
     await openViewer(page, P[1]);
     await expect(onward).toHaveCount(0);
     for (const over of [false, true]) {
@@ -229,6 +229,27 @@ test('the last photograph\'s words end with the next series, from its page and f
             await page.locator(`[id="photo-${P[2]}"]`).click();
             await expect(page.locator('dialog[open]')).toHaveCount(1);
         } else await openViewer(page, P[2]);
+        // Whole on arrival, clear of the arrows and the photograph, whatever the screen, and the photograph's size is the
+        // one it has without it.
+        for (const [width, height] of [[390, 844], [320, 568], [844, 390], [768, 1024], [1280, 720], [1440, 900]]) {
+            await page.setViewportSize({ width, height });
+            await expect(onward, `${width}x${height}`).toBeInViewport({ ratio: 1 });
+            const { clear, same } = await onward.evaluate((link) => {
+                const box = link.getBoundingClientRect();
+                const image = document.querySelector('[data-viewer-current] img')!;
+                const others = [image, ...document.querySelectorAll('[data-viewer-step]')].map((element) => element.getBoundingClientRect());
+                const before = image.getBoundingClientRect();
+                (link as HTMLElement).style.display = 'none';
+                const after = image.getBoundingClientRect();
+                (link as HTMLElement).style.display = '';
+                return {
+                    clear: others.every((other) => other.right <= box.left || box.right <= other.left || other.bottom <= box.top || box.bottom <= other.top),
+                    same: before.width === after.width && before.left === after.left && Math.abs(before.top - after.top) < 1,
+                };
+            });
+            expect(clear, `${width}x${height}: clear of the arrows and the photograph`).toBe(true);
+            expect(same, `${width}x${height}: the photograph's size`).toBe(true);
+        }
         await onward.click();
         await expect(page).toHaveURL(`${origin()}/work/ridge`);
         await expect(page.getByRole('heading', { level: 1, name: 'Fixture ridge' })).toBeVisible();

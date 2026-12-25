@@ -179,11 +179,11 @@
 
 /* A tap on the photograph clears the rest away, and the next brings it back (ViewerShell). It keeps its room, so nothing
    moves, and stays in the page for a screen reader. */
-.viewer[data-bare] :is(.header, .step, .reading) {
+.viewer[data-bare] :is(.header, .step, .onward, .reading) {
   transition: opacity var(--motion-base) var(--ease-standard);
 }
 
-.viewer[data-bare='true'] :is(.header, .step, .reading) {
+.viewer[data-bare='true'] :is(.header, .step, .onward, .reading) {
   opacity: 0;
   pointer-events: none;
 }
@@ -740,6 +740,26 @@
   margin-right: var(--site-gutter);
 }
 
+/* The last photograph's way on, the next series: under Next, which stops there, in the room beside the photograph, so it
+   is in sight when the photograph lands. It wraps to that room and asks for none, so the photograph keeps its size. */
+.onward {
+  grid-area: next;
+  width: 0;
+  min-width: 100%;
+  min-height: 44px;
+  /* Clear of the arrow, which the row centres it on: half of this. */
+  margin-top: 8rem;
+  /* Its column is the arrow and the gutter, so half a gutter back is the arrow's middle. */
+  translate: calc(-0.5 * var(--site-gutter));
+  font-size: var(--gah-type-label);
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
 /* The arrow's word, for a mouse resting on it and nothing else: focus never shows it, a finger can't, and a press puts it
    away. Centred under the arrow, it stays inside the gap the arrow keeps from the photograph. */
 .hint {
@@ -1011,6 +1031,7 @@
   }
 
   .previous,
+  .onward,
   .next {
     margin-block: var(--viewer-step-space) var(--viewer-stage-pad);
   }
@@ -1028,6 +1049,14 @@
 
   .previous {
     justify-self: start;
+  }
+
+  /* Here it has the arrows' own row, the middle half of it, between them. */
+  .onward {
+    grid-area: 3 / 1;
+    align-content: center;
+    font-size: var(--gah-type-ui);
+    translate: 50%;
   }
 
   .next {
