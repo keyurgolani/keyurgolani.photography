@@ -11,16 +11,10 @@ import { badgePlace, chromeOverflows, copyAboveDarkWash, copyTone, coverSource, 
 import HeroReveal, { type HeroRevealPhase } from '../HeroReveal';
 import { HOME_LOADING_TIMEOUT_MS } from '../home/homeChromeConfig';
 
-type AnimateOptions = { duration?: number; ease?: unknown; onComplete?: () => void };
-type FakeMotionValue = { current: number; set: (value: number) => void };
+type Glide = (element: Element, movement: { ms: number; ease: string }, draw: (progress: number) => void, done?: () => void) => () => void;
 
-const framer = vi.hoisted(() => ({
-  animate: vi.fn<(value: unknown, to: number, options: AnimateOptions) => { stop: () => void }>(() => ({ stop: vi.fn() })),
-  /** Every motion value made, in order, by its initial value. */
-  values: [] as { current: number; set: (value: number) => void }[],
-  /** The class of every motion.div rendered, so a test can tell the overlay never mounted. */
-  rendered: [] as string[],
-}));
+const motion = vi.hoisted(() => ({ glide: vi.fn<Glide>(() => vi.fn()) }));
+vi.mock('../motion/glide', () => ({ glide: motion.glide }));
 
 const picture = vi.hoisted(() => ({ props: [] as { still?: boolean; onUnusable?: () => void }[] }));
 
@@ -30,36 +24,6 @@ vi.mock('../ProfilePicture', () => ({
     return <div data-testid="profile-picture" data-still={String(!!props.still)} />;
   },
 }));
-
-vi.mock('framer-motion', async () => {
-  const React = await import('react');
-  return {
-    motion: {
-      div: (props: Record<string, unknown>) => {
-        framer.rendered.push(String(props.className ?? ''));
-        const domProps = { ...props };
-        delete domProps.initial;
-        delete domProps.animate;
-        delete domProps.transition;
-        delete domProps.onAnimationComplete;
-
-        return <div {...domProps}>{props.children as React.ReactNode}</div>;
-      },
-    },
-    // Stable across renders, like the real hooks, so effects don't re-run on every render.
-    useMotionValue: (initial: number) => {
-      const ref = React.useRef<FakeMotionValue | null>(null);
-      if (ref.current === null) {
-        const value: FakeMotionValue = { current: initial, set: vi.fn((next: number) => (value.current = next)) };
-        framer.values.push(value);
-        ref.current = value;
-      }
-      return ref.current;
-    },
-    useTransform: (value: FakeMotionValue, transform: (value: number) => string) => transform(value.current),
-    animate: framer.animate,
-  };
-});
 
 /** The minimum ripple time, then the lead before the mask opens. */
 const RIPPLES_MS = 1200;
@@ -101,17 +65,21 @@ function renderReveal(isLoading: boolean, { portrait = null, brief }: { portrait
   const mask = () => view.container.querySelector<HTMLElement>('[class*="grainOverlay"]')?.style.maskImage ?? null;
   const setLoading = (next: boolean) => view.rerender(tree(next));
   const press = () => view.rerender(tree(false, true));
-  /** The portrait landing in its place, as framer-motion reports it. */
+  /** The portrait landing in its place, as glide() reports it. */
   const finishLanding = () =>
     act(() => {
-      landingCall()?.[2].onComplete?.();
+      landingCall()?.[3]?.();
     });
   return { ...view, onSettled, phases, portraitBox, badge, overlay, mask, setLoading, press, finishLanding };
 }
 
-/** The landing's animate call: the one on v1.1.0's EASE_OUT curve. */
-const landingCall = () => framer.animate.mock.calls.find(([, , options]) => Array.isArray(options.ease));
-const maskCall = () => framer.animate.mock.calls.find(([, , options]) => options.ease === 'easeInOut');
+/** The landing's glide: the one on v1.1.0's EASE_OUT curve. */
+const landingCall = () => motion.glide.mock.calls.find(([, { ease }]) => ease === 'cubic-bezier(0.22, 1, 0.36, 1)');
+const maskCall = () => motion.glide.mock.calls.find(([, { ease }]) => ease === 'ease-in-out');
+/** The exit's own movements, without the ripples'. */
+const exits = () => [maskCall(), landingCall()].filter((call) => call !== undefined);
+/** What stops a movement. */
+const stopOf = (call: ReturnType<typeof maskCall>) => motion.glide.mock.results[motion.glide.mock.calls.indexOf(call!)].value as ReturnType<typeof vi.fn>;
 
 const advance = (ms: number) =>
   act(() => {
@@ -121,8 +89,6 @@ const advance = (ms: number) =>
 describe('HeroReveal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    framer.rendered.length = 0;
-    framer.values.length = 0;
     picture.props.length = 0;
     vi.useFakeTimers();
   });
@@ -137,7 +103,7 @@ describe('HeroReveal', () => {
     expect(container).toBeEmptyDOMElement();
     expect(phases).toEqual(['settled']);
     expect(onSettled).toHaveBeenCalledTimes(1);
-    expect(framer.animate).not.toHaveBeenCalled();
+    expect(motion.glide).not.toHaveBeenCalled();
   });
 
   it('greets once: a return visit has no portrait, from its first frame', () => {
@@ -145,7 +111,7 @@ describe('HeroReveal', () => {
     expect(container).toBeEmptyDOMElement();
     expect(phases).toEqual(['settled']);
     expect(onSettled).toHaveBeenCalledTimes(1);
-    expect(framer.animate).not.toHaveBeenCalled();
+    expect(motion.glide).not.toHaveBeenCalled();
     expect(picture.props).toEqual([]);
     expect(renderToString(<HeroReveal isLoading={false} onSettled={() => {}} portrait={PORTRAIT} />)).toBe('');
   });
@@ -172,8 +138,10 @@ describe('HeroReveal', () => {
     expect(phases).toEqual(['loading']);
     advance(1);
     expect(phases).toEqual(['loading', 'revealing']);
-    expect(maskCall()?.[1]).toBe(1);
-    expect(maskCall()?.[2]).toMatchObject({ duration: 1.2, ease: 'easeInOut' });
+    expect(maskCall()?.[1].ms).toBe(1200);
+    const diagonal = Math.ceil(Math.hypot(window.innerWidth, window.innerHeight));
+    act(() => maskCall()![2](0.5));
+    expect(mask()).toContain(`circle ${150 + (diagonal - 150) / 2}px`);
     expect(landingCall()).toBeUndefined();
     // The portrait doesn't fade during the handoff.
     expect(portraitBox()).toBe(element);
@@ -181,10 +149,9 @@ describe('HeroReveal', () => {
     advance(LAND_DELAY_MS - 1);
     expect(landingCall()).toBeUndefined();
     advance(1);
-    const [value, to, options] = landingCall()!;
-    expect(value).toBe(framer.values[1]);
-    expect(to).toBe(1);
-    expect(options).toMatchObject({ duration: 0.8, ease: [0.22, 1, 0.36, 1] });
+    expect(landingCall()![1].ms).toBe(800);
+    act(() => landingCall()![2](0.5));
+    expect(element.style.transform).toBe(AT_CENTER.replaceAll('(0 *', '(0.5 *').replace('- 0 *', '- 0.5 *'));
     expect(onSettled).not.toHaveBeenCalled();
 
     advance(LAND_MS);
@@ -213,8 +180,7 @@ describe('HeroReveal', () => {
     advance(SETTLE_MS);
     expect(phases).toEqual(['loading', 'revealing', 'settled']);
     expect(LAND_DELAY_MS + LAND_MS + SETTLE_MS).toBeLessThan(MASK_MS);
-    const mask = framer.animate.mock.results[framer.animate.mock.calls.indexOf(maskCall()!)].value as { stop: ReturnType<typeof vi.fn> };
-    expect(mask.stop).toHaveBeenCalled();
+    expect(stopOf(maskCall())).toHaveBeenCalled();
   });
 
   it('with no portrait the intro still plays, its hole opening from the center, and leaves nothing once settled', () => {
@@ -273,7 +239,7 @@ describe('HeroReveal', () => {
     expect(phases).toEqual(['loading', 'revealing']);
     press();
     advance(RIPPLES_MS);
-    expect(framer.animate).toHaveBeenCalledTimes(2);
+    expect(exits()).toHaveLength(2);
   });
 
   it('brief, it opens as soon as loading ends, with no minimum, and still glides', () => {
@@ -293,11 +259,11 @@ describe('HeroReveal', () => {
     expect(phases).toEqual(['loading']);
     advance(1);
     expect(phases).toEqual(['loading', 'revealing']);
-    expect(framer.animate).toHaveBeenCalledTimes(1);
-    const { duration } = maskCall()![2];
-    expect(EXIT_DEADLINE_MS + LEAD_MS + (duration ?? Infinity) * 1000).toBeLessThanOrEqual(HOME_LOADING_TIMEOUT_MS);
+    expect(exits()).toHaveLength(1);
+    const { ms: duration } = maskCall()![1];
+    expect(EXIT_DEADLINE_MS + LEAD_MS + duration).toBeLessThanOrEqual(HOME_LOADING_TIMEOUT_MS);
     advance(LAND_DELAY_MS);
-    expect(EXIT_DEADLINE_MS + LEAD_MS + LAND_DELAY_MS + (landingCall()![2].duration ?? Infinity) * 1000 + SETTLE_MS).toBeLessThanOrEqual(HOME_LOADING_TIMEOUT_MS);
+    expect(EXIT_DEADLINE_MS + LEAD_MS + LAND_DELAY_MS + landingCall()![1].ms + SETTLE_MS).toBeLessThanOrEqual(HOME_LOADING_TIMEOUT_MS);
 
     // The intro is gone at 6000 ms on the clock, even with no word from the landing, and the badge is in place.
     advance(MASK_MS - LAND_DELAY_MS - 1);
@@ -314,7 +280,7 @@ describe('HeroReveal', () => {
     advance(RIPPLES_MS);
     finishLanding();
     advance(SETTLE_MS);
-    expect(framer.animate).toHaveBeenCalledTimes(2);
+    expect(exits()).toHaveLength(2);
     expect(onSettled).toHaveBeenCalledTimes(1);
   });
 
@@ -327,7 +293,7 @@ describe('HeroReveal', () => {
     // Only the landing's start, the exit's end and Home's bound are left: no deadline starts a second exit.
     expect(vi.getTimerCount()).toBe(3);
     advance(EXIT_DEADLINE_MS);
-    expect(framer.animate).toHaveBeenCalledTimes(2);
+    expect(exits()).toHaveLength(2);
     expect(phases).toEqual(['loading', 'revealing', 'settled']);
   });
 
@@ -384,7 +350,6 @@ describe('HeroReveal', () => {
     const { container, onSettled, phases } = renderReveal(true);
 
     expect(container).toBeEmptyDOMElement();
-    expect(framer.rendered.some((name) => name.includes('grainOverlay'))).toBe(false);
     expect(phases).toEqual(['settled']);
     expect(onSettled).toHaveBeenCalledTimes(1);
   });
@@ -392,14 +357,13 @@ describe('HeroReveal', () => {
   it('under reduce the badge waits in its place, hidden, until loading ends, then fades in there, still', () => {
     setPrefersReducedMotion(true);
     const { badge, setLoading } = renderReveal(true, { portrait: PORTRAIT });
-    expect(framer.rendered.some((name) => name.includes('grainOverlay'))).toBe(false);
     expect(badge()!.style.transform).toBe(IN_PLACE);
     expect(badge()).not.toHaveAttribute('data-landed');
     expect(picture.props.at(-1)!.still).toBe(true);
 
     setLoading(false);
     expect(badge()).toHaveAttribute('data-landed');
-    expect(framer.animate).not.toHaveBeenCalled();
+    expect(motion.glide).not.toHaveBeenCalled();
   });
 
   it('turning reduce off after settling replays nothing', () => {
@@ -411,7 +375,7 @@ describe('HeroReveal', () => {
     advance((RIPPLES_MS + LEAD_MS) * 2);
 
     expect(container).toBeEmptyDOMElement();
-    expect(framer.animate).not.toHaveBeenCalled();
+    expect(motion.glide).not.toHaveBeenCalled();
     expect(onSettled).toHaveBeenCalledTimes(1);
   });
 
@@ -434,11 +398,11 @@ describe('HeroReveal', () => {
     const { badge, overlay, onSettled, setLoading, finishLanding } = renderReveal(true, { portrait: PORTRAIT });
     setLoading(false);
     advance(RIPPLES_MS + LEAD_MS + LAND_DELAY_MS);
-    const [mask, landing] = framer.animate.mock.results.map((result) => result.value as { stop: ReturnType<typeof vi.fn> });
+    const [mask, landing] = [stopOf(maskCall()), stopOf(landingCall())];
 
     act(() => setPrefersReducedMotion(true));
-    expect(mask.stop).toHaveBeenCalled();
-    expect(landing.stop).toHaveBeenCalled();
+    expect(mask).toHaveBeenCalled();
+    expect(landing).toHaveBeenCalled();
     expect(overlay()).toBeNull();
     expect(badge()!.style.transform).toBe(IN_PLACE);
     expect(badge()).toHaveAttribute('data-landed');
@@ -459,9 +423,9 @@ describe('HeroReveal', () => {
     const second = renderReveal(true, { portrait: PORTRAIT });
     second.setLoading(false);
     advance(RIPPLES_MS + LEAD_MS + LAND_DELAY_MS);
-    const results = framer.animate.mock.results.slice(-2).map((result) => result.value as { stop: ReturnType<typeof vi.fn> });
+    const stops = motion.glide.mock.results.slice(-2).map((result) => result.value as ReturnType<typeof vi.fn>);
     second.unmount();
-    for (const animation of results) expect(animation.stop).toHaveBeenCalled();
+    for (const stop of stops) expect(stop).toHaveBeenCalled();
     second.finishLanding();
     expect(second.onSettled).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
