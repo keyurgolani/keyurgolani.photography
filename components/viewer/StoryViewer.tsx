@@ -6,7 +6,7 @@ import { WORD_ICON } from '@/components/iconSizes';
 import IntentPrefetchLink from '@/components/IntentPrefetchLink';
 import { keepRoads } from '@/components/keepRoads';
 import ResponsivePhoto from '@/components/ResponsivePhoto';
-import Copyright from '@/components/site/Copyright';
+import Copyright from './ViewerCopyright';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 // Types only: the projection pulls the catalog schema and node:crypto in, which must stay out of the client bundle.
 import type { PublishedViewerPhoto } from '@/lib/catalog/projections/viewer';

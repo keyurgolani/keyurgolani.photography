@@ -210,12 +210,16 @@ test('Previous and Next stay inside the series and stop at the ends', async ({ p
     await next(page).press('Enter');
     await expect(page).toHaveURL(`${origin()}${href(P[2])}`);
     await expect(header(page)).toContainText('3 / 3');
-    // The one-photo series has neither, and nothing but Close and the next series links anywhere.
+    // The one-photo series has neither, and only Close, the next series and the photographer's name link anywhere.
     await page.goto(`${origin()}${href(P[3], 'ridge')}`);
     await waitForHydration(page);
     await expect(previous(page)).toHaveAttribute('aria-disabled', 'true');
     await expect(next(page)).toHaveAttribute('aria-disabled', 'true');
-    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Close', `Next series: ${SHAPES_TITLE}`]);
+    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Close', `Next series: ${SHAPES_TITLE}`, '© Keyur Golani']);
+    const person = page.getByRole('main').getByRole('link', { name: '© Keyur Golani' });
+    expect((await person.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await person.click();
+    await expect(page).toHaveURL(`${origin()}/about`);
 });
 
 test('the last photograph has the next series in sight, from its page and from the Viewer over the series, and Back returns', async ({ page }) => {

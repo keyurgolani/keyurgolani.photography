@@ -944,6 +944,16 @@
   overflow-wrap: anywhere;
 }
 
+/* The photographer's name as a link, 44 px tall, in the place and the room the plain words have: the margins give back
+   what the padding takes, so the page is as long as the Viewer over a series. */
+.person {
+  justify-self: start;
+  margin: 0.375rem 0 -0.875rem;
+  padding-block: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .technical {
   display: grid;
   justify-items: start;
