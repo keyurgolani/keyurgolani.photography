@@ -801,6 +801,18 @@ If the tag was changed first and the site is failing, set this release's tag bac
 
 Rolling forward needs only the tag. The Inbox items read again, and `photos rollback --to` the revision noted in step 1 brings back what step 5 took off, if you published nothing on `v2.1.0` meanwhile; otherwise publish from the draft. Tick the wide places again.
 
+### v2.3.0: the fifth round of polish
+
+`v2.3.0` changes the pages and the curator, and nothing on the host: no new setting, no new file size, no publish to make, and `docker-compose.prod.yml` doesn't change.
+
+1. **Note what runs now**, and **back up the data root**, as steps 1 and 2 of [v2.2.0](#v220-the-2560-px-files) say, with `before-v2.3.0` in the archive's name.
+2. **Change the image** as in step 3 there, with `v2.3.0`'s digest.
+3. **Check it** as in step 4 there.
+
+#### Rolling back to v2.2.0
+
+Going back needs only the old tag, whatever was written or published meanwhile. `v2.2.0` reads everything `v2.3.0` writes but `curation/left-out/`, which it never looks at: the photographs left out of every series on purpose stand under **Approved, in no series** again, and the marks are back once you roll forward.
+
 ## About's portrait
 
 About reads its portrait from the host. It's one file in `./site-config`, next to `docker-compose.prod.yml`, which `web` mounts read-only at `/config/site` (`PHOTOGRAPHY_SITE_CONFIG_DIR`). From `v1.2.1`, `curator` mounts it the same way, so the draft preview's About shows the same portrait ([curator.md](curator.md#preview-and-publish)):

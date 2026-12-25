@@ -1,6 +1,6 @@
 # Showcase
 
-A tour of the site at v2.2.0. The photographs hang as bodies of work: sixteen series, a little over 280 photographs. Each series has its own page with a statement and a sequence, and any photograph in it opens in the story Viewer. Home plays the featured series, starting on one of them at random, Work lists them all, and About says who took them.
+A tour of the site at v2.3.0. The photographs hang as bodies of work: sixteen series, a little over 280 photographs. Each series has its own page with a statement and a sequence, and any photograph in it opens in the story Viewer. Home plays the featured series, starting on one of them at random, Work lists them all, and About says who took them.
 
 ---
 
@@ -54,7 +54,7 @@ Home starts on one of the featured series at random, plays it in its own order f
 
 ## Work
 
-Work is the list of bodies of work, in the order I set. Each series is one link with its cover, its title, a short statement and how many photographs it holds, all there without hovering. On a computer the covers hang in pairs, one wide and one narrow, and opening a series carries its cover to its place on the series page. The old Gallery address, `/gallery`, now redirects here.
+Work is the list of bodies of work, in the order I set. Each series is one link with its cover, its title, a short statement and how many photographs it holds, all there without hovering. On a computer the covers hang in pairs, one wide and one narrow, and opening a series carries its cover to its place on the series page, as the browser's Back carries it home. The old Gallery address, `/gallery`, now redirects here.
 
 **Dark**
 
@@ -68,7 +68,7 @@ Work is the list of bodies of work, in the order I set. Each series is one link 
 
 ## Series pages
 
-A series page opens on its whole cover, with its title and my statement for it: beside it on a computer, over and under it on a phone. Then comes the sequence in order, split into its chapters, each photograph with its number, its title and a line about it. A series of more than 100 photographs shows the first 100, and Show more photographs adds the rest. After the photographs are the facts taken from the published photographs: the years they were captured, and where, when the records say. They stand under a heading of their own, In this series, so none of it reads as something I wrote, and a fact only some of the photographs carry says how many do. At the end is the next series, by its cover, and links back to the top, to all bodies of work, Home and About.
+A series page opens on its whole cover, with its title and my statement for it: beside it on a computer, over and under it on a phone. Then comes the sequence in order, split into its chapters, in even rows that fill the page, each photograph with its number, its title and a line about it. A series of more than 100 photographs shows the first 100, and Show more photographs adds the rest. After the photographs are the facts taken from the published photographs: the years they were captured, and where, when the records say. They stand under a heading of their own, In this series, so none of it reads as something I wrote, and a fact only some of the photographs carry says how many do. At the end is the next series, by its cover, and links back to the top, to all bodies of work, Home and About.
 
 **The Palouse, Dark**
 
@@ -86,7 +86,7 @@ A series page opens on its whole cover, with its title and my statement for it: 
 
 ## The story Viewer
 
-Any photograph in a sequence opens in the story Viewer, over the series page and at its own address, so it can be shared. It shows the photograph with its title and its words, and the camera details read from the file, when there are any, behind Camera details. The arrow keys, a swipe and the side buttons move through the series in order, and it stops at either end instead of wrapping. Zoom, a double tap or a pinch zooms in. On a phone, one tap clears everything but the photograph, and pulling it down closes it. Close puts you back on the photograph's place in the sequence.
+Any photograph in a sequence opens in the story Viewer, over the series page and at its own address, so it can be shared. It shows the photograph with its title and its words, and the camera details read from the file, when there are any, behind Camera details. The arrow keys, a swipe and the side buttons move through the series in order, Home and End go to its first and last photograph, and it stops at either end instead of wrapping. The last photograph shows the way on to the next series. Zoom, a double tap, a pinch or the + key zooms in. On a phone, one tap clears everything but the photograph, and pulling it down closes it. Close puts you back on the photograph's place in the sequence.
 
 ![The story Viewer on a photograph from The Palouse, Dark](docs/screenshots/viewer-dark.png)
 
