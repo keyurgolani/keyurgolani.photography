@@ -427,7 +427,7 @@ function chapterSummary(change: CatalogChange, chapterId: string, name: string, 
 }
 
 /** Before and after, only where they help judgment (scope, Visual). */
-function compareOf(change: CatalogChange, input: LedgerInput, names: Names): { compare?: Compare } {
+export function compareOf(change: CatalogChange, input: LedgerInput, names: Names): { compare?: Compare } {
     const { record, field, category } = change;
     if (category === 'derived' || category === 'missing' || category === 'removed' || category === 'route' || category === 'visibility') return {};
     if (record.kind === 'photo') {

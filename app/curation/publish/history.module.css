@@ -524,3 +524,34 @@
     text-align: center;
   }
 }
+
+/* The live entry's What it changed (r5 curator-7), the ledger's rows in the entry's own box. */
+.changed {
+  margin-top: 0.25rem;
+}
+
+.changedLine {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.changedWhy {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.changedWhy svg {
+  flex: none;
+  margin-top: 0.2rem;
+}
+
+.changed form {
+  margin-top: 0.625rem;
+}
+
+.changed li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}

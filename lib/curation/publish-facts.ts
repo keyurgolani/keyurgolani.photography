@@ -101,6 +101,36 @@ export interface UndoPublished {
     text: string;
 }
 
+/** One field whose old value can go back: what the page saw of it, and the two revisions. `record` names it for the button. */
+export interface OldValueOffer {
+    kind: 'series' | 'photo';
+    id: string;
+    field: string;
+    valueHash: string;
+    oldHash: string;
+    before: string;
+    live: string;
+    record: string;
+}
+
+/** One thing the live revision changed: its line, what it was and is, and the old value's way back, or why it has none. */
+export interface ChangedItem {
+    key: string;
+    summary: string;
+    detail?: string;
+    compare?: Compare;
+    old?: OldValueOffer;
+    why?: string;
+    /** The old one is in the draft already. */
+    back?: true;
+}
+
+export interface ChangedView {
+    items: ChangedItem[];
+    /** How many more there are than `items` lists. */
+    more: number;
+}
+
 /** A link out to the control that clears a blocker: "Put it on Work: Monsoon". */
 export interface Way {
     label: string;
@@ -320,7 +350,7 @@ export interface Publisher {
     at: string;
 }
 
-export type Intent = 'validate' | 'publish' | 'mark-description' | 'mark-reviewed' | 'use-published' | 'undo-published' | 'put-back-series' | 'finish';
+export type Intent = 'validate' | 'publish' | 'mark-description' | 'mark-reviewed' | 'use-published' | 'undo-published' | 'put-back-series' | 'put-old-back' | 'finish';
 
 /**
  * A9's watch (lib/curation/publish-watch.ts): what the server says when the

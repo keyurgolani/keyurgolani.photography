@@ -104,12 +104,16 @@ describe('the public routes', () => {
             'app/curation/login/page.tsx',
             'app/curation/login/useLock.ts',
             'app/curation/page.tsx',
+            // What the live revision changed.
+            'app/curation/publish/EntryChanges.tsx',
             'app/curation/publish/HistoryContext.tsx',
             'app/curation/publish/HistorySection.tsx',
             'app/curation/publish/PublishScreen.tsx',
             // One series' photographs told once, and the rows that never fold away.
             'app/curation/publish/SeriesSet.tsx',
             'app/curation/publish/actions.ts',
+            'app/curation/publish/changed-load.ts',
+            'app/curation/publish/comparison.tsx',
             'app/curation/publish/history-load.ts',
             'app/curation/publish/jump.ts',
             'app/curation/publish/load.ts',

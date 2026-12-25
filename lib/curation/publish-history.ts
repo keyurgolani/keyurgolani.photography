@@ -1,7 +1,7 @@
 import type { ChangeSet, RevisionChanges } from '@/lib/catalog/history';
 import type { RollbackOutcome } from '@/lib/catalog/rollback';
 import type { Activation, Issue } from '@/lib/catalog/types';
-import { actorPhrase, dayOf, timeOf } from './publish-facts';
+import { actorPhrase, dayOf, timeOf, type ChangedView } from './publish-facts';
 
 // Times. The server words History, and the browser names its times, in the owner's zone, as 16-3's answers do: a
 // time or a day goes into the text as a token, and localize() fills it in where it's rendered.
@@ -97,6 +97,8 @@ export interface EntryView {
     extra?: string;
     facts: string;
     eligibility: Eligibility;
+    /** On the live entry: what it changed. */
+    changed?: ChangedView;
 }
 
 export interface ImpactLine {
@@ -266,6 +268,8 @@ export interface EntryInput {
     replaced?: RevisionChanges | null;
     /** For a shown entry whose change touched the site: which of its two lists changed. */
     site?: SiteChange;
+    /** For the live entry: what it changed, and what can go back. */
+    changed?: ChangedView;
     /** For a shown entry: the names of what it changed. */
     names?: ChangeNames;
 }
@@ -430,6 +434,7 @@ function entryOf(row: EntryInput, index: Map<string, EntryInput>, liveRow: Entry
         ...(extra ? { extra } : {}),
         facts: `Entry ${activation.sequence} · ${hashOf(activation.revisionId)}`,
         eligibility,
+        ...(live && row.changed ? { changed: row.changed } : {}),
     };
 }
 

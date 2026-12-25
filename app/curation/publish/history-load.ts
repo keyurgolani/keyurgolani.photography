@@ -8,6 +8,7 @@ import { readAuthoredRecord } from '@/lib/catalog/working-layer';
 import { readRegistry } from '@/lib/identity/registry';
 import type { Registry } from '@/lib/identity/types';
 import { revisionPhotoNames } from '@/lib/curation/publish-view';
+import { loadChanged } from './changed-load';
 import { damagedText, readVerifyRecord } from '@/lib/catalog/verify';
 import {
     blockingReasons,
@@ -118,6 +119,12 @@ export async function loadHistoryView(root: string, options: HistoryLoadOptions)
             return { ...base, replaced, ...(site ? { site } : {}), ...(await namesBetween(previous, row.activation.revisionId)) };
         }),
     );
+
+    // The live entry, when it's shown: what it changed against the revision it was published over, or the one a restore replaced.
+    const liveEntry = rows.slice(-shown).find((row) => row.live && row.state === 'committed');
+    const over = liveEntry?.activation.kind === 'rollback' ? liveEntry.activation.previousRevisionId : liveEntry?.summary?.parentRevisionId ?? null;
+    const changed = liveEntry && over !== null ? await loadChanged(root, over, liveEntry.activation.revisionId) : null;
+    if (liveEntry && changed) liveEntry.changed = changed;
 
     // The planning budget: the newest 10 restorable revisions, plus one asked for with Check revision N.
     const candidates = restorableRevisions(rows, shown);
