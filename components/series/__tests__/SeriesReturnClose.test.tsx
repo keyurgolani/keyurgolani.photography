@@ -23,6 +23,7 @@ vi.mock('next/navigation', () => ({
     useParams: () => ({ slug: 'fixture' }),
 }));
 vi.mock('next/link', () => ({
+    useLinkStatus: () => ({ pending: false }),
     default: ({ href, replace, prefetch, children, ...rest }: { href: string; replace?: boolean; prefetch?: boolean | null; children: ReactNode }) => (
         <a href={href} data-replace={String(Boolean(replace))} data-prefetch={String(prefetch)} {...rest}>
             {children}

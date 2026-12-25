@@ -11,6 +11,7 @@ import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 // Types only: the projection pulls the catalog schema and node:crypto in, which must stay out of the client bundle.
 import type { PublishedViewerPhoto } from '@/lib/catalog/projections/viewer';
 import { useWhenBackOnline } from '@/components/site/onlineStatus';
+import LinkPending from '@/components/site/LinkPending';
 import ViewerChrome from './ViewerChrome';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerPeek } from './viewerContext';
 import {
@@ -352,6 +353,7 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                     data-viewer-onward=""
                 >
                     {NEXT_SERIES_LABEL} {keepRoads(nextSeries.title)}
+                    <LinkPending />
                 </IntentPrefetchLink>
             )}
 

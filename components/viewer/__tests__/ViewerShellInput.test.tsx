@@ -24,6 +24,7 @@ const router = vi.hoisted(() => ({ replace: vi.fn(), back: vi.fn(), push: vi.fn(
 const params = vi.hoisted(() => ({ value: { slug: 'fixture', photoId: '' } as Record<string, string> }));
 vi.mock('next/navigation', () => ({ useRouter: () => router, useParams: () => params.value }));
 vi.mock('next/link', () => ({
+    useLinkStatus: () => ({ pending: false }),
     default: ({ href, replace, prefetch, children, ...rest }: { href: string; replace?: boolean; prefetch?: boolean | null; children: ReactNode }) => (
         <a href={href} data-replace={String(Boolean(replace))} data-prefetch={String(prefetch)} {...rest}>
             {children}

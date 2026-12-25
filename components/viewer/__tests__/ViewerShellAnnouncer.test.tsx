@@ -17,6 +17,7 @@ import { describeLog, installAnnouncerLog, readAnnouncerLog, shownHolding, spoke
 const router = vi.hoisted(() => ({ replace: vi.fn(), back: vi.fn(), push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), forward: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router, useParams: () => ({ slug: 'fixture', photoId: id(2) }) }));
 vi.mock('next/link', () => ({
+    useLinkStatus: () => ({ pending: false }),
     default: ({ href, replace, prefetch, children, ...rest }: { href: string; replace?: boolean; prefetch?: boolean | null; children: ReactNode }) => (
         <a href={href} data-replace={String(Boolean(replace))} data-prefetch={String(prefetch)} {...rest}>
             {children}

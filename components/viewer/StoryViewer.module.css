@@ -386,9 +386,10 @@
   user-select: none;
 }
 
-/* The next photograph's page is slow: the one still here dims, so the press is seen to have been heard. An ordinary move
-   lands well before that. An animation and not a transition, whose wait reduced motion takes away. */
-.viewport[aria-busy='true'] [data-viewer-current] {
+/* The next photograph's page is slow, or the page a link here leads to: the one still here dims, so the press is seen to
+   have been heard. An ordinary move lands well before that. An animation and not a transition, whose wait reduced motion
+   takes away. */
+.viewer:has([aria-busy='true'], [data-pending]) [data-viewer-current] {
   animation: waiting var(--motion-base) 400ms forwards;
 }
 

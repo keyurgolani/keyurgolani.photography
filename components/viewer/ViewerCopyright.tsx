@@ -3,6 +3,7 @@
 import { useContext } from 'react';
 import IntentPrefetchLink from '@/components/IntentPrefetchLink';
 import Copyright, { COPYRIGHT } from '@/components/site/Copyright';
+import LinkPending from '@/components/site/LinkPending';
 import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import styles from './StoryViewer.module.css';
 import { ViewerContext } from './viewerContext';
@@ -17,6 +18,7 @@ export default function ViewerCopyright() {
     return (
         <IntentPrefetchLink href={aboutHref()} className={styles.person} data-copyright="">
             {COPYRIGHT}
+            <LinkPending />
         </IntentPrefetchLink>
     );
 }
