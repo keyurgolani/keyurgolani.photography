@@ -194,7 +194,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
 
   // The reveal opens from the portrait's size to the viewport's diagonal.
   useEffect(() => {
-    setProfileRadius(window.innerWidth >= 768 ? 160 : 128);
+    setProfileRadius((current) => (portraitRef.current?.offsetWidth ?? 0) / 2 || current);
     setMaxRadius(Math.ceil(Math.sqrt(window.innerWidth ** 2 + window.innerHeight ** 2)));
   }, []);
 

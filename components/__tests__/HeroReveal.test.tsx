@@ -176,14 +176,15 @@ describe('HeroReveal', () => {
   });
 
   it("a first visit loads over the grain with the portrait at the center, which glides to its place on v1.1.0's timings and stays as the badge", () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300);
     const { overlay, portraitBox, badge, mask, phases, onSettled, setLoading, finishLanding } = renderReveal(true, { portrait: PORTRAIT });
     expect(overlay()).not.toBeNull();
     const element = portraitBox()!;
     expect(element.style.transform).toBe(AT_CENTER);
     expect(element).not.toHaveAttribute('aria-hidden');
     expect(badge()).toBeNull();
-    // The hole starts at the portrait's radius, under the portrait.
-    expect(mask()).toContain('circle 160px');
+    // The hole starts at the portrait's own radius, under the portrait, whatever size the text and the window give it.
+    expect(mask()).toContain('circle 150px');
     expect(phases).toEqual(['loading']);
 
     setLoading(false);
