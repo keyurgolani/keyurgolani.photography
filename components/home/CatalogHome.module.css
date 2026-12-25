@@ -72,6 +72,17 @@
   }
 }
 
+/* Beside a photograph shown whole the words stand on the ground, which needs no shade. */
+@media (min-width: 60rem) and (min-height: 30.01rem) and (orientation: landscape) {
+  .panel::before {
+    transition: opacity var(--motion-slow);
+  }
+
+  :global(main:not([data-text-enlarged]):has([data-shape][aria-hidden='false'])) .panel::before {
+    opacity: 0;
+  }
+}
+
 /* Tighter on a low window, to be gone by the story's foot, where it's cut (HomeChrome.module.css). */
 @media (max-height: 30rem) {
   .panel::before {

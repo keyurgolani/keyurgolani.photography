@@ -118,6 +118,8 @@ for (const theme of Object.keys(MATS) as (keyof typeof MATS)[]) {
     test(`in ${theme}, a contain photograph sits whole on the mat, and a cover one is cut on its focal point`, async ({ page }, testInfo) => {
         // A phone held upright shows both whole, on the page's own ground, with Light's and Bright's mat on the photograph itself.
         const upright = testInfo.project.name === 'mobile';
+        // Under 60rem wide a tall photograph still fills a wide window; over it, these would all be whole.
+        if (!upright) await page.setViewportSize({ width: 900, height: 700 });
         await openHome(page, theme);
         const ground = await style(page.locator('main'), 'background-color').then((css) => css['background-color']);
         const around = upright && theme === 'dark' ? ground : MATS[theme];
@@ -143,7 +145,7 @@ for (const theme of Object.keys(MATS) as (keyof typeof MATS)[]) {
             'background-image': 'none',
         });
         // So the mat, and nothing of the LQIP, shows just outside the print. The framing fixture's opening is 1500 by 2400
-        // and its LQIP 13 by 20 px, a little wider than the print (0.65 against 0.625): pillarboxed, as at 1280 by 800, its
+        // and its LQIP 13 by 20 px, a little wider than the print (0.65 against 0.625): pillarboxed, as at 900 by 700, its
         // LQIP would show either side of the print, so this pixel catches it. On Pixel 7 its box is the print's own
         // shape, so there the background-image check above carries it.
         const mat = rgbOf(around);
@@ -154,7 +156,8 @@ for (const theme of Object.keys(MATS) as (keyof typeof MATS)[]) {
         await expect(shownSlide(page)).toHaveAttribute('data-crop', 'cover');
         const { x, y } = HOME_FRAMING.focal.focalPoint;
         expect(await style(shownSlide(page).locator('img'), 'object-fit', 'object-position')).toEqual(
-            upright ? { 'object-fit': 'contain', 'object-position': '50% 50%' } : { 'object-fit': 'cover', 'object-position': `${x * 100}% ${y * 100}%` },
+            // Upright it's in a box of its own shape, so its focal point moves nothing.
+            { 'object-fit': upright ? 'contain' : 'cover', 'object-position': `${x * 100}% ${y * 100}%` },
         );
 
         // One with no focal point of its own is cut on the centre, as before.

@@ -125,6 +125,11 @@ describe('the wash and the panel behind the title', () => {
     expect(declarations(sheet, '.panel').display).toBe('none');
   });
 
+  it('go where a photograph is shown whole on a wide window, since the words stand on the ground, but not from enlarged text', () => {
+    const whole = atRule(sheet, 'media', '(min-width: 60rem) and (min-height: 30.01rem) and (orientation: landscape)')!;
+    expect(declarations(whole, ":global(main:not([data-text-enlarged]):has([data-shape][aria-hidden='false'])) .panel::before")).toEqual({ opacity: '0' });
+  });
+
   it('leave the rest of the photograph clear in every theme: no wash at all where the panel shows', () => {
     const washes: string[] = [];
     CHROME.each((node) => {

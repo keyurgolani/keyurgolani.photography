@@ -112,10 +112,7 @@ describe("Home on an upright phone", () => {
     expect(last('.root', '--home-ground', true)).toBe('var(--gah-ground)');
   });
 
-  it("writes the words in the ground's ink, in place of every wash, whatever the photograph gave them", () => {
-    const tone = ":global(html:is([data-theme='light'], [data-theme='bright'])) .root[data-copy-tone='dark']";
-    expect(last(tone, '--gah-scrim-ink', true)).toBe('var(--gah-ink)');
-    for (const own of ['--gah-action', '--gah-action-ink', '--gah-action-hover']) expect(last(tone, own, true), own).toBe('inherit');
+  it('brings the ground up under the words in place of every wash', () => {
     expect(last('.vignette', 'background', true)).toContain('var(--home-ground, #000) var(--home-hold-at), transparent');
   });
 

@@ -634,10 +634,14 @@ test.describe('Dark on a phone, with a one-line title', () => {
     }
 });
 
+/** Under 60rem wide the fixture's tall opening photograph still fills a wide window, with the words on it. */
+const FILLED = { width: 900, height: 700 };
+
 for (const theme of ['light', 'bright'] as const) {
     test(`in ${theme}, the copy takes a dark scrim over a dark opening photograph and keeps 4.5:1, or stands clear of it on an upright phone`, async ({ page, isMobile }) => {
         await page.addInitScript((stored) => localStorage.setItem('theme', stored), theme);
         await openingAs(page, '#0a1018');
+        if (!isMobile) await page.setViewportSize(FILLED);
         await openHome(page);
         await expectShown(page, HOME_OPENING);
         if (isMobile) await expect(page.locator('main')).not.toHaveAttribute('data-copy-tone');
@@ -655,6 +659,7 @@ test('in Light, the copy keeps its paper scrim over a light opening photograph',
     test.skip(isMobile, 'An upright phone shows the words under the photograph.');
     await page.addInitScript(() => localStorage.setItem('theme', 'light'));
     await openingAs(page, '#f4f1ea');
+    await page.setViewportSize(FILLED);
     await openHome(page);
     await expectShown(page, HOME_OPENING);
     await expect(page.locator('main')).toHaveAttribute('data-copy-tone', 'light');
@@ -740,18 +745,27 @@ for (const [size, viewport, scale] of [
                     await page.addInitScript((stored) => localStorage.setItem('theme', stored), theme);
                     const [light, dark] = ['#f4f1ea', '#0a1018'];
                     const photo = bottom === 'dark' ? twoTone(light, dark) : twoTone(dark, light);
-                    await page.route(`**/media/${HOME_OPENING}/**`, async (route) => {
+                    // The opening is a tall one, whole at 1440 with the words clear of it, so there it's the next wide one's.
+                    const steps = viewport.width === 1440 ? 2 : 0;
+                    const measured = HOME_ORDER[(HOME_ORDER.indexOf(HOME_OPENING) + steps) % HOME_ORDER.length];
+                    await page.route(`**/media/${measured}/**`, async (route) => {
                         const format = new URL(route.request().url()).pathname.endsWith('.avif') ? 'avif' : 'webp';
                         await route.fulfill({ status: 200, contentType: `image/${format}`, body: await photo(format) });
                     });
                     await openHome(page);
                     await expectShown(page, HOME_OPENING);
+                    for (let step = 1; step <= steps; step++) {
+                        await page.keyboard.press('ArrowRight');
+                        await expectShown(page, HOME_ORDER[(HOME_ORDER.indexOf(HOME_OPENING) + step) % HOME_ORDER.length]);
+                    }
                     // The candidate the browser took is a scaled one, so this case is the one H1 is about.
                     expect(await shownImage(page).evaluate((image: HTMLImageElement) => image.naturalWidth), 'a natural size other than the intrinsic one').not.toBe(TWO_TONE_WIDTH);
                     // An upright phone's words stand on the ground under the photograph, so there's no tone to read.
                     if (viewport.width === 390) await expect(page.locator('main')).not.toHaveAttribute('data-copy-tone');
                     else await expect(page.locator('main')).toHaveAttribute('data-copy-tone', expected);
                     await revealByKeyboard(page);
+                    // A step brings the controls up alone, and the words fade in after them.
+                    await page.waitForFunction(() => !document.getAnimations().some((animation) => animation instanceof CSSTransition && animation.playState === 'running'));
                     for (const target of [page.getByRole('heading', { level: 1 }), page.locator('[data-chrome-region="story"] p')]) {
                         expect(await worstTextContrast(page, target), `${theme} at ${size} over a ${bottom} bottom half`).toBeGreaterThanOrEqual(4.5);
                     }

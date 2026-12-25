@@ -99,22 +99,28 @@ const aroundBadge = (page: Page) =>
     });
 
 /**
- * The landed badge's box, checked in its place: on the title's line, clear of the nav, the title's words, its statement,
+ * The landed badge's box, checked in its place: on the title's line, or over the title where a tall photograph shown
+ * whole on a wide window leaves no room after it; clear of the nav, the title's words, its statement,
  * both links and the controls, and of the photograph on an upright phone, which shows it whole; and holding still, so a
  * badge still gliding in fails.
  */
 async function inItsPlace(page: Page) {
     const box = await boxOf(badge(page));
-    await expect(badge(page)).toHaveAttribute('data-badge-place', 'beside');
+    const { width, height } = page.viewportSize()!;
+    const place = await badge(page).getAttribute('data-badge-place');
+    expect(width >= 960 && width > height ? ['beside', 'above'] : ['beside']).toContain(place);
     const { oval, photo, ...around } = await aroundBadge(page);
     expect(oval).not.toBeNull();
     for (const [name, other] of Object.entries(around)) {
         expect(other, name).not.toBeNull();
-        expect(gap(oval!, other!), `the badge's room from the ${name}`).toBeGreaterThanOrEqual(name === 'nav' ? 15.5 : name === 'title' ? 19.5 : 4);
+        expect(gap(oval!, other!), `the badge's room from the ${name}`).toBeGreaterThanOrEqual(name === 'nav' ? 15.5 : name === 'title' ? (place === 'above' ? 14.5 : 19.5) : 4);
     }
-    expect(oval!.bottom, "its foot is on the title's line").toBeLessThan(around.title.bottom);
-    expect(oval!.bottom).toBeGreaterThan(around.title.top);
-    if (photo.bottom <= around.title.top) expect(gap(oval!, photo), "the badge's room from the photograph").toBeGreaterThanOrEqual(15.5);
+    if (place === 'above') expect(oval!.bottom, 'its foot is over the title').toBeLessThan(around.title.top);
+    else {
+        expect(oval!.bottom, "its foot is on the title's line").toBeLessThan(around.title.bottom);
+        expect(oval!.bottom).toBeGreaterThan(around.title.top);
+    }
+    if (photo.bottom <= around.title.top || photo.left >= around.title.right) expect(gap(oval!, photo), "the badge's room from the photograph").toBeGreaterThanOrEqual(15.5);
     await page.waitForTimeout(250);
     const later = await boxOf(badge(page));
     for (const key of ['x', 'y', 'width'] as const) expect(Math.abs(later[key] - box[key]), `the badge's ${key} a moment later`).toBeLessThanOrEqual(1);

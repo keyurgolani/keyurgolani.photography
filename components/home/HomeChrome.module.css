@@ -223,8 +223,8 @@
 
 /* On an upright phone or tablet the photograph is whole above the words (HomeSequence.module.css), which stand on the ground, so
    there's nothing to wash. Where a long title, large text or a failure's note lifts them past its foot, the ground comes up
-   with them, to the copy's top, in place of every wash above. The words are the ground's ink, and Enter the theme's own
-   button, whatever a photograph gave them before the phone was turned or the text enlarged. */
+   with them, to the copy's top, in place of every wash above. The words are the ground's ink there
+   (useCopyTone.ts). */
 @media (max-width: 68.75rem) and (orientation: portrait) {
   /* Bare round the photograph here, so Dark's is its own, not the black behind a full screen. */
   .root {
@@ -239,14 +239,6 @@
   /* Enlarged, the words can cover the whole photograph, so it shows faintly through, as it does behind the washes above. */
   .root[data-text-enlarged] .vignette {
     --home-ground: color-mix(in srgb, var(--gah-ground) 86%, transparent);
-  }
-
-  :global(html:is([data-theme='light'], [data-theme='bright'])) .root[data-copy-tone='dark'] {
-    --gah-scrim-ink: var(--gah-ink);
-    --gah-scrim-ink-soft: var(--gah-ink-soft);
-    --gah-action: inherit;
-    --gah-action-ink: inherit;
-    --gah-action-hover: inherit;
   }
 }
 

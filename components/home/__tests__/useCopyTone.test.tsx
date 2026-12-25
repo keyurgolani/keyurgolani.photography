@@ -73,6 +73,45 @@ describe('useCopyTone', () => {
     expect(root.hasAttribute('data-copy-tone')).toBe(false);
   });
 
+  it('drops the tone at once when the window turns so that the photograph is shown whole, and measures again when it fills it', async () => {
+    withBoxes();
+    tone.next = 'dark';
+    const view = render(home('b', true));
+    const root = view.getByTestId('home');
+    await act(async () => undefined);
+    expect(root).toHaveAttribute('data-copy-tone', 'dark');
+    const image = view.container.querySelector<HTMLElement>('[data-photo-id="b"] img')!;
+    const read = window.getComputedStyle;
+    let fit = 'contain';
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => (element === image ? ({ objectFit: fit, objectPosition: '50% 50%' } as CSSStyleDeclaration) : read(element)));
+    window.dispatchEvent(new Event('resize'));
+    expect(root).not.toHaveAttribute('data-copy-tone');
+    fit = 'cover';
+    vi.useFakeTimers();
+    window.dispatchEvent(new Event('resize'));
+    vi.advanceTimersByTime(TONE_SETTLE_MS);
+    vi.useRealTimers();
+    await act(async () => undefined);
+    expect(root).toHaveAttribute('data-copy-tone', 'dark');
+  });
+
+  it('turns halfway through a crossfade between a photograph shown whole and one that fills the screen, never on the bare ground', async () => {
+    withBoxes();
+    tone.next = 'dark';
+    const view = render(home('a', true, true, 'a'));
+    const root = view.getByTestId('home');
+    await act(async () => undefined);
+    for (const slide of view.container.querySelectorAll<HTMLElement>('[data-photo-id]')) slide.style.transitionDuration = '0.6s';
+    vi.useFakeTimers();
+    view.rerender(home('b', true, true, 'a'));
+    await act(async () => undefined);
+    vi.advanceTimersByTime(299);
+    expect(root).not.toHaveAttribute('data-copy-tone');
+    vi.advanceTimersByTime(1);
+    expect(root).toHaveAttribute('data-copy-tone', 'dark');
+    vi.useRealTimers();
+  });
+
   describe('the wait for the first measure', () => {
     const wide = (matches: boolean) => vi.stubGlobal('matchMedia', () => ({ matches, addEventListener: () => undefined, removeEventListener: () => undefined }));
     afterEach(() => void vi.unstubAllGlobals());

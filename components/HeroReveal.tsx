@@ -361,7 +361,10 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
       if (!current) return;
       const stage = boxOf(scrim);
       const overflows = chrome instanceof HTMLElement && chromeOverflows(chrome.scrollHeight, chrome.clientHeight);
-      const top = overflows ? 0 : stage && homeCopyTop(stage, copy().map(boxOf).filter((box): box is Box => box !== null));
+      const words = copy().map(boxOf).filter((box): box is Box => box !== null);
+      // How far the words reach up the window, which a panorama stands clear of (HomeSequence.module.css).
+      if (words.length > 0) root.style.setProperty('--home-words', `${Math.ceil(root.getBoundingClientRect().bottom - Math.min(...words.map((box) => box.top)))}px`);
+      const top = overflows ? 0 : stage && homeCopyTop(stage, words);
       const value = top === null || top === undefined ? null : `${top}%`;
       if (value !== written) {
         if (value === null) scrim.style.removeProperty('--home-copy-top');
@@ -379,6 +382,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
       current = false;
       observer?.disconnect();
       scrim.style.removeProperty('--home-copy-top');
+      root.style.removeProperty('--home-words');
       root.removeAttribute('data-text-enlarged');
       root.removeAttribute('data-copy-high');
     };

@@ -158,14 +158,6 @@
 
   .slideImage {
     object-fit: contain;
-    object-position: center;
-    background-position: center !important;
-    background-size: contain !important;
-    background-repeat: no-repeat;
-  }
-
-  .slide[data-decoded] .slideImage {
-    background-image: none !important;
   }
 
   /* The theme's mat hangs on the photograph itself, whose box is its own shape (CatalogSequence's --shape). The slide
@@ -190,5 +182,60 @@
 @media (max-width: 22.49rem) and (orientation: portrait) {
   .carousel > .slide {
     padding-bottom: calc(min(20rem, 56dvh) + 3.25rem);
+  }
+}
+
+/* On a wide window a tall photograph was cut to a third, and a panorama to its middle, so they're shown whole there too, by
+   the same rules (CatalogSequence's data-shape). A tall one hangs beside the words, over the controls, and a panorama over the
+   title, or beside the words on a low window: no word lies on either. A phone held sideways has room only for a tiny
+   one, so it fills the screen there. The carousel's own mat goes while one is up. */
+@media (min-width: 60rem) and (min-height: 30.01rem) and (orientation: landscape) {
+  .carousel {
+    transition: box-shadow var(--motion-slow);
+  }
+
+  .carousel:has(> .active[data-shape]) {
+    box-shadow: none;
+  }
+
+  .carousel > .slide[data-shape] {
+    /* Inside the print's own margin. The words are as wide as the statement's 39ch, about 22 of its ems. */
+    --room: calc(var(--gah-room-md, 0.75rem) - var(--gah-stage-inset, 0px));
+    display: grid;
+    padding: calc(var(--site-nav-height) + 0.75rem + var(--room)) calc(var(--site-gutter) + var(--room)) 7rem calc(var(--site-gutter) + 24 * var(--gah-type-statement) + var(--room));
+    container-type: size;
+    background: var(--gah-ground);
+    animation: none;
+  }
+
+  .slide[data-shape] .slideImage {
+    object-fit: contain;
+  }
+
+  .slide[data-shape] > picture {
+    position: relative;
+    width: min(100cqw, 100cqh * var(--shape));
+    height: min(100cqh, 100cqw / var(--shape));
+    margin: auto;
+  }
+
+  .slide[data-shape]:not([data-failed]) > picture {
+    box-shadow: var(--gah-stage-surround, none);
+  }
+}
+
+/* With the width for it, a tall one stands between the words and the controls, the whole height of the window. */
+@media (min-width: 75rem) and (min-height: 30.01rem) and (min-aspect-ratio: 3/2) {
+  .carousel > .slide[data-shape='tall'] {
+    padding-right: calc(21rem + var(--room));
+    padding-bottom: max(1.5rem + var(--room), var(--gah-room-md, 0px));
+  }
+}
+
+@media (min-width: 60rem) and (min-height: 40rem) and (orientation: landscape) {
+  .carousel > .slide[data-shape='wide'] {
+    /* Over a title of two lines too, as HeroReveal measures the words, but never to nothing. */
+    padding-bottom: calc(min(max(20rem, var(--home-words, 0px)), 60dvh) + 1.25rem + var(--room));
+    padding-left: calc(var(--site-gutter) + var(--room));
   }
 }

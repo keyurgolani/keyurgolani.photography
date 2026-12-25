@@ -108,8 +108,26 @@ describe("Home's change of photograph", () => {
 
   it('leaves the words room for their second row of links on the narrowest phones', () => {
     const rooms: string[] = [];
-    root.walkDecls('padding-bottom', (decl) => void rooms.push(`${(decl.parent!.parent as AtRule).params} ${decl.value}`));
+    root.walkRules('.carousel > .slide', (rule) => rule.walkDecls('padding-bottom', (decl) => void rooms.push(`${(decl.parent!.parent as AtRule).params} ${decl.value}`)));
     expect(rooms).toEqual(['(max-width: 22.49rem) and (orientation: portrait) calc(min(20rem, 56dvh) + 3.25rem)']);
+  });
+
+  it('shows a tall photograph and a panorama whole on a wide window too, by the same rules as on an upright phone', () => {
+    const picture = (params: string, selector: string) => {
+      const found: Record<string, string> = {};
+      root.walkRules(selector, (rule: Rule) => {
+        if ((rule.parent as AtRule).params === params) rule.walkDecls((decl) => void (found[decl.prop] = decl.value));
+      });
+      return found;
+    };
+    const [upright, wide] = ['(max-width: 68.75rem) and (orientation: portrait)', '(min-width: 60rem) and (min-height: 30.01rem) and (orientation: landscape)'];
+    for (const part of ['> picture', '.slideImage']) {
+      const rules = picture(upright, part === '.slideImage' ? part : `.slide ${part}`);
+      expect(rules).not.toEqual({});
+      expect(picture(wide, `.slide[data-shape] ${part}`)).toEqual(rules);
+    }
+    expect(picture(wide, '.carousel > .slide[data-shape]')).toMatchObject({ background: 'var(--gah-ground)', animation: 'none' });
+    expect(picture(wide, '.carousel:has(> .active[data-shape])')).toEqual({ 'box-shadow': 'none' });
   });
 
   it('goes at one pace in every theme, Black included, only in motion', () => {
