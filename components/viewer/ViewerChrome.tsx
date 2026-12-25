@@ -110,7 +110,7 @@ export default function ViewerChrome({ state, mode, headingId, zoomed, onZoom, a
                         {CLOSE_LABEL}
                     </button>
                 ) : (
-                    <Link href={closeHref} replace prefetch={false} className={styles.control} onClick={mode === 'page' ? (event) => onPageClose(event, closeHref, actions) : undefined}>
+                    <Link href={closeHref} replace prefetch={false} className={styles.control} onClick={mode === 'page' ? (event) => onPageClose(event, closeHref, actions) : undefined} data-viewer-close="">
                         <X aria-hidden="true" {...WORD_ICON} />
                         {CLOSE_LABEL}
                     </Link>

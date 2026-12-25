@@ -258,11 +258,12 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
             revisionId: viewer.catalogRevision,
             previousPhotoId: viewer.previousPhotoId,
             nextPhotoId: viewer.nextPhotoId,
+            ends: viewer.ends,
             image,
             title: photo.title,
             description: photo.description,
         }),
-        [photo.id, photo.namedByPlace, photo.title, photo.description, series.title, series.slug, closeHref, previousHref, nextHref, position, total, image, failed, accent, viewer.catalogRevision, viewer.previousPhotoId, viewer.nextPhotoId],
+        [photo.id, photo.namedByPlace, photo.title, photo.description, series.title, series.slug, closeHref, previousHref, nextHref, position, total, image, failed, accent, viewer.catalogRevision, viewer.previousPhotoId, viewer.nextPhotoId, viewer.ends],
     );
     const report = shell?.report;
     // Before paint, so the shell's controls replace these in the same frame and show this photograph's state.
@@ -285,9 +286,10 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
     // The neighbors that peek in while the photograph follows the finger (9a), once the shell has them. Never zoomed.
     const peeks = shell?.peeks;
     const peekOf = (photoId: string | null) => (zoomedIn || photoId === null ? undefined : peeks?.get(peekKey(viewer.catalogRevision, photoId)));
-    const previousPeek = peekOf(viewer.previousPhotoId);
-    const nextPeek = peekOf(viewer.nextPhotoId);
     const farther = zoomedIn ? null : (shell?.farther ?? null);
+    const inPlaceOf = farther?.near ? farther.side : null;
+    const previousPeek = inPlaceOf === 'previous' ? undefined : peekOf(viewer.previousPhotoId);
+    const nextPeek = inPlaceOf === 'next' ? undefined : peekOf(viewer.nextPhotoId);
 
     const content: ReactNode = (
         <>
@@ -338,7 +340,7 @@ export default function StoryViewer({ viewer, closeHref, previousHref, nextHref,
                         />
                     )}
                     {nextPeek && <Peek key={viewer.nextPhotoId} side="next" peek={nextPeek} />}
-                    {farther && <Peek side={farther.side} peek={farther.peek} far />}
+                    {farther && <Peek side={farther.side} peek={farther.peek} far={!farther.near} />}
                 </div>
             </div>
 
