@@ -14,6 +14,8 @@ import styles from './StoryViewer.module.css';
 /** What the shell does with the controls. Null is the server's form, before the shell takes them over. */
 export interface ViewerChromeActions {
     step(step: ViewerStep): void;
+    /** A pointer has come onto an arrow, or focus has: a press may follow. */
+    toward(step: ViewerStep): void;
     close(): void;
 }
 
@@ -68,6 +70,8 @@ function Step({ step, href, zoomed, actions }: { step: ViewerStep; href: string 
             aria-disabled={href === null ? 'true' : undefined}
             data-viewer-step={step}
             data-glass="control"
+            onPointerEnter={actions === null ? undefined : () => actions.toward(step)}
+            onFocus={actions === null ? undefined : () => actions.toward(step)}
             onClick={actions === null ? undefined : () => actions.step(step)}
         >
             {icon}

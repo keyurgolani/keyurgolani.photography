@@ -1466,7 +1466,11 @@ describe('bug 5: the revision check, for every visitor', () => {
         advance(20_000);
         fireEvent.click(step('Next photograph'));
         move(2);
-        advance(10_000);
+        // Since the move, the next photograph is asked for too, for its file (see below). The check is the shown one's.
+        advance(1000);
+        await flush();
+        fetchMock.mockClear();
+        advance(9000);
         await flush();
         expect(checks()).toEqual([`/api/catalog/series/fixture/photos/${id(2)}?revision=${REVISION}`]);
     });
@@ -1623,6 +1627,88 @@ describe('saveData (#174)', () => {
         renderShell('page', 2);
         advance(5000);
         expect(router.prefetch).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('the next photograph\'s file, ahead of the press', () => {
+    /** The photographs loading off the page: each one's ID, the sizes it asks at, and whether it still loads. */
+    let made: HTMLElement[] = [];
+    const ahead = () =>
+        made
+            .filter((element) => !element.isConnected && element.querySelector('img[src]') !== null)
+            .map((element) => /ph_[0-9a-f-]+/.exec(element.querySelector('img')!.src)![0]);
+    const idle = async () => {
+        advance(2000);
+        await flush();
+    };
+    /** jsdom loads nothing, so the photograph shown is in once this says so. */
+    const loaded = () => fireEvent.load(document.querySelector('[data-viewer-current] img')!);
+    beforeEach(() => {
+        vi.useFakeTimers();
+        made = [];
+        const create = document.createElement.bind(document);
+        vi.spyOn(document, 'createElement').mockImplementation(((tag: string, options?: ElementCreationOptions) => {
+            const element = create(tag, options);
+            if (tag === 'picture') made.push(element);
+            return element;
+        }) as typeof document.createElement);
+        vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
+        fetchMock.mockImplementation(async (url: string) => {
+            const photoId = /photos\/([^/?]+)/.exec(url)![1];
+            return new Response(JSON.stringify({ revisionId: REVISION, photoId, image: imageOf(Number(photoId.slice(-1))), accent: null }), { status: 200 });
+        });
+    });
+    afterEach(() => {
+        delete (navigator as { connection?: unknown }).connection;
+    });
+
+    it('is asked for after a move, one, the way it went, once the photograph here is in, at the sizes it will show at', async () => {
+        const { move } = renderShell('page', 1, { withImage: true });
+        loaded();
+        await idle();
+        expect(fetchMock).not.toHaveBeenCalled();
+        fireEvent.click(step('Next photograph'));
+        move(2);
+        await idle();
+        expect(ahead()).toEqual([]);
+        loaded();
+        await idle();
+        expect(ahead()).toEqual([id(3)]);
+        const sizes = (root: ParentNode) => [...root.querySelectorAll('source')].map((source) => [source.media, source.type, source.sizes]);
+        expect(sizes(made.find((element) => !element.isConnected)!)).toEqual(sizes(document.querySelector('[data-viewer-current]')!));
+        expect(document.querySelectorAll('main picture')).toHaveLength(1);
+        // Zoomed, nothing loads but the photograph's own larger file.
+        fireEvent.click(zoom());
+        expect(ahead()).toEqual([id(2)]);
+    });
+
+    it('is asked for by a pointer on an arrow, and by focus on one, before any move, and the other way stops it', async () => {
+        renderShell('page', 2, { withImage: true });
+        loaded();
+        fireEvent.pointerEnter(step('Next photograph'));
+        await idle();
+        // Not in yet here, so it waits for the photograph shown.
+        expect(ahead()).toEqual([]);
+        loaded();
+        await idle();
+        expect(ahead()).toEqual([id(3)]);
+        act(() => step('Previous photograph').focus());
+        expect(ahead()).toEqual([]);
+        loaded();
+        await idle();
+        expect(ahead()).toEqual([id(1)]);
+    });
+
+    it('is never asked for by a visitor who saves data', async () => {
+        Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } });
+        const { move } = renderShell('page', 1, { withImage: true });
+        fireEvent.pointerEnter(step('Next photograph'));
+        fireEvent.click(step('Next photograph'));
+        move(2);
+        loaded();
+        await idle();
+        expect(ahead()).toEqual([]);
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });
 
