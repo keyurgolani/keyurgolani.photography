@@ -200,10 +200,11 @@
   }
 
   .carousel > .slide[data-shape] {
-    /* Inside the print's own margin. The words are as wide as the statement's 39ch, about 22 of its ems. */
+    /* Inside the print's own margin. The words are as wide as the statement's 39ch, about 22 of its ems. The shares of the
+       window, here and below, count only once the text is enlarged: without them the photograph had no width left. */
     --room: calc(var(--gah-room-md, 0.75rem) - var(--gah-stage-inset, 0px));
     display: grid;
-    padding: calc(var(--site-nav-height) + 0.75rem + var(--room)) calc(var(--site-gutter) + var(--room)) 7rem calc(var(--site-gutter) + 24 * var(--gah-type-statement) + var(--room));
+    padding: calc(var(--site-nav-height) + 0.75rem + var(--room)) calc(var(--site-gutter) + var(--room)) 7rem calc(var(--site-gutter) + min(24 * var(--gah-type-statement), 47.5vw) + var(--room));
     container-type: size;
     background: var(--gah-ground);
     animation: none;
@@ -228,7 +229,7 @@
 /* With the width for it, a tall one stands between the words and the controls, the whole height of the window. */
 @media (min-width: 75rem) and (min-height: 30.01rem) and (min-aspect-ratio: 3/2) {
   .carousel > .slide[data-shape='tall'] {
-    padding-right: calc(21rem + var(--room));
+    padding-right: calc(min(21rem, 28vw) + var(--room));
     padding-bottom: max(1.5rem + var(--room), var(--gah-room-md, 0px));
   }
 }

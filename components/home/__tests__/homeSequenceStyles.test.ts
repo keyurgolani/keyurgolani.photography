@@ -112,6 +112,12 @@ describe("Home's change of photograph", () => {
     expect(rooms).toEqual(['(max-width: 22.49rem) and (orientation: portrait) calc(min(20rem, 56dvh) + min(3.25rem, 9.2dvh))']);
   });
 
+  it('keeps a tall photograph a width of its own once the text is enlarged', () => {
+    const rooms: string[] = [];
+    root.walkDecls(/^padding(-right)?$/, (decl) => void (/type-statement|21rem/.test(decl.value) && rooms.push(...(decl.value.match(/min\([^()]*(\([^()]*\))?[^()]*\)/g) ?? []))));
+    expect(rooms).toEqual(['min(24 * var(--gah-type-statement), 47.5vw)', 'min(21rem, 28vw)']);
+  });
+
   it('shows a tall photograph and a panorama whole on a wide window too, by the same rules as on an upright phone', () => {
     const picture = (params: string, selector: string) => {
       const found: Record<string, string> = {};
