@@ -109,6 +109,8 @@ const DEFER_TAIL = {
 
 /** What an approval, Decide later, and Reopen answer on the item they were taken on. Any later notes from the action follow. */
 export const DONE_ANSWER = {
+    leaveOut: "Left out on purpose. It's off the list of photographs in no series, and Publish no longer counts it.",
+    listAgain: 'Back in Approved, in no series, and Publish counts it again.',
     approve: 'Approved into the draft. Nothing is published until you publish.',
     defer: `Left for later. ${DEFER_TAIL.defer}`,
     putBack: `Left for later. ${DEFER_TAIL.putBack}`,
@@ -257,6 +259,8 @@ export interface InboxItem {
     held: boolean;
     /** Approved, and nothing holds its photograph (approvedInNoSeries()), so a publish leaves it out. */
     noSeries?: boolean;
+    /** The same, but left out on purpose (left-out.ts), so it isn't listed as one still to place. */
+    leftOut?: boolean;
 }
 
 /** What names an item's file in the list and its heading. A6's library item has no file: it's the library (#14, A8). */
@@ -994,12 +998,13 @@ export function descriptionHint(detail: Pick<InboxDetail, 'edits' | 'placed'>): 
     return 'Publishing waits until the photograph has a description or is marked decorative.';
 }
 
-type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'restoreWaiting' | 'fileBack' | 'replacement' | 'resolvedBy' | 'sourcePath' | 'identified'>>;
+type StateFacts = Pick<InboxDetail, 'type' | 'status' | 'group' | 'unplacedSeries' | 'placed' | 'lastApprovedSeries' | 'references'> & Partial<Pick<InboxDetail, 'restoreWaiting' | 'fileBack' | 'replacement' | 'resolvedBy' | 'sourcePath' | 'identified' | 'leftOut'>>;
 
 /** The status beside the item's identity, from its status and where it sits now, so an approval nothing holds never reads approved. */
-export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references' | 'restoreWaiting' | 'fileBack' | 'restores' | 'placed' | 'noSeries'>>): { text: string | null; tone: 'approved' | 'change' | null } {
+export function statusLabel(item: Pick<InboxItem, 'status' | 'group'> & Partial<Pick<InboxItem, 'type'> & Pick<InboxDetail, 'references' | 'restoreWaiting' | 'fileBack' | 'restores' | 'placed' | 'noSeries' | 'leftOut'>>): { text: string | null; tone: 'approved' | 'change' | null } {
     // Restore records an approval, but nothing is in the draft until the watcher applies it.
     if (item.restoreWaiting) return { text: 'Restore waiting', tone: 'change' };
+    if (item.leftOut) return { text: 'Left out on purpose', tone: null };
     if (item.group === 'unplaced') return { text: 'Approved, no longer placed', tone: 'change' };
     if (item.noSeries) return { text: 'Approved, in no series', tone: 'change' };
     // Only #17's archive approves a missing item. The watcher refuses one whose file came back first, and Restore undoes one.
@@ -1048,6 +1053,7 @@ export const copyText = (copy: CopyOf): string => `${COPY[copy.match]} ${namedIn
 /** What the system did with the item, from its status as well as its type. Never a claim about what a visitor sees changing. */
 export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => string, deleted: (seriesId: string) => boolean = () => false): string {
     if (item.restoreWaiting) return restoreAnswer(item.restoreWaiting.name);
+    if (item.leftOut) return 'In the draft, and left out of every series on purpose, so publishing leaves it out.';
     if (item.group === 'unplaced' && item.unplacedSeries) {
         if (deleted(item.unplacedSeries)) return `It was in ${labelOf(item.unplacedSeries)}, which you deleted. No series holds it now, so it sits in the draft unassigned. Nothing is published.`;
         return `It was approved into ${labelOf(item.unplacedSeries)}, but no series holds it now, so it sits in the draft unassigned. Nothing is published.`;
@@ -1287,8 +1293,8 @@ export function nextItemId(seen: readonly string[], currentId: string, open: rea
     return open.find((id) => waiting.has(id)) ?? null;
 }
 
-/** What a curator action answered, as the page shows it. #118 added confirm, bind and archive, #17 restore and release, and m-257 resolve. */
-export type InboxActionKind = 'approve' | 'edit' | 'defer' | 'dismiss' | 'retry' | 'reopen' | 'confirm' | 'bind' | 'archive' | 'restore' | 'release' | 'resolve';
+/** What a curator action answered, as the page shows it. #118 added confirm, bind and archive, #17 restore and release, m-257 resolve, and r5 leaveOut and its undo, listAgain. */
+export type InboxActionKind = 'approve' | 'edit' | 'defer' | 'dismiss' | 'retry' | 'reopen' | 'confirm' | 'bind' | 'archive' | 'restore' | 'release' | 'resolve' | 'leaveOut' | 'listAgain';
 
 /** A series New series… made on the way to an approval: its ID and title, and what making it answered. */
 export interface MadeSeries {
@@ -1343,8 +1349,9 @@ export interface ReadyInboxSummary {
 /** `bad-cursor`: a `since` the server didn't issue, which the route answers with a 400. */
 export type InboxSummary = ReadyInboxSummary | { state: 'not-ready' } | { state: 'bad-cursor' };
 
-/** #14 (A8): the two bulk actions. `defer` is Decide later (the mockup's "Leave in draft"), `unassigned` approves with no series. */
-export type BulkKind = 'defer' | 'unassigned' | 'series';
+/** #14 (A8): the bulk actions. `defer` is Decide later (the mockup's "Leave in draft"), `unassigned` approves with no series, and `leaveOut` marks an approved one left out on purpose, which `listAgain` undoes. */
+export const BULK_KINDS = ['defer', 'unassigned', 'series', 'leaveOut', 'listAgain'] as const;
+export type BulkKind = (typeof BULK_KINDS)[number];
 
 /** One item's answer inside a bulk action, in the page's words. */
 export interface BulkResult {

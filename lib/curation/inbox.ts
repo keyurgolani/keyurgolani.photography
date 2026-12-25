@@ -106,13 +106,13 @@ function groupOf(event: CurationEvent, waiting: string | null, placed: boolean, 
 }
 
 const GROUP_ORDER: Record<ItemGroup, number> = { judgment: 0, unplaced: 1, waiting: 2, deferred: 3, placed: 5, settled: 6 };
-/** Approved photographs in no series come after what's left to decide. Items the open library item holds come after all there is to decide or look at again, and before what's done. */
-const orderOf = (item: InboxItem): number => (item.held ? 4 : item.group === 'settled' && item.noSeries ? 3.5 : GROUP_ORDER[item.group]);
+/** Approved photographs in no series come after what's left to decide, and those left out on purpose with what's done. Items the open library item holds come after all there is to decide or look at again, and before what's done. */
+const orderOf = (item: InboxItem): number => (item.held ? 4 : item.leftOut ? 5.5 : item.group === 'settled' && item.noSeries ? 3.5 : GROUP_ORDER[item.group]);
 
 /** What's left to decide stands by folder (inFolders()), since a folder is what's decided together. The rest keep the inbox's own order. */
 const byFolder = (item: InboxItem): boolean => !item.held && (item.group === 'judgment' || item.group === 'deferred');
 
-function itemOf(event: CurationEvent, registry: Registry | null, waiting: string | null, placed: string | null, reopened: string | null, unplaced: string | null, held: boolean, noSeries: boolean): InboxItem {
+function itemOf(event: CurationEvent, registry: Registry | null, waiting: string | null, placed: string | null, reopened: string | null, unplaced: string | null, held: boolean, noSeries: boolean, leftOut: boolean): InboxItem {
     const thumbnailUrl = thumbnailOf(event, registry);
     return {
         id: event.id,
@@ -136,6 +136,7 @@ function itemOf(event: CurationEvent, registry: Registry | null, waiting: string
         seriesChosen: typeof event.edits?.seriesId === 'string',
         held,
         ...(noSeries ? { noSeries } : {}),
+        ...(leftOut ? { leftOut } : {}),
     };
 }
 
@@ -763,7 +764,7 @@ async function readItems(root: string) {
     const placements = await placedItems(root, events, registry);
     const place = new Map(inFolders(events, registry).map((event, index) => [event.id, index]));
     const items = events
-        .map((event) => itemOf(event, registry, waitingReason(event, registry, profileId) && 'its new web copies are still being made', placements.placed.get(event.id) ?? null, placements.reopened.get(event.id) ?? null, placements.unplaced.get(event.id) ?? null, held.has(event.id), placements.noSeries.has(event.id)))
+        .map((event) => itemOf(event, registry, waitingReason(event, registry, profileId) && 'its new web copies are still being made', placements.placed.get(event.id) ?? null, placements.reopened.get(event.id) ?? null, placements.unplaced.get(event.id) ?? null, held.has(event.id), placements.noSeries.has(event.id), placements.leftOut.has(event.id)))
         .sort((a, b) => orderOf(a) - orderOf(b) || (byFolder(a) && byFolder(b) ? place.get(a.id)! - place.get(b.id)! : 0));
     const counts = {
         // A held item waits for the library, so it's left out of the judgment count, here and in the summary.

@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { ArchiveRestore, Check, Plus, Save } from 'lucide-react';
 import styles from '../curator.module.css';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
-import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, releaseItem, reopenItem, resolveItem, restoreItem, retryItem } from './actions';
+import { approveItem, archiveItem, bindItem, confirmItem, deferItem, dismissItem, editItem, leaveOutItem, listAgainItem, releaseItem, reopenItem, resolveItem, restoreItem, retryItem } from './actions';
 import { keepPage, pressUnanswered } from '../keepPage';
 import PressButton from '../PressButton';
 import { useMissing } from '../useMissing';
@@ -79,6 +79,8 @@ const ACTIONS: Record<InboxActionKind, (previous: InboxActionState, form: FormDa
     restore: restoreItem,
     release: releaseItem,
     resolve: resolveItem,
+    leaveOut: leaveOutItem,
+    listAgain: listAgainItem,
 };
 
 /** Every form's submit button names its action as `intent`, and this sends the form to that action. */
@@ -331,6 +333,8 @@ const WORKING: Record<InboxActionKind, string> = {
     restore: 'Restoring…',
     release: 'Releasing…',
     resolve: 'Recording…',
+    leaveOut: 'Leaving…',
+    listAgain: 'Listing…',
 };
 
 /** An action's submit button. `out` is the action whose press is out, if one is. */
@@ -1406,6 +1410,17 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                     <ActionButton action="reopen" out={out} off={pending} className={styles.button}>
                         Reopen
                     </ActionButton>
+                    {/* Two buttons, not one that changes: a second press of the first can't undo it. */}
+                    {detail.noSeries ? (
+                        <ActionButton key="leaveOut" action="leaveOut" out={out} off={pending} className={styles.button}>
+                            Leave out on purpose
+                        </ActionButton>
+                    ) : null}
+                    {detail.leftOut ? (
+                        <ActionButton key="listAgain" action="listAgain" out={out} off={pending} className={styles.button}>
+                            List it again
+                        </ActionButton>
+                    ) : null}
                 </form>
             ) : null}
 

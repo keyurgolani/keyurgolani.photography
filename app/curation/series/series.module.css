@@ -161,7 +161,7 @@
   }
 
   .columns .member {
-    grid-template-columns: 96px minmax(0, 1fr) auto;
+    grid-template-columns: 96px minmax(min(10rem, 40%), 1fr) auto;
   }
 
   .columns .member > :is(img, [data-thumb]) {
@@ -462,9 +462,10 @@ h2.describeEnd {
   gap: 0.5rem;
 }
 
+/* The name keeps room for a few words with large text too, and the buttons wrap instead. */
 @media (min-width: 640px) {
   .member {
-    grid-template-columns: 56px minmax(0, 1fr) auto;
+    grid-template-columns: 56px minmax(min(10rem, 40%), 1fr) auto;
   }
 
   .memberActions {

@@ -12,7 +12,7 @@ import publish from './publish.module.css';
 
 /**
  * What the live revision changed, folded under its History entry. A cover,
- * words or an order can go back to what it was, in the draft: the published
+ * words, an order or a photograph's place in a series can go back to what it was, in the draft: the published
  * revisions stay as they are, and the rest of what went live stays live.
  */
 
@@ -42,7 +42,7 @@ function PutOldBack({ item, old, fixes }: { item: ChangedItem; old: OldValueOffe
                     onClick={(event) => (off ? event.preventDefault() : fixes.guard(event, 'put-old-back'))}
                 >
                     <Undo2 size={16} aria-hidden="true" />
-                    Put the old one back
+                    {old.label ?? 'Put the old one back'}
                     <span className={curator.visuallyHidden}>: {old.record}</span>
                 </button>
             </form>

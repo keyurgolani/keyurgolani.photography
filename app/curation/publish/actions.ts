@@ -13,14 +13,16 @@ import { checkReviewable, markFieldsReviewed, ReviewRefusedError } from '@/lib/c
 import { readActivePointer, readAuthoredRecord } from '@/lib/catalog/working-layer';
 import { AuthoredWriteError, writeAuthoredRecord } from '@/lib/catalog/working-layer-writer';
 import { canUndoPublished, undoPublishedValue, writePublishedValue } from '@/lib/catalog/use-published';
-import { OldValueRefusedError, putOldValueBack } from '@/lib/catalog/old-value';
-import { canPutOldBack } from '@/lib/catalog/old-value-rules';
+import { OldValueRefusedError, putOldValueBack, putPhotographBack } from '@/lib/catalog/old-value';
+import { canPutOldBack, PLACE_FIELD } from '@/lib/catalog/old-value-rules';
 import { authoredFromPublished, canUsePublished } from '@/lib/catalog/use-published-rules';
 import { requireCurator } from '@/lib/curation/auth';
+import { photoName } from '@/lib/curation/inbox';
 import { WEB_ACTOR } from '@/lib/curation/inbox-form';
 import { runSeriesAction } from '@/lib/curation/series-form';
 import { countLine, rollbackStakes, VALIDATE_AGAIN, type Answer, type Intent, type Publisher, type PublishState, type WatchAnswer } from '@/lib/curation/publish-facts';
 import { fieldName, revisionPhotoNames } from '@/lib/curation/publish-view';
+import { seriesName } from '@/lib/curation/series-view';
 import { blockingReasons, editorialWords, restoreResult, type RestoreAnswer, type RestoreState } from '@/lib/curation/publish-history';
 import { readRegistry } from '@/lib/identity/registry';
 import { dataRootStatus } from '@/lib/storage/config';
@@ -218,7 +220,7 @@ async function stamp<T>(
         written = await write(status.root, pageActive);
     } catch (error) {
         if (error instanceof FixRefused) return next(previous, intent, { kind: 'fix-refused', rowId, text: error.message });
-        if (error instanceof OldValueRefusedError) return next(previous, intent, { kind: 'fix-refused', rowId, text: OLD_REFUSED[error.code] });
+        if (error instanceof OldValueRefusedError) return next(previous, intent, { kind: 'fix-refused', rowId, text: OLD_REFUSED[error.code], ...(error.code === 'half' ? { retry: true } : {}) });
         if (error instanceof ReviewRefusedError) return reviewRefused(previous, intent, rowId, what, error);
         if (error instanceof AuthoredWriteError && error.code === 'VERSION_CONFLICT') return refused(previous, intent, rowId, what);
         if (error instanceof AuthoredWriteError && error.code === 'AUTHORED_LOCKED') return next(previous, intent, { kind: 'fix-refused', rowId, text: 'Another write holds the working catalog, so nothing was written. Try again in a moment.', retry: true });
@@ -323,7 +325,7 @@ async function putBackPublished(previous: PublishState, form: FormData): Promise
         `The ${label}`,
         (root, base) => writePublishedValue({ root, ...writerInput(shown), baseRevisionId: base, actor: WEB_ACTOR }),
         async (record, root, active) => {
-            const title = titleOf(record, id);
+            const title = await titleOf(root, record, id);
             const text = `The published ${label} of ${title} is back in the draft.${VALIDATE_AGAIN}`;
             if (!(await canUndoPublished(root, record, field))) return { kind: 'reverted', text };
             const valueHash = hashValue((record as unknown as Record<string, unknown>)[field]);
@@ -344,7 +346,12 @@ function publishedField(form: FormData): { kind: AuthoredKind; id: string; field
 }
 
 const writerInput = ({ kind, id, ...rest }: NonNullable<ReturnType<typeof publishedField>>) => ({ record: { kind, id }, ...rest });
-const titleOf = (record: AuthoredRecord, id: string) => (record.kind === 'site' ? 'Home' : record.title || id);
+
+/** What an answer calls the record: a photograph with no title goes by its file's name, as its row does. Never its ID. */
+async function titleOf(root: string, record: AuthoredRecord, id: string): Promise<string> {
+    if (record.kind === 'site') return 'Home';
+    return record.kind === 'photo' ? photoName(record, await readRegistry(root).catch(() => null), id) : seriesName(record.title);
+}
 
 /** Put it back, after Use the published value: the draft's own value again, waiting for the decision it waited for before (use-published.ts). No row goes with it, so its refusal names none. */
 async function undoPublished(previous: PublishState, form: FormData): Promise<PublishState> {
@@ -358,11 +365,15 @@ async function undoPublished(previous: PublishState, form: FormData): Promise<Pu
         '',
         `The ${label}`,
         (root, base) => undoPublishedValue({ root, ...writerInput(shown), baseRevisionId: base, actor: WEB_ACTOR }),
-        async (record, root, active) => ({
-            kind: 'reverted',
-            // After Put the old one back it's the live value again, which waits for nothing.
-            text: (await isLive(root, active, record, shown)) ? `Your ${label} of ${titleOf(record, shown.id)} is back in the draft, as visitors see it now.` : `Your ${label} of ${titleOf(record, shown.id)} is back in the draft, and needs your decision again before you publish.`,
-        }),
+        async (record, root, active) => {
+            const title = await titleOf(root, record, shown.id);
+            return {
+                kind: 'reverted',
+                ...(text(form, 'photographs') === 'yes' ? { text: `The photographs of ${title} are in the draft again as you had them.` } : {
+                // After Put the old one back it's the live value again, which waits for nothing.
+                text: (await isLive(root, active, record, shown)) ? `Your ${label} of ${title} is back in the draft, as visitors see it now.` : `Your ${label} of ${title} is back in the draft, and needs your decision again before you publish.` }),
+            };
+        },
     );
 }
 
@@ -381,6 +392,10 @@ const OLD_REFUSED: Record<OldValueRefusedError['code'], string> = {
     'new-image': "The photograph has a new image in the draft, which the old one doesn't fit, so nothing was written.",
     inbox: INBOX_FIRST,
     'no-value': "There's no old one to put back, so nothing was written.",
+    'in-use': "It's the cover, the opening photograph or a chapter's first photograph in the draft, so nothing was written. Choose another there first.",
+    series: "The series it was in isn't published in the draft now, so nothing was written.",
+    gone: "Its file isn't in the library now, so nothing was written.",
+    half: "It's back in the series it was in, but it couldn't leave the other one, so the draft has it in both. Press again to finish.",
 };
 
 /**
@@ -395,9 +410,10 @@ async function putOldBack(previous: PublishState, form: FormData): Promise<Publi
     const field = text(form, 'field') ?? '';
     const before = previewDraftId(text(form, 'before'));
     const [valueHash, oldHash] = [text(form, 'valueHash') ?? '', text(form, 'oldHash') ?? ''];
-    if ((kind !== 'series' && kind !== 'photo') || !RECORD_ID_RE.test(id) || !canPutOldBack(kind, field) || before === null || !HASH_RE.test(valueHash) || !HASH_RE.test(oldHash)) {
+    if ((kind !== 'series' && kind !== 'photo') || !RECORD_ID_RE.test(id) || !(canPutOldBack(kind, field) || (kind === 'photo' && field === PLACE_FIELD)) || before === null || !HASH_RE.test(valueHash) || !HASH_RE.test(oldHash)) {
         return next(previous, 'put-old-back', { kind: 'fix-refused', rowId: '', text: NOT_SHOWN });
     }
+    if (kind === 'photo' && field === PLACE_FIELD) return putPlaceBack(previous, form, { photoId: id, before, valueHash, oldHash });
     const label = fieldName({ record: { kind, id }, field });
     return stamp(
         previous,
@@ -407,10 +423,36 @@ async function putOldBack(previous: PublishState, form: FormData): Promise<Publi
         `The ${label}`,
         (root, base) => putOldValueBack({ root, record: { kind, id }, field, beforeRevisionId: before, liveRevisionId: base ?? '', valueHash, oldHash, actor: WEB_ACTOR }),
         async ({ record, wrote }, root, active) => {
-            const title = titleOf(record, id);
+            const title = await titleOf(root, record, id);
             const text = `The old ${label} of ${title} is back in the draft. Check it, then publish it for visitors to see it.`;
             if (!wrote || !(await canUndoPublished(root, record, field))) return { kind: 'reverted', text };
             return { kind: 'reverted', text, undo: { kind, id, field, version: record.version, valueHash: oldHash, active, record: `${label} of ${title}`, text: `The draft has the old ${label} of ${title} in place of the live one.` } };
+        },
+    );
+}
+
+/**
+ * The same button for one photograph: out of the series the live revision
+ * added it to, or back in the one it left. A move changes two series, and
+ * its answer offers no undo: the newest version of one can't take both back.
+ */
+async function putPlaceBack(previous: PublishState, form: FormData, { photoId, before, valueHash, oldHash }: { photoId: string; before: string; valueHash: string; oldHash: string }): Promise<PublishState> {
+    return stamp(
+        previous,
+        form,
+        'put-old-back',
+        `old-photo-${photoId}-${PLACE_FIELD}`,
+        'The photograph',
+        (root, base) => putPhotographBack({ root, photoId, beforeRevisionId: before, liveRevisionId: base ?? '', valueHash, oldHash, actor: WEB_ACTOR }),
+        async ({ from, to, wrote }, root, active) => {
+            const [photo, registry] = await Promise.all([readAuthoredRecord(root, 'photo', photoId).catch(() => null), readRegistry(root).catch(() => null)]);
+            const name = photoName(photo, registry, photoId);
+            const place = to ? `back in ${seriesName(to.title)}, at position ${to.photoIds.indexOf(photoId) + 1} of ${to.photoIds.length}${from ? `, and out of ${seriesName(from.title)}` : ''}` : `out of ${seriesName(from!.title)}`;
+            const said = `${name} is ${place}, in the draft. Check it, then publish it for visitors to see it.`;
+            const written = from && to ? null : to ?? from;
+            if (!wrote || written === null || !(await canUndoPublished(root, written, 'photoIds'))) return { kind: 'reverted', text: said };
+            const title = seriesName(written.title);
+            return { kind: 'reverted', text: said, undo: { kind: 'series', id: written.id, field: 'photoIds', version: written.version, valueHash: hashValue(written.photoIds), active, record: `photographs of ${title}`, text: `The draft has ${title} ${to ? 'with' : 'without'} ${name}.`, photographs: true } };
         },
     );
 }

@@ -9,6 +9,7 @@ import { pendingAnswerAt, pendingArchiveOf, pendingBindOf, pendingMergeOf } from
 import { printable, scrub } from './commands';
 import { couldntFinish } from './failure';
 import { photoHolderEntries } from './holders';
+import { leaveOut } from './leave-out';
 import { EVENT_ID_RE, type CurationEvent, type CuratorDescription } from './events';
 import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DAMAGED_FILE, DONE_ANSWER, MOVED_ANSWER, fileParts, matchAnswer, parsePlacementValue, RELEASED_ANSWER, RELEASED_NO_REASON, restoreAnswer, unseenByVisitors, type InboxActionKind, type InboxActionState } from './inbox-view';
 import { readDraftPlan } from './pins';
@@ -227,6 +228,8 @@ const DONE: Record<InboxActionKind, string> = {
     release: RELEASED_ANSWER,
     // resolveDone() names the photograph.
     resolve: matchAnswer(null),
+    leaveOut: DONE_ANSWER.leaveOut,
+    listAgain: DONE_ANSWER.listAgain,
 };
 
 const ANSWER_WAITS = "An answer for this file already waits for the watcher's next pass. Refresh after it runs. Nothing was saved.";
@@ -634,6 +637,11 @@ export async function runInboxAction(
             // m-257: as the CLI's bind --to and resolve --as new, on an ambiguous match.
             case 'resolve':
                 outcome = await answerMatch(input, field(form, 'answer') ?? '');
+                break;
+            // r5: private to the curator, and the item itself is left as it is.
+            case 'leaveOut':
+            case 'listAgain':
+                outcome = await leaveOut({ ...input, on: kind === 'leaveOut' });
                 break;
             // #17: as the CLI's confirm-missing, which releases a held missing item.
             case 'release':

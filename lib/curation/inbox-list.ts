@@ -16,12 +16,12 @@ export const INBOX_PAGE_SIZE = 50;
 const MAX_PAGE = 9_999;
 
 /**
- * What the Status filter takes: a stored status, or one of two that aren't stored. `held` is the missing items the open
- * library item holds (#17, heldMissingIds()), and `no-series` the approved photographs nothing holds
- * (approvedInNoSeries()), which Publish links to.
+ * What the Status filter takes: a stored status, or one of three that aren't stored. `held` is the missing items the open
+ * library item holds (#17, heldMissingIds()), `no-series` the approved photographs nothing holds
+ * (approvedInNoSeries()), which Publish links to, and `left-out` the ones of those left out on purpose (left-out.ts).
  */
-export type InboxStatusFilter = CurationEventStatus | 'held' | 'no-series';
-const UNSTORED: readonly { value: InboxStatusFilter; label: string }[] = [{ value: 'no-series', label: 'Approved, in no series' }, { value: 'held', label: 'Held' }];
+export type InboxStatusFilter = CurationEventStatus | 'held' | 'no-series' | 'left-out';
+const UNSTORED: readonly { value: InboxStatusFilter; label: string }[] = [{ value: 'no-series', label: 'Approved, in no series' }, { value: 'left-out', label: 'Left out on purpose' }, { value: 'held', label: 'Held' }];
 
 export interface InboxQuery {
     status: InboxStatusFilter | null;
@@ -41,7 +41,7 @@ const STATUS_FILTER_LABELS: Record<CurationEventStatus, string> = {
     resolved: 'Resolved',
 };
 
-/** One per stored status, then the two that aren't stored. */
+/** One per stored status, then the three that aren't stored. */
 export const STATUS_FILTERS: readonly { value: InboxStatusFilter; label: string }[] = [...EVENT_STATUSES.map((value) => ({ value, label: STATUS_FILTER_LABELS[value] })), ...UNSTORED];
 export const TYPE_FILTERS: readonly { value: CurationEventType; label: string }[] = EVENT_TYPES.map((value) => ({ value, label: BADGE_LABELS[value] }));
 
@@ -73,8 +73,8 @@ export function inboxQueryString(query: InboxQuery, extra: Record<string, string
     return text ? `?${text}` : '';
 }
 
-export function matchesQuery(item: Pick<InboxItem, 'status' | 'type' | 'held' | 'noSeries'>, query: Pick<InboxQuery, 'status' | 'type'>): boolean {
-    const status = query.status === null || (query.status === 'held' ? item.held : query.status === 'no-series' ? item.noSeries === true : item.status === query.status);
+export function matchesQuery(item: Pick<InboxItem, 'status' | 'type' | 'held' | 'noSeries' | 'leftOut'>, query: Pick<InboxQuery, 'status' | 'type'>): boolean {
+    const status = query.status === null || (query.status === 'held' ? item.held : query.status === 'no-series' ? item.noSeries === true : query.status === 'left-out' ? item.leftOut === true : item.status === query.status);
     return status && (query.type === null || item.type === query.type);
 }
 
@@ -91,7 +91,7 @@ export interface ListPage<T> {
 }
 
 /** The items the filters keep, in the list's order, `INBOX_PAGE_SIZE` at a time. */
-export function listPage<T extends Pick<InboxItem, 'status' | 'type' | 'held' | 'noSeries'>>(items: readonly T[], query: InboxQuery): ListPage<T> {
+export function listPage<T extends Pick<InboxItem, 'status' | 'type' | 'held' | 'noSeries' | 'leftOut'>>(items: readonly T[], query: InboxQuery): ListPage<T> {
     const kept = items.filter((item) => matchesQuery(item, query));
     const pages = Math.max(1, Math.ceil(kept.length / INBOX_PAGE_SIZE));
     const page = Math.min(query.page, pages);
@@ -121,12 +121,15 @@ export const BULK_DEFER_TYPES: ReadonlySet<CurationEventType> = new Set(['new', 
  * photograph's or an unreadable file's open or failed item (A8 review S1): the others say what they do to the draft
  * or the library, and are each decided on their own. Leave unassigned takes a new photograph's open or deferred item
  * that no series holds now (an approval never takes a photograph out of one) and that has no series saved on it,
- * which it would drop (S2). The server checks each again, version and all.
+ * which it would drop (S2). Leave out on purpose takes an approved photograph in no series, and List again one left out.
+ * The server checks each again, version and all.
  */
-export function bulkChoices(item: Pick<InboxItem, 'type' | 'status' | 'group' | 'seriesChosen'> & Partial<Pick<InboxItem, 'placedBy'>>): { defer: boolean; unassigned: boolean } {
+export function bulkChoices(item: Pick<InboxItem, 'type' | 'status' | 'group' | 'seriesChosen'> & Partial<Pick<InboxItem, 'placedBy' | 'noSeries' | 'leftOut'>>): { defer: boolean; unassigned: boolean; leaveOut: boolean; listAgain: boolean } {
     return {
         defer: BULK_DEFER_TYPES.has(item.type) && (item.status === 'open' || item.status === 'failed'),
         unassigned: item.type === 'new' && (item.status === 'open' || item.status === 'deferred') && item.group !== 'placed' && !item.placedBy && item.group !== 'unplaced' && !item.seriesChosen,
+        leaveOut: item.noSeries === true,
+        listAgain: item.leftOut === true,
     };
 }
 
@@ -136,13 +139,15 @@ export function bulkChoices(item: Pick<InboxItem, 'type' | 'status' | 'group' | 
  * photo ID's head and tail, then its place on the page.
  */
 export function rowLabels(items: readonly InboxItem[]): Map<string, string> {
+    // One approved is ticked to leave it out or list it again, and is uncurated no longer.
+    const told = (item: InboxItem) => (item.type === 'new' && (item.noSeries || item.leftOut) ? BADGE_LABELS.new : item.title);
     const ways: ((item: InboxItem, index: number) => string)[] = [
         (item) => itemName(item),
-        (item) => `${itemName(item)}, ${item.title}`,
+        (item) => `${itemName(item)}, ${told(item)}`,
         (item) => `${itemName(item)} in ${fileParts(item.sourcePath).folder ?? 'the top folder'}`,
-        (item) => `${itemName(item)} in ${fileParts(item.sourcePath).folder ?? 'the top folder'}, ${item.title}`,
-        (item) => `${itemName(item)}, ${item.title}, ${item.shortId}`,
-        (item, index) => `${itemName(item)}, ${item.title}, row ${index + 1}`,
+        (item) => `${itemName(item)} in ${fileParts(item.sourcePath).folder ?? 'the top folder'}, ${told(item)}`,
+        (item) => `${itemName(item)}, ${told(item)}, ${item.shortId}`,
+        (item, index) => `${itemName(item)}, ${told(item)}, row ${index + 1}`,
     ];
     const labels = new Map<string, string>();
     const byName = new Map<string, number[]>();

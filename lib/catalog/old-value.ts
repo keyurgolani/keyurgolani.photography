@@ -1,10 +1,12 @@
-import { oldValueOf, type OldValue } from './old-value-rules';
+import { oldPlaceOf, oldValueOf, type OldPlaceRefusal, type OldValue } from './old-value-rules';
 import { readRevisionFile } from './repository';
 import { readReviewContext } from './review-context';
 import type { AuthoredKind } from './schema';
-import type { AuthoredRecord } from './types';
+import { applySequenceOp, type SeriesOp } from './sequence';
+import type { AuthoredRecord, AuthoredSeries } from './types';
+import { readRegistry } from '../identity/registry';
 import { LockTimeoutError, withLock } from '../storage/lock';
-import { readActivePointer, readWorkingLayer } from './working-layer';
+import { readActivePointer, readAuthoredRecord, readWorkingLayer } from './working-layer';
 import { AUTHORED_LEASE_MS, AUTHORED_LOCK, AUTHORED_WAIT_MS, AuthoredWriteError, writeAuthoredRecord } from './working-layer-writer';
 
 export interface OldValueWrite {
@@ -22,7 +24,7 @@ export interface OldValueWrite {
 
 /** Why an old value didn't go back. Nothing was written. */
 export class OldValueRefusedError extends Error {
-    constructor(readonly code: 'active-moved' | Exclude<OldValue, { ok: true }>['code']) {
+    constructor(readonly code: 'active-moved' | 'half' | OldPlaceRefusal | Exclude<OldValue, { ok: true }>['code']) {
         super(`The old value can't go back: ${code}.`);
         this.name = 'OldValueRefusedError';
     }
@@ -70,6 +72,63 @@ export async function putOldValueBack(input: OldValueWrite, options: { waitMs?: 
         });
     } catch (error) {
         if (error instanceof LockTimeoutError) throw new AuthoredWriteError('AUTHORED_LOCKED', ref, error.message, { holder: error.holder });
+        throw error;
+    }
+}
+
+/** What putPhotographBack() did: the series the photograph left and the one it's back in, as they are now. */
+export interface PlacedBack {
+    from: AuthoredSeries | null;
+    to: AuthoredSeries | null;
+    wrote: boolean;
+}
+
+/**
+ * The same for one photograph's place: out of the series the live revision
+ * added it to, back in the one it took it out of, or both for a move. Each
+ * series is written through #8's own operations under one hold, which every
+ * check shares. A move writes the old place before the new one goes, as the
+ * Inbox's does, so a failure in between leaves the photograph in both,
+ * which no publish accepts and the same press finishes (`half`).
+ */
+export async function putPhotographBack(input: Omit<OldValueWrite, 'record' | 'field'> & { photoId: string }, options: { waitMs?: number } = {}): Promise<PlacedBack> {
+    const { root, photoId } = input;
+    try {
+        return await withLock(AUTHORED_LOCK, { root, leaseMs: AUTHORED_LEASE_MS, waitMs: options.waitMs ?? AUTHORED_WAIT_MS }, async (lock) => {
+            const pointer = await readActivePointer(root);
+            if (pointer === null || pointer.revisionId !== input.liveRevisionId) throw new OldValueRefusedError('active-moved');
+            const [live, before, layer, registry] = await Promise.all([readRevisionFile(root, pointer.revisionId), readRevisionFile(root, input.beforeRevisionId), readWorkingLayer(root), readRegistry(root)]);
+            if (live === null || before === null) throw new Error('A revision named by History has no file.');
+            const old = oldPlaceOf({ layer, review: await readReviewContext(root, layer, live.revisionId), registry, before: before.content, live, photoId });
+            if (!old.ok) {
+                if (old.code !== 'back') throw new OldValueRefusedError(old.code);
+                const held = (content: { series: { id: string; photoIds: string[] }[] }) => layer.series.find((entry) => entry.id === content.series.find((series) => series.photoIds.includes(photoId))?.id) ?? null;
+                return { from: held(live.content), to: held(before.content), wrote: false };
+            }
+            if (old.liveHash !== input.valueHash || old.oldHash !== input.oldHash) throw new OldValueRefusedError('moved');
+            const review = { baseRevisionId: live.revisionId, origin: 'curator' as const, actor: input.actor, reviewedAt: new Date().toISOString() };
+            const write = async (series: AuthoredSeries, op: SeriesOp, leaving?: string): Promise<AuthoredSeries> => {
+                lock.signal.throwIfAborted();
+                const result = await applySequenceOp({ dataRoot: root }, op, { expectedVersion: series.version, actor: { kind: 'editor' }, lock, review, ...(leaving === undefined ? {} : { leaving }) });
+                if (!result.ok) {
+                    if (result.error.code === 'series-unreadable') throw new Error(result.error.message);
+                    throw new OldValueRefusedError('moved');
+                }
+                return (await readAuthoredRecord(root, 'series', series.id)) as AuthoredSeries;
+            };
+            const back = old.to;
+            const to = back === null ? null : back.series.photoIds.includes(photoId) ? back.series : await write(back.series, { kind: 'insert', seriesId: back.series.id, photoId, at: back.at }, old.from?.id);
+            if (old.from === null) return { from: null, to, wrote: true };
+            try {
+                return { from: await write(old.from, { kind: 'remove', seriesId: old.from.id, photoId }), to, wrote: true };
+            } catch (error) {
+                if (to === null) throw error;
+                console.error(`[curation] ${photoId} is back in ${to.id}, and couldn't leave ${old.from.id}:`, error);
+                throw new OldValueRefusedError('half');
+            }
+        });
+    } catch (error) {
+        if (error instanceof LockTimeoutError) throw new AuthoredWriteError('AUTHORED_LOCKED', { kind: 'photo', id: photoId }, error.message, { holder: error.holder });
         throw error;
     }
 }

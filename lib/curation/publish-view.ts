@@ -926,13 +926,14 @@ function stripOf(photoIds: readonly string[], changed: ReadonlyMap<string, { was
  * that join or move in one. A single one keeps its own row and says it better.
  */
 function setsOf(authored: readonly LedgerRow[], built: Built, input: LedgerInput, names: Names): SeriesSet[] {
-    type Found = { kind: SeriesSet['kind']; seriesId: string; rows: string[]; changed: Map<string, { was?: number }> };
+    type Found = { kind: SeriesSet['kind']; seriesId: string; rows: string[]; described: string[]; changed: Map<string, { was?: number }> };
     const found = new Map<string, Found>();
     const heads = new Map<string, string>();
     const add = (kind: SeriesSet['kind'], seriesId: string, rowId: string, photoId: string, change: { was?: number }) => {
         const key = `${kind} ${seriesId}`;
-        const set: Found = found.get(key) ?? { kind, seriesId, rows: [], changed: new Map() };
+        const set: Found = found.get(key) ?? { kind, seriesId, rows: [], described: [], changed: new Map() };
         set.rows.push(rowId);
+        if (kind !== 'moved' && input.candidate.photos.find((photo) => photo.id === photoId)?.alt?.kind === 'described') set.described.push(rowId);
         set.changed.set(photoId, change);
         found.set(key, set);
     };
@@ -951,7 +952,7 @@ function setsOf(authored: readonly LedgerRow[], built: Built, input: LedgerInput
             if (at) add(heads.has(at.seriesId) ? 'new' : 'added', at.seriesId, id, record.id, {});
         }
     }
-    return [...found.values()].filter(({ rows }) => rows.length > 1).map(({ kind, seriesId, rows, changed }): SeriesSet => {
+    return [...found.values()].filter(({ rows }) => rows.length > 1).map(({ kind, seriesId, rows, described, changed }): SeriesSet => {
         const series = names.series(seriesId);
         const photoIds = input.candidate.series.find((entry) => entry.id === seriesId)?.photoIds ?? [];
         return {
@@ -961,6 +962,7 @@ function setsOf(authored: readonly LedgerRow[], built: Built, input: LedgerInput
             head: heads.get(seriesId) ?? null,
             summary: kind === 'moved' ? `${series}: ${rows.length} photographs move` : `Add ${rows.length} photographs to ${series}`,
             rows,
+            ...(described.length > 0 ? { described } : {}),
             // In a new series everything is new, so nothing is marked.
             ...stripOf(photoIds, kind === 'new' ? null : changed, input),
         };

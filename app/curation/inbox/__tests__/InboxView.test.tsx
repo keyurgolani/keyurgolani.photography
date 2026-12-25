@@ -53,6 +53,8 @@ vi.mock('../actions', () => {
         restoreItem: make('restore'),
         releaseItem: make('release'),
         resolveItem: make('resolve'),
+        leaveOutItem: make('leaveOut'),
+        listAgainItem: make('listAgain'),
         // #14's A8: the list's bulk form. InboxScreen.test.tsx checks what it sends.
         bulkItems: async () => ({ status: 'idle' }),
     };

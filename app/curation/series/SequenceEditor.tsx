@@ -360,7 +360,7 @@ export default function SequenceEditor({ seriesId, order, undescribed = [], acti
     return (
         <section className={series.section} aria-labelledby="sequence-heading">
             <h2 id="sequence-heading">Sequence</h2>
-            <p className={styles.hint}>The order visitors see the photographs in. {count > 1 ? 'Press a photograph’s number to send it straight to another place. ' : ''}{count > 0 ? 'Press its name to change its title, description or caption. ' : ''}Each change goes to the draft only. {NOTHING_PUBLIC}</p>
+            <p className={styles.hint}>The order visitors see the photographs in. {count > 1 ? 'Press a photograph’s number to send it straight to another place. ' : ''}{count > 0 ? 'Press its name to change its title, description, caption or location. ' : ''}Each change goes to the draft only. {NOTHING_PUBLIC}</p>
             {count > 1 || undescribed.length > 0 ? (
                 <div className={styles.actions}>
                     {undescribed.length > 0 ? (

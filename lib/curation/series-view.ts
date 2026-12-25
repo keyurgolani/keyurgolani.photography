@@ -176,6 +176,8 @@ export interface PhotoWords {
     /** A suggested description nobody has marked ready yet. */
     suggested: boolean;
     caption: string;
+    /** The place name the site shows, only ever the owner's own words. */
+    location: string;
 }
 
 /** A photograph the page offers to add: the draft holds its photo record and its source is in the library. */
@@ -244,7 +246,7 @@ export type OrderActionState =
 
 /** A photograph's words from its row on the series' page: saved, or put back as they were before the save. */
 export type WordsActionKind = 'save' | 'back';
-export type WordsField = 'title' | 'description' | 'caption';
+export type WordsField = 'title' | 'description' | 'caption' | 'location';
 
 export type WordsActionState =
     | { status: 'idle' }

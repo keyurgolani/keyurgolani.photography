@@ -34,6 +34,14 @@ describe('What it changed', () => {
         expect(within(details).getAllByRole('button').map((button) => button.textContent)).toEqual(['Put the old one back: the statement of Monsoon']);
     });
 
+    it('names what goes back for a photograph the revision added to a series', () => {
+        const place: ChangedView = { items: [{ key: 'old-photo-ph_1-series', summary: 'Add Dust to Monsoon at the start', old: { ...old, kind: 'photo', id: 'ph_1', field: 'series', record: 'Dust', label: 'Take it out of Monsoon' } }], more: 0 };
+        const fixes: PublishFixes = { dispatch: vi.fn(), busy: false, refusal: null, guard: vi.fn() };
+        const { container } = render(<PublishAnswerContext.Provider value={{ result: null, pending: false, sent: null, zone: 'UTC', fixes }}><EntryChanges changed={place} /></PublishAnswerContext.Provider>);
+        (container.querySelector('details') as HTMLDetailsElement).open = true;
+        expect(screen.getByRole('button', { name: 'Take it out of Monsoon: Dust' })).toBeInTheDocument();
+    });
+
     it('says why under the button that was refused, and turns that button off', () => {
         const { container, fixes } = show({ refusal: { rowId: 'old-series-ser_monsoon-statement', text: 'It changed again since the page loaded, so nothing was written.', intent: 'put-old-back', retry: false } });
         (container.querySelector('details') as HTMLDetailsElement).open = true;

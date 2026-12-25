@@ -99,9 +99,11 @@ export interface UndoPublished {
     active: string;
     record: string;
     text: string;
+    /** After a photograph went back out of a series or into one: the series' photographs, not only their order. */
+    photographs?: true;
 }
 
-/** One field whose old value can go back: what the page saw of it, and the two revisions. `record` names it for the button. */
+/** One field whose old value can go back: what the page saw of it, and the two revisions. `record` names it for the button, and `label` is the button's words when they aren't "Put the old one back". */
 export interface OldValueOffer {
     kind: 'series' | 'photo';
     id: string;
@@ -111,6 +113,7 @@ export interface OldValueOffer {
     before: string;
     live: string;
     record: string;
+    label?: string;
 }
 
 /** One thing the live revision changed: its line, what it was and is, and the old value's way back, or why it has none. */
@@ -177,6 +180,8 @@ export interface SeriesSet {
     summary: string;
     /** The rows, one for each photograph, in the ledger's order. */
     rows: string[];
+    /** The rows whose photograph is new to the site with a description, which the fold counts: nobody has read it here before. */
+    described?: string[];
     /** The series as it will be, the places around what changes when it's long. */
     strip: StripEntry[];
     /** How many of its photographs come after the last one shown. */
@@ -191,11 +196,14 @@ export interface Ledger {
     sets?: SeriesSet[];
 }
 
-/** The disclosure's words: every photograph of the set, or the others when some stay in the open under it. */
-export function foldLabel(set: SeriesSet, folded: number) {
+/** The disclosure's words: every photograph of the set, or the others when some stay in the open under it, and how many new descriptions `rows`, the ones it folds, hold. */
+export function foldLabel(set: SeriesSet, rows: readonly string[]) {
+    const folded = rows.length;
+    const words = set.described?.filter((id) => rows.includes(id)).length ?? 0;
     const noun = folded === 1 ? 'photograph' : 'photographs';
     const which = folded === set.rows.length ? `each of the ${folded} ${noun}` : `the other ${folded} ${noun}`;
-    return (open: boolean) => `${open ? 'Hide' : 'Show'} ${which}`;
+    const inside = words === 0 ? '' : `, with ${words} ${words === 1 ? 'description' : 'descriptions'}`;
+    return (open: boolean) => `${open ? 'Hide' : 'Show'} ${which}${inside}`;
 }
 
 const WAITING: ReadonlySet<ReviewLabel> = new Set(['not-reviewed', 'stale', 'generated', 'conflict']);

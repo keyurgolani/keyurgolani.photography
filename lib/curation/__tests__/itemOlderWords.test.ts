@@ -25,7 +25,7 @@ async function reopened() {
     const row = async (fields: Record<string, string>) => {
         const shown = photoWords(await record())!;
         const form = new FormData();
-        const as = { op: 'save', photoId: w.photoId, version: String(shown.version), base: 'none', title: shown.title, description: shown.description, decorative: shown.decorative ? 'on' : 'off', caption: shown.caption };
+        const as = { op: 'save', photoId: w.photoId, version: String(shown.version), base: 'none', title: shown.title, description: shown.description, decorative: shown.decorative ? 'on' : 'off', caption: shown.caption, location: shown.location };
         for (const [name, value] of Object.entries({ ...as, ...fields })) form.set(name, value);
         expect(await runWordsAction(form)).toMatchObject({ status: 'done' });
     };
