@@ -69,6 +69,11 @@ li {
   break-inside: avoid;
 }
 
+/* Nor are a series' facts, whose values printed a sheet after their names. */
+section:has(> dl) {
+  break-inside: avoid !important;
+}
+
 h1,
 h2,
 h3 {
