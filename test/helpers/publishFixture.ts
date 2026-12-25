@@ -19,7 +19,7 @@ import { withLock } from '../../lib/storage/lock';
 import { publishByHand } from './handPublish';
 
 /**
- * #16's Publish screen (16-3) on a real data root: two published series and
+ * #16's Publish screen on a real data root: two published series and
  * two activations, then a draft with the changes the approved mockup shows.
  * A new photograph approved through the Inbox with a suggested description
  * nobody has reviewed, a short statement edited with photos edit, a Salt
@@ -204,7 +204,7 @@ export async function reopenBreakwater(fixture: PublishFixture): Promise<void> {
     if (!reopened.ok) throw new Error(`The reopen didn't go through: ${reopened.code}: ${reopened.message}`);
 }
 
-// 15-4's History.
+// #15's History.
 
 /**
  * The publish fixture with its draft fixed and published from the command

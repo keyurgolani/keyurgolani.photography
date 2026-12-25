@@ -11,7 +11,7 @@ import { REPO_ROOT } from '../test/helpers/runTsx';
 import { isCuratorFile, routeInventory } from '../test/helpers/routeInventory';
 import { setDataDir } from '../test/helpers/tempDataRoot';
 
-// #14's 14-2 route inventory. No app/ handler but GET or HEAD, and no
+// #14's route inventory. No app/ handler but GET or HEAD, and no
 // 'use server' file, lives outside the curator prefixes, and every curator
 // entry point runs requireCurator() first, which asks for a session; only
 // the login page and its form's handler may skip it. Then every curator
@@ -354,7 +354,7 @@ describe('the route inventory', () => {
 
 describe('every curator action, called with the boundary failing', () => {
     const inventory = routeInventory(REPO_ROOT);
-    // 14-3 adds the first real ones. The probe stands in until then, and stays, so the harness is checked against a write.
+    // #14 adds the first real ones. The probe stands in until then, and stays, so the harness is checked against a write.
     const actionFiles = [...new Set(inventory.actions.map((action) => action.split('#')[0]))].filter((file) => !/\/page\.[jt]sx?$/.test(file));
 
     it('lists only files under the curator prefixes', () => {

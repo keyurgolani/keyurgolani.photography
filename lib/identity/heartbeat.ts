@@ -9,7 +9,7 @@ import { hasErrorCode, PRIVATE_DIR_MODE } from '../storage/fsx';
  * What the watcher's last pass did: committed a reconcile, found the registry
  * busy, failed, or found the data root not ready, by its state.
  */
-/** A6 adds `library-unavailable`: a pass that refused a missing or unreadable library root. An empty one stays `library-empty`, as v1.7.x writes it. */
+/** #196 adds `library-unavailable`: a pass that refused a missing or unreadable library root. An empty one stays `library-empty`, as v1.7.x writes it. */
 export type PassResult = 'committed' | 'locked' | 'failed' | 'library-empty' | 'library-unavailable' | `data-root-${Exclude<DataRootState, 'ready'>}`;
 
 /** `status/watcher.json`, the watcher's sign of life for its healthcheck and `photos:identity status`. */
@@ -167,7 +167,7 @@ export const WATCHER_PASS_LIMIT_MS = 30 * 60_000;
  * is writable, initialized or not, so an unset, missing, or unwritable data
  * root reads as unhealthy too. So does a last pass that refused an empty
  * library while the registry has present photos, such as an unmounted NAS,
- * or a missing or unreadable library root (A6).
+ * or a missing or unreadable library root (#196).
  */
 export async function checkWatcherHealth(
     { clock = Date.now, maxAgeMs = WATCHER_HEALTHY_WITHIN_MS, passLimitMs = WATCHER_PASS_LIMIT_MS }: { clock?: () => number; maxAgeMs?: number; passLimitMs?: number } = {},

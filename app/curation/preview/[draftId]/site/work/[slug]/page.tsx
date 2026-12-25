@@ -13,7 +13,7 @@ import { openPreview, peekPreview, previewMetadata } from '../../../../preview';
 /**
  * One series in the draft preview (#16): #5's projection and SeriesPage on
  * the candidate, its first page and #6's Show more through the preview's
- * load-more mirror, and `?photo=`'s page as on the site (B5). A former slug
+ * load-more mirror, and `?photo=`'s page as on the site (#195). A former slug
  * or a letter-case variant redirects inside the preview with the query kept,
  * as on the site, but with a 307, so no browser keeps a permanent redirect
  * for a draft.

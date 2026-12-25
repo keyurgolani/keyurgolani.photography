@@ -9,9 +9,9 @@ import { expect, test } from './support/test';
 // The photo surround on Work and a series (spec §3, themes PR 3), in Dark, Light and Bright (Black with its layer):
 // - the sequence's prints: each in a frame of its own shape, a landscape, a portrait and a square in one row at one
 //   height, with the theme's surround round it (Dark has none);
-// - the hover and focus mark, which keeps the surround and rings it from outside its room (R2-P3-2);
+// - the hover and focus mark, which keeps the surround and rings it from outside its room;
 // - the focus ring, which clears each surround and stays inside the 16 px gutter at 390; on Work it's inset on the
-//   entry's stretched target, which takes in the cover's surround (#171, B3).
+//   entry's stretched target, which takes in the cover's surround (#171).
 // Its own catalog, served from a second `next start`, on the desktop project; the phone sizes are set per test.
 
 test.describe.configure({ mode: 'serial' });
@@ -99,7 +99,7 @@ for (const theme of THEMES) {
             for (const [n, shape] of SHAPES.entries()) {
                 const { link, slot, print, surround, ratio } = seen[n];
                 expect(slot.w / slot.h, `entry ${n}'s frame`).toBeCloseTo(shape.width / shape.height, 2);
-                // The link is the frame, so the focus ring fits what shows (fs-2), and the print fills it.
+                // The link is the frame, so the focus ring fits what shows, and the print fills it.
                 for (const side of ['x', 'y', 'w', 'h'] as const) {
                     expect(Math.abs(link[side] - slot[side]), `entry ${n}'s link is its frame, ${side}`).toBeLessThan(0.5);
                     expect(Math.abs(print[side] - slot[side]), `entry ${n}'s print fills its frame, ${side}`).toBeLessThan(0.5);
@@ -180,7 +180,7 @@ for (const theme of THEMES) {
 
     test(`in ${theme}, a missing cover keeps its edge, and hover and focus mark it with today's 1 px ring`, async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
-        // The cover's image answers 404, so the cover shows the missing-image box (#124's review, D1).
+        // The cover's image answers 404, so the cover shows the missing-image box (#124's review).
         await page.route(`**/media/${PHOTOS[0].id}/**`, (route) => route.fulfill({ status: 404, body: '' }));
         await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
         await page.goto(`${origin()}/work/mixed`);
@@ -227,7 +227,7 @@ for (const theme of THEMES) {
         }
     });
 
-    // Work's entry (#171, B3): the ring is inset on the stretched target, which reaches the surround's outer edge, so it
+    // Work's entry (#171): the ring is inset on the stretched target, which reaches the surround's outer edge, so it
     // rings the print from outside, and the target stays inside the gutter.
     test(`in ${theme}, at 390 Work's ring is inset on a target that takes in the cover's surround, inside the gutter`, async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
@@ -242,7 +242,7 @@ for (const theme of THEMES) {
         const frame = await cover.evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
         expect(ring.outline.offset + ring.outline.width, "Work's ring is inset").toBe(0);
         // The surround's room, or what the ring paints (3 px wide and 3 px offset) where that's more, so it clears the
-        // copy (B3's review, 1): Dark's 6 px, Light's 7 and Bright's 6. And half a rem of air more (--work-reach).
+        // copy (#200's review): Dark's 6 px, Light's 7 and Bright's 6. And half a rem of air more (--work-reach).
         const reach = Math.max(ROOM[theme].sm, 6) + 8;
         expect(ring.box.left, 'the target takes in the surround on the left').toBeCloseTo(frame.left - reach, 1);
         expect(ring.box.right, 'and on the right').toBeCloseTo(frame.right + reach, 1);
@@ -255,7 +255,7 @@ for (const theme of THEMES) {
         await page.setViewportSize({ width: 390, height: 844 });
         await open(page, '/work/mixed', theme);
         // A room no theme has: the clamp, gutter less ring less 1, has to take over. On the series cover, since Work's
-        // ring is inset and takes no room (#171, B3).
+        // ring is inset and takes no room (#171).
         await page.addStyleTag({ content: '[data-ring-room]{--ring-room:20px}' });
         const link = page.locator('#series-cover');
         await page.keyboard.press('Tab');
@@ -276,7 +276,7 @@ test('in black, every print stands right over the start of its own title, and th
         const { link, print } = await cut(entry(page, n));
         const words = await entry(page, n).locator('xpath=..').locator('p').evaluate((el) => el.getBoundingClientRect().left);
         expect(print.x, `entry ${n}'s print starts with its words`).toBeCloseTo(words, 0);
-        // The link is the print, so the focus ring takes in no empty space beside it (fs-2).
+        // The link is the print, so the focus ring takes in no empty space beside it.
         for (const side of ['x', 'y', 'w', 'h'] as const) expect(Math.abs(link[side] - print[side]), `entry ${n}'s link is its print, ${side}`).toBeLessThan(0.5);
         expect(print.w / print.h, `entry ${n}'s print is its own shape`).toBeCloseTo(shape.width / shape.height, 1);
     }

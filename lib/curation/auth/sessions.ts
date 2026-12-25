@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { globalSlot, slotKey } from '../../globalSlot';
 
 /**
- * Curator sessions (#14's 14-2). A session is a random 32-byte ID held in
+ * Curator sessions (#14). A session is a random 32-byte ID held in
  * this process's memory, so a restart of `curator` ends every session, which
  * the docs say. It ends 12 hours after login, or at logout, which deletes it.
  *

@@ -4,7 +4,7 @@ import { ASSET_REVISION_RE, PHOTO_ID_RE } from '../identity/ids';
 import { hasErrorCode } from '../storage/fsx';
 
 /**
- * #15's tombstones, the read side (#181's A10). A tombstone is the logged
+ * #15's tombstones, the read side (#181). A tombstone is the logged
  * takedown `photos purge --yes` writes under the catalog lock, as
  * `catalog/tombstones/<tombstoneId>.json`. It names a photo and the asset
  * revisions it takes down, so `/media` answers 410 for every set under
@@ -424,10 +424,10 @@ export async function holdsRecorded(dir: string, files: readonly { name: string;
  * run, at `aside`, whatever is in its place. `standing`: in its place, with
  * every file the run recorded present and no shorter. `reached`: gone, or a recorded
  * file is missing or cut short, so the delete reached it. Extra files and a
- * newer change don't count (#181's A10 review, item 13).
+ * newer change don't count (#181's review).
  */
 async function recordedState(root: string, recorded: CollectedPath, planDigest: string): Promise<{ state: 'standing' | 'reached' } | { state: 'aside'; aside: string }> {
-    // A whole folder the run set aside comes first (item 21): whatever is in its place, the owner renames it back, then revokes.
+    // A whole folder the run set aside comes first: whatever is in its place, the owner renames it back, then revokes.
     const [, photoId, assetRevision] = recorded.path.split('/');
     const photoDir = path.join(root, 'assets', photoId);
     const prefix = `${setAsideName(assetRevision, planDigest, '')}`;
@@ -461,7 +461,7 @@ export async function recordedFolders(root: string, markers: TombstoneEntry['col
             if (now.state === 'aside') aside.set(recorded.path, now.aside);
         }
     }
-    // A folder some run set aside whole can come back, whatever another run's marker found where it was (item 21).
+    // A folder some run set aside whole can come back, whatever another run's marker found where it was.
     for (const folder of aside.keys()) reached.delete(folder);
     return { reached: [...reached].sort(), aside: [...aside].sort().map(([original, at]) => ({ original, path: at })) };
 }
@@ -485,15 +485,15 @@ export interface SetAsideFolder {
 /** The data root's own trash folder: `photos gc --set-aside` renames into it, nothing reads or collects it, and emptying it is the owner's step. */
 export const TRASH_DIR = 'trash';
 
-/** The step that moves a path into the data root's `trash/`, never deleting it (#181's A10 review, item 29a). */
+/** The step that moves a path into the data root's `trash/`, never deleting it (#181's review). */
 export const setAsideStep = (relative: string) => `photos gc --set-aside ${relative}`;
 
 /**
  * The rename back as a line the owner can run as it stands: in
  * docker-compose.prod.yml's image-watcher service, from the data root it
- * mounts at /data/portfolio (item 38). It checks the place is free first,
- * busybox's `mv -n` never overwrites what got there since (item 42), and it
- * says when it moved nothing (item 51's N5).
+ * mounts at /data/portfolio. It checks the place is free first,
+ * busybox's `mv -n` never overwrites what got there since, and it
+ * says when it moved nothing.
  */
 export const renameBack = (from: string, to: string) =>
     `docker compose -f docker-compose.prod.yml run --rm --no-deps -w /data/portfolio image-watcher sh -c '[ ! -e ${to} ] && mv -n ${from} ${to} || echo "Not moved: something is at ${to} already, or ${from} is not there."'`;
@@ -511,12 +511,12 @@ export function trashOrigin(name: string): { photoId: string; assetRevision: str
     return match ? { photoId: match[1], assetRevision: match[2] } : null;
 }
 
-/** `then` for a whole folder: revoke, or rerun gc; only rerun gc once another folder of its tombstone was reached (item 30). */
+/** `then` for a whole folder: revoke, or rerun gc; only rerun gc once another folder of its tombstone was reached. */
 export const WHOLE_THEN = { revoke: 'then revoke, or rerun photos gc', gc: 'then rerun photos gc' } as const;
 
 /**
  * The one sentence for a folder set aside, wherever it's reported, with the
- * owner's real steps (items 25 and 29a). A whole one: set aside whatever is
+ * owner's real steps. A whole one: set aside whatever is
  * in its place with `photos gc --set-aside`, rename it back with the exact
  * `mv`, then revoke or rerun `photos gc` (`then` says which). A partial or
  * unknown one: set it aside with `photos gc --set-aside`, then rerun
@@ -540,7 +540,7 @@ export function setAsideText(folder: Pick<SetAsideFolder, 'path' | 'original' | 
     return `${folder.path} was set aside by photos gc --apply, and no marker says what it held: ${out}`;
 }
 
-/** What follows a whole folder's rename back for the tombstones `ids`: rerun gc only once a folder one of them lists was reached (item 30). */
+/** What follows a whole folder's rename back for the tombstones `ids`: rerun gc only once a folder one of them lists was reached. */
 export async function wholeThen(root: string, read: TombstoneRead, ids: readonly string[]): Promise<string> {
     for (const entry of read.tombstones.filter((each) => ids.includes(each.tombstoneId))) {
         if ((await recordedFolders(root, entry.collected)).reached.length > 0) return WHOLE_THEN.gc;

@@ -17,7 +17,7 @@ import { createWorker, onceExitCode, pendingJobs, requeueIoErrors, summarizeResu
  * `status/watcher.json` when the data root can be written. Nothing here
  * deletes anything: the worker only adds sets to the asset store.
  *
- * A6 (#17): a library root that is missing, empty, or unreadable refuses
+ * #17: a library root that is missing, empty, or unreadable refuses
  * the pass. The step tells its `library` hook, which the watcher points at
  * the curation inbox's `library-unavailable` item, after every pass, logs
  * once per cause, and looks again after LIBRARY_RETRY_MS, doubling up to
@@ -66,13 +66,13 @@ export interface IdentityStepOptions {
     /** Where committed facts go. Defaults to one JSON log line per fact. */
     sinks?: FactSink[];
     /**
-     * A6: told after each pass that reached the library whether it was
+     * #196: told after each pass that reached the library whether it was
      * available, and why not. The watcher passes the curation inbox's
      * reporter (lib/curation/library.ts). A throw is logged, never fatal.
      */
     library?: (verdict: LibraryVerdict, hooks?: LibraryHooks) => void | Promise<void>;
     /**
-     * A6 review (7a): called once when an unreadable root, or an empty one
+     * #196's review: called once when an unreadable root, or an empty one
      * while the registry holds photos, has refused LIBRARY_REBIND_LOOKS
      * passes in a row over LIBRARY_REBIND_AFTER_MS. The watcher exits so
      * Docker's restart re-binds a share remounted on the host.
@@ -86,7 +86,7 @@ export interface IdentityStepOptions {
     keepResults?: boolean;
 }
 
-/** A6 review: what the library hook calls back. */
+/** #196's review: what the library hook calls back. */
 export interface LibraryHooks {
     /**
      * Called with the outage's id before the hook closes an open
@@ -121,7 +121,7 @@ export const LIBRARY_RETRY_MS = 60_000;
 export const LIBRARY_EMPTY_RETRY_MS = LIBRARY_RETRY_MS;
 /** The backoff doubles to this, the periodic pass's 10 minutes. */
 export const LIBRARY_RETRY_MAX_MS = 10 * 60_000;
-/** A6 review (7a): how many refused looks in a row, and over how long, before the watcher exits to re-bind the share. */
+/** #196's review: how many refused looks in a row, and over how long, before the watcher exits to re-bind the share. */
 export const LIBRARY_REBIND_LOOKS = 3;
 export const LIBRARY_REBIND_AFTER_MS = 30 * 60_000;
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -155,10 +155,10 @@ export function createIdentityStep(options: IdentityStepOptions = {}): IdentityS
     let lastProgressAt = iso(clock());
     let running: Promise<PassReport> | null = null;
     let waiting: Promise<PassReport> | null = null;
-    // A6: the library's last cause, logged once, and the backoff's last delay. Both reset once a pass gets through.
+    // #196: the library's last cause, logged once, and the backoff's last delay. Both reset once a pass gets through.
     let libraryCause: string | null = null;
     let libraryDelay = 0;
-    // A6 review (7a): the refused looks in a row at an empty or unreadable root, since when, and whether the step asked to re-bind.
+    // #196's review: the refused looks in a row at an empty or unreadable root, since when, and whether the step asked to re-bind.
     let refusedLooks = 0;
     let refusedSince: number | null = null;
     let rebindAsked = false;
@@ -280,7 +280,7 @@ export function createIdentityStep(options: IdentityStepOptions = {}): IdentityS
                 return { status: 'refused', reason: 'library-empty', present: outcome.present };
             }
             if (outcome.reason === 'library-unavailable') {
-                // A6: the root is gone or can't be read. Nothing is marked missing, and the next look waits longer each time.
+                // #196: the root is gone or can't be read. Nothing is marked missing, and the next look waits longer each time.
                 const why = outcome.cause === 'missing' ? 'The library root is missing' : `The library root can't be read (${outcome.detail})`;
                 noteUnavailable(`${outcome.cause}\0${outcome.cause === 'unreadable' ? outcome.detail : ''}`, () => `[identity] ${why}, so this pass changed nothing and marked nothing missing. Check the mount and PHOTOGRAPHY_LIBRARY_DIR. The watcher looks again in a minute, then less often.`);
                 lastPassResult = 'library-unavailable';
@@ -305,7 +305,7 @@ export function createIdentityStep(options: IdentityStepOptions = {}): IdentityS
         refusedLooks = 0;
         refusedSince = null;
         rebindAsked = false;
-        // A6 review (2a): an outage that ends puts its io-error builds back once, by the outage's id, before its item
+        // #196's review: an outage that ends puts its io-error builds back once, by the outage's id, before its item
         // closes; then any io-error build gets its one try after a clean pass. Both are no-ops with nothing to put back.
         const requeue = async (outageId?: string) => {
             try {
@@ -350,7 +350,7 @@ export function createIdentityStep(options: IdentityStepOptions = {}): IdentityS
         }
         lastPassAt = iso(clock());
         // A locked, failed, or off pass got nowhere, so photos status --check measures a stall from the last one that did.
-        // A6 review: a refused pass is no progress either, so a long outage reads as a stall too.
+        // #196's review: a refused pass is no progress either, so a long outage reads as a stall too.
         if (report.status === 'committed') lastProgressAt = lastPassAt;
         await writeHeartbeat(status);
         return report;
@@ -372,7 +372,7 @@ export function createIdentityStep(options: IdentityStepOptions = {}): IdentityS
 
     /** Work another process left for the watcher: a decision, facts no sink has had, or pending sets the worker hasn't queued. */
     async function waitingWork(root: string): Promise<PassReason | null> {
-        // A6 review: while the library is unavailable, only the backoff asks for a pass, never the 30 s check.
+        // #196's review: while the library is unavailable, only the backoff asks for a pass, never the 30 s check.
         if (libraryCause !== null) return null;
         try {
             // A decision the last pass deferred waits for what it waits on: a file to settle, which that pass
@@ -570,7 +570,7 @@ export async function runIdentityOnce(options: IdentityOnceOptions = {}): Promis
         }
         const superseded = summary.superseded > 0 ? `, ${summary.superseded} superseded` : '';
         logger.log(`[identity] Done: ${summary.built} built, ${summary.kept} kept, ${summary.failed.length} failed${superseded}.`);
-        // A6 review: a build waiting for its retry, from this run or one before it, isn't built, so --once says so and exits 1.
+        // #196's review: a build waiting for its retry, from this run or one before it, isn't built, so --once says so and exits 1.
         const waits = step.worker?.retryWaits?.() ?? { count: 0, earliest: null };
         if (waits.count > 0) {
             logger.log(`[identity] ${waits.count} ${waits.count === 1 ? 'build waits' : 'builds wait'} for a retry at ${waits.earliest}. Run it again after that, or leave it to the watcher.`);

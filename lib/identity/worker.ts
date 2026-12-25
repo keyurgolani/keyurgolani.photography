@@ -20,7 +20,7 @@ import type { DerivativeJob, ProfileEntry, Registry } from './types';
  * pass the watcher calls enqueuePending() to queue what the pass left
  * pending. Revisions moved to another photo (`reassignedTo`) are never built.
  *
- * A6 (#17): a transient failure retries after 30 s, 2 min and 10 min, then
+ * #17: a transient failure retries after 30 s, 2 min and 10 min, then
  * fails as `retries-exhausted`; a failure with a code never retries
  * (lib/identity/failures.ts). The schedule is the entry's `retries` and
  * `retryAt` in the registry, so a restart keeps it: an entry whose retry
@@ -61,11 +61,11 @@ export interface WorkerOptions {
     deviceOf?: (dir: string) => number;
     /** Called when a build left its entry pending, so the watcher schedules a pass. A retry waits on its own timer instead. */
     onPassNeeded?: (reason: Exclude<Extract<BuildOutcome, { status: 'pending' }>['reason'], 'retrying'>) => void;
-    /** A6: the retry schedule for transient failures, RETRY_DELAYS_MS by default. `false` records every failure at once, as v1.7.x did. */
+    /** #196: the retry schedule for transient failures, RETRY_DELAYS_MS by default. `false` records every failure at once, as v1.7.x did. */
     retry?: false | { delaysMs?: readonly number[] };
-    /** A6: the retries' timers. */
+    /** #196: the retries' timers. */
     timers?: WorkerTimers;
-    /** A6: the pixel cap each build applies, MAX_SOURCE_PIXELS by default. */
+    /** #196: the pixel cap each build applies, MAX_SOURCE_PIXELS by default. */
     maxSourcePixels?: number;
 }
 
@@ -109,14 +109,14 @@ export interface DerivativeWorker {
     /** Take no more jobs, and clear the retries' timers. A build already running finishes. */
     stop(): void;
     /**
-     * A6 review: build nothing more until resume(), as while the library is
+     * #196's review: build nothing more until resume(), as while the library is
      * unavailable. A build under way finishes, and the queue keeps its jobs.
      * The worker pauses itself when a build finds the library gone.
      */
     pause?(): void;
-    /** A6 review: build the queue again, after a pass found the library. */
+    /** #196's review: build the queue again, after a pass found the library. */
     resume?(): void;
-    /** A6 review: how many builds wait for a retry that isn't due, and the earliest, for `--once`. */
+    /** #196's review: how many builds wait for a retry that isn't due, and the earliest, for `--once`. */
     retryWaits?(): { count: number; earliest: string | null };
     /** What each build did since start or the last takeResults(). */
     readonly results: readonly WorkerResult[];
@@ -124,7 +124,7 @@ export interface DerivativeWorker {
     takeResults(): WorkerResult[];
 }
 
-/** The longest timer the worker sets, since setTimeout overflows past about 24.8 days. A6 review. */
+/** The longest timer the worker sets, since setTimeout overflows past about 24.8 days (#196's review). */
 export const MAX_TIMER_MS = 24 * 60 * 60_000;
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -137,7 +137,7 @@ const describe = (job: DerivativeJob) => `${job.photoId} ${job.assetRevision} ${
  * entries from older profiles to `profileId` (a `ready` one stays, since a
  * new profile applies only to revisions first seen after it), then put
  * failed entries with no code, as v1.7.x records every failure, back to
- * pending once, keeping their attempt counts. A failure with a code (A6) is
+ * pending once, keeping their attempt counts. A failure with a code (#196) is
  * kept: `retries-exhausted` has had its retries, and the others fail the
  * same way again, so a restart repeats no work. `source-superseded` returns
  * only through a `retry` decision or a revert, and an `undecodable` revision
@@ -196,7 +196,7 @@ export function createWorker(options: WorkerOptions = {}): DerivativeWorker {
     const queued = new Set<string>();
     /** Jobs waiting for a retry that isn't due yet, by key, with their timers and when each is due. */
     const waiting = new Map<string, { handle: unknown; retryAt: string }>();
-    // A6 review: set while the library is unavailable, by a build that found it gone or by the watcher's pass.
+    // #196's review: set while the library is unavailable, by a build that found it gone or by the watcher's pass.
     let paused = false;
     let results: WorkerResult[] = [];
     let draining: Promise<void> | null = null;
@@ -272,7 +272,7 @@ export function createWorker(options: WorkerOptions = {}): DerivativeWorker {
                 return false;
             }
             if (outcome.reason === 'library-unavailable') {
-                // A6 review: an outage, not this set. Keep the queue as it is, and ask for the pass that confirms it.
+                // #196's review: an outage, not this set. Keep the queue as it is, and ask for the pass that confirms it.
                 if (!paused) logger.warn('[derivatives] The library can\'t be read, so the worker pauses until a pass finds it again. Nothing was recorded as failed.');
                 paused = true;
                 try {
@@ -447,7 +447,7 @@ export function createWorker(options: WorkerOptions = {}): DerivativeWorker {
 }
 
 /**
- * A6 review, with the coordinator's limit 2a: put `io-error` builds back to
+ * #196's review, with the coordinator's limit: put `io-error` builds back to
  * pending for one more try. With `outageId`, the id of a library outage that
  * just ended, each such build goes back once for that outage. Without one,
  * at the first pass after it failed, each goes back once for good
@@ -505,12 +505,12 @@ export function summarizeResults(results: readonly WorkerResult[]): { built: num
     return summary;
 }
 
-/** A6: the builds left waiting for a retry, whose sets aren't built yet. */
+/** #196: the builds left waiting for a retry, whose sets aren't built yet. */
 export function retryingResults(results: readonly WorkerResult[]): WorkerResult[] {
     return results.filter(({ outcome }) => outcome.status === 'pending' && outcome.reason === 'retrying');
 }
 
-/** `--once` exits 1 when any build failed, except for `source-superseded`, or waits for a retry (A6). */
+/** `--once` exits 1 when any build failed, except for `source-superseded`, or waits for a retry (#196). */
 export function onceExitCode(results: readonly WorkerResult[]): 0 | 1 {
     return summarizeResults(results).failed.length > 0 || retryingResults(results).length > 0 ? 1 : 0;
 }

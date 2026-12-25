@@ -26,7 +26,7 @@ const type = (text: string) => fireEvent.change(description(), { target: { value
 const offer = () => screen.queryByRole('group', { name: 'Typed before the item changed' });
 const EVT2 = `evt_${'2'.padStart(24, '0')}`;
 
-describe('Leave unassigned on rows with words typed and not saved (m-412)', () => {
+describe('Leave unassigned on rows with words typed and not saved', () => {
     const row = (id: string, label: string) => ({ [id]: { label, href: `/curation/inbox?item=${id}#item` } });
     const list = (rows: Record<string, { label: string; href: string }>) => (
         <>
@@ -70,7 +70,7 @@ describe('Leave unassigned on rows with words typed and not saved (m-412)', () =
     });
 });
 
-describe('words typed before the item changed (m-412)', () => {
+describe('words typed before the item changed', () => {
     const newer = { version: 5, edits: { description: { kind: 'described', text: 'Newer words.' }, editedAt: '', editedBy: '' } } as unknown as Partial<InboxDetail>;
     const typedThenChanged = () => {
         const first = render(item());
@@ -133,7 +133,7 @@ describe('words typed before the item changed (m-412)', () => {
     });
 });
 
-describe('words saved on the item before the photograph’s own changed (rc-2)', () => {
+describe('words saved on the item before the photograph’s own changed', () => {
     const now = { version: 6, placed: { alt: { kind: 'described', text: 'Newest words.' }, title: 'Newest title', seriesIds: [] } };
     const page = (outdated: InboxDetail['outdated']) => item({ ...now, outdated } as Partial<InboxDetail>);
 

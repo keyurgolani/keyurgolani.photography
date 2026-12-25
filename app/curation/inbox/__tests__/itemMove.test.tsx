@@ -8,7 +8,7 @@ const item = itemOf((await import('../ItemActions')).default);
 
 beforeEach(freshPage);
 
-describe('a reopened photograph put in another series (m-377)', () => {
+describe('a reopened photograph put in another series', () => {
     const inKutch = { placed: { alt: null, seriesIds: ['ser_kutch'] }, decisions: [{ action: 'approve' }] } as unknown as Partial<InboxDetail>;
 
     it('says it moves before the press, and sends the series it leaves', async () => {

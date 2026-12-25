@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import postcss, { type AtRule, type Container, type Rule } from 'postcss';
 import { describe, expect, it } from 'vitest';
 
-// #4's All bodies of work (v2.0.0 B7's CI fix), from CatalogHome.module.css itself. At default text it sits beside
+// #4's All bodies of work (#205's CI fix), from CatalogHome.module.css itself. At default text it sits beside
 // Enter the series rather than under it, so the story is no taller than next's: under it on a phone, the copy rose 52 px
 // and Dark's fixed phone wash, which stays today's, left the title at 4.03:1 over a white photograph on Pixel 7.
 

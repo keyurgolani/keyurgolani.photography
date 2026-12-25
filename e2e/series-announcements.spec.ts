@@ -156,7 +156,7 @@ test('the modal\'s Back to the series onto the heading, when a publish dropped i
 test('Back after a reload on the Viewer to a deep link\'s page for a dropped photograph: the heading alone says the name', async ({ page }) => {
     await page.goto(`${origin()}${SERIES}?photo=${R[2]}`);
     await waitForHydration(page);
-    // The deep link's own focus (B5), then Enter on it.
+    // The deep link's own focus (#195), then Enter on it.
     await expect(entry(page, R[2])).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(`${origin()}${href(R[2])}`);

@@ -3,7 +3,7 @@ import type { RollbackOutcome } from '@/lib/catalog/rollback';
 import type { Activation, Issue } from '@/lib/catalog/types';
 import { actorPhrase, dayOf, timeOf, type ChangedView } from './publish-facts';
 
-// Times. The server words History, and the browser names its times, in the owner's zone, as 16-3's answers do: a
+// Times. The server words History, and the browser names its times, in the owner's zone, as #16's answers do: a
 // time or a day goes into the text as a token, and localize() fills it in where it's rendered.
 const TOKEN = /\{\{(day|time):([^}]+)\}\}/g;
 export const dayToken = (iso: string) => `{{day:${iso}}}`;
@@ -46,16 +46,16 @@ export function withoutToday(detail: string, today: string | undefined, timeZone
 }
 
 /**
- * #15's 15-4: History and restore on the Publish screen. The view the
+ * #15: History and restore on the Publish screen. The view the
  * section and its restore dialog render, already in the owner's words, and
- * the pure functions that make it from 15-2's library results:
+ * the pure functions that make it from #15's library results:
  * `readHistory()`'s rows, `planRollback()`'s plans and `rollback()`'s
  * outcomes. Client-safe, as publish-facts.ts is: types and pure functions
  * only. app/curation/publish/history-load.ts reads the data root, and
  * ./actions.ts runs the restore. Spec: photography-15-4-spec.md revision 2.
  */
 
-/** 16-3's fixed reason for a publish from the screen, never shown as if the owner wrote it. */
+/** #16's fixed reason for a publish from the screen, never shown as if the owner wrote it. */
 export const SCREEN_REASON = 'Publish screen';
 
 /** Entries a load shows by default, and the most it shows at all. */
@@ -68,7 +68,7 @@ export const HISTORY_LEAD = 'Every publish and restore, newest first. Restoring 
 export const SINGLE_LEAD = 'Revision 1 is the first, and the only one so far. Each publish adds an entry here, and any earlier one can be restored.';
 export const UNREADABLE_TEXT = "Its saved copy can't be read, so it can't come back. The server log names what failed.";
 export const UNCHECKED_TEXT = "It can't be checked right now, so it can't come back yet. The server log names what failed.";
-/** #181's A7: the verify record refuses it. Only the command line's --accept verify.failed overrides that, so no Restore here. */
+/** #181: the verify record refuses it. Only the command line's --accept verify.failed overrides that, so no Restore here. */
 export const VERIFY_FAILED_TEXT = "It failed its last check, so it can't come back from here. Run photos verify to see what to fix.";
 export const VERIFY_DAMAGED_TEXT = "The record of the last check can't be read, so it can't come back from here. Run photos verify to check it again.";
 
@@ -701,7 +701,7 @@ export interface OutcomeFacts {
 }
 
 /**
- * Who made the live revision live, in one sentence, the way 16-3's answers
+ * Who made the live revision live, in one sentence, the way #16's answers
  * say it (publish-facts.ts's publisherLine()), so one fact reads the same
  * everywhere on the screen. The time is a token, named where it's rendered.
  */

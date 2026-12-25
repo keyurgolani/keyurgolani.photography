@@ -53,7 +53,7 @@ export const nextSizes = (image: { width: number; height: number } | null) =>
 export const SEQUENCE_HEADING = 'Photographs';
 
 /**
- * #6's continuation copy, final (B5). The buttons keep short names, apart
+ * #6's continuation copy, final (#195). The buttons keep short names, apart
  * from Try again, which names the range it asks for again. Every state goes
  * through the one polite status line under the sequence, with the range it
  * added and whether it reached an end.

@@ -4,7 +4,7 @@ import type { Answer, LedgerRow, PublishState, PublishWarning, ScreenView, Watch
 import { setDataDir } from '@/test/helpers/tempDataRoot';
 import { BREAKWATER_TITLE, createPublishFixture, type PublishFixture } from '@/test/helpers/publishFixture';
 
-// #16's Publish screen (16-3): the client screen rendered from a real page
+// #16's Publish screen: the client screen rendered from a real page
 // read, for the markup the browser tests and shots can't see. One live region,
 // present and empty; the bar's form; the badge before the review state; the
 // summary as the row's focus target; and the frame out of the Tab order with
@@ -138,7 +138,7 @@ describe('PublishScreen', () => {
         expect(screen.getByRole('button', { name: 'Finish restoring' })).not.toHaveAttribute('aria-disabled');
     });
 
-    // A9 (#182).
+    // #182.
     it('shows a text change with <del> and <ins>, each with a hidden word a screen reader says', async () => {
         const { default: PublishScreen } = await import('../PublishScreen');
         const { container } = render(<PublishScreen view={view} previewHref="/curation/preview/x" openFix={null} action={action} />);
@@ -162,7 +162,7 @@ describe('PublishScreen', () => {
         expect(screen.getByText('This puts back the whole published order of Salt Roads.')).toBeInTheDocument();
     });
 
-    it('keeps Put it back through other answers, with nothing left to publish too, until it is used or refused for good (left-3)', async () => {
+    it('keeps Put it back through other answers, with nothing left to publish too, until it is used or refused for good', async () => {
         const { default: PublishScreen } = await import('../PublishScreen');
         Element.prototype.scrollIntoView = () => undefined;
         const undo = { kind: 'series' as const, id: 'ser_salt', field: 'photoIds', version: 9, valueHash: 'a'.repeat(64), active: view.active.revisionId, record: 'order of Salt Roads', text: 'The published order of Salt Roads took the place of yours.' };
@@ -221,7 +221,7 @@ describe('PublishScreen', () => {
         expect(fifty.container.querySelector('section[data-group="derived"] details')).toBeNull();
     });
 
-    it("folds a series' settled photographs into one row, and never one that asks for something (r5 curator-6)", async () => {
+    it("folds a series' settled photographs into one row, and never one that asks for something", async () => {
         const { default: PublishScreen } = await import('../PublishScreen');
         const base = { ...(view.ledger.authored.find((row) => !row.blocks) as LedgerRow), compare: undefined, review: 'reviewed' as const };
         const rowAt = (n: number, over: Partial<LedgerRow> = {}): LedgerRow => ({ ...base, id: `chg-set${n}`, summary: `Add number ${n}`, ...over });

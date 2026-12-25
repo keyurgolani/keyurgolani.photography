@@ -53,8 +53,8 @@ vi.mock('../repository', async (importOriginal) => {
     return { ...actual, writeEvent: vi.fn(actual.writeEvent) };
 });
 
-// #14's 14-3: what the Inbox page reads, and what its forms do through
-// 14-1's actions. The server actions in app/curation/inbox/actions.ts call
+// #14: what the Inbox page reads, and what its forms do through
+// #14's actions. The server actions in app/curation/inbox/actions.ts call
 // runInboxAction() once requireCurator() passes; the route-inventory test
 // covers the refusals.
 
@@ -146,7 +146,7 @@ describe('loadInbox', () => {
         expect(JSON.stringify(broken)).not.toContain(root);
     });
 
-    it("names an item for the browser's tab by its file, and says nothing for one that isn't there or can't be read (m-280)", async () => {
+    it("names an item for the browser's tab by its file, and says nothing for one that isn't there or can't be read", async () => {
         const { f, ids } = await inbox((fx) => [fx.fact('processing-failed', null, { reason: 'unsupported-format', path: 'trips/unbound.heic' })]);
         expect(await loadItemName(ids[0])).toBe('unbound.heic');
         expect(await loadItemName(`evt_${'0'.repeat(32)}`)).toBeNull();
@@ -466,7 +466,7 @@ describe('runInboxAction', () => {
         expect(event.edits?.description).toBeNull();
         const approved = await runInboxAction('approve', itemForm(event, f.catalog.revisionId, { series: PUBLISHED, ...unchecked }));
         done(approved);
-        // 14-1's note for #13's description gate. The e2e runs the gate itself on a catalog with ready assets.
+        // #14's note for #13's description gate. The e2e runs the gate itself on a catalog with ready assets.
         expect(approved).toMatchObject({ message: expect.stringMatching(/no description yet, so publishing it waits/) });
         expect((await readAuthoredRecord(f.root, 'photo', event.photoId!))?.alt).toBeNull();
     });

@@ -192,7 +192,7 @@ describe('New series', { timeout: 30_000 }, () => {
 
     const KEY = 'a'.repeat(32);
 
-    it('makes one series when a press is repeated after its answer was lost (m-418)', async () => {
+    it('makes one series when a press is repeated after its answer was lost', async () => {
         const { root } = await world();
         for (const fields of [{ title: 'Harbour at dusk', key: KEY } as Record<string, string>, { title: 'Harbour at dawn', slug: 'dawn', key: 'b'.repeat(32) }]) {
             const first = await run('create', createForm(fields));

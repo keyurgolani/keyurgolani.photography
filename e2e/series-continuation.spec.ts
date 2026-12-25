@@ -10,7 +10,7 @@ import { expect, test } from './support/test';
 // #6's continuation in the browser, on a published 250-photo series served
 // from a second `next start`: Show more by keyboard keeps scroll and
 // authored order with one request per press; ?photo= deep entry and Show
-// earlier, and Close to the photograph (B5); Back to the series, after a
+// earlier, and Close to the photograph (#195); Back to the series, after a
 // soft navigation or a reload on the Viewer, loads the same pages again so
 // the opened photograph past the first page is there to return to; and Home
 // asks the records endpoint for its next window, bound to its revision.
@@ -81,7 +81,7 @@ test('Show more by keyboard appends each page in order, keeping scroll, with foc
     await showMore(page).scrollIntoViewIfNeeded();
     const scrollBefore = await page.evaluate(() => window.scrollY);
     await pressShowMore(page, 200);
-    // Focus moves to the first new entry after each append (B5), which sits where the control was. So nothing scrolls,
+    // Focus moves to the first new entry after each append (#195), which sits where the control was. So nothing scrolls,
     // unless the entry is too tall to show whole from there, as one across on a phone: then by the least that shows it.
     await expect(entry(page, 101)).toBeFocused();
     await expect(entry(page, 101)).toBeInViewport();
@@ -136,7 +136,7 @@ test('Back after a reload on the Viewer loads the same pages again and fires the
 const showEarlier = (page: Page) => page.getByRole('button', { name: 'Show earlier photographs' });
 const status = (page: Page) => sequence(page).getByRole('status');
 
-test.describe('deep entry (?photo=, B5)', () => {
+test.describe('deep entry (?photo=, #195)', () => {
     test('a direct load of ?photo= renders the page that holds it, with that entry focused and in view, and both controls', async ({ page }) => {
         await page.goto(`${origin()}/work/long?photo=${LONG[149]}`);
         await waitForHydration(page);

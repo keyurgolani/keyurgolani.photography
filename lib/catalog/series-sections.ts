@@ -3,7 +3,7 @@ import type { SeriesChapter, SeriesEntry } from './projections/series';
 
 /**
  * Entries per page of a series (#6): the server-rendered one and each
- * continuation, on the same edges, so the page `?photo=` renders (B5) is a
+ * continuation, on the same edges, so the page `?photo=` renders (#195) is a
  * page Show more and Show earlier would reach. Within #6's approved bounds:
  * at most 100 photo records, and 100 KiB compressed for the first page,
  * 60 KiB for a continuation page; lib/perf's budget tests hold every page
@@ -22,7 +22,7 @@ export interface SequenceSection {
  * The sections of the entries loaded so far (#5's cut, for #6's pages), from
  * the one entry list at each chapter's start, so every entry appears once,
  * in order, and numbering runs across chapters. `entries` runs on without a
- * gap, from position 1 or, after a deep entry (B5), from the start of a
+ * gap, from position 1 or, after a deep entry (#195), from the start of a
  * later page, as Show more appends and Show earlier prepends. A chapter
  * shows once one of its photographs has loaded: a chapter that starts past
  * the loaded entries isn't shown yet, and one that started before them heads

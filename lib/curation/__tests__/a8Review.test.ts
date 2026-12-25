@@ -17,9 +17,9 @@ import { createCurationSink } from '../sink';
 import { createCurationFixture, DRAFT, writeRules, type CurationFixture } from './curationFixtures';
 
 /**
- * A8's review (prs/A8-review-fixes.md): the poll's arrival cursor (4a), bulk Decide later limited to new photographs
- * and unreadable files (S1), Leave unassigned refusing a saved series (S2), the insertion recomputed at approve time
- * (S3), the concurrency mix (S6), and nits N1, N2 and N8.
+ * #201's review: the poll's arrival cursor, bulk Decide later limited to new photographs
+ * and unreadable files, Leave unassigned refusing a saved series, the insertion recomputed at approve time,
+ * the concurrency mix, and its smaller points.
  */
 
 const cleanups: (() => void | Promise<void>)[] = [];
@@ -56,7 +56,7 @@ const bulkForm = (entries: string[]) => {
     return form;
 };
 
-describe('a group approval with a file that failed among it (gc-10)', () => {
+describe('a group approval with a file that failed among it', () => {
     it('counts the new photographs alone, and leaves the file as it is', async () => {
         const f = await served({ fresh: 3 });
         const failed = f.fact('processing-failed', f.fresh[2], { reason: 'undecodable' });
@@ -135,7 +135,7 @@ describe('the arrival cursor (4a)', () => {
     });
 });
 
-describe('bulk Decide later (S1)', () => {
+describe('bulk Decide later', () => {
     it('is offered only for new photographs and files the watcher could not process', () => {
         const row = { status: 'open' as const, group: 'judgment' as const, seriesChosen: false };
         expect(bulkChoices({ ...row, type: 'new' }).defer).toBe(true);
@@ -173,7 +173,7 @@ describe('bulk Decide later (S1)', () => {
     });
 });
 
-describe('Leave unassigned and a saved series (S2)', () => {
+describe('Leave unassigned and a saved series', () => {
     it('is not offered for an item with a saved series, and the server refuses one under the lock', async () => {
         const f = await served({ fresh: 2 });
         await createCurationSink({ root: f.root, logger: quiet })(f.fresh.map((photoId) => f.fact('new', photoId)));
@@ -201,7 +201,7 @@ describe('Leave unassigned and a saved series (S2)', () => {
     });
 });
 
-describe('the insertion recomputed at approve time (S3)', () => {
+describe('the insertion recomputed at approve time', () => {
     /** A draft series of X (1 June) and Y (30 June), and three new photographs of 2, 3 and 4 June the rules send there. */
     async function batch() {
         const f = await served({ fresh: 3 });
@@ -254,7 +254,7 @@ describe('the insertion recomputed at approve time (S3)', () => {
     });
 });
 
-describe('writers at once (S6)', () => {
+describe('writers at once', () => {
     it('mixes sink re-deliveries, edits and bulk Decide later on the same items, and keeps every change that said ok', { timeout: 120_000 }, async () => {
         const f = await served({ fresh: 10 });
         await createCurationSink({ root: f.root, logger: quiet })(f.fresh.map((photoId) => f.fact('new', photoId)));
@@ -295,7 +295,7 @@ describe('writers at once (S6)', () => {
     });
 });
 
-describe('the bulk headline (N1)', () => {
+describe('the bulk headline', () => {
     it('says what went through, and leaves what was left to the summary', async () => {
         const f = await served({ fresh: 2 });
         await createCurationSink({ root: f.root, logger: quiet })(f.fresh.map((photoId) => f.fact('new', photoId)));
@@ -307,7 +307,7 @@ describe('the bulk headline (N1)', () => {
     });
 });
 
-describe("the poll's own checks (N2)", () => {
+describe("the poll's own checks", () => {
     it('take the event ID pattern and every status the store has', () => {
         expect(SUMMARY_EVENT_ID_RE.source).toBe(EVENT_ID_RE.source);
         expect([...SUMMARY_STATUSES].sort()).toEqual([...EVENT_STATUSES].sort());

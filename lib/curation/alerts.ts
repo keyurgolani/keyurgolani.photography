@@ -18,12 +18,12 @@ import { listEvents } from './repository';
  * run; the watcher retries failed builds at its start, and `curation retry`
  * builds one again.
  *
- * #14 and #17 in v2.0.0 (A2) add the counts `photos status` prints and
+ * #14 and #17 in v2.0.0 (#188) add the counts `photos status` prints and
  * `--check` reads: what needs review, counted as `curation list` and the
  * Inbox count it, the open missing, failed and ambiguous items, and the
  * stale approvals, whose photo no series or the live revision holds now.
  *
- * A6 adds the open `library-unavailable` item and the missing items it
+ * #196 adds the open `library-unavailable` item and the missing items it
  * holds (lib/curation/library.ts): those count as held, not missing, since
  * the library, not each photo, is what's wrong.
  */
@@ -54,7 +54,7 @@ export interface InboxCounts {
     /** Items that need the curator's judgment, as `curation list` and the Inbox count them (needsJudgment()). */
     needsReview: number;
     missing: number;
-    /** A6: missing items the open library-unavailable item holds. */
+    /** #196: missing items the open library-unavailable item holds. */
     held: number;
     failed: number;
     ambiguous: number;
@@ -62,7 +62,7 @@ export interface InboxCounts {
     stale: number;
 }
 
-/** A6: the open library-unavailable item. */
+/** #196: the open library-unavailable item. */
 export interface LibraryAlert {
     eventId: string;
     version: number;
@@ -75,10 +75,10 @@ export interface LibraryAlert {
 
 export interface InboxAlerts {
     counts: InboxCounts;
-    /** A6: the open library-unavailable item, or null. */
+    /** #196: the open library-unavailable item, or null. */
     library: LibraryAlert | null;
     missing: InboxAlert[];
-    /** A6: the missing items it holds. */
+    /** #196: the missing items it holds. */
     held: InboxAlert[];
     failed: InboxAlert[];
     /** Open ambiguous items: a file the watcher holds in doubt between photographs. */

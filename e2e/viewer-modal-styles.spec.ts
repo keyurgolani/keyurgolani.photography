@@ -278,7 +278,7 @@ test.describe("when the Viewer's styles can't load, a photo opens as its own pag
         expect(await viewer.evaluate((root, rule) => getComputedStyle(root).getPropertyValue(rule).trim(), VIEWER_RULE), 'styled').toBe('3.5rem');
         await expect(page.locator('dialog')).toHaveCount(0);
         expect(seen, 'the series never showed the error page or a dialog, and never went blank').toEqual([]);
-        // The photo's page took the open's history entry: one more than the series had, not two (the review's M3).
+        // The photo's page took the open's history entry: one more than the series had, not two (the review).
         expect(await page.evaluate(() => history.length), 'one history entry for the open').toBe(before.entries + 1);
         // A page moves no focus on load, and Tab goes into the Viewer.
         await waitForHydration(page);
@@ -329,7 +329,7 @@ test.describe("when the Viewer's styles can't load, a photo opens as its own pag
         await viewer.getByRole('link', { name: 'Previous photograph' }).click();
         await opened(P[1]);
         await viewer.getByRole('link', { name: 'Close' }).click();
-        // Close names the photograph shown (B5).
+        // Close names the photograph shown (#195).
         await expect(page).toHaveURL(`${origin()}/work/harbor?photo=${P[1]}`);
         expect(errors.filter((text) => /hydrat|did not match|mismatch/i.test(text)), 'no hydration mismatch').toEqual([]);
     });

@@ -39,13 +39,13 @@ import { INBOX_HYDRATION_TIMEOUT, waitForInboxForms } from '../../test/helpers/i
 // motion allowed, on a paused clock run to a fixed point in its loading phase, where the grain and the ripples are.
 // The gate also walks hover and focus on the nav links, Home's controls (their hover only with motion allowed), About's
 // links, and the Inbox's rows and buttons.
-// F12's note, the Inbox's no-JavaScript line, is in a <noscript>, which the walk skips (NOTE_PAGES): a missing note
+// #237's note, the Inbox's no-JavaScript line, is in a <noscript>, which the walk skips (NOTE_PAGES): a missing note
 // fails, and it must paint as Publish's no-JavaScript line, but for its centring, its margin-inline (the gutter) and its
 // line-height (the loading label's).
 // Self-tests inject a change into the head that must fail the gate: Home's scrim and --gah-ink 1/255 off, the glass
 // blur at 13px, a photograph's opacity at .96 and its corners square, About's link labels underlined red, a hovered
 // nav link white, the intro's grain at .12 and a hovered Home control, both with motion allowed, the Viewer's bar
-// tint gone, and in the no-JavaScript Inbox, F12's note with 1 px of padding or its colour 1/255 off, its margin-inline
+// tint gone, and in the no-JavaScript Inbox, #237's note with 1 px of padding or its colour 1/255 off, its margin-inline
 // 1 px off the gutter or its line-height 0.1 px off the label's, 1 px more margin under the loading label, and no note.
 //
 // What the gate can't see is raster only: how the browser draws a blur, a resample or an antialiased edge. The pixel
@@ -62,7 +62,7 @@ const OUT = path.join(HEAD, 'test-results', 'parity');
  * 9/255 against themselves in the base. */
 const PHOTO_STEP = 12;
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } } as const;
-/** The gate walks a third width too (spec §13 P3-14): the 40rem to 64rem bands that 1440 and 390 never show. The pixel report stays at two. */
+/** The gate walks a third width too (spec §13): the 40rem to 64rem bands that 1440 and 390 never show. The pixel report stays at two. */
 const GATE_VIEWPORTS = { desktop: VIEWPORTS.desktop, tablet: { width: 1024, height: 768 }, phone: VIEWPORTS.phone } as const;
 /**
  * Motion allowed runs on a fake clock, paused from before the load, so both builds see the same time: the page loads
@@ -85,7 +85,7 @@ const SETTLED: Motion = { at: 12_000 };
 /**
  * Home with JavaScript is on that paused clock under reduced motion too, so none of its timers fires on its own between
  * the load and the walk, in either build: the badge's linger, the chrome's idle and fade, the loading bounds. On the real
- * clock they did (A12's CI, runs 42210528925 and 42233383736): the badge wait could pass in the one commit where the
+ * clock they did (#197's CI, runs 42210528925 and 42233383736): the badge wait could pass in the one commit where the
  * badge has landed and its linger hasn't started yet, so one build was walked with the badge lingering (opacity 1) and
  * the other after it (0); and in home-chrome the chrome recedes 4 s after the act. Paused, the linger starts and holds
  * until the clock runs past it, BADGE_LINGER_MS (HeroReveal's), and a revealed chrome stays up through the walk. A longer
@@ -182,7 +182,7 @@ interface Shot {
     controls: Box[];
     /** Every photograph's box, the same way. */
     photos: Box[];
-    /** Each photograph's compositing, from pass 2's load (D2). */
+    /** Each photograph's compositing, from pass 2's load. */
     styles: string[];
 }
 interface Pair {
@@ -193,7 +193,7 @@ interface Pair {
     act?: (page: Page) => Promise<void>;
     /**
      * In the head's loads without JavaScript only, after the load: a self-test's change to the DOM that CSS can't make
-     * (F12's note taken out, NOTE_PAGES). A gate pair has none.
+     * (#237's note taken out, NOTE_PAGES). A gate pair has none.
      */
     headNoJsAct?: (page: Page) => Promise<void>;
     /** Home's intro, at its settled frame: under reduced motion the intro never plays, and the badge fades in where it lands. */
@@ -207,11 +207,11 @@ interface Pair {
     failNext?: boolean;
     /** A page that never hydrates (the 503). */
     bare?: boolean;
-    /** Glass over the photographs (Home's SiteNav): pass 1 paints each photo as a checkerboard (D1). */
+    /** Glass over the photographs (Home's SiteNav): pass 1 paints each photo as a checkerboard. */
     glass?: boolean;
     /** CSS for the head's shots only: the self-test's deliberate change. */
     headStyle?: string;
-    /** Selectors whose boxes go in the report's second table, unrounded, from every shot (the code review's H2.3). */
+    /** Selectors whose boxes go in the report's second table, unrounded, from every shot (the code review). */
     measure?: string[];
     /** Motion allowed, on the fake clock, in every route of this page. */
     motion?: Motion;
@@ -226,7 +226,7 @@ let browser: Browser;
 /** Pass 1's style: no photograph's pixels, and a slide's image off, so whatever is drawn over or around a photograph composites over the same ground in both builds. */
 const NO_PHOTOS = 'img,picture,canvas,video{opacity:0!important}[class$="_slide"],[class*="_slide "]{background-image:none!important}';
 /**
- * Pass 1 on a page with glass over its photographs (D1): each photo's box is the same fixed checkerboard in both
+ * Pass 1 on a page with glass over its photographs: each photo's box is the same fixed checkerboard in both
  * builds instead, so a blur or a saturate over it shows. The image keeps its box and draws only its background.
  */
 const CHECKER = 'repeating-conic-gradient(#000 0 25%,#fff 0 50%) 0 0/8px 8px';
@@ -234,7 +234,7 @@ const CHECKERED_PHOTOS = `img,video{object-position:-100000px -100000px!importan
 /**
  * Pass 2's style: nothing paints but the photographs. Every other layer stays in place, visible and focusable, so the
  * page's acts (a hover, a focus, the lightbox's Enter) work the same in both passes; it only paints nothing: no ink,
- * ground, rule, shadow, ring or glass. Filters stay, since a photo's own compositing is under test (D2).
+ * ground, rule, shadow, ring or glass. Filters stay, since a photo's own compositing is under test.
  */
 const ONLY_PHOTOS =
     'body *:not(img):not(video):not(canvas),body *::before,body *::after{color:transparent!important;-webkit-text-fill-color:transparent!important;' +
@@ -247,12 +247,12 @@ interface PassShot {
     file: string;
     controls: Box[];
     photos: Box[];
-    /** Each photograph's own opacity, filter and blend, and every ancestor's opacity and filter, in DOM order (D2). */
+    /** Each photograph's own opacity, filter and blend, and every ancestor's opacity and filter, in DOM order. */
     styles: string[];
 }
 
 /**
- * One fresh load of `pair`, settled (D3): `css` (a pass's style, the head's own) is in from before first paint,
+ * One fresh load of `pair`, settled: `css` (a pass's style, the head's own) is in from before first paint,
  * through an init script in every frame, never toggled on a live page. Then hydration, fonts, every image loaded and
  * decoded, and every finite animation done. `stored` is the theme in localStorage, or '' for none (System). Without
  * JavaScript nothing waits on the page's scripts, and an act that needs them does nothing, in both builds alike.
@@ -441,7 +441,7 @@ interface Diff {
     photoStep: number;
     /** Where the chrome differs. */
     box: string;
-    /** Photographs whose compositing differs between the two builds (D2): must be none. */
+    /** Photographs whose compositing differs between the two builds: must be none. */
     styles: string[];
 }
 
@@ -610,7 +610,7 @@ const VISITOR: Pair[] = [
     { name: 'work', url: '/work' },
     { name: 'series', url: series },
     { name: 'series-sequence', url: series, act: toSequence },
-    // A thumbnail and the cover whose image fails: each holds its box and its missing-image edge (#124's review, M2).
+    // A thumbnail and the cover whose image fails: each holds its box and its missing-image edge (#124's review).
     {
         name: 'thumbnail-fallback',
         url: series,
@@ -660,7 +660,7 @@ const VISITOR: Pair[] = [
             await focusInPlace(page.locator('main figure a').first());
         },
     },
-    // A failed cover under hover and focus: its mark is today's 1 px ring, with no mat (#124's review, D1).
+    // A failed cover under hover and focus: its mark is today's 1 px ring, with no mat (#124's review).
     {
         name: 'cover-fallback-hover',
         url: series,
@@ -680,7 +680,7 @@ const VISITOR: Pair[] = [
         },
     },
     { name: 'viewer', url: `${series}/photo/${HOME_OPENING}` },
-    // The Viewer's other states (#126's review, L2): another photograph, zoomed, a print that fails, and the modal
+    // The Viewer's other states (#126's review): another photograph, zoomed, a print that fails, and the modal
     // opened from a series, with its ::backdrop. The modal's styles load with its shell, not the series page
     // (components/viewer/viewerShellLoader.ts), so the open modal is checked against today's too.
     { name: 'viewer-second', url: `${series}/photo/${HOME_PHOTO_IDS[1]}` },
@@ -721,7 +721,7 @@ const VISITOR: Pair[] = [
             await unavailableMove(page);
         },
     },
-    // The same modal from the sequence's first slot, the other way in (#126's Delta 1, L1').
+    // The same modal from the sequence's first slot, the other way in (#126).
     {
         name: 'viewer-modal-sequence',
         url: series,
@@ -733,7 +733,7 @@ const VISITOR: Pair[] = [
     },
     { name: 'about', url: '/about' },
     { name: '404', url: '/no-such-page', measure: ['nav [class*="monogram"]', 'nav [class*="_end"]', '[data-theme-control], nav button'] },
-    // Hover and focus (the review's Delta 2, item 3), walked by the gate only.
+    // Hover and focus (the review), walked by the gate only.
     { name: 'nav-link-hover', url: '/work', gateOnly: true, stateOf: 'work', act: (page) => hoverOn(navLink(page)) },
     { name: 'nav-link-focus', url: '/work', gateOnly: true, stateOf: 'work', act: (page) => keyboardFocus(page, navLink(page)) },
     { name: 'about-nav-link-hover', url: '/about', gateOnly: true, stateOf: 'about', act: (page) => hoverOn(navLink(page)) },
@@ -749,7 +749,7 @@ const VISITOR: Pair[] = [
             await keyboardFocus(page, homeNext(page));
         },
     },
-    // "Enter the series" and the failure notice: the states this PR's tokens reach (the code review's M3).
+    // "Enter the series" and the failure notice: the states this PR's tokens reach (the code review).
     {
         name: 'home-enter-hover',
         url: '/',
@@ -835,10 +835,10 @@ const CURATOR: Pair[] = [
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 const EDGE = SIDES.flatMap((side) => [`border-${side}-color`, `border-${side}-width`, `border-${side}-style`]);
 
-// --- F12's note: the Inbox's no-JavaScript line ------------------------------------------------------------------
+// --- #237's note: the Inbox's no-JavaScript line ------------------------------------------------------------------
 
 /**
- * F12 (v2.0.0): without JavaScript the Inbox never leaves its loading state, so a <noscript> line after the status
+ * #237: without JavaScript the Inbox never leaves its loading state, so a <noscript> line after the status
  * region says what needs JavaScript (app/curation/inbox/loading.tsx, styled by its NOTE_STYLE attribute). The walk
  * skips NOSCRIPT with its subtree (test/helpers/parityWalk.ts), so the note's one trace in the comparison is the body,
  * whose flow holds it, and every no-JavaScript cell of the Inbox's pairs checks the note itself (noteCheck):
@@ -1093,7 +1093,7 @@ interface NoteCheck {
     timedOut: string[];
 }
 
-/** F12's note in one no-JavaScript Inbox cell (NOTE_PAGES's a and b), Publish's line read from `origin`, the head. */
+/** #237's note in one no-JavaScript Inbox cell (NOTE_PAGES's a and b), Publish's line read from `origin`, the head. */
 async function noteCheck(head: Walked2, origin: string, viewport: { width: number; height: number }, session?: string): Promise<NoteCheck> {
     const model = await publishNoJsLine(origin, viewport, session);
     const check: NoteCheck = { structural: [...model.problems], styles: [], sanctioned: [], timedOut: model.timedOut.map((wait) => `${wait} (head, Publish's no-JavaScript screen)`) };
@@ -1176,12 +1176,12 @@ interface Walked2 {
     theme: string | null;
     /** Next's error shell: `<html id="__next_error__">` with nothing in its body but scripts, an empty hidden div and the site's early copy. */
     shell: boolean;
-    /** F12's note, read in the head's no-JavaScript Inbox loads (NOTE_PAGES), null where it's missing; left out of every other load. */
+    /** #237's note, read in the head's no-JavaScript Inbox loads (NOTE_PAGES), null where it's missing; left out of every other load. */
     note?: NoteRead | null;
 }
 
 /**
- * The gate's own check that the head painted Dark (the remap's review, L1): until Black's layer lands, Black computes
+ * The gate's own check that the head painted Dark (the remap's review): until Black's layer lands, Black computes
  * the same styles as Dark, so a route sent to `black` would otherwise pass every comparison. Its failing lines, or none.
  * One page carries no theme: the error page with no JavaScript, which is Next's own error shell, an
  * `<html id="__next_error__">` that never renders the root layout, holding the copy the site sends ahead (EarlyHtml). A
@@ -1228,7 +1228,7 @@ async function styles(
         // split (the Inbox's rows stream one by one). 
         if (!js) await page.evaluate(completeHiddenSegments);
         const walked = await walk(page, selectors);
-        // F12's note, in the same load as the walk, so its box is the one the body holds (NOTE_PAGES).
+        // #237's note, in the same load as the walk, so its box is the one the body holds (NOTE_PAGES).
         const note = !js && head && NOTE_PAGES(pair) ? await readNote(page) : undefined;
         return { walk: walked, timedOut, ...painted, note };
     } finally {
@@ -1259,7 +1259,7 @@ function judge(label: string, width: number, c: Comparison, timedOut: string[] =
  * last, after every variant, in the background (lib/siteConfig/portraitVariants.ts), so one just started can serve
  * About, and Home's intro, which shows the portrait too, without it for a while after the warm-up's load. A failed
  * test starts the worker again, and the servers with it, so the next pair would walk one build with the LQIP and the
- * other without it (B3's CI, and B1's). A wait that runs out fails the gate's rows, as any other wait does. Each fetch
+ * other without it (#200's CI, and #191's). A wait that runs out fails the gate's rows, as any other wait does. Each fetch
  * gets 5 s, so a hung one can't hold the wait past its 30.
  */
 async function portraitWarm(origin: string): Promise<boolean> {
@@ -1276,7 +1276,7 @@ async function portraitWarm(origin: string): Promise<boolean> {
  * The properties the gate sanctions for `pair` at `width` on `route`, by the path each allowance resolved to in the base's
  * walk. The route is required, so no caller can take an allowance limited to other routes.
  * A path that two allowances name takes both their properties: a state takes its page's too, as work-focus does
- * work's `position` on the entry box its own ring departure names (B3's CI).
+ * work's `position` on the entry box its own ring departure names (#200's CI).
  */
 function sanctionedFor(pair: Pair, width: number, base: Walk, route: string): Record<string, string[]> {
     const sanctioned: Record<string, string[]> = {};
@@ -1313,7 +1313,7 @@ async function gate(pair: Pair, origins: { base: string; head: string }, cookies
             ['no JavaScript', '', false, baseNoJs],
         ] as const) {
             const head = await styles(origins.head, stored, pair, viewport, 'head', { js, session: cookies?.head });
-            // F12's note, in every no-JavaScript cell of the Inbox's pairs: its presence and its hold.
+            // #237's note, in every no-JavaScript cell of the Inbox's pairs: its presence and its hold.
             const note = route === 'no JavaScript' && NOTE_PAGES(pair) ? await noteCheck(head, origins.head, viewport, cookies?.head) : null;
             const { allowances, shifts } = geometryFor(pair, viewport.width, route, against.walk);
             const sanctioned = sanctionedFor(pair, viewport.width, against.walk, route);
@@ -1450,7 +1450,7 @@ test.describe('the visitor site', () => {
 
     parity('visitor', VISITOR, () => visitor, { legacy: true, portrait: true });
 
-    // Once, for the record (R2-P2-2): with the scrim on a layer of its own in both builds, does Home's old raster step
+    // Once, for the record: with the scrim on a layer of its own in both builds, does Home's old raster step
     // with its chrome show?
     test('diagnosis: Home with its chrome, with the scrim on its own layer', async () => {
         const pair: Pair = {
@@ -1476,7 +1476,7 @@ test.describe('the visitor site', () => {
         ['--gah-ink, +1 on one channel', '/work', ':root{--gah-ink:#f4f6f6!important}', undefined, undefined],
         // The radius is the frame's, the photo's material (spec §2), so the cover's frame on a series page.
         ["a photograph's corners square", series, '[class*="coverFrame"]{border-radius:0!important}', undefined, undefined],
-        // About's own link labels, under main, and not the nav's (#122's Delta 3 nit): only the labels may differ.
+        // About's own link labels, under main, and not the nav's (#122): only the labels may differ.
         ["About's link underlines red", '/about', 'main a [class*="label"]{text-decoration-color:red!important}', undefined, undefined, { within: '>main:nth-of-type(', property: 'text-decoration-color' }],
         ['a hovered nav link white', '/work', 'nav a:hover{color:#fff!important}', hoverNavLink, undefined],
         ["the intro's grain at .12, with motion allowed", '/', '[class*="grainTexture"]{opacity:.12!important}', undefined, LOADING],
@@ -1566,7 +1566,7 @@ test.describe('the visitor site', () => {
         });
     }
 
-    // Black's page must never pass as Dark (the remap's review, L1): the head on a stored `black` fails both the gate's
+    // Black's page must never pass as Dark (the remap's review): the head on a stored `black` fails both the gate's
     // paint check and its comparison, since Black's layer computes its own styles and tokens.
     test("self-test: Black's page in the head fails the gate as Dark", async () => {
         const pair: Pair = { name: "self-test, Black's page", url: '/work', stateOf: 'work' };
@@ -1629,7 +1629,7 @@ test.describe('the curator and its 503', () => {
             cookies[which] = JSON.stringify((await context.cookies()).map(({ name, value }) => ({ name, value })));
             await context.close();
         }
-        // The fixture as the run built it, items opened and both curators signed in: what F12's reference edit is held to
+        // The fixture as the run built it, items opened and both curators signed in: what #237's reference edit is held to
         // before and after (withReferenceEdit).
         inboxBuilt = snapshotTree(inbox!.root);
     });
@@ -1671,7 +1671,7 @@ test.describe('the curator and its 503', () => {
         }
     });
 
-    // F12's note (NOTE_PAGES) sees what it claims to: each of these, in the head's no-JavaScript Inbox only, must fail
+    // #237's note (NOTE_PAGES) sees what it claims to: each of these, in the head's no-JavaScript Inbox only, must fail
     // the gate's no-JavaScript cell, seen as itself, on loads that settled, with Publish's line there to hold the note
     // to. The colour is Dark's --gah-ink-muted
     // (styles/tokens.css), +1 on blue.

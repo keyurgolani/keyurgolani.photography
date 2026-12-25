@@ -170,7 +170,7 @@ function problemFile(problem: RecordProblem): string {
  */
 export interface ReferenceOptions {
     /**
-     * #181's A10: also tag open Inbox items (`open-inbox`) and staging
+     * #181: also tag open Inbox items (`open-inbox`) and staging
      * entries (`live-staging`), which #15's always-protected set keeps even
      * for a tombstoned asset. Off by default, so the curator's callers see
      * what they always saw. GC and purge turn it on.

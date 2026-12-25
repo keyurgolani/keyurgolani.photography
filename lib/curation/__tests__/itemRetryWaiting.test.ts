@@ -17,7 +17,7 @@ afterEach(async () => {
     for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-describe('a retry the watcher has not made yet (m-415)', () => {
+describe('a retry the watcher has not made yet', () => {
     it('is not offered again until the watcher has taken it', async () => {
         const f = await createCurationFixture();
         cleanups.push(() => f.cleanup());
@@ -40,7 +40,7 @@ describe('a retry the watcher has not made yet (m-415)', () => {
         fs.mkdirSync(path.join(dir, 'applied'), { recursive: true });
         fs.renameSync(path.join(dir, name), path.join(dir, 'applied', name));
         expect(await shown()).toMatchObject({ can: { retry: true }, retryWaiting: null, retried: null });
-        // Said to have failed again only once the build it asked for has (gc-5).
+        // Said to have failed again only once the build it asked for has.
         const registry = await readRegistry(f.root);
         Object.values(registry.photos[f.fresh[0]].revisions[fact.assetRevision!].profiles)[0].state = 'failed';
         await writeRegistry(f.root, registry, registry.version);

@@ -51,7 +51,7 @@ beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
 });
 
-describe('New series… on an item (curator-5)', () => {
+describe('New series… on an item', () => {
     it('makes the series, then approves into it, and never sends the made-up choice', async () => {
         approve = { status: 'done', message: 'Done.' };
         render(item());
@@ -118,7 +118,7 @@ describe('New series… on an item (curator-5)', () => {
     });
 });
 
-describe('New series… for the ticked rows (curator-5)', () => {
+describe('New series… for the ticked rows', () => {
     const open = async () => {
         render(
             <>

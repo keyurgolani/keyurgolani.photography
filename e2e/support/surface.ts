@@ -17,7 +17,7 @@ export interface Surface {
     chrome?: readonly Locator[];
     /**
      * Where the entries draw their target and ring, when it isn't their own box: a stretched link's `::after`, which
-     * covers its whole entry (#171, B3). Their order, size and ring are checked on it. Controls keep their own boxes.
+     * covers its whole entry (#171). Their order, size and ring are checked on it. Controls keep their own boxes.
      */
     pseudo?: Pseudo;
 }

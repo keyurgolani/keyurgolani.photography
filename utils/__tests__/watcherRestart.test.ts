@@ -7,7 +7,7 @@ import { parse } from 'yaml';
 import { REPO_ROOT } from '../../test/helpers/runTsx';
 
 /**
- * A6's review (7a): the watcher exits to re-bind a share that went
+ * #196's review: the watcher exits to re-bind a share that went
  * unreadable or empty, and relies on Docker starting it again, so
  * ci/check-compose.sh pins `restart: always` on image-watcher with
  * ci/compose-restart.jq, which these run against fixtures and the real file.

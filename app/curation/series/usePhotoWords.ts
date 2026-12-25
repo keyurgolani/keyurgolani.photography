@@ -53,7 +53,7 @@ export function usePhotoWords(photos: readonly SequencePhoto[], base: string) {
     }, []);
     const [{ answer, saved, lost, shown }, dispatch, saving] = useActionState(run, { answer: IDLE_WORDS, saved: null, lost: null, shown: '' });
     const { old, press } = useAnswerAmong(answer);
-    /** The finished save that words were typed after: "Saved the words" isn't said beside "Not saved yet" (gc-6). */
+    /** The finished save that words were typed after: "Saved the words" isn't said beside "Not saved yet". */
     const [typedSince, setTypedSince] = useState<WordsActionState | null>(null);
     const typed = () => {
         if (answer.status === 'done' || answer.status === 'unchanged') setTypedSince(answer);

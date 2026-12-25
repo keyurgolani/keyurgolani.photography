@@ -79,7 +79,7 @@ describe('series suggestions', () => {
 
 const P = (n: number) => `ph_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-describe('insertion suggestions (#14, A8)', () => {
+describe('insertion suggestions (#14)', () => {
     const rules = { schemaVersion: 1, series: [{ seriesId: 'ser_harbor', folders: ['trips'] }] };
     const members = (dates: (string | null)[]) => new Map([['ser_harbor', dates.map((capturedDate, index) => ({ photoId: P(index + 1), capturedDate }))]]);
     const placed = (capturedDate: string | null, dates: (string | null)[]) => suggestForNew(input(rules, { capturedDate, seriesMembers: members(dates) })).placement;
@@ -104,7 +104,7 @@ describe('insertion suggestions (#14, A8)', () => {
         expect(placement?.evidence.join(' ')).not.toMatch(/harbor-dawn|\.jpg/);
     });
 
-    it('never places a photograph after itself, when the series already lists it (A8 review N8)', () => {
+    it('never places a photograph after itself, when the series already lists it (#201)', () => {
         const members = [{ photoId: P(1), capturedDate: '2024-05-01' }, { photoId: P(9), capturedDate: '2024-06-15' }, { photoId: P(2), capturedDate: '2024-07-01' }];
         expect(placementFor('2024-06-15', members, 'ser_harbor', AT, P(9)).value).toEqual({ after: P(1) });
         expect(placementFor('2024-08-01', [{ photoId: P(1), capturedDate: '2024-05-01' }, { photoId: P(9), capturedDate: '2024-08-01' }], 'ser_harbor', AT, P(9)).value).toBe('end');

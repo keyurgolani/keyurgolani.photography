@@ -4,7 +4,7 @@ import type { CandidateContent, Issue, RevisionContent, WorkingLayer } from '../
 import { asksForYou, countLine, displayFacts, foldLabel, type LedgerRow, type ScreenView } from '../publish-facts';
 import { buildLedger } from '../publish-view';
 
-// r5 curator-6: a series' photographs told once, over the ledger's own rows,
+// A series' photographs told once, over the ledger's own rows,
 // which count and block as they did. Test values only.
 
 const REV = `rev_${'2'.repeat(64)}`;

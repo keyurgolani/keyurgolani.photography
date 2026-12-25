@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PhotoWords, SequencePhoto, WordsActionState } from '@/lib/curation/series-view';
 
-// Round five (curator-2): a series' photographs with no description, one after another, over the same stood-in server as
+// Round five: a series' photographs with no description, one after another, over the same stood-in server as
 // PhotoWords.test.tsx's: what's typed is never lost, by a lost answer, a reload, Back, Skip or a second tab.
 
 type Status = Exclude<WordsActionState, { status: 'idle' }>['status'];
@@ -82,7 +82,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe('describing a series’ photographs one after another (curator-2)', () => {
+describe('describing a series’ photographs one after another', () => {
     it('shows each large, with focus in its description, and goes on to the next once it’s saved', async () => {
         const entries = window.history.length;
         render(<Page />);

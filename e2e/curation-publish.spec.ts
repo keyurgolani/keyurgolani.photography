@@ -24,7 +24,7 @@ import { waitForHydration } from './support/hydration';
 import { checkSurface } from './support/surface';
 import { expect, test } from './support/test';
 
-// #16's Publish screen (16-3) on both #1 projects, against a real data root
+// #16's Publish screen on both #1 projects, against a real data root
 // its own curator server serves: revision 2 is live, and the draft holds a
 // suggested description nobody has reviewed and a stale review of an order.
 // Each test rebuilds the data root in place, so the servers keep running.
@@ -213,7 +213,7 @@ test('blocks with one link per blocker: five Tab stops before Check it, and each
     await press(page, validate(page), 'Publication blocked');
     await expect(page.getByText('2 changes need you before revision 3 can publish. Revision 2 stays live.')).toBeVisible();
     await expect(page.locator('#publish-reason')).toHaveText('Fix the changes above, then check it again.');
-    // Keyboard: from Open full preview to Check it, the row fixes (A9 gives the stale move a second, Use the published
+    // Keyboard: from Open full preview to Check it, the row fixes (#198 gives the stale move a second, Use the published
     // value), then the two blocker links.
     await page.getByRole('link', { name: /Open full preview/ }).focus();
     const stops: string[] = [];

@@ -2,14 +2,14 @@ import { requireCurator } from '@/lib/curation/auth';
 import { loadInboxSummary } from '@/lib/curation/inbox';
 
 /**
- * #14 (v2.0.0 A8): the Inbox's summary, which the page's 60 s poll reads
+ * #14: the Inbox's summary, which the page's 60 s poll reads
  * (lib/curation/inbox-watch.ts): the counts, the watcher, and for the item
  * the page has open, its ID, version and status. Only what the Inbox page
  * already shows, so never a path, a file name, a photo ID or a revision.
  * It also answers `cursor`, the newest arrival sequence (lib/curation/
  * arrivals.ts), and given `since`, a cursor it answered before, how many
  * items needing judgment arrived after it. A cursor it didn't issue, ahead
- * of its own or not a whole number, is a 400 (A8 review, 4a).
+ * of its own or not a whole number, is a 400 (#201's review).
  *
  * requireCurator() runs first, before the query or the data root is read, so
  * on `web`, where the flag is never on, and for any request the boundary

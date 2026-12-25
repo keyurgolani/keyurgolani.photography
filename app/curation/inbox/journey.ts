@@ -134,7 +134,7 @@ export function forgetPicks(picks: readonly string[]): void {
     }
 }
 
-/** The list's filters and page in this tab's URL (#14, A8), so moving on keeps the list as the curator left it. */
+/** The list's filters and page in this tab's URL (#14), so moving on keeps the list as the curator left it. */
 function listQuery(): string {
     if (typeof window === 'undefined') return '';
     const from = new URLSearchParams(window.location.search);

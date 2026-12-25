@@ -13,7 +13,7 @@ import { hasErrorCode } from '../storage/fsx';
 
 export interface PendingMerge {
     decisionId: string;
-    /** A bind's merge, or a restore's (A5). */
+    /** A bind's merge, or a restore's (#192). */
     kind: 'bind' | 'restore';
     /** The photo the merge gives this one's bytes to. */
     into: string;
@@ -28,7 +28,7 @@ export async function pendingMergeOf(root: string, photoId: string): Promise<Pen
     for (const file of await readPendingDecisions(root)) {
         if (file.raw === null) throw new Error(`The identity decision ${file.name} can't be read, so nothing shows whether it merges ${photoId}`);
         const decision = file.decision;
-        // A5: a restore merges the duplicate it names into the archived photograph, as a bind's merge does.
+        // #192: a restore merges the duplicate it names into the archived photograph, as a bind's merge does.
         if ((decision?.type === 'bind' || decision?.type === 'restore') && decision.merge === photoId) return { decisionId: decision.decisionId, kind: decision.type, into: decision.photoId, path: decision.path };
     }
     return null;
@@ -53,7 +53,7 @@ export async function pendingBindOf(root: string, photoId: string): Promise<Pend
 }
 
 /**
- * m-257: the answer already waiting for the file at `at`, or null: the photograph a bind gives it to, or `to` null for
+ * The answer already waiting for the file at `at`, or null: the photograph a bind gives it to, or `to` null for
  * one that makes it a new photograph. A decision file that can't be read could be one, so it throws.
  */
 export async function pendingAnswerAt(root: string, at: string): Promise<{ to: string | null } | null> {
@@ -66,7 +66,7 @@ export async function pendingAnswerAt(root: string, at: string): Promise<{ to: s
 }
 
 /**
- * A5: the pending restore decision that brings `photoId` back, or null, so a
+ * #192: the pending restore decision that brings `photoId` back, or null, so a
  * second duplicate's approval isn't written beside it. A decision file that
  * can't be read could be one, so it throws.
  */

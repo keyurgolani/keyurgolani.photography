@@ -758,7 +758,7 @@ describe('reconcile: decision files', () => {
     });
 });
 
-describe('reconcile: restore (#17, A5)', () => {
+describe('reconcile: restore (#17)', () => {
     /** An archived photo whose bytes came back at `at`, which a pass made a new photo, a duplicate of it. */
     function archivedAndBack(at: string, inspection = image('A')) {
         const r = seeded({ 'a.jpg': 'A' });
@@ -829,7 +829,7 @@ describe('reconcile: restore (#17, A5)', () => {
     });
 });
 
-describe('reconcile: other pixels suggested for a missing photo (#17, A5)', () => {
+describe('reconcile: other pixels suggested for a missing photo (#17)', () => {
     const at = (when: string) => {
         const inspection = image(`dated ${when}`);
         return { ...inspection, curatorOnly: { ...inspection.curatorOnly, dateTimeOriginal: { value: when, source: 'test' } } };
@@ -886,7 +886,7 @@ describe('reconcile: other pixels suggested for a missing photo (#17, A5)', () =
     });
 });
 
-describe('the registry after a restore and a suggestion, read by v1.7.x (#183, A5 review)', () => {
+describe('the registry after a restore and a suggestion, read by v1.7.x (#183, #192)', () => {
     // The registry's fields at v1.7.0 (lib/identity/types.ts at 0de8ab31). Its reader there, readStoredRegistry(), is
     // the one this build runs: lib/identity/registry.ts hasn't changed since.
     const V1 = {

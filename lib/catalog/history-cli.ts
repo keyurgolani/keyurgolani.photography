@@ -12,7 +12,7 @@ import { REVISION_ID_RE } from './schema';
 import type { CommandResult } from './sequence-commands';
 
 /**
- * `photos history` and `photos rollback`, #15's 15-2: their argv parsing
+ * `photos history` and `photos rollback`, #15: their argv parsing
  * and report text, kept here so tests can run them in-process. Nothing but
  * the CLI and its tests imports this module.
  */
@@ -30,7 +30,7 @@ export interface RollbackArgs {
 
 /**
  * `--accept`: registered editorial rule IDs, and `verify.failed` for a
- * target whose recorded `photos verify` failed (#181's A7). Anything else is
+ * target whose recorded `photos verify` failed (#181). Anything else is
  * a usage error, so a typo never reads as an accept.
  */
 function acceptArgs(values: readonly string[]): string[] {
@@ -252,7 +252,7 @@ export const HISTORY_JSON_SCHEMA_VERSION = 1;
  * `photos history [--json] [--limit <n>] [--revisions]`: read without a lock
  * and writing nothing. `--limit` shows the newest n activations, still
  * oldest first; `--revisions` adds each revision's rollback eligibility
- * (#181's A7), planned as a rollback would plan it; `--json` prints both as
+ * (#181), planned as a rollback would plan it; `--json` prints both as
  * one versioned object. Exits 0, 3 when the data root isn't ready, and 4
  * when an activation record, the active pointer, or a revision file is
  * damaged or can't be read, after printing what it could. With --limit,
@@ -341,7 +341,7 @@ function refLines(plan: RollbackPlan): string[] {
 export function planLines(plan: RollbackPlan, accepted: readonly string[] = []): string[] {
     const lines = [`[photos] ${plan.outcome}: ${plan.message}`, ...refLines(plan)];
     if (plan.outcome === 'READY' || plan.outcome === 'VALIDATION_FAILED' || plan.outcome === 'VERIFY_FAILED') lines.push(...changeLines(plan));
-    // #181's A7: what the recorded verify found, past the first, which the refusal's message names.
+    // #181: what the recorded verify found, past the first, which the refusal's message names.
     if (plan.outcome === 'VERIFY_FAILED') for (const problem of (plan.verify?.problems ?? []).slice(1, PRINTED_ISSUES)) lines.push(`Its last photos verify also found: ${problem}`);
     if (plan.editorial.length) {
         const marked = plan.editorial.map((rule) => `${rule} (${accepted.includes(rule) ? 'accepted' : 'not accepted'})`);
@@ -389,7 +389,7 @@ export async function runRollbackCommand(dataRoot: string, args: RollbackArgs, i
         return exitCode;
     }
     const accept = args.accept ?? [];
-    // #181's A7: --accept verify.failed takes a target the verify record refuses on as if it were READY. rollback()
+    // #181: --accept verify.failed takes a target the verify record refuses on as if it were READY. rollback()
     // checks the record again under the lock.
     const verifyAccepted = plan.outcome === 'VERIFY_FAILED' && accept.includes(VERIFY_FAILED_ACCEPT) && plan.target !== null && plan.active !== null;
     const shown: RollbackPlan = verifyAccepted && plan.target && plan.active

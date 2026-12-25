@@ -13,7 +13,7 @@ import { createCurationSink } from '../sink';
 import { createCurationFixture, type CurationFixture } from './curationFixtures';
 
 /**
- * A6's review (11-05), on the inbox's side: --check fails closed on the
+ * #196's review (11-05), on the inbox's side: --check fails closed on the
  * heartbeat's library result, an io-error item closes when the file reads
  * again, the outage requeue is keyed on the outage and survives a restart,
  * a dismissed library item comes back with the next refused pass, and the
@@ -42,7 +42,7 @@ const beat = (f: CurationFixture, lastPassResult: PassResult, progressAgoMs = 30
     writeWatcherHeartbeat(f.root, { pid: 1, hostname: 'fixture', lastPassAt: iso(NOW - 30_000), lastPassResult, passStartedAt: null, heartbeatAt: iso(NOW - 30_000), lastProgressAt: iso(NOW - progressAgoMs), legacyDerivatives: false });
 const check = async (f: CurationFixture) => JSON.parse((await runStatusCommand({ dataRoot: f.root }, { check: true, json: true, clock })).output) as { check: { ok: boolean; problems: { code: string; message: string }[]; counts: { permanent: number } } };
 
-describe('review 3: --check fails closed on the heartbeat', () => {
+describe('--check fails closed on the heartbeat', () => {
     it.each(['library-unavailable', 'library-empty'] as const)('fails on a last pass of %s with no item to say so', async (result) => {
         const f = await fixture();
         await beat(f, result);
@@ -82,7 +82,7 @@ describe('review 3: --check fails closed on the heartbeat', () => {
     });
 });
 
-describe('review 8: an io-error item closes when the file reads again', () => {
+describe('an io-error item closes when the file reads again', () => {
     it('closes as resolved on io-recovered, with the same key', async () => {
         const f = await fixture();
         const photoId = f.fresh[0];
@@ -102,7 +102,7 @@ describe('review 8: an io-error item closes when the file reads again', () => {
     });
 });
 
-describe('review 2a: the outage requeue', () => {
+describe('the outage requeue', () => {
     it('hands the outage id to beforeClose before the item closes, and survives a restart, once per outage', async () => {
         const f = await fixture();
         const registry = await readRegistry(f.root);

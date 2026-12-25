@@ -7,7 +7,7 @@ import { hasErrorCode, PRIVATE_DIR_MODE } from '../storage/fsx';
 import { LibraryRootMissingError, scanLibrary, SOURCE_EXTENSIONS, UNSUPPORTED_EXTENSIONS } from './scan';
 
 /**
- * `photos legacy-derivatives` (#15, v2.0.0 A12): the manifest that says which
+ * `photos legacy-derivatives` (#15): the manifest that says which
  * of the legacy folders a watcher before v1.7.0 wrote may move out of the
  * library, for scripts/host/legacy-move-aside.sh. Those folders carry no
  * marker of their own, and a name is never enough: on a case-insensitive disk

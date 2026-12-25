@@ -10,7 +10,7 @@ import { checkSurface } from './support/surface';
 import { expect, test } from './support/test';
 import type { Browser, Page } from '@playwright/test';
 
-// #14's 14-2: the curator's `Secure` session cookie over plain http on
+// #14: the curator's `Secure` session cookie over plain http on
 // loopback, as the owner's SSH tunnel serves it. The curator listens on
 // 127.0.0.1 only. For each name the tunnel answers to, `localhost` and
 // `127.0.0.1`, the browser has to keep the cookie the login sets and send

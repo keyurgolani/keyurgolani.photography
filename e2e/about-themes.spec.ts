@@ -3,10 +3,10 @@ import { CATALOG_ORIGIN } from './support/catalog-home';
 import { waitForHydration } from './support/hydration';
 import { expect, test } from './support/test';
 
-// About in every theme, rendered (#126's Delta 1, M2'): the page's ground under the body too, the nav's bottom line,
+// About in every theme, rendered (#126's Delta 1): the page's ground under the body too, the nav's bottom line,
 // the portrait's frame ground and its caption, and the link boxes at rest and lit. aboutThemes.test.ts parses the
 // tokens; this reads what the browser paints from them. Dark is the shell's own dark, as on Home and Work. No theme lights
-// a link until it is pointed at. Black draws no line (the OLED spec §3, C2-5): no hairline under the nav, and no box round
+// a link until it is pointed at. Black draws no line (the OLED spec §3): no hairline under the nav, and no box round
 // a link until it lights.
 
 test.describe.configure({ mode: 'serial' });

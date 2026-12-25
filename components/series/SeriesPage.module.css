@@ -417,7 +417,7 @@
 /* Hover parity: focus marks an entry, and the next series, the same way a pointer does, on its frame and under its title.
    No scaling
    either way. In Dark and Black, a 1 px ring on the photograph's own edge; where a theme has a surround, the surround
-   stays and a 1 px outline rings it from outside its room, never through its mat (R2-P3-2). */
+   stays and a 1 px outline rings it from outside its room, never through its mat. */
 :is(.entry, .nextLink):focus-visible .thumbFrame {
   box-shadow: var(--thumb-mark);
   outline: var(--gah-mark-outline, none);
@@ -512,7 +512,7 @@
   margin-top: clamp(2rem, 5vw, 3rem);
 }
 
-/* B5's Show earlier, after a deep entry (?photo=): above the first loaded entry, under the Sequence heading. */
+/* #195's Show earlier, after a deep entry (?photo=): above the first loaded entry, under the Sequence heading. */
 .earlier {
   display: flex;
   flex-wrap: wrap;
@@ -701,9 +701,9 @@
   }
 }
 
-/* Black: the cover meets the screen's edge (the OLED review's P1-2), to the left at 1440 and edge to edge on a phone;
-   the copy and the note keep their gutter (C2-3). Its ring and its hover mark draw inside, so the edge never clips
-   them, on an overlay above the print, since an inset shadow on the frame paints under the photograph (C2-1c). */
+/* Black: the cover meets the screen's edge (the OLED review), to the left at 1440 and edge to edge on a phone;
+   the copy and the note keep their gutter. Its ring and its hover mark draw inside, so the edge never clips
+   them, on an overlay above the print, since an inset shadow on the frame paints under the photograph. */
 :global(html[data-theme='black']) .stage {
   margin-inline: calc(-1 * var(--site-gutter));
   --series-cover-mark: none;
@@ -713,16 +713,16 @@
   padding-inline: var(--site-gutter);
 }
 
-/* The outline stays, transparent and inset, so forced colours, which drop the shadows, still show the ring (C2-1b). */
+/* The outline stays, transparent and inset, so forced colours, which drop the shadows, still show the ring. */
 :global(html[data-theme='black']) .coverLink:focus-visible {
   outline-color: transparent;
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 /* The ring is an overlay above the print, so the photograph can't paint over it: the light line at the edge, where the
-   screen's black frames it, and the dark band inside it, where a pale print meets it (P1-1). The overlay carries a
+   screen's black frames it, and the dark band inside it, where a pale print meets it. The overlay carries a
    transparent outline too: forced colours drop the shadows and paint it in the system's colour, above the print, where
-   the link's own outline would sit under it (C2-1b). */
+   the link's own outline would sit under it. */
 :global(html[data-theme='black']) .coverLink:focus-visible .coverFrame::after {
   content: '';
   position: absolute;
@@ -859,7 +859,7 @@
 }
 
 /* A missing photograph keeps its edge and its diagonal in the strong rule, since Black's plain rule is transparent, so
-   the box never reads as a photograph still loading (C2-6.5). */
+   the box never reads as a photograph still loading. */
 :global(html[data-theme='black']) .thumbFrame.fallback,
 :global(html[data-theme='black']) .coverFrame.fallback {
   background: linear-gradient(to top right, transparent calc(50% - 0.5px), var(--gah-rule-strong) calc(50% - 0.5px), var(--gah-rule-strong) calc(50% + 0.5px), transparent calc(50% + 0.5px)), var(--gah-surface);

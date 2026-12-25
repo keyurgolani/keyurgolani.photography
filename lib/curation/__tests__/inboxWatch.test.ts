@@ -15,7 +15,7 @@ import {
 } from '../inbox-watch';
 import type { ReadyInboxSummary } from '../inbox-view';
 
-// #14's A8: the Inbox's poll of /api/curation/inbox/summary, on A9's model. One check at a time, none while the tab is
+// #14: the Inbox's poll of /api/curation/inbox/summary, on #198's model. One check at a time, none while the tab is
 // hidden or the browser is offline, a 15 s gap on refocus, a check at once on coming back online (2 s apart at most),
 // errors backing off to 10 minutes, five in a row or 120 checks and it stops, and quietly once the server says the
 // session is gone.
@@ -364,7 +364,7 @@ describe('the Inbox watch', () => {
         expect(h.state.maxInFlight).toBe(1);
     });
 
-    it('starts again from wake() after errors stopped it, at the backoff cap (A8 review S5)', async () => {
+    it('starts again from wake() after errors stopped it, at the backoff cap (#201)', async () => {
         const errors = Array.from({ length: INBOX_WATCH_MAX_ERRORS }, () => new Error('down'));
         const h = harness(errors);
         h.watch.start();
@@ -479,7 +479,7 @@ describe('what the watch says', () => {
         expect(news).toMatchObject({ arrival: '3 new items need a decision.', line: '' });
         expect(inboxNews(page, { kind: 'summary', summary: summary({ arrived: 1 }) }, new Set()).arrival).toBe('1 new item needs a decision.');
         expect(inboxNews(page, { kind: 'summary', summary: summary({ arrived: 3 }) }, new Set(news.keys)).arrival).toBe('');
-        // Arrivals, not the net count (A8 review B4): one came in while another was decided elsewhere.
+        // Arrivals, not the net count (#201's review): one came in while another was decided elsewhere.
         expect(inboxNews(page, { kind: 'summary', summary: summary({ needsJudgment: 2, arrived: 1 }) }, new Set()).arrival).toBe('1 new item needs a decision.');
         // And a count that went up only because the page's own count was out of date says nothing.
         expect(inboxNews(page, { kind: 'summary', summary: summary({ needsJudgment: 9, arrived: 0 }) }, new Set())).toMatchObject({ arrival: '', line: '' });
@@ -518,7 +518,7 @@ describe('what the watch says', () => {
 
     it('flags the open item once it changed or left, for the alert, never in the polite line', () => {
         const moved = inboxNews(page, { kind: 'summary', summary: summary({ item: { id: ID, version: 4, status: 'deferred' } }) }, new Set());
-        // With the version the page showed, so the item raises its alert only while it still shows that one (S4).
+        // With the version the page showed, so the item raises its alert only while it still shows that one.
         expect(moved).toMatchObject({ itemChanged: true, line: '', changedFrom: 3 });
         expect(inboxNews(page, { kind: 'summary', summary: summary({ item: null }) }, new Set()).itemChanged).toBe(true);
         expect(inboxNews(page, { kind: 'summary', summary: summary({ item: { id: ID, version: 4, status: 'open' } }) }, new Set(moved.keys)).itemChanged).toBe(false);
@@ -527,7 +527,7 @@ describe('what the watch says', () => {
 
     it('says offline once, and back online once, and nothing for a server error', () => {
         const offline = inboxNews(page, { kind: 'offline' }, new Set());
-        // One wording for the line and the notice (N6).
+        // One wording for the line and the notice.
         expect(offline).toMatchObject({ offline: true, line: OFFLINE_TEXT });
         expect(inboxNews(page, { kind: 'offline' }, new Set(offline.keys)).line).toBe('');
         expect(inboxNews(page, { kind: 'summary', summary: summary() }, new Set(offline.keys))).toMatchObject({ offline: false, line: 'Back online. The inbox is checking for changes again.' });

@@ -44,7 +44,7 @@ describe('npm run test:budgets', () => {
   it('measures on a phone whose screen is its viewport, as image-sizes.spec.ts does', async () => {
     // The project's Desktop Chrome use gives a context a 1920x1080 screen. Under a 390 px phone, Chromium's preload
     // scanner resolves width=device-width to the screen, so the Viewer's preload took w1920 before the page took w1200:
-    // 532,480 declared bytes against 400 KiB, a phone no visitor has (CI run 42144161615; B2's 42014654268).
+    // 532,480 declared bytes against 400 KiB, a phone no visitor has (CI run 42144161615; #193's 42014654268).
     const spec = await read('e2e/budgets/budgets.spec.ts');
     expect(spec).toContain('const screenOf = (viewport: { width: number; height: number }) => ({ viewport, screen: viewport });');
     const profiles = spec.slice(spec.indexOf('const PROFILES'), spec.indexOf('};', spec.indexOf('const PROFILES')));

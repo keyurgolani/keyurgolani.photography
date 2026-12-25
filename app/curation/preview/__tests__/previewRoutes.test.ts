@@ -307,7 +307,7 @@ describe('signed in', () => {
         expect(text).toContain(`"${base}/api/catalog/series/${LONG}/pages/`);
         expect(text).not.toMatch(/"\/(media|work|api)\//);
         expect(text).not.toContain(activeId);
-        // Close names the photograph shown, under the preview too (B5).
+        // Close names the photograph shown, under the preview too (#195).
         expect(viewer.props).toMatchObject({ closeHref: expect.stringMatching(new RegExp(`^${base}/work/${LONG}\\?photo=ph_[0-9a-f-]{36}$`)), previousHref: null, nextHref: expect.stringMatching(new RegExp(`^${base}/work/${LONG}/photo/`)) });
     });
 

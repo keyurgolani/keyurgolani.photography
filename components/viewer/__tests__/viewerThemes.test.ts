@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import postcss, { type Declaration, type Rule } from 'postcss';
 import { describe, expect, it } from 'vitest';
 
-// The Viewer in each theme (spec §3 and §5, R2-P1-1), from StoryViewer.module.css itself: Dark sets nothing and
+// The Viewer in each theme (spec §3 and §5), from StoryViewer.module.css itself: Dark sets nothing and
 // falls back to today's values, the other three each set their whole room, and every text and control pair reads.
 
 const CSS = fs.readFileSync(fileURLToPath(new URL('../StoryViewer.module.css', import.meta.url)), 'utf8');
@@ -110,7 +110,7 @@ describe('the Viewer in Black (OLED)', () => {
     expect(viewer['--gah-surround-lg'], 'no mat').toBeUndefined();
     expect(viewer['--gah-room-lg'], 'no room for one').toBeUndefined();
     expect(viewer['--gah-viewer-image-outline'], 'a transparent hairline, for forced colours').toBe('1px solid transparent');
-    // A stale record ratio letterboxes on the black, where the bars are invisible, instead of stretching (L3').
+    // A stale record ratio letterboxes on the black, where the bars are invisible, instead of stretching.
     expect(viewer['--gah-viewer-fit']).toBe('contain');
     // Its own ground, ink, label and strong rule are the site's Black, aliased.
     for (const [name, gah] of [['--cc-ground', '--gah-ground'], ['--cc-ink', '--gah-ink'], ['--cc-label', '--gah-label'], ['--cc-rule-strong', '--gah-rule-strong']]) {

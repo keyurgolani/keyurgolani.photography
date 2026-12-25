@@ -11,11 +11,11 @@ export type WorkEntryLinkProps = Omit<IntentPrefetchLinkProps, 'onFocus' | 'onBl
  * focus has landed on its link, if some of it is off screen. The browser
  * scrolls only the title into view, and Chromium does that after the focus
  * event, centring it on Tab, so Shift+Tab back up the list could leave the
- * cover's top above the screen, and Tab down it could too (B3's body, item
- * 93). So it measures in the next frame, once the browser has scrolled, and
+ * cover's top above the screen, and Tab down it could too
+ * (#212). So it measures in the next frame, once the browser has scrolled, and
  * does nothing if focus has moved on. How far it scrolls is bringIntoRoom()'s.
  * The box is the entry grown by however far the link's ::after, its target
- * and focus ring (B3), reaches past it, --work-reach (6 px or the
+ * and focus ring (#200), reaches past it, --work-reach (6 px or the
  * surround, and half a rem) in most themes.
  */
 function revealEntry(link: HTMLElement): void {
@@ -29,7 +29,7 @@ function revealEntry(link: HTMLElement): void {
 }
 
 /**
- * Work's entry link (#171): B3's heading link, prefetching on intent (B10),
+ * Work's entry link (#171): #200's heading link, prefetching on intent (#212),
  * and revealing its entry on keyboard focus. Focus from a click or a tap,
  * which isn't :focus-visible, doesn't reveal, and neither does the window
  * coming back into focus onto the link it left.

@@ -6,13 +6,13 @@ import { importGraph } from '../../../test/helpers/importGraph';
 import { REPO_ROOT } from '../../../test/helpers/runTsx';
 
 /**
- * A9 (#182): `photos diff` and `photos review` live in ledger-cli.ts, which
+ * #182: `photos diff` and `photos review` live in ledger-cli.ts, which
  * only the photos CLI and its tests import, so no page, route or server
  * action under app/ may reach it by any path. The screen's "Use the
  * published value" goes through the shared writer, use-published.ts, from
  * its server action only: the view that builds the rows reads the pure
  * rules, never the writer or its locks. History's Put the old one back
- * (r5 curator-7) is split the same way: old-value-rules.ts and old-value.ts.
+ * is split the same way: old-value-rules.ts and old-value.ts.
  */
 
 const LEDGER_CLI = /^lib\/catalog\/ledger-cli\.ts$/;

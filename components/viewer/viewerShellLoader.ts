@@ -13,7 +13,7 @@ import ViewerShellFallback from './ViewerShellFallback';
  * series page on screen until the shell resolves. Neither rejects. When the chunk fails, or the styles don't apply in
  * time, the modal's settles on ViewerShellFallback, which loads the photo's own page, and the next intent asks again.
  * A page's never settles: hydration then stays waiting over the server's HTML, which has the Viewer's styles and whose
- * Close, Previous and Next are plain links, rather than rendering a shell it can't match (#128's review, L7).
+ * Close, Previous and Next are plain links, rather than rendering a shell it can't match (#128's review).
  */
 export type ViewerShellComponent = (props: { mode: ViewerMode; linkOf?: LinkOf; children: ReactNode }) => ReactNode;
 

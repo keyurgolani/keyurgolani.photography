@@ -120,7 +120,7 @@ describe('held items on the Inbox (#17)', { timeout: 60_000 }, () => {
         expect(view.selected).toMatchObject({ held: true, release: true });
     });
 
-    it('lists held items after what needs a decision, and opens none by itself with no filter (m-249)', async () => {
+    it('lists held items after what needs a decision, and opens none by itself with no filter', async () => {
         const { held } = await heldWorld();
         const view = await ready(await loadInbox(null));
         const at = view.items.map((item) => item.held);

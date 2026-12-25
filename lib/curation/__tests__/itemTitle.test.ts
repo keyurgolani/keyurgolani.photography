@@ -19,7 +19,7 @@ async function world() {
     return { ...w, record, elsewhere };
 }
 
-describe('a title given with the approval (m-256)', () => {
+describe('a title given with the approval', () => {
     it('goes into the draft with the approval, cleaned and reviewed as the description is', async () => {
         const w = await world();
         expect(await w.send('approve', { ...FORM, title: '  Low tide ', description: 'Boats on sand.' })).toMatchObject({ status: 'done' });

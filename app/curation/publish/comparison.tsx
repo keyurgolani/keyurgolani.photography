@@ -51,7 +51,7 @@ function OrderBlock({ compare, side }: { compare: OrderCompare; side: 'before' |
 }
 
 /**
- * A9: one side of a text change, its words kept as they are and the rest in
+ * #198: one side of a text change, its words kept as they are and the rest in
  * `<del>` (the published side) or `<ins>` (the draft's), each with a hidden
  * word a screen reader says, since most don't announce the elements.
  */

@@ -13,7 +13,7 @@ const description = () => screen.getByLabelText('Draft description');
 const type = (text: string) => fireEvent.change(description(), { target: { value: text } });
 const closed = (version: number, status: string) => ({ version, status, can: { ...CAN, approve: false, edit: false, defer: false, dismiss: false, reopen: true } }) as unknown as Partial<InboxDetail>;
 
-describe('words typed and not saved, through an action that saves none of them (m-429)', () => {
+describe('words typed and not saved, through an action that saves none of them', () => {
     it('are still there after Decide later, then Reopen', async () => {
         const move = vi.spyOn(navigation, 'replace').mockImplementation(() => undefined);
         try {

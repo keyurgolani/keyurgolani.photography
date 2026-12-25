@@ -42,7 +42,7 @@ describe('PreviewFrame', () => {
         expect(screen.getByRole('region', { name: 'Visitor preview' })).toHaveStyle({ height: '32rem' });
     });
 
-    // 16-3: the Publish screen's panel names the region itself, keeps the frame out of the Tab order, and says "Live" once live.
+    // #16: the Publish screen's panel names the region itself, keeps the frame out of the Tab order, and says "Live" once live.
     it('drops its own region label when embedded, leaves the Tab order when asked, and takes the marker and title it is given', () => {
         render(<PreviewFrame src={SRC} embedded focusable={false} marker="Live, revision 19" title="The live site, revision 19" />);
         expect(screen.queryByRole('region', { name: 'Visitor preview' })).toBeNull();
@@ -59,7 +59,7 @@ describe('PreviewFrame', () => {
         expect(screen.getByTitle('Visitor preview of the draft catalog')).not.toHaveAttribute('inert');
     });
 
-    // A9 (#182): the full preview's toolbar.
+    // #182: the full preview's toolbar.
     it('has Fit, Desktop and Mobile presets as pressed buttons, the short hash, and Back to Publish', () => {
         render(<PreviewFrame src={SRC} draftHash="1a2b3c4d" presets backHref="/curation/publish" />);
         const group = screen.getByRole('group', { name: 'Frame size' });
@@ -117,7 +117,7 @@ describe('PreviewFrame', () => {
         for (const part of screen.getByRole('group', { name: 'Frame size' }).querySelectorAll<HTMLElement>('button *')) part.style.display = 'block';
     };
 
-    it('names each preset the same once the stylesheet lays it out (A9 CI fix)', () => {
+    it('names each preset the same once the stylesheet lays it out (#198)', () => {
         render(<PreviewFrame src={SRC} presets />);
         // A block's text joins a name with a space around it, so a visually hidden ", 1440 by 900" read "Desktop , 1440 by 900".
         asLaidOut();
@@ -126,7 +126,7 @@ describe('PreviewFrame', () => {
         expect(screen.getByRole('button', { name: 'Fit the window' })).toBeInTheDocument();
     });
 
-    it('names each preset with its visible text, exactly, laid out or not (WCAG 2.5.3, axe label-content-name-mismatch; A9 CI fix)', () => {
+    it('names each preset with its visible text, exactly, laid out or not (WCAG 2.5.3, axe label-content-name-mismatch; #198)', () => {
         render(<PreviewFrame src={SRC} presets />);
         const buttons = within(screen.getByRole('group', { name: 'Frame size' })).getAllByRole('button');
         expect(buttons.map(visibleText)).toEqual(['Fit the window', 'Desktop 1440 × 900', 'Mobile 390 × 844']);
@@ -135,7 +135,7 @@ describe('PreviewFrame', () => {
         for (const button of buttons) expect(nameOf(button), visibleText(button)).toBe(visibleText(button));
     });
 
-    it("keeps the Publish panel's markup as it was before A9: a <p> toolbar holding the marker alone, then the picture (A9 CI fix)", () => {
+    it("keeps the Publish panel's markup as it was before #198: a <p> toolbar holding the marker alone, then the picture (#198)", () => {
         // Dark parity matches elements by tag and position, so a <div> toolbar moved every path under the panel's frame.
         const { container } = render(<PreviewFrame src={SRC} embedded focusable={false} marker="Draft" />);
         const frame = container.firstElementChild as HTMLElement;
@@ -144,7 +144,7 @@ describe('PreviewFrame', () => {
         expect(frame.children[1]).toHaveAttribute('role', 'img');
     });
 
-    it('keeps the full toolbar a <p> too, holding only phrasing content, so nothing in it breaks the paragraph (A9 CI fix)', () => {
+    it('keeps the full toolbar a <p> too, holding only phrasing content, so nothing in it breaks the paragraph (#198)', () => {
         const { container } = render(<PreviewFrame src={SRC} draftHash="1a2b3c4d" presets backHref="/curation/publish" />);
         const toolbar = (container.firstElementChild as HTMLElement).children[0] as HTMLElement;
         expect(toolbar.tagName).toBe('P');
@@ -152,7 +152,7 @@ describe('PreviewFrame', () => {
         expect(within(toolbar).getByRole('group', { name: 'Frame size' }).tagName).toBe('SPAN');
     });
 
-    it("gives the full toolbar's controls room for their focus ring above and below, and the Publish panel's toolbar none (A9 CI fix)", () => {
+    it("gives the full toolbar's controls room for their focus ring above and below, and the Publish panel's toolbar none (#198)", () => {
         // The toolbar opens the page and is as tall as its 44 px controls, so a ring drawn outside a preset went above the
         // viewport's top edge (contract rule 4). The room is the ring's own: its width plus its offset.
         expect(STYLES.get(".frame:not([data-embedded='true']) .toolbar")).toMatchObject({ 'padding-block': 'calc(var(--focus-ring-width) + var(--focus-ring-offset))' });

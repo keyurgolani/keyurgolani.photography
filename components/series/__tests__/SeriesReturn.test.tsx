@@ -373,7 +373,7 @@ describe('closing the intercepted Viewer over the mounted page', () => {
     });
 });
 
-describe('?photo= (#5, #6 deep entry, B5)', () => {
+describe('?photo= (#5, #6 deep entry)', () => {
     const at = (search: string, state: object = NEXT_KEYS) => window.history.replaceState({ ...state }, '', `/work/harbor${search}`);
     const stored = (record: object, extra: object = {}) => ({ ...NEXT_KEYS, ...extra, [RETURN_KEY]: record });
 

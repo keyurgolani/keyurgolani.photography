@@ -1,5 +1,5 @@
 /**
- * A9's text diff for the Publish screen (#182): the words a change keeps,
+ * #198's text diff for the Publish screen (#182): the words a change keeps,
  * removes and adds, which the screen shows as `<del>` and `<ins>`. Pure and
  * client-safe. Words and the spaces between them are the units, so a
  * changed word reads whole, and runs of one kind are merged.
@@ -68,7 +68,7 @@ export function textDiff(before: string | null, after: string | null): TextPart[
     return parts;
 }
 
-/** What a part shows: a change of spacing alone says so in words, never as an empty mark (A9 review). */
+/** What a part shows: a change of spacing alone says so in words, never as an empty mark (#198's review). */
 export function shownText(part: TextPart): string {
     return part.type !== 'same' && part.text.trim() === '' ? 'whitespace changed' : part.text;
 }

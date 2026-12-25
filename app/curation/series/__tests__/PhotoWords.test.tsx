@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PhotoWords, SeriesOrderView, WordsActionState } from '@/lib/curation/series-view';
 
-// Round four (m-282): a placed photograph's words, changed in its own row, over a server stood in for that keeps the
+// Round four: a placed photograph's words, changed in its own row, over a server stood in for that keeps the
 // photographs' words and versions, so what's sent, what's kept in the tab, where focus goes and what Put it back
 // offers are checked here. What the save itself does is lib/curation/__tests__/photoWords.test.ts's.
 
@@ -76,7 +76,7 @@ beforeEach(() => {
     Object.assign(server, { order: order(), before: new Map(), forms: [], next: null, hold: null });
 });
 
-describe('a photograph’s words, in its row (m-282)', () => {
+describe('a photograph’s words, in its row', () => {
     it('opens from its name, saves what’s typed at the photograph’s own version, and gives the name focus back', async () => {
         render(<Page />);
         expect(button('Photo 1, 1: change its words')).toHaveAttribute('aria-expanded', 'false');
@@ -200,7 +200,7 @@ describe('a photograph’s words, in its row (m-282)', () => {
         expect(button('Put it back: Night ferry had other words before')).toBeInTheDocument();
     });
 
-    it('turns “Saved the words” into the quiet Put it back line at the first key typed in any photograph’s words (gc-6)', async () => {
+    it('turns “Saved the words” into the quiet Put it back line at the first key typed in any photograph’s words', async () => {
         render(<Page />);
         await open('Photo 1');
         type('Title', 'Night ferry');
@@ -219,7 +219,7 @@ describe('a photograph’s words, in its row (m-282)', () => {
         expect(screen.getByRole('status')).toHaveTextContent('Another change is being written.');
     });
 
-    it('drops “changed since” once Refresh has read the photograph again, and keeps it until then (gc-3)', async () => {
+    it('drops “changed since” once Refresh has read the photograph again, and keeps it until then', async () => {
         // At a version no other test's lost press was from.
         const mine = { ...order(), photos: [photo(1, { version: 8 }), photo(2), photo(3, null)] };
         server.order = mine;

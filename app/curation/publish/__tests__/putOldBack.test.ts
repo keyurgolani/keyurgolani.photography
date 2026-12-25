@@ -12,7 +12,7 @@ import { folderBytes } from '@/test/helpers/folderBytes';
 import { setDataDir } from '@/test/helpers/tempDataRoot';
 import { BREAKWATER, createPublishFixture, fixBoth, LOW_TIDE, LOW_TIDE_IDS, publishFromCli, reopenBreakwater, SALT_ROADS, SALT_ROADS_IDS, type PublishFixture } from '@/test/helpers/publishFixture';
 
-// r5 curator-7 on real data roots: what the live revision changed, and Put
+// On real data roots: what the live revision changed, and Put
 // the old one back, which writes the draft only, refuses once the value
 // moved, and never touches a published revision. Test values only.
 
@@ -211,7 +211,7 @@ describe('Put the old one back', () => {
     });
 });
 
-// r5 cm-undo-more: a photograph's place in a series goes back on its own.
+// A photograph's place in a series goes back on its own.
 describe('A photograph the live revision added to a series, took out, or moved', () => {
     const [ADDED, TAKEN, MOVED] = [BREAKWATER, SALT_ROADS_IDS[4], SALT_ROADS_IDS[2]];
     const members = async (id: string) => (await valueIn('series', id, 'photoIds')) as string[];

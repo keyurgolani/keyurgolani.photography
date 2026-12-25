@@ -278,7 +278,7 @@ describe('restoreReturn and scheduleRestore', () => {
         expect(scrollTo).toHaveBeenCalledTimes(1);
     });
 
-    it('waits for #6, with the opener on the page, when the extent starts before the server\'s page (a deep entry, B5), so the offset is put back on the whole layout', () => {
+    it('waits for #6, with the opener on the page, when the extent starts before the server\'s page (a deep entry, #195), so the offset is put back on the whole layout', () => {
         window.history.replaceState({ ...NEXT_KEYS, [SERIES_PAGES_KEY]: { revisionId: 'rev_a', slug: 'harbor', first: 1, loaded: 200 }, [RETURN_KEY]: record(PHOTO) }, '');
         inView(document.getElementById(`photo-${PHOTO}`), 100);
         scheduleRestore(record(PHOTO, 'entry', 4800), { ...SERIES, first: 101 });
@@ -393,7 +393,7 @@ describe('restoreReturn and scheduleRestore', () => {
     });
 });
 
-describe('the heading fallback (#5, B5)', () => {
+describe('the heading fallback (#5)', () => {
     const LEFT = 'ph_00000000-0000-4000-8000-000000000009';
     const SERIES = { slug: 'harbor', revisionId: 'rev_a', total: 300 };
     let scrollIntoView: ReturnType<typeof vi.fn>;

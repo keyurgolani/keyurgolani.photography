@@ -7,7 +7,7 @@ import { actorPhrase, countLine, displayFacts, keptBackLine, orderRuns, resultCo
 import { localize } from '../publish-history';
 import { buildLedger, Names, panelLines, revisionPhotoNames } from '../publish-view';
 
-// #16's Publish screen (16-3): the join over 16-1's reason list, and the
+// #16's Publish screen: the join over #16's reason list, and the
 // facts each state shows, on hand-made inputs. The real data roots are in
 // app/curation/publish/__tests__/publish.test.ts. Test values only.
 
@@ -55,7 +55,7 @@ const ledgerFor = (changes: CatalogChange[], issues: Parameters<typeof buildLedg
     return buildLedger({ diff, layer, active: content, candidate: content as CandidateContent, registry: null, review, activations: [], issues, diagnostics, media: { draft: (url) => `/draft${url}`, live: (url) => url } });
 };
 
-describe('the join, over 16-1 reasons', () => {
+describe('the join, over #16 reasons', () => {
     const cases: [FieldReviewReason, string][] = [
         ['generated', 'description'],
         ['active-moved', 'restamp'],
@@ -100,7 +100,7 @@ describe('the join, over 16-1 reasons', () => {
         expect([ledger.authored[1].fix, ledger.authored[3].fix, blockers[1].link]).toEqual(Array(3).fill({ type: 'inbox', record: 'Pier lamps', eventId }));
     });
 
-    it("lists a series' photographs by their place in it, and those that leave by the place they had (gc-8)", () => {
+    it("lists a series' photographs by their place in it, and those that leave by the place they had", () => {
         const id = (n: number) => `ph_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
         const [order, was] = [[id(4), id(2), id(5), id(1)], [id(9), id(3), id(1), id(4)]];
         const at = (photoIds: string[]) => ({ ...content, series: [{ ...content.series[0], photoIds }] });
@@ -242,7 +242,7 @@ describe('the join, over 16-1 reasons', () => {
         const { ledger, blockers } = ledgerFor([reviewed, missing]);
         expect(blockers).toEqual([]);
         expect(localize(ledger.authored[0].detail ?? '')).toBe('Reviewed on 26 October.');
-        // The day is named where it's rendered, in the owner's zone, as History's are (15-4 build design review P2-2).
+        // The day is named where it's rendered, in the owner's zone, as History's are (#15 build design review).
         const late = change('edited', { review: { state: 'reviewed', fields: [{ record: { kind: 'series', id: SERIES }, field: 'statement', state: 'reviewed', by: 'curator:web', at: '2026-10-28T00:27:00.000Z' }] } });
         const lateRow = ledgerFor([late]).ledger.authored[0];
         expect(localize(lateRow.detail ?? '', 'America/Los_Angeles')).toBe('Reviewed on 27 October.');
@@ -473,7 +473,7 @@ describe('warnings, which never block a publish', () => {
         expect(ledgerFor([], [blocking]).warnings).toEqual([]);
     });
 
-    it('puts a file in doubt plainly, and links the Inbox item that settles it, never the series (gc-4)', () => {
+    it('puts a file in doubt plainly, and links the Inbox item that settles it, never the series', () => {
         const other = 'ph_00000000-0000-4000-8000-000000000002';
         const both = { ...layer, photos: [...layer.photos, { ...layer.photos[0], id: other, title: 'Salt lines' }] } as unknown as WorkingLayer;
         const doubt = (id: string, at: number) => issue('order.unpublishable-member', 'error', { kind: 'series', id: SERIES }, `photoIds[${at}]`, `${id} is ambiguous: its source could be more than one file.`);

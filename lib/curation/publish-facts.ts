@@ -2,7 +2,7 @@ import type { HistoryView } from './publish-history';
 import type { TextPart } from './text-diff';
 
 /**
- * #16's Publish screen (16-3): the view the page renders and the facts that
+ * #16's Publish screen: the view the page renders and the facts that
  * follow its state. Client-safe: types and pure functions only, no Node
  * imports, so the screen's client component shares them with the server.
  * lib/curation/publish-view.ts builds the ledger and the blocker list (the
@@ -31,7 +31,7 @@ export interface OrderCompare {
 }
 
 export type Compare =
-    /** `diff`: the words kept, removed and added (A9), which the screen shows as `<del>` and `<ins>`. */
+    /** `diff`: the words kept, removed and added (#198), which the screen shows as `<del>` and `<ins>`. */
     | { type: 'text'; before: string | null; after: string | null; diff?: TextPart[] }
     | { type: 'images'; before: Picture | null; after: Picture | null }
     | OrderCompare
@@ -67,11 +67,11 @@ export type Fix =
     | { type: 'inbox'; record: string; eventId: string }
     /** A photograph with no description, and where one is written: its series' describing view, or its Inbox item. No review can stand in for it. */
     | { type: 'describe'; record: string; href: string; eventId: string | null }
-    /** `command`: the photos command with the record's full ID, which a rebase conflict's fix carries (15-4). */
+    /** `command`: the photos command with the record's full ID, which a rebase conflict's fix carries (#15). */
     | { type: 'hint'; text: string; command?: string };
 
 /**
- * A9's "Use the published value" on a row: the record and field the writer
+ * #198's "Use the published value" on a row: the record and field the writer
  * puts back, and exactly what the page read of it. `record` is the
  * action's accessible name after the label ("the order of Salt Roads, from Pier lamps' move"), and
  * `note` says when it puts back more than the row shows.
@@ -333,7 +333,7 @@ export type Answer =
     | { kind: 'blocked-at-publish'; lead: string; blockers: Blocker[]; ledger: Ledger; warnings?: PublishWarning[] }
     /** `warnings`: what this check found that never blocks, in the rules' own words. */
     | { kind: 'valid'; stakes: string; warnings?: PublishWarning[] }
-    /** 15-4: `history` is History read again, on every answer that moved the pointer or found it moved. */
+    /** #15: `history` is History read again, on every answer that moved the pointer or found it moved. */
     | { kind: 'published'; live: RevisionFacts; previous: RevisionFacts | null; history?: HistoryView }
     | { kind: 'already-live'; live: RevisionFacts; previous: RevisionFacts | null; by: Publisher | null; history?: HistoryView }
     | { kind: 'changed'; body: string }
@@ -343,7 +343,7 @@ export type Answer =
     | { kind: 'failed'; heading: string; body: string; live: RevisionFacts | null; previous: RevisionFacts | null; retry: 'validate' | 'publish'; history?: HistoryView }
     | { kind: 'not-validated' }
     | { kind: 'fixed'; rowId: string }
-    /** A9: Use the published value wrote the live value back; the row leaves the ledger, so this says what happened. */
+    /** #198: Use the published value wrote the live value back; the row leaves the ledger, so this says what happened. */
     /** `undo`: what puts the draft's own value back. An undo's own answer has none. */
     | { kind: 'reverted'; text: string; undo?: UndoPublished }
     /** `retry`: what refused it passes, a busy catalog or a write that failed, so the same press may go through. `moved`: the record isn't the one the page showed. */
@@ -361,13 +361,13 @@ export interface Publisher {
 export type Intent = 'validate' | 'publish' | 'mark-description' | 'mark-reviewed' | 'use-published' | 'undo-published' | 'put-back-series' | 'put-old-back' | 'finish';
 
 /**
- * A9's watch (lib/curation/publish-watch.ts): what the server says when the
+ * #198's watch (lib/curation/publish-watch.ts): what the server says when the
  * open page asks again. `ok`: the rows stale now, by row ID with their
  * summaries, and whether the draft compiles to another candidate than the
  * page shows. `base-moved`: another revision is live. `unavailable`: the
  * input wasn't the page's, or the catalog couldn't be read. The boundary
  * refusing the check isn't an answer: the call rejects, as every curator
- * action's refusal does (A9 CI fix).
+ * action's refusal does (#198's CI fix).
  */
 export type WatchAnswer =
     | { kind: 'ok'; stale: { rowId: string; summary: string }[]; draftChanged: boolean }
@@ -476,7 +476,7 @@ export function actorPhrase(actor: string): string {
 export function publisherLine(by: Publisher | null, timeZone: string, elsewhere: boolean): string {
     if (by === null) return elsewhere ? 'It went live from the command line.' : 'It is live now.';
     const at = timeOf(by.at, timeZone);
-    // 15-4: the screen's word for a rollback is Restore (spec, Decided 3); the command keeps its name.
+    // #15: the screen's word for a rollback is Restore (spec, Decided 3); the command keeps its name.
     // The owner is the only one who publishes or restores, so every line is his, in the second person (v1.2.1).
     const where = actorPhrase(by.actor);
     if (by.kind === 'rollback') return `You restored it ${where} at ${at}.`;
@@ -554,7 +554,7 @@ export function rollbackStakes(n: number, ready: RollbackReadiness): string {
  * line), gated by `ready` (#117, AC 14): the line while the live checks pass
  * and no `photos verify` has failed it, a warning that names the fix on any
  * evidence of a problem. Otherwise the activation before the active one,
- * restored from History below (15-4), which the gate doesn't cover.
+ * restored from History below (#15), which the gate doesn't cover.
  */
 function rollbackLine(pending: boolean, active: RevisionFacts, previous: RevisionFacts | null, ready: RollbackReadiness = { state: 'live-ok' }): Pick<DisplayFacts['panel'], 'rollback' | 'rollbackTone'> {
     if (!pending) return { rollback: previous ? `Revision ${previous.number} is kept. Restore it from History, below.` : null };
@@ -665,7 +665,7 @@ export function displayFacts(view: ScreenView, answer: Answer | null, previewHre
         }, true);
     }
 
-    // A9: the watch found another revision live after the page loaded. An answer that says more about it reads first.
+    // #198: the watch found another revision live after the page loaded. An answer that says more about it reads first.
     const moved = baseMoved && answer?.kind !== 'changed' && answer?.kind !== 'someone-published' ? baseMoved : null;
     if (answer?.kind === 'changed' || answer?.kind === 'someone-published' || moved) {
         const pointer = answer?.kind === 'someone-published' ? answer.live : moved ?? view.active;

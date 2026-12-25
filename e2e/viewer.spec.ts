@@ -83,7 +83,7 @@ test('a direct load renders the whole Viewer: series, position, photograph, auth
     const images = imageRequests(page);
     await openViewer(page, P[0]);
     await expect(header(page)).toContainText('1 / 3');
-    // Close names this photograph, so the series focuses its entry (B5).
+    // Close names this photograph, so the series focuses its entry (#195).
     await expect(close(page)).toHaveAttribute('href', `/work/harbor?photo=${P[0]}`);
     await expect(page.getByRole('heading', { level: 2 })).toHaveText('Fixture harbor at dusk');
     await expect(page.getByText('Fixture authored caption.')).toBeVisible();
@@ -953,7 +953,7 @@ test('on a phone held sideways, a failed photograph says what happened, with Ret
     }
 });
 
-/** Each theme's Viewer (spec §3 and §5, R2-P1-1): its ground and ink, and whether its print keeps today's hairline. No theme has bands. */
+/** Each theme's Viewer (spec §3 and §5): its ground and ink, and whether its print keeps today's hairline. No theme has bands. */
 const VIEWER_THEMES = {
     // Dark is today's Viewer without its bands; Black the print alone on black (the OLED spec), with no bands and no surround.
     dark: { paints: 'dark', ground: 'rgb(8, 10, 9)', ink: 'rgb(244, 246, 245)', hairline: true, surround: false },
@@ -1016,8 +1016,8 @@ async function expectViewerTheme(page: Page, want: (typeof VIEWER_THEMES)[keyof 
         expect(look.fit, "today's fit").toBe('fill');
         return;
     }
-    // Every theme but Dark: the hairline is transparent, and a stale ratio letterboxes, never crops or stretches
-    // (P3-6). On Black's black the letterbox is invisible.
+    // Every theme but Dark: the hairline is transparent, and a stale ratio letterboxes, never crops or stretches.
+    // On Black's black the letterbox is invisible.
     expect(look.outlineColor, 'no hairline').toBe('rgba(0, 0, 0, 0)');
     expect(look.fit, 'a stale ratio letterboxes').toBe('contain');
     // Forced colours drop any surround, so the transparent hairline takes a system colour and the print keeps an
@@ -1037,14 +1037,14 @@ async function expectViewerTheme(page: Page, want: (typeof VIEWER_THEMES)[keyof 
     // The box leaves its surround's thickness and the clear ground on every side of the stage.
     expect(look.room, 'the room is reserved').toBeGreaterThan(0);
     expect(look.clear, 'the mat fits inside the stage').toBeGreaterThanOrEqual(look.room - 0.5);
-    // Zoomed, the scroller would clip the surround, so the print goes bare (P3-7).
+    // Zoomed, the scroller would clip the surround, so the print goes bare.
     await zoom(page).click();
     await expect(page.locator('[data-zoomed]')).toHaveCount(1);
     expect(await page.locator('[data-zoomed] figure').first().evaluate((frame) => getComputedStyle(frame).boxShadow)).toBe('none');
 }
 
 // Each theme at the project's own size (1280 on desktop, a phone on the mobile projects), and on the desktop project at
-// 1024, lg above the 48rem rule, and 1440 (#126's Delta 1, M2').
+// 1024, lg above the 48rem rule, and 1440 (#126).
 const VIEWER_SIZES = [undefined, { width: 1024, height: 768 }, { width: 1440, height: 900 }] as const;
 
 for (const [choice, want] of Object.entries(VIEWER_THEMES)) {

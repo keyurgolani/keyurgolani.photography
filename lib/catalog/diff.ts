@@ -34,13 +34,13 @@ import type { AuthoredPhoto, AuthoredSeries, CandidateContent, CandidatePhotoRec
  *   series, or a new Work order. A move is never also an add and a remove.
  * - `visibility`: a published series made hidden or draft.
  * - `route`: a series' slug or aliases.
- * - A series' chapters give a row each, `chapters[<chapterId>]` (A9): `new`,
+ * - A series' chapters give a row each, `chapters[<chapterId>]` (#198): `new`,
  *   `removed`, a title as `authored`, and a start photograph as `moved`. A
  *   change no chapter row says, such as a new order of the same chapters,
  *   is one `chapters` row. Every chapter row rests on the `chapters` stamp.
  * - A move's effect on the rest of its series, the photographs that shift
  *   place without moving themselves, is the series' derived row's
- *   `positions` (A9).
+ *   `positions` (#198).
  * - `missing`: a published photo whose source is missing. Source health,
  *   not a change: #17 keeps the published asset, so visitors see nothing.
  */
@@ -327,7 +327,7 @@ export function diffCatalog(input: DiffInput): CatalogDiff {
     }
 
     /**
-     * A row per chapter whose change one can say (A9): added, removed, a new
+     * A row per chapter whose change one can say (#198): added, removed, a new
      * title, a new start photograph. False when none says what changed, so
      * the caller keeps the one whole-field row.
      */

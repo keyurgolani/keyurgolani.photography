@@ -15,7 +15,7 @@ export interface SummaryEntry {
 }
 
 /**
- * #14 (A8): the Inbox's error summary. One per failed submit: a named region whose heading says what failed, and a
+ * #14: the Inbox's error summary. One per failed submit: a named region whose heading says what failed, and a
  * link to each record and field it's about. A link to something on this page moves focus there, as a fragment link
  * alone doesn't for a form field. `focusKey`, when set, takes focus to the summary each time it changes, so a
  * screen reader reads it once from there; a summary that doesn't take focus sits in the polite region it's placed in.

@@ -114,7 +114,7 @@ describe('useStoredChoice', () => {
     expect(painted()).toEqual(['system', 'dark']);
   });
 
-  // Review L3″ of #126: with site data blocked, the menu's choice lives only on <html> (setThemeChoice can't store it),
+  // #126's review: with site data blocked, the menu's choice lives only on <html> (setThemeChoice can't store it),
   // so a device change must repaint that choice, not re-read a storage that says System.
   it("keeps the visitor's choice when the device switches and storage is blocked", () => {
     const screen = device(true);
@@ -141,7 +141,7 @@ describe('useStoredChoice', () => {
     expect(painted()).toEqual(['system', 'light']);
   });
 
-  // #126's errfix review, M1: the error page also mounts into a live document (Home, then a Work that throws), where
+  // #126's review: the error page also mounts into a live document (Home, then a Work that throws), where
   // the script ran and, with storage blocked, the menu's choice lives only on <html>. Mounting must keep it.
   it('keeps a choice made before it mounts, with storage blocked', () => {
     const screen = device(true);

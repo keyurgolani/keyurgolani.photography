@@ -7,7 +7,7 @@ import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { libraryPaths, processImage, writeVariants } from '../imageOptimizer';
 
-// The legacy v1.x pipeline (#15, v2.0.0 A12) deletes nothing but the temp
+// The legacy v1.x pipeline (#15) deletes nothing but the temp
 // files it staged itself: not the old image route's cache in cache/dynamic,
 // and not a set's record in cache/set-sources. Only e2e/support/carry-over.ts
 // still runs it, on a temp library, and it needs neither delete.

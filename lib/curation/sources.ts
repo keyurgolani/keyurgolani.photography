@@ -43,15 +43,15 @@ import { SINK_WAIT_MS } from './sink';
  *   anything shows the photo.
  * - A `new` item closes once a `bind` merged its photo into the missing one.
  * - A missing photograph no catalog revision and no draft series lists is
- *   withdrawn (A5): its missing item, and its new item if no one has
+ *   withdrawn (#192): its missing item, and its new item if no one has
  *   approved it yet, close as `withdrawn`, since its file going takes
  *   nothing down and there is nothing left to place. The new item opens
  *   again once the file is back, and both once something lists the
  *   photograph while its file is still gone.
  * - A `new` item closes once its photo is archived, approved or not, and
- *   opens again once a restore brings the photograph back (A5).
+ *   opens again once a restore brings the photograph back (#192).
  * - A `new` item approved to restore an archived photograph closes as
- *   `restored` once #10 applies the restore (A5).
+ *   `restored` once #10 applies the restore (#192).
  * - An `ambiguous` item closes once #10 holds its bytes in doubt no more:
  *   a `photos identity bind` or `new` applied, or the held file changed or
  *   left. #14's sink opens it again if #10 holds the same bytes again.
@@ -61,7 +61,7 @@ import { SINK_WAIT_MS } from './sink';
  *   moves on to other bytes or is retired.
  *
  * A new item approved to restore an archived photograph opens again,
- * saying why, if #10 refuses the restore (A5 review); a delivery after a
+ * saying why, if #10 refuses the restore (#192's review); a delivery after a
  * refusal looks at every item.
  *
  * The sink's first delivery, at the watcher's start, looks at every item
@@ -84,7 +84,7 @@ const STILL_OPEN = new Set(['open', 'deferred', 'failed']);
 
 /**
  * Failures a build item is opened for. `superseded` is the source moving on, and `undecodable` has #14's own item.
- * A6 adds the codes a set fails with for good. A transient failure stays pending while it waits for a retry, so it
+ * #196 adds the codes a set fails with for good. A transient failure stays pending while it waits for a retry, so it
  * opens nothing until it is `retries-exhausted`.
  */
 const ITEM_FAILURES = new Set(['build', 'integrity', 'io-error', 'decode-error', 'unsupported-format', 'too-large', 'retries-exhausted']);
@@ -147,7 +147,7 @@ export function missingChange(event: CurationEvent, registry: Registry, at: stri
 
 /**
  * A `new` item whose photo a `bind` merged into another, resolved, or null.
- * One approved to restore the archived photograph it was merged into (A5)
+ * One approved to restore the archived photograph it was merged into (#192)
  * closes too, as `restored`.
  */
 export function mergedChange(event: CurationEvent, registry: Registry, at: string): CurationEvent | null {
@@ -161,7 +161,7 @@ export function mergedChange(event: CurationEvent, registry: Registry, at: strin
 }
 
 /**
- * A5: a `new` item the watcher closed because its photo was archived, open
+ * #192: a `new` item the watcher closed because its photo was archived, open
  * again once a restore brings the photograph back under its old ID, so the
  * Inbox can place it again, or null.
  */
@@ -328,7 +328,7 @@ const stillMissing = (event: CurationEvent, registry: Registry) => {
     return event.type === 'new' || photo.source.observedRevision === event.assetRevision;
 };
 
-/** A5: a new photograph's item withdrawn while its file was gone, open again once the file is back, or null. */
+/** #192: a new photograph's item withdrawn while its file was gone, open again once the file is back, or null. */
 export function returnedChange(event: CurationEvent, registry: Registry, at: string): CurationEvent | null {
     if (event.type !== 'new' || watcherCloseOf(event)?.cause !== 'withdrawn') return null;
     const photo = photoOf(registry, event.photoId);
@@ -337,8 +337,8 @@ export function returnedChange(event: CurationEvent, registry: Registry, at: str
 }
 
 /**
- * What A5's withdrawn and refused-restore rules read beyond the registry and
- * the items, read once without the curation lock (A5 review), and only when
+ * What #192's withdrawn and refused-restore rules read beyond the registry and
+ * the items, read once without the curation lock (#192's review), and only when
  * there is an item to look at: the photographs a catalog revision, a
  * candidate, or a draft series lists (null when references() can't tell),
  * those whose photo record holds owner copy, those a bind waits for, and
@@ -394,11 +394,11 @@ async function readOutside(root: string, events: readonly CurationEvent[], regis
 }
 
 /**
- * A5 (#17): a photograph whose file is gone and that no catalog revision,
+ * #17: a photograph whose file is gone and that no catalog revision,
  * candidate, or draft series lists, and whose photo record holds no owner
  * copy, is withdrawn: its open missing item and its open new item close as
  * `withdrawn`, and withdrawn ones open again once one lists it. A deferred
- * item is the curator's and stays (A5 review). So does a missing item a bind
+ * item is the curator's and stays (#192's review). So does a missing item a bind
  * waits for, and the items of a photograph whose failed build still asks for
  * judgment, which `curation archive` settles. A scan that can't tell
  * changes nothing, so a damaged file never closes an item.
@@ -422,7 +422,7 @@ function withdrawnChanges(events: readonly CurationEvent[], registry: Registry, 
 }
 
 /**
- * A5 review: a new item approved to restore an archived photograph whose
+ * #192's review: a new item approved to restore an archived photograph whose
  * restore the watcher refused, as when the file moved first, a second
  * duplicate's restore went first, or a v1.7.x rollback didn't know the
  * decision, opens again for judgment, saying why, so the owner's decision is
@@ -442,14 +442,14 @@ function refusedRestoreChanges(events: readonly CurationEvent[], registry: Regis
     return changes;
 }
 
-/** Every change for one listing: the registry's, then what A5's rules call for on the items those leave alone. */
+/** Every change for one listing: the registry's, then what #192's rules call for on the items those leave alone. */
 function allChangesFor(events: readonly CurationEvent[], registry: Registry, at: string, profileId: string, only: readonly string[] | undefined, outside: Outside): CurationEvent[] {
     const changes = changesFor(events, registry, at, profileId, only);
     const changed = new Set(changes.map((event) => event.id));
     return [...changes, ...withdrawnChanges(events, registry, at, changed, outside), ...refusedRestoreChanges(events, registry, at, changed, outside)];
 }
 
-/** The pure changes, and what A5's rules read outside the lock for the items those leave alone. */
+/** The pure changes, and what #192's rules read outside the lock for the items those leave alone. */
 async function outsideFor(root: string, events: readonly CurationEvent[], registry: Registry, at: string, profileId: string, only?: readonly string[]): Promise<Outside> {
     const changed = new Set(changesFor(events, registry, at, profileId, only).map((event) => event.id));
     return readOutside(root, events, registry, changed);
@@ -558,7 +558,7 @@ export function namedPhotos(facts: readonly IdentityFact[]): string[] {
     return [...new Set(facts.flatMap((fact) => (typeof fact.photoId === 'string' && PHOTO_ID_RE.test(fact.photoId) ? [fact.photoId] : [])))];
 }
 
-/** The decisions #10 has refused so far, by file name. A new one may be a restore whose item opens again (A5 review). */
+/** The decisions #10 has refused so far, by file name. A new one may be a restore whose item opens again (#192's review). */
 async function rejectedIn(root: string): Promise<Set<string>> {
     try {
         return new Set(await fs.promises.readdir(path.join(/*turbopackIgnore: true*/ identityPaths(root).decisions, 'rejected')));

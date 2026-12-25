@@ -8,7 +8,7 @@ import { evaluateCuratorRequest } from '../lib/curation/auth/policy';
 import { createSession, resetSessionsForTests, SESSION_COOKIE, sessionFromCookies, signSessionId } from '../lib/curation/auth/sessions';
 import { makeCuratorSecrets, type TestCuratorSecrets } from '../test/helpers/curatorSecrets';
 
-// #14's 14-2 login and logout handlers and the login page, called the way
+// #14's login and logout handlers and the login page, called the way
 // Next calls them, with next/headers giving the request's headers. Test
 // values only.
 

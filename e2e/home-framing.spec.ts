@@ -7,7 +7,7 @@ import { publishHomeFramingFixture } from './support/homeFixture';
 import { waitForHydration } from './support/hydration';
 import { expect, test } from './support/test';
 
-// #4's framing in the browser (v2.0.0 B7): a cover slide is cut on its photograph's focal point, and a contain one
+// #4's framing in the browser (#205): a cover slide is cut on its photograph's focal point, and a contain one
 // sits whole on the theme's mat, its LQIP inside the print. Its own `next start` on the Home fixture with
 // HOME_FRAMING's crop and focal point, so the config's catalog server, and Dark parity with it, keep centred covers.
 
@@ -139,7 +139,7 @@ for (const theme of Object.keys(MATS) as (keyof typeof MATS)[]) {
             'background-size': 'contain',
             'background-repeat': 'no-repeat',
             'background-position': '50% 50%',
-            // Once the print has decoded the LQIP goes, since its own shape drifts from the photograph's (B7 review).
+            // Once the print has decoded the LQIP goes, since its own shape drifts from the photograph's (#205's review).
             'background-image': 'none',
         });
         // So the mat, and nothing of the LQIP, shows just outside the print. The framing fixture's opening is 1500 by 2400
@@ -321,7 +321,7 @@ async function openingRungs(browser: Browser, options: BrowserContextOptions) {
     }
 }
 
-// #6's rule for a contain slide: the smaller of the box's width and its height times the photograph's shape (B7 review).
+// #6's rule for a contain slide: the smaller of the box's width and its height times the photograph's shape (#205's review).
 for (const [name, options] of Object.entries(CONTEXTS)) {
     test(`at ${name}, the contain opening asks for the rung #6's rule gives a contain photograph, and its preload agrees`, async ({ browser }, testInfo) => {
         test.skip(testInfo.project.name !== 'desktop', 'Each size opens a context of its own.');

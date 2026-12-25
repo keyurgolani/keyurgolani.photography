@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import postcss, { type Declaration, type Rule } from 'postcss';
 import { describe, expect, it } from 'vitest';
 
-// The status page's secondary action in every theme (#126's Delta 1, L5'): global-error.tsx's way home, which no
+// The status page's secondary action in every theme (#126): global-error.tsx's way home, which no
 // browser test reaches, since a root layout that throws can't be staged in e2e. It is StatusPage's plain action: its
 // edge the strong rule and its label the ink, on the ground. Read from the stylesheets themselves and resolved against
 // each theme's own tokens, so a theme that moves its ground or its strong rule has to keep the pair readable.

@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Both secret comparisons in #14's 14-2, the passphrase key and the cookie's
+// Both secret comparisons in #14, the passphrase key and the cookie's
 // tag, go through crypto.timingSafeEqual on two buffers of equal length,
 // never through === or Buffer.equals, which stop at the first difference.
 // And a login while the lock is on still derives the key, once, like a

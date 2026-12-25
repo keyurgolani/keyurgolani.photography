@@ -102,7 +102,7 @@ export interface OwnerStatus {
      * or why the inbox can't be read. Null before the data root is ready.
      */
     inbox: InboxAlerts | { error: string } | null;
-    /** What `photos gc --set-aside` moved into the data root's `trash/`, when anything is there (#181's A10). Emptying it is the owner's step. */
+    /** What `photos gc --set-aside` moved into the data root's `trash/`, when anything is there (#181). Emptying it is the owner's step. */
     trash?: TrashSummary | { error: string };
 }
 
@@ -231,7 +231,7 @@ export async function ownerStatus({ dataRoot, clock }: StatusHandle): Promise<Ow
         const trash = await trashSummary(root);
         if (trash) status.trash = trash;
         // A folder in trash/ that something holds again, as a put-back photos gc --set-aside couldn't make leaves one: named with its
-        // holder, whatever the count, by its name alone (items 40a and 49).
+        // holder, whatever the count, by its name alone.
         if (trash?.kind === 'folder') {
             const origins = trash.names.flatMap((name) => {
                 const origin = trashOrigin(name);
@@ -344,7 +344,7 @@ function formatStatus(status: OwnerStatus, now: number): string {
     return `${lines.join('\n')}\n`;
 }
 
-/** Why `photos status --check` fails, one code each, so a monitor can tell them apart. A6 adds `library-unavailable`. */
+/** Why `photos status --check` fails, one code each, so a monitor can tell them apart. #196 adds `library-unavailable`. */
 export type CheckCode =
     | 'status-incomplete'
     | 'library-unavailable'
@@ -356,14 +356,14 @@ export type CheckCode =
     | 'pass-stalled'
     | 'heartbeat-missing'
     | 'heartbeat-stale'
-    /** #181's A10: a folder a stopped `photos gc --apply` run set aside, which GC never deletes. */
+    /** #181: a folder a stopped `photos gc --apply` run set aside, which GC never deletes. */
     | 'gc-set-aside';
 
 export interface StatusCheck {
     ok: boolean;
     problems: { code: CheckCode; message: string }[];
     /**
-     * A6: what the check counts without failing on it: the missing sources
+     * #196: what the check counts without failing on it: the missing sources
      * the library-unavailable item holds, the builds waiting for a retry, and
      * the builds that failed for good, which the inbox's failures cover.
      */
@@ -395,7 +395,7 @@ function heartbeatProblem(heartbeat: HeartbeatAge | null): StatusCheck['problems
  * when that one got through, else by the pass under way.
  */
 function stallProblem(heartbeat: Extract<HeartbeatAge, { found: true }>, now: number): StatusCheck['problems'][number] | null {
-    // A6 review: only a committed pass got anywhere. A refused one, for an empty or unavailable library, is no progress.
+    // #196's review: only a committed pass got anywhere. A refused one, for an empty or unavailable library, is no progress.
     const progressed = heartbeat.lastPassResult === 'committed';
     const running = heartbeat.passRunningMs === null ? null : new Date(now - heartbeat.passRunningMs).toISOString();
     const since = heartbeat.lastProgressAt ?? (progressed ? heartbeat.lastPassAt : null) ?? running;
@@ -412,7 +412,7 @@ async function statusCheck(status: OwnerStatus, dataRoot: string | null, complet
     if (!complete) problems.push({ code: 'status-incomplete', message: "Status couldn't read everything it reports, as above" });
     if (status.inbox && !('error' in status.inbox)) {
         const { missing, failed, ambiguous, unreadable, library, held } = status.inbox;
-        // A6: the library itself, before the per-photo items it holds.
+        // #196: the library itself, before the per-photo items it holds.
         if (library) {
             const heldText = held.length > 0 ? `, so ${count(held.length, 'missing source')} ${held.length === 1 ? 'is' : 'are'} held` : '';
             problems.push({ code: 'library-unavailable', message: `The library is unavailable (${library.causeText}) since ${library.since}, ${ageText(library.ageSeconds * 1000)} ago${heldText}` });
@@ -427,7 +427,7 @@ async function statusCheck(status: OwnerStatus, dataRoot: string | null, complet
         if (ambiguous.length > 0) problems.push({ code: 'ambiguous-open', message: `${ambiguous.length} ambiguous ${ambiguous.length === 1 ? 'item' : 'items'} open` });
     }
     const heartbeat = dataRoot === null ? null : await watcherHeartbeatAge(path.resolve(dataRoot), clock);
-    // A6 review: fail closed. A last pass that refused the library fails the check even when its item couldn't be
+    // #196's review: fail closed. A last pass that refused the library fails the check even when its item couldn't be
     // written, as with curation/events/ unwritable. Reported once, with the item when there is one.
     const refused = heartbeat?.found && (heartbeat.lastPassResult === 'library-empty' || heartbeat.lastPassResult === 'library-unavailable') ? heartbeat : null;
     if (refused && !problems.some((problem) => problem.code === 'library-unavailable')) {
@@ -462,7 +462,7 @@ async function setAsideProblem(dataRoot: string): Promise<StatusCheck['problems'
 }
 
 function checkLines(check: StatusCheck): string {
-    // A6: what the check counts without failing on, before its verdict, so the verdict stays the last line.
+    // #196: what the check counts without failing on, before its verdict, so the verdict stays the last line.
     const counts = check.counts
         ? `Held: ${count(check.counts.held, 'missing source')}. Builds: ${check.counts.retrying} retrying, ${check.counts.permanent} failed for good.\n`
         : '';
@@ -476,7 +476,7 @@ export async function runStatusCommand(layer: StatusHandle, { json = false, chec
         const status = await ownerStatus({ ...layer, clock: now });
         const ok = status.identity.dataRoot.state === 'ready' && status.working !== null && status.catalog.error === undefined
             && status.inbox !== null && !('error' in status.inbox)
-            // Holders of trash/ entries that couldn't be read leave the status incomplete (item 49).
+            // Holders of trash/ entries that couldn't be read leave the status incomplete.
             && !(status.trash !== undefined && 'kind' in status.trash && status.trash.kind === 'folder' && status.trash.holdersUnknown !== undefined);
         if (!check) return { exitCode: ok ? 0 : 1, output: json ? `${JSON.stringify(status, null, 2)}\n` : formatStatus(status, now()) };
         const verdict = await statusCheck(status, layer.dataRoot, ok, now);

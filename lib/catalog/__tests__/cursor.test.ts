@@ -36,7 +36,7 @@ describe('the series cursor', () => {
         for (const offset of [-1, 1.5, 10_000_000, Number.NaN]) expect(() => encodeSeriesCursor({ ...CURSOR, offset })).toThrow(RangeError);
     });
 
-    it('names the first page too, offset 0, which Show earlier reaches after a deep entry (B5)', () => {
+    it('names the first page too, offset 0, which Show earlier reaches after a deep entry (#195)', () => {
         const first = encodeSeriesCursor({ ...CURSOR, offset: 0 });
         expect(decodeSeriesCursor(first)).toEqual({ ...CURSOR, offset: 0 });
         expect(Buffer.from(first, 'base64url').toString('latin1')).toBe(`1.${REVISION}.ser_fixture-a.0`);

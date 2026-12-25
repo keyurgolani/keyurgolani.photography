@@ -77,8 +77,8 @@
   justify-content: center;
   width: 2rem;
   height: 2rem;
-  /* The mark's own tokens, which only Black sets: its KG is filled, a white disc with black letters (the OLED review's
-     P2-1), the one lit mark on a page of type on nothing. Elsewhere today's ring on the page's ink. */
+  /* The mark's own tokens, which only Black sets: its KG is filled, a white disc with black letters (the OLED
+     review), the one lit mark on a page of type on nothing. Elsewhere today's ring on the page's ink. */
   border: 1px solid var(--gah-mark-rule, var(--gah-rule-strong));
   border-radius: 50%;
   background: var(--gah-mark-fill, none);

@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CACHE_FOLDER, DERIVATIVE_FOLDERS } from '../lib/derivativeFolders.mjs';
 import { buildLegacyManifest, sealLegacyManifest, writeLegacyManifest } from '../lib/identity/legacy-derivatives';
 
-// scripts/host/legacy-move-aside.sh (#15, v2.0.0 A12) moves the legacy
+// scripts/host/legacy-move-aside.sh (#15) moves the legacy
 // derivative folders a watcher before v1.7.0 wrote out of the photo library,
 // to a folder beside it on the same filesystem. It runs on the host, as the
 // owner and never as root, against his originals, and a folder's name is

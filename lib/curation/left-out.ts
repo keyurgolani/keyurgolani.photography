@@ -7,7 +7,7 @@ import type { CurationEvent } from './events';
 /**
  * The approved photographs the owner left out of every series on purpose, so
  * the Inbox's "Approved, in no series" and Publish's count name only the ones
- * still to place (r5 cm-leave-out).
+ * still to place.
  *
  * It's one version folder, `curation/left-out/` (lib/storage/document.ts),
  * written under the authored lock, and private: no revision, candidate or

@@ -7,7 +7,7 @@ import { createCatalogReader, createRouteBuilder, type CatalogContent, type Cata
 import { PHOTO_PARAM, photoParamOf } from '../routes';
 import { buildTestCatalog, type TestCatalogContent } from '../testing';
 
-// #6's deep entry (B5): `/work/<slug>?photo=<photoId>` renders the page
+// #6's deep entry (#195): `/work/<slug>?photo=<photoId>` renders the page
 // that holds that photograph, resolved on the server against the served
 // revision, with the page before it for Show earlier. Anything else in the
 // parameter gets the plain series page. Continuation pages carry the page

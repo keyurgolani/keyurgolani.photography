@@ -387,9 +387,9 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
   // The copy's top, for the phone wash (HomeChrome.module.css), with or without a portrait. It's measured against the
   // scrim that paints it ([data-home-vignette], inside the stage's inset) and written there, again whenever Home, the
   // story or any of its copy changes size, and once the fonts are in, since a title that re-wraps in its own face
-  // changes no box the observer watches (M2). New copy (`copyKey`) measures again and observes its own elements. When
+  // changes no box the observer watches. New copy (`copyKey`) measures again and observes its own elements. When
   // the chrome scrolls, as large text can make it, the copy moves under a fixed scrim, so the hold covers the whole
-  // print instead (M1). With the text enlarged Home's root says so too, and Black's wash then follows the copy as the
+  // print instead. With the text enlarged Home's root says so too, and Black's wash then follows the copy as the
   // other themes' does (spec §10); at default text it doesn't. Where the title or the statement starts higher than
   // Dark's fixed phone wash holds it (copyAboveDarkWash()), Home's root says that too, and Dark's wash follows the copy
   // there; everywhere else, a chrome that scrolls included, Dark keeps today's wash.

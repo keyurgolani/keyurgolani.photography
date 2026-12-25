@@ -26,7 +26,7 @@ import { createCurationSink } from '../sink';
 import { createCurationFixture, DRAFT, writeRules, type CurationFixture } from './curationFixtures';
 
 /**
- * #14's A8: the Inbox screen's filters, paging, age labels and bulk actions,
+ * #14: the Inbox screen's filters, paging, age labels and bulk actions,
  * the summary its poll reads, and 50 writers at once. The page's pieces are
  * app/curation/inbox/__tests__/InboxScreen.test.tsx's; the route is
  * __tests__/inboxSummaryRoute.test.ts's.
@@ -140,7 +140,7 @@ describe('bulk choices and row names', () => {
         expect(bulkChoices(item(1))).toEqual({ defer: true, unassigned: true, leaveOut: false, listAgain: false });
         expect(bulkChoices(item(1, { status: 'deferred', group: 'deferred' }))).toEqual({ defer: false, unassigned: true, leaveOut: false, listAgain: false });
         expect(bulkChoices(item(1, { group: 'placed', placedBy: 'Harbor' }))).toEqual({ defer: true, unassigned: false, leaveOut: false, listAgain: false });
-        // A8 review S1: a missing source is never bulk-deferred.
+        // #201's review: a missing source is never bulk-deferred.
         expect(bulkChoices(item(1, { type: 'missing' }))).toEqual({ defer: false, unassigned: false, leaveOut: false, listAgain: false });
         expect(bulkChoices(item(1, { type: 'processing-failure', status: 'failed' }))).toEqual({ defer: true, unassigned: false, leaveOut: false, listAgain: false });
         expect(bulkChoices(item(1, { status: 'approved', group: 'settled', noSeries: true }))).toEqual({ defer: false, unassigned: false, leaveOut: true, listAgain: false });
@@ -193,7 +193,7 @@ describe('loadInbox for the screen', () => {
         expect(everything.selected?.type).toBe('new');
     });
 
-    it('lists A6 library-unavailable item, under its Type filter, and shows it in full', async () => {
+    it('lists the library-unavailable item, under its Type filter, and shows it in full', async () => {
         const f = await served({ published: true });
         expect(await recordLibraryState({ available: false, cause: 'missing' }, { root: f.root, clock: () => NOW, logger: quiet })).toBe('opened');
         const view = ready(await loadInbox(null, { query: { status: null, type: 'library-unavailable', page: 1 } }));
@@ -327,7 +327,7 @@ describe('the bulk actions', () => {
         expect(series?.photoIds).not.toContain(f.fresh[0]);
     });
 
-    it('Put in series approves each new photograph into the one series named, at its end in the order they were taken, not the order sent (m-250, fc-3)', async () => {
+    it('Put in series approves each new photograph into the one series named, at its end in the order they were taken, not the order sent', async () => {
         const f = await served({ fresh: 3 });
         await createCurationSink({ root: f.root, logger: quiet })(f.fresh.map((photoId) => f.fact('new', photoId)));
         const [a, b, c] = f.fresh.map((photoId) => newId(f, photoId));
@@ -340,7 +340,7 @@ describe('the bulk actions', () => {
         expect((await readEvent(f.root, b))?.status).toBe('open');
     });
 
-    it('Put in series leaves alone a photograph with another series saved on it, or in another one already, and refuses a series that is not there (m-250)', async () => {
+    it('Put in series leaves alone a photograph with another series saved on it, or in another one already, and refuses a series that is not there', async () => {
         const f = await served({ fresh: 2 });
         const other = f.catalog.series.find((series) => series.id !== DRAFT)!.id;
         await createCurationSink({ root: f.root, logger: quiet })(f.fresh.map((photoId) => f.fact('new', photoId)));

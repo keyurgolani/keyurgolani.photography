@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * C1, #12's burst row: 50 fetches of a series page while 20 publishes
+ * #12's burst row: 50 fetches of a series page while 20 publishes
  * run one after another, on a copy of .next/standalone with its own data
  * root and server. `npm run test:prod` builds first; plain `npm test` skips
  * it unless RUN_PROD_TESTS=1.
@@ -54,7 +54,7 @@ interface Sample {
     error?: string;
 }
 
-describe.skipIf(process.env.RUN_PROD_TESTS !== '1')('C1: a series page during a burst of publishes', () => {
+describe.skipIf(process.env.RUN_PROD_TESTS !== '1')('a series page during a burst of publishes', () => {
     let copy: StandaloneCopy | undefined;
     let catalog: TestCatalog | undefined;
     let server: StandaloneServer | undefined;

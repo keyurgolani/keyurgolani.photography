@@ -75,7 +75,7 @@ const rows: Row[] = [
     } },
     { label: 'a member left out for an unknown revision', code: 'assets.revision', breakIt: (context) => ({ ...left(context, 'unknown-revision', null), field: 'assetRevision' }) },
     { label: 'a member left out for a missing manifest', code: 'assets.manifest', breakIt: (context) => ({ ...left(context, 'no-manifest', catalog.profileId), field: 'profileId' }) },
-    // #181's A10.
+    // #181.
     { label: 'a photo at an asset revision a standing tombstone lists', code: 'assets.tombstoned', breakIt: (context) => {
         const photo = first(context);
         writeTombstone(catalog.root, { photoId: photo.id, assetRevisions: [photo.assetRevision] });

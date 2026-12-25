@@ -177,7 +177,7 @@ describe('one featured series', () => {
                 title: 'Loop series Z',
                 shortStatement: 'Statement Z.',
                 photoIds: Z,
-                // Round four (m-43): the photograph its series page opens with.
+                // Round four: the photograph its series page opens with.
                 coverPhotoId: seriesIn(held, 'ser_loop-z').cover!.photoId,
                 // The opening photograph and its neighbor on each side, in the series' own order.
                 records: [Z[1], Z[2], Z[3]],

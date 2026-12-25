@@ -379,7 +379,7 @@ describe('writeVariants', { timeout: 60_000 }, () => {
         expect(await outputChannels('landscape')).toEqual(Array(7).fill('blue'));
     });
 
-    // Since v2.0.0 (A12) the pipeline deletes nothing in cache/dynamic: nothing serves it, and the owner's
+    // Since v2.0.0 (#197) the pipeline deletes nothing in cache/dynamic: nothing serves it, and the owner's
     // library is never the place for a delete. utils/__tests__/imageOptimizerDeletes.test.ts holds the rest.
     it("leaves the removed /api/image route's cache files alone after a full regeneration", async () => {
         fs.mkdirSync(lib.file('cache/dynamic'), { recursive: true });

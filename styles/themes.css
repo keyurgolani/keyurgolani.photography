@@ -55,12 +55,12 @@ html[data-theme='black'] {
   --gah-action-hover: #ffffff;
   --gah-action-hover-ink: #000000;
   --gah-popover-shadow: none;
-  /* The KG mark filled, a white disc with black letters (the OLED review's P2-1): the one lit mark on a page of type
+  /* The KG mark filled, a white disc with black letters (the OLED review): the one lit mark on a page of type
      on nothing. It's identity, not an action, so it isn't drawn (SiteNav and the error page read these). */
   --gah-mark-rule: #ffffff;
   --gah-mark-fill: #ffffff;
   --gah-mark-ink: #000000;
-  /* The focus token keeps its dark band (#27, the OLED review's P1-1): invisible on the ground, it's what holds the
+  /* The focus token keeps its dark band (#27, the OLED review): invisible on the ground, it's what holds the
      ring over a pale print. */
   --focus-ring-light: #ffffff;
   --focus-ring-dark: #000000;
@@ -106,7 +106,7 @@ html[data-theme='bright'] {
   --gah-label: #5c5c5c;
   --gah-rule: rgba(0, 0, 0, 0.12);
   --gah-rule-strong: #767676;
-  /* The ink, not a hue: the menu's check and ring are the accent's only job (P3-2). */
+  /* The ink, not a hue: the menu's check and ring are the accent's only job. */
   --gah-accent: #0b0b0b;
   --gah-glass: #ffffff;
   /* The strongest tint of the five: a white wall has to stay a wall. */
@@ -256,7 +256,7 @@ html[data-theme='bright'] {
   }
 }
 
-/* Forced colours drop the gradient and the ring, which would leave an empty circle (P2-5). */
+/* Forced colours drop the gradient and the ring, which would leave an empty circle. */
 @media (forced-colors: active) {
   .theme-menu-swatch {
     forced-color-adjust: none;

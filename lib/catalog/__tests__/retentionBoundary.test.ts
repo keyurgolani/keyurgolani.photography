@@ -10,7 +10,7 @@ import { REPO_ROOT } from '../../../test/helpers/runTsx';
 /**
  * #15's Keep 12: only the CLI can delete files through GC, so no HTTP route,
  * page, or the watcher may reach the retention module, by any import path.
- * #181's A10: nor purge, which writes tombstones and revokes. `/media` reads
+ * #181: nor purge, which writes tombstones and revokes. `/media` reads
  * tombstones through lib/catalog/tombstones.ts, which writes nothing.
  */
 
@@ -61,7 +61,7 @@ describe('the retention module boundary', () => {
 });
 
 /**
- * The coordinator's line for #181's A10 (11-05): bytes a tombstone took down
+ * The coordinator's line for #181 (11-05): bytes a tombstone took down
  * go only on the owner's explicit `photos gc --apply <digest>`. Never on a
  * timer, at startup, or as a side effect of another command, and `gc`
  * without `--apply` only lists (retentionTombstones.test.ts). So the only
