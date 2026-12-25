@@ -18,6 +18,11 @@ export function keyTaken(event: Partial<Pick<KeyboardEvent, 'repeat' | 'isCompos
     return event.repeat === true || event.isComposing === true || event.defaultPrevented === true;
 }
 
+/** A key pressed once and on its own, outside a field: no modifier, which would make it the browser's. `typed`: Shift may type it. */
+export function plainKey(event: StepKey, typed = false): boolean {
+    return !keyTaken(event) && !event.altKey && !event.ctrlKey && !event.metaKey && (typed || !event.shiftKey) && !isEditable(event.target);
+}
+
 /**
  * The move an arrow key asks for, or null when it isn't one. Left and Right
  * move inside the series. A modifier means the key belongs to someone else
@@ -28,10 +33,7 @@ export function keyTaken(event: Partial<Pick<KeyboardEvent, 'repeat' | 'isCompos
  */
 export function stepForKey(event: StepKey, zoomed: boolean): ViewerStep | null {
     const step = event.key === 'ArrowLeft' ? 'previous' : event.key === 'ArrowRight' ? 'next' : null;
-    if (step === null || keyTaken(event)) return null;
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
-    if (zoomed || isEditable(event.target)) return null;
-    return step;
+    return step === null || zoomed || !plainKey(event) ? null : step;
 }
 
 /** How far one arrow press moves the zoomed photograph, in CSS px. */
