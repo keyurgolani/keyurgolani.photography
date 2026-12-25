@@ -93,6 +93,8 @@
   min-width: 44px;
   min-height: 44px;
   align-items: center;
+  /* Clear of the label under it when a title takes two lines. One line is centred in its 44 px as before. */
+  padding-block: 0.375rem;
   color: var(--gah-ink);
   font-size: 1.0625rem;
   text-decoration: underline;
