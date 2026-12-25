@@ -527,6 +527,14 @@ describe('badgePlace', () => {
   });
 });
 
+describe('the portrait before the script has measured (HeroReveal.module.css)', () => {
+  it('stands at the center at full size, since an unset property voids its whole transform', () => {
+    const start: Record<string, string> = {};
+    postcss.parse(fs.readFileSync(path.join(process.cwd(), 'components/HeroReveal.module.css'), 'utf8')).walkRules('.portrait,\n.badge', (rule) => rule.walkDecls(/^--badge-/, (decl) => void (start[decl.prop] = decl.value)));
+    expect(start).toEqual({ '--badge-dx': '0px', '--badge-dy': '0px', '--badge-scale': '1' });
+  });
+});
+
 describe('the badge once the opening is over (HeroReveal.module.css)', () => {
   const rules: Record<string, Record<string, string>> = {};
   postcss.parse(fs.readFileSync(path.join(process.cwd(), 'components/HeroReveal.module.css'), 'utf8')).walkRules((rule) => {

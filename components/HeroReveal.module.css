@@ -52,7 +52,12 @@
   z-index: 42;
   pointer-events: none;
   /* The badge's place, which badgePlace() (components/badgePlace.ts) sets from the chrome's measured boxes: its center
-     --badge-dx and --badge-dy from the screen's center, at --badge-scale. The landing glides there on v1.1.0's curve. */
+     --badge-dx and --badge-dy from the screen's center, at --badge-scale. The landing glides there on v1.1.0's curve.
+     Until the script has measured, the center at full size: without them the transform is void, and the portrait hung
+     from its corner there, off the hole it covers. */
+  --badge-dx: 0px;
+  --badge-dy: 0px;
+  --badge-scale: 1;
 }
 
 /* In its place beside the title it stays through the controls' first showing and goes with them, or as soon as the visitor
