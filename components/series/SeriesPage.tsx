@@ -77,9 +77,9 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
 
 /**
  * A published series in Gallery After Hours (#5): the title, the cover as
- * the one decisive photograph, the authored statement, the derived facts set
- * apart, then the authored sequence, cut into its chapters without
- * reordering. An All bodies of work link sits above the title and another at the end,
+ * the one decisive photograph, the authored statement, then the authored
+ * sequence, cut into its chapters without reordering, and the derived facts
+ * set apart after it. An All bodies of work link sits above the title and another at the end,
  * with Work's own end links (SeriesEndLinks), so the way on is there at both ends of a long sequence, and before the
  * end ones a link to the next series in the owner's order, by its cover and
  * its title; after the last series there's none. The sequence is
@@ -156,9 +156,6 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                     </div>
                 )}
 
-                {/* After the cover, so the words lead straight to the first photograph. */}
-                <Facts facts={page.facts} total={total} />
-
                 {/* Keyed by revision, series, and the server's page, so a new revision's page, or another page after a refresh for
                     ?photo= (B5), starts its own sequence and drops the old one's pages. */}
                 <SeriesSequence
@@ -172,6 +169,9 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                     nextHref={page.nextHref}
                     chapters={page.chapters}
                 />
+
+                {/* After the photographs, for someone who has looked and wants the years and the places. */}
+                <Facts facts={page.facts} total={total} />
 
                 {/* Outside the sequence section, which SeriesSequence renders. */}
                 <SeriesReturn

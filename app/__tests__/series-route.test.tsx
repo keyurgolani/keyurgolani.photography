@@ -460,6 +460,8 @@ describe('the page', () => {
         const doc = await documentOf();
         const facts = doc.querySelector('section[aria-labelledby="series-facts"]');
         expect(facts?.querySelector('h2')?.textContent).toBe('In this series');
+        // After the photographs, so nothing stands between the words and the first of them.
+        expect(facts?.previousElementSibling).toBe(doc.querySelector('section[aria-labelledby="series-sequence"]'));
         const rows = [...(facts?.querySelectorAll('dl > div') ?? [])].map((row) => ({
             term: row.querySelector('dt')?.textContent,
             source: row.querySelector('dd')?.getAttribute('data-source'),
