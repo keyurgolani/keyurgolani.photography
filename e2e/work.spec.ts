@@ -493,6 +493,20 @@ test.describe('Tab down and Shift+Tab back up Work', () => {
     }
 });
 
+test("the browser's Forward to a series puts focus back on the link that had it when Back left", async ({ page }) => {
+    await openWork(page);
+    const link = entries(page).first();
+    await link.focus();
+    await page.keyboard.press('Enter');
+    const photo = page.locator('ol a[id^="photo-"]').first();
+    await photo.focus();
+    await expect(photo).toBeFocused();
+    await page.goBack();
+    await expect(link).toBeFocused();
+    await page.goForward();
+    await expect(photo).toBeFocused();
+});
+
 test('one tap on an entry opens its series', async ({ page }, testInfo) => {
     test.skip(!testInfo.project.use.hasTouch, 'Touch runs on the mobile project.');
     await openWork(page);

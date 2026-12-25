@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import KeepPlace, { PLACE_KEY } from '../KeepPlace';
 
 const Page = () => (
@@ -94,6 +94,73 @@ describe('KeepPlace', () => {
         render(<Page />);
         expect(field).toHaveFocus();
         field.remove();
+    });
+
+    describe('left by Back itself', () => {
+        let entry: string;
+        const go = (key: string) => {
+            entry = key;
+            window.dispatchEvent(new PopStateEvent('popstate'));
+        };
+        beforeEach(() => {
+            entry = 'series';
+            Object.assign(window, { navigation: { get currentEntry() { return { key: entry }; } } });
+        });
+        afterEach(() => void Reflect.deleteProperty(window, 'navigation'));
+
+        it('returns the focus on Forward, to the link that had it, once', () => {
+            const page = render(<Page />);
+            screen.getByRole('link', { name: 'Photograph' }).focus();
+            go('work');
+            page.unmount();
+            render(<Page />).unmount();
+            entry = 'series';
+            const forward = render(<Page />);
+            expect(screen.getByRole('link', { name: 'Photograph' })).toHaveFocus();
+            forward.unmount();
+            render(<Page />);
+            expect(document.body).toHaveFocus();
+        });
+
+        it('waits for a link that comes in a moment after the page', async () => {
+            const Long = ({ more }: { more: boolean }) => (
+                <>
+                    {more && <a href="/work/a/photo/ph_40">Photograph 40</a>}
+                    <KeepPlace />
+                </>
+            );
+            const page = render(<Long more />);
+            screen.getByRole('link').focus();
+            go('work');
+            page.unmount();
+            entry = 'series';
+            const forward = render(<Long more={false} />);
+            expect(document.body).toHaveFocus();
+            forward.rerender(<Long more />);
+            await waitFor(() => expect(screen.getByRole('link')).toHaveFocus());
+        });
+
+        it('notes nothing with no link focused, nor what the open Viewer over the page holds', () => {
+            const Over = () => (
+                <>
+                    <Page />
+                    <dialog open>
+                        <a href="/work/next">Next series</a>
+                    </dialog>
+                </>
+            );
+            for (const name of [null, 'Next series']) {
+                entry = 'series';
+                const page = render(<Over />);
+                if (name !== null) screen.getByRole('link', { name }).focus();
+                go('work');
+                page.unmount();
+                entry = 'series';
+                const forward = render(<Over />);
+                expect(document.body).toHaveFocus();
+                forward.unmount();
+            }
+        });
     });
 
     describe('on Home', () => {
