@@ -93,6 +93,8 @@
     'reading reading reading';
   align-items: center;
   --viewer-step-space: clamp(0.5rem, 2vw, 1.5rem);
+  /* How far the stage runs on under the arrows. */
+  --viewer-bleed: calc(var(--site-gutter) + 44px + var(--viewer-step-space));
   column-gap: var(--viewer-step-space);
   min-height: 100dvh;
   /* A swipe starts on the words and between the arrows too: the browser keeps vertical scroll and pinch zoom. */
@@ -383,7 +385,6 @@
   padding-block: var(--viewer-stage-pad);
   /* It runs on under the arrows to the screen's edges, so a photograph on the move leaves the screen instead of being
      cut at the arrows. The photograph keeps its place and size between them. A phone's stage has the whole width. */
-  --viewer-bleed: calc(var(--site-gutter) + 44px + var(--viewer-step-space));
   margin-inline: calc(-1 * var(--viewer-bleed));
   padding-inline: var(--viewer-bleed);
   /* The neighbors wait beside the photograph (9a), outside the stage, so the page never scrolls sideways to them.
@@ -451,7 +452,8 @@
 /* Zoomed, the photograph keeps the largest variant's width and the box scrolls, so a drag pans it both ways and never moves the Viewer. Pinch zoom is never turned off.
    The stage keeps its height, so Zoom never moves Previous, Next or the words under the photograph. */
 .viewport[data-zoomed] {
-  --viewer-bleed: 0px;
+  /* The whole width of the screen, under the arrows too, which have a ground of their own. */
+  padding-inline: 0;
   overflow: auto;
   place-items: safe center;
   /* Pans both ways and pinches, as auto does, but no browser double-tap zoom: a double-tap here is the Viewer's Zoom (useDoubleTap). */
@@ -475,6 +477,7 @@
   grid-area: viewport;
   align-self: stretch;
   z-index: 1;
+  margin-inline: calc(-1 * var(--viewer-bleed));
   outline: var(--focus-ring-width) solid var(--focus-ring-light);
   outline-offset: calc(-1 * var(--focus-ring-width));
   box-shadow: inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark);
@@ -989,6 +992,7 @@
    runs on from there to the foot of the page, and a long one scrolls. */
 @media (max-width: 29.99rem), (max-width: 47.99rem) and (min-height: 30rem), (max-width: 64rem) and (orientation: portrait) {
   .viewer {
+    --viewer-bleed: 0px;
     /* The arrows' row under the stage: the arrow, and its margins (below). */
     --viewer-step-gap: clamp(0.5rem, 2vw, 1.5rem);
     --viewer-step-row: calc(44px + var(--viewer-step-gap) + var(--viewer-stage-pad));
@@ -1014,7 +1018,6 @@
   }
 
   .viewport {
-    --viewer-bleed: 0px;
     height: var(--viewer-phone-stage);
     padding-block: var(--viewer-stage-pad) 0;
   }

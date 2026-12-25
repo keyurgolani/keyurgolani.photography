@@ -1144,6 +1144,14 @@ describe('the arrows\' hints', () => {
         expect(step('Next photograph')).not.toHaveAttribute('title');
     });
 
+    it('go while zoomed, when the photograph runs under the arrows', () => {
+        renderShell('page', 2, { withImage: true });
+        fireEvent.click(zoom());
+        expect(step('Next photograph').querySelector('[aria-hidden="true"]:not(svg)')).toBeNull();
+        fireEvent.click(zoom());
+        expect(step('Next photograph').querySelector('[aria-hidden="true"]:not(svg)')).toHaveTextContent('Next');
+    });
+
     it('show for a resting mouse alone: never on focus, a press or at an end', () => {
         const css = fs.readFileSync(path.join(process.cwd(), 'components/viewer/StoryViewer.module.css'), 'utf8');
         expect(css).toMatch(/\.hint \{[^}]*display: none;/);

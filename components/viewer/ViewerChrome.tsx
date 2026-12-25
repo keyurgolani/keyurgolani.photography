@@ -39,15 +39,17 @@ const STEPS = {
  * shell takes over, a direction that has a photograph is a link that replaces
  * the history entry, so the page moves even before it hydrates.
  */
-function Step({ step, href, actions }: { step: ViewerStep; href: string | null; actions: ViewerChromeActions | null }) {
+function Step({ step, href, zoomed, actions }: { step: ViewerStep; href: string | null; zoomed: boolean; actions: ViewerChromeActions | null }) {
     const { label, hint, className, icon: arrow } = STEPS[step];
     const icon = (
         <>
             {arrow}
-            {/* For a resting mouse alone (.hint): its name says it to everyone else. */}
-            <span className={styles.hint} aria-hidden="true">
-                {hint}
-            </span>
+            {/* For a resting mouse alone (.hint): its name says it to everyone else. Never on the zoomed photograph, which runs under it. */}
+            {!zoomed && (
+                <span className={styles.hint} aria-hidden="true">
+                    {hint}
+                </span>
+            )}
         </>
     );
     const classes = `${styles.step} ${className}`;
@@ -136,8 +138,8 @@ export default function ViewerChrome({ state, mode, headingId, zoomed, onZoom, a
                     {ZOOM_LABEL}
                 </button>
             </header>
-            <Step step="previous" href={previousHref} actions={actions} />
-            <Step step="next" href={nextHref} actions={actions} />
+            <Step step="previous" href={previousHref} zoomed={zoomed} actions={actions} />
+            <Step step="next" href={nextHref} zoomed={zoomed} actions={actions} />
         </>
     );
 }
