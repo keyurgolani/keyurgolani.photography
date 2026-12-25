@@ -174,7 +174,8 @@ describe('Put the old one back', () => {
         expect(busy.answer).toEqual({ kind: 'fix-refused', rowId: `old-series-${LOW_TIDE}-cover`, text: 'Another write holds the working catalog, so nothing was written. Try again in a moment.', retry: true });
         expect(await version()).toBe(before);
         expect((await post(old!)).answer?.kind).toBe('reverted');
-    });
+        // The press waits its 5 s for the other write before it gives up.
+    }, 20_000);
 
     it('acts once when a press is posted twice', async () => {
         const { old } = await itemFor(LOW_TIDE, 'statement');
