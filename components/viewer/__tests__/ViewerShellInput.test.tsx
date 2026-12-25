@@ -299,6 +299,10 @@ describe('a move after reading on', () => {
         fireEvent.click(step('Next photograph'));
         open.move(2);
         expect(scrollTo).not.toHaveBeenCalled();
+        // The next photograph has no details to compare, so it comes whole, as with none open.
+        fireEvent.click(step('Next photograph'));
+        open.move(3, { technical: false });
+        expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: 'smooth' });
         delete (Element.prototype as Partial<Element>).scrollIntoView;
     });
 });
