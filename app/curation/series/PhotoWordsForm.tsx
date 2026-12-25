@@ -4,8 +4,9 @@ import styles from '../curator.module.css';
 import PressButton from '../PressButton';
 import DraftNote from '../inbox/DraftNote';
 import { dropOlderWords, keepOlderWords, underDecorative } from '../inbox/journey';
+import MoreSummary from '../inbox/MoreSummary';
 import OlderWords from '../inbox/OlderWords';
-import { submitGate } from '../inbox/useHydrated';
+import { submitGate, submitOff } from '../inbox/useHydrated';
 import series from './series.module.css';
 import { keepWords, keyOf, opening, sameWords, type Typed } from './wordsDraft';
 import { asStored, FIELD_LIMITS, lengthNote, oneLine } from '@/lib/catalog/plain-text';
@@ -18,12 +19,14 @@ interface PhotoWordsFormProps {
     words: PhotoWords;
     /** The last answer, when it's about this photograph. */
     state: WordsActionState;
+    /** In the describing view, not a row: the description comes first, and Save goes on to the next photograph, as Skip does. */
+    describing?: { ready: boolean; onSkip: () => void };
     saving: boolean;
     /** Another change of the sequence is out. */
     pending: boolean;
     onSave: (typed: Typed) => void;
-    /** Closes the form. What was typed stays in the tab. */
-    onClose: () => void;
+    /** Closes a row's form. What was typed stays in the tab. */
+    onClose?: () => void;
     /** Something was typed, or taken back. */
     onTyped: () => void;
 }
@@ -31,25 +34,48 @@ interface PhotoWordsFormProps {
 /**
  * A placed photograph's words, in its own row: its title, description and caption. Opened by a press on its name, and
  * keyed by the words stored, so a refresh that finds others opens it on those, with what was typed offered above its
- * field. Location and credit stay `photos edit`'s.
+ * field. Location and credit stay `photos edit`'s. The describing view (DescribeView.tsx) shows the same form beside a
+ * photograph at a size to see it.
  */
-export default function PhotoWordsForm({ photoId, name, words, state, saving, pending, onSave, onClose, onTyped }: PhotoWordsFormProps) {
+export default function PhotoWordsForm({ photoId, name, words, state, describing, saving, pending, onSave, onClose, onTyped }: PhotoWordsFormProps) {
     const key = keyOf(photoId);
-    // Only ever mounted by a press, so the tab's storage is there from the first render.
-    const [start] = useState(() => opening(photoId, words));
-    const [typed, setTyped] = useState(start.typed);
-    const [older, setOlder] = useState(start.older);
+    // A row's is only ever mounted by a press, so the tab's storage is there from the first render. The describing view's is
+    // in the server's HTML too, which can't know what the tab holds, so it takes that in once hydrated. Nothing is typed
+    // before then: the submit gate drops it.
+    const ready = describing?.ready ?? true;
+    const [start, setStart] = useState(() => (ready ? opening(photoId, words) : null));
+    const [typed, setTyped] = useState<Typed>(start?.typed ?? words);
+    const [older, setOlder] = useState<Record<WordsField, string[]>>(start?.older ?? { title: [], description: [], caption: [] });
     const [kept, setKept] = useState(true);
+    /** Whether the tab holds something for the fields the describing view folds away. */
+    const folded = ({ typed, older }: ReturnType<typeof opening>) => (['title', 'caption'] as const).some((name) => older[name].length > 0 || asStored(typed[name]) !== words[name]);
+    const [openMore, setOpenMore] = useState(() => !!start && folded(start));
+    if (ready && !start) {
+        const held = opening(photoId, words);
+        setStart(held);
+        setTyped(held.typed);
+        setOlder(held.older);
+        setOpenMore(folded(held));
+    }
     const form = useRef<HTMLFormElement>(null);
     const title = useRef<HTMLInputElement>(null);
     const description = useRef<HTMLTextAreaElement>(null);
     const caption = useRef<HTMLTextAreaElement>(null);
+    const decorative = useRef<HTMLInputElement>(null);
+    const more = useRef<HTMLDetailsElement>(null);
     const refs: Record<WordsField, RefObject<HTMLInputElement | HTMLTextAreaElement | null>> = { title, description, caption };
     const unsaved = !sameWords(typed, words);
-    // It opens under the row's buttons, which can be at the screen's bottom edge.
     useEffect(() => {
-        form.current?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
-    }, []);
+        if (!describing) {
+            // It opens under the row's buttons, which can be at the screen's bottom edge.
+            form.current?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+            return;
+        }
+        // The view keeps the photograph on the screen, so focus moves nothing. A decorative one's description takes none.
+        if (ready) (typed.decorative ? decorative : description).current?.focus({ preventScroll: true });
+        // Once, as it opens.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [ready]);
     const change = (next: Partial<Typed>) => {
         if (saving) return;
         const now = { ...typed, ...next };
@@ -60,6 +86,7 @@ export default function PhotoWordsForm({ photoId, name, words, state, saving, pe
     const error = state.status === 'invalid' && state.field ? { field: state.field, message: state.message } : null;
     const serial = state.status === 'idle' ? 0 : state.serial;
     useEffect(() => {
+        if (error && error.field !== 'description' && more.current) more.current.open = true;
         if (error) refs[error.field].current?.focus();
         // The refs are stable; only a new answer moves focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -104,14 +131,18 @@ export default function PhotoWordsForm({ photoId, name, words, state, saving, pe
         if (!saving && !pending) onSave(typed);
     };
     // Each name starts with the words shown, then the photograph, since the page has a Title of the series' own (contract rule 2).
-    return (
-        <form ref={form} className={series.wordsForm} method="post" data-row-form aria-label={`Words of ${name}`} onSubmit={submit} {...submitGate(true)}>
+    const titleField = (
+        <>
             {offered('title')}
             <label className={styles.label}>
                 Title
                 <input ref={title} className={styles.control} aria-label={`Title: ${name}`} {...field('title')} onChange={(event) => change({ title: oneLine(event.target.value) })} />
             </label>
             {refusal('title')}
+        </>
+    );
+    const descriptionField = (
+        <>
             {offered('description')}
             <label className={styles.label}>
                 Description
@@ -134,9 +165,13 @@ export default function PhotoWordsForm({ photoId, name, words, state, saving, pe
                 {lengthNote(typed.description, FIELD_LIMITS.alt)} {words.suggested ? 'Suggested, and not marked ready yet: Publish asks you to, unless you write another here.' : 'What the photograph shows, for someone who can’t see it.'}
             </p>
             <label className={styles.check}>
-                <input type="checkbox" checked={typed.decorative} aria-label={`Decorative: it needs no description, ${name}`} onChange={(event) => change({ decorative: event.target.checked, ...(!event.target.checked && typed.description === '' ? { description: underDecorative(key) } : {}) })} />
+                <input ref={decorative} type="checkbox" checked={typed.decorative} aria-label={`Decorative: it needs no description, ${name}`} onChange={(event) => change({ decorative: event.target.checked, ...(!event.target.checked && typed.description === '' ? { description: underDecorative(key) } : {}) })} />
                 Decorative: it needs no description
             </label>
+        </>
+    );
+    const captionField = (
+        <>
             {offered('caption')}
             <label className={styles.label}>
                 Caption
@@ -146,15 +181,43 @@ export default function PhotoWordsForm({ photoId, name, words, state, saving, pe
             <p className={styles.hint} id="words-caption-hint">
                 Shown with the photograph on the site. Its location and credit are changed with <code>photos edit</code>.
             </p>
+        </>
+    );
+    const save = describing ? 'Save and next' : 'Save words';
+    return (
+        <form ref={form} className={series.wordsForm} method="post" data-row-form aria-label={`Words of ${name}`} onSubmit={submit} {...submitGate(ready)}>
+            {describing ? (
+                <>
+                    {descriptionField}
+                    {/* Folded, since a new photograph needs neither, but open where the tab holds something for them. */}
+                    <details ref={more} className={styles.more} open={openMore} onToggle={(event) => setOpenMore(event.currentTarget.open)}>
+                        <MoreSummary>Title and caption</MoreSummary>
+                        {titleField}
+                        {captionField}
+                    </details>
+                </>
+            ) : (
+                <>
+                    {titleField}
+                    {descriptionField}
+                    {captionField}
+                </>
+            )}
             {unsaved ? <DraftNote kept={kept} /> : null}
             <div className={styles.actions}>
-                <PressButton className={`${styles.button} ${styles.primary}`} aria-label={`${saving ? 'Saving…' : 'Save words'}: ${name}`} off={saving || pending} working={saving ? 'Saving…' : null}>
+                <PressButton className={`${styles.button} ${styles.primary}`} aria-label={`${saving ? 'Saving…' : save}: ${name}`} off={saving || pending} working={saving ? 'Saving…' : null}>
                     <Save size={16} aria-hidden="true" />
-                    Save words
+                    {save}
                 </PressButton>
-                <button type="button" className={styles.button} aria-label={`Close: ${name}`} onClick={onClose}>
-                    Close
-                </button>
+                {describing ? (
+                    <button type="button" className={styles.button} aria-label={`Skip: ${name}`} onClick={() => saving || describing.onSkip()} {...submitOff(saving)}>
+                        Skip
+                    </button>
+                ) : (
+                    <button type="button" className={styles.button} aria-label={`Close: ${name}`} onClick={onClose}>
+                        Close
+                    </button>
+                )}
             </div>
         </form>
     );

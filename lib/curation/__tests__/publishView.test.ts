@@ -121,10 +121,11 @@ describe('the join, over 16-1 reasons', () => {
         const added = change('no-stamp', { record, field: '', category: 'new', before: null, review: { state: 'unreviewed', fields: [unstamped] } });
         const candidate = { ...content, photos: [{ id: PHOTO, variants: {}, alt: { kind: 'pending' } }] } as unknown as CandidateContent;
         const eventId = 'evt_fedcba9876543210fedcba98';
-        const show = (status: string | null, issues: Issue[] | null) => {
+        const item = `/curation/inbox?item=${eventId}#item`;
+        const show = (status: string | null, issues: Issue[] | null, held = { ...layer, series: layer.series.map((one) => ({ ...one, photoIds: [] })) } as unknown as typeof layer) => {
             const inbox = new Map(status === null ? [] : [[eventId, { id: eventId, photoId: PHOTO, type: 'new', status, lastObservedAt: '2026-10-25T08:30:00.000Z' }]]);
             const diff: CatalogDiff = { activeRevisionId: REV(2), empty: false, changes: [added] };
-            return buildLedger({ diff, layer, active: content, candidate, registry: null, review: { ...review, inbox }, activations: [], issues, media: { draft: (url) => url, live: (url) => url } });
+            return buildLedger({ diff, layer: held, active: content, candidate, registry: null, review: { ...review, inbox }, activations: [], issues, media: { draft: (url) => url, live: (url) => url } });
         };
         const refused: Issue[] = [
             { code: 'review.authored-change', severity: 'error', record, field: 'alt', message: 'Not reviewed.' },
@@ -133,12 +134,21 @@ describe('the join, over 16-1 reasons', () => {
         for (const issues of [null, refused]) {
             const { ledger, blockers } = show('approved', issues);
             expect(ledger.authored).toHaveLength(1);
-            expect(ledger.authored[0]).toMatchObject({ blocks: true, review: 'reviewed', detail: 'It has no description yet. Reopen its Inbox item to write one, or to mark it decorative.', fix: { type: 'describe', eventId } });
-            expect(blockers).toEqual([expect.objectContaining({ record: 'Pier lamps', field: 'description', message: 'It has no description yet.', link: { type: 'describe', record: 'Pier lamps', eventId } })]);
+            expect(ledger.authored[0]).toMatchObject({ blocks: true, review: 'reviewed', detail: 'It has no description yet. Reopen its Inbox item to write one, or to mark it decorative.', fix: { type: 'describe', href: item, eventId } });
+            expect(blockers).toEqual([expect.objectContaining({ record: 'Pier lamps', field: 'description', message: 'It has no description yet.', link: { type: 'describe', record: 'Pier lamps', href: item } })]);
         }
         expect(show('deferred', null).ledger.authored[0].detail).toBe('It has no description yet. Write one in its Inbox item, or mark it decorative.');
         // No item holds it: the command that does it, never a review.
         expect(show(null, null).ledger.authored[0]).toMatchObject({ detail: 'It has no description yet.', fix: { type: 'hint', command: `photos edit ${PHOTO}` } });
+        // Its series' page writes one without reopening anything, whether or not an item holds it, a published series' first.
+        const [one] = layer.series;
+        const holding = { ...layer, series: [{ ...one, id: 'ser_drafted', visibility: 'draft', photoIds: [PHOTO] }, { ...one, visibility: 'published', photoIds: [PHOTO] }] } as unknown as typeof layer;
+        const href = `/curation/series/${one.id}?describe=${PHOTO}`;
+        for (const status of ['approved', null]) {
+            const { ledger, blockers } = show(status, refused, holding);
+            expect(ledger.authored[0]).toMatchObject({ blocks: true, detail: 'It has no description yet. Write one, or mark it decorative.', fix: { type: 'describe', href } });
+            expect(blockers).toEqual([expect.objectContaining({ link: { type: 'describe', record: 'Pier lamps', href } })]);
+        }
     });
 
     it('marks the row a diagnostic names after Validate, and lists a diagnostic with no row on its own, with no link', () => {

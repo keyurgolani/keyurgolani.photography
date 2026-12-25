@@ -620,6 +620,7 @@ describe('a choice whose photograph is taken out of the series (m-433)', () => {
     it('goes back to the stored cover and its own focal point, never to the first photograph with the other one\'s', async () => {
         render(<SeriesPage />);
         fireEvent.change(cover().getByLabelText('Cover photograph'), { target: { value: P(3) } });
+        fireEvent.click(cover().getByRole('radio', { name: 'At the point below' }));
         fireEvent.change(cover().getByLabelText('Across, %'), { target: { value: '12' } });
         await press('Remove: 3. Photo 3');
         await answerNext();
@@ -632,6 +633,7 @@ describe('a choice whose photograph is taken out of the series (m-433)', () => {
     it('is there again once the photograph is put back', async () => {
         render(<SeriesPage />);
         fireEvent.change(cover().getByLabelText('Cover photograph'), { target: { value: P(3) } });
+        fireEvent.click(cover().getByRole('radio', { name: 'At the point below' }));
         fireEvent.change(cover().getByLabelText('Across, %'), { target: { value: '12' } });
         await press('Remove: 3. Photo 3');
         await answerNext();
@@ -646,6 +648,7 @@ describe('a choice whose photograph is taken out of the series (m-433)', () => {
         await press('Remove: 1. Photo 1');
         await answerNext();
         expect(cover().getByLabelText('Cover photograph')).toHaveValue('');
+        fireEvent.click(cover().getByRole('radio', { name: 'At the point below' }));
         fireEvent.change(cover().getByLabelText('Across, %'), { target: { value: '30' } });
         expect(cover().getByLabelText('Across, %')).toHaveValue(30);
         fireEvent.change(cover().getByLabelText('Cover photograph'), { target: { value: P(3) } });
@@ -860,6 +863,7 @@ describe('a cover chosen and not set yet (left-4)', () => {
         const first = render(<SeriesPage />);
         expect(cover().queryByText(/Not saved yet/)).toBeNull();
         fireEvent.change(cover().getByLabelText('Cover photograph'), { target: { value: P(3) } });
+        fireEvent.click(cover().getByRole('radio', { name: 'At the point below' }));
         fireEvent.change(cover().getByLabelText('Across, %'), { target: { value: '12.5' } });
         fireEvent.change(form('Opening photograph').getByLabelText('Opening photograph'), { target: { value: P(4) } });
         expect(cover().getByText('Not saved yet. Kept in this tab.')).toBeInTheDocument();

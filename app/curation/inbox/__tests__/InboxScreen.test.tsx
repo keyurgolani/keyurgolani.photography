@@ -437,6 +437,22 @@ describe('the bulk answers (A8 review)', () => {
         expect(screen.queryByRole('region', { name: /left as/ })).toBeNull();
     });
 
+    it('lead from the photographs put in a series with no description to describing them there, from the first on', async () => {
+        const waits = (n: number) => ({ eventId: EVT(n), status: 'done' as const, message: 'Approved into the draft. Nothing is published until you publish. It has no description yet, so publishing it waits until one is added and reviewed.', note: true });
+        for (const [picked, label, said] of [[[1, 2], 'Describe the 2 without a description', 'Publishing waits until each has a description.'], [[2], 'Describe the one without a description', 'Publishing waits until it has a description.']] as const) {
+            sent.bulk = { status: 'done', kind: 'series', message: 'Approved them into Kutch, in the draft.', results: picked.map(waits), serial: 1 };
+            const { unmount } = render(<InboxList view={view({ series: [{ id: 'ser_kutch', label: 'Kutch', visibility: 'draft' as const, members: [] }] })} query={ANY} />);
+            for (const n of picked) fireEvent.click(screen.getByRole('checkbox', { name: `Select photo-${n}.jpg` }));
+            fireEvent.click(screen.getByRole('button', { name: 'Put in series' }));
+            fireEvent.change(screen.getByRole('combobox', { name: 'Series for the selected rows' }), { target: { value: 'ser_kutch' } });
+            await press(screen.getByRole('button', { name: 'Approve selected into this series' }));
+            const region = within(screen.getByRole('status', { name: 'Bulk answer' }));
+            expect(region.getByText(said)).toBeInTheDocument();
+            expect(region.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([[label, `/curation/series/ser_kutch?describe=${P(picked[0])}`]]);
+            unmount();
+        }
+    });
+
     it('never disable anything for the submit gate: the bulk form waits at it in the server HTML, its buttons and the row checkboxes enabled, and nothing else disabled than once mounted', () => {
         const html = document.createElement('div');
         html.innerHTML = renderToString(<InboxList view={view()} query={ANY} />);

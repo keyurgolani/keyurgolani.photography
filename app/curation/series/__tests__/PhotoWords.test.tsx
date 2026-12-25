@@ -277,4 +277,13 @@ describe('a photograph’s words, in its row (m-282)', () => {
         expect(form()).toBeNull();
         expect(screen.getByRole('form', { name: 'Move 2. Photo 2 to a position' })).toBeInTheDocument();
     });
+
+    it('marks the photographs with no description, and opens them to describe from one button', () => {
+        const { rerender } = render(<SequenceEditor seriesId="ser_harbor" order={server.order} undescribed={[P(2), P(3)]} activeRevisionId={null} />);
+        expect(screen.getAllByRole('listitem').map((row) => /No description/.test(row.textContent))).toEqual([false, true, true]);
+        expect(screen.getByRole('link', { name: 'Describe the 2 without a description' })).toHaveAttribute('href', '/curation/series/ser_harbor?describe=1');
+        rerender(<SequenceEditor seriesId="ser_harbor" order={server.order} activeRevisionId={null} />);
+        expect(screen.queryByText('No description')).toBeNull();
+        expect(screen.queryByRole('link', { name: /^Describe/ })).toBeNull();
+    });
 });

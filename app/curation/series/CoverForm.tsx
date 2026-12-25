@@ -77,7 +77,7 @@ const choiceOf = ({ photoId, focal, x, y }: Record<string, string>): Choice => (
 /** A typed percentage to a tenth, as the page shows a stored one. */
 const tenth = (typed: string) => (typed.trim() === '' ? '' : percentOf(Number(typed) / 100));
 
-/** The cover's list, its photograph, and its focal point. A press on the photograph, or a typed number, chooses "At the point below". */
+/** The cover's list, its photograph, and its focal point. A press on the photograph, or a typed number, chooses "At the point below", and only then do the numbers show. */
 function CoverFields({ seriesId, photos, cover, options, coverRef, focalRef, coverError, focalError }: CoverFieldsProps) {
     const focal = cover?.focalPoint ?? null;
     const stored: Choice = { photoId: cover?.photoId ?? '', set: focal !== null, point: { x: percentOf(focal?.x ?? 0.5), y: percentOf(focal?.y ?? 0.5) } };
@@ -94,6 +94,9 @@ function CoverFields({ seriesId, photos, cover, options, coverRef, focalRef, cov
     const choose = (next: string) => setChosen(next === stored.photoId ? stored : { photoId: next, set: false, point: MIDDLE });
     const setSet = (on: boolean) => setChosen({ ...now, set: on });
     const place = (next: Point) => setChosen({ ...now, point: next, set: true });
+    const shown = photos.find((photo) => photo.id === photoId);
+    /** What a box's number counts from, with its refusal first. */
+    const describedBy = focalError ? 'focal-error focal-from' : 'focal-from';
     return (
         <>
             <label className={styles.label}>
@@ -110,8 +113,14 @@ function CoverFields({ seriesId, photos, cover, options, coverRef, focalRef, cov
             ) : null}
             <PhotoStrip photos={photos} photoId={photoId} onChoose={choose} />
             {cover === null ? <p className={styles.hint}>The series has no cover. A published series needs one before a publish.</p> : null}
-            <ChosenPhoto photo={photos.find((photo) => photo.id === photoId)} point={set ? point : null} onPoint={place} />
-            <fieldset className={`${styles.sequence} ${series.focal}`} aria-labelledby="focal-legend" aria-describedby="focal-hint">
+            <ChosenPhoto photo={shown} point={set ? point : null} onPoint={place} />
+            {/* Hidden from a screen reader as the photograph is: its way is the two numbers. */}
+            {shown?.thumbnailUrl ? (
+                <p className={styles.hint} aria-hidden="true">
+                    Press the photograph where a crop should keep its centre.
+                </p>
+            ) : null}
+            <fieldset className={`${styles.sequence} ${series.focal}`} aria-labelledby="focal-legend">
                 <legend id="focal-legend">Focal point</legend>
                 <label className={styles.slot}>
                     <input type="radio" name="focal" value="none" checked={!set} onChange={() => setSet(false)} />
@@ -121,16 +130,21 @@ function CoverFields({ seriesId, photos, cover, options, coverRef, focalRef, cov
                     <input type="radio" name="focal" value="set" checked={set} onChange={() => setSet(true)} />
                     At the point below
                 </label>
-                <div className={series.focalPoint}>
-                    <label className={styles.label}>
-                        Across, %
-                        <input ref={focalRef} className={styles.control} type="number" name="focalX" min={0} max={100} step={0.1} inputMode="decimal" value={point.x} onChange={(event) => place({ ...point, x: event.target.value })} aria-invalid={focalError ? true : undefined} aria-describedby={focalError ? 'focal-error' : undefined} />
-                    </label>
-                    <label className={styles.label}>
-                        Down, %
-                        <input className={styles.control} type="number" name="focalY" min={0} max={100} step={0.1} inputMode="decimal" value={point.y} onChange={(event) => place({ ...point, y: event.target.value })} aria-invalid={focalError ? true : undefined} aria-describedby={focalError ? 'focal-error' : undefined} />
-                    </label>
-                </div>
+                {set ? (
+                    <div className={series.focalPoint}>
+                        <label className={styles.label}>
+                            Across, %
+                            <input ref={focalRef} className={styles.control} type="number" name="focalX" min={0} max={100} step={0.1} inputMode="decimal" value={point.x} onChange={(event) => place({ ...point, x: event.target.value })} aria-invalid={focalError ? true : undefined} aria-describedby={describedBy} />
+                        </label>
+                        <label className={styles.label}>
+                            Down, %
+                            <input className={styles.control} type="number" name="focalY" min={0} max={100} step={0.1} inputMode="decimal" value={point.y} onChange={(event) => place({ ...point, y: event.target.value })} aria-invalid={focalError ? true : undefined} aria-describedby={describedBy} />
+                        </label>
+                        <p className={styles.visuallyHidden} id="focal-from">
+                            0% across is the left edge, and 0% down the top.
+                        </p>
+                    </div>
+                ) : null}
             </fieldset>
             {sameAsStored(now) ? null : <DraftNote kept={choice.kept} />}
         </>
@@ -229,9 +243,6 @@ export default function CoverForm({ seriesId, order, activeRevisionId }: { serie
                                 {focalError}
                             </p>
                         ) : null}
-                        <p className={styles.hint} id="focal-hint">
-                            Where a crop of the cover keeps its centre: 0% across is the left edge, and 0% down the top.
-                        </p>
                         <label className={styles.slot}>
                             <input type="checkbox" name="wide" value="yes" defaultChecked={cover?.wide === true} aria-describedby="wide-hint" />
                             Take the wide place on Work

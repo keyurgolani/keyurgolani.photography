@@ -586,7 +586,7 @@ async function undescribedIn(root: string, seriesId: string, { photos: shown }: 
         const placed = seriesId === CARRY_OVER_SERIES_ID && (await readAuthoredRecord(root, 'photo', id))?.carryOver !== undefined;
         if (!placed) without.push(id);
     }
-    return without.length > 0 ? { undescribed: { count: without.length, first: without[0] } } : {};
+    return without.length > 0 ? { undescribed: without } : {};
 }
 
 /** Whether visitors see the series now. True when that can't be read, since then it may be. */

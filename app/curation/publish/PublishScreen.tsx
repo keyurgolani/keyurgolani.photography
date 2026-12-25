@@ -304,7 +304,7 @@ function FixAction({ row, fix, ctx }: { row: LedgerRow; fix: Fix; ctx: FixContex
     }
     if (fix.type === 'describe') {
         return (
-            <a className={curator.linkButton} href={itemUrl(fix.eventId)}>
+            <a className={curator.linkButton} href={fix.href}>
                 Describe it
                 <span className={curator.visuallyHidden}>: {fix.record}</span>
             </a>
@@ -573,7 +573,7 @@ function BlockerLink({ blocker, ctx }: { blocker: Blocker; ctx: FixContext }) {
     }
     if (link.type === 'describe') {
         return (
-            <a className={curator.linkButton} href={itemUrl(link.eventId)}>
+            <a className={curator.linkButton} href={link.href}>
                 Describe it: {link.record}
             </a>
         );

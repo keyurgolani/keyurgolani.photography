@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import Link from 'next/link';
 import { ArrowDown, ArrowDownUp, ArrowUp, LayoutGrid, Plus, Undo2, X } from 'lucide-react';
 import styles from '../curator.module.css';
 import PressButton from '../PressButton';
@@ -18,7 +19,7 @@ import { basisOf, holdsWords } from './wordsDraft';
 import { useStep } from './useStep';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
-import { IDLE_ORDER, IDLE_WORDS, NOTHING_PUBLIC, placeLabel, rowId, type SeriesOrderView } from '@/lib/curation/series-view';
+import { describeHref, describeLabel, IDLE_ORDER, IDLE_WORDS, NOTHING_PUBLIC, placeLabel, rowId, type SeriesOrderView } from '@/lib/curation/series-view';
 
 /** The control a row's last press was, so focus can go back to it on the photograph's new row. */
 type Pressed = { photoId: string; control: 'up' | 'down' | 'out' | 'place' | 'name' };
@@ -32,6 +33,7 @@ const orderOf = (photos: readonly { id: string }[]) => photos.map((photo) => pho
  * row, for a long series, and a name that opens its words there, then Add a
  * photograph. See them together shows the same list as a grid of whole
  * photographs, each with its number, to judge how they follow one another.
+ * Those with no description are marked, and one press opens them all to describe (DescribeView.tsx).
  * Every control is a button or a form field, so the keyboard does all of
  * it; nothing is drag-only. A move keeps focus on the button pressed, on the
  * photograph's new row, so pressing it again moves it on, also before the
@@ -42,7 +44,7 @@ const orderOf = (photos: readonly { id: string }[]) => photos.map((photo) => pho
  * out: a press that's refused or lost doesn't take it away. A move is put
  * back the same way, from its answer. Each change goes to the draft only.
  */
-export default function SequenceEditor({ seriesId, order, activeRevisionId }: { seriesId: string; order: SeriesOrderView; activeRevisionId: string | null }) {
+export default function SequenceEditor({ seriesId, order, undescribed = [], activeRevisionId }: { seriesId: string; order: SeriesOrderView; undescribed?: readonly string[]; activeRevisionId: string | null }) {
     const base = activeRevisionId ?? 'none';
     const words = usePhotoWords(order.photos, base);
     const { state, answered, pending: out, working, send, sendMore, submit, answerRef, away, undos, offer, putBack, refresh } = useOrder(orderSeries, { seriesId, version: String(order.version), base });
@@ -241,7 +243,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const rows: ReactNode[] = shown.map((photo, index) => {
         const chapter = chapterAt.get(photo.id);
         const place = placeLabel(index, photo.name);
-        const notes = [order.cover?.photoId === photo.id ? 'Cover' : null, order.openingPhotoId === photo.id ? 'Opening photograph' : null, chapter !== undefined ? `Starts the chapter ${chapter}` : null, unsaved.includes(photo.id) ? 'Words not saved yet' : null].filter((note) => note !== null);
+        const notes = [order.cover?.photoId === photo.id ? 'Cover' : null, order.openingPhotoId === photo.id ? 'Opening photograph' : null, chapter !== undefined ? `Starts the chapter ${chapter}` : null, undescribed.includes(photo.id) ? 'No description' : null, unsaved.includes(photo.id) ? 'Words not saved yet' : null].filter((note) => note !== null);
         return (
             <li key={photo.id} id={rowId(photo.id)} className={series.member} data-photo={photo.id}>
                 <Thumbnail url={photo.thumbnailUrl} />
@@ -359,12 +361,19 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
         <section className={series.section} aria-labelledby="sequence-heading">
             <h2 id="sequence-heading">Sequence</h2>
             <p className={styles.hint}>The order visitors see the photographs in. {count > 1 ? 'Press a photograph’s number to send it straight to another place. ' : ''}{count > 0 ? 'Press its name to change its title, description or caption. ' : ''}Each change goes to the draft only. {NOTHING_PUBLIC}</p>
-            {count > 1 ? (
+            {count > 1 || undescribed.length > 0 ? (
                 <div className={styles.actions}>
-                    <button type="button" className={styles.button} aria-pressed={together} onClick={() => setTogether(!together)}>
-                        <LayoutGrid size={16} aria-hidden="true" />
-                        See them together
-                    </button>
+                    {undescribed.length > 0 ? (
+                        <Link className={styles.linkButton} href={describeHref(seriesId)}>
+                            {describeLabel(undescribed.length)}
+                        </Link>
+                    ) : null}
+                    {count > 1 ? (
+                        <button type="button" className={styles.button} aria-pressed={together} onClick={() => setTogether(!together)}>
+                            <LayoutGrid size={16} aria-hidden="true" />
+                            See them together
+                        </button>
+                    ) : null}
                 </div>
             ) : null}
             {rows.length === 0 ? (

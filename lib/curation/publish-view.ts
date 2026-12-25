@@ -9,7 +9,7 @@ import type { Registry } from '../identity/types';
 import { type Blocker, type BlockerLink, type Compare, type Fix, type KindLabel, type Ledger, type LedgerRow, type Picture, type PublishWarning, type ReviewLabel, type ReviewTarget, type SeriesSet, type StripEntry, type UsePublishedFix, type Way } from './publish-facts';
 import { textDiff } from './text-diff';
 import { fileParts, shortIdOf } from './inbox-view';
-import { rowId as photoRowId, seriesName } from './series-view';
+import { describeHref, rowId as photoRowId, seriesName } from './series-view';
 import { dayToken } from './publish-history';
 
 /**
@@ -548,6 +548,8 @@ function undescribed(change: CatalogChange, input: Pick<LedgerInput, 'candidate'
 
 const NO_DESCRIPTION = 'It has no description yet.';
 
+const itemHref = (eventId: string) => `/curation/inbox?item=${eventId}#item`;
+
 /** Where a description is written: the photograph's `new` item, the one kind that holds one. A settled item has to be reopened first, and the detail says so. */
 function describeItem(photoId: string, review: ReviewContext): InboxItem | null {
     const id = inboxItemFor(review, photoId);
@@ -555,7 +557,15 @@ function describeItem(photoId: string, review: ReviewContext): InboxItem | null 
     return item?.type === 'new' ? item : null;
 }
 
+/** Where a series that holds the photograph describes it, a published one first, or null when none does. */
+function describePage(photoId: string, { layer }: Pick<LedgerInput, 'layer'>): string | null {
+    const holders = layer.series.filter((series) => series.photoIds.includes(photoId) && SERIES_ID_RE.test(series.id));
+    const holder = holders.find((series) => series.visibility === 'published') ?? holders[0];
+    return holder ? describeHref(holder.id, photoId) : null;
+}
+
 function undescribedDetail(change: CatalogChange, input: LedgerInput): string {
+    if (describePage(change.record.id, input)) return `${NO_DESCRIPTION} Write one, or mark it decorative.`;
     const item = describeItem(change.record.id, input.review);
     if (!item) return NO_DESCRIPTION;
     return `${NO_DESCRIPTION} ${item.status === 'open' || item.status === 'deferred' ? 'Write one in its Inbox item, or mark it decorative.' : 'Reopen its Inbox item to write one, or to mark it decorative.'}`;
@@ -608,7 +618,8 @@ function fixOf(change: CatalogChange, input: LedgerInput, names: Names): Fix | u
     if (waiting?.eventId) return { type: 'inbox', record: waitsFor(change, waiting, input, names) ?? names.record(change.record), eventId: waiting.eventId };
     if (undescribed(change, input)) {
         const item = describeItem(change.record.id, input.review);
-        if (item) return { type: 'describe', record: names.record(change.record), eventId: item.id };
+        const href = describePage(change.record.id, input) ?? (item && itemHref(item.id));
+        if (href) return { type: 'describe', record: names.record(change.record), href, eventId: item?.id ?? null };
         return { type: 'hint', text: 'Describe it, or mark it decorative, with photos edit.', command: `photos edit ${change.record.id}` };
     }
     const open = change.review.fields.filter((entry) => entry.state !== 'reviewed');
@@ -705,7 +716,8 @@ function rowPart(change: CatalogChange, input: Pick<LedgerInput, 'active' | 'can
 function linkOf(fix: Fix | undefined, record: string): BlockerLink {
     if (!fix || fix.type === 'hint') return { type: 'row', record };
     if (fix.type === 'description') return { type: 'description', name: fix.record };
-    if (fix.type === 'inbox' || fix.type === 'describe') return { type: fix.type, record: fix.record, eventId: fix.eventId };
+    if (fix.type === 'inbox') return { type: fix.type, record: fix.record, eventId: fix.eventId };
+    if (fix.type === 'describe') return { type: fix.type, record: fix.record, href: fix.href };
     return { type: 'restamp', name: fix.record };
 }
 
@@ -822,7 +834,8 @@ function waysOf(errors: readonly Issue[], input: LedgerInput, names: Names): Way
         else if (record.kind === 'series' && /^(?:order|description)\./.test(code)) toSeries(record.id, ...(SERIES_PLACE[field] ?? ['Open the series', '']));
         else if (record.kind === 'photo' && code.startsWith('description.')) {
             const item = describeItem(record.id, input.review);
-            if (item) add({ label: 'Describe it', name: names.photo(record.id), href: `/curation/inbox?item=${item.id}#item` });
+            const href = describePage(record.id, input) ?? (item && itemHref(item.id));
+            if (href) add({ label: 'Describe it', name: names.photo(record.id), href });
         }
     }
     return ways;
@@ -864,7 +877,7 @@ function warningTarget(record: IssueRecord, input: LedgerInput, names: Names, bu
         const shown = built.rows.get(rowId)?.fix;
         if (shown?.type === 'description') return { record: name, link: { type: 'description', rowId, name: shown.record } };
         const fix = shown ?? fixOf(change, input, names);
-        if (fix?.type === 'inbox' || fix?.type === 'describe') inbox ??= { type: 'inbox', eventId: fix.eventId, name: fix.record };
+        if ((fix?.type === 'inbox' || fix?.type === 'describe') && fix.eventId) inbox ??= { type: 'inbox', eventId: fix.eventId, name: fix.record };
         else if (fix?.type === 'description' && fix.inboxItem) inbox ??= { type: 'inbox', eventId: fix.inboxItem, name: fix.record };
     }
     return { record: name, link: inbox };

@@ -685,7 +685,7 @@ describe('The screens\' reads', { timeout: 30_000 }, () => {
             await writeAuthoredRecord({ ...photo, alt: null, ...(id === first ? { carryOver: CARRY_OVER } : {}) }, { expectedVersion: photo.version, root, ...(id === first ? { carryOver: true } : {}) });
         }
         const counted = await loadSeriesDetail(GALLERY);
-        expect(counted.state === 'ready' && counted.detail.undescribed).toEqual({ count: 1, first: second });
+        expect(counted.state === 'ready' && counted.detail.undescribed).toEqual([second]);
         expect(await loadSeriesDetail('ser_nowhere')).toEqual({ state: 'not-found' });
         expect(await loadSeriesDetail('../site')).toEqual({ state: 'not-found' });
     });

@@ -93,6 +93,8 @@
   min-width: 44px;
   min-height: 44px;
   align-items: center;
+  /* Clear of the label under it when a title takes two lines. One line is centred in its 44 px as before. */
+  padding-block: 0.375rem;
   color: var(--gah-ink);
   font-size: 1.0625rem;
   text-decoration: underline;
@@ -390,6 +392,59 @@ textarea.statement {
 
 .placeForm input {
   width: 8rem;
+}
+
+/* The describing view: one photograph at the size an Inbox item shows it, over its words on a phone and beside them where
+   there's room. */
+.describeHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.describeHead p {
+  margin: 0;
+  color: var(--gah-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.describePhoto {
+  margin-top: 0.75rem;
+}
+
+/* Short enough on a phone that the description's field shows under a tall one. */
+.describePhoto img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  max-height: 42svh;
+  margin-inline: auto;
+}
+
+.describePhoto p {
+  overflow-wrap: anywhere;
+}
+
+h2.describeEnd {
+  margin: 1.5rem 0 0;
+  font-family: var(--gah-font-sans);
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+@media (min-width: 768px) {
+  .describe {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
+    align-items: start;
+    gap: 0 2rem;
+  }
+
+  .describePhoto img {
+    max-height: max(60svh, 100svh - 16rem);
+  }
 }
 
 .memberNotes {

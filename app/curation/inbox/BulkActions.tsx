@@ -13,13 +13,15 @@ import { carryDraft, forgetPicks, holdsDraft, lastSeries, rememberedPicks, remem
 import { boxesOf, pressTick, sayTicked, setTicks, TICKED_EVENT, type Ticked } from './ticks';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
 import { oneLine } from '@/lib/catalog/plain-text';
-import { BULK_FORM_ID, BULK_IDLE, bulkNotes, DEFER_LABEL, type InboxBulkState } from '@/lib/curation/inbox-view';
+import { BULK_FORM_ID, BULK_IDLE, bulkNotes, DEFER_LABEL, NO_DESCRIPTION_NOTE, type InboxBulkState } from '@/lib/curation/inbox-view';
+import { describeHref, describeLabel } from '@/lib/curation/series-view';
 
 export interface BulkRow {
     /** The row's name of its own (rowLabels()), which its checkbox says after "Select". */
     label: string;
     /** The row's link, which the error summary repeats for an item it left alone. */
     href: string;
+    photoId?: string | null;
 }
 
 interface BulkActionsProps {
@@ -162,7 +164,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series:
         if (state.status === 'done' && (document.activeElement === document.body || formRef.current?.contains(document.activeElement))) answerRef.current?.focus({ preventScroll: true });
     }, [state]);
     // The last press: the rows as they were then, since an approved one leaves the list, and the ones it left out.
-    const [press, setPress] = useState<{ rows: Record<string, BulkRow>; held: string[]; sent: boolean; serial: number }>({ rows: {}, held: [], sent: true, serial: 0 });
+    const [press, setPress] = useState<{ rows: Record<string, BulkRow>; held: string[]; into: string; sent: boolean; serial: number }>({ rows: {}, held: [], into: '', sent: true, serial: 0 });
     // A tick, or a series picked, answers the refusal that asked for it, so that goes with it, and so does an answer that all went
     // through, which would only stand in the next selection's way. The boxes are the form's own, out in the rows.
     const [ticked, setTicked] = useState<typeof state | null>(null);
@@ -201,7 +203,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series:
             form.delete('items');
             for (const value of picked) if (!held.includes(value)) form.append('items', value);
         }
-        setPress({ rows, held: held.map((value) => value.split(':')[0]), sent, serial: press.serial + 1 });
+        setPress({ rows, held: held.map((value) => value.split(':')[0]), into: submitter.value === 'series' ? into : '', sent, serial: press.serial + 1 });
         if (!sent) return;
         sentInto.current = into;
         deferred.current = submitter.value === 'defer' ? form.getAll('items').map(String) : [];
@@ -221,6 +223,8 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series:
     const entries: SummaryEntry[] = left.map((result) => ({ text: rowOf(result.eventId).label, href: rowOf(result.eventId).href, ...(allEarlier ? {} : { note: result.message }) }));
     // A8 review S1: what items that went through said of their own, with the headline, each thing once.
     const notes = bulkNotes(answered?.results ?? []);
+    /** Where the ones with no description are described, from the first on: the page of the series they went into. In none, each item is all there is. */
+    const describeAt = (eventIds: readonly string[]) => (press.into ? describeHref(press.into, rowOf(eventIds[0]).photoId ?? undefined) : null);
     const went = answered?.status === 'done' || answered?.status === 'partial';
     return (
         <form method="post" onSubmit={submit} aria-label="Bulk actions" id={BULK_FORM_ID} ref={formRef} className={styles.bulk} data-picked={picked || undefined} {...submitGate(ready)}>
@@ -303,17 +307,27 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series:
                         {went ? <Check size={17} aria-hidden="true" /> : null}
                         <div>
                             <p>{answered.message}</p>
-                            {notes.map((note) => (
-                                <p key={note.text}>
-                                    {note.text}:{' '}
-                                    {note.eventIds.map((eventId, index) => (
-                                        <Fragment key={eventId}>
-                                            {index > 0 ? ', ' : null}
-                                            <a href={rowOf(eventId).href}>{rowOf(eventId).label}</a>
-                                        </Fragment>
-                                    ))}
-                                </p>
-                            ))}
+                            {notes.map((note) => {
+                                const describe = note.text === NO_DESCRIPTION_NOTE ? describeAt(note.eventIds) : null;
+                                return describe ? (
+                                    <Fragment key={note.text}>
+                                        <p>Publishing waits until {note.eventIds.length === 1 ? 'it has' : 'each has'} a description.</p>
+                                        <a className={styles.linkButton} href={describe}>
+                                            {describeLabel(note.eventIds.length)}
+                                        </a>
+                                    </Fragment>
+                                ) : (
+                                    <p key={note.text}>
+                                        {note.text}:{' '}
+                                        {note.eventIds.map((eventId, index) => (
+                                            <Fragment key={eventId}>
+                                                {index > 0 ? ', ' : null}
+                                                <a href={rowOf(eventId).href}>{rowOf(eventId).label}</a>
+                                            </Fragment>
+                                        ))}
+                                    </p>
+                                );
+                            })}
                         </div>
                     </div>
                 ) : null}

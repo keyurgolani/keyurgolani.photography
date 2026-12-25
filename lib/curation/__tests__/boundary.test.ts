@@ -137,6 +137,8 @@ describe('the public routes', () => {
             'app/curation/series/CoverForm.tsx',
             'app/curation/series/DeleteSeries.tsx',
             'app/curation/series/DeletedSeries.tsx',
+            // Round five (curator-2): the photographs with no description, one after another, over the same form and action.
+            'app/curation/series/DescribeView.tsx',
             'app/curation/series/NewSeriesForm.tsx',
             // Round four: the photographs under each list that names them.
             'app/curation/series/PhotoStrip.tsx',
