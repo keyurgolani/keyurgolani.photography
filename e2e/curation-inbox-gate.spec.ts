@@ -167,8 +167,9 @@ test.describe('with JavaScript, before the page hydrates', () => {
             }
             expect((await sent).status(), `${where.name}: the press once ready`).toBe(200);
             await expect.poll(async () => (await readEvent(data().root, target))!.version, `${where.name}: the press once ready writes`).toBeGreaterThan(version);
-            // Decide later then opens the next item that needs a decision. That load lands before the next page is opened,
-            // so the two never race.
+            // Decide later then opens the next item that needs a decision. Its move lands before the next page is opened. When
+            // the two raced, page.goto() could resolve and the late move still take its place, so the page showed that next
+            // item and had no Reopen (#221): the presses before it had been dropped on the wrong item, never let through.
             if (where.item === 'fresh') {
                 await expect.poll(() => new URL(page.url()).searchParams.get('item'), { message: `${where.name}: Decide later moves on to another item`, timeout: 15_000 }).not.toBe(ids.fresh);
                 await page.waitForLoadState('domcontentloaded');
