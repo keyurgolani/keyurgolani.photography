@@ -7,33 +7,26 @@
 
 import { photoSizes, type PhotoBox } from '@/components/photoSizes';
 
-/** Where the cover stands beside the words, on a phone held sideways and in a low window: 56% of the page at most. */
-const BESIDE = ['(min-width: 35rem) and (max-height: 30rem)', '(min-width: 64rem) and (max-height: 44rem)'];
-
 /**
- * The cover's box: the column, the window less its two gutters, which are
- * clamp(1rem, 3.3vw, 3rem) each (styles/tokens.css), so 2rem off under 485 px
- * and 6.6vw off over it, and at most 82svh tall, or 72svh on a laptop (SeriesPage.module.css).
+ * The cover's box (SeriesPage.module.css). Beside the words, on a computer and a phone held sideways, 62% of the column,
+ * or in Black that and the gutter, 62vw at most. Under the title it's the column, the window less its two gutters, which are
+ * clamp(1rem, 3.3vw, 3rem) each (styles/tokens.css), so 2rem off under 485 px and 6.6vw off over it. Never more than
+ * 82svh tall, and beside the words no more than what the menu and the link over the title leave: about 75vh, or 67vh on
+ * a phone held sideways.
  */
 const COVER_BOXES: PhotoBox[] = [
-    ...BESIDE.map((media) => ({ media, vw: 56, heightVh: 82 })),
-    { media: '(min-width: 64rem) and (max-height: 50rem)', vw: 93.4, heightVh: 72 },
+    { media: '(min-width: 64rem)', vw: 62, heightVh: 75 },
+    { media: '(min-width: 35rem) and (max-height: 30rem)', vw: 62, heightVh: 67 },
     { media: '(min-width: 485px)', vw: 93.4, heightVh: 82 },
     { vw: 100, lessRem: 2, heightVh: 82 },
 ];
-
-/** A cover taller than it's wide, or as good as square, stands beside the words on every wide screen. */
-export const tallCover = (image: { width: number; height: number }) => image.width / image.height < 1.1;
-const TALL_BOX: PhotoBox = { media: '(min-width: 64rem)', vw: 56, heightVh: 82 };
 
 /**
  * The cover's sizes by #6's size rule: drawn at its own shape, it's shown
  * whole, so it asks for the column until the height cap makes the box
  * narrower than that, as it does for most photographs on a wide screen.
- * Without its dimensions, the column.
  */
-export const coverSizes = (image: { width: number; height: number } | null) =>
-    image === null ? '(min-width: 485px) 93.4vw, calc(100vw - 2rem)' : photoSizes(image, 'contain', tallCover(image) ? [TALL_BOX, ...COVER_BOXES] : COVER_BOXES);
+export const coverSizes = (image: { width: number; height: number }) => photoSizes(image, 'contain', COVER_BOXES);
 
 /**
  * A sequence frame's width from two across up: a quarter, a third or half of the window, less its share of the gutters

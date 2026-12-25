@@ -240,7 +240,7 @@ test('the series has its title, statement, canonical link, and share metadata on
     expect(share.headers()['content-type']).toBe('image/jpeg');
 });
 
-test('the page opens with the title, the statement as text, the derived facts apart, and the cover', async ({ page }) => {
+test('the page opens with the title, the cover, the statement as text, and the derived facts apart', async ({ page }) => {
     await openHarbor(page);
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { level: 1 })).toHaveText('Fixture harbor');
@@ -352,40 +352,39 @@ test('each cover keeps its own aspect ratio under the height cap, around its foc
     }
 });
 
-/** Where the cover and the title stand, once the cover has its size. */
+/** Where the title, the cover and the statement stand, once the cover has its size. */
 async function openingOf(page: Page, slug: string, size: { width: number; height: number }) {
     await page.setViewportSize(size);
     await page.goto(`${origin()}/work/${slug}`);
     await waitForHydration(page);
     const { box: cover } = await coverOf(page);
     const title = await page.getByRole('main').getByRole('heading', { level: 1 }).boundingBox();
-    if (!cover || !title) throw new Error(`No cover or title at ${size.width}x${size.height}`);
-    return { cover, title };
+    const statement = await page.locator('main article > figure + div').boundingBox();
+    if (!cover || !title || !statement) throw new Error(`No cover, title or statement at ${size.width}x${size.height}`);
+    return { cover, title, statement };
 }
 
-test('a wide cover stands beside the words in a low window, and under them in a taller one', async ({ page }, testInfo) => {
+test('every series opens on its whole cover: beside the words on a wide screen and a phone held sideways, between them elsewhere', async ({ page }, testInfo) => {
     test.skip(testInfo.project.use.isMobile === true, 'It sets its own window sizes, on the desktop project.');
-    // A small phone held sideways, a laptop's window, and one at the last height.
-    for (const size of [{ width: 568, height: 320 }, { width: 1366, height: 650 }, { width: 1024, height: 704 }]) {
-        const { cover, title } = await openingOf(page, 'harbor', size);
-        const label = `${size.width}x${size.height}`;
-        expect(cover.x, `${label}: the cover starts right of the title`).toBeGreaterThanOrEqual(title.x + title.width);
-        expect(cover.y + cover.height, `${label}: the whole cover is on the first screen`).toBeLessThanOrEqual(size.height);
+    for (const { slug } of COVERS) {
+        for (const size of [{ width: 568, height: 320 }, { width: 844, height: 390 }, { width: 1024, height: 768 }, { width: 1366, height: 650 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
+            const { cover, title, statement } = await openingOf(page, slug, size);
+            const label = `${slug} at ${size.width}x${size.height}`;
+            expect(cover.x, `${label}: the cover starts right of the title`).toBeGreaterThanOrEqual(title.x + title.width);
+            expect(cover.y + cover.height, `${label}: the whole cover is on the first screen`).toBeLessThanOrEqual(size.height);
+            // The page says title, cover, statement, and so does the eye, row by row (the contract's rule 6).
+            expect(Math.abs(cover.y - title.y), `${label}: the title and the cover start level`).toBeLessThanOrEqual(8);
+            expect(statement.y, `${label}: the statement is under the title`).toBeGreaterThanOrEqual(title.y + title.height);
+            expect(statement.x + statement.width, `${label}: the statement is beside the cover`).toBeLessThanOrEqual(cover.x);
+        }
+        for (const size of [{ width: 390, height: 844 }, { width: 768, height: 1024 }]) {
+            const { cover, title, statement } = await openingOf(page, slug, size);
+            const label = `${slug} at ${size.width}x${size.height}`;
+            expect(cover.y, label).toBeGreaterThan(title.y + title.height);
+            expect(cover.y + cover.height, `${label}: the whole cover is on the first screen`).toBeLessThanOrEqual(size.height);
+            expect(statement.y, label).toBeGreaterThan(cover.y + cover.height);
+        }
     }
-    const { cover, title } = await openingOf(page, 'harbor', { width: 1024, height: 760 });
-    expect(cover.y).toBeGreaterThan(title.y + title.height);
-});
-
-test('an upright cover stands beside the words, whole on the first screen, on every wide screen', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.use.isMobile === true, 'It sets its own window sizes, on the desktop project.');
-    for (const size of [{ width: 1024, height: 768 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
-        const { cover, title } = await openingOf(page, 'tall', size);
-        expect(cover.x, `${size.width}x${size.height}`).toBeGreaterThanOrEqual(title.x + title.width);
-        expect(cover.y + cover.height, `${size.width}x${size.height}`).toBeLessThanOrEqual(size.height);
-    }
-    // On a tablet held upright it's under the words, as every cover is.
-    const { cover, title } = await openingOf(page, 'tall', { width: 768, height: 1024 });
-    expect(cover.y).toBeGreaterThan(title.y + title.height);
 });
 
 test('each sequence thumbnail keeps its box, 3:2 or, one across on a phone, its own shape, and shows the whole photograph', async ({ page }, testInfo) => {

@@ -1,8 +1,9 @@
-/* A series page, in Gallery After Hours: the title and statement first, one
-   decisive photograph on the dark ground, then the authored sequence. No
+/* A series page, in Gallery After Hours: the title, one decisive
+   photograph on the dark ground, the statement, then the authored sequence. No
    series accent or tint, since Chromatic Chapters stays in the Viewer. Text
    never sits on a photograph, so none depends on a scrim. */
 .page {
+  --cover-height: 82svh;
   min-height: calc(100svh - var(--site-nav-height));
   padding: 0 var(--site-gutter) 1.25rem;
   background: var(--gah-ground);
@@ -21,33 +22,8 @@
 }
 
 .header {
-  max-width: 44rem;
   /* The All bodies of work link's box is taller than its words, so they start where the other pages' first words do. */
-  padding: calc(var(--page-top) - 0.75rem) 0 clamp(2rem, 4vw, 3.5rem);
-}
-
-/* On a wide screen the statement sits beside the title, so the cover starts on the first screen. */
-@media (min-width: 64rem) {
-  .header {
-    display: grid;
-    /* Never narrower than 7.5 times the title's size, so "Fourth on the Lake" keeps to one line. */
-    grid-template-columns: minmax(calc(7.5 * var(--gah-type-display)), 5fr) minmax(0, 7fr);
-    grid-template-rows: auto auto 1fr;
-    column-gap: clamp(2rem, 5vw, 5rem);
-    max-width: none;
-    padding-bottom: 1.5rem;
-  }
-
-  .header > * {
-    grid-column: 1;
-  }
-
-  .header > .statement {
-    grid-column: 2;
-    /* Beside the All bodies of work link too, its first line level with it, so a long statement leaves more of the cover in view. */
-    grid-row: 1 / span 3;
-    margin-top: 0.75rem;
-  }
+  padding: calc(var(--page-top) - 0.75rem) 0 clamp(1.25rem, 3vw, 2rem);
 }
 
 /* The All bodies of work link above the title (#5), the same link as the one at the end. */
@@ -146,6 +122,13 @@
   font-size: var(--gah-type-label);
 }
 
+/* On a tablet, room for the back link and the title above it too, so a tall one is still whole on the first screen. */
+@media (min-width: 40rem) {
+  .page {
+    --cover-height: min(82svh, 100svh - var(--site-nav-height) - 10rem);
+  }
+}
+
 /* The cover at its own aspect ratio, no taller than --cover-height, so a tall photograph
    still leaves the sequence in reach. The cap is on the width (that height times the
    photograph's ratio, from SeriesPhoto's --ratio), not a max-height, which
@@ -158,15 +141,7 @@
   --series-cover-surround: var(--gah-surround-md, none);
   --series-cover-mark: var(--gah-surround-md, 0 0 0 1px var(--gah-rule-strong));
   --series-cover-room: var(--gah-room-md, 0px);
-  --cover-height: 82svh;
   margin: 0;
-}
-
-/* A little smaller on a laptop, so more of it shows on arrival. */
-@media (min-width: 64rem) and (max-height: 50rem) {
-  .stage {
-    --cover-height: 72svh;
-  }
 }
 
 @media (max-width: 39.99rem) {
@@ -189,15 +164,15 @@
   transition: box-shadow var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 
-/* The cover's link to its Viewer takes the same width cap, from the page's
-   --ratio for the cover, so the focus ring wraps the photograph and not the
+/* The cover's link to its Viewer takes the same width cap, from the article's
+   --ratio, so the focus ring wraps the photograph and not the
    empty column beside a tall one. The frame inside fills it. */
 .coverLink {
-  --ratio: 3 / 2;
   /* The focus ring clears the surround ([data-ring-room], globals.css). */
   --ring-room: var(--series-cover-room);
   display: block;
-  /* Never past the widest file there is (--file-width, from SeriesPage), so a small one isn't stretched soft. */
+  /* Never past the widest file there is (--file-width, from SeriesPage, as --ratio is), so a small one isn't stretched
+     soft. */
   width: min(100%, var(--cover-height) * (var(--ratio)), var(--file-width, 100%));
   color: inherit;
   text-decoration: none;
@@ -859,86 +834,60 @@
   }
 }
 
-/* A phone held sideways, or a low window on a laptop: the cover stands beside the words, so a series opens on its
-   photograph there too. Its column is only as wide as the cover needs, and the words take the rest. In Black it meets the
-   screen's edge on the right alone. */
-@media (min-width: 35rem) and (max-height: 30rem), (min-width: 64rem) and (max-height: 44rem) {
-  .page > article {
+/* On a computer, and on a phone held sideways, the title and the statement stand beside the whole cover. The title and
+   the cover start level, so what's read first is still what's first in the page: the title, the cover, the statement
+   (contract rule 6). The cover's column is only as wide as the cover needs, and it's as tall as the screen leaves under
+   the menu and the link over the title. In Black it meets the screen's edge on the right alone. */
+@media (min-width: 64rem), (min-width: 35rem) and (max-height: 30rem) {
+  .page > [data-cover] {
+    --cover-height: min(82svh, 100svh - var(--site-nav-height) - 9rem);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) min(56%, 82svh * (var(--cover-ratio, 3 / 2)));
-    column-gap: 2rem;
+    grid-template: auto auto 1fr / minmax(0, 1fr) min(62%, var(--cover-height) * (var(--ratio)), var(--file-width));
+    column-gap: clamp(2rem, 4vw, 5rem);
     align-items: start;
+    padding-top: calc(var(--page-top) - 0.75rem);
   }
 
-  .page > article > * {
+  .page > [data-cover] > * {
     grid-column: 1 / -1;
   }
 
-  .page > article > .header {
-    display: block;
+  .page > [data-cover] > .header {
+    display: contents;
+  }
+
+  .page > [data-cover] > .statement,
+  [data-cover] .back,
+  [data-cover] .title {
     grid-column: 1;
-    padding-block: 0.75rem 0;
   }
 
-  .page > article > .stage {
-    --cover-height: 82svh;
-    grid-column: 2;
-    margin: 1.25rem 0 0;
+  [data-cover] .back {
+    margin-bottom: 0.75rem;
   }
 
-  :global(html[data-theme='black']) .page > article > .stage {
-    margin-right: calc(-1 * var(--site-gutter));
+  .page > [data-cover] > .stage {
+    grid-area: 2 / 2 / span 2;
   }
 
-  :global(html[data-theme='black']) .page > article > .stage > .coverLink {
+  :global(html[data-theme='black']) [data-cover] > .stage {
+    margin-left: 0;
+  }
+
+  :global(html[data-theme='black']) .coverLink {
     margin-left: auto;
-  }
-
-  .header > .statement {
-    margin-top: 1.25rem;
-  }
-
-  /* Only as far from the title as large text needs: at the usual size the link's own box is room enough. */
-  .back {
-    margin: 0 0 max(0px, 0.75rem - 12px);
   }
 }
 
-/* A cover taller than it's wide stands beside the words on every wide screen (data-cover, from SeriesPage): under them it
-   left most of the row empty. The same layout as above, with the page's own space over it. */
-@media (min-width: 64rem) and (min-height: 44.01rem) {
-  .page > article[data-cover='tall'] {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) min(56%, 82svh * (var(--cover-ratio)));
-    column-gap: clamp(2rem, 5vw, 5rem);
-    align-items: start;
+/* A low window has no room to spare over the title. */
+@media (min-width: 64rem) and (max-height: 44rem), (min-width: 35rem) and (max-height: 30rem) {
+  .page > [data-cover] {
+    --cover-height: calc(100svh - var(--site-nav-height) - 4.5rem);
+    padding-top: 0.5rem;
   }
 
-  .page > [data-cover='tall'] > * {
-    grid-column: 1 / -1;
-  }
-
-  .page > [data-cover='tall'] > .header {
-    display: block;
-    grid-column: 1;
-  }
-
-  .page > [data-cover='tall'] > .stage {
-    --cover-height: 82svh;
-    grid-column: 2;
-    margin: var(--page-top) 0 0;
-  }
-
-  :global(html[data-theme='black']) .page > [data-cover='tall'] > .stage {
-    margin-right: calc(-1 * var(--site-gutter));
-  }
-
-  :global(html[data-theme='black']) .page > [data-cover='tall'] > .stage > .coverLink {
-    margin-left: auto;
-  }
-
-  .page > [data-cover='tall'] > .header > .statement {
-    margin-top: clamp(1.25rem, 2.5vw, 2rem);
+  [data-cover] .back {
+    margin-bottom: 0;
   }
 }
 

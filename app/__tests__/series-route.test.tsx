@@ -447,11 +447,11 @@ describe('generateMetadata on a published series', () => {
 });
 
 describe('the page', () => {
-    it('opens with the title and the statement as plain-text paragraphs', async () => {
+    it('opens with the title, the cover, then the statement as plain-text paragraphs', async () => {
         const doc = await documentOf();
         const header = doc.querySelector('main article header');
         expect(header?.querySelector('h1')?.textContent).toBe('Fixture series A');
-        const paragraphs = [...(header?.querySelectorAll('h1 + div > p') ?? [])].map((p) => p.textContent);
+        const paragraphs = [...doc.querySelectorAll('main article > header + figure + div > p')].map((p) => p.textContent);
         expect(paragraphs).toEqual(['Fixture statement, first paragraph.', 'Second <b>paragraph</b> & more.']);
         expect(doc.querySelector('main b')).toBeNull();
     });
@@ -632,9 +632,10 @@ describe('the page', () => {
         expect(cover.closest('figure')?.querySelector('figcaption')?.closest('a')).toBeNull();
         // The link takes the photograph's own ratio, so the width cap and the ring fit it.
         const { width, height } = photoOf(P[1]);
-        expect(cover.getAttribute('style')).toContain(`--ratio:${width} / ${height}`);
+        const article = cover.closest('article')?.getAttribute('style');
+        expect(article).toContain(`--ratio:${width} / ${height}`);
         // The widest file there is, so a small photograph is never drawn past it.
-        expect(cover.getAttribute('style')).toMatch(/--file-width:\d+px/);
+        expect(article).toMatch(/--file-width:\d+px/);
     });
 
     it('leads the cover\'s name with its photograph\'s title, as its entry\'s does (#5)', async () => {

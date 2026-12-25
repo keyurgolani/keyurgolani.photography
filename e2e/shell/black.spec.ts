@@ -112,7 +112,9 @@ for (const viewport of VIEWPORTS) {
         await page.goto(`/work/${HOME_SERIES.slug}`);
         await waitForHydration(page);
         const head = await page.locator('main figure a').first().boundingBox();
-        expect(head?.x, "the series' cover starts at the screen's edge").toBe(0);
+        // Beside the words on a computer, it's the right edge.
+        if (viewport.width < 1024) expect(head?.x, "the series' cover starts at the screen's edge").toBe(0);
+        else expect((head?.x ?? 0) + (head?.width ?? 0), "the series' cover ends at the screen's edge").toBeCloseTo(await page.evaluate(() => document.documentElement.clientWidth), 0);
     });
 
     test(`at ${viewport.width}, the focus ring on a Work cover and the series cover stays on screen and above the print`, async ({ page }) => {

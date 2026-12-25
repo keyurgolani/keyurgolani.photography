@@ -11,7 +11,7 @@ import SeriesEndLinks from './SeriesEndLinks';
 import SeriesPhoto from './SeriesPhoto';
 import SeriesReturn from './SeriesReturn';
 import SeriesSequence from './SeriesSequence';
-import { coverSizes, tallCover } from './seriesCopy';
+import { coverSizes } from './seriesCopy';
 import { altOf, coverEntryName, datedNote, placedNote, yearsLabel } from './seriesLabels';
 import { COVER_ID } from './returnPosition';
 import styles from './SeriesPage.module.css';
@@ -76,9 +76,9 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
 }
 
 /**
- * A published series in Gallery After Hours (#5): the title, the authored
- * statement, the cover as the one decisive photograph, the derived facts set
- * apart under it, then the authored sequence, cut into its chapters without
+ * A published series in Gallery After Hours (#5): the title, the cover as
+ * the one decisive photograph, the authored statement, the derived facts set
+ * apart, then the authored sequence, cut into its chapters without
  * reordering. An All bodies of work link sits above the title and another at the end,
  * with Work's own end links (SeriesEndLinks), so the way on is there at both ends of a long sequence, and before the
  * end ones a link to the next series in the owner's order, by its cover and
@@ -101,7 +101,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
     const workHref = `${page.workHref}#${workEntryId(page.slug)}`;
     return (
         <main className={styles.page} data-catalog-revision={page.catalogRevision}>
-            <article aria-labelledby="series-title" data-cover={cover && tallCover(cover.image) ? 'tall' : undefined} style={cover ? ({ '--cover-ratio': `${cover.image.width} / ${cover.image.height}` } as CSSProperties) : undefined}>
+            <article aria-labelledby="series-title" data-cover={cover ? '' : undefined} style={cover ? ({ '--ratio': `${cover.image.width} / ${cover.image.height}`, '--file-width': `${cover.image.variants.w1920.webp.width}px` } as CSSProperties) : undefined}>
                 <header className={styles.header}>
                     {/* A paragraph, not a nav: SiteNav is the page's one navigation landmark. */}
                     <p className={styles.back} data-no-print="">
@@ -113,25 +113,17 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                     <h1 id="series-title" className={styles.title}>
                         {keepRoads(page.authored.title)}
                     </h1>
-                    {page.authored.statement.length > 0 && (
-                        <div className={styles.statement}>
-                            {page.authored.statement.map((paragraph, index) => (
-                                <p key={index}>{keepRoads(paragraph)}</p>
-                            ))}
-                        </div>
-                    )}
                 </header>
 
                 {cover && (
                     <figure className={styles.stage}>
-                        {/* The cover opens its photograph's Viewer too. The ratio sizes the link to the photograph, so its ring fits it. */}
+                        {/* The cover opens its photograph's Viewer too. The article's --ratio sizes the link to the photograph, so its ring fits it. */}
                         <Link
                             id={COVER_ID}
                             href={cover.href}
                             prefetch={false}
                             aria-label={coverEntryName({ title: cover.title, alt: altOf(cover.description), position: cover.position, total })}
                             className={styles.coverLink}
-                            style={{ '--ratio': `${cover.image.width} / ${cover.image.height}`, '--file-width': `${cover.image.variants.w1920.webp.width}px` } as CSSProperties}
                             // The focus ring clears the cover's surround (--ring-room, SeriesPage.module.css).
                             data-ring-room=""
                         >
@@ -153,6 +145,15 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                             {cover.title === null ? 'Photograph' : keepRoads(`${cover.title},`)} {cover.position} of {total}
                         </figcaption>
                     </figure>
+                )}
+
+                {/* After the cover, so a series opens on its photograph on a phone too. On a wide screen it stands under the title, beside the cover. */}
+                {page.authored.statement.length > 0 && (
+                    <div className={styles.statement}>
+                        {page.authored.statement.map((paragraph, index) => (
+                            <p key={index}>{keepRoads(paragraph)}</p>
+                        ))}
+                    </div>
                 )}
 
                 {/* After the cover, so the words lead straight to the first photograph. */}
