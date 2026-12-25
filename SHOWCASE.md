@@ -113,4 +113,4 @@ About shows the portrait and the name, a short note, and links to my photography
 
 ---
 
-_The words describe v2.2.0. The screenshots are older: they're from production on 2026-11-10, serving v2.0.0 in catalog mode, revision 1, in Chromium at 1200 px wide with reduced motion, which is why Home's slideshow shows Play. The series shown is The Palouse. About and Home's portrait badge show my own portrait. See the [README](README.md) for setup and configuration._
+_The screenshots are from production on 2026-12-24, serving v2.2.0 in catalog mode, revision 5, in Chromium at 1200 px wide with reduced motion, which is why Home's slideshow shows Play. The series shown is The Palouse. About and Home's portrait badge show my own portrait. See the [README](README.md) for setup and configuration._
