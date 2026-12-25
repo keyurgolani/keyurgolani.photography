@@ -176,6 +176,7 @@ function PublishedNotice({ text, offers, onUndo, ctx }: { text: string | null; o
                     <input type="hidden" name="version" value={offer.version} />
                     <input type="hidden" name="valueHash" value={offer.valueHash} />
                     <input type="hidden" name="active" value={offer.active} />
+                    {offer.photographs ? <input type="hidden" name="photographs" value="yes" /> : null}
                     <p>{offer.text}</p>
                     <button type="submit" className={curator.button} aria-disabled={ctx.busy || undefined} onClick={(event) => ctx.guard(event, 'undo-published')}>
                         <Undo2 size={16} aria-hidden="true" />

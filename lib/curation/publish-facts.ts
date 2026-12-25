@@ -99,9 +99,11 @@ export interface UndoPublished {
     active: string;
     record: string;
     text: string;
+    /** After a photograph went back out of a series or into one: the series' photographs, not only their order. */
+    photographs?: true;
 }
 
-/** One field whose old value can go back: what the page saw of it, and the two revisions. `record` names it for the button. */
+/** One field whose old value can go back: what the page saw of it, and the two revisions. `record` names it for the button, and `label` is the button's words when they aren't "Put the old one back". */
 export interface OldValueOffer {
     kind: 'series' | 'photo';
     id: string;
@@ -111,6 +113,7 @@ export interface OldValueOffer {
     before: string;
     live: string;
     record: string;
+    label?: string;
 }
 
 /** One thing the live revision changed: its line, what it was and is, and the old value's way back, or why it has none. */
