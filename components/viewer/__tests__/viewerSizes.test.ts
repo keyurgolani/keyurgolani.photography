@@ -135,7 +135,10 @@ describe('zoomWidth (#7)', () => {
         };
         // One width each, so whatever sizes the unzoomed box, on a phone too, is what Zoom enlarges.
         expect(widths('.frame')).toEqual(['var(--fit)']);
-        expect(widths('.viewport[data-zoomed] .frame')).toEqual(['min(2 * var(--fit), max(1.6 * var(--fit), var(--zoom-file)))']);
+        expect(widths('.viewport[data-zoomed] .frame')).toEqual([
+            // On an upright phone, on until it fills the height.
+            'max(min(2 * var(--fit), max(1.6 * var(--fit), var(--zoom-file))), min(4 * var(--fit), var(--zoom-file), (var(--viewer-phone-stage, 0px) - var(--viewer-stage-pad)) * var(--ratio, 3 / 2)))',
+        ]);
     });
 });
 

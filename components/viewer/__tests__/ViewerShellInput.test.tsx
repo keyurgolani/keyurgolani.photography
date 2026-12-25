@@ -510,6 +510,21 @@ describe('two fingers on the photograph', () => {
         expect(router.replace).not.toHaveBeenCalled();
     });
 
+    it('take it as far as Zoom will: twice, and on an upright phone until it fills the height, four times at most', () => {
+        renderShell('page', 2, { withImage: true });
+        vi.spyOn(stage(), 'clientHeight', 'get').mockReturnValue(600);
+        const spread = (height: number) => {
+            vi.spyOn(image().closest('figure')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 390, height));
+            pinch(100, [900]);
+            const { transform } = image().style;
+            fireEvent.touchCancel(stage());
+            return transform;
+        };
+        expect(spread(200)).toMatch(/scale\(2\)$/);
+        stage().style.setProperty('--viewer-phone-stage', '600px');
+        expect([spread(200), spread(100), spread(500)]).toEqual([3, 4, 2].map((times) => expect.stringMatching(`scale\\(${times}\\)$`)));
+    });
+
     it('let it go back when they spread too little, or a third lands', () => {
         renderShell('page', 2, { withImage: true });
         const back = () => {

@@ -709,9 +709,11 @@
 }
 
 /* viewerSizes.ts's zoomWidth(), from the size the photograph has unzoomed in the window as it is now, so a window made
-   larger while zoomed never leaves it smaller than that. --zoom-file is its largest file's width. */
+   larger while zoomed never leaves it smaller than that. --zoom-file is its largest file's width. Held upright, a wide
+   photograph is a band there and twice it is still one, so it grows on until it fills the height, up to four times and
+   never past its file. --viewer-phone-stage is that layout's alone. */
 .viewport[data-zoomed] .frame {
-  width: min(2 * var(--fit), max(1.6 * var(--fit), var(--zoom-file)));
+  width: max(min(2 * var(--fit), max(1.6 * var(--fit), var(--zoom-file))), min(4 * var(--fit), var(--zoom-file), (var(--viewer-phone-stage, 0px) - var(--viewer-stage-pad)) * var(--ratio, 3 / 2)));
   /* The scroller would clip a surround at its edges, so a zoomed print goes bare (P3-7). Dark has none to lose. */
   box-shadow: none;
 }
