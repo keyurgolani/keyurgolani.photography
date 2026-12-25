@@ -1,10 +1,19 @@
 // @vitest-environment node
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { firstLoadJs } from '../ci/perf/first-load-js.mjs';
 import {
   analyse,
   compareMetric,
   INFO_METRICS,
   informational,
+  JS_CEILINGS,
+  JS_MARGIN,
+  JS_MEASURED,
+  jsCeilingFindings,
+  jsCeilingTable,
   loadKey,
   loopbackListeners,
   offLoopbackCounts,
@@ -402,5 +411,54 @@ describe('loopbackListeners', () => {
 
   it('ignores listeners on other ports', () => {
     expect(loopbackListeners('LISTEN 0 511 0.0.0.0:22 0.0.0.0:*\nLISTEN 0 511 127.0.0.1:3871 0.0.0.0:*\n', 3871)).toEqual({ ok: true, addresses: ['127.0.0.1:3871'] });
+  });
+});
+
+describe('the first-load JS ceilings', () => {
+  const at = (extra = {}) => Object.entries({ ...JS_CEILINGS, ...extra }).map(([name, gzip]) => ({ name, gzip, raw: gzip === null ? null : gzip * 3, files: gzip === null ? null : 9 }));
+
+  it('are what each visitor route weighed when they were set, plus the margin', () => {
+    expect(Object.keys(JS_CEILINGS)).toEqual(['Home', 'A series', 'The Viewer, cold', 'Work', 'About', 'Not found']);
+    for (const [name, ceiling] of Object.entries(JS_CEILINGS)) expect(ceiling).toBe(JS_MEASURED[name] + JS_MARGIN);
+  });
+
+  it('pass a route at its ceiling and fail one a byte over, naming its figure, its ceiling and the overage', () => {
+    expect(jsCeilingFindings(at())).toEqual([]);
+    const over = JS_CEILINGS.Home + 1;
+    expect(jsCeilingFindings(at({ Home: over }))).toEqual([{ name: 'Home', message: `Home: ${over} B of first-load JS, gzipped, is 1 B over its ceiling of ${JS_CEILINGS.Home} B.` }]);
+  });
+
+  it('fail a route the build is missing, whether listed without a figure or not listed', () => {
+    expect(jsCeilingFindings(at({ Work: null })).map(({ name }) => name)).toEqual(['Work']);
+    expect(jsCeilingFindings(at().filter(({ name }) => name !== 'About')).map(({ name }) => name)).toEqual(['About']);
+    expect(jsCeilingFindings([])).toHaveLength(Object.keys(JS_CEILINGS).length);
+  });
+
+  it("show the preview's Home without a ceiling, and never fail it", () => {
+    const routes = [...at(), { name: 'Preview Home', gzip: 9_999_999, raw: 1, files: 1 }];
+    expect(jsCeilingFindings(routes)).toEqual([]);
+    expect(jsCeilingTable(routes)).toContain('| Preview Home | 9999999 B (1 files) | none | n/a |');
+  });
+
+  it("are in the job summary beside the base's figures, with a route over its ceiling said so", () => {
+    const table = jsCeilingTable(at({ Home: JS_CEILINGS.Home + 40 }), at({ Home: JS_CEILINGS.Home - 60 }));
+    expect(table).toContain(`| Home | ${JS_CEILINGS.Home - 60} B (9 files) | ${JS_CEILINGS.Home + 40} B (9 files) | +100 B | ${JS_CEILINGS.Home} B | **40 B over** |`);
+    expect(table.at(-1)).toContain('Home:');
+  });
+
+  it("read a route with no manifest, or one that lists none of its files, as missing, never as the shared files' weight", () => {
+    const tree = fs.mkdtempSync(path.join(os.tmpdir(), 'first-load-js-'));
+    const app = path.join(tree, '.next', 'server', 'app');
+    fs.mkdirSync(path.join(app, 'work'), { recursive: true });
+    fs.writeFileSync(path.join(tree, '.next', 'main.js'), 'main();');
+    fs.writeFileSync(path.join(tree, '.next', 'home.js'), 'home();');
+    fs.writeFileSync(path.join(tree, '.next', 'build-manifest.json'), JSON.stringify({ rootMainFiles: ['main.js'] }));
+    const manifest = (entryJSFiles) => `globalThis.__RSC_MANIFEST = {}; globalThis.__RSC_MANIFEST["/page"] = ${JSON.stringify({ entryJSFiles })};`;
+    fs.writeFileSync(path.join(app, 'page_client-reference-manifest.js'), manifest({ '[project]/app/page': ['main.js', 'home.js'], '[project]/app/opengraph-metadata': ['gone.js'] }));
+    fs.writeFileSync(path.join(app, 'work', 'page_client-reference-manifest.js'), manifest({}));
+    const routes = firstLoadJs(tree);
+    expect(routes.find(({ name }) => name === 'Home')).toMatchObject({ raw: 14, files: 2 });
+    expect(routes.find(({ name }) => name === 'Work')).toEqual({ name: 'Work', gzip: null, raw: null, files: null });
+    expect(routes.find(({ name }) => name === 'About')).toEqual({ name: 'About', gzip: null, raw: null, files: null });
   });
 });

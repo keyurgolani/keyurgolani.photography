@@ -76,6 +76,9 @@ jobs:
       - name: Check the build traced no project files into .next/standalone
         run: bash ci/check-standalone.sh
       - run: npm run check:prerender
+      # Each route's first-load JS against its ceiling (ci/perf/stats.mjs JS_CEILINGS, #276).
+      - name: Check the JavaScript budget
+        run: node ci/perf/first-load-js.mjs
       - run: npm run smoke:media
 
   e2e:

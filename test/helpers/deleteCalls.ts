@@ -584,7 +584,7 @@ export const RAIL_EXCLUSIONS: readonly { pattern: RegExp; reason: string }[] = [
     },
     { pattern: /^playwright\.config\.ts$/, reason: "Playwright's config for the e2e/ run, which removes the temp folders it made for that run when it exits; nothing ships it" },
     {
-        pattern: exactly(['ci/audit-gate.mjs', 'ci/check-compose.sh', 'ci/perf/ab.mjs', 'ci/release-plan.mjs', 'ci/smoke-catalog.sh', 'ci/smoke-image.sh', 'ci/smoke-ingest.sh', 'ci/smoke-media.sh', 'ci/smoke-watcher-once.sh', 'ci/themes-budget.mjs']),
+        pattern: exactly(['ci/audit-gate.mjs', 'ci/check-compose.sh', 'ci/perf/ab.mjs', 'ci/perf/first-load-js.mjs', 'ci/release-plan.mjs', 'ci/smoke-catalog.sh', 'ci/smoke-image.sh', 'ci/smoke-ingest.sh', 'ci/smoke-media.sh', 'ci/smoke-watcher-once.sh', 'ci/themes-budget.mjs']),
         reason: "CI's own scripts, which run in CI only and aren't shipped, that remove the temp folders and containers they made, run git, npm or the server they measure, or load a built bundle's code",
     },
     { pattern: exactly(['test/fixtures/deleteRail/stray.ts', 'test/fixtures/deleteRail/strayForms.ts']), reason: "the rail's own positive controls, which hold every form it catches on purpose and are only ever parsed" },

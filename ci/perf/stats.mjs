@@ -39,6 +39,17 @@ export const PAGES = /** @type {const} */ ({ home: '', viewer: 'viewer ' });
 const VIEWER_PREFIX = PAGES.viewer;
 /** Their labels in the job summary. */
 const INFO_LABELS = /** @type {Readonly<Record<string, string>>} */ ({ bytes: 'bytes transferred (B)', toneFetchAfterLcp: 'tone fetch − LCP (ms)', toneFetchBytes: 'tone fetch transferred (B)' });
+/** How far a route's first-load JS may grow over JS_MEASURED before the check fails, gzipped. */
+export const JS_MARGIN = 1000;
+/**
+ * Each route's first-load JS, gzipped, when its ceiling was last set (first-load-js.mjs firstLoadJs()): round five's
+ * branch at a98516b6. The rule before was v1.2.0's figure plus 3,000 B, which nothing checked, and Home had grown past
+ * it, so the ceilings start from what the routes weigh. docs/releasing.md has both sets of figures and when to move
+ * one. The preview's Home isn't here: only the curator loads it, so it's shown and never fails.
+ */
+export const JS_MEASURED = /** @type {Readonly<Record<string, number>>} */ ({ Home: 208664, 'A series': 160864, 'The Viewer, cold': 158845, Work: 153544, About: 149167, 'Not found': 146781 });
+/** The most first-load JS each route may have, gzipped. */
+export const JS_CEILINGS = /** @type {Readonly<Record<string, number>>} */ (Object.fromEntries(Object.entries(JS_MEASURED).map(([name, bytes]) => [name, bytes + JS_MARGIN])));
 /** The three servers, by role. */
 export const SERVERS = /** @type {const} */ (['A1', 'A2', 'B']);
 
@@ -352,7 +363,50 @@ function pagesLoaded(raw) {
   return `Home, and on ${where.join(' and on ')}, the first photograph of the first series Work lists`;
 }
 
-/** The job summary: the setup, the rule, the table, and first-load JS for reference. @param {Raw} raw @param {{ rows: Row[], regressions: Row[] }} analysis */
+/**
+ * Every route over its ceiling, or missing from the build, which would otherwise pass for weighing nothing.
+ * @param {readonly RouteJs[]} routes @param {Readonly<Record<string, number>>} [ceilings]
+ */
+export function jsCeilingFindings(routes, ceilings = JS_CEILINGS) {
+  /** @type {{ name: string, message: string }[]} */
+  const findings = [];
+  for (const [name, ceiling] of Object.entries(ceilings)) {
+    const gzip = routes.find((route) => route.name === name)?.gzip;
+    if (typeof gzip !== 'number' || !Number.isFinite(gzip)) findings.push({ name, message: `${name}: the build has no first-load JS to read for this route, so its ceiling of ${ceiling} B can't be checked.` });
+    else if (gzip > ceiling) findings.push({ name, message: `${name}: ${gzip} B of first-load JS, gzipped, is ${gzip - ceiling} B over its ceiling of ${ceiling} B.` });
+  }
+  return findings;
+}
+
+/** @param {number} value */
+const signed = (value) => `${value > 0 ? '+' : ''}${value} B`;
+
+/**
+ * The first-load JS table, each route against its ceiling, and against the base's where there is one, and the verdict.
+ * @param {readonly RouteJs[]} routes @param {readonly RouteJs[]} [base]
+ */
+export function jsCeilingTable(routes, base) {
+  /** @param {RouteJs | undefined} route */
+  const bytes = (route) => (route?.gzip == null ? 'n/a' : `${route.gzip} B (${route.files} files)`);
+  const findings = jsCeilingFindings(routes);
+  return [
+    `Gzipped, read from the build's manifests, so it has no run-to-run noise. A route over its ceiling, or missing from the build, fails the job. The preview's Home is the curator's alone, so it has no ceiling.`,
+    '',
+    base ? '| Route | Base | Head | Change | Ceiling | Left |' : '| Route | First-load JS | Ceiling | Left |',
+    base ? '|---|---|---|---|---|---|' : '|---|---|---|---|',
+    ...routes.map((route) => {
+      const ceiling = JS_CEILINGS[route.name];
+      const before = base?.find(({ name }) => name === route.name);
+      const change = before?.gzip != null && route.gzip != null ? signed(route.gzip - before.gzip) : 'n/a';
+      const left = ceiling === undefined || route.gzip == null ? 'n/a' : route.gzip > ceiling ? `**${route.gzip - ceiling} B over**` : `${ceiling - route.gzip} B`;
+      return `| ${[route.name, ...(base ? [bytes(before), bytes(route), change] : [bytes(route)]), ceiling === undefined ? 'none' : `${ceiling} B`, left].join(' | ')} |`;
+    }),
+    '',
+    findings.length === 0 ? 'Every route is within its ceiling.' : findings.map(({ message }) => `- ${message}`).join('\n'),
+  ];
+}
+
+/** The job summary: the setup, the rule, the table, and first-load JS against its ceilings. @param {Raw} raw @param {{ rows: Row[], regressions: Row[] }} analysis */
 export function summaryMarkdown(raw, { rows, regressions }) {
   const { meta } = raw;
   const lines = [
@@ -411,24 +465,7 @@ export function summaryMarkdown(raw, { rows, regressions }) {
     }
   }
   const js = raw.firstLoadJs;
-  if (js) {
-    /** @param {RouteJs | undefined} route */
-    const bytes = (route) => (route?.gzip == null ? 'n/a' : `${route.gzip} B (${route.files} files)`);
-    lines.push(
-      '',
-      '### First-load JS, gzipped (for reference, not gated)',
-      '',
-      'Read from each build\'s manifests, so it has no run-to-run noise and no floor to gate on.',
-      '',
-      '| Route | Base | Head | Change |',
-      '|---|---|---|---|',
-      ...js.head.map((head) => {
-        const base = js.base.find((route) => route.name === head.name);
-        const change = base?.gzip != null && head.gzip != null ? `${head.gzip - base.gzip >= 0 ? '+' : ''}${head.gzip - base.gzip} B` : 'n/a';
-        return `| ${head.name} | ${bytes(base)} | ${bytes(head)} | ${change} |`;
-      }),
-    );
-  }
+  if (js) lines.push('', '### First-load JS', '', ...jsCeilingTable(js.head, js.base));
   return `${lines.join('\n')}\n`;
 }
 

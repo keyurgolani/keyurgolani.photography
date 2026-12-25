@@ -125,7 +125,8 @@ jobs:
           HEAD_REF: ${{ inputs.head || github.ref_name }}
         run: node tool/ci/perf/ab.mjs measure --base base --head head --rounds "$ROUNDS" --out "$RUNNER_TEMP/perf-ab" --base-ref "$BASE_REF" --head-ref "$HEAD_REF"
 
-      # Writes the table to the job summary, and fails only on a regression past a metric's noise floor.
+      # Writes the table to the job summary, and fails on a regression past a metric's noise floor, or on a route of the
+      # head's over its first-load JS ceiling (#276).
       - name: Report
         run: node tool/ci/perf/report.mjs "$RUNNER_TEMP/perf-ab/raw.json"
 
