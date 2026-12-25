@@ -126,7 +126,7 @@ describe('New series, Save, and the ordering forms at the curator boundary (#150
         const dataRoot = await root();
         const [photoId] = (await readAuthoredRecord(dataRoot, 'series', SERIES))!.photoIds;
         const record = (await readAuthoredRecord(dataRoot, 'photo', photoId))!;
-        const fields = { op: 'save', photoId, version: String(record.version), base: 'none', title: 'Harbor at first light', description: 'Boats on sand.', decorative: 'off', caption: '' };
+        const fields = { op: 'save', photoId, version: String(record.version), base: 'none', title: 'Harbor at first light', description: 'Boats on sand.', decorative: 'off', caption: '', location: '' };
         return { root: dataRoot, pathname: `/curation/series/${SERIES}`, form: () => formOf(fields), action: savePhotoWords, kind: 'save' };
     }
 
