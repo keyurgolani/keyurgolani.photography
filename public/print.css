@@ -6,11 +6,8 @@
 html[data-theme],
 [data-surface] {
   color-scheme: light !important;
-  --background-color: #fff !important;
-  --primary-color: #29231d !important;
   --gah-ground: #fff !important;
   --gah-about-ground: #fff !important;
-  --gah-viewer-ground: #fff !important;
   --gah-surface: #fff !important;
   --gah-ink: #29231d !important;
   --gah-ink-soft: #4d443a !important;
