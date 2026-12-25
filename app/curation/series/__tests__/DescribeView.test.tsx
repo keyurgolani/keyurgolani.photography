@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PhotoWords, SequencePhoto, WordsActionState } from '@/lib/curation/series-view';
 
@@ -37,8 +37,8 @@ vi.mock('../actions', () => ({
         const now = server.photos.find((photo) => photo.id === fields.photoId)!.words!;
         if (String(now.version) !== fields.version) return say('stale', 'Changed.');
         const decorative = fields.decorative === 'on';
-        const typed = { title: fields.title.trim(), description: decorative ? '' : fields.description.trim(), decorative, caption: fields.caption.trim() };
-        if (fields.op === 'save' && typed.title === now.title && typed.description === now.description && typed.decorative === now.decorative && typed.caption === now.caption) return say('unchanged', 'Nothing changed.');
+        const typed = { title: fields.title.trim(), description: decorative ? '' : fields.description.trim(), decorative, caption: fields.caption.trim(), location: fields.location.trim() };
+        if (fields.op === 'save' && typed.title === now.title && typed.description === now.description && typed.decorative === now.decorative && typed.caption === now.caption && typed.location === now.location) return say('unchanged', 'Nothing changed.');
         const words = fields.op === 'back' ? { ...server.before.get(fields.photoId)!, version: now.version + 1 } : { ...typed, version: now.version + 1, suggested: false };
         server.before.set(fields.photoId, now);
         const written = server.photos.map((photo) => (photo.id === fields.photoId ? { ...photo, words } : photo));
@@ -54,7 +54,7 @@ vi.mock('../actions', () => ({
 const { default: DescribeView } = await import('../DescribeView');
 
 const P = (n: number) => `ph_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const photo = (n: number, words: Partial<PhotoWords> | null = {}): SequencePhoto => ({ id: P(n), name: `Photo ${n}`, thumbnailUrl: `/thumbs/${n}/w400.webp`, words: words && { version: 4, title: `Photo ${n}`, description: '', decorative: false, suggested: false, caption: '', ...words } });
+const photo = (n: number, words: Partial<PhotoWords> | null = {}): SequencePhoto => ({ id: P(n), name: `Photo ${n}`, thumbnailUrl: `/thumbs/${n}/w400.webp`, words: words && { version: 4, title: `Photo ${n}`, description: '', decorative: false, suggested: false, caption: '', location: '', ...words } });
 const lacks = (one: SequencePhoto) => !!one.words && !one.words.description && !one.words.decorative;
 
 /** The page as the server gives it at the address, as [seriesId]/page.tsx does. */
@@ -93,7 +93,7 @@ describe('describing a series’ photographs one after another (curator-2)', () 
         expect(more().open).toBe(false);
         type('Description', 'Salt flats at dusk');
         await press('Save and next: 2. Photo 2');
-        expect(server.forms).toEqual([{ op: 'save', photoId: P(2), version: '4', base: 'none', title: 'Photo 2', description: 'Salt flats at dusk', caption: '', decorative: 'off' }]);
+        expect(server.forms).toEqual([{ op: 'save', photoId: P(2), version: '4', base: 'none', title: 'Photo 2', description: 'Salt flats at dusk', caption: '', location: '', decorative: 'off' }]);
         expect(shown()).toBe('Words of 3. Photo 3');
         expect(screen.getByText('2 of 3')).toBeInTheDocument();
         expect(field('Description')).toHaveValue('');
@@ -111,7 +111,7 @@ describe('describing a series’ photographs one after another (curator-2)', () 
         expect(field('Description')).toHaveFocus();
         expect(more()).not.toContainElement(field('Title'));
         expect(more().open).toBe(false);
-        expect(within(more()).getByText('Caption', { selector: 'summary' })).toBeInTheDocument();
+        expect(within(more()).getByText('Caption and location', { selector: 'summary' })).toBeInTheDocument();
         // Typing one moves nothing.
         type('Title', 'Salt');
         expect(more()).not.toContainElement(field('Title'));
@@ -119,7 +119,24 @@ describe('describing a series’ photographs one after another (curator-2)', () 
         await press(/^Save and next: /);
         expect(server.forms[0]).toMatchObject({ title: 'Salt', description: 'Salt flats at dusk' });
         expect(more()).toContainElement(field('Title'));
-        expect(within(more()).getByText('Title and caption', { selector: 'summary' })).toBeInTheDocument();
+        expect(within(more()).getByText('Title, caption and location', { selector: 'summary' })).toBeInTheDocument();
+    });
+
+    it('opens the fold on a location it refuses, and keeps one typed through Skip', async () => {
+        render(<Page />);
+        type('Location', '23.24, 69.66');
+        server.next = { status: 'invalid', message: "The location is the name of a place, so it can't hold coordinates.", field: 'location' };
+        await press(/^Save and next: /);
+        expect(more().open).toBe(true);
+        expect(field('Location')).toHaveFocus();
+        expect(field('Location')).toHaveAccessibleDescription(/can't hold coordinates/);
+        type('Location', 'Bhuj, Kutch');
+        await press(/^Skip: /);
+        await act(async () => window.history.replaceState(null, '', `/curation/series/ser_harbor?describe=${P(2)}`));
+        cleanup();
+        render(<Page />);
+        expect(more().open).toBe(true);
+        expect(field('Location')).toHaveValue('Bhuj, Kutch');
     });
 
     it('says when none is left, with focus there, and leads on to Preview & publish', async () => {

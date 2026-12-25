@@ -32,9 +32,9 @@ interface PhotoWordsFormProps {
 }
 
 /**
- * A placed photograph's words, in its own row: its title, description and caption. Opened by a press on its name, and
+ * A placed photograph's words, in its own row: its title, description, caption and location. Opened by a press on its name, and
  * keyed by the words stored, so a refresh that finds others opens it on those, with what was typed offered above its
- * field. Location and credit stay `photos edit`'s. The describing view (DescribeView.tsx) shows the same form beside a
+ * field. The credit stays `photos edit`'s. The describing view (DescribeView.tsx) shows the same form beside a
  * photograph at a size to see it.
  */
 export default function PhotoWordsForm({ photoId, name, words, state, describing, saving, pending, onSave, onClose, onTyped }: PhotoWordsFormProps) {
@@ -45,10 +45,10 @@ export default function PhotoWordsForm({ photoId, name, words, state, describing
     const ready = describing?.ready ?? true;
     const [start, setStart] = useState(() => (ready ? opening(photoId, words) : null));
     const [typed, setTyped] = useState<Typed>(start?.typed ?? words);
-    const [older, setOlder] = useState<Record<WordsField, string[]>>(start?.older ?? { title: [], description: [], caption: [] });
+    const [older, setOlder] = useState<Record<WordsField, string[]>>(start?.older ?? { title: [], description: [], caption: [], location: [] });
     const [kept, setKept] = useState(true);
     /** What the describing view folds away: a title waits in the open where there is none yet. By what's stored, so nothing moves as one is typed. */
-    const away: readonly WordsField[] = words.title === '' ? ['caption'] : ['title', 'caption'];
+    const away: readonly WordsField[] = words.title === '' ? ['caption', 'location'] : ['title', 'caption', 'location'];
     /** Whether the tab holds something for those. */
     const folded = ({ typed, older }: ReturnType<typeof opening>) => away.some((name) => older[name].length > 0 || asStored(typed[name]) !== words[name]);
     const [openMore, setOpenMore] = useState(() => !!start && folded(start));
@@ -63,9 +63,10 @@ export default function PhotoWordsForm({ photoId, name, words, state, describing
     const title = useRef<HTMLInputElement>(null);
     const description = useRef<HTMLTextAreaElement>(null);
     const caption = useRef<HTMLTextAreaElement>(null);
+    const location = useRef<HTMLInputElement>(null);
     const decorative = useRef<HTMLInputElement>(null);
     const more = useRef<HTMLDetailsElement>(null);
-    const refs: Record<WordsField, RefObject<HTMLInputElement | HTMLTextAreaElement | null>> = { title, description, caption };
+    const refs: Record<WordsField, RefObject<HTMLInputElement | HTMLTextAreaElement | null>> = { title, description, caption, location };
     const unsaved = !sameWords(typed, words);
     useEffect(() => {
         if (!describing) {
@@ -181,7 +182,20 @@ export default function PhotoWordsForm({ photoId, name, words, state, describing
             </label>
             {refusal('caption')}
             <p className={styles.hint} id="words-caption-hint">
-                Shown with the photograph on the site. Its location and credit are changed with <code>photos edit</code>.
+                Shown with the photograph on the site. Its credit is changed with <code>photos edit</code>.
+            </p>
+        </>
+    );
+    const locationField = (
+        <>
+            {offered('location')}
+            <label className={styles.label}>
+                Location
+                <input ref={location} className={styles.control} aria-label={`Location: ${name}`} {...field('location', 'words-location-hint')} onChange={(event) => change({ location: oneLine(event.target.value) })} />
+            </label>
+            {refusal('location')}
+            <p className={styles.hint} id="words-location-hint">
+                A place name visitors see among the series’ facts, such as Bhuj, Kutch. It is only what you type: never coordinates, and nothing from the file.
             </p>
         </>
     );
@@ -194,9 +208,10 @@ export default function PhotoWordsForm({ photoId, name, words, state, describing
                     {away.includes('title') ? null : titleField}
                     {/* Folded, since a photograph needs none of it to be published, but open where the tab holds something for it. */}
                     <details ref={more} className={styles.more} open={openMore} onToggle={(event) => setOpenMore(event.currentTarget.open)}>
-                        <MoreSummary>{away.includes('title') ? 'Title and caption' : 'Caption'}</MoreSummary>
+                        <MoreSummary>{away.includes('title') ? 'Title, caption and location' : 'Caption and location'}</MoreSummary>
                         {away.includes('title') ? titleField : null}
                         {captionField}
+                        {locationField}
                     </details>
                 </>
             ) : (
@@ -204,6 +219,7 @@ export default function PhotoWordsForm({ photoId, name, words, state, describing
                     {titleField}
                     {descriptionField}
                     {captionField}
+                    {locationField}
                 </>
             )}
             {unsaved ? <DraftNote kept={kept} /> : null}

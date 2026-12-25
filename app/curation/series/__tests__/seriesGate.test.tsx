@@ -82,7 +82,7 @@ const SCREENS: { name: string; element: () => ReactElement; forms: string[] }[] 
     { name: 'Featured on Home', element: () => <FeaturedForm work={WORK} activeRevisionId={LIVE} />, forms: ['Featured on Home'] },
     { name: 'Edit series', element: () => <SeriesEditForm detail={DETAIL} activeRevisionId={LIVE} />, forms: ['Edit series'] },
     { name: 'the sequence', element: () => <SequenceEditor seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Add a photograph'] },
-    { name: 'the describing view', element: () => <DescribeView seriesId={SERIES} photos={[{ ...ORDER.photos[0], words: { version: 1, title: '', description: '', decorative: false, suggested: false, caption: '' } }]} waiting={[P(1)]} start={P(1)} activeRevisionId={LIVE} />, forms: ['Words of 1. Ferry at dawn'] },
+    { name: 'the describing view', element: () => <DescribeView seriesId={SERIES} photos={[{ ...ORDER.photos[0], words: { version: 1, title: '', description: '', decorative: false, suggested: false, caption: '', location: '' } }]} waiting={[P(1)]} start={P(1)} activeRevisionId={LIVE} />, forms: ['Words of 1. Ferry at dawn'] },
     { name: 'the cover', element: () => <CoverForm seriesId={SERIES} order={ORDER} activeRevisionId={LIVE} />, forms: ['Cover', 'Opening photograph'] },
     { name: 'Delete', element: () => <DeleteSeries detail={{ ...DETAIL, photoCount: 0, goes: { live: true, wasPublic: true, onHome: false, onlyOnHome: false } }} activeRevisionId={LIVE} />, forms: ['Delete this series'] },
     { name: 'Put it back', element: () => <DeletedSeries seriesId={SERIES} title="Harbor" live wasPublic version={5} activeRevisionId={LIVE} canPutBack />, forms: ['Put this series back'] },

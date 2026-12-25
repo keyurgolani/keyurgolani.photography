@@ -466,6 +466,7 @@ test('changes a placed photograph\'s words in its row, keeps them through a relo
     await name.click();
     await expect(title).toHaveValue('A fixture title');
     await row.getByRole('textbox', { name: /^Caption: / }).fill('A fixture caption. Not real copy.');
+    await row.getByRole('textbox', { name: /^Location: / }).fill('A fixture place');
     await page.keyboard.press('Tab');
     await checkSurface(page, { controls: [row.getByRole('button'), row.getByRole('textbox')] });
     await row.getByRole('button', { name: /^Save words/ }).click();
@@ -473,7 +474,7 @@ test('changes a placed photograph\'s words in its row, keeps them through a relo
     await expect(name).toBeFocused();
     await expect(name).toHaveText('A fixture title');
     await expect(row).not.toContainText('Words not saved yet');
-    expect(await photo()).toMatchObject({ version: start.version + 1, title: 'A fixture title', caption: 'A fixture caption. Not real copy.', alt: start.alt });
+    expect(await photo()).toMatchObject({ version: start.version + 1, title: 'A fixture title', caption: 'A fixture caption. Not real copy.', location: 'A fixture place', alt: start.alt });
     await page.getByRole('button', { name: 'Put it back: A fixture title had other words before' }).click();
     await expect(answerIn(page, 'Sequence', 'done')).toHaveText(/^Put the words of .+ back as they were\./);
     const { version, ...after } = await photo();
