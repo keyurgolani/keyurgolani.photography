@@ -475,6 +475,7 @@ async function placedOf(root: string, event: CurationEvent, series: readonly Ser
         alt: recordWords(record).description,
         ...(record.title === undefined ? {} : { title: record.title }),
         seriesIds: series.filter((option) => option.members.some((member) => member.photoId === photoId)).map((option) => option.id),
+        ...(record.alt?.kind === 'described' && !record.alt.reviewed ? { suggested: true as const } : {}),
     };
 }
 

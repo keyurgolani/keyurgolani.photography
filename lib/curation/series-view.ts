@@ -60,6 +60,12 @@ export interface SeriesDetail {
 /** The id of a photograph's row on its series' page. */
 export const rowId = (photoId: string) => `row-${photoId}`;
 
+/** A series' page with a photograph's words open in its row, ready for its description, for a link from another screen. */
+const WORDS_HASH = '#words-';
+export const describeHref = (seriesId: string, photoId: string) => `/curation/series/${encodeURIComponent(seriesId)}${WORDS_HASH}${photoId}`;
+/** The photograph such a link names, or null. */
+export const describedIn = (hash: string) => (hash.startsWith(WORDS_HASH) ? hash.slice(WORDS_HASH.length) : null);
+
 /**
  * What a published series still lacks, each with where it's given: what a publish would refuse it for
  * (description.series-copy, order.empty-series, order.cover, description.required, refs.membership and refs.series-order in lib/catalog). Gallery, carried over

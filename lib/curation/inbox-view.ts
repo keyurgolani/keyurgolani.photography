@@ -7,7 +7,7 @@
  */
 
 import type { CurationEventStatus, CurationEventType, Placement } from './events';
-import { rowId } from './series-view';
+import { describeHref, rowId } from './series-view';
 
 /** The watcher's reasons for making nothing from a file, as lib/curation/events.ts's FAILURE_REASONS names them. */
 /** A6 adds `io-error`. */
@@ -329,7 +329,7 @@ export interface InboxDetail extends InboxItem {
      * flag (an unreviewed description shows as none), and the series that hold it.
      * Null before any approval. A reopened form starts from it.
      */
-    placed: { alt: { kind: 'described'; text: string } | { kind: 'decorative' } | null; title?: string; seriesIds: string[] } | null;
+    placed: { alt: { kind: 'described'; text: string } | { kind: 'decorative' } | null; title?: string; seriesIds: string[]; /** A suggested description waits for its review, which Publish asks for. */ suggested?: true } | null;
     /** The series the last approval on this item named, or null when none did or it left the photo unassigned. */
     lastApprovedSeries: string | null;
     decisions: { action: string; at: string; by: string; detail: string }[];
@@ -1236,6 +1236,15 @@ export function dismissLeaves(detail: Pick<InboxDetail, 'type' | 'status' | 'pho
     return { text: `Dismissing leaves it in ${joined(names)}, and ${live ? 'live on the site' : `it goes live with ${names.length === 1 ? 'it' : 'them'}`}. ${out('there')}`, ways };
 }
 
+/** An approved photograph with no description: what that holds up, and where one is written, or null for any other item. */
+export function lacksDescription(detail: Pick<InboxDetail, 'type' | 'status' | 'group' | 'photoId' | 'placed'>): { text: string; href: string | null } | null {
+    if (detail.type !== 'new' || detail.status !== 'approved' || detail.group === 'unplaced' || detail.photoId === null || detail.placed === null || detail.placed.alt !== null || detail.placed.suggested) return null;
+    const seriesId = detail.placed.seriesIds.at(0);
+    const text = 'It has no description yet, so publishing it waits until one is added.';
+    // A photograph in no series has no row to write one in, so its item takes it, reopened.
+    return seriesId === undefined ? { text: `${text} Reopen it to write one.`, href: null } : { text, href: describeHref(seriesId, detail.photoId) };
+}
+
 /** A replacement's series, by title and position, as the mockup words it ("At the Waterline, position 05"). */
 export function seriesMembershipText(photoId: string | null, references: readonly HolderRef[] | null, series: readonly SeriesOption[]): string {
     if (references === null) return "Can't tell: a file that says so can't be read.";
@@ -1344,6 +1353,9 @@ export type InboxBulkState =
 
 const NO_DESCRIPTION = 'It has no description yet, so publishing it waits until one is added and reviewed.';
 
+/** The same as a bulk answer's note: its photographs' links go where a description is written. */
+export const NO_DESCRIPTION_NOTE = 'No description yet, so publishing waits until one is added and reviewed';
+
 /**
  * What a bulk action's own answers add to its headline, each said once with the items it's about. The part of an answer
  * every item shares is the headline's, so it's left out.
@@ -1355,7 +1367,7 @@ export function bulkNotes(results: readonly BulkResult[]): { text: string; event
         const text = result.message.startsWith(DONE_ANSWER.approve) ? result.message.slice(DONE_ANSWER.approve.length).trim() : result.message;
         notes.set(text, [...(notes.get(text) ?? []), result.eventId]);
     }
-    return [...notes].map(([text, eventIds]) => ({ text: text === NO_DESCRIPTION ? 'No description yet, so publishing waits until one is added and reviewed' : text.replace(/\.$/, ''), eventIds }));
+    return [...notes].map(([text, eventIds]) => ({ text: text === NO_DESCRIPTION ? NO_DESCRIPTION_NOTE : text.replace(/\.$/, ''), eventIds }));
 }
 
 export const BULK_IDLE: InboxBulkState = { status: 'idle' };

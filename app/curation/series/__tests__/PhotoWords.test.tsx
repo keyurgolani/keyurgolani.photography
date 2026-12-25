@@ -73,6 +73,7 @@ beforeEach(() => {
     // A promise, as Chromium's is now, which an effect that hands it back would try to run as its cleanup.
     Element.prototype.scrollIntoView = (() => Promise.resolve()) as never;
     window.sessionStorage.clear();
+    window.history.replaceState(null, '', '/');
     Object.assign(server, { order: order(), before: new Map(), forms: [], next: null, hold: null });
 });
 
@@ -96,6 +97,26 @@ describe('a photograph’s words, in its row (m-282)', () => {
         expect(screen.getByRole('status')).toHaveTextContent('Saved the words to the draft.');
         expect(screen.queryByText('Words not saved yet')).toBeNull();
         expect(Object.keys(window.sessionStorage)).toEqual([]);
+    });
+
+    it('opens on the photograph a link from the Inbox names, with focus in its description', async () => {
+        window.history.replaceState(null, '', `#words-${P(2)}`);
+        render(<Page />);
+        expect(form()).toHaveAccessibleName('Words of 2. Photo 2');
+        expect(field('Description')).toHaveFocus();
+        // Opened from its name afterwards, it starts as it always does.
+        await press(/^Close/);
+        await open('Photo 2');
+        expect(field('Description')).not.toHaveFocus();
+    });
+
+    it('opens nothing for a link to a photograph that has left the series, or has no words to change', () => {
+        for (const id of [P(9), P(3)]) {
+            window.history.replaceState(null, '', `#words-${id}`);
+            const { unmount } = render(<Page />);
+            expect(form()).toBeNull();
+            unmount();
+        }
     });
 
     it('puts the words back from the answer, and offers the ones it took out in the form', async () => {

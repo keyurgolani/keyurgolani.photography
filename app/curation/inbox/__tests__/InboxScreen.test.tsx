@@ -392,6 +392,16 @@ describe('the bulk answers (A8 review)', () => {
         expect(screen.queryByRole('region', { name: /left as/ })).toBeNull();
     });
 
+    it('lead from each photograph put in a series with no description to its words on that series’ page', async () => {
+        sent.bulk = { status: 'done', kind: 'series', message: 'Approved 1 new photograph into Kutch, in the draft.', results: [{ eventId: EVT(2), status: 'done', message: 'Approved into the draft. Nothing is published until you publish. It has no description yet, so publishing it waits until one is added and reviewed.', note: true }], serial: 1 };
+        render(<InboxList view={view({ series: [{ id: 'ser_kutch', label: 'Kutch', visibility: 'draft' as const, members: [] }] })} query={ANY} />);
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select photo-2.jpg' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Put in series' }));
+        fireEvent.change(screen.getByRole('combobox', { name: 'Series for the selected rows' }), { target: { value: 'ser_kutch' } });
+        await press(screen.getByRole('button', { name: 'Approve selected into this series' }));
+        expect(within(screen.getByRole('status', { name: 'Bulk answer' })).getByRole('link', { name: 'photo-2.jpg' })).toHaveAttribute('href', `/curation/series/ser_kutch#words-${P(2)}`);
+    });
+
     it('never disable anything for the submit gate: the bulk form waits at it in the server HTML, its buttons and the row checkboxes enabled, and nothing else disabled than once mounted', () => {
         const html = document.createElement('div');
         html.innerHTML = renderToString(<InboxList view={view()} query={ANY} />);

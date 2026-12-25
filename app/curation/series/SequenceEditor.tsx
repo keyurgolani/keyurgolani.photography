@@ -18,7 +18,7 @@ import { basisOf, holdsWords } from './wordsDraft';
 import { useStep } from './useStep';
 import SeriesAnswer from './SeriesAnswer';
 import series from './series.module.css';
-import { IDLE_ORDER, IDLE_WORDS, NOTHING_PUBLIC, placeLabel, rowId, type SeriesOrderView } from '@/lib/curation/series-view';
+import { describedIn, IDLE_ORDER, IDLE_WORDS, NOTHING_PUBLIC, placeLabel, rowId, type SeriesOrderView } from '@/lib/curation/series-view';
 
 /** The control a row's last press was, so focus can go back to it on the photograph's new row. */
 type Pressed = { photoId: string; control: 'up' | 'down' | 'out' | 'place' | 'name' };
@@ -75,6 +75,16 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
     const [placing, setPlacing] = useState<string | null>(null);
     /** The photograph whose name is pressed, with its words open in its row. */
     const [editing, setEditing] = useState<string | null>(null);
+    /** The one another screen's link asked to describe, until its row is closed. */
+    const [describing, setDescribing] = useState<string | null>(null);
+    useEffect(() => {
+        const asked = describedIn(window.location.hash);
+        if (!latest.current.photos.some((photo) => photo.id === asked && photo.words)) return;
+        setEditing(asked);
+        setDescribing(asked);
+        // The link's address is read once, as the page opens.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
     /** The whole photographs side by side, in place of the rows. */
     const [together, setTogether] = useState(false);
     /** Those with words typed and not saved, once the page is hydrated: only the tab knows them. */
@@ -130,6 +140,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
         // The grid has no names to go back to.
         if (!focusPressed()) answerRef.current?.focus();
         setEditing(null);
+        setDescribing(null);
     };
     /** Any other change of the sequence: the last move is over, and so is its hold on focus. */
     const other = () => {
@@ -313,6 +324,7 @@ export default function SequenceEditor({ seriesId, order, activeRevisionId }: { 
                         name={place}
                         words={photo.words}
                         state={wordsSaid.status !== 'idle' && wordsSaid.photoId === photo.id ? wordsSaid : IDLE_WORDS}
+                        describing={describing === photo.id}
                         saving={words.saving}
                         pending={out}
                         onSave={(typed) => {

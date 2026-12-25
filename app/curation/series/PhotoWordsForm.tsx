@@ -18,6 +18,8 @@ interface PhotoWordsFormProps {
     words: PhotoWords;
     /** The last answer, when it's about this photograph. */
     state: WordsActionState;
+    /** Opened by a link to write its description, so focus starts there. */
+    describing?: boolean;
     saving: boolean;
     /** Another change of the sequence is out. */
     pending: boolean;
@@ -33,7 +35,7 @@ interface PhotoWordsFormProps {
  * keyed by the words stored, so a refresh that finds others opens it on those, with what was typed offered above its
  * field. Location and credit stay `photos edit`'s.
  */
-export default function PhotoWordsForm({ photoId, name, words, state, saving, pending, onSave, onClose, onTyped }: PhotoWordsFormProps) {
+export default function PhotoWordsForm({ photoId, name, words, state, describing = false, saving, pending, onSave, onClose, onTyped }: PhotoWordsFormProps) {
     const key = keyOf(photoId);
     // Only ever mounted by a press, so the tab's storage is there from the first render.
     const [start] = useState(() => opening(photoId, words));
@@ -49,6 +51,9 @@ export default function PhotoWordsForm({ photoId, name, words, state, saving, pe
     // It opens under the row's buttons, which can be at the screen's bottom edge.
     useEffect(() => {
         form.current?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+        if (describing) description.current?.focus();
+        // Once, as it opens.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     const change = (next: Partial<Typed>) => {
         if (saving) return;

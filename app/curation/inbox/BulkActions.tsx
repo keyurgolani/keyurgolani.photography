@@ -8,13 +8,15 @@ import { bulkItems } from './actions';
 import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import { carryDraft, forgetPicks, holdsDraft, lastSeries, rememberedPicks, rememberPick, rememberSeries } from './journey';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
-import { BULK_FORM_ID, BULK_IDLE, bulkNotes, DEFER_LABEL } from '@/lib/curation/inbox-view';
+import { BULK_FORM_ID, BULK_IDLE, bulkNotes, DEFER_LABEL, NO_DESCRIPTION_NOTE } from '@/lib/curation/inbox-view';
+import { describeHref } from '@/lib/curation/series-view';
 
 export interface BulkRow {
     /** The row's name of its own (rowLabels()), which its checkbox says after "Select". */
     label: string;
     /** The row's link, which the error summary repeats for an item it left alone. */
     href: string;
+    photoId?: string | null;
 }
 
 interface BulkActionsProps {
@@ -121,7 +123,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
         if (state.status === 'done' && (document.activeElement === document.body || formRef.current?.contains(document.activeElement))) answerRef.current?.focus({ preventScroll: true });
     }, [state]);
     // The last press: the rows as they were then, since an approved one leaves the list, and the ones it left out.
-    const [press, setPress] = useState<{ rows: Record<string, BulkRow>; held: string[]; sent: boolean; serial: number }>({ rows: {}, held: [], sent: true, serial: 0 });
+    const [press, setPress] = useState<{ rows: Record<string, BulkRow>; held: string[]; into: string; sent: boolean; serial: number }>({ rows: {}, held: [], into: '', sent: true, serial: 0 });
     // A tick, or a series picked, answers the refusal that asked for it, so that goes with it, and so does an answer that all went
     // through, which would only stand in the next selection's way. The boxes are the form's own, out in the rows.
     const [ticked, setTicked] = useState<typeof state | null>(null);
@@ -153,7 +155,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
             form.delete('items');
             for (const value of picked) if (!held.includes(value)) form.append('items', value);
         }
-        setPress({ rows, held: held.map((value) => value.split(':')[0]), sent, serial: press.serial + 1 });
+        setPress({ rows, held: held.map((value) => value.split(':')[0]), into: submitter.value === 'series' ? into : '', sent, serial: press.serial + 1 });
         if (!sent) return;
         sentInto.current = into;
         deferred.current = submitter.value === 'defer' ? form.getAll('items').map(String) : [];
@@ -173,6 +175,11 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
     const entries: SummaryEntry[] = left.map((result) => ({ text: rowOf(result.eventId).label, href: rowOf(result.eventId).href, ...(allEarlier ? {} : { note: result.message }) }));
     // A8 review S1: what items that went through said of their own, with the headline, each thing once.
     const notes = bulkNotes(answered?.results ?? []);
+    /** Where a photograph is described: its row on the page of the series it went into. In none, its item is all there is. */
+    const describeAt = (eventId: string) => {
+        const { photoId, href } = rowOf(eventId);
+        return press.into && photoId ? describeHref(press.into, photoId) : href;
+    };
     const went = answered?.status === 'done' || answered?.status === 'partial';
     return (
         <form method="post" onSubmit={submit} aria-label="Bulk actions" id={BULK_FORM_ID} ref={formRef} className={styles.bulk} data-picked={picked || undefined} {...submitGate(ready)}>
@@ -244,7 +251,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
                                     {note.eventIds.map((eventId, index) => (
                                         <Fragment key={eventId}>
                                             {index > 0 ? ', ' : null}
-                                            <a href={rowOf(eventId).href}>{rowOf(eventId).label}</a>
+                                            <a href={note.text === NO_DESCRIPTION_NOTE ? describeAt(eventId) : rowOf(eventId).href}>{rowOf(eventId).label}</a>
                                         </Fragment>
                                     ))}
                                 </p>

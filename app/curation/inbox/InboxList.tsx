@@ -223,7 +223,7 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
     // #17's held items stand as a group of their own, in readItems()'s order.
     const others = (['unplaced', 'waiting', 'deferred', 'held', 'placed', 'settled'] as const).map((group) => ({ group, items: shown.items.filter((item) => (item.held ? 'held' : item.group) === group) }));
     const empty = view.items.length === 0 && view.problems.length === 0;
-    const rows: Record<string, BulkRow> = Object.fromEntries(shown.items.map((item) => [item.id, { label: labels.get(item.id) ?? itemName(item), href: rowHref(item, listQuery) }]));
+    const rows: Record<string, BulkRow> = Object.fromEntries(shown.items.map((item) => [item.id, { label: labels.get(item.id) ?? itemName(item), href: rowHref(item, listQuery), photoId: item.photoId }]));
     const intoSeries = view.series.map((option) => ({ id: option.id, label: `${option.label}${visibilityNote(option)}` }));
     const firstPick = shown.items.find((item) => pickOf(item)?.pickable)?.id ?? null;
     const range = shown.total === 0 ? null : shown.pages > 1 ? `Showing ${shown.from} to ${shown.to} of ${shown.total} items` : filtered ? `${shown.total} ${shown.total === 1 ? 'item matches' : 'items match'} these filters` : null;

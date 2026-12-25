@@ -410,6 +410,25 @@ describe('the detail', () => {
         expect(screen.queryAllByText(/Approved into the draft/)).toHaveLength(0);
     });
 
+    it('says an approved photograph has no description, and leads to where one is written without reopening it', () => {
+        const approved = { status: 'approved' as const, group: 'settled' as const, can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false } };
+        const { unmount } = renderInbox(view({ selected: detail({ ...approved, placed: { alt: null, seriesIds: ['ser_draft'] } }) }));
+        expect(screen.getByText('It has no description yet, so publishing it waits until one is added.')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Describe it' })).toHaveAttribute('href', `/curation/series/ser_draft#words-${P(9)}`);
+        unmount();
+        // In no series there is no row to write one in.
+        const alone = renderInbox(view({ selected: detail({ ...approved, placed: { alt: null, seriesIds: [] } }) }));
+        expect(screen.getByText(/^It has no description yet.*Reopen it to write one\.$/)).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Describe it' })).toBeNull();
+        alone.unmount();
+        // Nothing to add with one written, one suggested, which Publish asks about, or none needed.
+        for (const placed of [{ alt: { kind: 'described' as const, text: 'Boats' }, seriesIds: ['ser_draft'] }, { alt: { kind: 'decorative' as const }, seriesIds: ['ser_draft'] }, { alt: null, suggested: true as const, seriesIds: ['ser_draft'] }]) {
+            const { unmount: gone } = renderInbox(view({ selected: detail({ ...approved, placed }) }));
+            expect(screen.queryByText(/It has no description yet/)).toBeNull();
+            gone();
+        }
+    });
+
     it('says what a confirmed replacement holds, with no Decide later hint and no series or description to change (#17)', () => {
         const live = [{ kind: 'revision' as const, id: ACTIVE }, { kind: 'series' as const, id: 'ser_harbor' }];
         renderInbox(view({ selected: detail({ type: 'replacement', status: 'approved', group: 'settled', references: live, replacement: { draft: 'new', live: false, decideLater: 'put-back' }, can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false }, primaryUnavailable: null }) }));
