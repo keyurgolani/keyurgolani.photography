@@ -275,6 +275,15 @@ describe('HeroReveal', () => {
     expect(phases).toEqual(['loading', 'revealing']);
   });
 
+  it('the minimum counts from the first paint, so a slow script never adds to a wait already watched', () => {
+    const paint = vi.spyOn(performance, 'getEntriesByName').mockReturnValue([{ startTime: performance.now() - 1000 } as PerformanceEntry]);
+    const { phases, setLoading } = renderReveal(true);
+    setLoading(false);
+    advance(RIPPLES_MS - 1000 + LEAD_MS);
+    paint.mockRestore();
+    expect(phases).toEqual(['loading', 'revealing']);
+  });
+
   it('a press ends the ripples at once, and a second changes nothing', () => {
     const { phases, setLoading, press } = renderReveal(true, { portrait: PORTRAIT });
     setLoading(false);

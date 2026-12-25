@@ -32,6 +32,14 @@ interface HeroRevealProps {
 
 /** At least one ripple cycle plays before the reveal. A photograph that's ready isn't held back for more. */
 const MIN_RIPPLE_MS = 1200;
+/**
+ * How long the visitor has had the opening in front of them: since the page's first paint, which on a slow connection is
+ * seconds before this script runs, or since Home came up where the browser has no paint to tell.
+ */
+function seenFor(mountedAt: number) {
+  const painted = performance.getEntriesByName?.('first-contentful-paint')[0];
+  return painted ? performance.now() - painted.startTime : Date.now() - mountedAt;
+}
 /** The ripples fade this long before the mask starts to open. */
 const RIPPLE_FADE_LEAD_MS = 300;
 /** How long the mask takes to open from the portrait to the whole viewport. */
@@ -246,7 +254,7 @@ export default function HeroReveal({ isLoading, onSettled, onPhaseChange, portra
   // Loading ending starts the exit once a ripple cycle has played, or at once when it's brief.
   useEffect(() => {
     if (isLoading || reducedMotion || revealInitiatedRef.current || settledRef.current) return;
-    const waitForRipples = brief ? 0 : Math.max(0, MIN_RIPPLE_MS - (Date.now() - mountTimeRef.current));
+    const waitForRipples = brief ? 0 : Math.max(0, MIN_RIPPLE_MS - seenFor(mountTimeRef.current));
     rippleWaitRef.current = setTimeout(beginExit, waitForRipples);
     return () => {
       if (rippleWaitRef.current) clearTimeout(rippleWaitRef.current);
