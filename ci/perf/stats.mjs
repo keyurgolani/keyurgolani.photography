@@ -42,12 +42,12 @@ const INFO_LABELS = /** @type {Readonly<Record<string, string>>} */ ({ bytes: 'b
 /** How far a route's first-load JS may grow over JS_MEASURED before the check fails, gzipped. */
 export const JS_MARGIN = 1000;
 /**
- * Each route's first-load JS, gzipped, when its ceiling was last set (first-load-js.mjs firstLoadJs()): round five's
- * branch at a98516b6. The rule before was v1.2.0's figure plus 3,000 B, which nothing checked, and Home had grown past
- * it, so the ceilings start from what the routes weigh. docs/releasing.md has both sets of figures and when to move
+ * Each route's first-load JS, gzipped, when its ceiling was last set (first-load-js.mjs firstLoadJs()): round five,
+ * whole. The rule before was v1.2.0's figure plus 3,000 B, which nothing checked, and Home had grown past it before
+ * round five took its animation library out, so the ceilings start from what the routes weigh. docs/releasing.md has both sets of figures and when to move
  * one. The preview's Home isn't here: only the curator loads it, so it's shown and never fails.
  */
-export const JS_MEASURED = /** @type {Readonly<Record<string, number>>} */ ({ Home: 208664, 'A series': 160864, 'The Viewer, cold': 158845, Work: 153544, About: 149167, 'Not found': 146781 });
+export const JS_MEASURED = /** @type {Readonly<Record<string, number>>} */ ({ Home: 171277, 'A series': 161617, 'The Viewer, cold': 158992, Work: 154733, About: 149642, 'Not found': 147256 });
 /** The most first-load JS each route may have, gzipped. */
 export const JS_CEILINGS = /** @type {Readonly<Record<string, number>>} */ (Object.fromEntries(Object.entries(JS_MEASURED).map(([name, bytes]) => [name, bytes + JS_MARGIN])));
 /** The three servers, by role. */

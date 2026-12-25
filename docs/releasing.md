@@ -47,16 +47,16 @@ A PR runs its own copy of `ci.yml` and `ci/`, so a PR that edits `.github/workfl
 
 Each visitor route's first-load JavaScript, gzipped, has a ceiling ([#276](https://github.com/keyurgolani/keyurgolani.photography/issues/276)). `node ci/perf/first-load-js.mjs` reads a build's figures from its manifests and fails when a route is over its ceiling, naming the route, its figure, its ceiling and the overage, or when a route is missing from the build. It runs in two places, on the same function and the same ceilings: `Lint, unit tests, build`, on every pull request, and the `Perf A/B` workflow, on the head it measures for a release, where its table also shows the base.
 
-The rule used to be v1.2.0's figure plus 3,000 B, written down in #132 and checked by nothing, and Home had grown 1,434 B past it. So the ceilings start from what each route weighed when the check was added, plus 1,000 B. The figures have no run-to-run noise, so the 1,000 B is only room for small changes.
+The rule used to be v1.2.0's figure plus 3,000 B, written down in #132 and checked by nothing, and Home had grown 1,434 B past it before its animation library went (#276). So the ceilings start from what each route weighed when the check was added, plus 1,000 B. The figures have no run-to-run noise, so the 1,000 B is only room for small changes.
 
 | Route | v1.2.0 + 3,000 B | When the check was added | Ceiling |
 |---|---|---|---|
-| Home | 207,230 B | 208,664 B | 209,664 B |
-| A series | 168,202 B | 160,864 B | 161,864 B |
-| The Viewer, cold | 164,598 B | 158,845 B | 159,845 B |
-| Work | 155,604 B | 153,544 B | 154,544 B |
-| About | 155,746 B | 149,167 B | 150,167 B |
-| Not found | 148,625 B | 146,781 B | 147,781 B |
+| Home | 207,230 B | 171,277 B | 172,277 B |
+| A series | 168,202 B | 161,617 B | 162,617 B |
+| The Viewer, cold | 164,598 B | 158,992 B | 159,992 B |
+| Work | 155,604 B | 154,733 B | 155,733 B |
+| About | 155,746 B | 149,642 B | 150,642 B |
+| Not found | 148,625 B | 147,256 B | 148,256 B |
 
 The preview's Home is the curator's alone, so it's in the table the check prints and never fails it.
 
