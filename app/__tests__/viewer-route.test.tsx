@@ -146,6 +146,72 @@ afterEach(() => {
     else process.env.SITE_URL = SITE_URL;
 });
 
+/** What the page's HTML tells search engines, or null. */
+const dataOf = (page: string): Record<string, unknown> | null => {
+    const found = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(page);
+    return found && JSON.parse(found[1]);
+};
+
+describe('what a photograph tells search engines', () => {
+    beforeEach(() => {
+        process.env.SITE_URL = 'https://photos.example.test';
+    });
+
+    it('is its name, its published words, its largest public file, and whose it is, and nothing more', async () => {
+        const { variants, width, height } = catalog.content.photos.find((photo) => photo.id === P[0])!;
+        const file = (variants.w2560 ?? variants.w1920).webp;
+        expect(file.url).toMatch(/^\/media\//);
+        expect(dataOf(html(await answer('route-a', P[0])))).toEqual({
+            '@context': 'https://schema.org',
+            '@type': 'ImageObject',
+            name: 'Route title one',
+            description: 'Route caption one.',
+            contentUrl: `https://photos.example.test${file.url}`,
+            width: file.width,
+            height: Math.round((file.width * height) / width),
+            creator: { '@type': 'Person', name: 'Keyur Golani', url: 'https://photos.example.test/about' },
+            creditText: 'Keyur Golani',
+            copyrightNotice: 'Keyur Golani',
+        });
+    });
+
+    it('never has a location, a camera fact, a capture date or an original', async () => {
+        for (const photoId of [P[0], P[1], P[2]]) {
+            const data = dataOf(html(await answer('route-a', photoId)))!;
+            const allowed = ['@context', '@type', 'name', 'description', 'contentUrl', 'width', 'height', 'creator', 'creditText', 'copyrightNotice'];
+            expect(Object.keys(data).filter((key) => !allowed.includes(key))).toEqual([]);
+            for (const kept of [...SENTINELS, 'Route Make', 'Route Model']) expect(JSON.stringify(data), kept).not.toContain(kept);
+        }
+    });
+
+    it('names a photograph with no title by its place, and leaves out words it has none of', async () => {
+        const data = dataOf(html(await answer('route-a', P[1])));
+        expect(data).toMatchObject({ name: 'Route A, photograph 2 of 3' });
+        expect(data).not.toHaveProperty('description');
+    });
+
+    it("can't be ended by the owner's own words", async () => {
+        const content = structuredClone(catalog.content);
+        content.photos.find((photo) => photo.id === P[0])!.title = '</script><b>One';
+        state.catalog = served('ok', content);
+        const page = html(await answer('route-a', P[0]));
+        expect(page).not.toContain('</script><b>');
+        expect(dataOf(page)).toMatchObject({ name: '</script><b>One' });
+    });
+
+    it('is absent without a valid SITE_URL, without its files, on a page that is gone, and from a move inside the Viewer', async () => {
+        expect(renderToStaticMarkup(await InterceptedRoute(props('route-a', P[0])))).not.toContain('ld+json');
+        for (const photoId of [P[4], P[5]]) expect(JSON.stringify(await answer('route-draft', photoId))).not.toContain('ld+json');
+        const content = structuredClone(catalog.content);
+        content.photos.find((photo) => photo.id === P[0])!.variants.w800.avif.url = '/library/private/original.jpg';
+        state.catalog = served('ok', content);
+        expect(html(await answer('route-a', P[0]))).not.toContain('ld+json');
+        state.catalog = served('ok');
+        delete process.env.SITE_URL;
+        expect(html(await answer('route-a', P[0]))).not.toContain('ld+json');
+    });
+});
+
 describe('the Viewer route', () => {
     it('renders per request, with nothing that would freeze it at build', () => {
         expect(route.dynamic).toBe('force-dynamic');

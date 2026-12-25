@@ -68,7 +68,7 @@ Work is the list of bodies of work, in the order I set. Each series is one link 
 
 ## Series pages
 
-A series page opens with its title and my statement for it, then the cover. Under the cover are the facts taken from the published photographs: how many there are, the years they were captured, and where, when the records say. They stand under a heading of their own, In this series, so none of it reads as something I wrote, and a fact only some of the photographs carry says how many do. Then comes the sequence in order, split into its chapters, each photograph with its number, its title and a line about it. A series of more than 100 photographs shows the first 100, and Show more photographs adds the rest. At the end is the next series, by its cover, and links back to the top, to all bodies of work, Home and About.
+A series page opens on its whole cover, with its title and my statement for it: beside it on a computer, over and under it on a phone. Then comes the sequence in order, split into its chapters, each photograph with its number, its title and a line about it. A series of more than 100 photographs shows the first 100, and Show more photographs adds the rest. After the photographs are the facts taken from the published photographs: the years they were captured, and where, when the records say. They stand under a heading of their own, In this series, so none of it reads as something I wrote, and a fact only some of the photographs carry says how many do. At the end is the next series, by its cover, and links back to the top, to all bodies of work, Home and About.
 
 **The Palouse, Dark**
 
@@ -113,4 +113,4 @@ About shows the portrait and the name, a short note, and links to my photography
 
 ---
 
-_The words describe v2.2.0. The screenshots are older: they're from production on 2026-11-10, serving v2.0.0 in catalog mode, revision 1, in Chromium at 1200 px wide with reduced motion, which is why Home's slideshow shows Play. The series shown is The Palouse. About and Home's portrait badge show my own portrait. See the [README](README.md) for setup and configuration._
+_The screenshots are from production on 2026-12-24, serving v2.2.0 in catalog mode, revision 5, in Chromium at 1200 px wide with reduced motion, which is why Home's slideshow shows Play. The series shown is The Palouse. About and Home's portrait badge show my own portrait. See the [README](README.md) for setup and configuration._

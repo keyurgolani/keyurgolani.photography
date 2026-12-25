@@ -420,6 +420,20 @@ export function unplacedApproval(event: Pick<CurationEvent, 'type' | 'status' | 
 }
 
 /**
+ * Whether an approved new photograph is in the draft with nothing holding it
+ * (`holders`, as unplacedApproval() takes them): approved with no series, or
+ * left behind by one since. A publish leaves it out, so the Inbox lists it
+ * and Publish counts it. One archived, merged or restored since is settled
+ * elsewhere. `photo` is the registry's record.
+ */
+export function approvedInNoSeries(event: Pick<CurationEvent, 'type' | 'status' | 'photoId' | 'decisions'>, holders: readonly string[], photo: { sourceHealth: string; mergedInto?: string | null } | undefined): boolean {
+    if (event.type !== 'new' || event.status !== 'approved' || event.photoId === null || holders.length > 0) return false;
+    if (photo === undefined || photo.sourceHealth === 'archived' || photo.mergedInto) return false;
+    const last = event.decisions.findLast((decision) => decision.action === 'approve' || decision.restores !== undefined);
+    return last?.action === 'approve' && last.restores === undefined;
+}
+
+/**
  * Whether an approved new photograph's item is open again: what its approval
  * wrote stays in the draft, and publishing any of it that isn't live waits
  * until the item is approved again or left for later (inboxReview() in

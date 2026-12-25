@@ -52,7 +52,7 @@ describe('a bulk press after one that got no answer (fc-6)', () => {
     });
 
     it('offers an approval only while a new photograph is ticked, and says why (gc-10)', async () => {
-        render(<PickBox id="pick-3" value={`${id(3)}:${version}`} approvable={false} />);
+        render(<PickBox id="pick-3" value={`${id(3)}:${version}`} takes="defer" />);
         const approve = () => screen.getByRole('button', { name: 'Leave unassigned: selected rows' });
         fireEvent.click(box(3));
         expect(approve()).toHaveAttribute('aria-disabled', 'true');

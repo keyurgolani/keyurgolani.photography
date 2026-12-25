@@ -210,7 +210,8 @@ describe('every screen projection serializes byte for byte as pinned', () => {
             // #178: each redirect says why, `case`, `alias` or `moved`, for the Viewer's intercepted route.
             // The share image is the photograph's 1200 by 630 picture, as on the series page.
             // The last photograph names the next series.
-            viewer: 'd6a80874ea25121db6cf16badf359cfdf9ee2b121cfa50f22b84bda763d61a0e',
+            // Each photograph names the series' first and last, which Home and End go to.
+            viewer: '597518d491e968a1c153f226ade1d7ef196e567276e4cefcd75d61927387b55d',
         });
     });
 
@@ -226,7 +227,7 @@ describe('every screen projection serializes byte for byte as pinned', () => {
             series: 'de3799001e9b8a24224d3ac5f64e09d1a89be267234716b6e9b44b2ea0e7fd0a',
             continuation: 'f703e4d9a93da81c077cb1ef639c8ce1f49e7e243a029bdd64444493dffa0f26',
             // #178: as on the public routes.
-            viewer: 'd6a80874ea25121db6cf16badf359cfdf9ee2b121cfa50f22b84bda763d61a0e',
+            viewer: '597518d491e968a1c153f226ade1d7ef196e567276e4cefcd75d61927387b55d',
         });
     });
 

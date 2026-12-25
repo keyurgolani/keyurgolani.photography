@@ -39,7 +39,7 @@ vi.mock('../actions', () => ({
         const now = server.order.photos.find((photo) => photo.id === fields.photoId)!.words!;
         if (String(now.version) !== fields.version) return say('stale', 'Changed.');
         const decorative = fields.decorative === 'on';
-        const words = fields.op === 'back' ? { ...server.before.get(fields.photoId)!, version: now.version + 1 } : { version: now.version + 1, title: fields.title.trim(), description: decorative ? '' : fields.description.trim(), decorative, suggested: false, caption: fields.caption.trim() };
+        const words = fields.op === 'back' ? { ...server.before.get(fields.photoId)!, version: now.version + 1 } : { version: now.version + 1, title: fields.title.trim(), description: decorative ? '' : fields.description.trim(), decorative, suggested: false, caption: fields.caption.trim(), location: fields.location.trim() };
         server.before.set(fields.photoId, now);
         const written = { ...server.order, photos: server.order.photos.map((photo) => (photo.id === fields.photoId ? { ...photo, name: words.title || photo.name, words } : photo)) };
         if (next === 'lost-made') {
@@ -54,7 +54,7 @@ vi.mock('../actions', () => ({
 const { default: SequenceEditor } = await import('../SequenceEditor');
 
 const P = (n: number) => `ph_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const photo = (n: number, words: Partial<PhotoWords> | null = {}) => ({ id: P(n), name: words?.title ?? `Photo ${n}`, thumbnailUrl: null, words: words && { version: 4, title: `Photo ${n}`, description: `What ${n} shows`, decorative: false, suggested: false, caption: '', ...words } });
+const photo = (n: number, words: Partial<PhotoWords> | null = {}) => ({ id: P(n), name: words?.title ?? `Photo ${n}`, thumbnailUrl: null, words: words && { version: 4, title: `Photo ${n}`, description: `What ${n} shows`, decorative: false, suggested: false, caption: '', location: '', ...words } });
 const order = (): SeriesOrderView => ({ version: 7, published: true, photos: [photo(1), photo(2), photo(3, null)], cover: null, openingPhotoId: null, chapters: [], addable: [] });
 
 function Page() {
@@ -90,7 +90,7 @@ describe('a photograph’s words, in its row (m-282)', () => {
         type('Caption', 'One\n\nTwo');
         expect(screen.getByText('Not saved yet. Kept in this tab.')).toBeInTheDocument();
         await press(/^Save words: 1\. Photo 1/);
-        expect(server.forms).toEqual([{ op: 'save', photoId: P(1), version: '4', base: 'none', title: 'Night ferry', description: 'A ferry at night', caption: 'One\n\nTwo', decorative: 'off' }]);
+        expect(server.forms).toEqual([{ op: 'save', photoId: P(1), version: '4', base: 'none', title: 'Night ferry', description: 'A ferry at night', caption: 'One\n\nTwo', location: '', decorative: 'off' }]);
         expect(form()).toBeNull();
         expect(button('Night ferry, 1: change its words')).toHaveFocus();
         expect(screen.getByRole('status')).toHaveTextContent('Saved the words to the draft.');
@@ -276,5 +276,14 @@ describe('a photograph’s words, in its row (m-282)', () => {
         await press('2. Photo 2: move to a position');
         expect(form()).toBeNull();
         expect(screen.getByRole('form', { name: 'Move 2. Photo 2 to a position' })).toBeInTheDocument();
+    });
+
+    it('marks the photographs with no description, and opens them to describe from one button', () => {
+        const { rerender } = render(<SequenceEditor seriesId="ser_harbor" order={server.order} undescribed={[P(2), P(3)]} activeRevisionId={null} />);
+        expect(screen.getAllByRole('listitem').map((row) => /No description/.test(row.textContent))).toEqual([false, true, true]);
+        expect(screen.getByRole('link', { name: 'Describe the 2 without a description' })).toHaveAttribute('href', '/curation/series/ser_harbor?describe=1');
+        rerender(<SequenceEditor seriesId="ser_harbor" order={server.order} activeRevisionId={null} />);
+        expect(screen.queryByText('No description')).toBeNull();
+        expect(screen.queryByRole('link', { name: /^Describe/ })).toBeNull();
     });
 });

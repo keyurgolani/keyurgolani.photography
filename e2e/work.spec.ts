@@ -408,6 +408,50 @@ test('Tab reaches the entries right after SiteNav, in order, and Enter opens the
     await expect(page).toHaveURL(`${origin()}/work/${PUBLISHED[1].slug}`);
 });
 
+test("the browser's Back and Forward between Work and a series move the page as a press does, each to where it was left, with focus on its link", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await openWork(page);
+    // The last series whose cover's files are there: a fallback has nothing to move.
+    const link = page.getByRole('main').getByRole('link', { name: 'Fixture field' });
+    const slug = new URL((await link.getAttribute('href')) ?? '', origin()).pathname;
+    await link.focus();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    const settled = async () => {
+        let last = -1;
+        await expect.poll(async () => {
+            const now = await page.evaluate(() => window.scrollY);
+            const still = now === last;
+            last = now;
+            return still;
+        }).toBe(true);
+        return last;
+    };
+    const top = await settled();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(`${origin()}${slug}`);
+    await expect(page.locator('#series-title')).toBeVisible();
+    await page.evaluate(() => {
+        const counted = window as unknown as { kgMoves: number };
+        counted.kgMoves = 0;
+        const start = document.startViewTransition.bind(document);
+        document.startViewTransition = (update) => {
+            counted.kgMoves += 1;
+            return start(update);
+        };
+    });
+    const moves = () => page.evaluate(() => (window as unknown as { kgMoves: number }).kgMoves);
+    await page.evaluate(() => window.scrollTo({ top: 60, behavior: 'instant' }));
+    const seriesTop = await settled();
+    await page.goBack();
+    await expect(link).toBeFocused();
+    expect(await moves()).toBe(1);
+    expect(Math.abs((await settled()) - top)).toBeLessThanOrEqual(1);
+    await page.goForward();
+    await expect(page.locator('#series-title')).toBeVisible();
+    await expect.poll(moves).toBe(2);
+    expect(Math.abs((await settled()) - seriesTop)).toBeLessThanOrEqual(1);
+});
+
 test('Top, after the last entry, brings back the navigation and puts focus on the title', async ({ page }) => {
     await openWork(page);
     await entry(page, PUBLISHED[PUBLISHED.length - 1].slug).focus();
@@ -491,6 +535,20 @@ test.describe('Tab down and Shift+Tab back up Work', () => {
             }
         });
     }
+});
+
+test("the browser's Forward to a series puts focus back on the link that had it when Back left", async ({ page }) => {
+    await openWork(page);
+    const link = entries(page).first();
+    await link.focus();
+    await page.keyboard.press('Enter');
+    const photo = page.locator('ol a[id^="photo-"]').first();
+    await photo.focus();
+    await expect(photo).toBeFocused();
+    await page.goBack();
+    await expect(link).toBeFocused();
+    await page.goForward();
+    await expect(photo).toBeFocused();
 });
 
 test('one tap on an entry opens its series', async ({ page }, testInfo) => {

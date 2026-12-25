@@ -426,7 +426,7 @@ describe('payloads on the 5,000-photo fixture', () => {
         expect(size.gzipBytes).toBeLessThanOrEqual(SCREEN_BUDGETS.seriesFirstPage.gzipBytes);
     }, 60_000);
 
-    it('Viewer: every photograph\'s model holds one photo record and its neighbors as IDs, within its compressed budget', () => {
+    it('Viewer: every photograph\'s model holds one photo record, its neighbors and its series\' two ends as IDs, within its compressed budget', () => {
         for (const series of fixture.content.series) {
             for (const photoId of series.photoIds) {
                 const model = viewer(series.slug, photoId);
@@ -434,7 +434,7 @@ describe('payloads on the 5,000-photo fixture', () => {
                 record('viewer', size, imagesIn(model).length, `largest of ${fixture.content.photos.length} photographs`);
                 expect(imagesIn(model), photoId).toHaveLength(SCREEN_BUDGETS.viewer.photoRecords);
                 const neighbors = [model.previousPhotoId, model.nextPhotoId].filter((id): id is string => id !== null);
-                expect(photoIdsIn(model), photoId).toEqual(new Set([photoId, ...neighbors]));
+                expect(photoIdsIn(model), photoId).toEqual(new Set([photoId, ...neighbors, series.photoIds[0], series.photoIds[series.photoIds.length - 1]]));
                 expect(size.gzipBytes, photoId).toBeLessThanOrEqual(SCREEN_BUDGETS.viewer.gzipBytes);
                 expectGeometry(model);
             }

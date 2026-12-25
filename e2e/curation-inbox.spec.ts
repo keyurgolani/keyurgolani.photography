@@ -92,7 +92,7 @@ const eventOf = (photoId: string) => eventIdOf(eventKey('new', { photoId, assetR
 const layers = () => ({ catalog: folderBytes(path.join(data().root, 'catalog')) });
 /** The answer the last action gave, in the page's polite status region, or for a stale one the alert beside it (#14, A8). */
 const answer = (page: Page, state: 'done' | 'stale' | 'invalid' | 'refused') =>
-    // Inside the item, so Next's own route announcer, also an alert, never matches (A8 review B3).
+    // Inside the item, so no other alert on the page matches (A8 review B3).
     state === 'stale' ? page.locator('#item [role="alert"][data-state="stale"]') : page.getByRole('status').locator(`[data-state="${state}"]`);
 /** What the last approval or Decide later did, in the strip at the top of the item it opened. */
 const arrival = (page: Page) => page.locator('#item > [role="status"] [data-state="done"]');
@@ -413,9 +413,9 @@ test("reads times in the browser's zone with no hydration error, from server HTM
     // state, since the page streams in behind it, so this reads the server's HTML rather than a page with JavaScript off.)
     const html = await (await page.request.get(url.replace(/#item$/, ''))).text();
     const all = [...html.matchAll(/<time datetime="([^"]+T[^"]+)">([^<]+)<\/time>/gi)].map(([, at, text]) => ({ at, text }));
-    // A8's row ages ("Opened 3 h ago") are relative, counted on the server from its read, so they name no zone, and the
+    // A8's row ages ("Arrived 3 h ago") are relative, counted on the server from its read, so they name no zone, and the
     // browser keeps the server's words. Every other time is a stored time, in UTC with the zone named.
-    const age = /^Opened (under a minute|\d+ (min|h|days)) ago$/;
+    const age = /^(Arrived|Noticed) (under a minute|\d+ (min|h|days)) ago$/;
     expect(all.some(({ text }) => age.test(text))).toBe(true);
     const times = all.filter(({ text }) => !age.test(text));
     expect(times.length).toBeGreaterThan(0);
@@ -437,7 +437,7 @@ test('approves a new photograph into the draft with the typed description, and p
     await waitForHydration(page);
     await expect(itemHeading(page, FRESH.stale)).toBeFocused();
     // At the top of the item, naming the file it approved, since the heading under it names this one.
-    await expect(arrival(page)).toHaveText(/^Approved arrival-approve\.jpg into the draft\. Nothing is published until you publish\./);
+    await expect(arrival(page)).toHaveText(/^Approved arrival-approve\.jpg into Inbox fixture draft, in the draft\. Nothing is published until you publish\./);
     await arrivedOnTop(page);
     // The approved item is one link away, where Reopen is.
     await page.getByRole('link', { name: 'Open arrival-approve.jpg again' }).click();
@@ -460,7 +460,7 @@ test('turns away an action on an item that changed since the page loaded, and wr
     expect(await deferEvent({ root: data().root, eventId, expectedVersion: shown.version, actor: 'curator:cli' })).toMatchObject({ ok: true });
     const moved = (await readEvent(data().root, eventId))!;
     await page.getByRole('textbox', { name: 'Draft description' }).fill('Typed before the refresh.');
-    await page.getByRole('button', { name: 'Approve into draft' }).click();
+    await page.getByRole('button', { name: 'Approve, no series' }).click();
     await expect(answer(page, 'stale')).toContainText('changed since the page loaded');
     await expect(page.getByRole('textbox', { name: 'Draft description' })).toHaveValue('Typed before the refresh.');
     expect(await readEvent(data().root, eventId)).toEqual(moved);
@@ -557,15 +557,31 @@ test('approves "Leave unassigned" when no rules file suggests a series, from the
     }
     await expect(itemHeading(page, FRESH.unassigned)).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Series', exact: true })).toHaveValue('unassigned');
-    await page.getByRole('button', { name: 'Approve into draft' }).click();
+    await page.getByRole('button', { name: 'Approve, no series' }).click();
     // It moves on from there too, and says what it did.
     await expect(page).toHaveURL(`${curatorOrigin()}/curation/inbox?item=${eventOf(FRESH.reopen)}#item`);
     await waitForHydration(page);
     await expect(itemHeading(page, FRESH.reopen)).toBeFocused();
-    await expect(arrival(page)).toHaveText(/^Approved arrival-unassigned\.jpg into the draft\. Nothing is published until you publish\./);
+    await expect(arrival(page)).toHaveText(/^Approved arrival-unassigned\.jpg with no series\. It's in the draft, but publishing leaves it out until it's in a series\./);
     await arrivedOnTop(page);
-    await expect(arrival(page).getByRole('link', { name: 'Open arrival-unassigned.jpg again' })).toHaveAttribute('href', `/curation/inbox?item=${eventOf(FRESH.unassigned)}#item`);
+    await expect(arrival(page).getByRole('link', { name: 'Put arrival-unassigned.jpg in a series' })).toHaveAttribute('href', `/curation/inbox?item=${eventOf(FRESH.unassigned)}#item`);
     expect((await readEvent(data().root, eventOf(FRESH.unassigned)))?.decisions.at(-1)).toMatchObject({ action: 'approve', seriesId: null });
+    // Publish says so too, and its link leads to the photograph.
+    await page.goto(`${curatorOrigin()}/curation/publish`);
+    await page.getByRole('link', { name: 'Put it in a series' }).click();
+    await expect(page.getByRole('list', { name: 'Approved, in no series' }).getByRole('link', { name: /arrival-unassigned\.jpg/ })).toBeVisible();
+    // Left out on purpose, it's off Publish's count and that list, and found again under its own filter, which lists it again.
+    await openInbox(page, eventOf(FRESH.unassigned));
+    await page.getByRole('button', { name: 'Leave out on purpose' }).click();
+    await expect(answer(page, 'done')).toHaveText(/^Left out on purpose\./);
+    await page.goto(`${curatorOrigin()}/curation/publish`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Put it in a series' })).toHaveCount(0);
+    await page.goto(`${curatorOrigin()}/curation/inbox?status=left-out`);
+    await expect(page.getByRole('list', { name: 'Left out on purpose' }).getByRole('link', { name: /arrival-unassigned\.jpg/ })).toBeVisible();
+    await openInbox(page, eventOf(FRESH.unassigned));
+    await page.getByRole('button', { name: 'List it again' }).click();
+    await expect(answer(page, 'done')).toHaveText(/^Back in Approved, in no series/);
 });
 
 test('clears a decorative flag on a reopened item, so the description gate holds the photo back', async ({ page }) => {
@@ -575,7 +591,7 @@ test('clears a decorative flag on a reopened item, so the description gate holds
     await page.getByRole('button', { name: 'Approve into draft' }).click();
     await expect(page).toHaveURL(/\?item=evt_[0-9a-f]{24}#item$/);
     await expect(page).not.toHaveURL(new RegExp(eventOf(FRESH.reopen)));
-    await expect(arrival(page)).toHaveText(/^Approved arrival-reopen\.jpg into the draft/);
+    await expect(arrival(page)).toHaveText(/^Approved arrival-reopen\.jpg into Inbox fixture harbor, in the draft/);
     // The approval moved on to the next item; Reopen is on the approved one, and stays there once pressed.
     await page.getByRole('link', { name: 'Open arrival-reopen.jpg again' }).click();
     await waitForHydration(page);

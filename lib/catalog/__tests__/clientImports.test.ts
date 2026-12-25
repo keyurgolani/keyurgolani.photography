@@ -23,9 +23,15 @@ const CLIENT_ROOTS = ['app', 'components'];
 /** The text of a repo-relative file, or undefined when there is none. */
 type Read = (file: string) => string | undefined;
 
+// The walks below start from every script, spec and client module, and most reach the same files. So each file is read
+// once and parsed once, and a walk only follows what the first one found.
+const texts = new Map<string, string | undefined>();
 const disk: Read = (file) => {
-    const full = path.join(REPO_ROOT, file);
-    return fs.existsSync(full) && fs.statSync(full).isFile() ? fs.readFileSync(full, 'utf8') : undefined;
+    if (!texts.has(file)) {
+        const full = path.join(REPO_ROOT, file);
+        texts.set(file, fs.statSync(full, { throwIfNoEntry: false })?.isFile() ? fs.readFileSync(full, 'utf8') : undefined);
+    }
+    return texts.get(file);
 };
 
 /** `files` over the repository, for synthetic modules at paths inside it. */
@@ -35,9 +41,26 @@ function parse(file: string, source: string): ts.SourceFile {
     return ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 }
 
-/** Whether `source` opens with a 'use client' directive, after any comments and other directives. */
-function isClientModule(file: string, source: string): boolean {
-    for (const statement of parse(file, source).statements) {
+type Facts = { source: string; client: boolean; specifiers: string[] };
+const facts = new Map<string, Facts>();
+
+/** What the walks ask of a file, from one parse. A synthetic module at a real file's path has other text, so it's parsed anew. */
+function factsOf(file: string, source: string): Facts {
+    const known = facts.get(file);
+    if (known?.source === source) return known;
+    const tree = parse(file, source);
+    const found = { source, client: opensWithUseClient(tree), specifiers: specifiersIn(tree) };
+    facts.set(file, found);
+    return found;
+}
+
+const isClientModule = (file: string, source: string) => factsOf(file, source).client;
+/** Every specifier `source` loads at runtime (specifiersIn). */
+const runtimeSpecifiers = (file: string, source: string) => factsOf(file, source).specifiers;
+
+/** Whether a file opens with a 'use client' directive, after any comments and other directives. */
+function opensWithUseClient(tree: ts.SourceFile): boolean {
+    for (const statement of tree.statements) {
         if (!ts.isExpressionStatement(statement) || !ts.isStringLiteral(statement.expression)) return false;
         if (statement.expression.text === 'use client') return true;
     }
@@ -61,8 +84,8 @@ function exportIsTypeOnly(declaration: ts.ExportDeclaration): boolean {
     return clause.elements.length > 0 && clause.elements.every((element) => element.isTypeOnly);
 }
 
-/** Every specifier `source` loads at runtime: static imports and re-exports, `import()` (next/dynamic's too), and `require()`. */
-function runtimeSpecifiers(file: string, source: string): string[] {
+/** Every specifier a file loads at runtime: static imports and re-exports, `import()` (next/dynamic's too), and `require()`. */
+function specifiersIn(tree: ts.SourceFile): string[] {
     const found: string[] = [];
     const visit = (node: ts.Node) => {
         if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -78,7 +101,7 @@ function runtimeSpecifiers(file: string, source: string): string[] {
         }
         ts.forEachChild(node, visit);
     };
-    visit(parse(file, source));
+    visit(tree);
     return found;
 }
 
@@ -241,7 +264,7 @@ describe('plain Node and server-only', () => {
         expect(entries).toEqual(expect.arrayContaining(['scripts/photos.ts', 'e2e/work.spec.ts', 'e2e/support/catalogServer.ts']));
     });
 
-    // Walks the whole import graph from every script and spec, which grows with each route.
+    // Parses every script and spec and all they reach, about 1.5 s here, so a busy machine gets more than the usual 5 s.
     it('never reaches a module that imports it', { timeout: 30_000 }, () => {
         expect(reaching(entries, disk, importsServerOnly)).toEqual([]);
     });

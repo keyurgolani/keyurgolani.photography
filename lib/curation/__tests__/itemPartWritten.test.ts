@@ -28,7 +28,7 @@ describe('an approval whose last write fails (m-431)', () => {
         failOnce();
         const fields = { series: DRAFT, decorative: 'off', description: 'Boats on sand.' };
         const answer = await w.send('approve', fields);
-        expect(answer).toMatchObject({ status: 'failed', message: `The approval stopped part way: this photograph is in ${title} now, but the item still waits. Press Approve into draft again to finish it.` });
+        expect(answer).toMatchObject({ status: 'failed', message: `The approval stopped part way: this photograph is in ${title} now, but the item still waits. Press Approve again to finish it.` });
         expect((await w.series(DRAFT)).photoIds).toContain(w.photoId);
         expect(await w.send('approve', fields)).toMatchObject({ status: 'done' });
         expect((await w.series(DRAFT)).photoIds.filter((id) => id === w.photoId)).toHaveLength(1);

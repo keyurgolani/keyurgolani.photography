@@ -183,7 +183,8 @@ export default function ResponsivePhoto({
     ? { backgroundImage: `url("${asset.lqip}")`, backgroundSize: 'cover', backgroundPosition: 'var(--photo-lqip-position, center)' }
     : undefined;
   return (
-    <picture>
+    // A series page's inline script may have hidden it for a moment before React got here (components/series/coverFirstScript.ts).
+    <picture suppressHydrationWarning>
       {/* Left out after an AVIF failure, in its slot, so the <img> stays the same element and picks again (#6). */}
       {!webpOnly && wide && <source type="image/avif" media={WIDE_SCREEN} srcSet={wide.avif} sizes={sizes} />}
       {!webpOnly && <source type="image/avif" srcSet={avif} sizes={sizes} />}

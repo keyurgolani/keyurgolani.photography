@@ -24,6 +24,10 @@ vi.mock('../lib/curation/inbox', async (importOriginal) => {
     const actual = await importOriginal<typeof import('../lib/curation/inbox')>();
     return {
         ...actual,
+        loadInboxPictures: (...args: Parameters<typeof actual.loadInboxPictures>) => {
+            summaries.calls += 1;
+            return actual.loadInboxPictures(...args);
+        },
         loadInboxSummary: (...args: Parameters<typeof actual.loadInboxSummary>) => {
             summaries.calls += 1;
             return actual.loadInboxSummary(...args);
@@ -31,6 +35,7 @@ vi.mock('../lib/curation/inbox', async (importOriginal) => {
     };
 });
 const route = await import('../app/api/curation/inbox/summary/route');
+const pictures = await import('../app/api/curation/inbox/pictures/route');
 
 const CURATOR_HOST = '127.0.0.1:3001';
 const CURATOR_ORIGIN = `http://${CURATOR_HOST}`;
@@ -74,10 +79,10 @@ async function served(): Promise<{ f: CurationFixture; id: string }> {
 const signedIn = () => ({ host: CURATOR_HOST, cookie: secrets.cookie() });
 
 /** The handler's answer, or what it threw: requireCurator() throws Next's redirect or not-found. */
-async function get(query: string, headers: Record<string, string>): Promise<Response | unknown> {
+async function get(query: string, headers: Record<string, string>, handler = route.GET, at = URL_PATH): Promise<Response | unknown> {
     requestHeaders = new Headers(headers);
     try {
-        return await route.GET(new Request(`${CURATOR_ORIGIN}${URL_PATH}${query}`, { headers }));
+        return await handler(new Request(`${CURATOR_ORIGIN}${at}${query}`, { headers }));
     } catch (error) {
         return error;
     }
@@ -155,5 +160,32 @@ describe('GET /api/curation/inbox/summary', () => {
         const body = source.slice(source.indexOf('export async function GET'));
         expect(body.indexOf('await requireCurator({ read: true })')).toBeGreaterThan(0);
         expect(body.indexOf('await requireCurator({ read: true })')).toBeLessThan(body.indexOf('searchParams'));
+    });
+});
+
+describe('GET /api/curation/inbox/pictures', () => {
+    const PICTURES = '/api/curation/inbox/pictures';
+    const ask = (query: string, headers: Record<string, string>) => get(query, headers, pictures.GET, PICTURES);
+
+    it('is refused as the summary is, before it reads anything', async () => {
+        const { id } = await served();
+        expect(proxy(new NextRequest(new URL(PICTURES, CURATOR_ORIGIN), { headers: new Headers({ host: CURATOR_HOST }) })).status).toBe(401);
+        expect(digest(await ask(`?item=${id}`, { host: CURATOR_HOST }))).toMatch(/^NEXT_REDIRECT;replace;\/curation\/login/);
+        expect(digest(await ask(`?item=${id}`, { host: 'rebound.example:3001', cookie: secrets.cookie() }))).toMatch(/^NEXT_HTTP_ERROR_FALLBACK;404/);
+        expect(summaries.calls).toBe(0);
+        expect(Object.keys(pictures).sort()).toEqual(['GET', 'dynamic', 'runtime']);
+    });
+
+    it('takes one page of item IDs and nothing else, and leaves out a picture still being made', async () => {
+        const { id } = await served();
+        for (const query of ['', '?item=', '?item=evt_nope', `?item=${id}&since=1`, `?${Array.from({ length: 51 }, () => `item=${id}`).join('&')}`]) {
+            const refused = (await ask(query, signedIn())) as Response;
+            expect(refused.status, query).toBe(400);
+            expect(refused.headers.get('cache-control')).toMatch(/no-store/);
+        }
+        expect(summaries.calls).toBe(0);
+        const response = (await ask(`?item=${id}`, signedIn())) as Response;
+        expect(response.headers.get('cache-control')).toMatch(/no-store/);
+        expect(await response.json()).toEqual({ pictures: {} });
     });
 });

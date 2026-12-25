@@ -64,7 +64,7 @@ export function usePhotoWords(photos: readonly SequencePhoto[], base: string) {
         if (saving) return;
         const form = new FormData();
         const { typed, photoId } = sent;
-        for (const [name, value] of Object.entries({ op, photoId, version: String(version), base, title: typed.title, description: typed.description, caption: typed.caption, decorative: typed.decorative ? 'on' : 'off' })) form.set(name, value);
+        for (const [name, value] of Object.entries({ op, photoId, version: String(version), base, title: typed.title, description: typed.description, caption: typed.caption, location: typed.location, decorative: typed.decorative ? 'on' : 'off' })) form.set(name, value);
         press();
         startTransition(() => dispatch({ form, saved: sent, shown: shownNow(photoId) }));
     };

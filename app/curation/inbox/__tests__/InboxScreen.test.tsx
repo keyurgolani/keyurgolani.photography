@@ -4,7 +4,7 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BULK_IDLE, type InboxActionState, type InboxBulkState, type InboxDetail, type InboxItem, type InboxView, type ReadyInboxSummary, type SeriesOption } from '@/lib/curation/inbox-view';
 import styles from '../../curator.module.css';
-import { INBOX_WATCH_INTERVAL_MS, INBOX_WATCH_ONLINE_GAP_MS, OFFLINE_TEXT } from '@/lib/curation/inbox-watch';
+import { INBOX_WATCH_INTERVAL_MS, INBOX_WATCH_ONLINE_GAP_MS, OFFLINE_TEXT, PICTURES_WATCH_MS } from '@/lib/curation/inbox-watch';
 import { SUBMIT_GATE_SCRIPT } from '@/components/site/submitGateScript';
 
 // #14's A8 on the Inbox's pieces: the filters, paging and age labels, the bulk actions and their error summary, an
@@ -36,6 +36,8 @@ vi.mock('../actions', () => {
         restoreItem: make('restore'),
         releaseItem: make('release'),
         resolveItem: make('resolve'),
+        leaveOutItem: make('leaveOut'),
+        listAgainItem: make('listAgain'),
         bulkItems: async (_previous: InboxBulkState, form: FormData): Promise<InboxBulkState> => {
             sent.forms.push({ action: 'bulk', fields: [...form.entries()].map(([name, value]) => [name, String(value)]) });
             if (sent.hold) await sent.hold;
@@ -139,8 +141,8 @@ describe('the filters, paging and age labels', () => {
         const types = within(type).getAllByRole('option').map((option) => option.textContent);
         expect(types).toEqual(['Any type', 'New photograph', 'Replacement', 'Missing source', 'Source reappeared', 'Ambiguous match', 'Processing failure', 'Library unavailable']);
         const status = within(form).getByRole('combobox', { name: 'Status' });
-        // Any status, the six stored ones, and #17's Held.
-        expect(within(status).getAllByRole('option')).toHaveLength(8);
+        // Any status, the six stored ones, In no series, and #17's Held.
+        expect(within(status).getAllByRole('option')).toHaveLength(10);
         expect(within(form).getByRole('button', { name: 'Apply filters' })).toHaveAttribute('type', 'submit');
         expect(screen.queryByRole('link', { name: 'Clear filters' })).toBeNull();
     });
@@ -197,11 +199,11 @@ describe('the filters, paging and age labels', () => {
         expect(screen.queryByRole('navigation', { name: 'Inbox pages' })).toBeNull();
     });
 
-    it('label each row with how long ago it opened, from the time the page read the inbox', () => {
+    it('label each row with how long ago it arrived, from the time the page read the inbox', () => {
         render(<InboxList view={view({ items: [item(1), item(2, { observedAt: '2026-01-20T00:00:00.000Z' })] })} query={ANY} />);
         const rows = screen.getAllByRole('link', { name: /photo-\d\.jpg/ });
-        expect(within(rows[0]).getByText('Opened 3 h ago')).toBeInTheDocument();
-        expect(within(rows[1]).getByText('Opened 12 days ago').closest('time')).toHaveAttribute('dateTime', '2026-01-20T00:00:00.000Z');
+        expect(within(rows[0]).getByText('Arrived 3 h ago')).toBeInTheDocument();
+        expect(within(rows[1]).getByText('Arrived 12 days ago').closest('time')).toHaveAttribute('dateTime', '2026-01-20T00:00:00.000Z');
     });
 
     it('list the library-unavailable item by the library, and show it in full', () => {
@@ -229,7 +231,9 @@ describe('the bulk actions', () => {
 
     it('put a checkbox on each row a bulk action can take, named for the row, and none on a settled one, a missing source (S1) or a saved series it would drop (S2)', () => {
         render(<InboxList view={view({ items: [...three(), item(5, { seriesChosen: true, status: 'deferred', group: 'deferred' })] })} query={ANY} />);
-        const boxes = screen.getAllByRole('checkbox');
+        const [folder, ...boxes] = screen.getAllByRole('checkbox');
+        // Their folder's own box comes first, over them (curator-4).
+        expect(folder).toHaveAccessibleName('Select the 2 in trips/');
         expect(boxes.map((box) => box.getAttribute('aria-label') ?? box.closest('label')?.textContent)).toEqual(['Select photo-1.jpg', 'Select photo-2.jpg']);
         expect(boxes.map((box) => (box as HTMLInputElement).value)).toEqual([`${EVT(1)}:2`, `${EVT(2)}:5`]);
         expect(screen.getByRole('button', { name: 'Decide later on selected' })).toBeInTheDocument();
@@ -247,7 +251,7 @@ describe('the bulk actions', () => {
         expect(rows).toHaveLength(4);
         expect(list.querySelectorAll(':scope > ul > li > a[data-row], :scope > div > ul > li > a[data-row]')).toHaveLength(4);
         for (const row of rows) expect(row.closest('form')).toBeNull();
-        for (const box of screen.getAllByRole('checkbox') as HTMLInputElement[]) {
+        for (const box of screen.getAllByRole('checkbox', { name: /^Select photo-/ }) as HTMLInputElement[]) {
             expect(box.closest('form')).toBeNull();
             expect(box.form).toBe(bulk);
         }
@@ -259,7 +263,7 @@ describe('the bulk actions', () => {
         render(<InboxList view={view({ items: three() })} query={ANY} />);
         const bulk = document.getElementById('inbox-bulk') as HTMLElement;
         const count = within(bulk).getByRole('status', { name: 'Rows selected' });
-        const boxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+        const boxes = screen.getAllByRole('checkbox', { name: /^Select photo-/ }) as HTMLInputElement[];
         expect(bulk).not.toHaveAttribute('data-picked');
         fireEvent.click(boxes[1]);
         expect(bulk).toHaveAttribute('data-picked', 'true');
@@ -274,6 +278,49 @@ describe('the bulk actions', () => {
         expect(rememberedPicks()).toEqual([]);
         // The bar went, so the focus is back on the first row that was ticked.
         expect(boxes[0]).toHaveFocus();
+    });
+
+    it('tick a folder from its heading, which shows all, some or none of its rows ticked (curator-4)', () => {
+        const rows = [item(1), item(2), item(3), item(4, { sourcePath: 'walks/a.jpg' }), item(5, { sourcePath: 'walks/b.jpg' })];
+        const page = render(<InboxList view={view({ items: rows })} query={ANY} />);
+        const folder = screen.getByRole('checkbox', { name: 'Select the 3 in trips/' }) as HTMLInputElement;
+        const row = (n: number) => document.getElementById(`pick-${EVT(n)}`) as HTMLInputElement;
+        const ticks = () => [1, 2, 3, 4, 5].map((n) => row(n).checked);
+        fireEvent.click(folder);
+        expect(ticks()).toEqual([true, true, true, false, false]);
+        expect(screen.getByRole('status', { name: 'Rows selected' })).toHaveTextContent('3 selected');
+        expect(rememberedPicks()).toHaveLength(3);
+        fireEvent.click(row(2));
+        expect([folder.checked, folder.indeterminate]).toEqual([false, true]);
+        // The tab keeps them, so the heading comes back as it was.
+        page.unmount();
+        render(<InboxList view={view({ items: rows })} query={ANY} />);
+        const again = screen.getByRole('checkbox', { name: 'Select the 3 in trips/' }) as HTMLInputElement;
+        expect(again.indeterminate).toBe(true);
+        fireEvent.click(again);
+        expect(ticks()).toEqual([true, true, true, false, false]);
+        fireEvent.click(again);
+        expect(ticks()).toEqual([false, false, false, false, false]);
+        expect(document.getElementById('inbox-bulk')).not.toHaveAttribute('data-picked');
+    });
+
+    it('tick every row between two presses with Shift, across folders, and untick them the same way (curator-4)', () => {
+        render(<InboxList view={view({ items: [item(1), item(2), item(3), item(4, { sourcePath: 'walks/a.jpg' }), item(5, { sourcePath: 'walks/b.jpg' })] })} query={ANY} />);
+        const row = (n: number) => document.getElementById(`pick-${EVT(n)}`) as HTMLInputElement;
+        const ticks = () => [1, 2, 3, 4, 5].map((n) => row(n).checked);
+        fireEvent.click(row(2));
+        fireEvent.click(row(4), { shiftKey: true });
+        expect(ticks()).toEqual([false, true, true, true, false]);
+        expect(screen.getByRole('status', { name: 'Rows selected' })).toHaveTextContent('3 selected');
+        expect(rememberedPicks()).toHaveLength(3);
+        fireEvent.click(row(3), { shiftKey: true });
+        expect(ticks()).toEqual([false, true, false, false, false]);
+    });
+
+    it('say how many of a folder are on this page, where it goes on to the next (curator-4)', () => {
+        render(<InboxList view={view({ items: Array.from({ length: 60 }, (_, index) => item(index + 1)) })} query={ANY} />);
+        const box = screen.getByRole('checkbox', { name: 'Select the 50 on this page in trips/' });
+        expect(box.closest('label')).toHaveTextContent('50 of 60');
     });
 
     it('ask which series Put in series means, offer the last one, and send it with the ticked rows (m-250)', async () => {
@@ -291,7 +338,7 @@ describe('the bulk actions', () => {
         fireEvent.click(ask);
         const select = screen.getByRole('combobox', { name: 'Series for the selected rows' });
         expect(select).toHaveValue('ser_kutch');
-        expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Choose a series', 'Harbor', 'Kutch (draft)']);
+        expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Choose a series', 'Harbor', 'Kutch (draft)', 'New series…']);
         await press(screen.getByRole('button', { name: 'Approve selected into this series' }));
         expect(sent.forms[0].fields).toEqual(expect.arrayContaining([['items', `${EVT(1)}:2`], ['series', 'ser_kutch'], ['intent', 'series']]));
         // The refusal links the series, and picking one answers it.
@@ -390,6 +437,22 @@ describe('the bulk answers (A8 review)', () => {
         expect(region.textContent?.match(/Nothing is published until you publish/g)).toHaveLength(1);
         expect(within(region).queryByRole('link', { name: 'photo-1.jpg' })).toBeNull();
         expect(screen.queryByRole('region', { name: /left as/ })).toBeNull();
+    });
+
+    it('lead from the photographs put in a series with no description to describing them there, from the first on', async () => {
+        const waits = (n: number) => ({ eventId: EVT(n), status: 'done' as const, message: 'Approved into the draft. Nothing is published until you publish. It has no description yet, so publishing it waits until one is added and reviewed.', note: true });
+        for (const [picked, label, said] of [[[1, 2], 'Describe the 2 without a description', 'Publishing waits until each has a description.'], [[2], 'Describe the one without a description', 'Publishing waits until it has a description.']] as const) {
+            sent.bulk = { status: 'done', kind: 'series', message: 'Approved them into Kutch, in the draft.', results: picked.map(waits), serial: 1 };
+            const { unmount } = render(<InboxList view={view({ series: [{ id: 'ser_kutch', label: 'Kutch', visibility: 'draft' as const, members: [] }] })} query={ANY} />);
+            for (const n of picked) fireEvent.click(screen.getByRole('checkbox', { name: `Select photo-${n}.jpg` }));
+            fireEvent.click(screen.getByRole('button', { name: 'Put in series' }));
+            fireEvent.change(screen.getByRole('combobox', { name: 'Series for the selected rows' }), { target: { value: 'ser_kutch' } });
+            await press(screen.getByRole('button', { name: 'Approve selected into this series' }));
+            const region = within(screen.getByRole('status', { name: 'Bulk answer' }));
+            expect(region.getByText(said)).toBeInTheDocument();
+            expect(region.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([[label, `/curation/series/ser_kutch?describe=${P(picked[0])}`]]);
+            unmount();
+        }
     });
 
     it('never disable anything for the submit gate: the bulk form waits at it in the server HTML, its buttons and the row checkboxes enabled, and nothing else disabled than once mounted', () => {
@@ -721,6 +784,29 @@ describe('the poll', () => {
             await vi.advanceTimersByTimeAsync(ms);
         });
     };
+
+    it('fills in only the pictures made since, every 10 s, and stops once each has settled', async () => {
+        const url = (n: number) => `/api/curation/media/${P(n)}/${REV}/p1/w400.webp`;
+        const answer = (pictures: Record<string, string | null>) => fetcher.mockImplementation(async () => ({ status: 200, ok: true, type: 'basic', json: async () => ({ pictures }) }) as Response);
+        render(<InboxList view={view({ items: [item(1, { making: true }), item(2, { making: true }), item(3)], selected: null })} query={ANY} />);
+        const row = (n: number) => screen.getByRole('link', { name: new RegExp(`photo-${n}\\.jpg`) });
+        const square = (n: number) => row(n).querySelector('[data-thumb]')?.getAttribute('data-thumb');
+        expect([square(1), square(2), square(3)]).toEqual(['making', 'making', 'none']);
+        expect(row(1)).toHaveTextContent('Picture on its way');
+        expect(row(3)).toHaveTextContent('Arrived 3 h ago');
+        answer({ [EVT(1)]: url(1) });
+        await tick(PICTURES_WATCH_MS);
+        expect(fetcher.mock.calls.map(([path]) => path)).toEqual([`/api/curation/inbox/pictures?item=${EVT(1)}&item=${EVT(2)}`]);
+        expect(row(1).querySelector('img')).toHaveAttribute('src', url(1));
+        expect(row(1)).toHaveTextContent('Arrived 3 h ago');
+        expect(row(2)).toHaveTextContent('Picture on its way');
+        answer({ [EVT(2)]: null });
+        await tick(PICTURES_WATCH_MS);
+        expect(fetcher.mock.calls.at(-1)?.[0]).toBe(`/api/curation/inbox/pictures?item=${EVT(2)}`);
+        expect(square(2)).toBe('none');
+        await tick(5 * PICTURES_WATCH_MS);
+        expect(fetcher).toHaveBeenCalledTimes(2);
+    });
 
     it('asks again every 60 s, and says new items once in its polite region, with a way to refresh', async () => {
         render(<InboxWatch watcher={{ state: 'running' }} cursor={7} needsJudgment={2} item={{ id: EVT(1), version: 2 }} />);

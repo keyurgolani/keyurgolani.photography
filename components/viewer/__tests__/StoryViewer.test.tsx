@@ -11,6 +11,7 @@ import { FAILED_LABEL, RETRY_LABEL, TECHNICAL_LABEL, UNAVAILABLE_LABEL, accentVa
 
 // The props Link gets, as attributes, so a test can see a move replaces the history entry and nothing prefetches.
 vi.mock('next/link', () => ({
+    useLinkStatus: () => ({ pending: false }),
     default: ({ href, replace, prefetch, children, ...rest }: { href: string; replace?: boolean; prefetch?: boolean | null; children: ReactNode }) => (
         <a href={href} data-replace={String(Boolean(replace))} data-prefetch={String(prefetch)} {...rest}>
             {children}
@@ -58,6 +59,7 @@ function model(photo: Partial<PublishedViewerPhoto['photo']> = {}, rest: Partial
         total: 12,
         previousPhotoId: 'ph_00000000-0000-4000-8000-000000000002',
         nextPhotoId: 'ph_00000000-0000-4000-8000-000000000004',
+        ends: ['ph_00000000-0000-4000-8000-000000000001', 'ph_00000000-0000-4000-8000-000000000012'],
         ...rest,
     };
 }
@@ -249,14 +251,19 @@ describe('StoryViewer', () => {
         expect(screen.queryByRole('region', { name: 'Zoomed photograph' })).toBeNull();
     });
 
-    it('ends the last photograph\'s words with the next series, and says nothing of it elsewhere', () => {
+    it('gives the last photograph the next series, by Next and before its words, and says nothing of it elsewhere', () => {
         const { container, unmount } = renderViewer({ viewer: model({}, { nextPhotoId: null, nextSeries: { slug: 'fixture-b', title: 'Fixture series B' } }), nextHref: null });
         const link = screen.getByRole('link', { name: 'Next series: Fixture series B' });
         expect(link).toHaveAttribute('href', '/work/fixture-b');
-        // Only whose photographs these are comes after it.
-        const foot = container.querySelector('[data-viewer-reading]')?.lastElementChild;
-        expect(foot).toHaveTextContent('© Keyur Golani');
-        expect(foot?.previousElementSibling).toContainElement(link);
+        const words = container.querySelector('[data-viewer-reading]');
+        expect(words).not.toContainElement(link);
+        expect(link.compareDocumentPosition(words!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        // Zoomed, the photograph runs under it, so it goes until the photograph is whole again.
+        const zoom = screen.getByRole('button', { name: 'Zoom' });
+        fireEvent.click(zoom);
+        expect(screen.queryByRole('link', { name: /^Next series/ })).toBeNull();
+        fireEvent.click(zoom);
+        expect(screen.getByRole('link', { name: /^Next series/ })).toBeInTheDocument();
         unmount();
         renderViewer();
         expect(screen.queryByRole('link', { name: /^Next series/ })).toBeNull();

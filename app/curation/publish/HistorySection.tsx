@@ -10,6 +10,7 @@ import { useKeptText } from '../inbox/useKeptText';
 import { useKeptAction } from '../keepPage';
 import { usePublishAnswer } from './HistoryContext';
 import { jumpTo } from './jump';
+import EntryChanges from './EntryChanges';
 import type { Answer } from '@/lib/curation/publish-facts';
 import { localize, RESTORE_IDLE, type EntryView, type HistoryView, type PlanView, type RestoreResult, type RestoreState, type ResultAction } from '@/lib/curation/publish-history';
 import styles from './history.module.css';
@@ -90,6 +91,7 @@ function EntryItem({ entry, paused, zone, onRestore }: { entry: EntryView; pause
                         {localize(eligibility.text, zone)}
                     </p>
                 ) : null}
+                {entry.changed ? <EntryChanges changed={entry.changed} /> : null}
             </div>
             {eligibility.type === 'restore' ? (
                 <div className={styles.action}>
@@ -446,6 +448,12 @@ export default function HistorySection({ view: loaded, action, openRestore }: Hi
     const fresh = answeredHistory(answer);
     const [carried, setCarried] = useState<HistoryView | null>(null);
     if (fresh && fresh !== carried) setCarried(fresh);
+    // A fix reads the page again, which is newer than anything an answer carried.
+    const [read, setRead] = useState(loaded);
+    if (read !== loaded) {
+        setRead(loaded);
+        setCarried(null);
+    }
     const view = fresh ?? carried ?? loaded;
     const fromUrl = openRestore !== null && view.plans[openRestore] ? openRestore : null;
     const [open, setOpen] = useState<{ revision: number; opener: number | null; staticOpen: boolean } | null>(fromUrl === null ? null : { revision: fromUrl, opener: null, staticOpen: true });
@@ -478,7 +486,7 @@ export default function HistorySection({ view: loaded, action, openRestore }: Hi
             <p className={styles.lead}>{view.lead}</p>
             {publishing ? (
                 <p id="history-paused" className={styles.paused}>
-                    {sent === 'publish' ? 'You can restore again once this publish finishes.' : sent === 'validate' ? 'You can restore again once this check finishes.' : sent === 'finish' ? 'You can restore again once this finishes.' : 'You can restore again once this review is saved.'}
+                    {sent === 'publish' ? 'You can restore again once this publish finishes.' : sent === 'validate' ? 'You can restore again once this check finishes.' : sent === 'put-old-back' ? 'You can restore again once the old one is back.' : sent === 'finish' ? 'You can restore again once this finishes.' : 'You can restore again once this review is saved.'}
                 </p>
             ) : null}
             {view.done ? (

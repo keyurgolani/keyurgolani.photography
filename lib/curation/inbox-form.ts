@@ -9,6 +9,7 @@ import { pendingAnswerAt, pendingArchiveOf, pendingBindOf, pendingMergeOf } from
 import { printable, scrub } from './commands';
 import { couldntFinish } from './failure';
 import { photoHolderEntries } from './holders';
+import { leaveOut } from './leave-out';
 import { EVENT_ID_RE, type CurationEvent, type CuratorDescription } from './events';
 import { bindAnswer, BIND_WAITING_NEXT, BLOCKED_NEXT, BLOCKED_WHY, CONFIRM_UNAVAILABLE, DAMAGED_FILE, DONE_ANSWER, MOVED_ANSWER, fileParts, matchAnswer, parsePlacementValue, RELEASED_ANSWER, RELEASED_NO_REASON, restoreAnswer, unseenByVisitors, type InboxActionKind, type InboxActionState } from './inbox-view';
 import { readDraftPlan } from './pins';
@@ -227,6 +228,8 @@ const DONE: Record<InboxActionKind, string> = {
     release: RELEASED_ANSWER,
     // resolveDone() names the photograph.
     resolve: matchAnswer(null),
+    leaveOut: DONE_ANSWER.leaveOut,
+    listAgain: DONE_ANSWER.listAgain,
 };
 
 const ANSWER_WAITS = "An answer for this file already waits for the watcher's next pass. Refresh after it runs. Nothing was saved.";
@@ -495,7 +498,7 @@ async function watchPartial(kind: InboxActionKind, root: string, eventId: string
             return async () => {
                 const after = await approvalFootprint(root, photoId).catch(() => null);
                 if (after === null) return null;
-                const again = 'but the item still waits. Press Approve into draft again to finish it.';
+                const again = 'but the item still waits. Press Approve again to finish it.';
                 const joined = after.series.find((entry) => !before.series.some((had) => had.id === entry.id));
                 const old = after.series.find((entry) => entry.id === form.get('moveFrom') && entry.id !== form.get('series'));
                 const name = (entry: { title: string }) => entry.title.trim() || 'that series';
@@ -534,6 +537,15 @@ async function restoreDone(root: string, event: CurationEvent): Promise<string> 
     } catch {
         return DONE.restore;
     }
+}
+
+/** Where an approval put the photograph, from the decision it wrote: the series' title, or null for no series. */
+async function placeOf(root: string, event: CurationEvent): Promise<{ into?: string | null }> {
+    const seriesId = event.decisions.at(-1)?.seriesId;
+    if (seriesId === undefined) return {};
+    if (seriesId === null) return { into: null };
+    const title = (await readAuthoredRecord(root, 'series', seriesId).catch(() => null))?.title.trim();
+    return title ? { into: printable(title) } : {};
 }
 
 let serial = 0;
@@ -626,6 +638,11 @@ export async function runInboxAction(
             case 'resolve':
                 outcome = await answerMatch(input, field(form, 'answer') ?? '');
                 break;
+            // r5: private to the curator, and the item itself is left as it is.
+            case 'leaveOut':
+            case 'listAgain':
+                outcome = await leaveOut({ ...input, on: kind === 'leaveOut' });
+                break;
             // #17: as the CLI's confirm-missing, which releases a held missing item.
             case 'release':
                 outcome = await confirmMissing({ ...input, reason: reasonFrom(form) });
@@ -653,7 +670,8 @@ export async function runInboxAction(
         // Decide later that put an earlier revision back changed the draft, so it can't say nothing did. One that kept a
         // replacement's new version in the draft says the next publish uses it, as the CLI's defer does.
         const head = kind === 'defer' && (outcome.event.decisions.at(-1)?.writes?.length ?? 0) > 0 ? DONE_ANSWER.putBack : ((await replacementAnswer(input.root, kind, outcome.event)) ?? DONE[kind]);
-        return answer('done', outcome.event.id, [head, ...extra].join(' '));
+        const said = answer('done', outcome.event.id, [head, ...extra].join(' '));
+        return kind === 'approve' ? { ...said, ...(await placeOf(input.root, outcome.event)) } : said;
     }
     // Refreshing doesn't change what the draft holds, so this refusal names what changed and what to do, with no refresh to offer.
     if (kind === 'defer' && outcome.code === 'stale' && MOVED_REFUSAL.test(outcome.message)) return answer('refused', input.eventId, MOVED_ANSWER);

@@ -1,43 +1,44 @@
 'use client';
 
 import { Fragment, useActionState, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
-import { Check, ChevronDown, CircleAlert, Clock, ExternalLink, FileCheck2, Link2, RefreshCw, Sparkles, TriangleAlert, Undo2, UploadCloud, type LucideIcon } from 'lucide-react';
+import { Check, CircleAlert, Clock, ExternalLink, FileCheck2, Link2, RefreshCw, Sparkles, TriangleAlert, Undo2, UploadCloud, type LucideIcon } from 'lucide-react';
 import curator from '../curator.module.css';
 import { itemUrl } from '../inbox/journey';
 import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { useKeptAction } from '../keepPage';
 import PreviewFrame from '@/components/curation/PreviewFrame';
-import { PublishAnswerContext } from './HistoryContext';
-import { localize } from '@/lib/curation/publish-history';
+import { Comparison, RefusalStrip } from './comparison';
+import { PublishAnswerContext, type Refusal } from './HistoryContext';
+import { localize, withoutToday } from '@/lib/curation/publish-history';
 import { jumpTo, openAncestors } from './jump';
+import { Fold, Strip } from './SeriesSet';
+import { useInTheOpen } from './useInTheOpen';
 import {
     displayFacts,
+    foldLabel,
     IDLE_STATE,
     keptBackLine,
-    orderRuns,
     resultCopy,
     VALIDATE_AGAIN,
     type ActionState,
     type Answer,
     type Blocker,
-    type Compare,
     type DisplayFacts,
     type Fix,
     type Intent,
     type LedgerRow,
-    type OrderCompare,
     type PublishState,
     type PublishWarning,
     type ReviewLabel,
     type RevisionFacts,
     type ScreenView,
+    type SeriesSet,
     type UndoPublished,
     type UsePublishedFix,
     type Way,
     type WatchAnswer,
 } from '@/lib/curation/publish-facts';
 import { createWatch, watchNews } from '@/lib/curation/publish-watch';
-import { shownText, type TextPart } from '@/lib/curation/text-diff';
 import styles from './publish.module.css';
 
 /**
@@ -51,8 +52,6 @@ import styles from './publish.module.css';
  * "null", and a mutation needs a same-origin one. A line under the bar says
  * so then.
  */
-
-type Labels = DisplayFacts['compareLabels'];
 
 // The browser's time zone, which is the owner's, for the times an answer names, as the Inbox's LocalTime reads it.
 const never = () => () => undefined;
@@ -135,152 +134,11 @@ function ReviewBadge({ review }: { review: ReviewLabel }) {
     );
 }
 
-function OrderBlock({ compare, side }: { compare: OrderCompare; side: 'before' | 'after' }) {
-    const entries = compare[side];
-    const runs = orderRuns(compare);
-    const movedAt = side === 'before' ? compare.from : compare.to;
-    // An added entry (`from` 0) has no place before, so only the draft's side marks it.
-    const note = side === 'before' ? `, moves to ${compare.to}` : compare.from === 0 ? ', new here' : `, moved from ${compare.from}`;
-    return (
-        <>
-            {runs.map((run, index) => {
-                const previous = runs[index - 1];
-                const gap = previous ? run[0] - (previous.at(-1) ?? 0) - 1 : 0;
-                return (
-                    <Fragment key={run[0]}>
-                        {gap > 0 ? (
-                            <p className={styles.orderGap}>
-                                <span aria-hidden="true">…</span>
-                                <span className={curator.visuallyHidden}>{gap === 1 ? '1 position' : `${gap} positions`} not shown</span>
-                            </p>
-                        ) : null}
-                        <ol className={styles.order} start={run[0]}>
-                            {run
-                                .filter((position) => position <= entries.length)
-                                .map((position) =>
-                                    position === movedAt ? (
-                                        <li key={position} className={styles.moved}>
-                                            {compare.moved}
-                                            {note}
-                                        </li>
-                                    ) : (
-                                        <li key={position}>{entries[position - 1]}</li>
-                                    ),
-                                )}
-                        </ol>
-                    </Fragment>
-                );
-            })}
-        </>
-    );
-}
-
-/**
- * A9: one side of a text change, its words kept as they are and the rest in
- * `<del>` (the published side) or `<ins>` (the draft's), each with a hidden
- * word a screen reader says, since most don't announce the elements.
- */
-function Words({ parts, side }: { parts: TextPart[]; side: 'before' | 'after' }) {
-    return (
-        <>
-            {parts.map((part, index) => {
-                if (part.type === 'same') return <Fragment key={index}>{part.text}</Fragment>;
-                if (side === 'before' && part.type === 'removed') {
-                    return (
-                        <del key={index} className={styles.removed}>
-                            <span className={curator.visuallyHidden}>removed: </span>
-                            {shownText(part)}
-                        </del>
-                    );
-                }
-                if (side === 'after' && part.type === 'added') {
-                    return (
-                        <ins key={index} className={styles.added}>
-                            <span className={curator.visuallyHidden}>added: </span>
-                            {shownText(part)}
-                        </ins>
-                    );
-                }
-                return null;
-            })}
-        </>
-    );
-}
-
-function Comparison({ compare, labels }: { compare: Compare; labels: Labels }) {
-    if (compare.type === 'description') {
-        return (
-            <dl className={styles.compare} data-single="true">
-                <div>
-                    <dt>{compare.label}</dt>
-                    <dd>{compare.text}</dd>
-                </div>
-            </dl>
-        );
-    }
-    if (compare.type === 'text') {
-        return (
-            <dl className={styles.compare}>
-                <div>
-                    <dt>{labels.before}</dt>
-                    <dd>{compare.before === null ? <span className={styles.none}>None yet</span> : compare.diff ? <Words parts={compare.diff} side="before" /> : compare.before}</dd>
-                </div>
-                <div>
-                    <dt>{labels.after}</dt>
-                    <dd>{compare.after === null ? <span className={styles.none}>None</span> : compare.diff ? <Words parts={compare.diff} side="after" /> : compare.after}</dd>
-                </div>
-            </dl>
-        );
-    }
-    if (compare.type === 'images') {
-        // Both images in one box, side by side, filling the column.
-        return (
-            <dl className={`${styles.compare} ${styles.compareImages}`}>
-                {(['before', 'after'] as const).map((side) => {
-                    const picture = compare[side];
-                    return (
-                        <div key={side}>
-                            <dt>{labels[side]}</dt>
-                            <dd>{picture ? <img className={styles.compareImage} src={picture.src} alt={picture.alt} width={480} height={320} /> : <span className={styles.none}>None</span>}</dd>
-                        </div>
-                    );
-                })}
-            </dl>
-        );
-    }
-    return (
-        <dl className={styles.compare}>
-            <div>
-                <dt>{labels.before}</dt>
-                <dd>
-                    <OrderBlock compare={compare} side="before" />
-                </dd>
-            </div>
-            <div>
-                <dt>{labels.after}</dt>
-                <dd>
-                    <OrderBlock compare={compare} side="after" />
-                </dd>
-            </div>
-        </dl>
-    );
-}
-
-/** `retry`: the same press may go through next time, so its button stays on. */
-interface Refusal {
-    rowId: string;
-    text: string;
-    intent: Intent | null;
-    retry: boolean;
-}
-
 interface FixContext {
     view: ScreenView;
     /** The browser's time zone once the page runs, UTC before: the ledger's days read in it, as History's do. */
     zone: string;
     open: string | null;
-    /** The fix the URL opened (`?fix=`), so a collapsed group holding it renders open without JavaScript (A9 review). */
-    initialOpen: string | null;
     busy: boolean;
     /** `intent`: which fix was refused, so its own strip shows it (A9: a row can carry two). */
     refusal: Refusal | null;
@@ -289,23 +147,6 @@ interface FixContext {
     onClose: (rowId: string) => void;
     /** Ignores a press while one is pending, and otherwise notes which press is waiting. */
     guard: (event: MouseEvent<HTMLButtonElement>, intent?: Intent) => void;
-}
-
-/** A refused fix: inside the fix, under its action, with focus on it (spec, Fixes on a row). One that may go through on a second press leaves that to its button. */
-function RefusalStrip({ refusal }: { refusal: Refusal }) {
-    return (
-        <div id="fix-refusal" tabIndex={-1} className={`${curator.notice} ${styles.refusal}`} data-tone="alert">
-            <p>
-                <CircleAlert size={16} aria-hidden="true" />
-                {refusal.text}
-            </p>
-            {refusal.retry ? null : (
-                <a className={`${curator.linkButton} ${styles.primaryLink}`} href="/curation/publish">
-                    Load the latest changes
-                </a>
-            )}
-        </div>
-    );
 }
 
 /**
@@ -335,6 +176,7 @@ function PublishedNotice({ text, offers, onUndo, ctx }: { text: string | null; o
                     <input type="hidden" name="version" value={offer.version} />
                     <input type="hidden" name="valueHash" value={offer.valueHash} />
                     <input type="hidden" name="active" value={offer.active} />
+                    {offer.photographs ? <input type="hidden" name="photographs" value="yes" /> : null}
                     <p>{offer.text}</p>
                     <button type="submit" className={curator.button} aria-disabled={ctx.busy || undefined} onClick={(event) => ctx.guard(event, 'undo-published')}>
                         <Undo2 size={16} aria-hidden="true" />
@@ -463,7 +305,7 @@ function FixAction({ row, fix, ctx }: { row: LedgerRow; fix: Fix; ctx: FixContex
     }
     if (fix.type === 'describe') {
         return (
-            <a className={curator.linkButton} href={itemUrl(fix.eventId)}>
+            <a className={curator.linkButton} href={fix.href}>
                 Describe it
                 <span className={curator.visuallyHidden}>: {fix.record}</span>
             </a>
@@ -572,10 +414,11 @@ function PutBackAction({ row, series, ctx }: { row: LedgerRow; series: NonNullab
     );
 }
 
-function Row({ row, facts, ctx }: { row: LedgerRow; facts: DisplayFacts; ctx: FixContext }) {
+function Row({ row, facts, ctx, children }: { row: LedgerRow; facts: DisplayFacts; ctx: FixContext; children?: ReactNode }) {
     const fixOpen = row.fix?.type === 'description' && ctx.open === row.id;
     const blocks = row.blocks && facts.mode === 'draft';
     const review: ReviewLabel = facts.publishedLabels && row.kind !== 'Source health' ? 'published' : row.review;
+    const detail = row.detail && facts.mode !== 'live' ? withoutToday(row.detail, ctx.view.readAt, ctx.zone) : '';
     return (
         <li className={styles.row} id={row.id} data-blocks={blocks ? 'true' : undefined}>
             <div className={styles.rowMeta} id={`${row.id}-state`}>
@@ -596,7 +439,7 @@ function Row({ row, facts, ctx }: { row: LedgerRow; facts: DisplayFacts; ctx: Fi
             <p className={styles.summary} id={`${row.id}-summary`} tabIndex={-1} aria-describedby={`${row.id}-state`}>
                 {row.summary}
             </p>
-            {row.detail && facts.mode !== 'live' ? <p className={styles.detail}>{localize(row.detail, ctx.zone)}</p> : null}
+            {detail ? <p className={styles.detail}>{localize(detail, ctx.zone)}</p> : null}
             {/* While its fix is open, the fix shows the same values beside the photograph. */}
             {row.compare && !fixOpen ? <Comparison compare={row.compare} labels={facts.compareLabels} /> : null}
             {(row.fix || row.ways || row.usePublished) && facts.showFixes && blocks ? (
@@ -615,42 +458,92 @@ function Row({ row, facts, ctx }: { row: LedgerRow; facts: DisplayFacts; ctx: Fi
                     <PutBackAction row={row} series={row.putBack} ctx={ctx} />
                 </div>
             ) : null}
+            {children}
         </li>
     );
 }
 
-/** A9: a group of more rows than this starts collapsed, in a native disclosure. */
+/** A9: a group with more entries than this starts collapsed, in a native disclosure. One series' set is one entry. */
 export const GROUP_COLLAPSE_AFTER = 50;
 
-function Group({ heading, rows, tone, facts, ctx }: { heading: string; rows: LedgerRow[]; tone: 'authored' | 'derived' | 'health'; facts: DisplayFacts; ctx: FixContext }) {
-    const holds = ctx.initialOpen !== null && rows.some((row) => row.id === ctx.initialOpen);
-    // Whether the disclosure is open, for its summary's words; the element itself holds the state.
-    const [shown, setShown] = useState(holds);
+function Group({ heading, rows, sets = [], tone, facts, ctx }: { heading: string; rows: LedgerRow[]; sets?: SeriesSet[]; tone: 'authored' | 'derived' | 'health'; facts: DisplayFacts; ctx: FixContext }) {
+    const inTheOpen = useInTheOpen(rows, facts.warnings);
     if (rows.length === 0) return null;
-    const list = (
-        <ul className={styles.rows}>
-            {rows.map((row) => (
-                <Row key={row.id} row={row} facts={facts} ctx={ctx} />
-            ))}
-        </ul>
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const plain = (row: LedgerRow, inside?: ReactNode) => (
+        <Row key={row.id} row={row} facts={facts} ctx={ctx}>
+            {inside}
+        </Row>
     );
+    const setOf = new Map(sets.flatMap((set) => set.rows.map((id) => [id, set] as const)));
+    // Each entry: a row, or a set as one, then whatever of it asks for something as rows of its own. A new series' row is shown with its set.
+    const headed = new Set(sets.map((set) => set.head));
+    const entries: { key: string; asks: boolean; shown: ReactNode }[] = [];
+    for (const row of rows) {
+        const set = setOf.get(row.id);
+        if (!set) {
+            if (!headed.has(row.id)) entries.push({ key: row.id, asks: inTheOpen.has(row.id), shown: plain(row) });
+            continue;
+        }
+        if (set.rows[0] !== row.id) continue;
+        const members = set.rows.flatMap((id) => byId.get(id) ?? []);
+        const calm = members.filter((member) => !inTheOpen.has(member.id));
+        // Folding one row away saves nothing.
+        const folded = calm.length > 1 ? calm : [];
+        const inside = (
+            <>
+                <Strip set={set} />
+                {folded.length > 0 ? (
+                    <Fold label={foldLabel(set, folded.map((member) => member.id))} about={set.series}>
+                        <ul className={styles.rows}>{folded.map((member) => plain(member))}</ul>
+                    </Fold>
+                ) : null}
+            </>
+        );
+        const head = set.head ? byId.get(set.head) : undefined;
+        entries.push({
+            key: set.id,
+            asks: members.some((member) => inTheOpen.has(member.id)) || (head !== undefined && inTheOpen.has(head.id)),
+            shown: (
+                <Fragment key={set.id}>
+                    {head ? (
+                        plain(head, inside)
+                    ) : (
+                        <li className={styles.row} id={set.id}>
+                            <div className={styles.rowMeta}>
+                                {members.every((member) => member.review === members[0].review) ? (
+                                    <>
+                                        <ReviewBadge review={facts.publishedLabels ? 'published' : members[0].review} />
+                                        <Pause />
+                                    </>
+                                ) : null}
+                                <span className={styles.kind}>{set.kind === 'moved' ? 'Moved' : 'New'}</span>
+                            </div>
+                            <p className={styles.summary}>{set.summary}</p>
+                            {inside}
+                        </li>
+                    )}
+                    {members.filter((member) => !folded.includes(member)).map((member) => plain(member))}
+                </Fragment>
+            ),
+        });
+    }
+    // Collapsed, a long group still shows every entry that asks for something.
+    const collapse = entries.length > GROUP_COLLAPSE_AFTER;
+    const first = collapse ? entries.filter((entry) => entry.asks) : entries;
+    const rest = collapse ? entries.filter((entry) => !entry.asks) : [];
+    const which = first.length === 0 ? `${rest.length} changes` : `other ${rest.length === 1 ? 'change' : `${rest.length} changes`}`;
     return (
         <section className={styles.group} data-group={tone} aria-labelledby={`group-${tone}`}>
             <h3 id={`group-${tone}`} className={styles.groupHeading}>
                 {heading} <span className={styles.count}>({rows.length})</span>
             </h3>
-            {rows.length > GROUP_COLLAPSE_AFTER ? (
-                // A link to a row inside opens it (jump.ts), and so does find in page.
-                <details className={styles.collapse} open={holds || undefined} onToggle={(event) => setShown(event.currentTarget.open)}>
-                    <summary className={styles.collapseSummary}>
-                        <ChevronDown size={16} aria-hidden="true" className={styles.chevron} />
-                        {shown ? `Hide the ${rows.length} changes in this group` : `Show all ${rows.length} changes in this group`}
-                    </summary>
-                    {list}
-                </details>
-            ) : (
-                list
-            )}
+            {first.length > 0 ? <ul className={styles.rows}>{first.map((entry) => entry.shown)}</ul> : null}
+            {rest.length > 0 ? (
+                <Fold label={(open) => `${open ? 'Hide the' : first.length === 0 ? 'Show all' : 'Show the'} ${which} in this group`}>
+                    <ul className={styles.rows}>{rest.map((entry) => entry.shown)}</ul>
+                </Fold>
+            ) : null}
         </section>
     );
 }
@@ -681,7 +574,7 @@ function BlockerLink({ blocker, ctx }: { blocker: Blocker; ctx: FixContext }) {
     }
     if (link.type === 'describe') {
         return (
-            <a className={curator.linkButton} href={itemUrl(link.eventId)}>
+            <a className={curator.linkButton} href={link.href}>
                 Describe it: {link.record}
             </a>
         );
@@ -975,6 +868,8 @@ interface PublishScreenProps {
     action: (previous: PublishState, form: FormData) => Promise<PublishState>;
     /** 15-4's History section: the layout's last area, under the ledger (or under the panel when nothing is pending). */
     history?: ReactNode;
+    /** The heading's line about approved photographs in no series (InNoSeries.tsx). */
+    inNoSeries?: ReactNode;
     /** How many History entries the page shows and the revision it checked (`?history=`, `?check=`), which an answer keeps. */
     historyParams?: { shown: number | null; check: number | null };
     /** A9: the read-only server action the watch asks every 60 s (./actions.ts's watchPublish), passed down like `action`. */
@@ -984,7 +879,7 @@ interface PublishScreenProps {
 /** Answers that moved the live revision from this page or saw it move; the watch has nothing to add after one. */
 const POINTER_MOVED: ReadonlySet<Answer['kind']> = new Set(['published', 'already-live', 'someone-published']);
 
-export default function PublishScreen({ view, previewHref, openFix, action, history, historyParams, watch }: PublishScreenProps) {
+export default function PublishScreen({ view, previewHref, openFix, action, history, historyParams, inNoSeries, watch }: PublishScreenProps) {
     const [state, dispatch, pending] = useActionState(useKeptAction(action), IDLE_STATE);
     // A9's watch: what it last announced, and the live revision once the base moved.
     const [watchLine, setWatchLine] = useState('');
@@ -1063,7 +958,6 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
         view,
         zone,
         open,
-        initialOpen: openFix,
         busy,
         refusal,
         dispatch,
@@ -1128,6 +1022,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
         const id = answer.kind === 'fix-refused' ? 'fix-refusal' : answer.kind === 'fixed' ? `${answer.rowId}-summary` : answer.kind === 'reverted' ? 'reverted-notice' : answer.kind === 'finished' || answer.kind === 'finish-refused' ? 'finish-notice' : 'result-heading';
         requestAnimationFrame(() => {
             const target = document.getElementById(id) ?? document.getElementById('ledger-heading');
+            if (target) openAncestors(target);
             target?.focus({ preventScroll: true });
             if (answer.kind === 'fixed' || answer.kind === 'reverted') {
                 target?.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -1149,7 +1044,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
     const nothing = facts.mode === 'nothing';
     const published = <PublishedNotice text={nothing ? reverted?.replace(VALIDATE_AGAIN, '') ?? null : reverted} offers={pointerMoved || baseMoved ? [] : undos.filter((undo) => undo.active === view.active.revisionId)} onUndo={(undo) => (undoing.current = undo)} ctx={ctx} />;
     return (
-        <main className={styles.body} data-layout={nothing ? 'column' : 'columns'}>
+        <main className={styles.body} data-layout={nothing ? 'column' : 'columns'} data-page-name="Preview &amp; publish">
             {/* The screen's one live region: there from the first paint and empty, so the text a press puts in it is read. */}
             <p role="status" className={curator.visuallyHidden}>
                 {live}
@@ -1166,6 +1061,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                             </a>
                         </p>
                     ))}
+                    {inNoSeries}
                     {facts.countLine ? (
                         <p className={styles.countLine} data-tone={facts.countAlert ? 'alert' : undefined}>
                             {facts.countAlert ? <CircleAlert size={16} aria-hidden="true" /> : null}
@@ -1203,7 +1099,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                         </h2>
                         {facts.outOfDate ? <p className={styles.outOfDate}>{facts.outOfDate}</p> : null}
                         {published}
-                        <Group heading={facts.groups.authored} rows={ledger.authored} tone="authored" facts={facts} ctx={ctx} />
+                        <Group heading={facts.groups.authored} rows={ledger.authored} sets={ledger.sets} tone="authored" facts={facts} ctx={ctx} />
                         <Group heading={facts.groups.derived} rows={ledger.derived} tone="derived" facts={facts} ctx={ctx} />
                         <Group heading="Source health" rows={ledger.health} tone="health" facts={facts} ctx={ctx} />
                         <OtherBlockers answer={state.result} facts={facts} ctx={ctx} />
@@ -1212,7 +1108,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
                         <ActionBar view={view} facts={facts} pending={pending} sent={sent} ctx={ctx} historyParams={historyParams} />
                     </section>
                 )}
-                <PublishAnswerContext.Provider value={{ result: state.result, pending, sent, zone }}>{history}</PublishAnswerContext.Provider>
+                <PublishAnswerContext.Provider value={{ result: state.result, pending, sent, zone, fixes: { dispatch, busy, refusal, guard: ctx.guard } }}>{history}</PublishAnswerContext.Provider>
             </div>
         </main>
     );

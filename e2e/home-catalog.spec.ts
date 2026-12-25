@@ -194,12 +194,8 @@ test('two automatic failures in a row suspend playback with a polite note, and P
     await expectShown(page, HOME_OPENING);
     // The first tick finds after(1) failed and skips to after(2) at once, which fails too: playback suspends.
     await expect(status(page)).toHaveText('Some photographs didn’t load.', { timeout: 20_000 });
-    // A polite notice: the status region, never an alert. The app router mounts Next's route announcer on every page
-    // once it hydrates, an assertive role="alert" div in <next-route-announcer>'s shadow root that speaks only a route
-    // change's title. So: no alert but that one, and nothing in any alert, which says nothing on Home is assertive.
-    const alerts = page.getByRole('alert');
-    await expect(alerts.and(page.locator(':not(#__next-route-announcer__)'))).toHaveCount(0);
-    await expect(alerts.filter({ hasText: /\S/ })).toHaveCount(0);
+    // A polite notice: the status region, never an alert.
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(page.locator('[data-playback]')).toHaveAttribute('data-playback', 'held');
     await expectShown(page, HOME_OPENING);
     await expect(play(page)).toBeAttached();
@@ -345,8 +341,30 @@ const whitePhoto = (format: 'avif' | 'webp') => sharp({ create: { width: 1920, h
  * color and each pixel under its line boxes, with its text made transparent
  * for the screenshot. The line boxes, not the element's box, since the
  * story's scrim only has to hold behind the text.
+ *
+ * The boxes are read before the screenshots, so text that moves in between, as Home's does when the failure note comes
+ * in, would be read where its neighbour now is, at 1.7:1. So the boxes are read again after, and a reading they moved
+ * under is taken again; text that never rests fails by name.
  */
 async function worstTextContrast(page: Page, target: Locator): Promise<number> {
+    for (let attempt = 0; attempt < 5; attempt++) {
+        const before = await lineBoxes(target);
+        const worst = await contrastOver(page, target);
+        if (JSON.stringify(await lineBoxes(target)) === JSON.stringify(before)) return worst;
+    }
+    throw new Error(`${target} moved during each of 5 readings of its contrast`);
+}
+
+/** The text's line boxes, as the screenshots are clipped to them. */
+const lineBoxes = (target: Locator) =>
+    target.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return Array.from(range.getClientRects(), ({ x, y, width, height }) => [x, y, width, height]);
+    });
+
+/** One reading for worstTextContrast(), right only if the text stayed where it was throughout. */
+async function contrastOver(page: Page, target: Locator): Promise<number> {
     const { rects, rgb, alpha } = await target.evaluate((el) => {
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = 1;
@@ -381,6 +399,28 @@ async function worstTextContrast(page: Page, target: Locator): Promise<number> {
     }
     return worst;
 }
+
+test('the contrast reading is taken again when the text moves under it, and refuses text that never rests', async ({ page }, testInfo) => {
+    runsOn(testInfo, 'desktop');
+    // The words move up a line as a reading starts, `moves` times, and the note below them comes to where they were.
+    const open = (moves: number) =>
+        page.setContent(`<!doctype html><body style="margin: 0; background: #000; font: 40px/50px sans-serif">
+<h1 style="position: absolute; top: 300px; margin: 0; font: inherit; color: #fff">Harbour</h1>
+<p style="position: absolute; top: 350px; margin: 0; color: #999">Harbour</p>
+<script>{
+    let left = ${moves};
+    const [title, note] = [document.querySelector('h1'), document.querySelector('p')];
+    new MutationObserver(() => {
+        if (!title.hasAttribute('data-e2e-text-contrast') || left === 0) return;
+        left -= 1;
+        for (const el of [title, note]) el.style.top = parseFloat(getComputedStyle(el).top) - 50 + 'px';
+    }).observe(title, { attributes: true, attributeFilter: ['data-e2e-text-contrast'] });
+}</script></body>`);
+    await open(1);
+    expect(await worstTextContrast(page, page.locator('h1')), 'white on black, where it came to rest').toBeCloseTo(21, 1);
+    await open(5);
+    await expect(worstTextContrast(page, page.locator('h1'))).rejects.toThrow(/moved during each of 5 readings/);
+});
 
 /**
  * Where the white-photograph case below runs: two desktop widths, and on mobile Pixel 7's own screen and the narrow

@@ -24,8 +24,8 @@
  *    runs `--rounds` rounds in stats.mjs's roundOrder(), each server `--loads` cold loads of each page per profile
  *    (measure.mjs), kept under stats.mjs loadKey(), in system Chrome from the runner image, so nothing is downloaded.
  * 4. Stops the servers.
- * Then reads each build's first-load JS from its manifests, and writes everything to `<out>/raw.json`, with each
- * server's log beside it. report.mjs turns that into the table and the verdict.
+ * Then reads each build's first-load JS from its manifests (first-load-js.mjs), and writes everything to
+ * `<out>/raw.json`, with each server's log beside it. report.mjs turns that into the table and the verdict.
  *
  * Nothing leaves 127.0.0.1: the browser aborts any other request, the servers bind loopback, and Next's telemetry is
  * off. It never reads a real data root or library: the PHOTOGRAPHY_, CURATION_ and CURATOR_ settings and SITE_URL are
@@ -37,7 +37,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import zlib from 'node:zlib';
+import { firstLoadJs } from './first-load-js.mjs';
 import { measureLoad, PROFILES } from './measure.mjs';
 import { loadKey, loopbackListeners, parseRounds, roundOrder, samePath, SERVERS, seriesPathIn, treeFor, viewerPathIn } from './stats.mjs';
 
@@ -49,8 +49,6 @@ const FIXTURES = { one: { flags: [], pages: ['home', 'viewer'] }, variety: { fla
 const PORTS = { A1: 3871, B: 3872, A2: 3873 };
 const READY_MS = 120_000;
 const WARM_PASSES = 6;
-/** Each visitor route's server manifest, as ci/themes-budget.mjs reads them, and the preview's Home. */
-const JS_ROUTES = { Home: 'page', 'A series': 'work/[slug]/page', 'The Viewer, cold': 'work/[slug]/photo/[photoId]/page', Work: 'work/page', About: 'about/page', 'Preview Home': 'curation/preview/[draftId]/site/page' };
 
 /** The settings that turn a server into the curator, or point it at another root. Never inherited. */
 const DROPPED = /^(PHOTOGRAPHY_|CURATION_|CURATOR_)|^SITE_URL$/;
@@ -180,30 +178,6 @@ function prepare(tree, root, flags) {
   fs.mkdirSync(path.join(root, 'site-config'), { recursive: true });
   runIn(tree, [tsx, 'e2e/support/write-site-config.ts', path.join(root, 'site-config')], childEnv());
   runIn(tree, [tsx, 'e2e/support/publish-home-fixture.ts', path.join(root, 'data'), ...flags], childEnv());
-}
-
-/** Each route's first-load JS, gzipped at level 9: rootMainFiles plus the route's entryJSFiles, metadata left out. @param {string} tree */
-function firstLoadJs(tree) {
-  const root = path.join(tree, '.next');
-  const main = JSON.parse(fs.readFileSync(path.join(root, 'build-manifest.json'), 'utf8')).rootMainFiles;
-  return Object.entries(JS_ROUTES).map(([name, route]) => {
-    const file = path.join(root, 'server', 'app', `${route}_client-reference-manifest.js`);
-    if (!fs.existsSync(file)) return { name, gzip: null, raw: null, files: null };
-    /** @type {{ __RSC_MANIFEST?: Record<string, { entryJSFiles: Record<string, string[]> }> }} */
-    const scope = {};
-    new Function('globalThis', fs.readFileSync(file, 'utf8'))(scope);
-    const manifest = Object.values(scope.__RSC_MANIFEST ?? {})[0];
-    const files = new Set(/** @type {string[]} */ (main));
-    for (const [entry, list] of Object.entries(manifest?.entryJSFiles ?? {})) if (!entry.includes('metadata')) for (const item of list) files.add(item);
-    let gzip = 0;
-    let raw = 0;
-    for (const item of files) {
-      const bytes = fs.readFileSync(path.join(root, item));
-      raw += bytes.length;
-      gzip += zlib.gzipSync(bytes, { level: 9 }).length;
-    }
-    return { name, gzip, raw, files: files.size };
-  });
 }
 
 /** @param {string[]} argv */

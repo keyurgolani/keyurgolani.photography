@@ -119,8 +119,11 @@ for (const theme of Object.keys(MATS) as (keyof typeof MATS)[]) {
         // A phone held upright shows both whole, on the page's own ground, with Light's and Bright's mat on the photograph itself.
         const upright = testInfo.project.name === 'mobile';
         await openHome(page, theme);
-        const around = upright && theme === 'dark' ? await style(page.locator('main'), 'background-color').then((css) => css['background-color']) : MATS[theme];
-        await expect(page.locator('[data-home-carousel]')).toHaveCSS('background-color', upright ? 'rgba(0, 0, 0, 0)' : around);
+        const ground = await style(page.locator('main'), 'background-color').then((css) => css['background-color']);
+        const around = upright && theme === 'dark' ? ground : MATS[theme];
+        // Upright, each slide brings the page's ground with it, so it covers the one before.
+        if (upright) await expect(shownSlide(page)).toHaveCSS('background-color', ground);
+        else await expect(page.locator('[data-home-carousel]')).toHaveCSS('background-color', around);
         // Paused, so Home's own interval never moves the slide under the checks below.
         await press(page, page.getByRole('button', { name: 'Pause slideshow', exact: true }));
         await expect(page.locator('[data-playback]')).toHaveAttribute('data-playback', 'paused');

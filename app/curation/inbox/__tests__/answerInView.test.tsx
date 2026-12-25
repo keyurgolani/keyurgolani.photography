@@ -6,7 +6,7 @@ import { EVT, freshPage, itemOf, press } from './itemHarness';
 let answer: Partial<InboxActionState> = {};
 vi.mock('../actions', () => {
     const make = (action: string) => async () => ({ action, eventId: EVT, message: 'Said.', serial: 1, ...answer });
-    return Object.fromEntries(['approve', 'edit', 'defer', 'dismiss', 'retry', 'reopen', 'confirm', 'bind', 'archive', 'restore', 'release', 'resolve'].map((name) => [`${name}Item`, make(name)]));
+    return Object.fromEntries(['approve', 'edit', 'defer', 'dismiss', 'retry', 'reopen', 'confirm', 'bind', 'archive', 'restore', 'release', 'resolve', 'leaveOut', 'listAgain'].map((name) => [`${name}Item`, make(name)]));
 });
 const item = itemOf((await import('../ItemActions')).default);
 

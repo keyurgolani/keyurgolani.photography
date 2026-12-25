@@ -2,6 +2,7 @@ import type { Metadata, ResolvingMetadata } from 'next';
 import { headers } from 'next/headers';
 import Failed from '@/components/site/Failed';
 import KeepOnTurn from '@/components/site/KeepOnTurn';
+import BackTravel from '@/components/site/BackTravel';
 import KeepPlace from '@/components/site/KeepPlace';
 import SiteNav from '@/components/site/SiteNav';
 import SeriesCatalog from '@/components/work/SeriesCatalog';
@@ -76,6 +77,7 @@ export default async function WorkPage() {
                     <SiteNav />
                     <SeriesCatalog work={result.work} />
                     <WorkFoot />
+                    <BackTravel />
                     <KeepPlace />
                     <KeepOnTurn />
                 </>

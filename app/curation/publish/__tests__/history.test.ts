@@ -105,12 +105,12 @@ describe('the page read', () => {
         await onRoot(() => createPublishFixture());
         const { history } = await page();
         expect(history.entries.map((entry) => [entry.title, entry.kind, entry.badge?.text ?? null, entry.eligibility.type])).toEqual([
-            ['Revision 2', 'Publish', 'Live now', 'text'],
+            ['Revision 2', 'Publish', 'Live now', 'none'],
             ['Revision 1', 'Publish', null, 'restore'],
         ]);
         expect(localize(history.entries[0].when)).toMatch(/^Published \d+ \w+ at \d\d:\d\d UTC by you, from the command line\.$/);
         expect(history.entries[0].reason).toEqual({ text: 'fixture revision 2', quoted: false });
-        expect(history.entries[0].from).toBe('Replaced revision 1: 1 series changed.');
+        expect(history.entries[0].from).toBe('Replaced revision 1: changed Salt Roads.');
         const plan = history.plans[1];
         expect(plan).toMatchObject({ revision: 1, active: 2, impact: [{ text: 'Changes 1 series: Salt Roads' }] });
         expect(plan.draftNote).toBe("Your draft goes back to revision 1 as well. Changes you haven't published stay on top of it. Restoring revision 2 brings the rest back. If one of your changes clashes with revision 1, Publish stays locked until you settle it.");
@@ -171,7 +171,7 @@ describe('the answers', () => {
         const after = await page({ restored: 4 });
         expect(after.history.done).toEqual({ heading: 'Revision 2 is live again', body: ['Visitors see it on their next page load. Revision 3 is kept in History.'] });
         const [top, three, two] = after.history.entries;
-        expect(top).toMatchObject({ title: 'Revision 2', kind: 'Restore', badge: { text: 'Live now' }, reason: { text: 'The new order reads wrong.', quoted: true }, eligibility: { type: 'text' } });
+        expect(top).toMatchObject({ title: 'Revision 2', kind: 'Restore', badge: { text: 'Live now' }, reason: { text: 'The new order reads wrong.', quoted: true }, eligibility: { type: 'none' } });
         expect(localize(top.when)).toMatch(/^Restored \d+ \w+ at \d\d:\d\d UTC by you, from this screen\.$/);
         expect(top.from).toMatch(/^Replaced revision 3: /);
         expect(three.eligibility).toEqual({ type: 'restore', revision: 3 });
@@ -270,7 +270,7 @@ describe("16-3's answer carries History", () => {
         expect(answer.kind).toBe('published');
         const history = answer.kind === 'published' ? answer.history : undefined;
         expect(history?.entries.map((entry) => [entry.title, entry.badge?.text ?? null, entry.eligibility.type])).toEqual([
-            ['Revision 3', 'Live now', 'text'],
+            ['Revision 3', 'Live now', 'none'],
             ['Revision 2', null, 'restore'],
             ['Revision 1', null, 'restore'],
         ]);

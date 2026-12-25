@@ -45,9 +45,12 @@ export type InboxWatchAnswer = { kind: 'summary'; summary: ReadyInboxSummary; re
 /** One wording for the offline state, in the notice and in the live line alike. */
 export const OFFLINE_TEXT = "You're offline, or the server can't be reached, so the inbox can't check for changes, and what it shows may be out of date. An action won't go through until you're back.";
 
-export interface InboxWatchDeps {
-    check: () => Promise<InboxWatchAnswer>;
-    onAnswer: (answer: InboxWatchAnswer) => void;
+export interface InboxWatchDeps<Answer extends { kind: string } = InboxWatchAnswer> {
+    check: () => Promise<Answer | { kind: 'signed-out' } | { kind: 'offline' }>;
+    onAnswer: (answer: Answer | { kind: 'offline' }) => void;
+    /** Another pace than INBOX_WATCH_INTERVAL_MS, and as many checks as its hours need. */
+    interval?: number;
+    maxChecks?: number;
     now: () => number;
     setTimer: (run: () => void, ms: number) => unknown;
     clearTimer: (timer: unknown) => void;
@@ -74,7 +77,8 @@ export interface InboxWatch {
     resume(): void;
 }
 
-export function createInboxWatch(deps: InboxWatchDeps): InboxWatch {
+export function createInboxWatch<Answer extends { kind: string } = InboxWatchAnswer>(deps: InboxWatchDeps<Answer>): InboxWatch {
+    const interval = deps.interval ?? INBOX_WATCH_INTERVAL_MS;
     let timer: unknown = null;
     let started = false;
     /** Stopped for errors, five in a row: a refocus or the network coming back starts it again. */
@@ -90,7 +94,7 @@ export function createInboxWatch(deps: InboxWatchDeps): InboxWatch {
 
     const running = () => started && !halted && !ended;
     const asleep = () => deps.hidden() || (deps.offline?.() ?? false);
-    const backoff = () => Math.min(INBOX_WATCH_INTERVAL_MS * 2 ** errors, MAX_BACKOFF_MS);
+    const backoff = () => Math.min(interval * 2 ** errors, MAX_BACKOFF_MS);
     const clear = () => {
         if (timer !== null) deps.clearTimer(timer);
         timer = null;
@@ -130,7 +134,7 @@ export function createInboxWatch(deps: InboxWatchDeps): InboxWatch {
             if (!running()) return;
             // The session ended: stop without a word, and never swap the page for an error.
             if (answer.kind === 'signed-out') return end(true);
-            deps.onAnswer(answer);
+            deps.onAnswer(answer as Answer | { kind: 'offline' });
             failed = answer.kind !== 'summary';
         } catch {
             failed = true;
@@ -139,7 +143,7 @@ export function createInboxWatch(deps: InboxWatchDeps): InboxWatch {
             inFlight = false;
         }
         if (!running()) return;
-        if (checks >= INBOX_WATCH_MAX_CHECKS) return end(true);
+        if (checks >= (deps.maxChecks ?? INBOX_WATCH_MAX_CHECKS)) return end(true);
         if (pendingOnline) {
             // The browser came back online while this check was out, so whatever this one met is over: start afresh.
             errors = 0;
@@ -148,7 +152,7 @@ export function createInboxWatch(deps: InboxWatchDeps): InboxWatch {
         }
         errors = failed ? errors + 1 : 0;
         if (errors >= INBOX_WATCH_MAX_ERRORS) return end(false);
-        schedule(failed ? backoff() : INBOX_WATCH_INTERVAL_MS);
+        schedule(failed ? backoff() : interval);
     }
 
     function tick(): void {
@@ -165,7 +169,7 @@ export function createInboxWatch(deps: InboxWatchDeps): InboxWatch {
             started = true;
             // The page's own load counts as a check, so a focus straight after it sends nothing.
             last = deps.now();
-            schedule(INBOX_WATCH_INTERVAL_MS);
+            schedule(interval);
             deps.onState?.('armed');
         },
         stop: () => end(true),
@@ -186,7 +190,7 @@ export function createInboxWatch(deps: InboxWatchDeps): InboxWatch {
             }
             const since = deps.now() - last;
             if (since >= INBOX_WATCH_MIN_GAP_MS) void run();
-            else if (timer === null) schedule(Math.max(INBOX_WATCH_MIN_GAP_MS - since, 0) || INBOX_WATCH_INTERVAL_MS);
+            else if (timer === null) schedule(Math.max(INBOX_WATCH_MIN_GAP_MS - since, 0) || interval);
         },
         resume() {
             // Online again resets the errors and the backoff, never the end of the session.
@@ -274,6 +278,9 @@ export async function fetchInboxSummary(itemId: string | null, since: number | n
     return answer;
 }
 
+/** A session that ended: refused, or sent to the login page. */
+const isSignedOut = (response: Response) => response.type === 'opaqueredirect' || response.status === 401 || response.status === 403 || response.status === 404 || (response.status >= 300 && response.status < 400);
+
 async function readSummary(url: string, fetcher: typeof fetch): Promise<InboxWatchAnswer | 'bad-cursor'> {
     let response: Response;
     try {
@@ -281,7 +288,7 @@ async function readSummary(url: string, fetcher: typeof fetch): Promise<InboxWat
     } catch {
         return { kind: 'offline' };
     }
-    if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403 || response.status === 404 || (response.status >= 300 && response.status < 400)) return { kind: 'signed-out' };
+    if (isSignedOut(response)) return { kind: 'signed-out' };
     if (response.status === 400) {
         const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
         return body?.error === 'bad-cursor' ? 'bad-cursor' : { kind: 'unavailable' };
@@ -391,4 +398,33 @@ export function inboxNews(page: InboxPageFacts, answer: InboxWatchAnswer, announ
     }
     news.line = lines.join(' ');
     return news;
+}
+
+/** While a row waits for its picture, the list asks for the ones made since, this often, for about as long as the poll above runs. */
+export const PICTURES_WATCH_MS = 10_000;
+export const PICTURES_MAX_CHECKS = 720;
+export const PICTURES_PATH = '/api/curation/inbox/pictures';
+
+/** Each item whose picture settled, by ID: its thumbnail's URL, or null for one that couldn't be made. One still being made isn't there. */
+export type InboxPictures = Record<string, string | null>;
+export type PicturesAnswer = { kind: 'summary'; pictures: InboxPictures } | { kind: 'signed-out' } | { kind: 'offline' } | { kind: 'unavailable' };
+
+/** The curator-only w400 WebP (lib/curation/inbox.ts's curatorThumbnailUrl()), and nothing else, goes in an `<img>`. */
+const THUMBNAIL = /^\/api\/curation\/media\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/w400\.webp$/;
+
+/** One read of the pictures route, under fetchInboxSummary()'s rules. */
+export async function fetchInboxPictures(ids: readonly string[], fetcher: typeof fetch = fetch): Promise<PicturesAnswer> {
+    const query = new URLSearchParams(ids.filter((id) => EVENT_ID.test(id)).map((id) => ['item', id]));
+    let response: Response;
+    try {
+        response = await fetcher(`${PICTURES_PATH}?${query}`, { cache: 'no-store', redirect: 'manual', credentials: 'same-origin', headers: { accept: 'application/json' } });
+    } catch {
+        return { kind: 'offline' };
+    }
+    if (isSignedOut(response)) return { kind: 'signed-out' };
+    if (!response.ok) return { kind: 'unavailable' };
+    const body = (await response.json().catch(() => null)) as { pictures?: unknown } | null;
+    if (typeof body?.pictures !== 'object' || body.pictures === null) return { kind: 'unavailable' };
+    const settled = Object.entries(body.pictures).filter((entry): entry is [string, string | null] => ids.includes(entry[0]) && (entry[1] === null || (typeof entry[1] === 'string' && THUMBNAIL.test(entry[1]))));
+    return { kind: 'summary', pictures: Object.fromEntries(settled) };
 }

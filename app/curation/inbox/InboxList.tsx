@@ -1,45 +1,33 @@
 import { Fragment, type ReactNode } from 'react';
-import { ImageOff, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import styles from '../curator.module.css';
+import FolderPick from './FolderPick';
+import { ArrivingThumbnail, PictureNote, PictureWatch, RowThumbnail } from './ArrivingPicture';
 import BulkActions, { PickBox, type BulkRow } from './BulkActions';
 import EmptyArrival from './EmptyArrival';
 import EventBadge from './EventBadge';
 import FilterFold from './FilterFold';
 import ReturnToRow from './ReturnToRow';
-import { ageLabel, ANY_QUERY, bulkChoices, inboxQueryString, listPage, rowLabels, STATUS_FILTERS, TYPE_FILTERS, type InboxQuery } from '@/lib/curation/inbox-list';
+import { ageLabel, ANY_QUERY, bulkChoices, inboxQueryString, listPage, matchesQuery, rowLabels, STATUS_FILTERS, TYPE_FILTERS, type InboxQuery } from '@/lib/curation/inbox-list';
 import { BADGE_LABELS, fileParts, itemName, summaryText, visibilityNote, titleAdds, type InboxItem, type InboxView, type ItemGroup } from '@/lib/curation/inbox-view';
 
 type ReadyView = Extract<InboxView, { state: 'ready' }>;
 
-const GROUP_HEADINGS: Record<Exclude<ItemGroup, 'judgment'>, string> = {
+/** Where a row is listed: its group, but approved photographs in no series, those left out on purpose, and the items the library holds, are listed apart. */
+type ListGroup = ItemGroup | 'no-series' | 'left-out' | 'held';
+const listGroupOf = (item: InboxItem): ListGroup => (item.held ? 'held' : item.leftOut ? 'left-out' : item.group === 'settled' && item.noSeries ? 'no-series' : item.group);
+
+const GROUP_HEADINGS: Record<Exclude<ListGroup, 'judgment' | 'held'>, string> = {
     unplaced: 'No longer placed',
     waiting: 'Waiting',
     deferred: 'Left for later',
+    'no-series': 'Approved, in no series',
     placed: 'Already placed',
+    'left-out': 'Left out on purpose',
     settled: 'Settled',
 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-/** 56 CSS px square, so a row is the same height whether its thumbnail has loaded, is still loading, or has none. */
-const THUMB = 56;
-
-/**
- * The row's thumbnail: the ready set's w400 WebP from the curator-only
- * route, never the original, loaded only as the row nears the screen. Its
- * alt is empty, since the file name beside it names the photograph. With no
- * ready set, a neutral square holds its place.
- */
-function Thumbnail({ url }: { url: string | null }) {
-    if (url === null) {
-        return (
-            <span className={styles.thumb} data-thumb="none" aria-hidden="true">
-                <ImageOff size={18} />
-            </span>
-        );
-    }
-    return <img className={styles.thumb} src={url} alt="" width={THUMB} height={THUMB} loading="lazy" decoding="async" />;
-}
 
 /** A row's link, which keeps the list's filters and page, so a wide screen's list stays as it was beside the item. */
 const rowHref = (item: Pick<InboxItem, 'id'>, query: InboxQuery) => `/curation/inbox${inboxQueryString(query, { item: item.id })}#item`;
@@ -54,7 +42,7 @@ function Pick({ item, label, pickable }: { item: InboxItem; label: string; picka
     if (!pickable) return <span className={styles.pickSpacer} aria-hidden="true" />;
     return (
         <label className={styles.pick}>
-            <PickBox key={`${item.id}:${item.version}`} id={`pick-${item.id}`} value={`${item.id}:${item.version}`} approvable={item.type === 'new'} />
+            <PickBox key={`${item.id}:${item.version}`} id={`pick-${item.id}`} value={`${item.id}:${item.version}`} takes={item.noSeries ? 'leaveOut' : item.leftOut ? 'listAgain' : item.type === 'new' ? 'approve' : 'defer'} />
             <span className={styles.visuallyHidden}>Select {label}</span>
         </label>
     );
@@ -67,13 +55,16 @@ function Pick({ item, label, pickable }: { item: InboxItem; label: string; picka
  * and the folder when no heading above the row says it (`folder`).
  */
 function ItemLink({ item, selected, query, readAt, pick, folder }: { item: InboxItem; selected: boolean; query: InboxQuery; readAt: string; pick: { label: string; pickable: boolean } | null; folder: string | null }) {
-    const age = ageLabel(readAt, item.observedAt);
+    const age = ageLabel(readAt, item);
+    const since = <time dateTime={item.observedAt}>{age}</time>;
+    // A replacement that waits says so in words of its own, and is decided only once the page is read again.
+    const making = item.making && !item.waiting;
     return (
         <li className={pick ? styles.pickRow : undefined}>
             {pick ? <Pick item={item} {...pick} /> : null}
             {/* `#item` lands on the item itself: on a phone it's all the page shows, and a keyboard starts in its form. */}
             <a className={styles.item} id={`row-${item.id}`} data-row={item.id} href={rowHref(item, query)} aria-current={selected ? 'true' : undefined}>
-                <Thumbnail url={item.thumbnailUrl} />
+                {item.making ? <ArrivingThumbnail id={item.id} /> : <RowThumbnail url={item.thumbnailUrl} />}
                 <span className={styles.itemText}>
                     <strong className={styles.itemName}>{itemName(item)}</strong>
                     {/* A screen reader can't see that a badge is missing, so the row's name still says it. */}
@@ -83,7 +74,7 @@ function ItemLink({ item, selected, query, readAt, pick, folder }: { item: Inbox
                         {folder === null ? null : <span className={styles.itemFile}>{folder}</span>}
                         {age ? (
                             <span className={styles.itemAge}>
-                                <time dateTime={item.observedAt}>{age}</time>
+                                {making ? <PictureNote id={item.id}>{since}</PictureNote> : since}
                             </span>
                         ) : null}
                     </span>
@@ -121,15 +112,15 @@ function folderRuns(items: readonly InboxItem[]): FolderRun[] {
     return runs;
 }
 
-/** One group's rows, each folder named once above its own. `label` names the group's lists. */
-function Rows({ items, label, row }: { items: readonly InboxItem[]; label: string; row: (item: InboxItem, folder: string | null) => ReactNode }) {
+/** One group's rows, each folder named once above its own, by `heading`. `label` names the group's lists. */
+function Rows({ items, label, row, heading }: { items: readonly InboxItem[]; label: string; row: (item: InboxItem, folder: string | null) => ReactNode; heading: (folder: string, items: readonly InboxItem[]) => ReactNode }) {
     const runs = folderRuns(items);
     // Under another folder's heading a file at the library's top would read as in that folder, so it says where it is.
     const top = runs.some((run) => run.heading !== null) ? 'Top folder' : null;
     const own = (item: InboxItem) => (folderOf(item) === null ? (item.type === 'library-unavailable' ? null : top) : `${folderOf(item)}/`);
     return runs.map((run) => (
         <Fragment key={run.items[0].id}>
-            {run.heading === null ? null : <p className={styles.folder}>{run.heading}/</p>}
+            {run.heading === null ? null : heading(run.heading, run.items)}
             <ul className={styles.items} aria-label={run.heading === null ? label : `${label}, ${run.heading}`}>
                 {run.items.map((item) => row(item, run.heading === null ? own(item) : null))}
             </ul>
@@ -217,21 +208,30 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
     const choices = new Map(shown.items.map((item) => [item.id, bulkChoices(item)]));
     const canDefer = [...choices.values()].some((choice) => choice.defer);
     const canUnassign = [...choices.values()].some((choice) => choice.unassigned);
-    const bulk = canDefer || canUnassign;
-    const pickOf = (item: InboxItem) => (bulk ? { label: labels.get(item.id) ?? itemName(item), pickable: (choices.get(item.id)?.defer ?? false) || (choices.get(item.id)?.unassigned ?? false) } : null);
+    const picks = new Map([...choices].map(([id, choice]) => [id, Object.values(choice).some(Boolean)]));
+    const bulk = [...picks.values()].some(Boolean);
+    const pickOf = (item: InboxItem) => (bulk ? { label: labels.get(item.id) ?? itemName(item), pickable: picks.get(item.id) ?? false } : null);
     const judgment = shown.items.filter((item) => item.group === 'judgment' && !item.held);
     // #17's held items stand as a group of their own, in readItems()'s order.
-    const others = (['unplaced', 'waiting', 'deferred', 'held', 'placed', 'settled'] as const).map((group) => ({ group, items: shown.items.filter((item) => (item.held ? 'held' : item.group) === group) }));
+    const others = (['unplaced', 'waiting', 'deferred', 'no-series', 'held', 'placed', 'left-out', 'settled'] as const).map((group) => ({ group, items: shown.items.filter((item) => listGroupOf(item) === group) }));
     const empty = view.items.length === 0 && view.problems.length === 0;
-    const rows: Record<string, BulkRow> = Object.fromEntries(shown.items.map((item) => [item.id, { label: labels.get(item.id) ?? itemName(item), href: rowHref(item, listQuery) }]));
+    const rows: Record<string, BulkRow> = Object.fromEntries(shown.items.map((item) => [item.id, { label: labels.get(item.id) ?? itemName(item), href: rowHref(item, listQuery), photoId: item.photoId }]));
     const intoSeries = view.series.map((option) => ({ id: option.id, label: `${option.label}${visibilityNote(option)}` }));
     const firstPick = shown.items.find((item) => pickOf(item)?.pickable)?.id ?? null;
+    const making = shown.items.filter((item) => item.making && !item.waiting).map((item) => item.id);
     const range = shown.total === 0 ? null : shown.pages > 1 ? `Showing ${shown.from} to ${shown.to} of ${shown.total} items` : filtered ? `${shown.total} ${shown.total === 1 ? 'item matches' : 'items match'} these filters` : null;
     const link = (item: InboxItem, folder: string | null) => <ItemLink key={item.id} item={item} folder={folder} selected={item.id === selectedId} query={listQuery} readAt={view.readAt} pick={pickOf(item)} />;
+    /** A folder's heading, which ticks its rows where a bulk action could take two or more of them. */
+    const heading = (folder: string, items: readonly InboxItem[]) => {
+        const boxes = items.filter((item) => pickOf(item)?.pickable).map((item) => `pick-${item.id}`);
+        if (boxes.length < 2) return <p className={styles.folder}>{folder}/</p>;
+        const all = shown.pages === 1 ? items.length : view.items.filter((item) => matchesQuery(item, query) && listGroupOf(item) === listGroupOf(items[0]) && folderOf(item) === folder).length;
+        return <FolderPick folder={`${folder}/`} boxes={boxes} total={all > items.length ? all : undefined} />;
+    };
     const groups = (
         <>
             {judgment.length > 0 ? (
-                <Rows items={judgment} label="Needs a decision" row={link} />
+                <Rows items={judgment} label="Needs a decision" row={link} heading={heading} />
             ) : view.items.length > 0 && !filtered ? (
                 <p className={styles.empty} id="inbox-empty" tabIndex={-1}>
                     Nothing needs a decision right now.
@@ -248,14 +248,14 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
                                     {HELD_HEADING} ({view.held})
                                 </h2>
                             </summary>
-                            <Rows items={items} label={HELD_HEADING} row={link} />
+                            <Rows items={items} label={HELD_HEADING} row={link} heading={heading} />
                         </details>
                     ) : (
                         <div key={group}>
                             <h2 className={styles.groupHeading} id={`group-${group}`}>
                                 {GROUP_HEADINGS[group]}
                             </h2>
-                            <Rows items={items} label={GROUP_HEADINGS[group]} row={link} />
+                            <Rows items={items} label={GROUP_HEADINGS[group]} row={link} heading={heading} />
                         </div>
                     ),
                 )}
@@ -314,6 +314,7 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
                 </div>
             ) : null}
             {groups}
+            {making.length > 0 ? <PictureWatch ids={making} /> : null}
             {/* The bulk form after the rows, which stay in lists of their own: each checkbox names the form. It's there while
                 there are rows at all, so its answer outlasts the last row it could take. */}
             {shown.items.length > 0 ? <BulkActions base={view.activeRevisionId} rows={rows} canDefer={canDefer} canUnassign={canUnassign} series={intoSeries} firstPick={firstPick === null ? null : `pick-${firstPick}`} /> : null}

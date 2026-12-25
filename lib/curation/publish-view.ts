@@ -6,10 +6,10 @@ import { USE_PUBLISHED_REASONS, publishedValueOffer } from '../catalog/use-publi
 import { INBOX_REASONS, isGeneratedAlt, restampReason, type RestampReason } from '../catalog/review-reasons';
 import type { Activation, AuthoredRecord, CandidateContent, CandidatePhotoRecord, Issue, IssueRecord, PublicPhotoRecord, RevisionContent, WorkingLayer } from '../catalog/types';
 import type { Registry } from '../identity/types';
-import { type Blocker, type BlockerLink, type Compare, type Fix, type KindLabel, type Ledger, type LedgerRow, type Picture, type PublishWarning, type ReviewLabel, type ReviewTarget, type UsePublishedFix, type Way } from './publish-facts';
+import { type Blocker, type BlockerLink, type Compare, type Fix, type KindLabel, type Ledger, type LedgerRow, type Picture, type PublishWarning, type ReviewLabel, type ReviewTarget, type SeriesSet, type StripEntry, type UsePublishedFix, type Way } from './publish-facts';
 import { textDiff } from './text-diff';
 import { fileParts, shortIdOf } from './inbox-view';
-import { rowId as photoRowId, seriesName } from './series-view';
+import { describeHref, rowId as photoRowId, seriesName } from './series-view';
 import { dayToken } from './publish-history';
 
 /**
@@ -350,7 +350,10 @@ export function summaryOf(change: CatalogChange, input: Pick<LedgerInput, 'activ
         const name = names.series(record.id);
         const chapterId = chapterIdOf(field);
         if (chapterId !== null) return chapterSummary(change, chapterId, name, input, names);
-        if (category === 'new') return `${name} is published, with ${String((after as Record<string, Json>)?.photoCount ?? 0)} photographs`;
+        if (category === 'new') {
+            const held = Number((after as Record<string, Json>)?.photoCount ?? 0);
+            return `${name} is published, with ${held} ${held === 1 ? 'photograph' : 'photographs'}`;
+        }
         if (category === 'removed') return `${name} leaves the site`;
         if (category === 'visibility') return names.deleted(record.id) ? `You deleted ${name}, so it leaves the site` : `${name} is ${String(after)}, so it leaves the site`;
         if (category === 'route') return `${name}: its address changes`;
@@ -424,7 +427,7 @@ function chapterSummary(change: CatalogChange, chapterId: string, name: string, 
 }
 
 /** Before and after, only where they help judgment (scope, Visual). */
-function compareOf(change: CatalogChange, input: LedgerInput, names: Names): { compare?: Compare } {
+export function compareOf(change: CatalogChange, input: LedgerInput, names: Names): { compare?: Compare } {
     const { record, field, category } = change;
     if (category === 'derived' || category === 'missing' || category === 'removed' || category === 'route' || category === 'visibility') return {};
     if (record.kind === 'photo') {
@@ -545,6 +548,8 @@ function undescribed(change: CatalogChange, input: Pick<LedgerInput, 'candidate'
 
 const NO_DESCRIPTION = 'It has no description yet.';
 
+const itemHref = (eventId: string) => `/curation/inbox?item=${eventId}#item`;
+
 /** Where a description is written: the photograph's `new` item, the one kind that holds one. A settled item has to be reopened first, and the detail says so. */
 function describeItem(photoId: string, review: ReviewContext): InboxItem | null {
     const id = inboxItemFor(review, photoId);
@@ -552,7 +557,15 @@ function describeItem(photoId: string, review: ReviewContext): InboxItem | null 
     return item?.type === 'new' ? item : null;
 }
 
+/** Where a series that holds the photograph describes it, a published one first, or null when none does. */
+function describePage(photoId: string, { layer }: Pick<LedgerInput, 'layer'>): string | null {
+    const holders = layer.series.filter((series) => series.photoIds.includes(photoId) && SERIES_ID_RE.test(series.id));
+    const holder = holders.find((series) => series.visibility === 'published') ?? holders[0];
+    return holder ? describeHref(holder.id, photoId) : null;
+}
+
 function undescribedDetail(change: CatalogChange, input: LedgerInput): string {
+    if (describePage(change.record.id, input)) return `${NO_DESCRIPTION} Write one, or mark it decorative.`;
     const item = describeItem(change.record.id, input.review);
     if (!item) return NO_DESCRIPTION;
     return `${NO_DESCRIPTION} ${item.status === 'open' || item.status === 'deferred' ? 'Write one in its Inbox item, or mark it decorative.' : 'Reopen its Inbox item to write one, or to mark it decorative.'}`;
@@ -605,7 +618,8 @@ function fixOf(change: CatalogChange, input: LedgerInput, names: Names): Fix | u
     if (waiting?.eventId) return { type: 'inbox', record: waitsFor(change, waiting, input, names) ?? names.record(change.record), eventId: waiting.eventId };
     if (undescribed(change, input)) {
         const item = describeItem(change.record.id, input.review);
-        if (item) return { type: 'describe', record: names.record(change.record), eventId: item.id };
+        const href = describePage(change.record.id, input) ?? (item && itemHref(item.id));
+        if (href) return { type: 'describe', record: names.record(change.record), href, eventId: item?.id ?? null };
         return { type: 'hint', text: 'Describe it, or mark it decorative, with photos edit.', command: `photos edit ${change.record.id}` };
     }
     const open = change.review.fields.filter((entry) => entry.state !== 'reviewed');
@@ -702,7 +716,8 @@ function rowPart(change: CatalogChange, input: Pick<LedgerInput, 'active' | 'can
 function linkOf(fix: Fix | undefined, record: string): BlockerLink {
     if (!fix || fix.type === 'hint') return { type: 'row', record };
     if (fix.type === 'description') return { type: 'description', name: fix.record };
-    if (fix.type === 'inbox' || fix.type === 'describe') return { type: fix.type, record: fix.record, eventId: fix.eventId };
+    if (fix.type === 'inbox') return { type: fix.type, record: fix.record, eventId: fix.eventId };
+    if (fix.type === 'describe') return { type: fix.type, record: fix.record, href: fix.href };
     return { type: 'restamp', name: fix.record };
 }
 
@@ -819,7 +834,8 @@ function waysOf(errors: readonly Issue[], input: LedgerInput, names: Names): Way
         else if (record.kind === 'series' && /^(?:order|description)\./.test(code)) toSeries(record.id, ...(SERIES_PLACE[field] ?? ['Open the series', '']));
         else if (record.kind === 'photo' && code.startsWith('description.')) {
             const item = describeItem(record.id, input.review);
-            if (item) add({ label: 'Describe it', name: names.photo(record.id), href: `/curation/inbox?item=${item.id}#item` });
+            const href = describePage(record.id, input) ?? (item && itemHref(item.id));
+            if (href) add({ label: 'Describe it', name: names.photo(record.id), href });
         }
     }
     return ways;
@@ -861,7 +877,7 @@ function warningTarget(record: IssueRecord, input: LedgerInput, names: Names, bu
         const shown = built.rows.get(rowId)?.fix;
         if (shown?.type === 'description') return { record: name, link: { type: 'description', rowId, name: shown.record } };
         const fix = shown ?? fixOf(change, input, names);
-        if (fix?.type === 'inbox' || fix?.type === 'describe') inbox ??= { type: 'inbox', eventId: fix.eventId, name: fix.record };
+        if ((fix?.type === 'inbox' || fix?.type === 'describe') && fix.eventId) inbox ??= { type: 'inbox', eventId: fix.eventId, name: fix.record };
         else if (fix?.type === 'description' && fix.inboxItem) inbox ??= { type: 'inbox', eventId: fix.inboxItem, name: fix.record };
     }
     return { record: name, link: inbox };
@@ -885,6 +901,85 @@ function missingFile(issue: Issue, input: LedgerInput, names: Names): PublishWar
         hint: null,
         link: item ? { type: 'inbox', eventId: item.id, name } : null,
     };
+}
+
+/** The most pictures a set shows of its series. */
+const STRIP_MOST = 24;
+
+/**
+ * The series as it will be, in small pictures. A long one shows the places around what changes, so a move near its
+ * end is seen; a new one starts at the start.
+ */
+function stripOf(photoIds: readonly string[], changed: ReadonlyMap<string, { was?: number }> | null, input: LedgerInput): Pick<SeriesSet, 'strip' | 'after'> {
+    const whole = changed === null || photoIds.length <= STRIP_MOST;
+    const near = (index: number) => whole || photoIds.slice(Math.max(0, index - 1), index + 2).some((id) => changed.has(id));
+    const strip = photoIds.flatMap((id, index): StripEntry[] => {
+        if (!near(index)) return [];
+        const change = changed?.get(id);
+        return [{ at: index + 1, src: pictureOf(input.candidate.photos.find((photo) => photo.id === id), input.media.draft, '')?.src ?? null, ...(change ? { changed: true as const, ...change } : {}) }];
+    }).slice(0, STRIP_MOST);
+    return { strip, after: photoIds.length - (strip.at(-1)?.at ?? 0) };
+}
+
+/**
+ * What each series' photographs do, told once per series: a new series and all it brings, or two or more photographs
+ * that join or move in one. A single one keeps its own row and says it better.
+ */
+function setsOf(authored: readonly LedgerRow[], built: Built, input: LedgerInput, names: Names): SeriesSet[] {
+    type Found = { kind: SeriesSet['kind']; seriesId: string; rows: string[]; described: string[]; changed: Map<string, { was?: number }> };
+    const found = new Map<string, Found>();
+    const heads = new Map<string, string>();
+    const add = (kind: SeriesSet['kind'], seriesId: string, rowId: string, photoId: string, change: { was?: number }) => {
+        const key = `${kind} ${seriesId}`;
+        const set: Found = found.get(key) ?? { kind, seriesId, rows: [], described: [], changed: new Map() };
+        set.rows.push(rowId);
+        if (kind !== 'moved' && input.candidate.photos.find((photo) => photo.id === photoId)?.alt?.kind === 'described') set.described.push(rowId);
+        set.changed.set(photoId, change);
+        found.set(key, set);
+    };
+    for (const { id } of authored) {
+        const { record, field, category } = built.change.get(id)!;
+        if (record.kind === 'series' && category === 'new' && field === '') heads.set(record.id, id);
+    }
+    for (const { id } of authored) {
+        const { record, field, category, before } = built.change.get(id)!;
+        if (record.kind === 'series' && category === 'moved' && field.startsWith('photoIds[')) {
+            const was = (before as Record<string, Json> | null)?.position;
+            add('moved', record.id, id, field.slice('photoIds['.length, -1), typeof was === 'number' ? { was } : {});
+        }
+        if (record.kind === 'photo' && category === 'new') {
+            const at = placementOf(input.candidate, record.id);
+            if (at) add(heads.has(at.seriesId) ? 'new' : 'added', at.seriesId, id, record.id, {});
+        }
+    }
+    return [...found.values()].filter(({ rows }) => rows.length > 1).map(({ kind, seriesId, rows, described, changed }): SeriesSet => {
+        const series = names.series(seriesId);
+        const photoIds = input.candidate.series.find((entry) => entry.id === seriesId)?.photoIds ?? [];
+        return {
+            id: `set-${rows[0]}`,
+            kind,
+            series,
+            head: heads.get(seriesId) ?? null,
+            summary: kind === 'moved' ? `${series}: ${rows.length} photographs move` : `Add ${rows.length} photographs to ${series}`,
+            rows,
+            ...(described.length > 0 ? { described } : {}),
+            // In a new series everything is new, so nothing is marked.
+            ...stripOf(photoIds, kind === 'new' ? null : changed, input),
+        };
+    });
+}
+
+/** The rows with each set's together, where its first one is. */
+function inSets(rows: readonly LedgerRow[], sets: readonly SeriesSet[]): LedgerRow[] {
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const setOf = new Map(sets.flatMap((set) => [...(set.head ? [set.head] : []), ...set.rows].map((id) => [id, set] as const)));
+    const placed = new Set<string>();
+    return rows.flatMap((row) => {
+        const set = setOf.get(row.id);
+        const ids = (set ? [...(set.head ? [set.head] : []), ...set.rows] : [row.id]).filter((id) => !placed.has(id));
+        for (const id of ids) placed.add(id);
+        return ids.map((id) => byId.get(id)!);
+    });
 }
 
 /**
@@ -987,16 +1082,24 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
 
     const ledger: Ledger = { authored: [], derived: [], health: [] };
     for (const [rowId, row] of built.rows) ledger[built.group.get(rowId) ?? 'authored'].push(row);
+    const sets = setsOf(ledger.authored, built, input, names);
+    if (sets.length > 0) {
+        ledger.authored = inSets(ledger.authored, sets);
+        ledger.sets = sets;
+    }
     // The list follows the ledger's order, so Tab meets the blockers in the order of the rows they name; a rule with no row comes last.
     const order = [...ledger.authored, ...ledger.derived, ...ledger.health].map((row) => row.id);
     const rank = (blocker: Blocker) => (blocker.rowId === null ? order.length : order.indexOf(blocker.rowId));
     blockers.sort((a, b) => rank(a) - rank(b));
     const warnings = warned.map((issue): PublishWarning => {
         const missing = missingFile(issue, input, names);
-        if (missing) return missing;
+        const photoId = missing ? missing.key.split(' ')[1] : issue.record.kind === 'photo' ? issue.record.id : null;
+        const about = photoId === null ? [] : [...built.change].filter(([, { record, field }]) => (record.kind === 'photo' && record.id === photoId) || (record.kind === 'series' && field === `photoIds[${photoId}]`)).map(([rowId]) => rowId);
+        const aboutRows = about.length > 0 ? { rows: about } : {};
+        if (missing) return { ...missing, ...aboutRows };
         const field = fieldName({ record: issue.record, field: baseField(issue.field) });
         const { record, link } = warningTarget(issue.record, input, names, built);
-        return { key: `${issue.code} ${issue.record.kind} ${issue.record.id} ${issue.field}`, record, field, message: named(issue.message, names), hint: issue.hint ? named(issue.hint, names) : null, link };
+        return { key: `${issue.code} ${issue.record.kind} ${issue.record.id} ${issue.field}`, record, field, message: named(issue.message, names), hint: issue.hint ? named(issue.hint, names) : null, link, ...aboutRows };
     });
     return { ledger, blockers, warnings };
 }
@@ -1029,7 +1132,7 @@ export function panelTarget(diff: CatalogDiff, candidate: CandidateContent, acti
     return { seriesId: best, photoId };
 }
 
-/** The panel's lines: the series and its counts, and one line on its copy. */
+/** The panel's lines: the series and its counts, and what changes in its copy, or nothing. */
 export function panelLines(diff: CatalogDiff, candidate: CandidateContent, active: RevisionContent, seriesId: string | null, names: Names): { count: string; copyLine: string } {
     // With no series left to open, the panel shows the draft's Work, which a series that leaves has changed.
     const gone = active.series.filter((was) => !candidate.series.some((series) => series.id === was.id));
@@ -1043,7 +1146,5 @@ export function panelLines(diff: CatalogDiff, candidate: CandidateContent, activ
     // A series the live revision lacks has published nothing to keep.
     if (now && !was) return { count, copyLine: /\S/.test(now.statement) ? 'New series.' : 'New series. It has no statement yet.' };
     const touched = (field: string) => diff.changes.some((change) => change.visible && change.record.kind === 'series' && change.record.id === seriesId && change.field === field);
-    const statement = touched('statement') ? 'The statement changes.' : 'The statement stays as published.';
-    const short = touched('shortStatement') ? ' The short statement changes.' : '';
-    return { count, copyLine: `${statement}${short}` };
+    return { count, copyLine: [touched('statement') ? 'The statement changes.' : '', touched('shortStatement') ? 'The short statement changes.' : ''].filter(Boolean).join(' ') };
 }

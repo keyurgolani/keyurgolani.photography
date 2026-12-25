@@ -51,6 +51,8 @@ describe('the public routes', () => {
         const preview = curator.filter((file) => file.startsWith('app/curation/preview/'));
         expect(preview).toEqual(expect.arrayContaining(['app/curation/preview/[draftId]/page.tsx', 'app/curation/preview/[draftId]/site/page.tsx']));
         expect(curator.filter((file) => !preview.includes(file))).toEqual([
+            // Round five: the pictures made since the Inbox loaded, behind requireCurator().
+            'app/api/curation/inbox/pictures/route.ts',
             // #14 (v2.0.0 A8): the summary the Inbox's poll reads, behind requireCurator().
             'app/api/curation/inbox/summary/route.ts',
             'app/api/curation/login/route.ts',
@@ -62,6 +64,8 @@ describe('the public routes', () => {
             'app/curation/PressLost.tsx',
             'app/curation/SignOut.tsx',
             'app/curation/inbox/ArrivalStrip.tsx',
+            // Round five: a row's picture that is still being made.
+            'app/curation/inbox/ArrivingPicture.tsx',
             // #14 (v2.0.0 A8): the bulk form, the error summary, and the poll with its offline state.
             'app/curation/inbox/BulkActions.tsx',
             'app/curation/inbox/DraftNote.tsx',
@@ -70,6 +74,8 @@ describe('the public routes', () => {
             'app/curation/inbox/EventBadge.tsx',
             // The list's header and its filters' fold.
             'app/curation/inbox/FilterFold.tsx',
+            // Round five: a folder's heading, which ticks its rows.
+            'app/curation/inbox/FolderPick.tsx',
             // Opens the next item inside the page after an approval.
             'app/curation/inbox/InPage.tsx',
             'app/curation/inbox/InboxDetailView.tsx',
@@ -81,6 +87,8 @@ describe('the public routes', () => {
             'app/curation/inbox/LibraryNotice.tsx',
             'app/curation/inbox/LocalTime.tsx',
             'app/curation/inbox/MoreSummary.tsx',
+            // Round five: New series… in the Inbox's lists of series.
+            'app/curation/inbox/NewSeriesTitle.tsx',
             // Round four: words typed before an item changed, offered above the field they were typed in.
             'app/curation/inbox/OlderWords.tsx',
             'app/curation/inbox/ReturnToRow.tsx',
@@ -91,7 +99,9 @@ describe('the public routes', () => {
             'app/curation/inbox/arrivalSlot.ts',
             'app/curation/inbox/journey.ts',
             'app/curation/inbox/loading.tsx',
+            'app/curation/inbox/newSeries.ts',
             'app/curation/inbox/page.tsx',
+            'app/curation/inbox/ticks.ts',
             // #14: the wait for hydration that the Inbox's bulk and item forms share.
             'app/curation/inbox/useHydrated.ts',
             // Round four: what this tab keeps of a reason, a path or a new series' title.
@@ -104,20 +114,31 @@ describe('the public routes', () => {
             'app/curation/login/page.tsx',
             'app/curation/login/useLock.ts',
             'app/curation/page.tsx',
+            // What the live revision changed.
+            'app/curation/publish/EntryChanges.tsx',
             'app/curation/publish/HistoryContext.tsx',
             'app/curation/publish/HistorySection.tsx',
+            // Round five: the approved photographs in no series.
+            'app/curation/publish/InNoSeries.tsx',
             'app/curation/publish/PublishScreen.tsx',
+            // One series' photographs told once, and the rows that never fold away.
+            'app/curation/publish/SeriesSet.tsx',
             'app/curation/publish/actions.ts',
+            'app/curation/publish/changed-load.ts',
+            'app/curation/publish/comparison.tsx',
             'app/curation/publish/history-load.ts',
             'app/curation/publish/jump.ts',
             'app/curation/publish/load.ts',
             'app/curation/publish/page.tsx',
+            'app/curation/publish/useInTheOpen.ts',
             // What Put it back did, on the page of the series it brought back.
             'app/curation/series/BackNotice.tsx',
             'app/curation/series/ChapterEditor.tsx',
             'app/curation/series/CoverForm.tsx',
             'app/curation/series/DeleteSeries.tsx',
             'app/curation/series/DeletedSeries.tsx',
+            // Round five (curator-2): the photographs with no description, one after another, over the same form and action.
+            'app/curation/series/DescribeView.tsx',
             'app/curation/series/NewSeriesForm.tsx',
             // Round four: the photographs under each list that names them.
             'app/curation/series/PhotoStrip.tsx',
@@ -132,6 +153,7 @@ describe('the public routes', () => {
             'app/curation/series/Thumbnail.tsx',
             'app/curation/series/Turns.tsx',
             'app/curation/series/WorkOrder.tsx',
+            'app/curation/series/[seriesId]/ViewChange.tsx',
             'app/curation/series/[seriesId]/page.tsx',
             'app/curation/series/actions.ts',
             'app/curation/series/deletePressed.ts',

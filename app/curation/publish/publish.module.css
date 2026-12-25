@@ -1039,3 +1039,62 @@
 .collapse[open] > .collapseSummary .chevron {
   transform: none;
 }
+
+/* One series' photographs told once (r5 curator-6): the series in small
+   pictures at their own shape, what moves or joins outlined, and its place. */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin: 0.625rem 0 0.25rem;
+  color: var(--gah-ink-muted);
+  font-size: var(--gah-type-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.stripEntry {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.stripPhoto {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+}
+
+.stripPhoto img,
+.stripNone {
+  display: block;
+  width: auto;
+  height: 3rem;
+  max-width: 9rem;
+  object-fit: contain;
+}
+
+.stripNone {
+  width: 3rem;
+  border: 1px dashed var(--curator-rule);
+}
+
+.stripEntry[data-changed] {
+  color: var(--gah-ink);
+}
+
+.stripEntry[data-changed] :is(img, .stripNone) {
+  outline: 2px solid var(--curator-tone-change-ink);
+  outline-offset: 2px;
+}
+
+.stripGap,
+.stripMore {
+  align-self: center;
+}
+
+/* The entry around a fold draws its last line. */
+.row .collapse .row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}

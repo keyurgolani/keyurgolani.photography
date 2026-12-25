@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { requireCurator } from '@/lib/curation/auth';
 import { runInboxBulk } from '@/lib/curation/inbox-bulk';
 import { runInboxAction } from '@/lib/curation/inbox-form';
-import type { BulkKind, InboxActionKind, InboxActionState, InboxBulkState } from '@/lib/curation/inbox-view';
+import { BULK_KINDS, type BulkKind, type InboxActionKind, type InboxActionState, type InboxBulkState } from '@/lib/curation/inbox-view';
 
 /**
  * The inbox's server actions, one per 14-1 action, #118's three for #17's
@@ -80,6 +80,17 @@ export async function releaseItem(_previous: InboxActionState, form: FormData): 
     return settle('release', form);
 }
 
+/** r5: leave an approved photograph in no series out on purpose, and list it again. Neither touches the item or the draft. */
+export async function leaveOutItem(_previous: InboxActionState, form: FormData): Promise<InboxActionState> {
+    await requireCurator();
+    return settle('leaveOut', form);
+}
+
+export async function listAgainItem(_previous: InboxActionState, form: FormData): Promise<InboxActionState> {
+    await requireCurator();
+    return settle('listAgain', form);
+}
+
 /** m-257: the answer to an ambiguous match: one of the photographs its file may be, or a new one. The watcher applies it. */
 export async function resolveItem(_previous: InboxActionState, form: FormData): Promise<InboxActionState> {
     await requireCurator();
@@ -87,7 +98,7 @@ export async function resolveItem(_previous: InboxActionState, form: FormData): 
 }
 
 /**
- * #14 (v2.0.0 A8): the list's bulk Decide later, Leave unassigned and Put in series. The form's submit button names which as
+ * #14 (v2.0.0 A8): the list's bulk Decide later, Leave unassigned, Put in series, Leave out on purpose and List again. The form's submit button names which as
  * `intent`; anything else is refused before any item is read. Each checked row carries its own item and version, and
  * lib/curation/inbox-bulk.ts runs them one by one through the same writers and checks as a single action, capped at
  * one page. The page refreshes when any went through.
@@ -95,7 +106,7 @@ export async function resolveItem(_previous: InboxActionState, form: FormData): 
 export async function bulkItems(_previous: InboxBulkState, form: FormData): Promise<InboxBulkState> {
     await requireCurator();
     const intent = form instanceof FormData ? form.get('intent') : null;
-    const kind: BulkKind | null = intent === 'defer' || intent === 'unassigned' || intent === 'series' ? intent : null;
+    const kind = BULK_KINDS.find((one) => one === intent) ?? null;
     const state = await runInboxBulk(kind ?? ('none' as BulkKind), form);
     if (state.status === 'done' || state.status === 'partial') revalidatePath('/curation/inbox');
     return state;

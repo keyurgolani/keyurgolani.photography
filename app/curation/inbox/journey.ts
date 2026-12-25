@@ -45,6 +45,8 @@ export interface Arrival {
     fromName: string;
     /** The action's own answer. */
     message: string;
+    /** It approved the photograph into no series, so the way back to it is to put it in one. */
+    noSeries?: boolean;
     at: number;
 }
 
@@ -184,7 +186,7 @@ export function takeArrival(to: string | null): Arrival | null {
     }
     const at = value.at as number;
     if (Date.now() - at > ARRIVAL_MS || at > Date.now() + 1_000) return null;
-    return { to, from: value.from as string, fromName: (value.fromName as string).slice(0, 300), message: (value.message as string).slice(0, 1_000), at };
+    return { to, from: value.from as string, fromName: (value.fromName as string).slice(0, 300), message: (value.message as string).slice(0, 1_000), ...(value.noSeries === true ? { noSeries: true } : {}), at };
 }
 
 /**
@@ -305,10 +307,13 @@ export function carryDraft(id: string, from: number, to: number): void {
 /** Where New series keeps what its last press was sent as: nothing the curator typed. */
 export const NEW_SERIES_KEY = 'new-series:key';
 
+/** The same for New series… in the Inbox's lists (newSeries.ts), whose press is another form's. */
+export const INBOX_SERIES_KEY = 'new-series:inbox-key';
+
 /** Whether this tab holds anything typed or chosen and not saved, which signing out would clear. */
 export function holdsDrafts(): boolean {
     try {
-        return Object.keys(window.sessionStorage).some((key) => key.startsWith(DRAFT_PREFIX) && key !== DRAFT_PREFIX + NEW_SERIES_KEY);
+        return Object.keys(window.sessionStorage).some((key) => key.startsWith(DRAFT_PREFIX) && key !== DRAFT_PREFIX + NEW_SERIES_KEY && key !== DRAFT_PREFIX + INBOX_SERIES_KEY);
     } catch {
         return false;
     }

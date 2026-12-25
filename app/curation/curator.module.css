@@ -262,6 +262,11 @@
   color: var(--gah-ink-muted);
 }
 
+/* One still being made: the square its picture lands in, with nothing crossed out. */
+.thumb[data-thumb='making'] {
+  border: 1px solid var(--curator-rule);
+}
+
 .itemText {
   display: flex;
   min-width: 0;
@@ -1838,6 +1843,29 @@ main.state {
   display: none;
 }
 
+/* New series…'s title goes under the list, on the row of the button that makes it. */
+.bulkInto > .newSeriesTitle {
+  display: contents;
+}
+
+.bulkInto > .newSeriesTitle > * {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.bulkInto > .newSeriesTitle > .control {
+  grid-area: 4 / 1;
+}
+
+.bulkInto > .newSeriesTitle ~ .button {
+  grid-area: 4 / 2;
+}
+
+/* What's under the field keeps clear of its focus ring. */
+.newSeriesTitle > .control + p {
+  margin-top: calc(var(--focus-ring-width) + var(--focus-ring-offset) + 0.25rem);
+}
+
 /* The bar stands taller while it asks. */
 .list:has(> .bulk[data-picked] > .bulkInto:not([hidden])) > :not(.bulk) :is(li, .item, .pickBox) {
   scroll-margin-bottom: 16rem;
@@ -1983,6 +2011,51 @@ main.state {
 .pickBox:focus-visible {
   outline-offset: calc(-1 * var(--focus-ring-width));
   box-shadow: inset 0 0 0 calc(var(--focus-ring-width) + var(--focus-ring-offset)) var(--focus-ring-dark) !important;
+}
+
+/* A folder's heading that ticks its rows: its box over theirs, and how many there are at the end. */
+.folderPick {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 44px;
+  padding-inline-end: 1rem;
+  border-bottom: 1px solid var(--curator-rule);
+  color: var(--gah-ink-soft);
+  font-size: var(--gah-type-label);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.folderCount {
+  padding-inline-start: 0.75rem;
+  color: var(--gah-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Some of its rows. */
+.folderPick .pickBox:indeterminate::after {
+  grid-area: 1 / 1;
+  justify-self: center;
+  width: 10px;
+  height: 2px;
+  background: var(--gah-ink);
+  content: '';
+}
+
+@media (forced-colors: active) {
+  .folderPick {
+    justify-items: center;
+  }
+
+  .folderPick > span:first-of-type {
+    justify-self: start;
+  }
+
+  .folderPick .pickBox:indeterminate::after {
+    content: none;
+  }
 }
 
 /* #14 (A8): Previous and Next page, under the rows. */
