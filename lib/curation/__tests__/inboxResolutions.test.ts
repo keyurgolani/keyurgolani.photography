@@ -35,7 +35,7 @@ import { clock, createMissingWorld, removeMissingTemplate, type MissingWorld } f
 import { createWorld, makeImages, P_PATH, quiet, removeTemplate, replacementEventId, treeBytes, type Images, type World } from './replacementWorld';
 
 /**
- * A5 (#14 and #17): the Inbox's resolutions and replacement facts, the
+ * #14 and #17: the Inbox's resolutions and replacement facts, the
  * archived restore, `landscape-rot6.jpg` through the Inbox, and the curation
  * event schema's version 2, which v1.7.x reads as a newer build's.
  */
@@ -108,7 +108,7 @@ describe('the curation event schema', () => {
             const stamped = schemaVersionFor(sample);
             expect(stamped === 1, JSON.stringify(sample.decisions)).toBe(v1Reads(sample));
         }
-        // m-256: a saved title alone is version 3's, which v2.0 and v2.1 read as a newer build's.
+        // A saved title alone is version 3's, which v2.0 and v2.1 read as a newer build's.
         const edits = { editedAt: event.observedAt, editedBy: ACTOR };
         expect(schemaVersionFor({ ...event, edits })).toBe(1);
         expect([{ title: 'Low tide' }, { title: null }].map((title) => schemaVersionFor({ ...event, edits: { ...edits, ...title } }))).toEqual([3, 3]);
@@ -415,7 +415,7 @@ describe('a missing photograph', { timeout: 60_000 }, () => {
         const shown = (await runCurationCli(['show', w.missingId], { dataRoot: w.root, libraryRoot: w.lib.root }, {})).output;
         expect(shown).toContain('Suggested: edits/landscape.jpg has its file name');
         const missing = await w.event(w.missingId);
-        // A suggestion is the owner's to pick: only a file at the photograph's last path binds with no --path (A5 review).
+        // A suggestion is the owner's to pick: only a file at the photograph's last path binds with no --path (#192's review).
         expect(await bindReplacement({ root: w.root, eventId: missing.id, expectedVersion: missing.version, expectedBase: w.revisionId, actor: ACTOR })).toMatchObject({ ok: false, code: 'needs-choice' });
         const bound = await bindReplacement({ root: w.root, eventId: missing.id, expectedVersion: missing.version, expectedBase: w.revisionId, actor: ACTOR, path: 'edits/landscape.jpg' });
         expect(bound).toMatchObject({ ok: true });
@@ -507,7 +507,7 @@ describe('landscape-rot6.jpg through the Inbox', { timeout: 60_000 }, () => {
     });
 });
 
-describe('A5 review', { timeout: 60_000 }, () => {
+describe('the #192 review', { timeout: 60_000 }, () => {
     const cliIn = (w: MissingWorld, args: string[]) => runCurationCli(args, { dataRoot: w.root, libraryRoot: w.lib.root }, { PHOTOS_ACTOR: ACTOR });
     const newItemOf = async (w: MissingWorld, photoId: string) => (await listEvents(w.root)).events.find((entry) => entry.type === 'new' && entry.photoId === photoId) as CurationEvent;
     const rejectedDir = (w: MissingWorld) => path.join(identityPaths(w.root).decisions, 'rejected');
@@ -663,7 +663,7 @@ describe('A5 review', { timeout: 60_000 }, () => {
     });
 });
 
-describe('A5 review: answers to an ambiguous item', () => {
+describe('the #192 review: answers to an ambiguous item', () => {
     it('refuse a photograph an archive or a bind already waits for', async () => {
         fixture = await createCurationFixture();
         const f = fixture;
@@ -691,7 +691,7 @@ describe('A5 review: answers to an ambiguous item', () => {
     });
 });
 
-describe('A5 review: version stamping', () => {
+describe('the #192 review: version stamping', () => {
     const FROZEN = path.join(REPO, 'lib/curation/events-v1.ts');
 
     it('reads against a frozen copy of v1.7.0\'s schema that never changes', () => {

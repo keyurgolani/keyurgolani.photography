@@ -32,7 +32,7 @@ export async function reviewNow(
     fields: readonly string[],
     known: { pointer?: ActivePointer | null; active?: RevisionFile | null; layer?: WorkingLayer } = {},
 ): Promise<{ field: string; state: FieldReviewState; inbox: FieldReviewState | null }[]> {
-    // A caller holding the lock passes what it already read (A9 review), so one check sees one pointer.
+    // A caller holding the lock passes what it already read (#198's review), so one check sees one pointer.
     const pointer = known.pointer !== undefined ? known.pointer : await readActivePointer(root);
     const layer = known.layer ?? (await readWorkingLayer(root));
     const active = known.active !== undefined ? known.active : pointer ? await readRevisionFile(root, pointer.revisionId) : null;
@@ -113,7 +113,7 @@ export async function markAllReviewed(inputs: readonly MarkReviewedInput[], opti
                 throw new ReviewRefusedError('active-moved', `The live revision is ${pointer?.revisionId ?? 'none'} now, not ${baseRevisionId ?? 'none'}.`);
             }
             // `reviewedAt` is taken before the fresh reads that check the fields, so an inbox replacement observed after
-            // them is newer than the stamp and still reads as `newer-item` (16-3's high review N2).
+            // them is newer than the stamp and still reads as `newer-item` (#16's high review).
             const reviewedAt = new Date().toISOString();
             const checked: AuthoredRecord[] = [];
             for (const { record: ref, version, hashes } of inputs) {

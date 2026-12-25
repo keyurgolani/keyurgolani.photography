@@ -48,12 +48,12 @@
 }
 
 /* In Black the visitor's site has no ground of its own to end on, so the embedded frame closes with the same strong
-   line its toolbar opens with (the design review's P2-3). Dark keeps the summary box's fill as the edge. */
+   line its toolbar opens with (the design review). Dark keeps the summary box's fill as the edge. */
 :global(html[data-theme='black']) .frame[data-embedded='true'] {
   border-bottom: 1px solid var(--gah-rule-strong);
 }
 
-/* A9: the full preview's toolbar: the short hash, the size presets and the way back. It wraps on a phone, and it opens
+/* #198: the full preview's toolbar: the short hash, the size presets and the way back. It wraps on a phone, and it opens
    the page as tall as its 44 px controls, so it keeps the focus ring's own room above and below them, or a preset's
    ring would go above the viewport (contract rule 4). The Publish panel's toolbar, the marker alone, keeps the styles
    it had (Dark parity). */

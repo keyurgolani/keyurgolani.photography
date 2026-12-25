@@ -77,7 +77,7 @@ const absolute = () => [fixture.root, fs.realpathSync(fixture.root)];
 const versionOf = async (kind: 'series' | 'photo', id: string) => (await readAuthoredRecord(fixture.root, kind, id))?.version;
 
 describe('photos diff', () => {
-    // A9's review (should-fix 5): the JSON carries a series' positions as the text does.
+    // #198's review (should-fix 5): the JSON carries a series' positions as the text does.
     it("carries a series' derived row's positions in --json", async () => {
         const data = await json();
         const derived = data.rows.find((row) => row.record.kind === 'series' && row.record.id === SALT_ROADS && row.field === 'derived');

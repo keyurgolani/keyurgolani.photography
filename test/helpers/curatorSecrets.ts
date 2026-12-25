@@ -1,5 +1,5 @@
 /**
- * Test values for the curator's two secret files (#14's 14-2): a passphrase
+ * Test values for the curator's two secret files (#14): a passphrase
  * made fresh for each set, its scrypt hash, and 32 random bytes of session
  * secret, written owner read-only to a temp folder outside the repository.
  * Nothing here is a real credential, and no test prints one.

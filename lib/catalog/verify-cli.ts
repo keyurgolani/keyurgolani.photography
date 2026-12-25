@@ -15,13 +15,13 @@ import { damagedText, MAX_RECORD_BYTES, readVerifyRecord, verifyCatalog, verifyR
  * (verifyBoundary.test.ts). Runs on demand only: no watcher, publish, or
  * web process runs it.
  *
- * #181's A7: a `--revision` run that passes a revision the record fails
+ * #181: a `--revision` run that passes a revision the record fails
  * replaces that one entry, stamped with its own `checkedAt`, so the
  * rollback it refused can go ahead. It never records a failure, never
  * touches another entry or the run's own `checkedAt`, and writes nothing
  * when there is no record, no failure to clear, or a record it can't read.
  *
- * The A7 review: both writes, a full run's and a clear, take a short lock
+ * #194's review: both writes, a full run's and a clear, take a short lock
  * of their own, VERIFY_RECORD_LOCK, never the catalog lock, and read the
  * record again under it. A clear goes ahead only when this pass started
  * after the recorded run finished, so it never writes an older pass over a

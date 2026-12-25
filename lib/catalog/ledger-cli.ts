@@ -30,7 +30,7 @@ import { AuthoredWriteError } from './working-layer-writer';
  * printed, so a review always covers what the owner saw. It never clears a
  * suggested description, a row its Inbox item settles, or a rebase conflict,
  * and has no `--all` (#182's owner choice): each row is named on its own.
- * `photos review --use-published <changeId>` (A9) puts the live revision's
+ * `photos review --use-published <changeId>` (#198) puts the live revision's
  * value of one row's field back into the draft instead, through the writer
  * the Publish screen's "Use the published value" calls.
  */
@@ -237,7 +237,7 @@ export interface DiffJsonRow {
     before: CatalogChange['before'];
     after: CatalogChange['after'];
     fields?: string[];
-    /** A series' derived row: the photographs a move shifts (A9). */
+    /** A series' derived row: the photographs a move shifts (#198). */
     positions?: CatalogChange['positions'];
     causedBy?: string;
     visible: boolean;
@@ -252,7 +252,7 @@ export interface DiffJsonRow {
     reason: string | null;
     /** The rows marked with it, which photos review wants named too. */
     sharedWith: string[];
-    /** Whether photos review --use-published can put the live revision's value back for it (A9). */
+    /** Whether photos review --use-published can put the live revision's value back for it (#198). */
     usePublished: boolean;
 }
 

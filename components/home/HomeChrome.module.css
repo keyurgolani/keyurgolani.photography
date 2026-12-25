@@ -99,7 +99,7 @@
    portrait (42). It scrolls when large text needs more room, with room for a
    phone's home indicator. */
 .chrome {
-  /* Inside the print in every theme (P2-2): today's 1.5rem and gutter are the floor, so Dark doesn't move. */
+  /* Inside the print in every theme: today's 1.5rem and gutter are the floor, so Dark doesn't move. */
   --home-print-corner: max(1.5rem, calc(var(--gah-stage-inset, 0px) + 0.75rem));
   --home-print-inline: max(var(--site-gutter), calc(var(--gah-stage-inset, 0px) + 0.75rem));
   position: fixed;
@@ -166,8 +166,8 @@
 
 /* The wash under an upright phone's copy, below. Wider than that there is none in any theme: a wash across the whole height
    took the sky and the left third of the photograph with it, where nothing is written, so the title's panel
-   (CatalogHome.module.css, at --gah-panel-alpha) carries the text alone (R2-P2-5). It's clipped to the print, so it
-   never paints a theme's margin or Bright's frame line (P1-1). */
+   (CatalogHome.module.css, at --gah-panel-alpha) carries the text alone. It's clipped to the print, so it
+   never paints a theme's margin or Bright's frame line. */
 .vignette {
   position: fixed;
   inset: var(--gah-stage-inset, 0px);

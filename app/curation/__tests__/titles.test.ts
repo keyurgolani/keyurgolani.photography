@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// What the browser's tab says on an item and a series (m-280): its own name first, and the screen's when there's none to say.
+// What the browser's tab says on an item and a series: its own name first, and the screen's when there's none to say.
 
 const reads = vi.hoisted(() => ({ guard: vi.fn(async () => ({})), item: vi.fn(), series: vi.fn() }));
 vi.mock('@/lib/curation/auth', () => ({ requireCurator: reads.guard }));

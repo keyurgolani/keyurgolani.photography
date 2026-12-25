@@ -8,7 +8,7 @@ import { manifestFiles, MANIFEST_FILE, readDirectoryManifest, type DirectoryMani
 /**
  * What an asset folder holds, read with lstat so nothing is followed through
  * a symlink: its bytes and newest change, and whether every file in it is one
- * a derivative build made, by name, size, sha256 and a single link. #181's A10 shares it between `photos gc`, which
+ * a derivative build made, by name, size, sha256 and a single link. #181 shares it between `photos gc`, which
  * deletes by it, and `photos purge`, which plans and revokes by it, so purge
  * imports no module that deletes. It only reads.
  */
@@ -142,11 +142,11 @@ export type TrashSummary =
           kind: 'folder';
           /** Each entry with its bytes, up to TRASH_LISTED of them; none over that. */
           folders: { name: string; bytes: number }[];
-          /** Every entry's name, whatever the count: read from the listing, never walked (item 49). */
+          /** Every entry's name, whatever the count: read from the listing, never walked. */
           names: string[];
           count: number;
           bytes: number | null;
-          /** The entries the always-protected set names again, as a put-back photos gc --set-aside couldn't make leaves one, with the holder in words (items 40a and 49). */
+          /** The entries the always-protected set names again, as a put-back photos gc --set-aside couldn't make leaves one, with the holder in words. */
           held?: { name: string; text: string; origin: string }[];
           /** Why the holders couldn't be read, when they couldn't. */
           holdersUnknown?: string;
@@ -157,7 +157,7 @@ export type TrashSummary =
 export const TRASH_LISTED = 20;
 
 /**
- * The data root's `trash/` (#181's A10 review, items 29a and 38), for
+ * The data root's `trash/` (#181's review), for
  * `photos status`: what `photos gc --set-aside` moved there, with sizes from
  * one walk of each entry, or only how many when there are more than
  * TRASH_LISTED. Null when it is missing or empty. It reads with lstat,

@@ -42,7 +42,7 @@ import { createWatch, watchNews } from '@/lib/curation/publish-watch';
 import styles from './publish.module.css';
 
 /**
- * The curator's Publish screen (#16's 16-3): the approved Gallery After
+ * The curator's Publish screen (#16): the approved Gallery After
  * Hours mockup, on the page's view and the latest answer. One action takes
  * every form (Validate, Publish, and the two review fixes), so the page has
  * one answer at a time, in the one result slot above the sticky bar, and
@@ -63,7 +63,7 @@ const REVIEW: Record<ReviewLabel, { text: string; icon: LucideIcon; tone: 'done'
     'not-reviewed': { text: 'Not reviewed', icon: CircleAlert, tone: 'alert' },
     stale: { text: 'Stale review', icon: Clock, tone: 'alert' },
     generated: { text: 'Generated · not reviewed', icon: Sparkles, tone: 'alert' },
-    // 15-4: a field a restore's rebase left in conflict (the working.conflicts rule).
+    // #15: a field a restore's rebase left in conflict (the working.conflicts rule).
     conflict: { text: 'Conflicts with the live revision', icon: CircleAlert, tone: 'alert' },
     automatic: { text: 'Automatic', icon: RefreshCw, tone: 'quiet' },
     confirmed: { text: 'Confirmed in Inbox', icon: Link2, tone: 'quiet' },
@@ -83,7 +83,7 @@ function withCode(text: string): ReactNode {
     );
 }
 
-/** 15-4: "Restore it from History, below." as an in-page link that moves focus there. */
+/** #15: "Restore it from History, below." as an in-page link that moves focus there. */
 function withHistoryLink(text: string): ReactNode {
     const phrase = 'History, below';
     const at = text.indexOf(phrase);
@@ -140,7 +140,7 @@ interface FixContext {
     zone: string;
     open: string | null;
     busy: boolean;
-    /** `intent`: which fix was refused, so its own strip shows it (A9: a row can carry two). */
+    /** `intent`: which fix was refused, so its own strip shows it (#198: a row can carry two). */
     refusal: Refusal | null;
     dispatch: (form: FormData) => void;
     onOpen: (rowId: string, from: 'row' | 'list') => void;
@@ -344,7 +344,7 @@ function Ways({ ways }: { ways: readonly Way[] | undefined }) {
     ));
 }
 
-/** A9: Use the published value, a native submit in its own form, named for the record; the server action is the gate. */
+/** #198: Use the published value, a native submit in its own form, named for the record; the server action is the gate. */
 function UsePublishedAction({ row, fix, ctx }: { row: LedgerRow; fix: UsePublishedFix; ctx: FixContext }) {
     const ready = useHydrated();
     const refused = ctx.refusal?.rowId === row.id && ctx.refusal.intent === 'use-published' ? ctx.refusal : null;
@@ -463,7 +463,7 @@ function Row({ row, facts, ctx, children }: { row: LedgerRow; facts: DisplayFact
     );
 }
 
-/** A9: a group with more entries than this starts collapsed, in a native disclosure. One series' set is one entry. */
+/** #198: a group with more entries than this starts collapsed, in a native disclosure. One series' set is one entry. */
 export const GROUP_COLLAPSE_AFTER = 50;
 
 function Group({ heading, rows, sets = [], tone, facts, ctx }: { heading: string; rows: LedgerRow[]; sets?: SeriesSet[]; tone: 'authored' | 'derived' | 'health'; facts: DisplayFacts; ctx: FixContext }) {
@@ -866,13 +866,13 @@ interface PublishScreenProps {
      * so this client module never imports server code, not even the action's.
      */
     action: (previous: PublishState, form: FormData) => Promise<PublishState>;
-    /** 15-4's History section: the layout's last area, under the ledger (or under the panel when nothing is pending). */
+    /** #15's History section: the layout's last area, under the ledger (or under the panel when nothing is pending). */
     history?: ReactNode;
     /** The heading's line about approved photographs in no series (InNoSeries.tsx). */
     inNoSeries?: ReactNode;
     /** How many History entries the page shows and the revision it checked (`?history=`, `?check=`), which an answer keeps. */
     historyParams?: { shown: number | null; check: number | null };
-    /** A9: the read-only server action the watch asks every 60 s (./actions.ts's watchPublish), passed down like `action`. */
+    /** #198: the read-only server action the watch asks every 60 s (./actions.ts's watchPublish), passed down like `action`. */
     watch?: (input: { draftId: string; active: string }) => Promise<WatchAnswer>;
 }
 
@@ -881,7 +881,7 @@ const POINTER_MOVED: ReadonlySet<Answer['kind']> = new Set(['published', 'alread
 
 export default function PublishScreen({ view, previewHref, openFix, action, history, historyParams, inNoSeries, watch }: PublishScreenProps) {
     const [state, dispatch, pending] = useActionState(useKeptAction(action), IDLE_STATE);
-    // A9's watch: what it last announced, and the live revision once the base moved.
+    // #198's watch: what it last announced, and the live revision once the base moved.
     const [watchLine, setWatchLine] = useState('');
     const [baseMoved, setBaseMoved] = useState<RevisionFacts | null>(null);
     const announced = useRef(new Set<string>());
@@ -902,12 +902,12 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
     const [focusFix, setFocusFix] = useState(0);
     const facts = displayFacts(view, state.result, previewHref, pointerMoved ? null : baseMoved);
 
-    // A9 review: a press takes the region, and what the watch said before it isn't said again once the answer lands.
+    // #198's review: a press takes the region, and what the watch said before it isn't said again once the answer lands.
     useEffect(() => {
         if (pending) setWatchLine('');
     }, [pending]);
 
-    // A9 review: Base moved takes Validate and Publish away; focus that was on one goes to Load the latest changes.
+    // #198's review: Base moved takes Validate and Publish away; focus that was on one goes to Load the latest changes.
     useEffect(() => {
         if (!baseMoved) return;
         const active = document.activeElement;
@@ -963,7 +963,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
         dispatch,
         onOpen: (rowId, from) => {
             openedFrom.current = from;
-            // A9 review: a row in a collapsed group opens it, so the fix's heading can take focus.
+            // #198's review: a row in a collapsed group opens it, so the fix's heading can take focus.
             const row = document.getElementById(rowId);
             if (row) openAncestors(row);
             setOpen(rowId);
@@ -1036,7 +1036,7 @@ export default function PublishScreen({ view, previewHref, openFix, action, hist
 
     const n = view.draftNumber;
     const pressing = pending && sent === 'validate' ? `Checking revision ${n}.` : pending && sent === 'publish' ? `Publishing revision ${n}. Revision ${view.active.number} stays live until the switch.` : pending && sent === 'finish' ? `Finishing revision ${view.active.number}.` : '';
-    // The one live region: a waiting press first, else what the watch found since the page loaded (A9).
+    // The one live region: a waiting press first, else what the watch found since the page loaded (#198).
     const live = pressing || (pointerMoved ? '' : watchLine);
     const reverted = state.answer?.kind === 'reverted' ? state.answer.text : null;
     const finish = state.answer?.kind === 'finished' || state.answer?.kind === 'finish-refused' ? state.answer : null;

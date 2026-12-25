@@ -85,7 +85,7 @@ function Facts({ facts, total }: { facts: SeriesFacts; total: number }) {
  * end ones a link to the next series in the owner's order, by its cover and
  * its title; after the last series there's none. The sequence is
  * SeriesSequence, which shows the server's page and loads the rest on Show
- * more and, after a deep entry (`?photo=`, B5), Show earlier (#6); every
+ * more and, after a deep entry (`?photo=`, #195), Show earlier (#6); every
  * prop it takes comes from the projection's allowlist.
  * The cover and each entry link to their canonical Viewer URL. Entries carry
  * `id="photo-<photoId>"` and the cover `id="series-cover"`, so SeriesReturn
@@ -158,7 +158,7 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                 )}
 
                 {/* Keyed by revision, series, and the server's page, so a new revision's page, or another page after a refresh for
-                    ?photo= (B5), starts its own sequence and drops the old one's pages. */}
+                    ?photo= (#195), starts its own sequence and drops the old one's pages. */}
                 <SeriesSequence
                     key={`${page.catalogRevision}:${page.slug}:${page.entries[0]?.position ?? 1}`}
                     revisionId={page.catalogRevision}

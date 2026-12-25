@@ -9,7 +9,7 @@ import styles from './login.module.css';
 import ThemeMenu from '@/components/ThemeMenu';
 
 /**
- * The curator's login (#14's 14-2): the one curator page that asks for no
+ * The curator's login (#14): the one curator page that asks for no
  * session. It still gets the flag, the bind and secrets, and the `Host`
  * checks, and the curator headers. Its form posts to /api/curation/login
  * with fetch, so the browser sends the `Origin` that handler checks (see

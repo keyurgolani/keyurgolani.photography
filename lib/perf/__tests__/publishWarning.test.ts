@@ -10,7 +10,7 @@ import { budgetLines, childArgv } from '../catalog-budgets';
 import { KIB } from '../budgets';
 import { BUDGET_VARIANT_BYTES } from '../fixture';
 
-// #6's publish warning (item 13): `photos validate` prints each screen's
+// #6's publish warning: `photos validate` prints each screen's
 // read-model size for the candidate, from measureCatalogBudgets(), and warns
 // when one is over its budget. A warning, not a rule: the exit code is
 // validate's own.

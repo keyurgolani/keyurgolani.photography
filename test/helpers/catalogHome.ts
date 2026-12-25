@@ -42,7 +42,7 @@ export const HOME_ONE_LINE_TITLE = 'Coastline';
 export const HOME_LONG_STATEMENT = 'Late light on the coast road, from the harbour wall to the last dunes.';
 
 /**
- * #4's framing (v2.0.0 B7), for e2e/home-framing.spec.ts: the Home fixture with the opening photograph cropped to
+ * #4's framing (#205), for e2e/home-framing.spec.ts: the Home fixture with the opening photograph cropped to
  * `contain`, and the one after it framed on a focal point. Only publishHomeFramingFixture() in homeFixture.ts
  * publishes them, so every other Home spec, Dark parity's included, keeps centred cover crops.
  */

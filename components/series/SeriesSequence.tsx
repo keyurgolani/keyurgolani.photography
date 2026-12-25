@@ -46,7 +46,7 @@ export interface SeriesSequenceProps {
     slug: string;
     /** The series page itself, which the revision-changed notice reloads. */
     href: string;
-    /** The server's page: from position 1, or the page `?photo=` named (B5). */
+    /** The server's page: from position 1, or the page `?photo=` named (#195). */
     entries: SeriesEntry[];
     /** Every member that resolves, for the "of N" in each entry's name. */
     total: number;
@@ -186,7 +186,7 @@ function EntryList({ entries, total }: { entries: SeriesEntry[]; total: number }
 
 /**
  * The series' authored sequence (#5), in pages (#6). The server renders one
- * page, the first or, for `?photo=` (B5), the one that holds that
+ * page, the first or, for `?photo=` (#195), the one that holds that
  * photograph. Show more appends each next page and Show earlier prepends
  * each one before it, from `/api/catalog/series/<slug>/pages/<cursor>`,
  * following only the paths the server sent (each response's `nextHref` for
@@ -457,7 +457,7 @@ export default function SeriesSequence({ revisionId, slug, href, entries: server
                 {SEQUENCE_HEADING}
             </h2>
 
-            {/* Only after a deep entry (B5) does the sequence start past position 1. */}
+            {/* Only after a deep entry (#195) does the sequence start past position 1. */}
             {hasEarlier && (
                 <div className={styles.earlier} data-continuation-earlier={earlierState}>
                     <p aria-hidden="true" className={styles.moreStatus}>

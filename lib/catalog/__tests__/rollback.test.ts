@@ -599,7 +599,7 @@ describe('runRollbackCommand', { timeout: 60_000 }, () => {
     });
 });
 
-describe('fix round 1', { timeout: 60_000 }, () => {
+describe('fixes from the first review', { timeout: 60_000 }, () => {
     const args = (overrides: Partial<RollbackArgs> = {}): RollbackArgs => ({ to: { revisionNumber: 1 }, reason: 'roll back', actor: 'curator', accept: [], yes: false, ...overrides });
 
     it('rolls back off a live revision whose file is damaged, listing everything the target publishes', async () => {
@@ -746,7 +746,7 @@ describe('fix round 1', { timeout: 60_000 }, () => {
     });
 });
 
-describe('fix round 2', { timeout: 60_000 }, () => {
+describe('fixes from the second review', { timeout: 60_000 }, () => {
     const args = (overrides: Partial<RollbackArgs> = {}): RollbackArgs => ({ to: { revisionNumber: 1 }, reason: 'roll back', actor: 'curator', accept: [], yes: false, ...overrides });
 
     it('names a damaged registry relative to the data root', async () => {

@@ -6,7 +6,7 @@ import { asksForYou, IDLE_STATE, type LedgerRow, type PublishState, type ScreenV
 import { setDataDir } from '@/test/helpers/tempDataRoot';
 import { BREAKWATER_TITLE, createPublishFixture, fixBoth, publishFromCli, SALT_ROADS, type PublishFixture } from '@/test/helpers/publishFixture';
 
-// A9's review fixes (prs/A9-review-fixes.md) on the client screen, from real
+// #198's review fixes on the client screen, from real
 // page reads: a collapsed group opens for the description review, every
 // control's name is its own when one series has two moves and two chapter
 // changes, the watch's line isn't said again after a press, focus survives

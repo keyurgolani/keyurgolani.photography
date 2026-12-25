@@ -55,7 +55,7 @@ describe('ThemeMenu', () => {
     expect(button()).not.toHaveAccessibleDescription();
   });
 
-  it('holds a press made before the styles land, marked busy, and opens the menu once they do (R2-P3-3)', async () => {
+  it('holds a press made before the styles land, marked busy, and opens the menu once they do', async () => {
     render(<ThemeMenu />);
     expect(button()).not.toHaveAttribute('popovertarget');
     // The press is the page's alone: the browser's own part of it would close the menu if the styles landed mid-press.
@@ -170,7 +170,7 @@ describe('ThemeMenu', () => {
     delete (HTMLElement.prototype as { hidePopover?: unknown }).hidePopover;
   });
 
-  it("crossfades a pointer's choice and not a keyboard's (P3-12)", async () => {
+  it("crossfades a pointer's choice and not a keyboard's", async () => {
     render(<ThemeMenu />);
     const group = screen.getByRole('group', { name: 'Theme', hidden: true });
     fireEvent.pointerDown(group);
@@ -183,7 +183,7 @@ describe('ThemeMenu', () => {
     expect(setChoice).toHaveBeenLastCalledWith('bright', { animate: false });
   });
 
-  it('leaves no listener behind once a press is over (D6)', async () => {
+  it('leaves no listener behind once a press is over', async () => {
     render(<ThemeMenu />);
     // From here on, so the menu's own standing listeners aren't counted.
     const add = vi.spyOn(window, 'addEventListener');
@@ -215,7 +215,7 @@ describe('ThemeMenu', () => {
     expect(setChoice).not.toHaveBeenCalled();
   });
 
-  it('forgets a press that chose nothing, so the next arrow key does not crossfade (L1)', async () => {
+  it('forgets a press that chose nothing, so the next arrow key does not crossfade', async () => {
     render(<ThemeMenu />);
     const group = screen.getByRole('group', { name: 'Theme', hidden: true });
     // A press on the legend, or a drag off a row: no change.
@@ -226,7 +226,7 @@ describe('ThemeMenu', () => {
     expect(setChoice).toHaveBeenLastCalledWith('dark', { animate: false });
   });
 
-  it('takes no route down when the styles fail to load (L8), and asks again on the next press', async () => {
+  it('takes no route down when the styles fail to load, and asks again on the next press', async () => {
     vi.resetModules();
     let down = true;
     vi.doMock('../ThemeMenuPopoverStyles', () => {
@@ -243,7 +243,7 @@ describe('ThemeMenu', () => {
     render(<Menu />);
     fireEvent.click(button());
     expect(button()).not.toHaveAttribute('popovertarget');
-    // The press stops waiting once the load has failed, so the button isn't left busy (D5).
+    // The press stops waiting once the load has failed, so the button isn't left busy.
     await waitFor(() => expect(button()).not.toHaveAttribute('aria-busy'));
     expect(showPopover).not.toHaveBeenCalled();
     // Still down: this press asks, fails and stops waiting too.

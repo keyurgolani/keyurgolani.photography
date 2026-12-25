@@ -11,7 +11,7 @@ import { BULK_DEFER_TYPES, INBOX_PAGE_SIZE } from './inbox-list';
 import { readEvent } from './repository';
 
 /**
- * #14 (A8): the Inbox list's bulk actions, Decide later (the mockup's "Leave
+ * #14: the Inbox list's bulk actions, Decide later (the mockup's "Leave
  * in draft"), Leave unassigned and Put in series, on the rows the curator checked. Each row
  * sends its own item and the version the page showed (`items`, as
  * `evt_…:<version>`), and the form the active revision, so each item is
@@ -22,13 +22,13 @@ import { readEvent } from './repository';
  * after requireCurator() lets the request in.
  *
  * - Decide later is the page's own defer: #17's leaveInDraft(), and only for
- *   a new photograph or a file the watcher couldn't process (A8 review S1).
+ *   a new photograph or a file the watcher couldn't process (#201's review).
  *   Any other type is refused here, item by item: what Decide later does to
  *   a replacement's draft or the library is decided on that item alone.
  * - Leave unassigned approves a new photograph into the draft with no series
- *   (14-1's approve, with `keepPlaced`, so a photograph a series holds is
+ *   (#14's approve, with `keepPlaced`, so a photograph a series holds is
  *   refused), keeping any description saved on the item. An item with a
- *   series saved on it is refused under the lock (`keepSavedSeries`, S2).
+ *   series saved on it is refused under the lock (`keepSavedSeries`).
  * - Put in series approves each one into the one series the form names, as its
  *   own form does with no position picked: where its capture date puts it when
  *   that series was suggested, else at the end, one after another in the order
@@ -42,7 +42,7 @@ import { readEvent } from './repository';
  * lists it.
  */
 
-/** What bulk Decide later answers for a type it doesn't take (A8 review S1). */
+/** What bulk Decide later answers for a type it doesn't take (#201's review). */
 export const DEFER_TYPE_REFUSAL = "Decide later on selected takes new photographs and files the watcher couldn't process. Open this item to decide it on its own. Nothing was saved.";
 
 /** As many as one page of the list shows, which is all a curator can check at once. */
@@ -55,7 +55,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 let serial = 0;
 
 /**
- * What the whole action says, by how many went through. What was left alone is the error summary's alone (N1), and
+ * What the whole action says, by how many went through. What was left alone is the error summary's alone, and
  * each item's own answer is in `results`.
  */
 function headline(kind: BulkKind, done: number, total: number, into: string): string {
@@ -73,7 +73,7 @@ function headline(kind: BulkKind, done: number, total: number, into: string): st
     return `Approved ${count} ${into}. Nothing is published until you publish.`;
 }
 
-/** The answer an item gets when nothing more needs saying; any other done answer is a note (S1). */
+/** The answer an item gets when nothing more needs saying; any other done answer is a note. */
 const PLAIN: Record<BulkKind, string> = { defer: DONE_ANSWER.defer, unassigned: DONE_ANSWER.approve, series: DONE_ANSWER.approve, leaveOut: DONE_ANSWER.leaveOut, listAgain: DONE_ANSWER.listAgain };
 
 /** The items in the order they were taken, which is the order they go into the series. One that can't be read goes last, for its writer to refuse. */
@@ -120,7 +120,7 @@ export async function runInboxBulk(kind: BulkKind, form: unknown, options: Param
         series = wanted;
         into = `into ${printable(record.title.trim()) || 'the series'}, in the draft`;
     }
-    /** Rows that are no new photograph, which an approval leaves as they are and its headline doesn't count (gc-10). */
+    /** Rows that are no new photograph, which an approval leaves as they are and its headline doesn't count. */
     let others = 0;
     for (const { eventId, version } of kind === 'series' && root !== null ? await asTaken(root, items) : items) {
         // A type never changes, so this read needs no lock: a moved item is still the writer's to call stale.

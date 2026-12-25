@@ -38,7 +38,7 @@
   font-family: var(--gah-font-sans);
   font-size: var(--gah-type-ui);
   line-height: 1.45;
-  /* The curator is dark in both site themes, so the browser's own controls, scrollbars and selection are too (16-3). */
+  /* The curator is dark in both site themes, so the browser's own controls, scrollbars and selection are too (#16). */
   color-scheme: var(--gah-color-scheme, dark);
 }
 
@@ -280,7 +280,7 @@
   background: var(--curator-active);
 }
 
-/* The selected tab and row carry a 1 px outline (P2-8, R2-P2-3), in every theme, Dark included: the fill alone is
+/* The selected tab and row carry a 1 px outline, in every theme, Dark included: the fill alone is
    1.32:1 against the list in today's curator, so the state reads by its edge. aria-current names it. A theme whose
    strong rule is under 3:1 on its fill sets --curator-selected-rule (Light). Focus draws over it. The tab has no
    neighbours, so its outline sits inside its box. */
@@ -288,10 +288,10 @@
   box-shadow: inset 0 0 0 1px var(--curator-selected-rule, var(--gah-rule-strong));
 }
 
-/* The row's outline is drawn on the rules around it, not beside them, so each edge is one line (the design review's
-   P2-1): the bottom takes the row's own separator, the top covers the separator of the row above, the right covers
+/* The row's outline is drawn on the rules around it, not beside them, so each edge is one line (the design
+   review): the bottom takes the row's own separator, the top covers the separator of the row above, the right covers
    the list column's rule down to the bottom corner, and only the left, at the screen's edge, sits inside the row.
-   Painted over rules, a translucent strong rule would stack into a different tone per edge (Delta 1's D1-1), so every
+   Painted over rules, a translucent strong rule would stack into a different tone per edge, so every
    theme sets --curator-selected-row-rule opaque: in Dark and Black, the strong rule's value over the row's fill. */
 .items > :has(> .item[aria-current='true']) > * {
   border-bottom-color: var(--curator-selected-row-rule, var(--curator-selected-rule, var(--gah-rule-strong)));
@@ -1110,7 +1110,7 @@ p.fieldError {
    available, nothing live yet) is composed, not parked: its block is centred
    on both axes, a little above optical centre, with the text left-aligned
    inside a 38rem column. The in-pane .state sections (the Inbox's detail
-   side) aren't a main, so they keep their place (16-3, #87 delta). */
+   side) aren't a main, so they keep their place (#16, #87 delta). */
 .page:has(> main.state) {
   display: flex;
   flex-direction: column;
@@ -1152,7 +1152,7 @@ main.state {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  /* 15-4 review P3-2: an icon beside the label gets room. A visually hidden span is absolute, so it takes none. */
+  /* An icon beside the label gets room. A visually hidden span is absolute, so it takes none. */
   gap: 0.5rem;
   /* Room above and below, so a long file name wraps clear of the border. */
   padding: 0.5rem 0.875rem;
@@ -1177,7 +1177,7 @@ main.state {
   .signOut:hover:not([aria-disabled='true']),
   .item:hover,
   .refresh:hover,
-  /* An unavailable control (aria-disabled, so it stays focusable) takes no hover, so its muted label never lands on a hover fill (16-3). */
+  /* An unavailable control (aria-disabled, so it stays focusable) takes no hover, so its muted label never lands on a hover fill (#16). */
   .button:hover:not(:disabled):not([aria-disabled='true']),
   .linkButton:hover:not([aria-disabled='true']) {
     background: var(--curator-active);
@@ -1216,7 +1216,7 @@ main.state {
   .detail > .fields {
     /* Each panel scrolls on its own, so it's the containing block of the hidden text inside it (a row's checkbox
        name, Archive's spoken reason line, Confirm unavailable's note): nothing positioned in it gives the window room
-       to scroll (#145, A8's CI and review). */
+       to scroll (#145, #201's CI and review). */
     position: relative;
     min-height: 0;
     overflow-y: auto;
@@ -1583,12 +1583,12 @@ main.state {
 :global(html[data-theme='light']) .page {
   --curator-header: #e2dbcd;
   --curator-list: #e6dfd2;
-  /* Light enough that the muted meta on a selected row keeps 4.5:1 (5.54); P2-8's outline carries the state. */
+  /* Light enough that the muted meta on a selected row keeps 4.5:1 (5.54); the row's outline carries the state. */
   --curator-active: #ded6c7;
   --curator-field: #f8f5ee;
   --curator-box: #f2ede3;
   --curator-rule: #c9bfae;
-  /* For P2-8's outline on the selected row and tab: Light's strong rule only just clears 3:1 on the active fill
+  /* For the outline on the selected row and tab: Light's strong rule only just clears 3:1 on the active fill
      (3.02), so the outline takes the muted ink there for margin (5.54). */
   --curator-selected-rule: #594f44;
   /* Opaque already: the row's outline is the tab's. */
@@ -1610,7 +1610,7 @@ main.state {
   --curator-suggestion: #2f6352;
   --curator-primary: #2a4a72;
   --curator-primary-ink: #fbf8f2;
-  /* The hover deepens the navy rather than jumping to the brown ink (the design review's P3-3). */
+  /* The hover deepens the navy rather than jumping to the brown ink. */
   --curator-primary-hover: #1d3654;
 }
 
@@ -1640,13 +1640,13 @@ main.state {
   --curator-suggestion: #1d6a4a;
   --curator-primary: #0b0b0b;
   --curator-primary-ink: #ffffff;
-  /* Bright's primary is its ink already, so the hover steps up toward the ground (the design review's P2-2). */
+  /* Bright's primary is its ink already, so the hover steps up toward the ground. */
   --curator-primary-hover: #3a3a3a;
 }
 
 /* Black (OLED, photography-themes-oled-spec.md §3): no surfaces. The header, the list, the boxes and the fields are
    the screen's own black, and the page ground is already Black's --gah-surface, the fallback. What stays is working
-   structure in a tool: #3a3a3a hairlines, the selected row a faint lift (#1a1a1a) that aria-current and P2-8's white
+   structure in a tool: #3a3a3a hairlines, the selected row a faint lift (#1a1a1a) that aria-current and the white
    .40 outline carry, today's dark badges, which read on black, and the KG filled through the mark's tokens. The
    primary stays filled white (owner question 3): the tool's one commit button keeps its rank over the drawn rest. */
 :global(html[data-theme='black']) .page {
@@ -1663,15 +1663,15 @@ main.state {
   --curator-primary-hover: #cccccc;
 }
 
-/* The current tab is drawn, P2-8's white .40 line with no fill (the round 2 review's C2-4, 3.66:1), so a phone's
+/* The current tab is drawn, the white .40 line with no fill (3.66:1), so a phone's
    header reads as Black; it shares the drawn grammar with Sign out and the refresh button, so the state rides on
    aria-current and its place in the tab row. */
 :global(html[data-theme='black']) .screen[aria-current='page'] {
   background: transparent;
 }
 
-/* #14 (A8): the Inbox top: the watcher strip, the offline state and the poll's line, each a full-width strip, each
-   straight in the page as the watcher strip was before A8. The poll's live region is in the page from the start; with
+/* #14: the Inbox top: the watcher strip, the offline state and the poll's line, each a full-width strip, each
+   straight in the page as the watcher strip was before #201. The poll's live region is in the page from the start; with
    nothing said it takes no room. */
 .updatesEmpty:empty {
   display: block;
@@ -1693,7 +1693,7 @@ main.state {
   text-underline-offset: 0.2em;
 }
 
-/* #14 (A8): the list's filters, under its header: two native selects and Apply, in one row at the list's usual widths,
+/* #14: the list's filters, under its header: two native selects and Apply, in one row at the list's usual widths,
    which wraps where it's narrower or Clear filters joins it. */
 .filters {
   display: flex;
@@ -1752,13 +1752,13 @@ main.state {
   font-size: var(--gah-type-label);
 }
 
-/* #14 (A8): an item's age, in the quiet label size. */
+/* #14: an item's age, in the quiet label size. */
 .itemAge {
   color: var(--gah-ink-muted);
   font-size: var(--gah-type-label);
 }
 
-/* #14 (A8): the bulk actions, under the rows they act on, held at the bottom edge while those scroll, as an item's own
+/* #14: the bulk actions, under the rows they act on, held at the bottom edge while those scroll, as an item's own
    actions are. They show once a row is ticked. A long answer scrolls in itself, so rows stay in view over it. */
 .bulk {
   position: sticky;
@@ -1908,7 +1908,7 @@ main.state {
 
 /* A row with a checkbox: the box in its own 44 px column, beside the row's link, never inside it. The column is as
    wide as what it holds and the link keeps its own padding, so with the column taken out the link sits where it was
-   before A8, as Dark parity compares it (A8's CI). */
+   before #201, as Dark parity compares it (#201's CI). */
 .pickRow {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -1924,7 +1924,7 @@ main.state {
 }
 
 /* The checkbox's name is visually hidden text, absolutely positioned. The column is its containing block, so its box
-   stays inside the list's own scroll and never gives the window room to scroll on a wide screen (#145, A8's CI). */
+   stays inside the list's own scroll and never gives the window room to scroll on a wide screen (#145, #201's CI). */
 .pick {
   position: relative;
 }
@@ -2058,7 +2058,7 @@ main.state {
   }
 }
 
-/* #14 (A8): Previous and Next page, under the rows. */
+/* #14: Previous and Next page, under the rows. */
 .pager {
   display: flex;
   flex-wrap: wrap;
@@ -2073,7 +2073,7 @@ main.state {
   font-size: var(--gah-type-label);
 }
 
-/* #14 (A8): the one error summary a failed submit shows: what failed, and a link to each record and field. */
+/* #14: the one error summary a failed submit shows: what failed, and a link to each record and field. */
 .errorSummary {
   font-size: var(--gah-type-label);
 }

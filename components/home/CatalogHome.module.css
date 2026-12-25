@@ -13,7 +13,7 @@
   /* The first row takes the spare height, and its words stand at its foot. */
   grid-template-rows: 1fr;
   justify-items: start;
-  /* --home-print-inline (HomeChrome.module.css) keeps the copy inside the print in every theme (P2-2). */
+  /* --home-print-inline (HomeChrome.module.css) keeps the copy inside the print in every theme. */
   padding: 1.5rem var(--home-print-inline, var(--site-gutter)) 1rem;
   color: var(--gah-scrim-ink, var(--gah-ink));
 }

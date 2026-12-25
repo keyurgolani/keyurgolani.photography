@@ -9,7 +9,7 @@ import { archivedBack, sendFrom } from './waitingWorld';
 
 afterAll(() => removeMissingTemplate());
 
-describe('an item whose Restore waits for the watcher (m-381)', () => {
+describe('an item whose Restore waits for the watcher', () => {
     it('says so until the watcher applies it, and never that it is in the draft', { timeout: 90_000 }, async () => {
         const { w, item } = await archivedBack(await makeImages());
         try {

@@ -70,7 +70,7 @@ describe('SeriesCatalog', () => {
         expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Entry 3', 'Entry 1', 'Entry 2']);
     });
 
-    // #171 (B3): the title alone names the link, so a screen reader's list of links reads the series, and the
+    // #171: the title alone names the link, so a screen reader's list of links reads the series, and the
     // statement and count follow it as the link's description.
     it('names each link by its series title alone, inside the h2, with the statement and count as its description', () => {
         render(<SeriesCatalog work={work([series(1), series(2)])} />);
@@ -135,8 +135,8 @@ describe('SeriesCatalog', () => {
         expect((link.getAttribute('aria-describedby') ?? '').split(' ')).toHaveLength(1);
     });
 
-    // Work's revision marker (#171, B3), as Home's main (B6) and the series page's main (B4) carry theirs: the
-    // revision every entry came from, for B12's freshness rows.
+    // Work's revision marker (#171), as Home's main (#202) and the series page's main (#190) carry theirs: the
+    // revision every entry came from, for #218's freshness rows.
     it('gives the title an id and lets it take focus, for Top', () => {
         render(<SeriesCatalog work={work([series(1)])} />);
         const title = screen.getByRole('heading', { level: 1 });

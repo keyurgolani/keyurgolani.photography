@@ -2,11 +2,11 @@ import { EVENT_STATUSES, EVENT_TYPES, type CurationEventStatus, type CurationEve
 import { ageText, BADGE_LABELS, fileParts, itemName, type InboxItem } from './inbox-view';
 
 /**
- * #14 (A8): the Inbox list's Status and Type filters, its pages of 50, its
+ * #14: the Inbox list's Status and Type filters, its pages of 50, its
  * age labels, which rows a bulk action can take, and a name of its own for
  * every row. Pure: the page (a server component) and the loader use it, and
  * nothing here reads or writes. The filters are built from EVENT_STATUSES and
- * EVENT_TYPES, so a type a later PR adds, as A6 added `library-unavailable`,
+ * EVENT_TYPES, so a type a later PR adds, as #196 added `library-unavailable`,
  * is listed without a change here.
  */
 
@@ -113,15 +113,15 @@ export function ageLabel(readAt: string, { observedAt, type }: Pick<InboxItem, '
     return `${type === 'new' ? 'Arrived' : 'Noticed'} ${ageText(Math.max(0, now - then))} ago`;
 }
 
-/** The types bulk Decide later takes (A8 review S1): never the library item, a replacement, a missing source or an identity question. */
+/** The types bulk Decide later takes (#201's review): never the library item, a replacement, a missing source or an identity question. */
 export const BULK_DEFER_TYPES: ReadonlySet<CurationEventType> = new Set(['new', 'processing-failure']);
 
 /**
  * Which bulk action a row's item could take, as the writers decide it before their lock. Decide later takes a new
- * photograph's or an unreadable file's open or failed item (A8 review S1): the others say what they do to the draft
+ * photograph's or an unreadable file's open or failed item (#201's review): the others say what they do to the draft
  * or the library, and are each decided on their own. Leave unassigned takes a new photograph's open or deferred item
  * that no series holds now (an approval never takes a photograph out of one) and that has no series saved on it,
- * which it would drop (S2). Leave out on purpose takes an approved photograph in no series, and List again one left out.
+ * which it would drop. Leave out on purpose takes an approved photograph in no series, and List again one left out.
  * The server checks each again, version and all.
  */
 export function bulkChoices(item: Pick<InboxItem, 'type' | 'status' | 'group' | 'seriesChosen'> & Partial<Pick<InboxItem, 'placedBy' | 'noSeries' | 'leftOut'>>): { defer: boolean; unassigned: boolean; leaveOut: boolean; listAgain: boolean } {

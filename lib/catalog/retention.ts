@@ -21,7 +21,7 @@ import { AUTHORED_LOCK } from './working-layer-writer';
 import { catalogPaths } from './working-layer';
 
 /**
- * #15's retention and GC, 15-3: `photos gc` and `photos gc --apply
+ * #15's retention and GC: `photos gc` and `photos gc --apply
  * <planDigest>`. Only the CLI imports this module, so no HTTP route and
  * nothing in the watcher can delete files through it.
  *
@@ -37,7 +37,7 @@ import { catalogPaths } from './working-layer';
  *     ID. An active pointer naming it with no revision file stops GC
  *     altogether, since references() refuses that root.
  *
- *   - `assets/<photoId>/<assetRevision>/`, #181's A10, the one asset
+ *   - `assets/<photoId>/<assetRevision>/`, #181, the one asset
  *     folder it ever deletes: one a standing tombstone lists
  *     (lib/catalog/tombstones.ts) whose 7-day grace has passed, and that
  *     nothing in #15's always-protected set names (ALWAYS_PROTECTED in
@@ -163,7 +163,7 @@ export interface GcPlan {
     kept: GcKept[];
     /** How many asset references references() found, every one of which GC keeps. */
     references: number;
-    /** #181's A10: report-only sets. Never deleted, and not in the digest. */
+    /** #181: report-only sets. Never deleted, and not in the digest. */
     unreferenced: GcUnreferenced[];
     /** Standing tombstones GC read. */
     tombstones: number;
@@ -450,7 +450,7 @@ async function scan(root: string, realRoot: string, now: number, leaseMs: number
         }
     }
 
-    // #181's A10: the asset store, against every reference, the live ones included, and the tombstones.
+    // #181: the asset store, against every reference, the live ones included, and the tombstones.
     const live = await liveReferences(root);
     const tombstones = await readTombstones(root);
     assertTombstonesRead(tombstones);
@@ -593,7 +593,7 @@ async function assetPlan(realRoot: string, refs: readonly AssetReference[], tomb
             count('tombstone-within-grace', folder.bytes);
             continue;
         }
-        // A stopped run's .gc- folder for this asset revision, whole or not, waits for the owner: nothing is planned over it (item 21).
+        // A stopped run's .gc- folder for this asset revision, whole or not, waits for the owner: nothing is planned over it.
         const left = leftovers.find((each) => setAsideFrom(each, folder.path));
         if (left) {
             keep('set-aside-leftover', left.path);
@@ -809,7 +809,7 @@ async function removeSetAside(aside: string): Promise<void> {
 }
 
 /**
- * An error for a message, without the data root's absolute path: 15-2's
+ * An error for a message, without the data root's absolute path: #15's
  * errorText(), which gives a Node fs error as its code and the path relative
  * to the data root, run against whichever of `roots` (the real path and the
  * one given) holds the path. Any other message that names a root says it
@@ -976,7 +976,7 @@ export async function runGc(options: GcOptions): Promise<GcResult> {
         await hooks.afterRecheck?.(entry);
         const [, photoId, assetRevision] = entry.path.split('/');
         const aside = path.join(path.dirname(checked.target), setAsideName(assetRevision, digest, randomUUID()));
-        // Said once the folder is stuck aside, with whatever is in its place then, and what to do after, as every report says it (item 30).
+        // Said once the folder is stuck aside, with whatever is in its place then, and what to do after, as every report says it.
         const whole = async () => {
             let occupied = true;
             try {
@@ -1028,7 +1028,7 @@ export async function runGc(options: GcOptions): Promise<GcResult> {
             if (hooks.remove) await hooks.remove(aside, removeSetAside);
             else await removeSetAside(aside);
         } catch (error) {
-            // Item 26's S1: a delete that failed before it removed anything leaves the folder whole, and it is said so.
+            // A delete that failed before it removed anything leaves the folder whole, and it is said so.
             if (await holdsRecorded(aside, entry.files ?? []).catch(() => false)) {
                 return finish('STORAGE_ERROR', `GC stopped: the delete of ${entry.path} failed (${errorText(error, [realRoot, root])}) before it removed anything, so it is ${await whole()}. GC never deletes it.${deletedSoFar()}`);
             }
@@ -1041,15 +1041,15 @@ export async function runGc(options: GcOptions): Promise<GcResult> {
 }
 
 /**
- * `photos gc --set-aside <assets/p/r>` (#181's A10 review, item 29a): the
+ * `photos gc --set-aside <assets/p/r>` (#181's review): the
  * owner's way to move a taken-down asset folder, or a `.gc-` aside, out of
  * the way without deleting it. It renames the folder into the data root's
  * own `trash/<p>-<r>-<date-time>/`, on the same filesystem, so it stays on
  * the persisted data-root volume, never a container's disk. It never deletes.
  * Nothing reads or collects `trash/`; emptying it is the owner's own step.
  *
- * It holds the asset's own lock and the catalog, curation and authored locks
- * (items 40, 40a, 45 and 46), so no publish, record write, Inbox item or
+ * It holds the asset's own lock and the catalog, curation and authored locks,
+ * so no publish, record write, Inbox item or
  * build for that asset lands between its checks and the rename. The asset's
  * lock comes first and isn't waited for, so it never holds a global lock
  * while a build runs; the global ones follow in the order publish and Inbox
@@ -1115,7 +1115,7 @@ export { trashName };
  * Why `name` isn't a folder of the photo folder `photoDir`, or null: `.` or
  * `..`, which would move the photo's folder or all of `assets/` (`dot`), or a
  * name that reaches another folder (`dirname`). The target regex rules these
- * out too; this guard holds on its own (item 42).
+ * out too; this guard holds on its own.
  */
 export function setAsideTargetProblem(photoDir: string, name: string): 'dot' | 'dirname' | null {
     if (name === '.' || name === '..') return 'dot';
@@ -1144,8 +1144,8 @@ export async function runSetAside(options: SetAsideOptions): Promise<SetAsideRes
     const leaseMs = options.leaseMs ?? CATALOG_LEASE_MS;
     const waitMs = options.waitMs ?? GC_WAIT_MS;
     // The locks, outermost first. The asset's, which a build holds, without waiting, so --set-aside never sits on a global lock while a build
-    // runs (item 46). Then the catalog, curation and authored locks, in the order publish and Inbox approve take them, so neither can hold one
-    // this waits for while it waits for one this holds (item 45).
+    // runs. Then the catalog, curation and authored locks, in the order publish and Inbox approve take them, so neither can hold one
+    // this waits for while it waits for one this holds.
     const LOCKS: readonly { name: string; outcome: SetAsideOutcome; what: string; waitMs: number }[] = [
         { name: assetLockName(photoId, assetRevision), outcome: 'ASSET_LOCKED', what: `the lock for ${photoId}'s ${assetRevision}, which a build of it holds`, waitMs: 0 },
         { name: CATALOG_LOCK, outcome: 'CATALOG_LOCKED', what: 'the catalog lock', waitMs },
@@ -1238,8 +1238,8 @@ export async function runSetAside(options: SetAsideOptions): Promise<SetAsideRes
         if (!sameAs(target, stat)) return refuse('UNSAFE_PATH', `${options.path} changed just before the move.`);
         assertSameFolders(realRoot, { target, chain: photoDir.chain, dev: stat.dev, ino: stat.ino });
         if (trash !== null && !sameAs(trashDir, trash)) return refuse('UNSAFE_PATH', `${TRASH_DIR}/ changed just before the move.`);
-        // trash/ is made only once every check has passed, so a refusal leaves none behind (item 42).
-        // Synchronously, so nothing runs between these checks and the rename (item 51's N1).
+        // trash/ is made only once every check has passed, so a refusal leaves none behind.
+        // Synchronously, so nothing runs between these checks and the rename.
         if (trash === null) {
             try {
                 fs.mkdirSync(trashDir, { mode: PRIVATE_DIR_MODE });
@@ -1258,7 +1258,7 @@ export async function runSetAside(options: SetAsideOptions): Promise<SetAsideRes
         }
         const moved = { from: options.path, to: `${TRASH_DIR}/${to}` };
         await hooks.afterRename?.();
-        // The second guard (item 40): ask the always-protected set again, and put the folder back if anything names it now.
+        // The second guard: ask the always-protected set again, and put the folder back if anything names it now.
         let holder: AssetReference | null = null;
         let unread: unknown = null;
         try {
@@ -1276,7 +1276,7 @@ export async function runSetAside(options: SetAsideOptions): Promise<SetAsideRes
                     : refuse('INTEGRITY_MISMATCH', `${why}, so it put it back.`, ' It is where it was, and nothing was deleted.');
             }
             logEvent(logger, 'catalog.gc.set-aside.put-back-blocked', { ...moved, reason: blocked });
-            // What status can say of it: its holder, or, while the holders can't be read, only that it is there (item 49).
+            // What status can say of it: its holder, or, while the holders can't be read, only that it is there.
             const status = holder !== null ? 'photos status names it with its holder' : 'photos status lists it, and its holders once they read again';
             return {
                 outcome: 'PUT_BACK_BLOCKED',

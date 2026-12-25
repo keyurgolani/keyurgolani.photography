@@ -24,12 +24,12 @@ import { SINK_WAIT_MS } from './sink';
  * holds other bytes, an open or failed item has nothing left to review:
  * the newer bytes' own item reviews them (#183), so it closes, as
  * `superseded` when the writer refused its set for that, otherwise as
- * `moved`, ready set or not, or as `reverted` (A5) when the source went
+ * `moved`, ready set or not, or as `reverted` (#192) when the source went
  * back to bytes it held before, and an open revert onto the bytes the photo
  * record already pins closes as `reverted` too, with nothing to confirm.
  * #14's sink opens it again if these bytes come back. Once #10 gives the
  * item's bytes to a photograph of their own, as `curation resolve --as new`
- * asks, the item closes as `split` (A5). A deferred replacement stays deferred, since Leave in draft is the
+ * asks, the item closes as `split` (#192). A deferred replacement stays deferred, since Leave in draft is the
  * curator's; an ambiguous item closes deferred or not (lib/curation/sources.ts).
  * An older revision's bytes coming back reuse the set already committed for
  * them, so that item is ready without a build, and an item already confirmed
@@ -61,7 +61,7 @@ export function failureOf(error: string | undefined): CandidateFailure {
     if (error === 'source-superseded') return 'superseded';
     if (error === 'undecodable') return 'undecodable';
     if (error?.startsWith('integrity:')) return 'integrity';
-    // A6: the build failure codes, read from the writer's text (lib/identity/failures.ts).
+    // #196: the build failure codes, read from the writer's text (lib/identity/failures.ts).
     const code = failureCodeOf(error);
     if (code !== null && (CANDIDATE_FAILURES as readonly string[]).includes(code)) return code as CandidateFailure;
     return 'build';
@@ -111,7 +111,7 @@ function sameCandidate(candidate: Candidate | undefined, view: Extract<Candidate
  * and #10 requeued only the current one, so the item stays for review. A
  * deferred item stays deferred either way: Leave in draft is the curator's,
  * so a failure only lands in its `candidate`, which `show` reports.
- * `reverted` (A5) says the source went back to older bytes rather than on
+ * `reverted` (#192) says the source went back to older bytes rather than on
  * to newer ones, and the close then says `reverted`, whatever the writer
  * said of the set. Approved and dismissed items are never touched.
  */
@@ -238,16 +238,16 @@ async function settleOne(root: string, event: CurationEvent, registry: Registry,
     }
     const photo = Object.hasOwn(registry.photos, photoId) ? registry.photos[photoId] : undefined;
     const own = photo && Object.hasOwn(photo.revisions, revision) ? photo.revisions[revision] : undefined;
-    // A5: `curation resolve --as new`, once #10 applied it, gave these bytes to a photograph of their own.
+    // #192: `curation resolve --as new`, once #10 applied it, gave these bytes to a photograph of their own.
     if (own?.reassignedTo !== undefined && STILL_OPEN.has(event.status)) {
         return { next: closedAs(event, view, at, { reason: CLOSE_REASONS.split(own.reassignedTo), resolution: 'split' }), kind: 'superseded' };
     }
     const present = photo !== undefined && photo.mergedInto === undefined && photo.sourceHealth === 'present' && photo.source.present;
     const movedOn = present && photo.source.observedRevision !== revision;
-    // A5 (#14): the source went back to bytes it held before these, rather than on to newer ones.
+    // #14: the source went back to bytes it held before these, rather than on to newer ones.
     const observed = photo?.revisions[photo.source.observedRevision];
     const reverted = movedOn && observed !== undefined && own !== undefined && observed.firstSeenAt < own.firstSeenAt;
-    // A5: a revert onto the bytes the photo record already pins leaves nothing to confirm.
+    // #192: a revert onto the bytes the photo record already pins leaves nothing to confirm.
     if (!movedOn && present && event.derivedFacts.revert === true && (event.status === 'open' || event.status === 'failed')) {
         const record = await photoRecordOf(root, photoId);
         if (record?.assetRevision === revision) return { next: closedAs(event, view, at, { reason: CLOSE_REASONS.reverted, resolution: 'reverted' }), kind: 'superseded' };
@@ -379,7 +379,7 @@ function readyRoot(root: string | undefined): string {
 /**
  * The revisions a pass's replacement facts name, each once, and those its
  * missing facts name: a photo whose source went may have given a revision to
- * a photo of its own (A5's split), which settles every revision's item. A
+ * a photo of its own (#192's split), which settles every revision's item. A
  * fact #14's sink would skip is left out.
  */
 export function namedRevisions(facts: readonly IdentityFact[]): RevisionRef[] {

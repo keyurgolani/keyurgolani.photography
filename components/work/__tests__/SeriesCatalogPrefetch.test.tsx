@@ -6,7 +6,7 @@ import type { WorkCatalog, WorkSeriesSummary } from '@/lib/catalog/projections/w
 import { renderInAppRouter, withAppRouter } from '@/test/helpers/appRouter';
 import SeriesCatalog from '../SeriesCatalog';
 
-// Work's intent prefetch (#6 item 9, B10): no entry prefetches its series because it came into view, so a visitor
+// Work's intent prefetch (#6 item 9): no entry prefetches its series because it came into view, so a visitor
 // who only scrolls Work asks for no series page (#171's 375 by 812 check). Pointing at, focusing or touching an
 // entry's link prefetches that series alone. Link is stubbed so its prefetch prop shows as an attribute.
 
@@ -73,7 +73,7 @@ describe('Work\'s intent prefetch', () => {
         expect(router.prefetch.mock.calls).toEqual([['/work/entry-2'], ['/work/entry-3'], ['/work/entry-1']]);
     });
 
-    it('keeps the entry link as B3 made it: the h2\'s one child, named by the title, described by the statement and count', () => {
+    it('keeps the entry link as #200 made it: the h2\'s one child, named by the title, described by the statement and count', () => {
         render(<SeriesCatalog work={work(ENTRIES)} />);
         const link = screen.getByRole('link', { name: 'Entry 1' });
         expect(link.parentElement?.tagName).toBe('H2');

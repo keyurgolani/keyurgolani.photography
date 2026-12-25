@@ -9,7 +9,7 @@ import { waitForHydration } from './support/hydration';
 import { checkSurface } from './support/surface';
 import { expect, test } from './support/test';
 
-// A9 (#182) on the draft preview, as the curator with a test passphrase: a
+// #182 on the draft preview, as the curator with a test passphrase: a
 // former address redirects inside the preview, never to the public site and
 // never permanently, for a series page and a photograph's page, and the full
 // preview's toolbar has Fit the window, Desktop 1440 × 900 and Mobile

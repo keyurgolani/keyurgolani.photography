@@ -181,7 +181,7 @@ async function answerNext() {
 const section = (name: string) => within(screen.getByRole('region', { name }));
 const sent = () => server.forms.map(({ op, version }) => `${op ?? 'save'}@${version}`);
 
-it('still sends a press made just as the answer before it comes in, before that render\'s effects have run (m-432)', async () => {
+it('still sends a press made just as the answer before it comes in, before that render\'s effects have run', async () => {
     const line = makeLine();
     const go = vi.fn(() => true);
     const idle = { status: 'idle' };
@@ -208,7 +208,7 @@ it('still sends a press made just as the answer before it comes in, before that 
     expect(line.read().waiting).toEqual([]);
 });
 
-describe('two presses in a row, in two sections of a page (m-432)', () => {
+describe('two presses in a row, in two sections of a page', () => {
     it('sends the second once the first is answered, with the version after it, so neither is refused', async () => {
         render(<SeriesPage />);
         fireEvent.change(screen.getByLabelText('Cover photograph'), { target: { value: P(3) } });
@@ -292,8 +292,8 @@ describe('two presses in a row, in two sections of a page (m-432)', () => {
     });
 });
 
-describe('answers in two sections (m-384)', () => {
-    it('shows a message only where the button was pressed, New series among them (m-419)', async () => {
+describe('answers in two sections', () => {
+    it('shows a message only where the button was pressed, New series among them', async () => {
         render(<WorkPage />);
         const failed = { refuse: "The curator couldn't finish that." };
         server.next = [failed, failed, failed];
@@ -312,7 +312,7 @@ describe('answers in two sections (m-384)', () => {
         expect(screen.getByLabelText('Title')).toHaveValue('Night ferries');
     });
 
-    it("clears Save's answer too once another section's change is sent (m-419)", async () => {
+    it("clears Save's answer too once another section's change is sent", async () => {
         render(<SeriesPage />);
         server.next = [{ refuse: 'Not those words.' }];
         await press('Save');
@@ -349,7 +349,7 @@ describe('answers in two sections (m-384)', () => {
     });
 });
 
-describe('Put it back after a press that failed (m-417)', () => {
+describe('Put it back after a press that failed', () => {
     const back = () => screen.queryByRole('button', { name: 'Put it back' });
     const taken = () => back()?.closest('li');
     const ids = () => shownOrder.photos.map((photo) => Number(photo.id.slice(-3)));
@@ -454,7 +454,7 @@ describe('Put it back after a press that failed (m-417)', () => {
     });
 });
 
-describe('quick presses on Move (m-383)', () => {
+describe('quick presses on Move', () => {
     const names = () => within(screen.getByRole('list', { name: 'Photographs in order' })).getAllByRole('listitem').map((row) => row.querySelector('[class*="memberLine"]')?.textContent);
     const down = (id: number) => document.querySelector<HTMLButtonElement>(`[data-photo="${P(id)}"] [data-control="down"]`)!;
     const again = async (button: HTMLButtonElement) => {
@@ -521,7 +521,7 @@ describe('quick presses on Move (m-383)', () => {
     });
 });
 
-it('keeps the button in view while its photograph moves at once (m-383)', async () => {
+it('keeps the button in view while its photograph moves at once', async () => {
     const seen: string[] = [];
     Element.prototype.scrollIntoView = function (this: Element) {
         seen.push(this.getAttribute('aria-label') ?? '');
@@ -539,7 +539,7 @@ it('keeps the button in view while its photograph moves at once (m-383)', async 
     }
 });
 
-describe('Move up pressed again and again in one spot (fc-5)', () => {
+describe('Move up pressed again and again in one spot', () => {
     const spot = { detail: 1, clientX: 300, clientY: 400 };
     const click = async (name: string, at: object = spot) => {
         await act(async () => {
@@ -597,7 +597,7 @@ describe('Move up pressed again and again in one spot (fc-5)', () => {
     });
 });
 
-it('holds what a press on a row did, or was refused for, at the screen edge while the list runs past it (m-283)', async () => {
+it('holds what a press on a row did, or was refused for, at the screen edge while the list runs past it', async () => {
     // The stylesheet keeps `pinned` at the bottom edge; e2e/curation-series sees it there.
     const { unmount } = render(<SeriesPage />);
     server.next = [{ refuse: 'Not that one.' }];
@@ -614,7 +614,7 @@ it('holds what a press on a row did, or was refused for, at the screen edge whil
     expect(screen.getByText('Did work-order.').closest('[class*="pinned"]')).not.toBeNull();
 });
 
-describe('a choice whose photograph is taken out of the series (m-433)', () => {
+describe('a choice whose photograph is taken out of the series', () => {
     const cover = () => within(screen.getByRole('form', { name: 'Cover' }));
 
     it('goes back to the stored cover and its own focal point, never to the first photograph with the other one\'s', async () => {
@@ -670,7 +670,7 @@ describe('a choice whose photograph is taken out of the series (m-433)', () => {
     });
 });
 
-it('keeps the place chosen for a new photograph after the same one, whatever moves or goes above it (m-434)', async () => {
+it('keeps the place chosen for a new photograph after the same one, whatever moves or goes above it', async () => {
     render(<SeriesPage />);
     const add = within(screen.getByRole('form', { name: 'Add a photograph' }));
     const position = add.getByLabelText('Position') as HTMLSelectElement;
@@ -698,7 +698,7 @@ it('keeps the place chosen for a new photograph after the same one, whatever mov
     expect(chosen()).toBe('5, the end');
 });
 
-describe('Put it back for a move, a cover, a chapter and Work order (m-285)', () => {
+describe('Put it back for a move, a cover, a chapter and Work order', () => {
     const ids = () => shownOrder.photos.map((photo) => Number(photo.id.slice(-3)));
     const back = (what: string | RegExp) => screen.getByRole('button', { name: what });
 
@@ -819,7 +819,7 @@ describe('Put it back for a move, a cover, a chapter and Work order (m-285)', ()
     });
 });
 
-describe('what is typed for the next chapter (m-436)', () => {
+describe('what is typed for the next chapter', () => {
     const title = () => screen.getByLabelText('Chapter title') as HTMLInputElement;
     const start = () => document.querySelector<HTMLSelectElement>('[aria-labelledby="add-chapter-heading"] select')!;
     const fill = (text: string, photo: string) => {
@@ -855,7 +855,7 @@ describe('what is typed for the next chapter (m-436)', () => {
     });
 });
 
-describe('a cover chosen and not set yet (left-4)', () => {
+describe('a cover chosen and not set yet', () => {
     const form = (name: string) => within(screen.getByRole('form', { name }));
     const cover = () => form('Cover');
 

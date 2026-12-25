@@ -10,7 +10,7 @@ import { BUDGET_VARIANT_BYTES } from '../../lib/perf/fixture';
 import { waitForHydration } from '../support/hydration';
 import { expect, test } from '../support/test';
 
-// The perf run for the sequence's surround (spec §13, PR map item 3), on a 5,000-photo series with every page shown by
+// The perf run for the sequence's surround (spec §13), on a 5,000-photo series with every page shown by
 // Show more, every slot a real print: the catalog's variant files are sparse, so each image request is answered with
 // one tiny valid file of its format, and every slot decodes and wears its window cut, mat and print edge.
 //
@@ -18,17 +18,17 @@ import { expect, test } from '../support/test';
 // PARITY_BASE_DIR) and the head serve the same catalog side by side, and each sweep of the head (a scroll from the top
 // to the end, in Dark, today's, and in the two themes with a surround) is paired with a base sweep taken right beside it, the
 // order alternating by round, with the machine's load on every row. Each sweep is traced, and the gate is the median
-// ratio of the compositor's total raster time and of its dropped frames (#124's review, M1); the main thread's rAF p95
+// ratio of the compositor's total raster time and of its dropped frames (#124's review); the main thread's rAF p95
 // is reported beside them, since it snaps to whole frames. A desktop at 1440, DPR 1, and a phone at 390, DPR 3 with
 // the CPU throttled 4x, where a blur's raster cost is highest. The throttle slows the main thread only, not the raster
 // workers, so the phone's raster cost grows with its DPR, not with the throttle.
 //
-// The gate tests each half on each device (#124's review, D2 and D8), and every sweep must have raster time to compare,
+// The gate tests each half on each device (#124's review), and every sweep must have raster time to compare,
 // since a trace with none would give a ratio near 1 and pass: the head in Dark with a deliberately heavy shadow on
 // every slot must cost more than the surround bound in raster, and the head with a 40 ms task on every frame must drop
 // more than the bound's share of frames.
 //
-// PERF_ROUNDS is at least 3, and anything else fails the run (D7), so a run can't pass with no theme gated.
+// PERF_ROUNDS is at least 3, and anything else fails the run, so a run can't pass with no theme gated.
 // PERF_SELFTEST=1 runs the self-tests alone, and its table says so.
 //
 //   PARITY_BASE_DIR=<built base> PERF_PORTS=3375,3376 [PERF_ROUNDS=3] [PERF_SELFTEST=1] npx playwright test -c e2e/themes/perf.config.ts
@@ -39,7 +39,7 @@ const SELF_TEST_ONLY = (() => {
     if (value !== undefined && value !== '1') throw new Error(`PERF_SELFTEST is 1 or unset, not ${JSON.stringify(value)}`);
     return value === '1';
 })();
-/** The rounds the themes are gated on: a whole number, at least 3, outside the self-test (D7). */
+/** The rounds the themes are gated on: a whole number, at least 3, outside the self-test. */
 const ROUNDS = (() => {
     if (SELF_TEST_ONLY) return 0;
     const value = process.env.PERF_ROUNDS ?? '3';
@@ -346,7 +346,7 @@ test(`a ${PHOTOS}-photo sequence of real prints: the head's scroll, in every the
     fs.writeFileSync(path.join(process.cwd(), 'test-results', 'perf', 'surround-perf.md'), `${table}\n`);
     console.log(table);
     for (const c of calibration) expect.soft(c.ratio, `${c.device}: the ${c.half} self-test fails its half of the gate`).toBeGreaterThan(BOUND.surround);
-    // Every device and theme was gated, unless this was the self-test alone (D7).
+    // Every device and theme was gated, unless this was the self-test alone.
     expect(verdict, 'every device and theme has a verdict').toHaveLength(SELF_TEST_ONLY ? 0 : Object.keys(DEVICES).length * Object.keys(THEMES).length);
     for (const v of verdict) {
         const bound = v.key.endsWith('dark') ? BOUND.dark : BOUND.surround;

@@ -5,14 +5,14 @@ import type { WorkCatalog, WorkSeriesSummary } from '@/lib/catalog/projections/w
 import { renderInAppRouter } from '@/test/helpers/appRouter';
 import SeriesCatalog from '../SeriesCatalog';
 
-// B3's body, item 93, in B10: keyboard focus scrolls the title link into view, not its entry, so Shift+Tab back up
+// #212: keyboard focus scrolls the title link into view, not its entry, so Shift+Tab back up
 // Work can leave a cover's top above the screen. Keyboard focus on an entry's link brings the whole entry, its list
 // item, into view, once the browser's own focus scroll is done: in the frame after the focus. The room is the screen
 // less html's scroll paddings (6rem and 8rem, app/globals.css), 576 px of an 800 px window. An entry that fits the
 // room scrolls into it, nearest. One that fits the screen but not the room meets the screen's edge. One taller than
 // the screen keeps the title where the browser put it. Pointer focus and a window coming back into focus never
 // scroll. The box measured is the entry's grown by its link's ::after past it, where the target and its focus ring
-// paint (B3), rounded outward, so the ring's edge stays on screen too. jsdom has no layout, no pseudo-element styles,
+// paint (#200), rounded outward, so the ring's edge stays on screen too. jsdom has no layout, no pseudo-element styles,
 // no scrollIntoView and no input modality, so each entry's box, the ::after's insets, the frame, scrolling and
 // :focus-visible are stubbed.
 
@@ -122,7 +122,7 @@ describe('Work\'s entry on keyboard focus', () => {
         expect(scrollIntoView).toHaveBeenCalledTimes(1);
     });
 
-    // Mutant M18 measured at the focus and scrolled in the frame: off screen at the focus, on screen once the browser
+    // Measuring at the focus and scrolling in the frame would move it: off screen at the focus, on screen once the browser
     // has scrolled, so only a measure in the frame leaves it alone.
     it('measures in the frame, not at the focus: an entry the browser\'s own scroll brought on screen stays put', () => {
         render(<SeriesCatalog work={work} />);
@@ -164,7 +164,7 @@ describe('Work\'s entry on keyboard focus', () => {
         expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
-    // B10's re-review, 1: the ring paints on the link's ::after, past the entry by --work-reach, so the
+    // #212's review: the ring paints on the link's ::after, past the entry by --work-reach, so the
     // scroll takes the ring's edge to the screen's, not the entry's.
     it.each([
         ['up, by Light\'s 12 px ring room above the entry, rounded down', '-12px', '-12px', -50.4, 649.6, -63],
@@ -248,7 +248,7 @@ describe('Work\'s entry on keyboard focus', () => {
         nothingScrolled();
     });
 
-    // Mutant M13 counted any blur to nothing as the window leaving: a click on the page's background, say.
+    // Not every blur to nothing is the window leaving: a click on the page's background, say.
     it('still reveals after a blur to nothing with the window focused, then a Tab back', () => {
         render(<SeriesCatalog work={work} />);
         entryBox(40, 760);

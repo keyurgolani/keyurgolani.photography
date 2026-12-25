@@ -155,7 +155,7 @@ test("today's stored dark stays Dark, the preview's charcoal reads as Dark, and 
     expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('black');
     await page.keyboard.press('Escape');
     await expect(control(page)).toHaveAccessibleName('Theme: Black');
-    // The menu, opened again in Black, keeps its sheet and its checked ring (the remap's review, M1).
+    // The menu, opened again in Black, keeps its sheet and its checked ring (the remap's review).
     await control(page).click();
     await expect(page.getByRole('radio', { name: /^Black/ })).toBeChecked();
     const sheet = await page.locator('.theme-menu-popover').evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -237,7 +237,7 @@ test('a choice in the control applies at once, is stored, and a reload keeps it 
     await expect(control(page)).toHaveAccessibleName('Theme: Light');
 });
 
-test("a press before the menu's styles land waits, marked busy, and opens the menu once they're in (R2-P3-3)", async ({ page, request }) => {
+test("a press before the menu's styles land waits, marked busy, and opens the menu once they're in", async ({ page, request }) => {
     // The page's own stylesheets are the ones its HTML links; the popover's come later, with its chunk. Hold only those.
     const html = await (await request.get('/work')).text();
     const firstLoad = new Set(
@@ -287,7 +287,7 @@ test.describe('with JavaScript disabled', () => {
                 await expect(page.locator('html')).toHaveCSS('color-scheme', scheme);
                 await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
                 await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
-                // Nothing in the menu could work without JavaScript, so it isn't offered (R2-P2-6).
+                // Nothing in the menu could work without JavaScript, so it isn't offered.
                 await expect(page.getByRole('button', { name: /^Theme:/ })).toHaveCount(0);
                 expect(await bodyBackground(page)).toBe(shell);
             });

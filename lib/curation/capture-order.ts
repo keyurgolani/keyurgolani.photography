@@ -5,7 +5,7 @@ import type { CurationEvent } from './events';
  * The order photographs were taken in, then their files' names. Files the
  * watcher finds in one pass share a time, and their items' IDs are hashes, so
  * without this a folder of photographs is listed, and placed, in no order at
- * all (fc-3). It only orders: the time of day stays the registry's
+ * all. It only orders: the time of day stays the registry's
  * curator-only EXIF, which no page shows.
  */
 

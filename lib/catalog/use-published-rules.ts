@@ -5,7 +5,7 @@ import type { AuthoredKind } from './schema';
 import type { AuthoredRecord, IssueRecord, RevisionContent, WorkingLayer } from './types';
 
 /**
- * A9's "Use the published value" (#182), the rules: which rows offer it and
+ * #198's "Use the published value" (#182), the rules: which rows offer it and
  * what it writes. Pure, so the Publish screen's view (publish-view.ts) and
  * `photos review --use-published` (ledger-cli.ts) offer exactly what the one
  * writer, use-published.ts, accepts, and the view never reaches the writer
@@ -59,7 +59,7 @@ export function authoredFromPublished(record: AuthoredRecord, field: string, pub
         if (alt?.kind === 'decorative') return { ok: true, value: { kind: 'decorative' } };
         return { ok: false, why: 'The live revision names this photograph by its place, so there is no published description to put back.' };
     }
-    // A9 review: what the series points at must be one of its own photographs in the draft.
+    // #198's review: what the series points at must be one of its own photographs in the draft.
     if (record.kind === 'series' && published !== null && published !== undefined) {
         const missing = referencedPhotos(field, published).find((photoId) => !record.photoIds.includes(photoId));
         if (missing !== undefined) {
@@ -90,7 +90,7 @@ function referencedPhotos(field: string, published: unknown): string[] {
 const NEW_IMAGE = 'The photograph has a new image since this was reviewed, so the published value was written for the old one. Review it against the new image first: check it, then mark it reviewed, or change it with photos edit.';
 
 /**
- * A9 review: no published value for a field that describes the image once
+ * #198's review: no published value for a field that describes the image once
  * the photograph has new bytes, since that value describes the old ones and
  * would clear the asset-replaced gate. For a photo's alt, title, caption,
  * focal point, crop and accent: the live photo pins other bytes than the

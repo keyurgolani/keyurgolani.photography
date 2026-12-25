@@ -4,7 +4,7 @@ import { createWatch, watchNews, WATCH_INTERVAL_MS, WATCH_MAX_CHECKS, WATCH_MAX_
 import { shownText, textDiff, TEXT_DIFF_MAX_CELLS } from '../text-diff';
 
 /**
- * A9's Publish screen extras, pure: the word diff behind `<del>` and
+ * #198's Publish screen extras, pure: the word diff behind `<del>` and
  * `<ins>`, the watch that re-reads stale rows and the live revision every
  * 60 s without a request storm, and what it announces.
  */
@@ -39,7 +39,7 @@ describe('textDiff()', () => {
     });
 });
 
-describe('shownText() (A9 review)', () => {
+describe('shownText() (#198)', () => {
     it('says a change of spacing alone in words, never as an empty mark', () => {
         expect(shownText({ type: 'removed', text: '  ' })).toBe('whitespace changed');
         expect(shownText({ type: 'added', text: '\n' })).toBe('whitespace changed');
@@ -204,7 +204,7 @@ describe('createWatch()', () => {
         expect(u.calls()).toBe(1);
     });
 
-    // A9 review nits.
+    // #198's review nits.
     it('counts the start as its last check, so a focus straight after it sends nothing', async () => {
         const h = harness([OK]);
         h.watch.start();
@@ -227,7 +227,7 @@ describe('createWatch()', () => {
         expect(h.calls()).toBe(2);
     });
 
-    it('says nothing once the session is gone: the refused call rejects, so it backs off and stops (A9 CI fix)', async () => {
+    it('says nothing once the session is gone: the refused call rejects, so it backs off and stops (#198)', async () => {
         // proxy.ts answers the action with a plain 401, which Next's client rejects without touching the page.
         const h = harness(Array.from({ length: WATCH_MAX_ERRORS + 2 }, () => new Error('An unexpected response was received from the server.')));
         h.watch.start();

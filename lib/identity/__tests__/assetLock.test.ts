@@ -13,7 +13,7 @@ import { readRegistry } from '../registry';
 import { sequentialIds } from './reconcileFixtures';
 
 /**
- * #181's A10 review, item 40a: "create staging for X" and "photos gc
+ * #181's review: "create staging for X" and "photos gc
  * --set-aside X" are exclusive. A build takes X's asset lock before its
  * staging folder exists and holds it through the publish, and --set-aside
  * takes the same lock, so neither can start while the other runs. Temp
@@ -45,7 +45,7 @@ async function pendingJob() {
     return { root, job: { photoId: photo.photoId, assetRevision: photo.source.observedRevision, profileId: currentProfileId(), path: 'landscape.jpg' } };
 }
 
-describe("a build and --set-aside exclude each other by the asset's lock (item 40a)", { timeout: 60_000 }, () => {
+describe("a build and --set-aside exclude each other by the asset's lock", { timeout: 60_000 }, () => {
     it('makes no staging folder for an asset whose lock another command holds, and stays pending', async () => {
         const { root, job } = await pendingJob();
         const outcome = await withLock(assetLockName(job.photoId, job.assetRevision), { root, waitMs: 0 }, () => buildDerivativeSet(job, { logger: quiet }));
@@ -65,7 +65,7 @@ describe("a build and --set-aside exclude each other by the asset's lock (item 4
         expect(await withLock(assetLockName(job.photoId, job.assetRevision), { root, waitMs: 0 }, async () => 'free')).toBe('free');
     });
 
-    it('50 (A2): holds the asset lock already when it makes the staging folder', async () => {
+    it('holds the asset lock already when it makes the staging folder', async () => {
         const { root, job } = await pendingJob();
         const staging = stagingRoot(root);
         const mkdir = fs.promises.mkdir;
@@ -78,7 +78,7 @@ describe("a build and --set-aside exclude each other by the asset's lock (item 4
         expect(probes).toEqual([true]);
     });
 
-    it('51 (N3): reads no source while another command holds the asset', async () => {
+    it('reads no source while another command holds the asset', async () => {
         const { root, job } = await pendingJob();
         const read = vi.spyOn(fs.promises, 'readFile');
         const outcome = await withLock(assetLockName(job.photoId, job.assetRevision), { root, waitMs: 0 }, () => buildDerivativeSet(job, { logger: quiet }));
@@ -86,7 +86,7 @@ describe("a build and --set-aside exclude each other by the asset's lock (item 4
         expect(read.mock.calls.filter(([file]) => String(file).endsWith('landscape.jpg'))).toEqual([]);
     });
 
-    it('51 (N2): leaves the entry pending, publishing nothing, when it lost the asset lock before the publish', async () => {
+    it('leaves the entry pending, publishing nothing, when it lost the asset lock before the publish', async () => {
         const { root, job } = await pendingJob();
         const outcome = await buildDerivativeSet(job, { logger: quiet, faults: { beforePublish: () => {
             // Another command took the asset's lock over, as one would once this build's lease ran out.

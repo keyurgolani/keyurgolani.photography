@@ -19,7 +19,7 @@ import {
     verifiedSessionId,
 } from '../sessions';
 
-// The passphrase and session layer of #14's 14-2: the hash format, the
+// The passphrase and session layer of #14: the hash format, the
 // lockout, sessions and their cookie, the secret files, and where the
 // session check sits in the order. Test values only, made fresh per run.
 

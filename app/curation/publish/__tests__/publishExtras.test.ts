@@ -14,7 +14,7 @@ import { folderBytes } from '@/test/helpers/folderBytes';
 import { setDataDir } from '@/test/helpers/tempDataRoot';
 import { createPublishFixture, fixBoth, LOW_TIDE, publishFromCli, reopenBreakwater, SALT_ROADS, type PublishFixture } from '@/test/helpers/publishFixture';
 
-// A9 (#182) on the Publish screen's real data roots: "Use the published
+// #182 on the Publish screen's real data roots: "Use the published
 // value" through the screen's one action and the shared writer, the watch
 // that re-reads stale rows and the live revision every 60 s, chapter and
 // positions rows in the screen's words, and the r1, r2, rollback walk of the
@@ -27,7 +27,7 @@ const session = { anonymous: false };
 class Refused extends Error {
     readonly digest = 'NEXT_HTTP_ERROR_FALLBACK;404';
 }
-/** A9 review nit: the next shared-writer call fails as an I/O error would. */
+/** #198's review nit: the next shared-writer call fails as an I/O error would. */
 const writer = { fail: false };
 vi.mock('@/lib/catalog/use-published', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@/lib/catalog/use-published')>();
@@ -98,7 +98,7 @@ function publishedForm(screen: ScreenView, row: LedgerRow, overrides: Record<str
 
 const MOVED = 'Pier lamps moves from position 7 to 2 in Salt Roads';
 
-describe('the rows (A9)', () => {
+describe('the rows (#198)', () => {
     it("words the positions a move shifts in the series' derived row", async () => {
         const screen = await view();
         expect(rowAbout(screen, /^Salt Roads: 5 other photographs shift one place later$/)).toMatchObject({ kind: 'Recalculated', review: 'automatic', blocks: false });
@@ -120,7 +120,7 @@ describe('the rows (A9)', () => {
     });
 });
 
-describe('Use the published value (A9)', () => {
+describe('Use the published value (#198)', () => {
     it("puts the live revision's order back, says so, and the page reads the ledger again", async () => {
         const screen = await view();
         const state = await publishAction(IDLE_STATE, publishedForm(screen, rowAbout(screen, MOVED)));
@@ -132,7 +132,7 @@ describe('Use the published value (A9)', () => {
         expect(after.draftId).not.toBe(screen.draftId);
     });
 
-    it('hands the page what puts the order back, and Put it back brings every row back as it was (left-3)', async () => {
+    it('hands the page what puts the order back, and Put it back brings every row back as it was', async () => {
         const screen = await view();
         const used = await publishAction(IDLE_STATE, publishedForm(screen, rowAbout(screen, MOVED)));
         const undo = used.answer?.kind === 'reverted' ? used.answer.undo : undefined;
@@ -174,7 +174,7 @@ describe('Use the published value (A9)', () => {
         const junks: Record<string, string>[] = [{ field: 'slug' }, { field: 'photoIds[x]' }, { valueHash: 'not-a-hash' }, { id: 'x'.repeat(300) }, { kind: 'activation' }, { rowId: '<script>' }];
         for (const junk of junks) {
             const state = await publishAction(IDLE_STATE, publishedForm(screen, row, junk));
-            // A9 review should-fix 8: refused by the action's own checks, not by the writer further on.
+            // #198's review: refused by the action's own checks, not by the writer further on.
             expect(state.answer, JSON.stringify(junk)).toMatchObject({ kind: 'fix-refused', text: "The page sent a change it didn't show, so nothing was written. Load the latest changes." });
         }
         expect(folderBytes(fixture.root)).toEqual(before);
@@ -198,7 +198,7 @@ describe('Use the published value (A9)', () => {
     });
 });
 
-describe('the failure wording (A9 review)', () => {
+describe('the failure wording (#198)', () => {
     it('names Use the published value when its write fails part way', async () => {
         const screen = await view();
         writer.fail = true;
@@ -207,7 +207,7 @@ describe('the failure wording (A9 review)', () => {
     });
 });
 
-describe('the watch (A9)', () => {
+describe('the watch (#198)', () => {
     it('answers with the rows that are stale now, by their row IDs, and nothing moved', async () => {
         const screen = await view();
         const answer = await watchPublish({ draftId: screen.draftId, active: screen.active.revisionId });
@@ -240,7 +240,7 @@ describe('the watch (A9)', () => {
         expect(folderBytes(fixture.root)).toEqual(before);
     });
 
-    it("runs requireCurator() first, and throws its refusal as every action here does, so nothing after it runs (A9 CI fix)", async () => {
+    it("runs requireCurator() first, and throws its refusal as every action here does, so nothing after it runs (#198)", async () => {
         const screen = await view();
         session.anonymous = true;
         const before = folderBytes(fixture.root);
@@ -258,7 +258,7 @@ describe('the watch (A9)', () => {
     });
 });
 
-describe('the r1, r2, rollback walk (A9)', () => {
+describe('the r1, r2, rollback walk (#198)', () => {
     it('names the live revision and the next one: 1 after the rollback, 2 for a draft equal to r2, and 3 for a new one', async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-walk-'));
         const root = path.join(dir, 'data');

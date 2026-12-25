@@ -28,10 +28,10 @@ import { checkSurface } from './support/surface';
 import { expectMinTargetSize } from './support/targets';
 import { expect, test } from './support/test';
 
-// #15's 15-4: History and restore on #16's Publish screen, on both #1
+// #15: History and restore on #16's Publish screen, on both #1
 // projects, against a real data root its own curator server serves. Each
 // test rebuilds the data root in place: the History fixture (revisions 1 to
-// 3, nothing pending) or 16-3's (revision 2 live and a draft). The walk:
+// 3, nothing pending) or #16's (revision 2 live and a draft). The walk:
 // anonymous denial that replays the restore action itself; restore done;
 // refused by today's checks; changed under you; lock held; a restore while
 // a draft is pending, with its conflict in the ledger; History following a
@@ -79,7 +79,7 @@ async function open(page: Page, query = ''): Promise<void> {
 }
 
 const dialog = (page: Page) => page.locator('dialog#restore-dialog');
-// A link with role="button": it opens the dialog, and without JavaScript its URL does (build design review P2-1).
+// A link with role="button": it opens the dialog, and without JavaScript its URL does (build design review).
 const restoreLink = (page: Page, revision: number) => page.locator('#history').getByRole('button', { name: `Restore revision ${revision}`, exact: true });
 const submit = (page: Page) => page.locator('#restore-submit');
 const answer = (page: Page) => page.locator('#restore-result-heading');
@@ -267,7 +267,7 @@ test('follows a publish from this screen: Restore waits while it runs, then the 
     await expect(restoreLink(page, 1)).toHaveAttribute('aria-disabled', 'true');
     await expect(restoreLink(page, 1)).toHaveAttribute('aria-describedby', 'history-paused');
     await expect(page.locator('#history-paused')).toHaveText('You can restore again once this publish finishes.');
-    // Paused, it looks it: the muted ink of 16-3's unavailable buttons.
+    // Paused, it looks it: the muted ink of #16's unavailable buttons.
     const muted = await page.locator('#history').evaluate((element) => getComputedStyle(element).getPropertyValue('--gah-ink-muted').trim());
     const probe = await page.evaluate((value) => {
         const span = document.createElement('span');

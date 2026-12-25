@@ -107,7 +107,7 @@ describe('the public reader', { timeout: 60_000 }, () => {
         expect(await restarted.loadActiveCatalog(root)).toEqual({ state: 'unavailable', reason: 'active-unreadable' });
     });
 
-    // #171 (B3): Work's Try again after a missing pointer. A process that never loaded a revision has nothing to fall
+    // #171: Work's Try again after a missing pointer. A process that never loaded a revision has nothing to fall
     // back on, so it serves nothing, and the first read after the pointer is back serves the revision, with no restart.
     it('serves nothing while the pointer is missing in a process that never loaded, and serves the revision once it is back', async () => {
         const { root, published } = await fixture(15);

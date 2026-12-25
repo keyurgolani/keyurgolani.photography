@@ -10,7 +10,7 @@ import { expect, test } from '../support/test';
 // the page's, and the bottom row of a page scrolled to its end shows that
 // ground, never a strip of another. Dark is today's site, so its grounds are
 // v1.2.0's Gallery After Hours ground, on About and in the Viewer too. Light paints its paper on the shell,
-// About (R2-P1-2) and the Viewer (R2-P1-1). (Before the five themes, #21
+// About and the Viewer. (Before the five themes, #21
 // pinned one look for both; Dark against v1.2.0 is e2e/themes/dark-parity.spec.ts.)
 // The catalog-mode server serves the published Home fixture, so Work, the
 // series, and the Viewer are real pages. The legacy Gallery's row went with
@@ -20,7 +20,7 @@ test.skip(({ isMobile }) => isMobile, 'Each test sets the 1440 and 390 viewports
 test.use({ baseURL: CATALOG_ORIGIN });
 
 const GAH_GROUND: Rgb = [8, 10, 9];
-/** Light's paper, on the shell and on About (R3-P2-1). */
+/** Light's paper, on the shell and on About. */
 const LIGHT_PAPER: Rgb = [235, 229, 217];
 const css = ([r, g, b]: Rgb) => `rgb(${r}, ${g}, ${b})`;
 /** html's computed background when nothing paints it, which leaves the canvas to body's. */

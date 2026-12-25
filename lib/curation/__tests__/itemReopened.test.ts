@@ -11,7 +11,7 @@ import { oneNew } from './itemWorld';
 const view = async (id: string) => (await loadInbox(id)) as Extract<InboxView, { state: 'ready' }>;
 const list = async (root: string) => JSON.parse((await runCurationCli(['list', '--json'], { dataRoot: root }, {})).output) as { needsJudgment: number; placed: number };
 
-describe('a photograph whose approval is reopened (fc-1)', () => {
+describe('a photograph whose approval is reopened', () => {
     it('needs a decision again, everywhere the inbox is counted, and Decide later settles it', async () => {
         const w = await oneNew();
         await w.send('approve', { series: DRAFT, decorative: 'on' });

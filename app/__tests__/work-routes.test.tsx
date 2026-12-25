@@ -163,7 +163,7 @@ describe('Work on a served revision', () => {
         const links = [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(([, href]) => href);
         // The series, then the page's end (WorkFoot).
         expect(links).toEqual(['/work/route-b', '/work/route-a', '#work-title', '/', '/about']);
-        // Each link is its h2's only child, named by the title (#171, B3).
+        // Each link is its h2's only child, named by the title (#171).
         const titles = [...html.matchAll(/<h2[^>]*><a [^>]*>([^<]*)<\/a><\/h2>/g)].map(([, title]) => title);
         expect(titles).toEqual(['Route B', 'Route A']);
         expect(html).toContain('Short statement A.');
@@ -171,7 +171,7 @@ describe('Work on a served revision', () => {
         expect(html.match(/>2 photographs</g)).toHaveLength(2);
     });
 
-    // Work's revision marker (#171, B3), as Home's main and the series page's main carry theirs, for B12's freshness rows.
+    // Work's revision marker (#171), as Home's main and the series page's main carry theirs, for #218's freshness rows.
     it('marks the series list with the served revision', async () => {
         const html = await workHtml();
         expect(html.match(/data-catalog-revision="[^"]*"/g)).toEqual([`data-catalog-revision="${catalog.revisionId}"`]);
@@ -231,7 +231,7 @@ describe('the /work metadata', () => {
 
     // When the page throws, Next renders the error page's head in a second render of the same request, after the
     // shell. A fresh read there lands the metadata late, and Next streams the title into the body (Dark parity's
-    // no-JavaScript error page, B1's CI). One read per request keeps it there at once, and the same answer.
+    // no-JavaScript error page, #191's CI). One read per request keeps it there at once, and the same answer.
     it("reads the catalog once per request, for the page, its metadata, and the error page's head after a throw", async () => {
         state.catalog = unavailable('active-unreadable');
         expect(await answer(WorkPage)).toEqual({ thrown: expect.any(CatalogUnavailableError) });

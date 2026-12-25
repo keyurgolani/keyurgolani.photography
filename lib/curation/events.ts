@@ -16,7 +16,7 @@ import { v1Reads } from './events-v1';
  */
 
 /**
- * Version 2 (A5, v2.0.0) adds the resolutions, the `resolve` and
+ * Version 2 (#192, v2.0.0) adds the resolutions, the `resolve` and
  * `confirm-missing` actions, the restore and resolve fields on a decision,
  * and the comparison and suggestion facts. A build reads every version up to
  * its own. Each version file is stamped with the oldest version that reads
@@ -24,11 +24,11 @@ import { v1Reads } from './events-v1';
  * every item that holds nothing new, and reads the rest as a newer build's
  * (`unknown-schema-version`) rather than as damaged. It never writes those.
  *
- * A6 (v2.0.0) adds the `library-unavailable` type, the `io-error` failure
+ * #196 (v2.0.0) adds the `library-unavailable` type, the `io-error` failure
  * and the build failure codes. Each is a value v1.7.0's schema doesn't know,
  * so an item that holds one is stamped 2 by itself, under the same version.
  *
- * Version 3 (m-256) adds a title to an item's saved edits, and what the
+ * Version 3 adds a title to an item's saved edits, and what the
  * photo record held when words were saved over it (`over`). Only an item with
  * one of them saved and not yet approved is stamped 3, so v2.0 and v2.1, whose
  * schema is strict, read it as a newer build's rather than as damaged.
@@ -36,7 +36,7 @@ import { v1Reads } from './events-v1';
 export const CURATION_SCHEMA_VERSION = 3;
 
 /**
- * A6 (#17): `library-unavailable` is the one item the watcher opens when
+ * #17: `library-unavailable` is the one item the watcher opens when
  * the library root is missing, empty or unreadable, or when one pass marks
  * at least 20 bound sources and over 10% of them missing
  * (lib/curation/library.ts). It has no photo.
@@ -64,7 +64,7 @@ export type CurationAction = (typeof ACTIONS)[number];
 
 /**
  * What the watcher's close says became of an item, recorded on the close
- * from version 2 (A5). `reverted`: a replacement whose source went back to
+ * from version 2 (#192). `reverted`: a replacement whose source went back to
  * older bytes. `withdrawn`: a missing photograph no revision or series lists.
  * `split`: a replacement whose file became its own photograph, after
  * `resolve --as new`. `restored`: a new photograph whose bytes brought an
@@ -98,7 +98,7 @@ export const EVENT_TYPE_FOR_FACT: Record<IdentityFactType, CurationEventType | n
     ambiguous: 'ambiguous',
     'processing-failed': 'processing-failure',
     renamed: null,
-    // A6 review: closes the io-error item of the same key (lib/curation/sink.ts), and opens none.
+    // #196's review: closes the io-error item of the same key (lib/curation/sink.ts), and opens none.
     'io-recovered': null,
 };
 
@@ -149,10 +149,10 @@ export const editsSchema = z.strictObject({
 });
 export type CuratorEdits = z.infer<typeof editsSchema>;
 
-/** A6 adds `io-error`: a file that read EACCES, EPERM or EIO three passes in a row. */
+/** #196 adds `io-error`: a file that read EACCES, EPERM or EIO three passes in a row. */
 export const FAILURE_REASONS = ['unsupported-format', 'digest-collision', 'undecodable', 'io-error'] as const;
 
-/** A6: why the library is unavailable, and since when (lib/curation/library.ts). */
+/** #196: why the library is unavailable, and since when (lib/curation/library.ts). */
 export const libraryFactsSchema = z.strictObject({
     cause: z.enum(['missing', 'empty', 'unreadable', 'mass-missing']),
     /** When this outage began: the first pass that found it, or the pass that marked the sources missing. */
@@ -166,7 +166,7 @@ export const libraryFactsSchema = z.strictObject({
 export type LibraryFacts = z.infer<typeof libraryFactsSchema>;
 
 /**
- * One side of a replacement's comparison (#17, A5): oriented size, aspect
+ * One side of a replacement's comparison (#17): oriented size, aspect
  * ratio (width over height, to 4 places), orientation by that size, the
  * public tier's capture date, and the source's bytes.
  */
@@ -184,7 +184,7 @@ export type ComparisonSide = z.infer<typeof comparisonSideSchema>;
 /** What a replacement's review should look at: the aspect ratio moving over 1%, or the orientation flipping. */
 export const COMPARISON_NOTES = ['aspect-ratio', 'orientation'] as const;
 
-/** A replacement's bytes against the revision the photo record pinned when it opened (#17, A5). */
+/** A replacement's bytes against the revision the photo record pinned when it opened (#17). */
 export const comparisonSchema = z.strictObject({
     before: comparisonSideSchema,
     after: comparisonSideSchema,
@@ -209,12 +209,12 @@ export const derivedFactsSchema = z.strictObject({
     width: z.number().int().positive().nullable().optional(),
     height: z.number().int().positive().nullable().optional(),
     sourceFormat: z.string().optional(),
-    /** Version 2: a replacement's before and after (A5). */
+    /** Version 2: a replacement's before and after (#192). */
     comparison: comparisonSchema.optional(),
-    /** Version 2: the missing photograph #10 suggests a new file is, by its file name or its capture time (A5). */
+    /** Version 2: the missing photograph #10 suggests a new file is, by its file name or its capture time (#192). */
     suggestedFor: photoId.optional(),
     suggestedBy: z.enum(['basename', 'capture-time']).optional(),
-    /** A6: a `library-unavailable` item's cause and outage. */
+    /** #196: a `library-unavailable` item's cause and outage. */
     library: libraryFactsSchema.optional(),
 });
 export type DerivedFacts = z.infer<typeof derivedFactsSchema>;
@@ -251,7 +251,7 @@ export type CurationDecision = z.infer<typeof decisionSchema>;
 
 /** Why a replacement's derivative set wasn't built: #10's writer's failure, without its text, which may name a host path. */
 /**
- * A6 (#17) adds the build failure codes (lib/identity/failures.ts) a set can
+ * #17 adds the build failure codes (lib/identity/failures.ts) a set can
  * fail with for good: `io-error`, `decode-error`, `unsupported-format`,
  * `too-large` and `retries-exhausted`. `integrity` is `corrupt-destination`,
  * under the name it had, and `build` is a failure with no code, which only a
@@ -486,17 +486,17 @@ export const CLOSE_REASONS = {
     unheld: 'The file changed or left the library, so nothing is in doubt.',
     /** #17: a replacement whose derivative set the writer refused because the source moved on to newer bytes. */
     superseded: 'The source changed again before this derivative set was built, so the newer replacement item is the one to review.',
-    /** A5 (#14): a replacement whose source went back to older bytes, so these are no longer the file's. */
+    /** #14: a replacement whose source went back to older bytes, so these are no longer the file's. */
     reverted: 'The source went back to an earlier version, so these bytes are no longer the file.',
-    /** A5 (#17): a missing photograph that no catalog revision and no draft series lists. */
+    /** #17: a missing photograph that no catalog revision and no draft series lists. */
     withdrawn: 'No catalog revision or draft series lists the photograph, so its file going missing takes nothing down.',
-    /** A5 (#17): a replacement whose file `curation resolve --as new` made its own photograph. */
+    /** #17: a replacement whose file `curation resolve --as new` made its own photograph. */
     split: (photoId: string) => `The file is its own photograph now, ${photoId}, whose new item reviews it.`,
-    /** A5 (#17): a new photograph whose bytes brought back an archived one under its old ID, after approving it. */
+    /** #17: a new photograph whose bytes brought back an archived one under its old ID, after approving it. */
     restored: (photoId: string) => `These bytes brought back the archived photograph ${photoId} under its old ID.`,
-    /** A6 (#17): a `library-unavailable` item, once a pass finds the library again. */
+    /** #17: a `library-unavailable` item, once a pass finds the library again. */
     available: 'The library is available again.',
-    /** A6 review: an `io-error` item, once the pass reads its file again. */
+    /** #196's review: an `io-error` item, once the pass reads its file again. */
     readable: 'The file can be read again.',
 } as const;
 
@@ -546,7 +546,7 @@ export function closeCauseOf(reason: string): CloseCause | null {
 }
 
 /**
- * #17: the reason 14-1's sink writes when it dismisses a missing item because the same bytes came back at the
+ * #17: the reason #14's sink writes when it dismisses a missing item because the same bytes came back at the
  * photograph's own path (lib/curation/sink.ts closeMissing()), kept here with backAtItsPath(), which reads it back.
  */
 export const SAME_BYTES_BACK = (where: string) => `The same bytes came back at ${where}, so nothing is missing.`;

@@ -17,7 +17,7 @@ export interface Clip {
     y: boolean;
 }
 
-/** A pseudo-element that draws an element's target and ring, as a stretched link's ::after does (#171, B3). */
+/** A pseudo-element that draws an element's target and ring, as a stretched link's ::after does (#171). */
 export type Pseudo = '::before' | '::after';
 
 export interface PseudoOption {

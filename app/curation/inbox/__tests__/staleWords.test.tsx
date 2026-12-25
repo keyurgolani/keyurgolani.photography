@@ -13,7 +13,7 @@ const settle = () => act(async () => void (await new Promise((resolve) => setTim
 const approved = (text = 'Theirs.') => item({ version: 4, status: 'approved', group: 'settled', placed: { alt: { kind: 'described', text }, seriesIds: ['ser_kutch'] }, can: { ...CAN, approve: false, edit: false, defer: false, dismiss: false, reopen: true } });
 const NOTE = /^Words you typed here and didn’t save are kept in this tab\. Reopen it to use them\.$/;
 
-describe('words typed on an item that changed elsewhere (fc-20)', () => {
+describe('words typed on an item that changed elsewhere', () => {
     beforeEach(freshPage);
     afterEach(() => vi.restoreAllMocks());
 

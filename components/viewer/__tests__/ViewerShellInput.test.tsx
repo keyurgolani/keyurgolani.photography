@@ -1045,7 +1045,7 @@ describe('Zoom grows the photograph into its new size', () => {
         fireEvent.click(zoom());
         await act(async () => undefined);
         const mats = () => (animate.mock.calls.at(-1)?.[0] as Keyframe[]).map(({ boxShadow }) => boxShadow);
-        // It fades at its own size: from nothing, Safari's engine would show it only once the photograph is in (fs-1).
+        // It fades at its own size: from nothing, Safari's engine would show it only once the photograph is in.
         expect(mats()).toEqual(['rgb(255, 255, 255) 0px 0px 0px 28px', 'transparent 0px 0px 0px 28px']);
         expect(box).not.toHaveBeenCalled();
         fireEvent.click(zoom());

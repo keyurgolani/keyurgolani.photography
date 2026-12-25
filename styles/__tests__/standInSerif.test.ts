@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const read = (file: string) => fs.readFileSync(path.resolve(import.meta.dirname, '../..', file), 'utf8');
 
-describe("Android's stand-in serif (m-340)", () => {
+describe("Android's stand-in serif", () => {
     const [, name] = /fallback: \['([^']+)'\]/.exec(read('app/fonts.ts'))!;
 
     it('is the face the tokens draw', () => {

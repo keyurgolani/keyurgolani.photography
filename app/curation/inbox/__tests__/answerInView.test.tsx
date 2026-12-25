@@ -14,7 +14,7 @@ const scrolled: { text: string | null; how: unknown }[] = [];
 const before = Element.prototype.scrollIntoView;
 
 /** jsdom lays nothing out, so this holds that the answer is asked for; e2e measures that it's on the screen. */
-describe('the answer under the buttons (fc-10)', () => {
+describe('the answer under the buttons', () => {
     beforeEach(() => {
         freshPage();
         window.history.replaceState(null, '', `/curation/inbox?item=${EVT}`);

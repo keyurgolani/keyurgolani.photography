@@ -22,7 +22,7 @@ function ViewerShell(props: { mode: ViewerMode; linkOf?: LinkOf; children: React
 // A direct load of a photo page asks for the shell as soon as this module runs, ahead of hydration.
 if (typeof window !== 'undefined' && isViewerPath(window.location.pathname)) void loadViewerShell('page');
 
-/** Marks a photo link busy while its open waits on the shell (the review's L4), and clears it. */
+/** Marks a photo link busy while its open waits on the shell, and clears it. */
 function markBusy(link: HTMLElement | null, busy: boolean): void {
     if (link === null) return;
     if (busy) {

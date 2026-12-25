@@ -55,7 +55,7 @@ describe('useCopyTone', () => {
   const withBoxes = () =>
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 40, top: 480, right: 600, bottom: 720, width: 560, height: 240, x: 40, y: 480, toJSON: () => ({}) });
 
-  it("measures nothing over a contain slide, which leaves the theme's own scrim, and measures again once a cover one is on screen (B7 review)", async () => {
+  it("measures nothing over a contain slide, which leaves the theme's own scrim, and measures again once a cover one is on screen (#205)", async () => {
     withBoxes();
     tone.next = 'dark';
     const view = render(home('a', true, true, 'a'));
@@ -127,7 +127,7 @@ describe('useCopyTone', () => {
     expect(second.getByTestId('home').getAttribute('data-copy-tone')).toBe('dark');
   });
 
-  it("keeps its tone when the image can't be read now, and measures again once the image loads its new source (M5)", async () => {
+  it("keeps its tone when the image can't be read now, and measures again once the image loads its new source", async () => {
     withBoxes();
     tone.next = 'dark';
     const view = render(home('a', true));
@@ -149,7 +149,7 @@ describe('useCopyTone', () => {
     expect(root.getAttribute('data-copy-tone')).toBe('light');
   });
 
-  it('writes only the newest measure, however the samples resolve (L6)', async () => {
+  it('writes only the newest measure, however the samples resolve', async () => {
     withBoxes();
     tone.held = true;
     const view = render(home('a', true));

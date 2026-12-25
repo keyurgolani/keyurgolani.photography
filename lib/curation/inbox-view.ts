@@ -10,7 +10,7 @@ import type { CurationEventStatus, CurationEventType, Placement } from './events
 import { describeHref, rowId } from './series-view';
 
 /** The watcher's reasons for making nothing from a file, as lib/curation/events.ts's FAILURE_REASONS names them. */
-/** A6 adds `io-error`. */
+/** #196 adds `io-error`. */
 export type FailureCode = 'unsupported-format' | 'digest-collision' | 'undecodable' | 'io-error';
 
 export const BADGE_LABELS: Record<CurationEventType, string> = {
@@ -93,7 +93,7 @@ export const PRIMARY_ACTION: Partial<Record<CurationEventType, string>> = {
     replacement: 'Use the new version',
 };
 
-/** The button that defers an item (14-1's `defer`), as the owner named it (2026-10-25). */
+/** The button that defers an item (#14's `defer`), as the owner named it (2026-10-25). */
 export const DEFER_LABEL = 'Decide later';
 
 /**
@@ -248,9 +248,9 @@ export interface InboxItem {
     placedBy: string | null;
     /** The series its last approval named, for an approval whose photo nothing holds now, or null. */
     unplacedSeries: string | null;
-    /** When the watcher first saw what the item reports, for its age label (#14, A8). */
+    /** When the watcher first saw what the item reports, for its age label (#14). */
     observedAt: string;
-    /** A series is saved on the item (`edits.seriesId`, not null), so Leave unassigned would drop it (A8 review S2). */
+    /** A series is saved on the item (`edits.seriesId`, not null), so Leave unassigned would drop it (#201's review). */
     seriesChosen: boolean;
     /**
      * #17: a missing item the open library item holds (heldMissingIds()), since its file went missing while the
@@ -263,7 +263,7 @@ export interface InboxItem {
     leftOut?: boolean;
 }
 
-/** What names an item's file in the list and its heading. A6's library item has no file: it's the library (#14, A8). */
+/** What names an item's file in the list and its heading. #196's library item has no file: it's the library (#14). */
 export function itemName(item: Pick<InboxItem, 'type' | 'sourcePath'>): string {
     return item.type === 'library-unavailable' ? 'The photo library' : fileParts(item.sourcePath).name;
 }
@@ -417,7 +417,7 @@ export interface InboxDetail extends InboxItem {
     match?: MatchQuestion | null;
 }
 
-/** m-257: a photograph an ambiguous match's file may be. */
+/** A photograph an ambiguous match's file may be. */
 export interface MatchCandidate {
     photoId: string;
     /** Its title, or its file's name. */
@@ -439,7 +439,7 @@ export interface MatchQuestion {
     note: string | null;
 }
 
-/** m-257: what an answer to an ambiguous match says, and what the item says until the watcher applies it. `name` is null for a new photograph. */
+/** What an answer to an ambiguous match says, and what the item says until the watcher applies it. `name` is null for a new photograph. */
 export function matchAnswer(name: string | null): string {
     const next = name === null ? 'its next pass makes it a photograph of its own, with an item here to place it' : `its next pass gives ${name} this file`;
     return `Recorded: it’s ${name ?? 'a new photograph'}. Unless the file is still changing, the watcher takes it from here: ${next}, and this item closes. Nothing is published.`;
@@ -458,7 +458,7 @@ export const MATCH_NOTE = {
  * `gone` and `moved` a failed build that built, whose photograph the registry dropped, or whose file moved on.
  * `identified` and `unheld` are an ambiguous item #10 no longer holds in doubt (#14), because a photograph has its
  * bytes or because the file changed or left, and `superseded` a replacement whose source changed again first.
- * A5's: `reverted` a replacement whose source went back to earlier bytes, `withdrawn` a missing photograph nothing
+ * #192's: `reverted` a replacement whose source went back to earlier bytes, `withdrawn` a missing photograph nothing
  * lists, `split` a replacement whose file became its own photograph, and `restored` a new photograph whose bytes
  * brought an archived one back.
  */
@@ -678,9 +678,9 @@ export type InboxView =
     | {
           state: 'ready';
           watcher: InboxWatcher;
-          /** When the server read the inbox, which the list's age labels count from, so the server and the browser agree (#14, A8). */
+          /** When the server read the inbox, which the list's age labels count from, so the server and the browser agree (#14). */
           readAt: string;
-          /** The arrival sequence as the page read it, which the poll sends back as `since` (A8 review, 4a). */
+          /** The arrival sequence as the page read it, which the poll sends back as `since` (#201's review). */
           cursor: number;
           /** The active revision every action is checked against. Null before the first publish. */
           activeRevisionId: string | null;
@@ -1106,7 +1106,7 @@ export function systemResponse(item: StateFacts, labelOf: (seriesId: string) => 
             ? 'Dismissed, so it needs no decision. The draft keeps the new version, and so does the live site.'
             : 'Dismissed, so it needs no decision. The draft keeps the new version, and the next publish uses it. Nothing is published until you publish.';
     }
-    // Nor does it take a photograph an approval placed out of its series (gc-1).
+    // Nor does it take a photograph an approval placed out of its series.
     if (item.status === 'dismissed' && item.type === 'new') {
         const head = 'Dismissed, so it needs no decision.';
         if (item.references === null) return `${head} Can't tell what shows it now: a file that says so can't be read.`;
@@ -1160,7 +1160,7 @@ export function failureNotice(
         case 'io-error':
             return { reason, next: `Check the file's permissions, or the disk it is on. The watcher reads it again on every pass; once it can, dismiss this one with a reason.${keep}` };
         case 'undecodable':
-            // Not Retry, which reads the same bytes again: a good copy is a new revision, which the watcher picks up by itself (gc-5).
+            // Not Retry, which reads the same bytes again: a good copy is a new revision, which the watcher picks up by itself.
             return { reason, next: `Put a good copy in its place in the library: it shows up here as a new version. Then dismiss this one with a reason.${keep}` };
         default:
             return { reason, next: detail.can.retry ? `Choose Retry processing to try it again, or dismiss it with a reason.${keep}` : `Dismiss it with a reason.${keep}` };
@@ -1236,7 +1236,7 @@ export function nowInText(references: readonly HolderRef[] | null, series: reado
 
 /**
  * What dismissing a placed photograph leaves as it is, before the press and after it, and the way to its row in each
- * series, where Remove is (gc-1). Dismiss settles the question alone, so the owner who meant "not in the series" is told
+ * series, where Remove is. Dismiss settles the question alone, so the owner who meant "not in the series" is told
  * how. Null when no series holds it.
  */
 export function dismissLeaves(detail: Pick<InboxDetail, 'type' | 'status' | 'photoId' | 'references'>, series: readonly SeriesOption[]): { text: string; ways: { name: string; href: string }[] } | null {
@@ -1293,7 +1293,7 @@ export function nextItemId(seen: readonly string[], currentId: string, open: rea
     return open.find((id) => waiting.has(id)) ?? null;
 }
 
-/** What a curator action answered, as the page shows it. #118 added confirm, bind and archive, #17 restore and release, m-257 resolve, and r5 leaveOut and its undo, listAgain. */
+/** What a curator action answered, as the page shows it. #118 added confirm, bind and archive, #17 restore and release, and later came resolve, leaveOut and its undo, listAgain. */
 export type InboxActionKind = 'approve' | 'edit' | 'defer' | 'dismiss' | 'retry' | 'reopen' | 'confirm' | 'bind' | 'archive' | 'restore' | 'release' | 'resolve' | 'leaveOut' | 'listAgain';
 
 /** A series New series… made on the way to an approval: its ID and title, and what making it answered. */
@@ -1324,7 +1324,7 @@ export type InboxActionState =
 export const IDLE: InboxActionState = { status: 'idle' };
 
 /**
- * #14 (A8): what /api/curation/inbox/summary answers, which the Inbox's poll reads. Only what the page already shows:
+ * #14: what /api/curation/inbox/summary answers, which the Inbox's poll reads. Only what the page already shows:
  * the counts, the watcher, and for the open item its ID, version and status, which its forms carry. Never a path.
  */
 export interface ReadyInboxSummary {
@@ -1349,7 +1349,7 @@ export interface ReadyInboxSummary {
 /** `bad-cursor`: a `since` the server didn't issue, which the route answers with a 400. */
 export type InboxSummary = ReadyInboxSummary | { state: 'not-ready' } | { state: 'bad-cursor' };
 
-/** #14 (A8): the bulk actions. `defer` is Decide later (the mockup's "Leave in draft"), `unassigned` approves with no series, and `leaveOut` marks an approved one left out on purpose, which `listAgain` undoes. */
+/** #14: the bulk actions. `defer` is Decide later (the mockup's "Leave in draft"), `unassigned` approves with no series, and `leaveOut` marks an approved one left out on purpose, which `listAgain` undoes. */
 export const BULK_KINDS = ['defer', 'unassigned', 'series', 'leaveOut', 'listAgain'] as const;
 export type BulkKind = (typeof BULK_KINDS)[number];
 
@@ -1358,12 +1358,12 @@ export interface BulkResult {
     eventId: string;
     status: Exclude<InboxActionState, { status: 'idle' }>['status'];
     message: string;
-    /** It went through with an answer of its own, such as an approval that says publishing waits (A8 review S1). */
+    /** It went through with an answer of its own, such as an approval that says publishing waits (#201's review). */
     note?: boolean;
 }
 
 /**
- * #14 (A8): what a bulk action answered. `done`: every item went through. `partial`: some did. `refused`: none did,
+ * #14: what a bulk action answered. `done`: every item went through. `partial`: some did. `refused`: none did,
  * each with its own answer. `invalid`: the form itself was refused, and nothing ran (`field`
  * is the checkboxes, or the series to put them in).
  */
@@ -1401,7 +1401,7 @@ export function bulkNotes(results: readonly BulkResult[]): { text: string; event
 export const BULK_IDLE: InboxBulkState = { status: 'idle' };
 
 /**
- * The bulk form's ID. The rows stay in the list's own lists, as before A8, so each row's checkbox names the form it
- * belongs to with this, by its `form` attribute (A8's CI: Dark parity compares the list against next by position).
+ * The bulk form's ID. The rows stay in the list's own lists, as before #201, so each row's checkbox names the form it
+ * belongs to with this, by its `form` attribute (#201's CI: Dark parity compares the list against next by position).
  */
 export const BULK_FORM_ID = 'inbox-bulk';

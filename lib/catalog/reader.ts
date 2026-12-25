@@ -41,7 +41,7 @@ export interface CatalogReader<Photo = CatalogContent['photos'][number]> {
     /**
      * #5's series page read model for `/work/<slug>`, from this reader's
      * content alone. Hrefs from `routes`, the public ones by default. With
-     * `query.photoId` (`?photo=`, B5), the page that holds that photograph.
+     * `query.photoId` (`?photo=`, #195), the page that holds that photograph.
      */
     getSeriesPage(slug: string, routes?: Pick<RouteBuilder, 'seriesHref' | 'photoHref' | 'workHref' | 'catalogApiHref'>, query?: SeriesPageQuery): SeriesPageResult;
     /** #6's continuation page of `/work/<slug>` after its first, from this reader's content alone, when `cursor` names this revision. */

@@ -30,7 +30,7 @@ import {
     type PublishFixture,
 } from '@/test/helpers/publishFixture';
 
-// #16's Publish screen (16-3) on real data roots: the page's read, the join
+// #16's Publish screen on real data roots: the page's read, the join
 // of rows and blockers, and every answer the one server action gives, through
 // the same publish() the CLI runs. requireCurator() is the boundary's, tested
 // with the login; here it lets every call through. Test values only.
@@ -130,7 +130,7 @@ describe('the page read', () => {
         expect(facts.panel.rollback).toBe('Revision 2 stays live until you publish, and you can go back to it afterwards.');
     });
 
-    it('says a photograph its owner dismissed still publishes, with the way to take it out (gc-1)', async () => {
+    it('says a photograph its owner dismissed still publishes, with the way to take it out', async () => {
         await fixBoth(fixture);
         const about = `Add ${BREAKWATER_TITLE} to Low Tide Hours after photograph 04`;
         expect(rowAbout(await view(), about).ways).toBeUndefined();
@@ -167,7 +167,7 @@ describe('the page read', () => {
         const facts = displayFacts(screen, null, null);
         expect(facts.keptBack).toEqual([{ name: 'Salt Roads', visibility: 'draft', photoCount: roads.photoIds.length, href: `/curation/series/${SALT_ROADS}#series-visibility-legend` }]);
         expect(facts.lead).toContain('once you approve them into a published series');
-        // Published again, it still waits for its place on Work, which puts it on the site (gc-2).
+        // Published again, it still waits for its place on Work, which puts it on the site.
         const drafted = (await readAuthoredRecord(fixture.root, 'series', SALT_ROADS))!;
         const live = { ...review.review, baseRevisionId: drafted.baseRevisionId };
         await writeAuthoredRecord({ ...drafted, visibility: 'published' }, { root: fixture.root, review: live, expectedVersion: drafted.version });
@@ -451,7 +451,7 @@ describe('the fixes keep the Inbox in charge of what it settled', () => {
      * Salt Roads' order stamped as an Inbox approval made while revision 1 was
      * live would stamp it: naming the new photograph's item, against revision
      * 1. Revision 2 publishes the order differently, so the stale base reads
-     * first and would hide that item if it were reopened (high review H1).
+     * first and would hide that item if it were reopened (high review).
      */
     async function orderSettledByTheInbox(): Promise<void> {
         const event = await readEvent(fixture.root, fixture.breakwaterEvent);

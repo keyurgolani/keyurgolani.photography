@@ -176,7 +176,7 @@ describe('the derivative worker', () => {
         await s.edit((registry) => {
             Object.values(registry.photos[s.ids[0]].revisions)[0].profiles[currentProfileId()] = { state: 'failed', attempts: 1, error: 'the disk was full' };
         });
-        // A6's retries are off here; lib/identity/__tests__/retries.test.ts covers them.
+        // #196's retries are off here; lib/identity/__tests__/retries.test.ts covers them.
         const worker = s.worker({ retry: false, faults: { beforeManifest: () => { throw new Error('still full'); } } });
         await worker.start();
         await worker.idle();

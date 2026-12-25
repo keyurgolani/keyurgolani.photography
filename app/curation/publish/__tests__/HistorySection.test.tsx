@@ -6,11 +6,11 @@ import { PublishAnswerContext, type PublishAnswerState } from '../HistoryContext
 import { forgetDrafts } from '../../inbox/journey';
 import HistorySection from '../HistorySection';
 
-// #15's 15-4: the History section on 16-3's answers, without a server. An
+// #15: the History section on #16's answers, without a server. An
 // answer that moved the pointer brings History read again, and a later
 // answer without one (busy, say) keeps it: never the page load's view
-// (high review M1). Restore is a button to assistive tech, and Space presses
-// it (build design review P2-1). Test values only.
+// (high review). Restore is a button to assistive tech, and Space presses
+// it (build design review). Test values only.
 
 const entry = (sequence: number, revision: number, live: boolean): EntryView => ({
     sequence,
@@ -68,7 +68,7 @@ describe('HistorySection', () => {
     });
 });
 
-describe("a restore's reason (left-1)", () => {
+describe("a restore's reason", () => {
     const NOTE = 'Not saved yet. Kept in this tab.';
     const planOf = (revision: number): PlanView => ({ revisionId: `rev_${String(revision).repeat(64)}`, revision, hash: String(revision).repeat(8), activeRevisionId: `rev_${'3'.repeat(64)}`, active: 3, activeHash: '33333333', impact: [{ text: 'Changes 1 series: Salt Roads' }] });
     const view: HistoryView = { ...historyOf([entry(3, 3, true), entry(2, 2, false), entry(1, 1, false)]), plans: { 1: planOf(1), 2: planOf(2) } };

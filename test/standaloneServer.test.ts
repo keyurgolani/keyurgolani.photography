@@ -3,7 +3,7 @@
  * The pure parts of test/helpers/standaloneServer.ts, which the production
  * rows (test/prod/pageFreshness.test.ts, test/prod/publishBurst.test.ts)
  * read every page through: the HTML readers, the error-shell skeleton, and
- * C1's window rule. These run in the unit suite, with no build or server.
+ * the burst row's window rule. These run in the unit suite, with no build or server.
  */
 import { describe, expect, it } from 'vitest';
 import { WORK_ERROR_BODY } from './fixtures/errorShell';
@@ -140,7 +140,7 @@ describe("the Viewer's markup", () => {
     });
 });
 
-describe("E1's bare error shell, after </head>", () => {
+describe('the bare error shell, after </head>', () => {
     /** The real body with `extra` streamed into its hidden div, as a late metadata segment lands. */
     const streamed = (extra: string) => WORK_ERROR_BODY.replace('<!--$--><!--/$--></div>', `<!--$--><!--/$-->${extra}</div>`);
 
@@ -173,7 +173,7 @@ describe("E1's bare error shell, after </head>", () => {
 });
 
 describe('a refused publish, for the log', () => {
-    // Slot 4's R3 publish, which said only "1 error blocks the publish.".
+    // A publish that said only "1 error blocks the publish.".
     const conflict = {
         code: 'working.conflicts',
         severity: 'error' as const,
@@ -195,7 +195,7 @@ describe('a refused publish, for the log', () => {
     });
 });
 
-describe("C1's window rule", () => {
+describe("the burst row's window rule", () => {
     // Publish 1 wrote its pending activation at 10 and its pointer by 12; publish 2 at 20 and 22.
     const publishes: PublishTimes[] = [
         { afterStep10: 10, afterStep11: 12 },

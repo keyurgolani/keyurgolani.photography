@@ -5,7 +5,7 @@
    and each theme sets its own below: Dark is today's Viewer. The accent, when the revision
    stores one, arrives as --cc-accent on the root and paints the two rules the
    mockup paints. Nothing sits on the photograph, so no text needs a scrim. */
-/* The Viewer in each theme (spec §3 and §5, round 3's R2-P1-1). Dark sets nothing: it is today's Chromatic Chapters
+/* The Viewer in each theme (spec §3 and §5). Dark sets nothing: it is today's Chromatic Chapters
    (styles/surfaces/chromatic-chapters.css), the site's ground, inks and rules, and a bare print with today's hairline.
    Black is the photograph alone on the screen's black: no bands, no hairline, and the header and reading area on the
    ground, divided by nothing; a series' stored accent still paints the two rules, Black's one colour, the content's.
@@ -13,7 +13,7 @@
    tokens are styles/themes.css's, the Work and series pages'). These tokens are the Viewer's alone, so they ride
    here and not on every route's first load. Each block outranks the surface's own [data-surface='viewer']. */
 /* What the three share, past the surface's own tokens, which are already the theme's ground, inks, label, rules and bars:
-   the words in the caption ink, a print that letterboxes a stale record ratio instead of stretching (P3-6), and a
+   the words in the caption ink, a print that letterboxes a stale record ratio instead of stretching, and a
    transparent hairline, not none: forced colours drop a surround (box-shadow) and paint an outline in a system colour,
    so the print keeps an edge. */
 :global(html[data-theme='black']) .viewer,
@@ -705,7 +705,7 @@
    never past its file. --viewer-phone-stage is that layout's alone. */
 .viewport[data-zoomed] .frame {
   width: max(min(2 * var(--fit), max(1.6 * var(--fit), var(--zoom-file))), min(4 * var(--fit), var(--zoom-file), (var(--viewer-phone-stage, 0px) - var(--viewer-stage-pad)) * var(--ratio, 3 / 2)));
-  /* The scroller would clip a surround at its edges, so a zoomed print goes bare (P3-7). Dark has none to lose. */
+  /* The scroller would clip a surround at its edges, so a zoomed print goes bare. Dark has none to lose. */
   box-shadow: none;
 }
 

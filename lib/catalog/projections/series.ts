@@ -26,7 +26,7 @@ export { seriesParams } from './shared';
  *
  * The sequence comes in pages of SERIES_PAGE_SIZE (#6): the page model
  * holds one, the first, or with `?photo=` the one that holds that
- * photograph (B5), and seriesContinuationOf() each one before or after it,
+ * photograph (#195), and seriesContinuationOf() each one before or after it,
  * for `/api/catalog/series/<slug>/pages/<cursor>`. Both build entries the
  * same way, so a continued entry is the entry the page model would have
  * shown.
@@ -176,13 +176,13 @@ export interface PublishedSeriesPage {
     entries: SeriesEntry[];
     /** How many members resolve: the whole sequence, the count #7's Viewer gives as "of N". */
     total: number;
-    /** The page before this one's continuation path (Show earlier, B5), or null when `entries` starts at position 1. */
+    /** The page before this one's continuation path (Show earlier, #195), or null when `entries` starts at position 1. */
     prevHref: string | null;
     /** The next page's continuation path, or null when `entries` runs to the end of the sequence. */
     nextHref: string | null;
     /**
      * The photograph a valid `?photo=` named, when it's one of this series'
-     * members in this revision, for the page to focus (B5). Null otherwise,
+     * members in this revision, for the page to focus (#195). Null otherwise,
      * and then the page is the plain one. It comes from the record, never
      * from the request.
      */
@@ -198,7 +198,7 @@ export interface SeriesContinuation {
     revisionId: string;
     /** Up to SERIES_PAGE_SIZE entries, built as the first page's are, with their absolute positions. */
     entries: SeriesEntry[];
-    /** The page before this one, or null at the start of the sequence (Show earlier, B5). */
+    /** The page before this one, or null at the start of the sequence (Show earlier, #195). */
     prevHref: string | null;
     /** The page after this one, or null at the end of the sequence. */
     nextHref: string | null;

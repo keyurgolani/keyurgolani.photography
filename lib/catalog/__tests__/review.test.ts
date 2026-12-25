@@ -212,7 +212,7 @@ describe('writeAuthoredRecord() stamps', { timeout: 60_000 }, () => {
         expect(written.review?.fields.caption?.valueHash).not.toBe(hashValue('Fixture caption, by hand.'));
     });
 
-    // 16-3: the Publish screen's review of exactly the value it showed (decision 2), which restamp can't give.
+    // #16: the Publish screen's review of exactly the value it showed (decision 2), which restamp can't give.
     it('stamps a hand edit or a stale review the screen showed when its value still matches, and nothing else, and never the description', async () => {
         const f = await fixture();
         const first = published(await f.publish());
@@ -243,7 +243,7 @@ describe('writeAuthoredRecord() stamps', { timeout: 60_000 }, () => {
         expect(written.review?.fields.alt).toMatchObject({ origin: 'generated' });
     });
 
-    // 16-3, high review H1: the screen's review vouches for the value, not for the inbox item that placed it, so the item stays linked.
+    // #16, high review: the screen's review vouches for the value, not for the inbox item that placed it, so the item stays linked.
     it('keeps the inbox item and the confirm a stamp named when the screen marks the field reviewed, so a later reopen still reads as reopened', async () => {
         const f = await fixture();
         const first = published(await f.publish());
@@ -284,7 +284,7 @@ describe('the one-time review backfill', { timeout: 60_000 }, () => {
     it('counts a record the owner made by hand before the upgrade as reviewed, so the first publish goes through', async () => {
         const f = await fixture();
         const id = f.catalog.photos[0].id;
-        // Before any 16-1 command: a copy at the next version, edited, with no review stamps.
+        // Before any #16 command: a copy at the next version, edited, with no review stamps.
         await f.handEdit<AuthoredPhoto>('photo', id, (photo) => {
             photo.caption = 'Fixture caption, by hand before the upgrade.';
         });
@@ -301,7 +301,7 @@ describe('the one-time review backfill', { timeout: 60_000 }, () => {
         await f.handEdit<AuthoredPhoto>('photo', id, (photo) => {
             photo.title = 'Fixture title, by hand before the upgrade.';
         });
-        // The first 16-1 command is a dry run: its snapshot writes the marker.
+        // The first #16 command is a dry run: its snapshot writes the marker.
         expect((await f.publish({ dryRun: true })).outcome).toBe('DRY_RUN_OK');
         expect(marker(f.root).records[`photo:${id}`]).toMatchObject({ version: 2 });
         // A hand edit of the same record after it: only the field it changed reads as not reviewed.

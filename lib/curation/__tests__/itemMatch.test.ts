@@ -58,7 +58,7 @@ async function world() {
 }
 const said = (answer: Awaited<ReturnType<typeof runInboxAction>>) => (answer.status === 'idle' ? '' : answer.message);
 
-describe('an ambiguous match, answered in the browser (m-257)', () => {
+describe('an ambiguous match, answered in the browser', () => {
     it('shows the photographs the file may be, by name, file and series', async () => {
         const w = await world();
         const { match } = await w.detail();
@@ -156,7 +156,7 @@ describe('an ambiguous match, answered in the browser (m-257)', () => {
     });
 });
 
-describe('a match the watcher settled (fc-16)', () => {
+describe('a match the watcher settled', () => {
     /** The watcher's own pass over the answer: the hold ends with the bytes on `photoId`, and its settle closes the item. */
     async function settled(answer: 'x' | 'new') {
         const w = await world();

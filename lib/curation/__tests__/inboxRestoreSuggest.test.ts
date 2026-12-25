@@ -86,7 +86,7 @@ describe('Restore on the Inbox (#17)', { timeout: 60_000 }, () => {
         return { w, item: await newItemAt(w, 'returned/landscape.jpg') };
     }
 
-    it('says what a bulk approval of it needs, and writes nothing (m-251)', async () => {
+    it('says what a bulk approval of it needs, and writes nothing', async () => {
         const { w, item } = await archivedBack();
         const form = new FormData();
         form.set('base', w.revisionId);

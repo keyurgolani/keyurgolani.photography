@@ -255,7 +255,7 @@ describe('the status and the system response', () => {
         // A new photograph's item can stay open after its photograph went live another way.
         expect(statusLabel(item({ references: live }))).toEqual({ text: 'Already live', tone: null });
         expect(statusLabel(item({ references: null }))).toEqual({ text: null, tone: null });
-        // It's in the draft only once an approval put it there (fc-12): in a series, or with a record and in none.
+        // It's in the draft only once an approval put it there: in a series, or with a record and in none.
         const placed = { alt: null, seriesIds: [] };
         expect(statusLabel({ ...item({ references: [] }), placed: null })).toEqual({ text: 'Not placed yet', tone: null });
         expect(statusLabel({ ...item({ references: [{ kind: 'series', id: 'ser_draft' }] }), placed: null })).toEqual({ text: 'Draft only', tone: null });
@@ -589,7 +589,7 @@ describe('a processing failure', () => {
             expect(notice.next).toMatch(/dismiss this one with a reason/);
             expect(notice.next).toMatch(/Decide later keeps it here meanwhile\.$/);
         }
-        // The same bytes fail each time, so Retry isn't the advice even while it's there (gc-5).
+        // The same bytes fail each time, so Retry isn't the advice even while it's there.
         const retry = { approve: false, edit: true, defer: true, dismiss: true, retry: true, reopen: false, confirm: false, bind: false, archive: false };
         for (const can of [retry, { ...retry, retry: false }]) {
             expect(failed('undecodable', { can })!.next).toBe('Put a good copy in its place in the library: it shows up here as a new version. Then dismiss this one with a reason. Decide later keeps it here meanwhile.');
@@ -630,7 +630,7 @@ describe('a processing failure', () => {
     });
 });
 
-describe('what a bulk answer adds to its headline (m-251)', () => {
+describe('what a bulk answer adds to its headline', () => {
     const none = `${DONE_ANSWER.approve} It has no description yet, so publishing it waits until one is added and reviewed.`;
 
     it('says each thing once, with every item it is about, and leaves out what the headline says', () => {

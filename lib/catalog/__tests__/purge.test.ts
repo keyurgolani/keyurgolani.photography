@@ -15,7 +15,7 @@ import { readActivePointer } from '../working-layer';
 import { B2, cleanupPurgeTemplates, purgeFixture, quiet, snapshot, writeTombstone, type PurgeFixture } from './purgeFixtures';
 
 /**
- * #181's A10: `photos purge` and `photos purge --revoke`, with #15's
+ * #181: `photos purge` and `photos purge --revoke`, with #15's
  * refusals and fail-safes, each with its own test. Test values only.
  */
 

@@ -8,7 +8,7 @@ import { readCuratorSecrets } from './secrets';
 import { sessionCookieValues, sessionFromCookies } from './sessions';
 
 /**
- * The curator access boundary (#14's 14-2), as pure checks on a request's
+ * The curator access boundary (#14), as pure checks on a request's
  * method and headers and the process's environment. proxy.ts, the startup
  * check in instrumentation.ts, and requireCurator() all decide through
  * evaluateCuratorRequest(), so there's one rule set and one place a session

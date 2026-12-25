@@ -68,7 +68,7 @@ describe.each(Object.entries(THEMES))('the curator in %s', (_, t) => {
         }
     });
 
-    it("outlines the selected row and tab at 3:1 against both their fill and the list (P2-8)", () => {
+    it("outlines the selected row and tab at 3:1 against both their fill and the list", () => {
         const outline = t['--curator-selected-rule'] ?? t['--gah-rule-strong'];
         const list = over(color('--curator-list'), page);
         const active = over(color('--curator-active'), list);
@@ -76,7 +76,7 @@ describe.each(Object.entries(THEMES))('the curator in %s', (_, t) => {
         expect(on(outline, list), 'the outline against the list').toBeGreaterThanOrEqual(3);
     });
 
-    it('hovers the primary with a fill that differs from its rest, its ink still at 4.5:1 (P2-2)', () => {
+    it('hovers the primary with a fill that differs from its rest, its ink still at 4.5:1', () => {
         const hover = t['--curator-primary-hover'] ?? t['--gah-ink'];
         expect(parse(hover), 'the hover is not the rest fill').not.toEqual(color('--curator-primary'));
         expect(ratio(color('--curator-primary-ink'), parse(hover)), 'the ink on the hover').toBeGreaterThanOrEqual(4.5);
@@ -112,9 +112,9 @@ describe('the curator in Dark', () => {
     });
 });
 
-// The design review's P2-1: the selected row's outline lies on the rules around it, so no edge reads as two lines.
+// The selected row's outline lies on the rules around it, so no edge reads as two lines.
 describe("the selected row's outline", () => {
-    // On the row, not its link, so the tick box is inside it (m-254): the row's own rules, and those of what's in it.
+    // On the row, not its link, so the tick box is inside it: the row's own rules, and those of what's in it.
     const rule = [...curator.matchAll(/\n\.items > :has\(> \.item\[aria-current='true'\]\)(?: > \*)? \{([^}]*)\}/g)].map((m) => m[1]).join('');
     const outline = 'var(--curator-selected-row-rule, var(--curator-selected-rule, var(--gah-rule-strong)))';
 
@@ -131,7 +131,7 @@ describe("the selected row's outline", () => {
         expect(shadow, 'no full inset ring beside the rules').not.toContain('inset 0 0 0 1px');
     });
 
-    // Delta 1's D1-1: painted over rules, a translucent colour stacks into a different tone per edge.
+    // Painted over rules, a translucent colour stacks into a different tone per edge.
     it.each(Object.entries(THEMES))('is one opaque colour in %s: the tab\'s outline as drawn on the row\'s fill, at 3:1', (_, t) => {
         const row = parse(t['--curator-selected-row-rule']);
         expect(row[3], 'opaque').toBe(1);
@@ -181,7 +181,7 @@ describe.each(Object.entries(LOGIN))('the sign-in in %s', (theme, t) => {
     });
 });
 
-// Black, OLED (photography-themes-oled-spec.md §3, the round 2 review's C2-4 and C2-5): no surfaces, #3a3a3a hairlines,
+// Black, OLED (photography-themes-oled-spec.md §3): no surfaces, #3a3a3a hairlines,
 // the current tab drawn, the primary filled white, and no plain rule on the sign-in or the 503.
 describe('the curator in Black', () => {
     const t = THEMES.black;
@@ -197,11 +197,11 @@ describe('the curator in Black', () => {
     it('tells its working structure apart by #3a3a3a hairlines, and the selected row by a faint lift', () => {
         expect(t['--curator-rule']).toBe('#3a3a3a');
         expect(t['--curator-active']).toBe('#1a1a1a');
-        // Decoration, not a state on its own: the row's state is aria-current and P2-8's outline, checked above.
+        // Decoration, not a state on its own: the row's state is aria-current and the outline, checked above.
         expect(ratio(parse('#3a3a3a'), black)).toBeLessThan(3);
     });
 
-    it('draws the current tab: no fill, the white .40 line at 3:1 on the header (C2-4)', () => {
+    it('draws the current tab: no fill, the white .40 line at 3:1 on the header', () => {
         expect(curator).toMatch(/:global\(html\[data-theme='black'\]\) \.screen\[aria-current='page'\] \{\s*background: transparent;\s*\}/);
         expect(t['--curator-selected-rule'], "the outline is the strong rule, as Dark's").toBeUndefined();
         expect(on(t['--gah-rule-strong'], parse(t['--curator-header']))).toBeGreaterThanOrEqual(3);
@@ -226,7 +226,7 @@ describe('the curator in Black', () => {
         expect(on(t['--gah-rule-strong'], parse(t['--gah-ground']))).toBeGreaterThanOrEqual(3);
     });
 
-    it("closes Publish's embedded preview with the same strong line, in Black only (P2-3)", () => {
+    it("closes Publish's embedded preview with the same strong line, in Black only", () => {
         const frame = read('components/curation/PreviewFrame.module.css');
         expect(frame).toMatch(/:global\(html\[data-theme='black'\]\) \.frame\[data-embedded='true'\] \{\s*border-bottom: 1px solid var\(--gah-rule-strong\);\s*\}/);
         expect(frame).not.toMatch(/data-theme='dark'/);
@@ -237,7 +237,7 @@ describe('the curator in Black', () => {
 describe('the sign-in in Black', () => {
     const t = LOGIN.black;
 
-    it("has no header rule and no surfaces (C2-5): the header and the field are the screen's own black", () => {
+    it("has no header rule and no surfaces: the header and the field are the screen's own black", () => {
         expect(t['--login-rule']).toBe('transparent');
         expect([t['--login-header'], loginField('black')]).toEqual(['#000000', '#000000']);
     });
@@ -262,7 +262,7 @@ describe('the 503 in Black', () => {
 });
 
 describe("the Publish screen's headings", () => {
-    it.each(['.groupHeading', '.warningsHeading', '.resultHeading'])('sets %s in the sans, as every other heading there (gc-11)', (selector) => {
+    it.each(['.groupHeading', '.warningsHeading', '.resultHeading'])('sets %s in the sans, as every other heading there', (selector) => {
         const css = read('app/curation/publish/publish.module.css');
         const rule = new RegExp(`\\n\\${selector} \\{([^}]*)\\}`).exec(css);
         expect(rule?.[1]).toContain('font-family: var(--gah-font-sans)');

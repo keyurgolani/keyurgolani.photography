@@ -30,7 +30,7 @@ import { loadHistoryView, numberFrom } from './history-load';
 import { ledgerOf, pointerFacts, readinessOf, readSnapshot, revisionFacts, type Snapshot } from './load';
 
 /**
- * The Publish screen's one server action (16-3). Every intent calls
+ * The Publish screen's one server action (#16). Every intent calls
  * requireCurator() first, before it reads its arguments, as the Inbox's
  * actions do, so a request the boundary refuses gets its answer and writes
  * nothing. Validate and Publish run the same publish() the CLI runs, with the
@@ -170,9 +170,9 @@ async function validateOrPublish(previous: PublishState, form: FormData, intent:
 }
 
 /**
- * 15-4: an answer that moved the pointer, or found it moved, carries History
+ * #15: an answer that moved the pointer, or found it moved, carries History
  * read again, so the section below marks the new live revision and drops
- * Restore from it (spec, History by 16-3 state). Changed meanwhile moved only
+ * Restore from it (spec, History by #16 state). Changed meanwhile moved only
  * the candidate, so its History still holds.
  */
 async function withHistory(answer: Answer, root: string, form: FormData): Promise<Answer> {
@@ -225,7 +225,7 @@ async function stamp<T>(
         if (error instanceof AuthoredWriteError && error.code === 'VERSION_CONFLICT') return refused(previous, intent, rowId, what);
         if (error instanceof AuthoredWriteError && error.code === 'AUTHORED_LOCKED') return next(previous, intent, { kind: 'fix-refused', rowId, text: 'Another write holds the working catalog, so nothing was written. Try again in a moment.', retry: true });
         console.error('[curation] A Publish screen review could not be written:', error);
-        // The failure names the action that failed (A9 review).
+        // The failure names the action that failed (#198's review).
         const failed = intent === 'use-published' ? "The published value couldn't be written" : intent === 'undo-published' ? "Your value couldn't be put back" : intent === 'put-old-back' ? "The old one couldn't be put back" : "The review couldn't be written";
         return next(previous, intent, { kind: 'fix-refused', rowId, text: `${failed}, so nothing changed. The server log names what failed.`, retry: true });
     }
@@ -237,7 +237,7 @@ async function stamp<T>(
 /**
  * `reviewedAt` is taken before the fresh read that checks the fields, so an
  * inbox replacement observed after that read is newer than the stamp and
- * still reads as `newer-item` (high review N2).
+ * still reads as `newer-item` (high review).
  */
 const reviewInputs = (base: string | null, reviewedAt: string, extra: { reviewedValues?: Record<string, string> } = {}) => ({ baseRevisionId: base, origin: 'curator' as const, actor: WEB_ACTOR, reviewedAt, ...extra });
 
@@ -303,7 +303,7 @@ const HASH_RE = /^[0-9a-f]{64}$/;
 const NOT_SHOWN = "The page sent a change it didn't show, so nothing was written. Load the latest changes.";
 
 /**
- * A9's Use the published value: the live revision's value of one field back
+ * #198's Use the published value: the live revision's value of one field back
  * into the draft, through the writer `photos review --use-published` calls.
  * Every field is checked for its shape and capped before the writer sees
  * it, as restoreAction's are, and the writer is the gate: it refuses a field
@@ -472,7 +472,7 @@ async function putBackSeries(previous: PublishState, form: FormData): Promise<Pu
 }
 
 /**
- * A9's watch: the open page asks every 60 s, and when its tab comes back,
+ * #198's watch: the open page asks every 60 s, and when its tab comes back,
  * which rows are stale now and whether the live revision moved
  * (lib/curation/publish-watch.ts bounds it). requireCurator() first, as
  * every action here, and its refusal is thrown as theirs is (the route
@@ -480,7 +480,7 @@ async function putBackSeries(previous: PublishState, form: FormData): Promise<Pu
  * notFound(): proxy.ts answers a refused action with a plain 401 or 404
  * before it runs, so the call rejects, Next's client leaves the page as it
  * is for a response that isn't RSC, and the watch counts an error and says
- * nothing (A9 review). It reads the data root as the page does and writes
+ * nothing (#198's review). It reads the data root as the page does and writes
  * nothing. Input the page didn't send, or a catalog that can't be read,
  * answers `unavailable`, which the watch backs off from.
  */
@@ -544,7 +544,7 @@ export async function publishAction(previous: PublishState, form: FormData): Pro
     return previous;
 }
 
-// 15-4's restore.
+// #15's restore.
 
 const RESTORE_REASON_MAX = 500;
 /** A rule ID's shape, `accent.contrast`; the dialog posts one `accept` per box it showed checked. */
@@ -557,7 +557,7 @@ const ACCEPTS_MAX = 16;
  * rule ID, at most 64 characters and at most 16 of them, deduplicated. The
  * rest are dropped, never echoed. rollback() then accepts only the flagged
  * editorial rules among them, so this shapes the input and isn't the gate.
- * #181's A7: `verify.failed` is dropped too. Its override is the command
+ * #181: `verify.failed` is dropped too. Its override is the command
  * line's alone, so a post can't carry it.
  */
 function acceptedFrom(form: FormData): string[] {
@@ -568,7 +568,7 @@ function acceptedFrom(form: FormData): string[] {
 const restoreState = (previous: RestoreState, answer: RestoreAnswer): RestoreState => ({ serial: previous.serial + 1, answer });
 
 /**
- * History's restore: 15-2's rollback(), as `photos rollback --to <id>
+ * History's restore: #15's rollback(), as `photos rollback --to <id>
  * --expect-active <id> --yes` runs it, with the actor `curator:web` and the
  * owner's reason. requireCurator() first, before any field is read: a server
  * action is always a mutation, so the boundary checks the session and the

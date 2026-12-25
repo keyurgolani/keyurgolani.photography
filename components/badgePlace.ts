@@ -197,7 +197,7 @@ export function copyAboveDarkWash(titleTop: number | null, statementTop: number 
   return (titleTop !== null && titleTop < DARK_WASH_TITLE_TOP) || (statementTop !== null && statementTop < DARK_WASH_STATEMENT_TOP);
 }
 
-/** Whether Home's chrome scrolls, as large text can make it: then the copy moves under a fixed scrim (M1). */
+/** Whether Home's chrome scrolls, as large text can make it: then the copy moves under a fixed scrim. */
 export function chromeOverflows(scrollHeight: number, clientHeight: number): boolean {
   return scrollHeight > clientHeight + 1;
 }
@@ -229,7 +229,7 @@ export type CopyTone = 'light' | 'dark';
 export const TONE_SAMPLE_WIDTH = 256;
 
 /**
- * Light only over a clearly light photograph (#125's design delta, P1): a dark scrim over a light-ish photograph
+ * Light only over a clearly light photograph (#125): a dark scrim over a light-ish photograph
  * reads as dimming, a light one over a mid-tone photograph reads as fog, so the middle goes dark. The contrast rows
  * take each tone's worst pixel, so the split costs no contrast.
  */
@@ -334,7 +334,7 @@ const idle = () =>
   });
 
 /**
- * The browser's sampler (H1, v2.0.0 TBT). It never decodes the image on screen: drawing an <img> into a canvas, or
+ * The browser's sampler (#208). It never decodes the image on screen: drawing an <img> into a canvas, or
  * createImageBitmap() of one, decodes it whole on the main thread, and the slide is w1920 on a 3x phone under #6's
  * size rule, a long task of about 90 ms at 4x CPU. Once the browser is idle, so after the slide's own load, it fetches
  * the file the slide shows (currentSrc) again, same origin and from the cache only (`only-if-cached`): public /media
@@ -404,7 +404,7 @@ export const positionOf = (value: string) => {
  * The tone of the photograph under Home's copy: `image` (decoded, as it's drawn now, its box and crop) sampled over
  * `copy`, the union of the story's boxes and the title's panel.
  * - Null when it can't measure now (the image not in, as mid-swap to a larger srcset candidate, or not under the
- *   copy), so the caller keeps what it has and measures again when the image loads (M5).
+ *   copy), so the caller keeps what it has and measures again when the image loads.
  * - 'light', the theme's own scrim, when it can't measure at all: no canvas, no createImageBitmap, no currentSrc,
  *   or a fetch or decode that fails (canvasSampler()). Home's media is same-origin; media moved to another origin
  *   would leave the tone 'light' until the sampler fetched it with CORS.

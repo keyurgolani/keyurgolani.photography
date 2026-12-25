@@ -39,7 +39,7 @@ import { AUTHORED_LOCK } from './working-layer-writer';
 import { readActivePointer } from './working-layer';
 
 /**
- * #15's purge, #181's A10: `photos purge <photoId> [--asset-revision <r>]`
+ * #15's purge, #181: `photos purge <photoId> [--asset-revision <r>]`
  * writes a tombstone, and `photos purge --revoke <tombstoneId>` takes one
  * back during its grace. Only the CLI imports this module
  * (retentionBoundary.test.ts), so no route, page, or the watcher can write
@@ -452,14 +452,14 @@ export async function runRevoke(options: RevokeOptions): Promise<PurgeResult> {
         const listed = entry.assetRevisions.map((assetRevision) => `assets/${entry.photoId}/${assetRevision}`);
         const wholeText = (folder: { path: string; original: string }, then?: string) => {
             const found = leftovers.find((each) => each.path === folder.path);
-            // The same sentence status and the plan give, its "then" weighed across every tombstone the folder's run recorded (item 38). A folder
-            // setAsideFolders() read but didn't find whole keeps what it found in the folder's place (item 42).
+            // The same sentence status and the plan give, its "then" weighed across every tombstone the folder's run recorded. A folder
+            // setAsideFolders() read but didn't find whole keeps what it found in the folder's place.
             if (found?.state === 'whole') return found.text;
             return setAsideText({ path: folder.path, original: folder.original, state: 'whole', occupied: found?.occupied ?? false, originalHolds: false }, then);
         };
         if (reached.length > 0) {
             const it = reached.length === 1 ? 'it' : 'them';
-            // Item 26's S2: the revoke can't go through, but a folder set aside whole still comes back to finish the takedown with.
+            // The revoke can't go through, but a folder set aside whole still comes back to finish the takedown with.
             const whole = aside.length > 0 ? ` Of the rest, ${aside.map((folder) => wholeText(folder, 'then rerun photos gc')).join('; ')}.` : '';
             return finish('ALREADY_COLLECTED', `photos gc --apply began deleting ${reached.join(', ')} for ${entry.tombstoneId}, and ${reached.length === 1 ? "it's" : "they're"} gone or cut short now, so a revoke can't bring ${it} back.${NOTHING} ${PERMANENT_TEXT}${whole}`);
         }

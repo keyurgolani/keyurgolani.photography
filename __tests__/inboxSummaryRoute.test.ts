@@ -12,7 +12,7 @@ import { createCurationSink } from '../lib/curation/sink';
 import { createCurationFixture, type CurationFixture } from '../lib/curation/__tests__/curationFixtures';
 import { proxy } from '../proxy';
 
-// #14's A8: the Inbox's summary route, which its 60 s poll reads. It's a curator route like the media one: proxy()
+// #14: the Inbox's summary route, which its 60 s poll reads. It's a curator route like the media one: proxy()
 // answers a request without a session with a 401, and requireCurator() runs first in the handler itself, before it
 // reads the query or the data root. It answers no-store JSON that holds only what the Inbox page already shows, and
 // takes GET and nothing else.

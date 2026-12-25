@@ -39,7 +39,7 @@ import { expectMinTargetSize } from './support/targets';
 import { waitForHydration } from './support/hydration';
 import { expect, test } from './support/test';
 
-// #14's 14-3: the curation inbox on both #1 projects. Each project's worker
+// #14: the curation inbox on both #1 projects. Each project's worker
 // builds its own published fixture, then serves it twice from the harness's
 // build: once as the curator (CURATION_ENABLED=true, loopback, the Host
 // allowlist on its own port) and once as `web` (the flag off). The spec walks
@@ -63,7 +63,7 @@ test.beforeAll(async () => {
     // E2E_CURATION_PORT pins two ports per worker, for a machine that hands out ranges.
     const base = Number(process.env.E2E_CURATION_PORT);
     const pinned = Number.isInteger(base) && base > 0 ? base + 2 * test.info().parallelIndex : undefined;
-    // The curator with 14-2b's login: test secret files made for this run, a test passphrase never printed.
+    // The curator with #14's login: test secret files made for this run, a test passphrase never printed.
     curator = await startCuratorServer(fixture.root, pinned, { library: fixture.library });
     web = await startCatalogServer(fixture.root, pinned === undefined ? undefined : pinned + 1, { library: fixture.library });
 });
@@ -90,9 +90,9 @@ const webOrigin = () => {
 
 const eventOf = (photoId: string) => eventIdOf(eventKey('new', { photoId, assetRevision: data().revisionOf(photoId), key: `new:${photoId}:${data().revisionOf(photoId)}` }));
 const layers = () => ({ catalog: folderBytes(path.join(data().root, 'catalog')) });
-/** The answer the last action gave, in the page's polite status region, or for a stale one the alert beside it (#14, A8). */
+/** The answer the last action gave, in the page's polite status region, or for a stale one the alert beside it (#14). */
 const answer = (page: Page, state: 'done' | 'stale' | 'invalid' | 'refused') =>
-    // Inside the item, so no other alert on the page matches (A8 review B3).
+    // Inside the item, so no other alert on the page matches (#201's review).
     state === 'stale' ? page.locator('#item [role="alert"][data-state="stale"]') : page.getByRole('status').locator(`[data-state="${state}"]`);
 /** What the last approval or Decide later did, in the strip at the top of the item it opened. */
 const arrival = (page: Page) => page.locator('#item > [role="status"] [data-state="done"]');
@@ -336,7 +336,7 @@ test('scrolls the form alone under the wheel, to its end, and the list and the p
     test.skip(isMobile, 'A phone shows one side at a time');
     const { list, form } = await openShortWide(page);
     const photo = await photoTop(page);
-    // The list opens where it shows the open item's row (ReturnToRow's keepListPlace). Since A8 its filters and bulk
+    // The list opens where it shows the open item's row (ReturnToRow's keepListPlace). Since #201 its filters and bulk
     // actions sit above the rows, so at this height that's scrolled already (124 px on CI), not the top: it stays there.
     const listPlace = await settledTop(list);
     // Short of its end, so a wheel that reached the list would move it, and the check below can fail (the review of bbf1e280).
@@ -413,7 +413,7 @@ test("reads times in the browser's zone with no hydration error, from server HTM
     // state, since the page streams in behind it, so this reads the server's HTML rather than a page with JavaScript off.)
     const html = await (await page.request.get(url.replace(/#item$/, ''))).text();
     const all = [...html.matchAll(/<time datetime="([^"]+T[^"]+)">([^<]+)<\/time>/gi)].map(([, at, text]) => ({ at, text }));
-    // A8's row ages ("Arrived 3 h ago") are relative, counted on the server from its read, so they name no zone, and the
+    // #201's row ages ("Arrived 3 h ago") are relative, counted on the server from its read, so they name no zone, and the
     // browser keeps the server's words. Every other time is a stored time, in UTC with the zone named.
     const age = /^(Arrived|Noticed) (under a minute|\d+ (min|h|days)) ago$/;
     expect(all.some(({ text }) => age.test(text))).toBe(true);
@@ -477,7 +477,7 @@ test('clears a saved Decorative flag the curator unchecks, so the description ga
     await page.getByRole('checkbox', { name: /Decorative/ }).check();
     await page.getByRole('button', { name: 'Save edits' }).click();
     await expect(answer(page, 'done')).toHaveText(/^Saved your edits/);
-    // A phone's buttons stay at the bottom edge, and the answer stands under them, on the screen (fc-10).
+    // A phone's buttons stay at the bottom edge, and the answer stands under them, on the screen.
     await expect(answer(page, 'done')).toBeInViewport({ ratio: 1 });
     await openInbox(page, eventOf(FRESH.decorative));
     const box = page.getByRole('checkbox', { name: /Decorative/ });
@@ -520,7 +520,7 @@ test('keeps the curator where they were after Save edits from the plain inbox UR
     test.skip(isMobile, 'a wide screen shows an item on the plain inbox URL');
     await openInbox(page);
     await expect(itemHeading(page, FRESH.unassigned)).toBeVisible();
-    // #145: on a wide screen the window has no room to scroll at all, so no scroll into view can move it (A8's review).
+    // #145: on a wide screen the window has no room to scroll at all, so no scroll into view can move it (#201's review).
     const room = () => page.evaluate(() => document.scrollingElement!.scrollHeight - window.innerHeight);
     expect(await room()).toBe(0);
     await page.getByRole('textbox', { name: 'Draft description' }).fill('A harbor wall, saved from the plain inbox URL.');

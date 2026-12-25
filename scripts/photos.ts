@@ -548,7 +548,7 @@ function decisionInput(type: DecisionInput['type'], positionals: string[], value
             return { ...base, type, ...(all ? {} : { photoId: photoIdArg(positionals[0]) }) };
         }
         case 'restore':
-            // Not in DECISION_COMMANDS: the curator restores an archived photograph by approving its duplicate's item (A5).
+            // Not in DECISION_COMMANDS: the curator restores an archived photograph by approving its duplicate's item (#192).
             throw new UsageError('photos identity has no restore. Approve the duplicate\'s item with curation approve, which writes the restore decision.');
     }
 }

@@ -16,7 +16,7 @@ import { THEME_INIT_SCRIPT } from '../components/site/themeScript';
 import { UNAVAILABLE_CSP, UNAVAILABLE_HTML } from '../lib/curation/auth/unavailable';
 import { config, proxy } from '../proxy';
 
-// proxy.ts on the curator paths (#14's 14-2): the flag, the Host allowlist,
+// proxy.ts on the curator paths (#14): the flag, the Host allowlist,
 // the Origin on a mutation, the session, the curator headers, and every
 // other path refusing anything but a read.
 
@@ -334,7 +334,7 @@ describe('proxy.ts and the curator session', () => {
         // (The theme script, pinned byte for byte below, reads a storage event's `e.key`.)
         expect(body.replace(/<script>[\s\S]*?<\/script>/, '')).not.toMatch(/CURATOR_|_FILE|\.key|secrets\/|missing\.key/);
         // It loads nothing, and runs only the theme script, inline, which the policy allows by its hash, byte for byte, so
-        // the page paints in the visitor's theme (P3-9). It sits after the charset and before the style.
+        // the page paints in the visitor's theme. It sits after the charset and before the style.
         const scripts = [...body.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
         expect(scripts).toEqual([THEME_INIT_SCRIPT]);
         expect(body.replace(/<script>[\s\S]*?<\/script>/, '')).not.toMatch(/<script|<link|<img|src=|href=|url\(|@import/i);

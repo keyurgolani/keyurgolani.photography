@@ -150,7 +150,7 @@ describe('SeriesSequence', () => {
         expect(Array.from({ length: 100 }, (_, n) => styleOf(n + 1))).toEqual(before);
     });
 
-    it('appends the next page in authored order, keeping the earlier entries in place, and moves focus to the first new entry (B5)', async () => {
+    it('appends the next page in authored order, keeping the earlier entries in place, and moves focus to the first new entry (#195)', async () => {
         show();
         const first = link(1);
         more().focus();
@@ -347,7 +347,7 @@ describe('SeriesSequence', () => {
         expect(window.history.state).toEqual({ __NA: true, kept: 'yes', [SERIES_PAGES_KEY]: { revisionId: REVISION, slug: 'fixture-long', first: 1, loaded: 200 } });
     });
 
-    // #6 gap 28 (mutation d28): the held extent is cleared once it's written, so a later Back never writes it again
+    // #6 gap 28: the held extent is cleared once it's written, so a later Back never writes it again
     // over a newer extent the series entry has since been given.
     it('clears an extent it held once the series entry has it, so a later Back never puts it back over a newer one', async () => {
         let resolve: (response: Response) => void = () => undefined;
@@ -476,7 +476,7 @@ describe('SeriesSequence on Back', () => {
     });
 });
 
-describe('SeriesSequence on a deep entry (?photo=, B5)', () => {
+describe('SeriesSequence on a deep entry (?photo=, #195)', () => {
     /** The server's page for ?photo= of photograph 150: 101 to 200, with the pages on either side. */
     const deep = (overrides: Partial<SeriesSequenceProps> = {}) => show({ entries: range(101, 200), prevHref: PAGE_1, nextHref: PAGE_3, ...overrides });
     const earlier = () => screen.getByRole('button', { name: SHOW_EARLIER });
@@ -683,7 +683,7 @@ describe('SeriesSequence on a deep entry (?photo=, B5)', () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 
-    it('reads an extent written before B5, with no first, as starting at 1', async () => {
+    it('reads an extent written before #195, with no first, as starting at 1', async () => {
         window.history.replaceState({ __NA: true, [SERIES_PAGES_KEY]: { revisionId: REVISION, slug: 'fixture-long', loaded: 200 } }, '');
         show();
         await flush();

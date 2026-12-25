@@ -59,7 +59,7 @@ describe('/media under the catalog', { timeout: 60_000 }, () => {
         }
     });
 
-    // #181's A10: a purge from `tools` shows on web's next request, as 410 no-store, before and after GC, and a revoke undoes it.
+    // #181: a purge from `tools` shows on web's next request, as 410 no-store, before and after GC, and a revoke undoes it.
     it('answers 410 no-store for a set a standing tombstone lists, before and after GC, and serves it again after a revoke', async () => {
         const built = await purgeFixture(410);
         cleanups.push(async () => built.cleanup());
@@ -156,7 +156,7 @@ describe('/media under the catalog', { timeout: 60_000 }, () => {
         expect(response.status).toBe(404);
     });
 
-    // #14's 14-2: the curator boundary grants no asset. Any curator-only
+    // #14: the curator boundary grants no asset. Any curator-only
     // asset access comes through requireCurator() on curator routes, never
     // through /media, so the curator's own process 404s an unpublished set too.
     it('404s an unpublished set with the curator on and a curator Host and Origin', async () => {

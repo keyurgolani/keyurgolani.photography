@@ -5,7 +5,7 @@ import { sizeText } from './asset-folders';
 import { PERMANENT_TEXT, TOMBSTONE_ID_RE } from './tombstones';
 
 /**
- * `photos purge` and `photos purge --revoke`, #181's A10: argv parsing and
+ * `photos purge` and `photos purge --revoke`, #181: argv parsing and
  * report text, kept here so tests can run them in-process. Nothing but the
  * CLI and its tests imports this module.
  */

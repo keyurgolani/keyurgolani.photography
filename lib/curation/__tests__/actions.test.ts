@@ -295,7 +295,7 @@ describe('every action', () => {
     });
 });
 
-describe('approve, round 1', () => {
+describe('approve, after its first review', () => {
     it('keeps a photograph already in the series where it is, unless a position flag or a saved edit picks one', async () => {
         const { f, event, input } = await opened((fx) => fx.fact('new', fx.fresh[0]), { rules: { schemaVersion: 1, series: [{ seriesId: DRAFT, folders: ['trips'] }] } });
         const photoId = event.photoId as string;
@@ -380,7 +380,7 @@ describe('approve, round 1', () => {
     });
 });
 
-describe('approve, round 2', () => {
+describe('approve, after its second review', () => {
     it('uses up the saved choices, so reopen and approve again keeps the series that holds it and any hand reorder', async () => {
         const { f, event, input } = await opened((fx) => fx.fact('new', fx.fresh[0]));
         const photoId = event.photoId as string;
@@ -402,7 +402,7 @@ describe('approve, round 2', () => {
     });
 });
 
-describe('round 3: a file replaced before its first approval', () => {
+describe('a file replaced before its first approval', () => {
     /** Point the registry's photo at new bytes, as a reconcile pass does for a replacement, and return them. */
     async function replaceBytes(f: CurationFixture, photoId: string, state: 'pending' | 'ready' = 'pending'): Promise<string> {
         const registry = await readRegistry(f.root);
@@ -450,7 +450,7 @@ describe('round 3: a file replaced before its first approval', () => {
     });
 });
 
-describe('round 4: folding a replacement into the new item', () => {
+describe('folding a replacement into the new item', () => {
     async function replaceBytes(f: CurationFixture, photoId: string, n: string): Promise<string> {
         const registry = await readRegistry(f.root);
         const photo = registry.photos[photoId];
@@ -511,7 +511,7 @@ describe('round 4: folding a replacement into the new item', () => {
     });
 });
 
-describe('round 5', () => {
+describe('approve, after its fifth review', () => {
     const asRoot = process.getuid?.() === 0;
 
     async function replaceBytes(f: CurationFixture, photoId: string, n: string): Promise<string> {

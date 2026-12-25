@@ -325,7 +325,7 @@ describe('the Home projection', () => {
         expect(byId.get(P[0])).toEqual({ x: 0.5, y: 0.5 });
     });
 
-    // #4 (v2.0.0 B7): Home frames a cover crop on its focal point, and a contain one on the theme's mat.
+    // #4: Home frames a cover crop on its focal point, and a contain one on the theme's mat.
     it('takes the authored crop, else cover', () => {
         const held = content();
         const odd = held.photos.find((photo) => photo.id === P[0]);

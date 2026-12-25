@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInAppRouter, withAppRouter } from '@/test/helpers/appRouter';
 import IntentPrefetchLink from '../IntentPrefetchLink';
 
-// #6 item 9 (B10): a link that prefetches its page only on a visitor's intent, a pointer coming onto it, focus, or a
+// #6 item 9: a link that prefetches its page only on a visitor's intent, a pointer coming onto it, focus, or a
 // touch starting on it, never because it scrolled into view.
 
 const router = vi.hoisted(() => ({ prefetch: vi.fn(), push: vi.fn(), replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn() }));
@@ -87,7 +87,7 @@ describe('IntentPrefetchLink', () => {
         expect(router.prefetch.mock.invocationCallOrder[0]).toBeLessThan(onFocus.mock.invocationCallOrder[0]);
     });
 
-    // As B9's Viewer skips its idle prefetch: a visitor who asked to save data gets no page fetched ahead.
+    // As #217's Viewer skips its idle prefetch: a visitor who asked to save data gets no page fetched ahead.
     describe('with saveData on', () => {
         const saved = Object.getOwnPropertyDescriptor(navigator, 'connection');
         const connection = (saveData: boolean) => Object.defineProperty(navigator, 'connection', { value: { saveData }, configurable: true });
@@ -107,7 +107,7 @@ describe('IntentPrefetchLink', () => {
             fireEvent.focus(link());
             fireEvent.touchStart(link());
             expect(router.prefetch).not.toHaveBeenCalled();
-            // The caller's onFocus still runs: saveData skips the prefetch, not the focus (mutant M17).
+            // The caller's onFocus still runs: saveData skips the prefetch, not the focus.
             expect(onFocus).toHaveBeenCalledTimes(1);
             expect(link()).toHaveAttribute('href', HREF);
         });

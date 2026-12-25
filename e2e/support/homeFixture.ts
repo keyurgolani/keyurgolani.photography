@@ -51,7 +51,7 @@ export function publishHomeCopyFixture(copy: HomeCopy, root?: string): Promise<{
     return publishHomeFixture(root, false, copy);
 }
 
-/** The Home fixture with HOME_FRAMING's contain crop and focal point (#4, v2.0.0 B7), into `root` or a temp one. */
+/** The Home fixture with HOME_FRAMING's contain crop and focal point (#4), into `root` or a temp one. */
 export function publishHomeFramingFixture(root?: string): Promise<{ catalog: TestCatalog; revisionId: string }> {
     return publishHomeFixture(root, true);
 }

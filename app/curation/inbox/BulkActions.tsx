@@ -65,10 +65,10 @@ const BULK_HINT = 'Leave unassigned approves into the draft, with no series.';
 const NONE_NEW = 'Only new photographs are approved, and none is ticked.';
 
 /**
- * #14 (A8): the list's bulk Decide later (the mockup's "Leave in draft"), Leave unassigned and Put in series, under
+ * #14: the list's bulk Decide later (the mockup's "Leave in draft"), Leave unassigned and Put in series, under
  * the rows it acts on. Its bar shows once a row is ticked, and stays at the bottom edge while the rows scroll, with how many are ticked,
  * so it's there from any row and in nobody's way before. The answer takes its place there. The rows stay in the list's
- * own lists, as before A8, and each one a bulk action can take has a checkbox that belongs to this form by its `form`
+ * own lists, as before #201, and each one a bulk action can take has a checkbox that belongs to this form by its `form`
  * attribute (BULK_FORM_ID). Its value is the row's item and the version the page showed, so the server checks every
  * item against what the curator saw, as one action does. What went through is said once in the polite region. What was
  * left alone, or a selection the server refused, is an error summary that takes focus and links each record, or the
@@ -156,7 +156,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series:
         };
     }, [recount]);
     const picked = count.ticked > 0;
-    /** Nothing ticked is a new photograph, which is all an approval takes (gc-10). */
+    /** Nothing ticked is a new photograph, which is all an approval takes. */
     const noneNew = picked && count.fresh === 0;
     /** Every row ticked is approved already, so the bar offers only what one of those can take. */
     const settled = picked && count.leaveOut + count.listAgain === count.ticked;
@@ -233,7 +233,7 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series:
     const allEarlier = earlier > 0 && earlier === left.length;
     const leftTitle = allEarlier ? 'Your earlier press may have gone through. Refresh to see.' : left.length === 1 ? '1 item was left as it is' : `${left.length} items were left as they are`;
     const entries: SummaryEntry[] = left.map((result) => ({ text: rowOf(result.eventId).label, href: rowOf(result.eventId).href, ...(allEarlier ? {} : { note: result.message }) }));
-    // A8 review S1: what items that went through said of their own, with the headline, each thing once.
+    // #201's review: what items that went through said of their own, with the headline, each thing once.
     const notes = bulkNotes(answered?.results ?? []);
     /** Where the ones with no description are described, from the first on: the page of the series they went into. In none, each item is all there is. */
     const describeAt = (eventIds: readonly string[]) => (press.into ? describeHref(press.into, rowOf(eventIds[0]).photoId ?? undefined) : null);

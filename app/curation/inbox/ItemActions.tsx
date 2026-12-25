@@ -158,7 +158,7 @@ function reloadItem(event: MouseEvent<HTMLAnchorElement>) {
 
 type Answered = Exclude<InboxActionState, { status: 'idle' }>;
 
-/** #14 (A8): each field an answer can be about, by the ID of the control to focus and the words that name it. */
+/** #14: each field an answer can be about, by the ID of the control to focus and the words that name it. */
 const FIELDS: Record<NonNullable<Answered['field']>, { target: (action: InboxActionKind) => string; label: (action: InboxActionKind) => string }> = {
     title: { target: () => 'item-title', label: () => 'Title' },
     newSeries: { target: () => 'item-new-series', label: () => 'Title of the new series' },
@@ -174,7 +174,7 @@ const FIELDS: Record<NonNullable<Answered['field']>, { target: (action: InboxAct
 const failedSubmit = (state: InboxActionState): Answered | null => (state.status === 'refused' || state.status === 'invalid' || state.status === 'failed' ? state : null);
 
 /**
- * #14 (A8): whether a failed answer shows by its own field too, which then takes focus and reads it out. Then the
+ * #14: whether a failed answer shows by its own field too, which then takes focus and reads it out. Then the
  * summary only links the field, and stays out of the live region, so it's said once. Every field shows its refusal
  * but Dismiss's reason, and the files to bind when none is listed.
  */
@@ -195,7 +195,7 @@ function summaryEntries(state: Answered, detail: InboxDetail): SummaryEntry[] {
     return entries;
 }
 
-/** #14 (A8): what the stale alert adds when the item has a form the curator may have typed in, which nothing resets. */
+/** #14: what the stale alert adds when the item has a form the curator may have typed in, which nothing resets. */
 /** What the form's unsaved edits come to once the page is refreshed: words are kept while the browser keeps this tab's draft. */
 const EDITS = {
     kept: ' Your words are kept in this tab.',
@@ -214,14 +214,14 @@ function editsNow(id: string): string {
     return `${words ? (kept ? EDITS.kept : EDITS.lost) : ''}${draft?.picked ? EDITS.picked : ''}`;
 }
 
-/** #14 (A8): what the stale alert says when the poll, not an action, sees the item move. */
+/** #14: what the stale alert says when the poll, not an action, sees the item move. */
 export const POLLED_STALE = 'This item changed since the page loaded, somewhere else or by the watcher, so an action on it now would save nothing.';
 
 /** The same, when a press here got no answer: what the poll saw may be that press, saved after all. */
 const POLLED_OWN = 'This item changed since the page loaded. Your earlier press, the one that got no answer, may have been saved.';
 
 /**
- * #14 (A8): an item that changed since the page loaded, from an action's stale answer or the poll. `role="alert"`, so
+ * #14: an item that changed since the page loaded, from an action's stale answer or the poll. `role="alert"`, so
  * it's said at once and once, outside the polite region. It leaves the form as it is, so what was typed stays there.
  */
 function StaleAlert({ message, detail }: { message: string; detail: InboxDetail }) {
@@ -255,7 +255,7 @@ function KeptWords({ detail }: { detail: InboxDetail }) {
 
 function Notice({ state, detail }: { state: InboxActionState; detail: InboxDetail }) {
     if (state.status === 'idle') return null;
-    // #14 (A8): a failed submit is one error summary, with its message as the heading and a link to the item and field.
+    // #14: a failed submit is one error summary, with its message as the heading and a link to the item and field.
     const failed = failedSubmit(state);
     if (failed) return <ErrorSummary id={`answer-${failed.action}`} title={failed.message} entries={summaryEntries(failed, detail)} state={failed.status} />;
     // #118: a bind, or a match's answer, that went through only waits for the watcher, so it takes the waiting tone, not the done one.
@@ -276,7 +276,7 @@ type AnswerSlot = 'description' | 'match' | 'dismiss' | 'bind' | 'archive' | 're
 function slotOf(state: InboxActionState, can: InboxDetail['can'], release: boolean, match: boolean): AnswerSlot | null {
     if (state.status === 'idle') return null;
     if (state.action === 'resolve' && match) return 'match';
-    // #14 (A8): a refused title or description shows by the field, and its error summary under the buttons that sent it.
+    // #14: a refused title or description shows by the field, and its error summary under the buttons that sent it.
     if (state.field === 'description' || state.field === 'title' || state.field === 'newSeries') return 'actions';
     // A dismissal that went through leaves no Dismiss to show it in, so its answer shows under the buttons, by Reopen.
     // So does a bind or an archive once the refresh after it takes its form away (#118).
@@ -295,7 +295,7 @@ function slotOf(state: InboxActionState, can: InboxDetail['can'], release: boole
  * gone after the refresh, so focus never drops to the page's body.
  */
 function AnswerRegion({ show, state, detail, regionRef, announce }: { show: boolean; state: InboxActionState; detail: InboxDetail; regionRef?: RefObject<HTMLDivElement | null>; announce?: { text: string; serial: number } | null }) {
-    // #14 (A8): a refusal its field shows and reads out on focus gets a summary outside this region, so it's said once;
+    // #14: a refusal its field shows and reads out on focus gets a summary outside this region, so it's said once;
     // a stale answer is an alert of its own beside it.
     const failed = show ? failedSubmit(state) : null;
     const byField = failed !== null && shownByField(failed, detail) ? failed : null;
@@ -356,7 +356,7 @@ interface ResolveProps {
 }
 
 /**
- * m-257: an ambiguous match, asked with the pictures: each photograph its file may be, with its series and where its
+ * An ambiguous match, asked with the pictures: each photograph its file may be, with its series and where its
  * own file was, and one press to say it's that one, or a new one. It's the CLI's bind --to and resolve --as new: it
  * records the answer, which the watcher applies on its next pass, and publishes nothing. Until then the question
  * stays with the answer in place of the buttons, so there's nothing to press twice.
@@ -540,7 +540,7 @@ function BindForm({ detail, activeRevisionId, state, pending, out, ready, slot, 
                     </ActionButton>
                 </div>
             </form>
-            {/* A refused path or file shows by its field, with its summary here (#14, A8); every other answer to Bind shows here too, while Bind is still offered. */}
+            {/* A refused path or file shows by its field, with its summary here (#14); every other answer to Bind shows here too, while Bind is still offered. */}
             <AnswerRegion show={slot === 'bind'} state={state} detail={detail} />
         </details>
     );
@@ -702,7 +702,7 @@ function ReleaseForm({ detail, activeRevisionId, state, pending, out, ready, slo
     );
 }
 
-/** What dismissing leaves in a series, and the way to the photograph's row there, where Remove is (gc-1). */
+/** What dismissing leaves in a series, and the way to the photograph's row there, where Remove is. */
 function StillPlaced({ leaves }: { leaves: NonNullable<ReturnType<typeof dismissLeaves>> }) {
     return (
         <>
@@ -961,7 +961,7 @@ function SuggestionFields({ detail, series, gone = [], seriesProblem, answer, sa
             {...submitOff(saving)}
         >
             <Plus size={16} aria-hidden="true" />
-            {/* In the strip, "it" would be the photograph the strip is about, the one just left (gc-7). */}
+            {/* In the strip, "it" would be the photograph the strip is about, the one just left. */}
             {movesFrom(detail, start, again.id) ? `Move ${arrivalSlot ? 'this next one' : 'it'} to ${again.label}` : `Put ${arrivalSlot ? 'this next one' : 'it'} in ${again.label} too`}
         </button>
     ) : null;
@@ -1164,7 +1164,7 @@ const SAVES_NO_FIELDS: readonly unknown[] = ['defer', 'dismiss', 'reopen', 'retr
 /** The actions that keep their button, or open the next item, so their answer has no focus to catch. */
 const MOVES_ON: readonly InboxActionKind[] = ['edit', 'approve', 'defer'];
 
-/** 14-1's actions on the selected item, each a form the page's server actions take. */
+/** #14's actions on the selected item, each a form the page's server actions take. */
 export default function ItemActions({ detail, order, open, activeRevisionId, series: listed, gone, seriesProblem }: ItemActionsProps) {
     const made = useMadeSeries();
     // One made here, until the page's own list has it.
@@ -1173,7 +1173,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
     const [pressed, setPressed] = useState<InboxActionKind | null>(null);
     const out = pending ? pressed : null;
     const ready = useHydrated();
-    // A8 review S4: the version the last press was sent for. A stale answer stands only while the page still shows
+    // #201's review: the version the last press was sent for. A stale answer stands only while the page still shows
     // that version: once a refresh shows a newer one, it's about a page that's gone.
     const [sentFor, setSentFor] = useState<number | null>(null);
     const state = answered.status === 'stale' && sentFor !== detail.version ? IDLE : answered;
@@ -1261,8 +1261,8 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
         const fromName = fileParts(detail.sourcePath).name;
         moveOn({ to: nextItemId(seen, detail.id, open), from: detail.id, fromName, message: [state.made?.said, arrivalMessage(state.action, fromName, state.message, state.into)].filter(Boolean).join(' '), ...(state.action === 'approve' && state.into === null ? { noSeries: true } : {}) });
     }, [state, detail.id, detail.version, detail.sourcePath, seen, open]);
-    // #14 (A8): the poll saw this item change since the page loaded. Its alert says so, and the form keeps what was typed.
-    // A8 review S4: it records the version the poll compared against, and shows only while the page still shows that
+    // #14: the poll saw this item change since the page loaded. Its alert says so, and the form keeps what was typed.
+    // #201's review: it records the version the poll compared against, and shows only while the page still shows that
     // one, so a poll in flight during the curator's own Save, which compared against the version before it, says nothing.
     const [polledFor, setPolledFor] = useState<number | null>(null);
     useEffect(() => {
@@ -1391,7 +1391,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
                 {detail.type === 'new' && !fields && can.reopen ? <KeptWords detail={detail} /> : null}
             </form>
 
-            {/* The same damaged bytes fail the same way, so there it's folded away, under what does help (gc-5). */}
+            {/* The same damaged bytes fail the same way, so there it's folded away, under what does help. */}
             {can.retry && detail.failureCode === 'undecodable' ? (
                 <details className={styles.more}>
                     <MoreSummary>Try the same file again</MoreSummary>
@@ -1428,7 +1428,7 @@ export default function ItemActions({ detail, order, open, activeRevisionId, ser
             <AnswerRegion show={slot === 'actions'} state={state} detail={detail} regionRef={answerRef} />
             {/* Under its own answer, and still there each time the dismissed item is opened. */}
             {leftIn ? <StillPlaced leaves={leftIn} /> : null}
-            {/* #14 (A8): the poll's word that the item moved, unless an action already said so. */}
+            {/* #14: the poll's word that the item moved, unless an action already said so. */}
             {polledFor === detail.version && state.status !== 'stale' ? <StaleAlert message={pressUnanswered(detail.id, detail.version) ? POLLED_OWN : POLLED_STALE} detail={detail} /> : null}
 
             {/* #17: on a held missing item, before Bind and Archive, which settle it once it's released. */}

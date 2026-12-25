@@ -5,7 +5,7 @@ import { waitForHydration } from './support/hydration';
 import { expect, test } from './support/test';
 import type { Page } from '@playwright/test';
 
-// #16's Publish screen (16-3): the panel's frame opens the most affected
+// #16's Publish screen: the panel's frame opens the most affected
 // series page inside the preview and scrolls its own window to the changed
 // photograph, and loading it never scrolls the Publish page itself. Round 2
 // of the mockup showed a `#photo-` fragment did in Chromium, and the Viewer

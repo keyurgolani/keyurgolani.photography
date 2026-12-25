@@ -53,7 +53,7 @@ const FILES = [
 ];
 const IN_ORDER = ['z_8120', 'b_8138', 'a_8141', 'N_0001', 'N_0002', 'scan_9', 'scan_10'].map((name) => `kutch/${name}.jpg`);
 
-describe('photographs that arrive together (fc-3)', () => {
+describe('photographs that arrive together', () => {
     it('are listed by capture time, then by name, here and in curation list, and the next item follows', async () => {
         const w = await pass(FILES);
         const shown = await view();
@@ -67,7 +67,7 @@ describe('photographs that arrive together (fc-3)', () => {
         expect(JSON.stringify(shown)).not.toContain('17:10');
     });
 
-    it('stand by folder, the one with the earliest photograph first, though its files came in between (curator-4)', async () => {
+    it('stand by folder, the one with the earliest photograph first, though its files came in between', async () => {
         const w = await pass([
             { path: 'walks/1.jpg', taken: '2026-12-03T10:00:00' },
             { path: 'kutch/2.jpg', taken: '2026-12-04T10:00:00' },

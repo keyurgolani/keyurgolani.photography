@@ -18,7 +18,7 @@ export interface SeriesCursor {
     /**
      * 0-based index of the page's first entry among the series' resolved
      * members. 0 is the first page, which the server renders on a plain
-     * load, and Show earlier asks for after a deep entry (`?photo=`, B5).
+     * load, and Show earlier asks for after a deep entry (`?photo=`, #195).
      */
     offset: number;
 }

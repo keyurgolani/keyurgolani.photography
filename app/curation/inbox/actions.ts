@@ -7,8 +7,8 @@ import { runInboxAction } from '@/lib/curation/inbox-form';
 import { BULK_KINDS, type BulkKind, type InboxActionKind, type InboxActionState, type InboxBulkState } from '@/lib/curation/inbox-view';
 
 /**
- * The inbox's server actions, one per 14-1 action, #118's three for #17's
- * resolutions: Confirm, Bind and Archive, #17's Restore and Release, and m-257's answer to a match. Each calls
+ * The inbox's server actions, one per #14 action, #118's three for #17's
+ * resolutions: Confirm, Bind and Archive, #17's Restore and Release, and the answer to an ambiguous match. Each calls
  * requireCurator() first, before it reads its arguments, so a request the
  * boundary refuses (the flag, the bind, the `Host`, or the `Origin`) gets a
  * 404 and writes nothing, however it was posted. Then the form goes to
@@ -80,7 +80,7 @@ export async function releaseItem(_previous: InboxActionState, form: FormData): 
     return settle('release', form);
 }
 
-/** r5: leave an approved photograph in no series out on purpose, and list it again. Neither touches the item or the draft. */
+/** Leave an approved photograph in no series out on purpose, and list it again. Neither touches the item or the draft. */
 export async function leaveOutItem(_previous: InboxActionState, form: FormData): Promise<InboxActionState> {
     await requireCurator();
     return settle('leaveOut', form);
@@ -91,14 +91,14 @@ export async function listAgainItem(_previous: InboxActionState, form: FormData)
     return settle('listAgain', form);
 }
 
-/** m-257: the answer to an ambiguous match: one of the photographs its file may be, or a new one. The watcher applies it. */
+/** The answer to an ambiguous match: one of the photographs its file may be, or a new one. The watcher applies it. */
 export async function resolveItem(_previous: InboxActionState, form: FormData): Promise<InboxActionState> {
     await requireCurator();
     return settle('resolve', form);
 }
 
 /**
- * #14 (v2.0.0 A8): the list's bulk Decide later, Leave unassigned, Put in series, Leave out on purpose and List again. The form's submit button names which as
+ * #14: the list's bulk Decide later, Leave unassigned, Put in series, Leave out on purpose and List again. The form's submit button names which as
  * `intent`; anything else is refused before any item is read. Each checked row carries its own item and version, and
  * lib/curation/inbox-bulk.ts runs them one by one through the same writers and checks as a single action, capped at
  * one page. The page refreshes when any went through.

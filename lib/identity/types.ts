@@ -27,14 +27,14 @@ export interface ProfileEntry {
     error?: string;
     readyAt?: string;
     /**
-     * A6 (#17): on a pending entry, how many retries of a transient failure
+     * #17: on a pending entry, how many retries of a transient failure
      * the worker has scheduled. v1.7.x ignores it.
      */
     retries?: number;
-    /** A6 (#17): on a pending entry, when its next retry is due. The worker builds it no sooner. v1.7.x ignores it. */
+    /** #17: on a pending entry, when its next retry is due. The worker builds it no sooner. v1.7.x ignores it. */
     retryAt?: string;
     /**
-     * A6 review: the requeue an `io-error` build last had: `clean-pass`, its
+     * #196's review: the requeue an `io-error` build last had: `clean-pass`, its
      * one extra try at the first pass after it failed, or the id of the
      * library outage whose end put it back. Each is given once. v1.7.x ignores it.
      */
@@ -105,13 +105,13 @@ export type IdentityFactType =
     | 'missing'
     | 'processing-failed'
     /**
-     * A6 review: a file reported `processing-failed` with `io-error` reads
+     * #196's review: a file reported `processing-failed` with `io-error` reads
      * again. It carries that fact's key, so the sink closes its item. v1.7.x
      * skips a fact type it doesn't know.
      */
     | 'io-recovered';
 
-/** A6 (#17) adds `io-error`: a file that read EACCES, EPERM or EIO for IO_ERROR_AFTER_PASSES passes in a row. */
+/** #17 adds `io-error`: a file that read EACCES, EPERM or EIO for IO_ERROR_AFTER_PASSES passes in a row. */
 export type ProcessingFailure = 'unsupported-format' | 'digest-collision' | 'undecodable' | 'io-error';
 
 export interface IdentityFact {
@@ -134,7 +134,7 @@ export interface IdentityFact {
     revert?: boolean;
     reason?: ProcessingFailure;
     /**
-     * A5 (#17): for a `new` file with other pixels, the missing photo it may
+     * #17: for a `new` file with other pixels, the missing photo it may
      * be, by the same file name or the same capture time. Only a suggestion:
      * nothing binds it until the curator does.
      */

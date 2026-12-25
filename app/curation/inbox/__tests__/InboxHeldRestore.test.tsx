@@ -246,7 +246,7 @@ describe('the held count, the Held filter and the library banner (#17)', () => {
         expect(screen.getByText('5 items need a decision, 3 held')).toBeInTheDocument();
     });
 
-    it('folds the held items under a heading of their own, open when one is open or nothing else is listed (m-249)', () => {
+    it('folds the held items under a heading of their own, open when one is open or nothing else is listed', () => {
         const items = [item(1), item(2, { type: 'missing', held: true }), item(3, { type: 'missing', held: true })];
         const fold = () => document.querySelector('#inbox-list details') as HTMLDetailsElement;
         const { unmount } = render(<InboxList view={view({ items, held: 2, selected: null })} />);
