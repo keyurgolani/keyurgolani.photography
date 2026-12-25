@@ -9,6 +9,7 @@ import { VARIANT_FORMATS, VARIANT_WIDTHS } from '@/lib/identity/variants';
 import { mediaUrl } from '@/lib/media/url';
 import { setPrefersReducedMotion } from '@/test/matchMedia';
 import StoryViewer from '../StoryViewer';
+import { watchPresses } from '../pressFocus';
 import ViewerShell, { MOVE_WAIT_MS, OFFLINE_NOTICE_MS } from '../ViewerShell';
 import * as pageRequests from '@/components/site/pageRequests';
 import { lateText, offlineText } from '../viewerLabels';
@@ -794,6 +795,40 @@ describe('keys (#178)', () => {
         for (let i = 0; i < 5; i++) fireEvent.keyDown(document.body, { key: 'ArrowRight', repeat: true });
         move(2);
         expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(2), { scroll: false });
+    });
+});
+
+describe('arrows after a pointer opened the modal', () => {
+    const closeButton = () => screen.getByRole('button', { name: 'Close' });
+    let stop: () => void;
+    beforeEach(() => {
+        stop = watchPresses();
+    });
+    afterEach(() => stop());
+
+    it('leave no ring on Close, which nobody chose: focus goes to the dialog, once, and the move is made', () => {
+        fireEvent.pointerDown(document.body);
+        renderShell('modal', 1);
+        expect(document.activeElement).toBe(closeButton());
+        fireEvent.keyDown(closeButton(), { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(root());
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(photoHref(2), { scroll: false });
+        closeButton().focus();
+        fireEvent.keyDown(closeButton(), { key: 'ArrowRight' });
+        expect(document.activeElement, 'chosen since').toBe(closeButton());
+    });
+
+    it('leave focus on Close when a key opened it, or once Tab has been pressed', () => {
+        fireEvent.keyDown(document.body, { key: 'Enter' });
+        const opened = renderShell('modal', 1);
+        fireEvent.keyDown(closeButton(), { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(closeButton());
+        opened.unmount();
+        fireEvent.pointerDown(document.body);
+        renderShell('modal', 1);
+        fireEvent.keyDown(closeButton(), { key: 'Tab' });
+        fireEvent.keyDown(closeButton(), { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(closeButton());
     });
 });
 

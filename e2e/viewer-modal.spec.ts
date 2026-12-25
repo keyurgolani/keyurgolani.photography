@@ -222,6 +222,18 @@ test.describe('opened from the series page, the Viewer is a modal dialog', () =>
         await expect(entry(page, P[1])).toBeFocused();
     });
 
+    test('clicked open and moved with an arrow, no ring sits on Close, and Tab brings it there', async ({ page }) => {
+        await openFromSeries(page, P[0]);
+        const closeButton = dialog(page).getByRole('button', { name: 'Close' });
+        await expect(closeButton).toBeFocused();
+        await page.keyboard.press('ArrowRight');
+        await expect(page).toHaveURL(`${origin()}${href(P[1])}`);
+        await expect(dialog(page)).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(closeButton).toBeFocused();
+        expect(await closeButton.evaluate((button) => button.matches(':focus-visible'))).toBe(true);
+    });
+
     test('a quick double Escape closes once and stays on the series', async ({ page }) => {
         await page.goto(`${origin()}/`);
         await openFromSeries(page, P[1]);

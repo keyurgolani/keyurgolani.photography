@@ -14,7 +14,7 @@ import { useSiteRoutes } from '@/components/site/siteRoutesContext';
 import type { PeekPhotoState } from '@/lib/catalog/projections/viewer';
 import { StageMotion } from './stageMotion';
 import ViewerChrome, { type ViewerChromeActions } from './ViewerChrome';
-import { focusAfterPress } from './pressFocus';
+import { focusAfterPress, pressedByPointer } from './pressFocus';
 import { quietRouteAnnouncer } from './routeAnnouncer';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type ViewerPeek, type ViewerShellContext } from './viewerContext';
 import { isPinched } from './swipe';
@@ -623,6 +623,8 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         showAround();
     }, [nothingToZoom, noteZoomFocus, showAround]);
 
+    /** Close, while it holds the focus a pointer's open gave it, which nobody asked to see. */
+    const givenFocus = useRef<Element | null>(null);
     // The modal: open it once the shell holds the controls (or the unavailable state), so showModal() moves focus inside.
     const ready = chrome !== null || unavailable;
     useLayoutEffect(() => {
@@ -641,7 +643,10 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
         dialog.addEventListener('close', close);
         if (!dialog.open) {
             dialog.showModal();
-            if (dialog.contains(document.activeElement)) focusAfterPress(document.activeElement as HTMLElement, { preventScroll: true });
+            if (dialog.contains(document.activeElement)) {
+                focusAfterPress(document.activeElement as HTMLElement, { preventScroll: true });
+                if (pressedByPointer()) givenFocus.current = document.activeElement;
+            }
             if (!flight.current.reduced) openFrom(dialog, linkShown());
         }
         return () => {
@@ -974,6 +979,15 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
                 const target = event.target;
                 const inside = root !== null && target instanceof Node && root.contains(target);
                 if (!inside && target !== document.body) return;
+                // Opened with a pointer, then an arrow: the browser would draw Close's ring at that key and keep it for the
+                // whole series. Focus goes to the dialog itself, and the next Tab lands on Close, ring and all.
+                if (root !== null && givenFocus.current !== null && (panForKey(event) !== null || event.key === 'Tab')) {
+                    if (event.key !== 'Tab' && givenFocus.current === document.activeElement) {
+                        root.tabIndex = -1;
+                        root.focus({ preventScroll: true });
+                    }
+                    givenFocus.current = null;
+                }
             }
             if (event.key === 'Escape') {
                 // A fresh Escape: whatever the last one took, this one decides afresh.
