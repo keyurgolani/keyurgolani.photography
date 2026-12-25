@@ -73,7 +73,6 @@ beforeEach(() => {
     // A promise, as Chromium's is now, which an effect that hands it back would try to run as its cleanup.
     Element.prototype.scrollIntoView = (() => Promise.resolve()) as never;
     window.sessionStorage.clear();
-    window.history.replaceState(null, '', '/');
     Object.assign(server, { order: order(), before: new Map(), forms: [], next: null, hold: null });
 });
 
@@ -97,26 +96,6 @@ describe('a photograph’s words, in its row (m-282)', () => {
         expect(screen.getByRole('status')).toHaveTextContent('Saved the words to the draft.');
         expect(screen.queryByText('Words not saved yet')).toBeNull();
         expect(Object.keys(window.sessionStorage)).toEqual([]);
-    });
-
-    it('opens on the photograph a link from the Inbox names, with focus in its description', async () => {
-        window.history.replaceState(null, '', `#words-${P(2)}`);
-        render(<Page />);
-        expect(form()).toHaveAccessibleName('Words of 2. Photo 2');
-        expect(field('Description')).toHaveFocus();
-        // Opened from its name afterwards, it starts as it always does.
-        await press(/^Close/);
-        await open('Photo 2');
-        expect(field('Description')).not.toHaveFocus();
-    });
-
-    it('opens nothing for a link to a photograph that has left the series, or has no words to change', () => {
-        for (const id of [P(9), P(3)]) {
-            window.history.replaceState(null, '', `#words-${id}`);
-            const { unmount } = render(<Page />);
-            expect(form()).toBeNull();
-            unmount();
-        }
     });
 
     it('puts the words back from the answer, and offers the ones it took out in the form', async () => {
@@ -297,5 +276,14 @@ describe('a photograph’s words, in its row (m-282)', () => {
         await press('2. Photo 2: move to a position');
         expect(form()).toBeNull();
         expect(screen.getByRole('form', { name: 'Move 2. Photo 2 to a position' })).toBeInTheDocument();
+    });
+
+    it('marks the photographs with no description, and opens them to describe from one button', () => {
+        const { rerender } = render(<SequenceEditor seriesId="ser_harbor" order={server.order} undescribed={[P(2), P(3)]} activeRevisionId={null} />);
+        expect(screen.getAllByRole('listitem').map((row) => /No description/.test(row.textContent))).toEqual([false, true, true]);
+        expect(screen.getByRole('link', { name: 'Describe the 2 without a description' })).toHaveAttribute('href', '/curation/series/ser_harbor?describe=1');
+        rerender(<SequenceEditor seriesId="ser_harbor" order={server.order} activeRevisionId={null} />);
+        expect(screen.queryByText('No description')).toBeNull();
+        expect(screen.queryByRole('link', { name: /^Describe/ })).toBeNull();
     });
 });

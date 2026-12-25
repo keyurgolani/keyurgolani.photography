@@ -9,6 +9,7 @@ import ChapterEditor from '../ChapterEditor';
 import CoverForm from '../CoverForm';
 import DeletedSeries from '../DeletedSeries';
 import DeleteSeries from '../DeleteSeries';
+import DescribeView from '../DescribeView';
 import SequenceEditor from '../SequenceEditor';
 import SeriesEditForm from '../SeriesEditForm';
 import { Turns } from '../Turns';
@@ -23,7 +24,7 @@ import { photoCountLabel, seriesName, VISIBILITY_LABEL } from '@/lib/curation/se
  * `photos edit` would open them (2a), and its cover, opening photograph and
  * chapters, as `photos sequence show` lists them (2b). It reads per request, behind requireCurator(), and writes
  * nothing; Save and every ordering form post to ../actions.ts with the
- * version this page showed.
+ * version this page showed. `?describe=` shows its photographs with no description one after another instead.
  */
 export const dynamic = 'force-dynamic';
 
@@ -32,20 +33,24 @@ const load = cache(loadSeriesDetail);
 
 interface SeriesDetailPageProps {
     params: Promise<{ seriesId: string }>;
+    /** `describe`: the describing view, on the photograph it names, or on the first with no description. */
+    searchParams: Promise<{ describe?: string | string[] }>;
 }
 
 /** The series leads the title, so tabs and the Back list can be told apart. A read that fails is the page's to say. */
-export async function generateMetadata({ params }: SeriesDetailPageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: SeriesDetailPageProps): Promise<Metadata> {
     await requireCurator({ read: true });
     const loaded = await load((await params).seriesId).catch(() => null);
     if (loaded?.state === 'not-found') return { title: 'Page not found', robots: { index: false, follow: false } };
     if (loaded?.state === 'deleted') return { title: `${loaded.title} was deleted · Series`, robots: { index: false, follow: false } };
-    return { title: loaded?.state === 'ready' ? `${seriesName(loaded.detail.title)} · Series` : 'Curation series', robots: { index: false, follow: false } };
+    const describing = (await searchParams).describe !== undefined;
+    return { title: loaded?.state === 'ready' ? `${seriesName(loaded.detail.title)} · ${describing ? 'Descriptions' : 'Series'}` : 'Curation series', robots: { index: false, follow: false } };
 }
 
-export default async function SeriesDetailPage({ params }: SeriesDetailPageProps) {
+export default async function SeriesDetailPage({ params, searchParams }: SeriesDetailPageProps) {
     await requireCurator({ read: true });
     const { seriesId } = await params;
+    const { describe } = await searchParams;
     let loaded: Awaited<ReturnType<typeof loadSeriesDetail>> | 'failed';
     try {
         loaded = await load(seriesId);
@@ -74,6 +79,26 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
             <div className={styles.page}>
                 <CuratorHeader active="series" />
                 <DeletedSeries seriesId={seriesId} title={loaded.title} live={loaded.live} wasPublic={loaded.wasPublic} version={loaded.version} activeRevisionId={loaded.activeRevisionId} canPutBack={loaded.canPutBack} />
+            </div>
+        );
+    }
+    if (loaded !== 'failed' && loaded.state === 'ready' && describe !== undefined) {
+        const { detail, order, activeRevisionId } = loaded;
+        // One the address names is there though it has a description by now, as after a save whose answer was lost.
+        const waiting = order.photos.filter((photo) => detail.undescribed?.includes(photo.id) || (photo.id === describe && photo.words)).map((photo) => photo.id);
+        return (
+            <div className={styles.page}>
+                <CuratorHeader active="series" />
+                <main className={series.body}>
+                    <Link href={`/curation/series/${encodeURIComponent(seriesId)}`} className={series.back}>
+                        <ArrowLeft size={16} aria-hidden="true" />
+                        {seriesName(detail.title)}
+                    </Link>
+                    <noscript>
+                        <p className={series.lead}>Changes here need JavaScript. Nothing is written without it.</p>
+                    </noscript>
+                    <DescribeView seriesId={detail.id} photos={order.photos} waiting={waiting} start={waiting.find((id) => id === describe) ?? waiting[0] ?? null} activeRevisionId={activeRevisionId} />
+                </main>
             </div>
         );
     }
@@ -135,7 +160,7 @@ export default async function SeriesDetailPage({ params }: SeriesDetailPageProps
                     </noscript>
                     <Turns>
                         <div className={series.columns}>
-                            <SequenceEditor seriesId={loaded.detail.id} order={loaded.order} activeRevisionId={loaded.activeRevisionId} />
+                            <SequenceEditor seriesId={loaded.detail.id} order={loaded.order} undescribed={loaded.detail.undescribed} activeRevisionId={loaded.activeRevisionId} />
                             <div>
                                 <section className={series.section} aria-labelledby="words-heading">
                                     <h2 id="words-heading">Words</h2>

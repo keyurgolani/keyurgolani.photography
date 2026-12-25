@@ -414,7 +414,7 @@ describe('the detail', () => {
         const approved = { status: 'approved' as const, group: 'settled' as const, can: { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: true, confirm: false, bind: false, archive: false } };
         const { unmount } = renderInbox(view({ selected: detail({ ...approved, placed: { alt: null, seriesIds: ['ser_draft'] } }) }));
         expect(screen.getByText('It has no description yet, so publishing it waits until one is added.')).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'Describe it' })).toHaveAttribute('href', `/curation/series/ser_draft#words-${P(9)}`);
+        expect(screen.getByRole('link', { name: 'Describe it' })).toHaveAttribute('href', `/curation/series/ser_draft?describe=${P(9)}`);
         unmount();
         // In no series there is no row to write one in.
         const alone = renderInbox(view({ selected: detail({ ...approved, placed: { alt: null, seriesIds: [] } }) }));

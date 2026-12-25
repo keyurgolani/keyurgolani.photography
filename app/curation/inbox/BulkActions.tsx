@@ -9,7 +9,7 @@ import ErrorSummary, { type SummaryEntry } from './ErrorSummary';
 import { carryDraft, forgetPicks, holdsDraft, lastSeries, rememberedPicks, rememberPick, rememberSeries } from './journey';
 import { keepEnterOffChoices, submitGate, submitOff, useHydrated } from './useHydrated';
 import { BULK_FORM_ID, BULK_IDLE, bulkNotes, DEFER_LABEL, NO_DESCRIPTION_NOTE } from '@/lib/curation/inbox-view';
-import { describeHref } from '@/lib/curation/series-view';
+import { describeHref, describeLabel } from '@/lib/curation/series-view';
 
 export interface BulkRow {
     /** The row's name of its own (rowLabels()), which its checkbox says after "Select". */
@@ -175,11 +175,8 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
     const entries: SummaryEntry[] = left.map((result) => ({ text: rowOf(result.eventId).label, href: rowOf(result.eventId).href, ...(allEarlier ? {} : { note: result.message }) }));
     // A8 review S1: what items that went through said of their own, with the headline, each thing once.
     const notes = bulkNotes(answered?.results ?? []);
-    /** Where a photograph is described: its row on the page of the series it went into. In none, its item is all there is. */
-    const describeAt = (eventId: string) => {
-        const { photoId, href } = rowOf(eventId);
-        return press.into && photoId ? describeHref(press.into, photoId) : href;
-    };
+    /** Where the ones with no description are described, from the first on: the page of the series they went into. In none, each item is all there is. */
+    const describeAt = (eventIds: readonly string[]) => (press.into ? describeHref(press.into, rowOf(eventIds[0]).photoId ?? undefined) : null);
     const went = answered?.status === 'done' || answered?.status === 'partial';
     return (
         <form method="post" onSubmit={submit} aria-label="Bulk actions" id={BULK_FORM_ID} ref={formRef} className={styles.bulk} data-picked={picked || undefined} {...submitGate(ready)}>
@@ -245,17 +242,27 @@ export default function BulkActions({ base, rows, canDefer, canUnassign, series,
                         {went ? <Check size={17} aria-hidden="true" /> : null}
                         <div>
                             <p>{answered.message}</p>
-                            {notes.map((note) => (
-                                <p key={note.text}>
-                                    {note.text}:{' '}
-                                    {note.eventIds.map((eventId, index) => (
-                                        <Fragment key={eventId}>
-                                            {index > 0 ? ', ' : null}
-                                            <a href={note.text === NO_DESCRIPTION_NOTE ? describeAt(eventId) : rowOf(eventId).href}>{rowOf(eventId).label}</a>
-                                        </Fragment>
-                                    ))}
-                                </p>
-                            ))}
+                            {notes.map((note) => {
+                                const describe = note.text === NO_DESCRIPTION_NOTE ? describeAt(note.eventIds) : null;
+                                return describe ? (
+                                    <Fragment key={note.text}>
+                                        <p>Publishing waits until {note.eventIds.length === 1 ? 'it has' : 'each has'} a description.</p>
+                                        <a className={styles.linkButton} href={describe}>
+                                            {describeLabel(note.eventIds.length)}
+                                        </a>
+                                    </Fragment>
+                                ) : (
+                                    <p key={note.text}>
+                                        {note.text}:{' '}
+                                        {note.eventIds.map((eventId, index) => (
+                                            <Fragment key={eventId}>
+                                                {index > 0 ? ', ' : null}
+                                                <a href={rowOf(eventId).href}>{rowOf(eventId).label}</a>
+                                            </Fragment>
+                                        ))}
+                                    </p>
+                                );
+                            })}
                         </div>
                     </div>
                 ) : null}
