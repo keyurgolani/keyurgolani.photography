@@ -6,6 +6,7 @@ import Copyright from '@/components/site/Copyright';
 import LinkPending from '@/components/site/LinkPending';
 import type { PublishedSeriesPage, SeriesFacts } from '@/lib/catalog/projections/series';
 import { workEntryId } from '@/components/work/titleId';
+import { COVER_FIRST_SCRIPT } from './coverFirstScript';
 import NextSeries from './NextSeries';
 import SeriesEndLinks from './SeriesEndLinks';
 import SeriesPhoto from './SeriesPhoto';
@@ -182,6 +183,8 @@ export default function SeriesPage({ page }: SeriesPageProps) {
                     firstPosition={page.entries[0]?.position ?? 1}
                     focusPhotoId={page.focusPhotoId}
                 />
+
+                <script dangerouslySetInnerHTML={{ __html: COVER_FIRST_SCRIPT }} />
 
                 <div className={styles.end} data-no-print="">
                     {page.next !== null && <NextSeries next={page.next} label={NEXT_SERIES} />}
