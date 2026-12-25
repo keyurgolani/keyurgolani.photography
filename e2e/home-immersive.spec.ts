@@ -297,12 +297,16 @@ function positionAfter(text: string | null, steps: number) {
 }
 
 /** Whether the photograph on screen fills the viewport, within 1 px on every side. */
-/** The photograph fills the screen, or on an upright phone is whole in the middle of it, in a box of its own shape. */
+/** The photograph fills the screen, or on an upright phone or tablet is whole in the middle of it, in a box of its own shape. */
 const photoFillsHome = (page: Page) =>
     currentPhoto(page).evaluate((image) => {
         const { left, top, right, bottom, width, height } = image.getBoundingClientRect();
-        if (window.innerWidth < 640 && window.innerHeight > window.innerWidth) {
-            const shape = Number(image.getAttribute('width')) / Number(image.getAttribute('height'));
+        const shape = Number(image.getAttribute('width')) / Number(image.getAttribute('height'));
+        // A tall one is whole on a wide window too, on the ground beside the words.
+        if (window.innerWidth >= 960 && window.innerHeight > 480 && window.innerWidth > window.innerHeight && shape < 0.9) {
+            return Math.abs(width / height - shape) < 0.01 * shape && height > window.innerHeight / 2 && left >= 0 && top >= 0 && right <= window.innerWidth && bottom <= window.innerHeight && getComputedStyle(image).objectFit === 'contain';
+        }
+        if (window.innerWidth < 1100 && window.innerHeight > window.innerWidth) {
             return Math.abs(width / height - shape) < 0.01 * shape && width > window.innerWidth / 2 && Math.abs(left + right - window.innerWidth) <= 2 && left >= -1 && top >= 0 && bottom <= window.innerHeight && getComputedStyle(image).objectFit === 'contain';
         }
         return left <= 1 && top <= 1 && right >= window.innerWidth - 1 && bottom >= window.innerHeight - 1 && getComputedStyle(image).objectFit === 'cover';

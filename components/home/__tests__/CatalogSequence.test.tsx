@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIVE_HOLD_MS } from '@/components/liveMessage';
 import type { HomeImage, HomePhoto } from '@/lib/catalog/projections/home';
@@ -195,5 +195,68 @@ describe('CatalogSequence: the live region is empty once its line has been said'
     const line = 'Now showing Series B. 1 of 3, Described photograph 3';
     expect(heard.filter((text) => text === line)).toHaveLength(2);
     expect(region(view).textContent).toBe(line);
+  });
+});
+
+describe('CatalogSequence: quick steps', () => {
+  /** Home on `index` with everything it has mounted loaded, as jsdom's own load never comes. */
+  function stepped() {
+    const all = records(1, 2, 3, 4, 5);
+    const view = render(sequence({ index: 0, photos: all }));
+    const load = () => view.container.querySelectorAll('img').forEach((image) => fireEvent.load(image));
+    load();
+    const slide = (n: number) => view.container.querySelector<HTMLElement>(`[data-photo-id="${id(n)}"]`);
+    return {
+      slide,
+      go: (index: number) => {
+        view.rerender(sequence({ index, photos: all }));
+        load();
+      },
+      /** The end of a slide's fade, at `opacity`. */
+      ends: (n: number, opacity: '0' | '1') => {
+        const element = slide(n)!;
+        element.style.opacity = opacity;
+        const event = Object.assign(new Event('transitionend', { bubbles: true }), { propertyName: 'opacity' });
+        act(() => void element.dispatchEvent(event));
+      },
+      /** The photographs on screen, lowest first, and which of them hold their strength under the new one. */
+      pile: () =>
+        [...view.container.querySelectorAll<HTMLElement>('[data-photo-id]')]
+          .filter((element) => element.style.zIndex !== '')
+          .sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex))
+          .map((element) => `${ORDER.indexOf(element.dataset.photoId!) + 1}${/beneath/.test(element.className) ? ' holds' : /outgoing/.test(element.className) ? ' fades' : ''}`),
+    };
+  }
+
+  it('keep every photograph beneath until the one on top has covered them', () => {
+    const { go, pile, ends } = stepped();
+    go(1);
+    go(2);
+    expect(pile()).toEqual(['1 holds', '2 holds', '3']);
+    ends(3, '1');
+    expect(pile()).toEqual(['3']);
+  });
+
+  it('put a step back where that photograph already is, and fade the later one off it', () => {
+    const { go, pile, ends } = stepped();
+    go(1);
+    go(0);
+    expect(pile()).toEqual(['1', '2 fades']);
+    ends(2, '0');
+    expect(pile()).toEqual(['1']);
+  });
+
+  it('never pile up more than four, and keep the lowest, which hides the ground', () => {
+    const { go, pile } = stepped();
+    for (const index of [1, 2, 3, 4]) go(index);
+    expect(pile()).toEqual(['1 holds', '3 holds', '4 holds', '5']);
+  });
+
+  it('ignore a fade that ended just as its photograph was covered', () => {
+    const { go, pile, ends } = stepped();
+    go(1);
+    go(2);
+    ends(2, '1');
+    expect(pile()).toEqual(['1 holds', '2 holds', '3']);
   });
 });

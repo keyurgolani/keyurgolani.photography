@@ -9,7 +9,7 @@ import { arriveInFrame, useCoverStandIn } from '@/components/useCoverStandIn';
 import type { HomePhoto as CatalogPhoto } from '@/lib/catalog/projections/home';
 import type { PlaybackState } from './homePlayback';
 import styles from './HomeSequence.module.css';
-import { heroSizes } from './heroSizes';
+import { heroSizes, wholeShape } from './heroSizes';
 import { useCopyTone } from './useCopyTone';
 
 interface CatalogSequenceProps {
@@ -51,6 +51,13 @@ interface CatalogSequenceProps {
   travelName?: string;
 }
 
+/** The most photographs on screen at once, as quick steps leave some behind partly faded in. */
+const MOST_ON_SCREEN = 4;
+/** A step sooner than this after the last one is part of a run: the slide's whole crossfade (--motion-slow), and a little. */
+const SKIM_MS = 900;
+/** How soon after a change that starts to hold, so the change itself keeps its own pace. */
+const SKIM_AFTER_MS = 100;
+
 const addTo = (set: ReadonlySet<string>, id: string) => (set.has(id) ? set : new Set(set).add(id));
 const removeFrom = (set: ReadonlySet<string>, id: string) => {
   if (!set.has(id)) return set;
@@ -69,8 +76,8 @@ const removeFrom = (set: ReadonlySet<string>, id: string) => {
  * one loads, or if it fails, the one before stays, and a failed image never
  * blanks Home. Before anything has decoded, the photograph at `index` is on
  * screen, over its LQIP. It mounts only the photograph on screen, the one at
- * `index`, the one after that once something has decoded, and one fading
- * out, so the first view asks for at most two full-size files: the opening
+ * `index`, the one after that once something has decoded, and up to three
+ * it's covering, so the first view asks for at most two full-size files: the opening
  * photograph, then the next (#6). A slide that unmounts before it finished
  * stops fetching (ResponsivePhoto). It keeps no timer, renders no control,
  * and never moves focus.
@@ -85,18 +92,42 @@ export default function CatalogSequence({ photoIds, photos, recordsFailed, faile
   // What's on screen: the photograph at `index` once it has decoded, else the one there before if that one had.
   // `crossed`: it's in another series than the one before it, so the live region names that series. The opening
   // photograph isn't a crossing: the page's heading names its series.
-  const [stage, setStage] = useState<{ shown?: string; outgoing: readonly string[]; crossed: boolean }>({ shown: activeId, outgoing: [], crossed: false });
+  const [stage, setStage] = useState<{ shown?: string; pile: readonly string[]; crossed: boolean }>({ shown: activeId, pile: [], crossed: false });
   const keep = stage.shown !== undefined && stage.shown !== activeId && decoded.has(stage.shown) && !(activeId !== undefined && decoded.has(activeId));
   const shownId = keep ? stage.shown : activeId;
   if (stage.shown !== shownId) {
-    // The photograph that was on screen fades out, and a newer commit ends any older fade at once. One that never
-    // decoded has nothing on screen to fade. Decided in this render, so the crossing and the slide are one message.
+    // The new one goes on top of the pile, over every photograph a quick step left partly faded in: they hold as they are
+    // until it covers them. One that's in the pile already, as on a step back, stays where it is, and those over it fade
+    // off it, so nothing jumps. One that never decoded has nothing on screen to cover. The lowest is the one that hides the
+    // ground, so a pile too high loses the next. Decided in this render, so the crossing and the slide are one message.
+    const before = stage.shown !== undefined && !stage.pile.includes(stage.shown) ? [...stage.pile, stage.shown] : stage.pile;
+    const pile = before.filter((id) => decoded.has(id));
+    if (shownId !== undefined && !pile.includes(shownId)) pile.push(shownId);
+    if (pile.length > MOST_ON_SCREEN) pile.splice(1, pile.length - MOST_ON_SCREEN);
     setStage({
       shown: shownId,
-      outgoing: stage.shown !== undefined && decoded.has(stage.shown) ? [stage.shown] : [],
+      pile,
       crossed: stage.shown !== undefined && shownId !== undefined && seriesOf(shownId).id !== seriesOf(stage.shown).id,
     });
   }
+  const top = shownId === undefined ? -1 : stage.pile.indexOf(shownId);
+
+  // A fade that ended: the photograph on screen has covered those beneath it, and one that faded off it is gone.
+  const handleFaded = useCallback((id: string) => {
+    setStage((current) => {
+      const pile = id === current.shown ? current.pile.slice(current.pile.indexOf(id)) : current.pile.filter((other) => other !== id);
+      return pile.length === current.pile.length ? current : { ...current, pile };
+    });
+  }, []);
+
+  // Black's own fades leave the screen dark between two photographs, so a run of quick steps never let one come up. While
+  // the last change is this recent, the next doesn't wait (HomeSequence.module.css).
+  const carouselRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const skimming = (on: boolean) => () => carouselRef.current?.toggleAttribute('data-skimming', on);
+    const timers = [setTimeout(skimming(true), SKIM_AFTER_MS), setTimeout(skimming(false), SKIM_MS)];
+    return () => timers.forEach(clearTimeout);
+  }, [shownId]);
 
   const markDecoded = useCallback((id: string) => {
     setDecoded((current) => addTo(current, id));
@@ -105,7 +136,6 @@ export default function CatalogSequence({ photoIds, photos, recordsFailed, faile
   const markGone = useCallback((id: string) => setDecoded((current) => removeFrom(current, id)), []);
 
   // The tone of the photograph on screen under the copy, for Light's and Bright's scrim.
-  const carouselRef = useRef<HTMLDivElement>(null);
   const shownDecoded = shownId !== undefined && decoded.has(shownId);
   useCopyTone(carouselRef, shownId, shownDecoded);
 
@@ -160,13 +190,14 @@ export default function CatalogSequence({ photoIds, photos, recordsFailed, faile
     >
       {photoIds.map((id) => {
         const on = id === shownId;
-        const outgoing = stage.outgoing.includes(id);
+        const place = stage.pile.indexOf(id);
+        const outgoing = place >= 0 && !on;
         const mounted = on || outgoing || id === activeId || (anyDecoded && id === nextId);
         if (!mounted) return null;
         const record = photos.get(id);
         const image = record?.image ?? null;
         const crop = record?.crop === 'contain' ? 'contain' : 'cover';
-        const className = [styles.slide, on && styles.active, (on || outgoing) && styles.zoom, outgoing && styles.outgoing].filter(Boolean).join(' ');
+        const className = [styles.slide, on && styles.active, (on || outgoing) && styles.zoom, outgoing && styles.outgoing, outgoing && place < top && styles.beneath].filter(Boolean).join(' ');
         return (
           <div
             key={id}
@@ -177,13 +208,13 @@ export default function CatalogSequence({ photoIds, photos, recordsFailed, faile
             aria-hidden={!on}
             data-photo-id={id}
             data-crop={crop}
+            data-shape={image && crop === 'cover' ? wholeShape(image) : undefined}
             data-decoded={decoded.has(id) ? '' : undefined}
             data-failed={failed.has(id) ? '' : undefined}
-            style={frameOf(record)}
+            style={{ ...frameOf(record), zIndex: place < 0 ? undefined : place }}
             onTransitionEnd={(event) => {
-              if (outgoing && event.propertyName === 'opacity' && event.target === event.currentTarget) {
-                setStage((current) => (current.outgoing.includes(id) ? { ...current, outgoing: current.outgoing.filter((other) => other !== id) } : current));
-              }
+              // One that ended just as the next step turned it round says nothing: that fade has its own end.
+              if (place >= 0 && event.propertyName === 'opacity' && event.target === event.currentTarget && (getComputedStyle(event.currentTarget).opacity !== '0') === on) handleFaded(id);
             }}
           >
             {image && (
@@ -220,7 +251,7 @@ export default function CatalogSequence({ photoIds, photos, recordsFailed, faile
 /**
  * A slide's frame (#4): its photograph's focal point as `--focal-x` and
  * `--focal-y`, which HomeSequence.module.css cuts a cover crop on, its LQIP
- * included, and its shape as `--shape`, which an upright phone draws it in. On
+ * included, and its shape as `--shape`, which it's drawn in where it's shown whole. On
  * the slide, so the server HTML frames the opening photograph as the client
  * does. A contain crop is shown whole and centred instead.
  */

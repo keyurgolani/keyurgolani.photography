@@ -44,8 +44,10 @@ describe("Home's slide framing", () => {
     // Once the print has decoded, the LQIP goes: its own shape drifts from the photograph's, so it would show as a strip on
     // the mat around the print (found in review).
     expect(declarations(".slide[data-crop='contain'][data-decoded] .slideImage")['background-image']).toBe('none !important');
-    // The mat is the carousel's ground: each theme's --gah-mat-fill (HomeChrome.module.css), Dark's and Black's black.
+    // The mat is the carousel's ground: each theme's --gah-mat-fill (HomeChrome.module.css), Dark's and Black's black. The
+    // slide brings it along, so it covers the photograph beneath.
     expect(declarations('.carousel')['background-color']).toBe('var(--gah-mat-fill, #000)');
+    expect(slide['background-color']).toBe('var(--gah-mat-fill, #000)');
     expect(declarations('.slide').background).toBeUndefined();
     expect(declarations('.slide')['background-color']).toBeUndefined();
   });
@@ -83,36 +85,49 @@ describe("Home's stage", () => {
 });
 
 describe("Home's change of photograph", () => {
-  const THEMES = ":global(html:not([data-theme='black']))";
-  const inMotion: Record<string, Record<string, string>> = {};
-  /** An upright phone's, whose photographs are whole and so never cover each other. */
-  const WHOLE = '(max-width: 39.99rem) and (orientation: portrait) and (prefers-reduced-motion: no-preference)';
-  const whole: string[] = [];
-  root.walkRules((rule: Rule) => {
-    if (!rule.selector.startsWith(THEMES)) return;
-    if ((rule.parent as AtRule).params === WHOLE) return void rule.walkDecls((decl) => void whole.push(`${rule.selector.slice(THEMES.length + 1)} ${decl.prop}: ${decl.value}`));
-    expect((rule.parent as AtRule).params, rule.selector).toBe('(prefers-reduced-motion: no-preference)');
-    const found: Record<string, string> = (inMotion[rule.selector.slice(THEMES.length + 1)] ??= {});
-    rule.walkDecls((decl) => void (found[decl.prop] = decl.value));
+  const inMotion: string[] = [];
+  root.walkRules(/\.(beneath|active)$/, (rule: Rule) => {
+    if (rule.parent?.type === 'atrule') rule.walkDecls((decl) => void inMotion.push(`${(rule.parent as AtRule).params} ${rule.selector} ${decl.prop}: ${decl.value}`));
   });
 
-  it('fades the next photograph in over the last, which stays whole until it is covered, so the ground never shows', () => {
-    expect(inMotion['.slide.active']).toEqual({ 'z-index': '1' });
-    // The last one waits out the whole fade before it goes.
-    expect(inMotion[".carousel:not(:has(.active[data-crop='contain'])) .slide.outgoing"].transition).toBe('opacity var(--motion-fast) linear var(--transition-duration)');
+  it('holds what the next photograph is covering until it has, so the ground never shows, and leaves Black its dip', () => {
+    expect(inMotion).toEqual([
+      "(prefers-reduced-motion: no-preference) :global(html[data-theme='black']) .slide.active transition-delay: calc(var(--transition-duration) / 2)",
+      "(prefers-reduced-motion: no-preference) :global(html:not([data-theme='black'])) .slide.beneath transition: opacity 0s 99s",
+      '(prefers-reduced-motion: no-preference) .carousel[data-skimming] .slide.active transition-delay: 0s',
+    ]);
   });
 
-  it('fades one out as the next fades in on an upright phone, at one pace, and adds their light, so the ground never shows through both', () => {
-    expect(whole).toEqual([".carousel:not(:has(.active[data-crop='contain'])) .slide.outgoing transition: opacity var(--transition-duration) var(--transition-ease)"]);
-    expect(declarations('.slide').transition).toBe('opacity var(--transition-duration) var(--transition-ease)');
-    const adds: string[] = [];
-    root.walkDecls(/^(mix-blend-mode|isolation)$/, (decl) => void adds.push(`${(decl.parent!.parent as AtRule).params} ${(decl.parent as Rule).selector} ${decl.value}`));
-    // Among the photographs alone, over a carousel that paints nothing itself there.
-    expect(adds).toEqual(['(max-width: 39.99rem) and (orientation: portrait) .carousel isolate', '(max-width: 39.99rem) and (orientation: portrait) .slide plus-lighter']);
+  it('brings the ground with every photograph on an upright phone or tablet, so one covers another of any shape', () => {
+    const found: Record<string, string> = {};
+    root.walkRules('.carousel > .slide', (rule: Rule) => {
+      if ((rule.parent as AtRule).params === '(max-width: 68.75rem) and (orientation: portrait)') rule.walkDecls((decl) => void (found[decl.prop] = decl.value));
+    });
+    expect(found.background).toBe('var(--gah-ground)');
   });
 
-  it('leaves Black its dip to black, and changes nothing outside motion', () => {
-    expect(Object.keys(inMotion)).toHaveLength(2);
+  it('leaves the words room for their second row of links on the narrowest phones', () => {
+    const rooms: string[] = [];
+    root.walkRules('.carousel > .slide', (rule) => rule.walkDecls('padding-bottom', (decl) => void rooms.push(`${(decl.parent!.parent as AtRule).params} ${decl.value}`)));
+    expect(rooms).toEqual(['(max-width: 22.49rem) and (orientation: portrait) calc(min(20rem, 56dvh) + 3.25rem)']);
+  });
+
+  it('shows a tall photograph and a panorama whole on a wide window too, by the same rules as on an upright phone', () => {
+    const picture = (params: string, selector: string) => {
+      const found: Record<string, string> = {};
+      root.walkRules(selector, (rule: Rule) => {
+        if ((rule.parent as AtRule).params === params) rule.walkDecls((decl) => void (found[decl.prop] = decl.value));
+      });
+      return found;
+    };
+    const [upright, wide] = ['(max-width: 68.75rem) and (orientation: portrait)', '(min-width: 60rem) and (min-height: 30.01rem) and (orientation: landscape)'];
+    for (const part of ['> picture', '.slideImage']) {
+      const rules = picture(upright, part === '.slideImage' ? part : `.slide ${part}`);
+      expect(rules).not.toEqual({});
+      expect(picture(wide, `.slide[data-shape] ${part}`)).toEqual(rules);
+    }
+    expect(picture(wide, '.carousel > .slide[data-shape]')).toMatchObject({ background: 'var(--gah-ground)', animation: 'none' });
+    expect(picture(wide, '.carousel:has(> .active[data-shape])')).toEqual({ 'box-shadow': 'none' });
   });
 
   it('goes at one pace in every theme, Black included, only in motion', () => {

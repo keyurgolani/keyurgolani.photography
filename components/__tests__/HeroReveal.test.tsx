@@ -7,20 +7,14 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AboutPortraitView } from '@/lib/siteConfig/portraitVariants';
 import { setPrefersReducedMotion } from '@/test/matchMedia';
-import { badgePlace, chromeOverflows, copyAboveDarkWash, copyTone, coverSource, DARK_WASH_STATEMENT_TOP, DARK_WASH_TITLE_TOP, homeCopyTop, luminance, positionOf, regionLevel, textEnlarged, TONE_LIGHT_FLOOR, toneFor, unionOf, V110_LANE, type Box, type StoryBox } from '../badgePlace';
-import HeroReveal, { BADGE_LINGER_MS, type HeroRevealPhase } from '../HeroReveal';
+import { badgePlace, chromeOverflows, copyAboveDarkWash, copyTone, coverSource, DARK_WASH_STATEMENT_TOP, DARK_WASH_TITLE_TOP, homeCopyTop, luminance, positionOf, regionLevel, textEnlarged, TONE_LIGHT_FLOOR, toneFor, unionOf, type Box } from '../badgePlace';
+import HeroReveal, { type HeroRevealPhase } from '../HeroReveal';
 import { HOME_LOADING_TIMEOUT_MS } from '../home/homeChromeConfig';
 
-type AnimateOptions = { duration?: number; ease?: unknown; onComplete?: () => void };
-type FakeMotionValue = { current: number; set: (value: number) => void };
+type Glide = (element: Element, movement: { ms: number; ease: string }, draw: (progress: number) => void, done?: () => void) => () => void;
 
-const framer = vi.hoisted(() => ({
-  animate: vi.fn<(value: unknown, to: number, options: AnimateOptions) => { stop: () => void }>(() => ({ stop: vi.fn() })),
-  /** Every motion value made, in order, by its initial value. */
-  values: [] as { current: number; set: (value: number) => void }[],
-  /** The class of every motion.div rendered, so a test can tell the overlay never mounted. */
-  rendered: [] as string[],
-}));
+const motion = vi.hoisted(() => ({ glide: vi.fn<Glide>(() => vi.fn()) }));
+vi.mock('../motion/glide', () => ({ glide: motion.glide }));
 
 const picture = vi.hoisted(() => ({ props: [] as { still?: boolean; onUnusable?: () => void }[] }));
 
@@ -30,36 +24,6 @@ vi.mock('../ProfilePicture', () => ({
     return <div data-testid="profile-picture" data-still={String(!!props.still)} />;
   },
 }));
-
-vi.mock('framer-motion', async () => {
-  const React = await import('react');
-  return {
-    motion: {
-      div: (props: Record<string, unknown>) => {
-        framer.rendered.push(String(props.className ?? ''));
-        const domProps = { ...props };
-        delete domProps.initial;
-        delete domProps.animate;
-        delete domProps.transition;
-        delete domProps.onAnimationComplete;
-
-        return <div {...domProps}>{props.children as React.ReactNode}</div>;
-      },
-    },
-    // Stable across renders, like the real hooks, so effects don't re-run on every render.
-    useMotionValue: (initial: number) => {
-      const ref = React.useRef<FakeMotionValue | null>(null);
-      if (ref.current === null) {
-        const value: FakeMotionValue = { current: initial, set: vi.fn((next: number) => (value.current = next)) };
-        framer.values.push(value);
-        ref.current = value;
-      }
-      return ref.current;
-    },
-    useTransform: (value: FakeMotionValue, transform: (value: number) => string) => transform(value.current),
-    animate: framer.animate,
-  };
-});
 
 /** The minimum ripple time, then the lead before the mask opens. */
 const RIPPLES_MS = 1200;
@@ -101,17 +65,21 @@ function renderReveal(isLoading: boolean, { portrait = null, brief }: { portrait
   const mask = () => view.container.querySelector<HTMLElement>('[class*="grainOverlay"]')?.style.maskImage ?? null;
   const setLoading = (next: boolean) => view.rerender(tree(next));
   const press = () => view.rerender(tree(false, true));
-  /** The portrait landing in its place, as framer-motion reports it. */
+  /** The portrait landing in its place, as glide() reports it. */
   const finishLanding = () =>
     act(() => {
-      landingCall()?.[2].onComplete?.();
+      landingCall()?.[3]?.();
     });
   return { ...view, onSettled, phases, portraitBox, badge, overlay, mask, setLoading, press, finishLanding };
 }
 
-/** The landing's animate call: the one on v1.1.0's EASE_OUT curve. */
-const landingCall = () => framer.animate.mock.calls.find(([, , options]) => Array.isArray(options.ease));
-const maskCall = () => framer.animate.mock.calls.find(([, , options]) => options.ease === 'easeInOut');
+/** The landing's glide: the one on v1.1.0's EASE_OUT curve. */
+const landingCall = () => motion.glide.mock.calls.find(([, { ease }]) => ease === 'cubic-bezier(0.22, 1, 0.36, 1)');
+const maskCall = () => motion.glide.mock.calls.find(([, { ease }]) => ease === 'ease-in-out');
+/** The exit's own movements, without the ripples'. */
+const exits = () => [maskCall(), landingCall()].filter((call) => call !== undefined);
+/** What stops a movement. */
+const stopOf = (call: ReturnType<typeof maskCall>) => motion.glide.mock.results[motion.glide.mock.calls.indexOf(call!)].value as ReturnType<typeof vi.fn>;
 
 const advance = (ms: number) =>
   act(() => {
@@ -121,8 +89,6 @@ const advance = (ms: number) =>
 describe('HeroReveal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    framer.rendered.length = 0;
-    framer.values.length = 0;
     picture.props.length = 0;
     vi.useFakeTimers();
   });
@@ -137,37 +103,17 @@ describe('HeroReveal', () => {
     expect(container).toBeEmptyDOMElement();
     expect(phases).toEqual(['settled']);
     expect(onSettled).toHaveBeenCalledTimes(1);
-    expect(framer.animate).not.toHaveBeenCalled();
+    expect(motion.glide).not.toHaveBeenCalled();
   });
 
-  it('a return visit puts the badge straight in its place, where it stays for 3 s and then follows the chrome', () => {
-    const { overlay, portraitBox, badge, phases, onSettled } = renderReveal(false, { portrait: PORTRAIT });
-    expect(overlay()).toBeNull();
-    expect(portraitBox()).toBeNull();
-    expect(badge()).not.toBeNull();
-    // About has the description; here it would be read before the photograph.
-    expect(badge()).toHaveAttribute('aria-hidden', 'true');
-    expect(badge()!.style.transform).toBe(IN_PLACE);
-    expect(badge()).toHaveAttribute('data-landed');
-    expect(badge()).toHaveAttribute('data-lingering');
+  it('greets once: a return visit has no portrait, from its first frame', () => {
+    const { container, phases, onSettled } = renderReveal(false, { portrait: PORTRAIT });
+    expect(container).toBeEmptyDOMElement();
     expect(phases).toEqual(['settled']);
     expect(onSettled).toHaveBeenCalledTimes(1);
-    expect(framer.animate).not.toHaveBeenCalled();
-
-    advance(BADGE_LINGER_MS - 1);
-    expect(badge()).toHaveAttribute('data-lingering');
-    advance(1);
-    expect(badge()).not.toHaveAttribute('data-lingering');
-    expect(badge()).toHaveAttribute('data-landed');
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('a return visit paints the badge in place and shown from its first frame, so it never fades in', () => {
-    // The first paint, before any effect runs: what the server sends, and what a client navigation first commits.
-    const html = renderToString(<HeroReveal isLoading={false} onSettled={() => {}} portrait={PORTRAIT} />);
-    const badgeTag = /<div[^>]*data-home-badge[^>]*>/.exec(html)?.[0] ?? '';
-    expect(badgeTag).toContain('data-landed');
-    expect(badgeTag).toContain('data-lingering');
+    expect(motion.glide).not.toHaveBeenCalled();
+    expect(picture.props).toEqual([]);
+    expect(renderToString(<HeroReveal isLoading={false} onSettled={() => {}} portrait={PORTRAIT} />)).toBe('');
   });
 
   it("the server's hole in the grain fits under a phone's portrait, 128 px, so no photograph rings it before the page runs", () => {
@@ -176,14 +122,15 @@ describe('HeroReveal', () => {
   });
 
   it("a first visit loads over the grain with the portrait at the center, which glides to its place on v1.1.0's timings and stays as the badge", () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300);
     const { overlay, portraitBox, badge, mask, phases, onSettled, setLoading, finishLanding } = renderReveal(true, { portrait: PORTRAIT });
     expect(overlay()).not.toBeNull();
     const element = portraitBox()!;
     expect(element.style.transform).toBe(AT_CENTER);
     expect(element).not.toHaveAttribute('aria-hidden');
     expect(badge()).toBeNull();
-    // The hole starts at the portrait's radius, under the portrait.
-    expect(mask()).toContain('circle 160px');
+    // The hole starts at the portrait's own radius, under the portrait, whatever size the text and the window give it.
+    expect(mask()).toContain('circle 150px');
     expect(phases).toEqual(['loading']);
 
     setLoading(false);
@@ -191,8 +138,10 @@ describe('HeroReveal', () => {
     expect(phases).toEqual(['loading']);
     advance(1);
     expect(phases).toEqual(['loading', 'revealing']);
-    expect(maskCall()?.[1]).toBe(1);
-    expect(maskCall()?.[2]).toMatchObject({ duration: 1.2, ease: 'easeInOut' });
+    expect(maskCall()?.[1].ms).toBe(1200);
+    const diagonal = Math.ceil(Math.hypot(window.innerWidth, window.innerHeight));
+    act(() => maskCall()![2](0.5));
+    expect(mask()).toContain(`circle ${150 + (diagonal - 150) / 2}px`);
     expect(landingCall()).toBeUndefined();
     // The portrait doesn't fade during the handoff.
     expect(portraitBox()).toBe(element);
@@ -200,10 +149,9 @@ describe('HeroReveal', () => {
     advance(LAND_DELAY_MS - 1);
     expect(landingCall()).toBeUndefined();
     advance(1);
-    const [value, to, options] = landingCall()!;
-    expect(value).toBe(framer.values[1]);
-    expect(to).toBe(1);
-    expect(options).toMatchObject({ duration: 0.8, ease: [0.22, 1, 0.36, 1] });
+    expect(landingCall()![1].ms).toBe(800);
+    act(() => landingCall()![2](0.5));
+    expect(element.style.transform).toBe(AT_CENTER.replaceAll('(0 *', '(0.5 *').replace('- 0 *', '- 0.5 *'));
     expect(onSettled).not.toHaveBeenCalled();
 
     advance(LAND_MS);
@@ -218,9 +166,8 @@ describe('HeroReveal', () => {
     expect(badge()).toBe(element);
     expect(element.style.transform).toBe(IN_PLACE);
     expect(element).toHaveAttribute('data-landed');
-    expect(element).toHaveAttribute('data-lingering');
-    advance(BADGE_LINGER_MS);
-    expect(element).not.toHaveAttribute('data-lingering');
+    // About has the description; here it would be read before the photograph.
+    expect(element).toHaveAttribute('aria-hidden', 'true');
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -233,8 +180,7 @@ describe('HeroReveal', () => {
     advance(SETTLE_MS);
     expect(phases).toEqual(['loading', 'revealing', 'settled']);
     expect(LAND_DELAY_MS + LAND_MS + SETTLE_MS).toBeLessThan(MASK_MS);
-    const mask = framer.animate.mock.results[framer.animate.mock.calls.indexOf(maskCall()!)].value as { stop: ReturnType<typeof vi.fn> };
-    expect(mask.stop).toHaveBeenCalled();
+    expect(stopOf(maskCall())).toHaveBeenCalled();
   });
 
   it('with no portrait the intro still plays, its hole opening from the center, and leaves nothing once settled', () => {
@@ -275,6 +221,15 @@ describe('HeroReveal', () => {
     expect(phases).toEqual(['loading', 'revealing']);
   });
 
+  it('the minimum counts from the first paint, so a slow script never adds to a wait already watched', () => {
+    const paint = vi.spyOn(performance, 'getEntriesByName').mockReturnValue([{ startTime: performance.now() - 1000 } as PerformanceEntry]);
+    const { phases, setLoading } = renderReveal(true);
+    setLoading(false);
+    advance(RIPPLES_MS - 1000 + LEAD_MS);
+    paint.mockRestore();
+    expect(phases).toEqual(['loading', 'revealing']);
+  });
+
   it('a press ends the ripples at once, and a second changes nothing', () => {
     const { phases, setLoading, press } = renderReveal(true, { portrait: PORTRAIT });
     setLoading(false);
@@ -284,7 +239,7 @@ describe('HeroReveal', () => {
     expect(phases).toEqual(['loading', 'revealing']);
     press();
     advance(RIPPLES_MS);
-    expect(framer.animate).toHaveBeenCalledTimes(2);
+    expect(exits()).toHaveLength(2);
   });
 
   it('brief, it opens as soon as loading ends, with no minimum, and still glides', () => {
@@ -304,11 +259,11 @@ describe('HeroReveal', () => {
     expect(phases).toEqual(['loading']);
     advance(1);
     expect(phases).toEqual(['loading', 'revealing']);
-    expect(framer.animate).toHaveBeenCalledTimes(1);
-    const { duration } = maskCall()![2];
-    expect(EXIT_DEADLINE_MS + LEAD_MS + (duration ?? Infinity) * 1000).toBeLessThanOrEqual(HOME_LOADING_TIMEOUT_MS);
+    expect(exits()).toHaveLength(1);
+    const { ms: duration } = maskCall()![1];
+    expect(EXIT_DEADLINE_MS + LEAD_MS + duration).toBeLessThanOrEqual(HOME_LOADING_TIMEOUT_MS);
     advance(LAND_DELAY_MS);
-    expect(EXIT_DEADLINE_MS + LEAD_MS + LAND_DELAY_MS + (landingCall()![2].duration ?? Infinity) * 1000 + SETTLE_MS).toBeLessThanOrEqual(HOME_LOADING_TIMEOUT_MS);
+    expect(EXIT_DEADLINE_MS + LEAD_MS + LAND_DELAY_MS + landingCall()![1].ms + SETTLE_MS).toBeLessThanOrEqual(HOME_LOADING_TIMEOUT_MS);
 
     // The intro is gone at 6000 ms on the clock, even with no word from the landing, and the badge is in place.
     advance(MASK_MS - LAND_DELAY_MS - 1);
@@ -325,7 +280,7 @@ describe('HeroReveal', () => {
     advance(RIPPLES_MS);
     finishLanding();
     advance(SETTLE_MS);
-    expect(framer.animate).toHaveBeenCalledTimes(2);
+    expect(exits()).toHaveLength(2);
     expect(onSettled).toHaveBeenCalledTimes(1);
   });
 
@@ -338,7 +293,7 @@ describe('HeroReveal', () => {
     // Only the landing's start, the exit's end and Home's bound are left: no deadline starts a second exit.
     expect(vi.getTimerCount()).toBe(3);
     advance(EXIT_DEADLINE_MS);
-    expect(framer.animate).toHaveBeenCalledTimes(2);
+    expect(exits()).toHaveLength(2);
     expect(phases).toEqual(['loading', 'revealing', 'settled']);
   });
 
@@ -395,7 +350,6 @@ describe('HeroReveal', () => {
     const { container, onSettled, phases } = renderReveal(true);
 
     expect(container).toBeEmptyDOMElement();
-    expect(framer.rendered.some((name) => name.includes('grainOverlay'))).toBe(false);
     expect(phases).toEqual(['settled']);
     expect(onSettled).toHaveBeenCalledTimes(1);
   });
@@ -403,16 +357,13 @@ describe('HeroReveal', () => {
   it('under reduce the badge waits in its place, hidden, until loading ends, then fades in there, still', () => {
     setPrefersReducedMotion(true);
     const { badge, setLoading } = renderReveal(true, { portrait: PORTRAIT });
-    expect(framer.rendered.some((name) => name.includes('grainOverlay'))).toBe(false);
     expect(badge()!.style.transform).toBe(IN_PLACE);
     expect(badge()).not.toHaveAttribute('data-landed');
-    expect(badge()).not.toHaveAttribute('data-lingering');
     expect(picture.props.at(-1)!.still).toBe(true);
 
     setLoading(false);
     expect(badge()).toHaveAttribute('data-landed');
-    expect(badge()).toHaveAttribute('data-lingering');
-    expect(framer.animate).not.toHaveBeenCalled();
+    expect(motion.glide).not.toHaveBeenCalled();
   });
 
   it('turning reduce off after settling replays nothing', () => {
@@ -424,7 +375,7 @@ describe('HeroReveal', () => {
     advance((RIPPLES_MS + LEAD_MS) * 2);
 
     expect(container).toBeEmptyDOMElement();
-    expect(framer.animate).not.toHaveBeenCalled();
+    expect(motion.glide).not.toHaveBeenCalled();
     expect(onSettled).toHaveBeenCalledTimes(1);
   });
 
@@ -447,11 +398,11 @@ describe('HeroReveal', () => {
     const { badge, overlay, onSettled, setLoading, finishLanding } = renderReveal(true, { portrait: PORTRAIT });
     setLoading(false);
     advance(RIPPLES_MS + LEAD_MS + LAND_DELAY_MS);
-    const [mask, landing] = framer.animate.mock.results.map((result) => result.value as { stop: ReturnType<typeof vi.fn> });
+    const [mask, landing] = [stopOf(maskCall()), stopOf(landingCall())];
 
     act(() => setPrefersReducedMotion(true));
-    expect(mask.stop).toHaveBeenCalled();
-    expect(landing.stop).toHaveBeenCalled();
+    expect(mask).toHaveBeenCalled();
+    expect(landing).toHaveBeenCalled();
     expect(overlay()).toBeNull();
     expect(badge()!.style.transform).toBe(IN_PLACE);
     expect(badge()).toHaveAttribute('data-landed');
@@ -472,9 +423,9 @@ describe('HeroReveal', () => {
     const second = renderReveal(true, { portrait: PORTRAIT });
     second.setLoading(false);
     advance(RIPPLES_MS + LEAD_MS + LAND_DELAY_MS);
-    const results = framer.animate.mock.results.slice(-2).map((result) => result.value as { stop: ReturnType<typeof vi.fn> });
+    const stops = motion.glide.mock.results.slice(-2).map((result) => result.value as ReturnType<typeof vi.fn>);
     second.unmount();
-    for (const animation of results) expect(animation.stop).toHaveBeenCalled();
+    for (const stop of stops) expect(stop).toHaveBeenCalled();
     second.finishLanding();
     expect(second.onSettled).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
@@ -486,7 +437,7 @@ describe('HeroReveal', () => {
     view.setLoading(false);
     advance(RIPPLES_MS + LEAD_MS + LAND_DELAY_MS);
     view.finishLanding();
-    advance(SETTLE_MS + BADGE_LINGER_MS);
+    advance(SETTLE_MS);
     view.unmount();
     renderReveal(false, { portrait: PORTRAIT }).unmount();
     expect(add).not.toHaveBeenCalled();
@@ -494,392 +445,154 @@ describe('HeroReveal', () => {
 });
 
 describe('badgePlace', () => {
-  // The catalog Home's boxes as measured in the browser (photo-home-loader round 2, and #96's review probe from 85rem):
-  // the nav, then the series title, statement and link, and from 640 px wide the title's dark panel behind them. From
-  // 85rem the copy is capped to yield the badge's lane (CatalogHome.module.css), so the title breaks narrower there.
-  // The card is 320 px from 768 px wide, 256 px below.
+  // The catalog Home's boxes as measured in the browser, at default text: the words of the title, the line its last one
+  // stands on, and a photograph where it's shown whole. The card is 320 px from 768 px wide, 256 px below.
   const box = (left: number, top: number, right: number, bottom: number): Box => ({ left, top, right, bottom });
   const nav = (width: number) => box(0, 0, width, 56);
-  /**
-   * The title's panel, as CatalogHome.module.css draws it from 640 px wide: from the screen's left edge, 3rem above
-   * the title, 6rem right of the longer of the title and statement (its fade included), and 1.5rem below the statement.
-   */
-  const panel = (title: Box, statement: Box) => ({ ...box(0, title.top - 48, Math.max(title.right, statement.right) + 96, statement.bottom + 24), panel: true as const });
-  const story = (title: Box, statement: Box, link: Box, wide: boolean) => (wide ? [title, statement, link, panel(title, statement)] : [title, statement, link]);
-  /** The oval's box, ring included, for a place, as the browser paints it. */
-  const oval = (view: { width: number; height: number }, card: number, place: ReturnType<typeof badgePlace>) => {
-    const { dx, dy, scale } = place ?? { dx: 0, dy: view.height / 2 - 280, scale: 0.85 };
+  /** The painted oval for a place. */
+  const oval = (view: { width: number; height: number }, card: number, { dx, dy, scale }: ReturnType<typeof badgePlace>) => {
     const cx = view.width / 2 + dx;
     const cy = view.height / 2 + dy;
     const above = card / 2 + 2;
-    const below = (card + 4) * (3620 / 3394) - above;
-    return box(cx - (scale * (card + 4)) / 2 - 4, cy - scale * above - 4, cx + (scale * (card + 4)) / 2 + 4, cy + scale * below + 4);
+    return box(cx - (scale * (card + 4)) / 2, cy - scale * above, cx + (scale * (card + 4)) / 2, cy + scale * ((card + 4) * (3620 / 3394) - above));
   };
   const gap = (a: Box, b: Box) => Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
-
-  const screens = [
-    { view: { width: 1440, height: 900 }, card: 320, story: story(box(48, 566, 466, 700), box(48, 712, 466, 736), box(48, 756, 186, 800), true), kind: null },
-    { view: { width: 1536, height: 864 }, card: 320, story: story(box(48, 527, 514, 664), box(48, 676, 468, 700), box(48, 720, 186, 764), true), kind: null },
-    { view: { width: 1366, height: 768 }, card: 320, story: story(box(45, 439, 429, 568), box(45, 580, 429, 604), box(45, 624, 184, 668), true), kind: null },
-    { view: { width: 1280, height: 800 }, card: 320, story: story(box(42, 476, 510, 600), box(42, 612, 462, 636), box(42, 656, 181, 700), true), kind: 'clear' },
-    { view: { width: 1024, height: 768 }, card: 320, story: story(box(34, 461, 441, 569), box(34, 581, 441, 604), box(34, 624, 172, 668), true), kind: 'clear' },
-    { view: { width: 390, height: 844 }, card: 256, story: story(box(16, 580, 274, 648), box(16, 660, 274, 680), box(16, 700, 155, 744), false), kind: 'clear' },
-    { view: { width: 360, height: 740 }, card: 256, story: story(box(16, 476, 274, 544), box(16, 556, 274, 576), box(16, 596, 155, 640), false), kind: 'clear' },
-    { view: { width: 844, height: 390 }, card: 320, story: story(box(28, 95, 392, 192), box(28, 204, 392, 226), box(28, 246, 166, 290), true), kind: 'side' },
-  ] as const;
-
-  it.each(screens)('keeps 16 px from the nav, the story and its panel at $view.width x $view.height, and moves only where it must', ({ view, card, story, kind }) => {
-    const place = badgePlace(view, card, nav(view.width), [...story]);
-    expect(place?.kind ?? null).toBe(kind);
-    const painted = oval(view, card, place);
-    for (const blocker of [nav(view.width), ...story]) expect(gap(painted, blocker)).toBeGreaterThanOrEqual(16 - 0.01);
-  });
-
-  // The same screens with a copy the cap doesn't narrow enough, as a long title or one long word would leave it.
-  const wide1440 = story(box(48, 566, 553, 700), box(48, 712, 467, 736), box(48, 756, 186, 800), true);
-  const wide1366 = story(box(45, 439, 533, 568), box(45, 580, 465, 604), box(45, 624, 184, 668), true);
-
-  it("keeps v1.1.0's exact place where it clears the text and the panel, and otherwise moves right from it only as far as they need, at 0.85", () => {
-    // 1440 x 900: v1.1.0's place clears the title, statement and link, so the text alone leaves it where it is.
-    const text = wide1440.slice(0, 3);
-    expect(badgePlace({ width: 1440, height: 900 }, 320, nav(1440), [...text])).toBeNull();
-    // A panel that ends 16 px short of the oval leaves v1.1.0's place alone.
-    const short = { ...wide1440[3], right: 1440 / 2 - (0.85 * 324) / 2 - 4 - 16 };
-    expect(badgePlace({ width: 1440, height: 900 }, 320, nav(1440), [...text, short])).toBeNull();
-    // Its panel reaches under the oval's left side, so the badge moves right until it's 16 px past the panel, no higher.
-    for (const [width, height, story] of [[1440, 900, wide1440], [1366, 768, wide1366]] as const) {
-      const place = badgePlace({ width, height }, 320, nav(width), [...story])!;
-      expect(place).toMatchObject({ kind: 'clear', dy: height / 2 - 280, scale: 0.85 });
-      expect(oval({ width, height }, 320, place).left).toBeCloseTo(story[3].right + 16, 5);
-    }
-  });
-
-  it('moves a little, not up the photograph, as a window passes 85rem and its title takes the whole width', () => {
-    // 1359 and 1360 x 900: under 85rem nothing caps the copy, so its panel reaches 107 px further.
-    const at = (title: Box) => story(title, box(45, title.bottom + 12, 426, title.bottom + 36), box(45, title.bottom + 56, 184, title.bottom + 100), true);
-    const capped = badgePlace({ width: 1360, height: 900 }, 320, nav(1360), at(box(45, 566, 426, 700)));
-    const free = badgePlace({ width: 1359, height: 900 }, 320, nav(1359), at(box(45, 566, 533, 700)))!;
-    expect(capped).toBeNull();
-    expect(free.dy).toBe(900 / 2 - 280);
-    expect(free.dx).toBeLessThan(120);
-  });
-
-  it('lifts above the story where a title leaves no room beside it, and takes at most 40% of a low window', () => {
-    const long = [box(48, 566, 1200, 700), box(48, 712, 467, 736), box(48, 756, 186, 800), { ...box(0, 518, 1296, 760), panel: true as const }];
-    const lifted = badgePlace({ width: 1440, height: 900 }, 320, nav(1440), long)!;
-    expect(lifted).toMatchObject({ kind: 'clear', dx: 0, scale: 0.85 });
-    expect(oval({ width: 1440, height: 900 }, 320, lifted).bottom).toBeCloseTo(518 - 16, 5);
-    const low = { width: 1366, height: 500 };
-    const painted = oval(low, 320, badgePlace(low, 320, nav(1366), story(box(45, 171, 429, 300), box(45, 312, 429, 336), box(45, 356, 184, 400), true)));
-    expect(painted.bottom - painted.top).toBeCloseTo(200, 5);
-    expect(painted.top).toBeGreaterThanOrEqual(72 - 0.01);
-  });
-
-  it("gives the story a lane that ends its panel exactly 16 px short of v1.1.0's badge on every screen from 85rem", () => {
-    // v1.1.0's painted oval at 0.85 on the 320 px card reaches 141.7 px left of the center.
-    expect(V110_LANE).toBeCloseTo((0.85 * 324) / 2 + 4 + 16, 9);
-    for (const [width, height] of [[1360, 768], [1366, 768], [1440, 900], [1536, 864], [1680, 1050], [1920, 1080], [2560, 1440]]) {
-      // CatalogHome.module.css: the copy starts at the gutter and is at most 50vw - lane - 6rem - gutter wide, and the
-      // panel reaches 6rem past it. A copy at the cap, two lines tall, as at 1440.
-      const gutter = Math.min(Math.max(16, 0.033 * width), 48);
-      const right = gutter + (width / 2 - V110_LANE - 96 - gutter);
-      const top = height - 334;
-      const title = box(gutter, top, right, top + 134);
-      const statement = box(gutter, top + 146, right, top + 170);
-      const boxes = [title, statement, box(gutter, top + 190, gutter + 138, top + 234), panel(title, statement)];
-      expect(badgePlace({ width, height }, 320, nav(width), boxes), `${width} x ${height}`).toBeNull();
-      expect(gap(oval({ width, height }, 320, null), boxes[3])).toBeCloseTo(16, 9);
-    }
-  });
-
-  it('scales down toward 0.6 only when the room above the story is too short for 0.85, under 64rem wide', () => {
-    // 1000 x 640: the title's top at 333, so 245 px between the 16 px clearances, room for about 0.68.
-    const story = [box(34, 333, 441, 441), box(34, 453, 441, 476), box(34, 496, 172, 540)];
-    const place = badgePlace({ width: 1000, height: 640 }, 320, nav(1000), story)!;
-    expect(place.kind).toBe('clear');
-    expect(place.scale).toBeLessThan(0.85);
-    expect(place.scale).toBeGreaterThanOrEqual(0.6);
-    const painted = oval({ width: 1000, height: 640 }, 320, place);
-    expect(painted.top).toBeGreaterThanOrEqual(56 + 16 - 0.01);
-    expect(painted.bottom).toBeLessThanOrEqual(333 - 16 + 0.01);
-    // The largest scale that fits, to the hundredth.
-    expect(badgePlace({ width: 1000, height: 640 }, 320, nav(1000), story.map((b) => ({ ...b, top: b.top - 4, bottom: b.bottom - 4 })))!.scale).toBeLessThan(place.scale);
-  });
-
-  it("moves down under a nav that v1.1.0's place reaches behind, with no story to clear, as Home before the cutover", () => {
-    const place = badgePlace({ width: 844, height: 390 }, 320, nav(844), [])!;
-    expect(place.kind).toBe('clear');
-    expect(oval({ width: 844, height: 390 }, 320, place).top).toBeGreaterThanOrEqual(72 - 0.01);
-    expect(badgePlace({ width: 1280, height: 800 }, 320, nav(1280), [])).toBeNull();
-    expect(badgePlace({ width: 412, height: 839 }, 256, nav(412), [])).toBeNull();
-  });
-
-  it('leaves the place alone before there is a card to measure', () => {
-    expect(badgePlace({ width: 390, height: 844 }, 0, nav(390), [])).toBeNull();
-  });
-
-  // A short phone held upright: the story spans the screen, so there is no room beside it. 320 x 568 in Dark, from
-  // CatalogHome.module.css: a two-line title, the statement, then Enter the series with All bodies of work under it
-  // (below 360 px), above the slideshow's controls. 164 px between the nav's and the title's 16 px is too short for the
-  // badge at 0.6, and beside the story, a quarter of the width right of the center, the oval lies on the title.
-  const short = { width: 320, height: 568 };
-  const shortStory = (lift = 0) =>
-    [box(16, 252, 274, 320), box(16, 332, 266, 352), box(16, 372, 155, 416), box(16, 424, 169, 468)].map((b) => ({ ...b, top: b.top - lift, bottom: b.bottom - lift }));
-  /** The painted oval's height at `scale` on the 256 px card, ring included. */
-  const ovalHeight = (scale: number) => oval(short, 256, { kind: 'clear', dx: 0, dy: 0, scale }).bottom - oval(short, 256, { kind: 'clear', dx: 0, dy: 0, scale }).top;
-
-  it('on a short phone held upright, shrinks the badge above the story rather than put it on the title', () => {
-    const place = badgePlace(short, 256, nav(320), shortStory())!;
-    expect(place).toMatchObject({ kind: 'clear', dx: 0 });
-    expect(place.scale).toBeLessThan(0.6);
-    const painted = oval(short, 256, place);
-    for (const blocker of [nav(320), ...shortStory()]) expect(gap(painted, blocker)).toBeGreaterThanOrEqual(16 - 0.01);
-    // The largest that fits, to the hundredth: a hundredth more no longer fits between the nav and the title.
-    expect(ovalHeight(place.scale)).toBeLessThanOrEqual(252 - 16 - (56 + 16) + 0.01);
-    expect(ovalHeight(place.scale + 0.01)).toBeGreaterThan(252 - 16 - (56 + 16));
-    // Reduced motion's hint under the controls lifts the copy about 25 px: the badge gets smaller, still clear.
-    const lifted = badgePlace(short, 256, nav(320), shortStory(25))!;
-    expect(lifted.kind).toBe('clear');
-    expect(lifted.scale).toBeLessThan(place.scale);
-    for (const blocker of [nav(320), ...shortStory(25)]) expect(gap(oval(short, 256, lifted), blocker)).toBeGreaterThanOrEqual(16 - 0.01);
-  });
-
-  /** `from` to `to` in `step`s, both ends included. */
-  const range = (from: number, to: number, step: number) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
-  /** The least room the painted oval keeps from the screen's edges. */
-  const edgeRoom = (view: { width: number; height: number }, painted: Box) => Math.min(painted.left, painted.top, view.width - painted.right, view.height - painted.bottom);
-  // Phones held sideways and screens zoomed to 200%, scaled from CI's 844 x 390 boxes: the title's type is 1.5rem +
-  // 3.5vw, so its two lines and its width follow the width; the statement's 0.9rem + 0.4vw; the gutter 3.3vw. Where the
-  // copy fits the screen it sits 115 px above the bottom, and where it doesn't, as at 360 px tall, the title sits 24 px
-  // under the nav. 863 x 360 is Pixel 7 held sideways; 640 x 400 is 1280 x 800 at 200%; 683 x 384, 720 x 450 and 768 x
-  // 432 are 1366 x 768, 1440 x 900 and 1536 x 864 at 200%. The card is 320 px from 768 px wide, the panel drawn from 640.
-  const sidewaysStage = (width: number, height: number) => {
-    const type = Math.min(76, Math.max(38, 24 + 0.035 * width));
-    const statementType = Math.min(19, Math.max(16, 14.4 + 0.004 * width));
-    const gutter = Math.min(48, Math.max(16, 0.033 * width));
-    const right = gutter + (360 * type) / 53.54;
-    const linkBottom = Math.max(80 + 1.8 * type + 12 + 1.25 * statementType + 20 + 44, height - 115.41);
-    const link = box(gutter, linkBottom - 44, gutter + 138, linkBottom);
-    const statement = box(gutter, link.top - 20 - 1.25 * statementType, right, link.top - 20);
-    const title = box(gutter, statement.top - 12 - 1.8 * type, right, statement.top - 12);
-    return { view: { width, height }, card: width >= 768 ? 320 : 256, story: story(title, statement, link, width >= 640) };
+  const place = (width: number, height: number, card: number, title: Box, baseline: number, photo: Box | null = null) => {
+    const found = badgePlace({ view: { width, height }, card, nav: nav(width), title, baseline, photo });
+    return { kind: found.kind, at: oval({ width, height }, card, found) };
   };
-  /** The sweep's most screens, so it stays a unit test's size: 14,570 now. */
-  const SWEEP_LIMIT = 15_000;
-  /**
-   * Where the sweep's screens put the badge under this rule, by place: v1.1.0's, above the story, beside it, and
-   * out of sight. A rule that hides the badge more often, or moves it off today's place beside the story, changes them.
-   */
-  const SWEEP_PLACES = { 'v1.1.0': 0, clear: 8060, side: 2644, none: 3866 };
 
-  it('never puts the badge on the copy of a phone held upright or sideways: it is clear of it, or it is out of sight, and hides it no more often than this rule does', () => {
-    // Phones held upright: the copy sits as low as it does at 320 x 568, lifted by a longer title, larger text or the
-    // hint. Phones held sideways and zoomed screens, from 568 x 320 to 928 x 440.
-    const upright = [320, 360, 375, 390].flatMap((width) =>
-      range(480, 900, 4).flatMap((height) =>
-        range(0, 240, 8).map((lift) => ({ view: { width, height }, card: 256, story: shortStory(568 - height + lift).map((b) => ({ ...b, right: Math.min(b.right, width - 16) })) as StoryBox[] })),
-      ),
-    );
-    const sideways = range(568, 928, 8).flatMap((width) => range(320, 440, 4).map((height) => sidewaysStage(width, height)));
-    const screens = [...upright, ...sideways];
-    expect(screens.length).toBeGreaterThan(0);
-    expect(screens.length).toBeLessThanOrEqual(SWEEP_LIMIT);
-    const places = { 'v1.1.0': 0, clear: 0, side: 0, none: 0 };
-    for (const { view, card, story } of screens) {
-      const place = badgePlace(view, card, nav(view.width), [...story]);
-      places[place?.kind ?? 'v1.1.0'] += 1;
-      // Out of sight: neither clear above the story nor beside it.
-      if (place?.kind === 'none') continue;
-      const painted = oval(view, card, place);
-      const where = `${view.width} x ${view.height}`;
-      const text = story.filter((b) => !('panel' in b));
-      for (const blocker of text) expect(gap(painted, blocker), where).toBeGreaterThanOrEqual(16 - 0.01);
-      // Beside the story keeps clear of the text alone, as it always has; above it keeps clear of the nav, the panel
-      // and the edges too.
-      if (place?.kind === 'side') continue;
-      for (const blocker of [nav(view.width), ...story]) expect(gap(painted, blocker), `${where}: the nav and the panel`).toBeGreaterThanOrEqual(16 - 0.01);
-      expect(edgeRoom(view, painted), `${where}: the edges`).toBeGreaterThanOrEqual(16 - 0.01);
+  it('stands just after the title on a wide screen, 120 px wide, its foot on the title\'s line', () => {
+    for (const [width, height, title, baseline] of [
+      [1440, 900, box(48, 576, 362, 644), 629],
+      [1280, 720, box(42, 408, 315, 470), 456],
+      [1024, 768, box(34, 450, 305, 504), 492],
+    ] as const) {
+      const { kind, at } = place(width, height, 320, title, baseline);
+      expect(kind).toBe('beside');
+      expect(at.right - at.left).toBeCloseTo(120);
+      expect(at.left - title.right).toBeCloseTo(20);
+      expect(at.bottom).toBeCloseTo(baseline);
     }
-    expect(places).toEqual(SWEEP_PLACES);
   });
 
-  it("stays out of sight only where no badge fits even at 0.4, and lands where the intro took it before", () => {
-    // A 0.4 badge needs 119 px between the nav's and the title's 16 px.
-    const fits = 252 - 16 - (56 + 16) - Math.ceil(ovalHeight(0.4));
-    const smallest = badgePlace(short, 256, nav(320), shortStory(fits))!;
-    expect(smallest.kind).toBe('clear');
-    expect(smallest.scale).toBeCloseTo(0.4, 9);
-    const none = badgePlace(short, 256, nav(320), shortStory(fits + 1))!;
-    expect(none).toEqual({ kind: 'none', dx: 320 / 4, dy: -10, scale: 0.6 });
+  it('is smaller on a low window, so it stays under the menu', () => {
+    const { kind, at } = place(844, 390, 320, box(28, 86, 281, 134), 123.3);
+    expect(kind).toBe('none');
+    expect(at.right - at.left).toBe(0);
+    const lower = place(844, 390, 320, box(28, 140, 249, 188), 177);
+    expect(lower.kind).toBe('beside');
+    expect(lower.at.right - lower.at.left).toBeLessThan(120);
+    expect(lower.at.top).toBeGreaterThanOrEqual(56 + 16 - 0.01);
   });
 
-  it('goes beside the story only where that clears it, as on a phone held sideways', () => {
-    const sideways = badgePlace({ width: 844, height: 390 }, 320, nav(844), [...screens[7].story])!;
-    expect(sideways).toEqual({ kind: 'side', dx: 844 / 4, dy: -10, scale: 0.6 });
-    // The same screen with the copy reaching under the oval beside it: that place no longer clears.
-    const reaching = [...screens[7].story, box(28, 100, 700, 200)];
-    expect(badgePlace({ width: 844, height: 390 }, 320, nav(844), reaching)!.kind).not.toBe('side');
+  it('stands at the right margin of a screen held upright, 88 px wide, on the ground under the photograph', () => {
+    // 390 x 844 with a 3:2 photograph, and 768 x 1024 with one.
+    for (const [width, height, card, title, baseline, photo] of [
+      [390, 844, 256, box(16, 570, 190, 604), 596, box(0, 160, 390, 420)],
+      [768, 1024, 320, box(25, 730, 240, 776), 765, box(0, 124, 768, 636)],
+    ] as const) {
+      const { kind, at } = place(width, height, card, title, baseline, photo);
+      expect(kind).toBe('beside');
+      expect(at.right).toBeCloseTo(width - title.left);
+      expect(at.right - at.left).toBeCloseTo(88);
+      expect(at.bottom).toBeCloseTo(baseline);
+      expect(gap(at, photo)).toBeGreaterThanOrEqual(16);
+    }
   });
 
-  const SIDEWAYS = [
-    [863, 360],
-    [640, 360],
-    [640, 400],
-    [683, 384],
-    [720, 450],
-    [768, 432],
-  ] as const;
-
-  it.each(SIDEWAYS)("keeps today's place beside the story at %i x %i, clear of the title, the statement and the link", (width, height) => {
-    const { view, card, story } = sidewaysStage(width, height);
-    const place = badgePlace(view, card, nav(width), [...story]);
-    expect(place).toEqual({ kind: 'side', dx: width / 4, dy: -10, scale: 0.6 });
-    const painted = oval(view, card, place);
-    for (const text of story.slice(0, 3)) expect(gap(painted, text)).toBeGreaterThanOrEqual(16 - 0.01);
+  it('is smaller under a tall photograph, and never on it', () => {
+    const photo = box(45, 63, 345, 517);
+    const { kind, at } = place(390, 844, 256, box(16, 570, 190, 604), 596, photo);
+    expect(kind).toBe('beside');
+    expect(at.right - at.left).toBeLessThan(88);
+    expect(gap(at, photo)).toBeGreaterThanOrEqual(16 - 0.01);
   });
 
-  it("shrinks and lifts beside the story to stay 8 px above the slideshow's controls, and stays put where they don't reach it", () => {
-    const { view, card, story } = sidewaysStage(844, 340);
-    // The controls on the links' row at the right, as a phone held sideways inside its browser's bars has them.
-    const controls = box(616, 264, 816, 316);
-    const today = badgePlace(view, card, nav(844), [...story])!;
-    expect(oval(view, card, today).bottom).toBeGreaterThan(264);
-    const place = badgePlace(view, card, nav(844), [...story], controls)!;
-    const painted = oval(view, card, place);
-    expect(place).toMatchObject({ kind: 'side', dx: 844 / 4 });
-    expect(controls.top - painted.bottom).toBeCloseTo(8, 5);
-    expect(painted.top).toBeGreaterThanOrEqual(56 + 8 - 0.01);
-    expect(place.scale).toBeGreaterThan(0.5);
-    // Lower, or off to the right, they leave it where it is.
-    for (const clear of [box(616, 300, 816, 332), box(800, 264, 840, 316)]) expect(badgePlace(view, card, nav(844), [...story], clear)).toEqual(today);
+  it('stands over the title where a tall photograph leaves no room after it', () => {
+    const title = box(48, 576, 362, 644);
+    const photo = box(490, 72, 1026, 876);
+    const { kind, at } = place(1440, 900, 320, title, 629, box(400, 72, 936, 876));
+    expect(kind).toBe('above');
+    expect(at.left).toBeCloseTo(title.left);
+    expect(at.bottom).toBeLessThan(title.top);
+    // Where there is room, it's after the title as ever, or smaller.
+    const beside = place(1440, 900, 320, title, 629, photo);
+    expect(beside.kind).toBe('beside');
+    expect(gap(beside.at, photo)).toBeGreaterThanOrEqual(16 - 0.01);
   });
 
-  it("keeps the place beside the story near the nav and on the panel's fade, as today, and leaves it only where it meets the text", () => {
-    // 863 x 360: the oval's top is 12.8 px under the nav, and at 640 x 360 it lies on the panel's fade. Both are today's.
-    const pixel = sidewaysStage(863, 360);
-    expect(gap(oval(pixel.view, 320, badgePlace(pixel.view, 320, nav(863), [...pixel.story])), nav(863))).toBeCloseTo(12.8, 9);
-    const narrow = sidewaysStage(640, 360);
-    expect(gap(oval(narrow.view, 256, badgePlace(narrow.view, 256, nav(640), [...narrow.story])), narrow.story[3])).toBeLessThan(0);
-    // A nav that reaches into the place, or none at all, leaves it where it is.
-    for (const tall of [null, box(0, 0, 863, 120)]) expect(badgePlace(pixel.view, 320, tall, [...pixel.story])).toEqual({ kind: 'side', dx: 863 / 4, dy: -10, scale: 0.6 });
-    // A statement that reaches under it: beside the story meets the text, and nothing above the story fits under the
-    // panel there, so the badge is out of sight.
-    const reaching = [...pixel.story.slice(0, 3), { ...pixel.story[1], right: 863 * 0.75 - 101.2 - 15 }, pixel.story[3]];
-    expect(badgePlace(pixel.view, 320, nav(863), reaching)!.kind).toBe('none');
-    // On a short phone held upright the place beside the story meets the title, so the badge goes above the story.
-    expect(badgePlace(short, 256, nav(320), shortStory())!).toMatchObject({ kind: 'clear', dx: 0 });
+  it('shrinks away into the title where there is no room for it, as beside a long one on the smallest phone', () => {
+    expect(place(320, 568, 256, box(16, 242, 270, 310), 302, box(60, 63, 260, 197)).kind).toBe('none');
   });
 });
 
 describe('the badge once the opening is over (HeroReveal.module.css)', () => {
-  const transitionOf = (file: string, matches: (selector: string) => boolean) => {
-    const found: string[] = [];
-    postcss.parse(fs.readFileSync(path.join(process.cwd(), file), 'utf8')).walkRules((rule) => {
-      if (rule.selectors.some(matches)) rule.walkDecls('transition', (decl) => void found.push(decl.value));
-    });
-    return found;
-  };
-
-  it("fades with Home's chrome, in the chrome's own time, and keeps 1 s for the end of its 3 s", () => {
-    const [chrome] = transitionOf('components/home/HomeChrome.module.css', (selector) => selector === '.chrome');
-    const badge = 'components/HeroReveal.module.css';
-    expect(transitionOf(badge, (selector) => selector.endsWith('.badge[data-landed]:not([data-lingering])'))).toEqual([chrome]);
-    expect(transitionOf(badge, (selector) => selector === '.badge')).toEqual(['opacity 1s ease-in-out']);
-  });
-});
-
-describe("the badge with no clear place (HeroReveal.module.css)", () => {
-  const sheet = postcss.parse(fs.readFileSync(path.join(process.cwd(), 'components/HeroReveal.module.css'), 'utf8'));
-  const rules = (selector: string) => {
-    const found: Record<string, string> = {};
-    sheet.walkRules((rule) => {
-      if (rule.parent?.type === 'root' && rule.selectors.includes(selector)) rule.walkDecls((decl) => void (found[decl.prop] = decl.value));
-    });
-    return found;
-  };
-
-  it('stays out of sight at every text size, so it never lies on the copy or off the screen', () => {
-    expect(rules(".badge[data-badge-place='none']")).toEqual({ visibility: 'hidden' });
+  const rules: Record<string, Record<string, string>> = {};
+  postcss.parse(fs.readFileSync(path.join(process.cwd(), 'components/HeroReveal.module.css'), 'utf8')).walkRules((rule) => {
+    if (rule.parent?.type === 'root') rule.walkDecls((decl) => void ((rules[rule.selector] ??= {})[decl.prop] = decl.value));
   });
 
-  it('beside the story, sits under the scrim with the text enlarged', () => {
-    expect(rules("main[data-text-enlarged] .badge[data-badge-place='side']")).toEqual({ 'z-index': '42' });
+  it("goes with the controls' first showing, fading in their own time, and nothing brings it back", () => {
+    expect(rules['.badge[data-landed]']).toEqual({ opacity: '1' });
+    expect(rules['main[data-home-met] .badge']).toEqual({ opacity: '0', visibility: 'hidden' });
+    expect(rules['.badge'].transition).toBe('opacity var(--motion-base) var(--ease-standard), visibility var(--motion-base)');
+    expect(rules[".badge[data-badge-place='none']"]).toEqual({ visibility: 'hidden' });
+    expect(Object.keys(rules).filter((selector) => /interface-state/.test(selector))).toEqual([]);
   });
 });
 
 describe("the badge's place once the fonts are in", () => {
-  // Pixel 7 held sideways, 863 x 360: before the fonts are in the story has no boxes yet, and v1.1.0's place clears;
-  // once they are, the title takes its own face and its boxes, which no ResizeObserver here reports.
-  const home = () => (
-    <main>
-      <nav data-chrome-region="nav" />
-      <div data-chrome-region="story">
-        <span data-chrome-panel="" />
-        <h1>Coastline, early</h1>
-        <p>A fixture statement, in plain text.</p>
-        <a href="/series/coastline">Enter the series</a>
-      </div>
-      <HeroReveal isLoading={false} onSettled={() => undefined} portrait={PORTRAIT} />
-    </main>
-  );
+  // Before the fonts are in the title has no box; once they are, it takes its own face and its box.
   const at = (left: number, top: number, right: number, bottom: number) => DOMRect.fromRect({ x: left, y: top, width: right - left, height: bottom - top });
-  /** Pixel 7 held sideways's boxes, once the fonts are in. */
-  const pixel7Sideways = () => ({
-    NAV: at(0, 0, 863, 56),
-    SPAN: at(0, 32, 489, 235.9),
-    H1: at(28.48, 80, 393, 177.6),
-    P: at(28.48, 189.6, 393, 211.9),
-    A: at(28.48, 231.9, 166.48, 275.9),
-  });
-  let fontsIn: Record<string, DOMRect> = pixel7Sideways();
   let loaded = false;
   let fontsReady: () => void = () => undefined;
-  const original = { width: window.innerWidth, height: window.innerHeight };
+  let resized: (() => void)[] = [];
 
   beforeEach(() => {
     loaded = false;
-    fontsIn = pixel7Sideways();
-    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 863 });
-    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 360 });
+    resized = [];
     Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: new Promise<void>((resolve) => (fontsReady = resolve)) } });
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private readonly report: () => void) {}
+      observe(element: Element) {
+        if (element.tagName === 'H1') resized.push(this.report);
+      }
+      disconnect() {}
+    });
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(320);
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      return (loaded && fontsIn[this.tagName]) || at(0, 0, 0, 0);
+      return loaded && this.tagName === 'H1' ? at(48, 400, 348, 460) : at(0, 0, 0, 0);
     });
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     Reflect.deleteProperty(document, 'fonts');
-    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: original.width });
-    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: original.height });
   });
 
-  it("tells the title's panel from the text, so beside the story stands on the panel's fade, as today", () => {
-    // 640 x 360 on the 256 px card: the panel's fade reaches under the place beside the story, the text doesn't.
-    loaded = true;
-    Object.assign(fontsIn, { SPAN: at(0, 32, 429.11, 220.72), H1: at(21.12, 80, 333.11, 163.52), P: at(21.12, 175.52, 333.11, 196.72), A: at(21.12, 216.72, 159.12, 260.72), NAV: at(0, 0, 640, 56) });
-    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 640 });
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(256);
-    const view = render(home());
-    const badge = view.container.querySelector<HTMLElement>('[data-badge-place]')!;
-    expect(badge.getAttribute('data-badge-place')).toBe('side');
-    expect(badge.style.getPropertyValue('--badge-dx')).toBe('160px');
-    expect(badge.style.getPropertyValue('--badge-dy')).toBe('-10px');
-    view.unmount();
-  });
-
-  it('measures the place again once the fonts are in', async () => {
-    const view = render(home());
+  it.each([
+    ['are ready', () => fontsReady()],
+    ['come after they were said to be ready, and the title changes size', () => resized.forEach((report) => report())],
+  ])('is measured again when they %s', async (_, arrive) => {
+    const view = render(
+      <main>
+        <div data-chrome-region="story">
+          <h1>Coastline, early</h1>
+        </div>
+        <HeroReveal isLoading onSettled={() => undefined} portrait={PORTRAIT} />
+      </main>,
+    );
     const badge = () => view.container.querySelector<HTMLElement>('[data-badge-place]')!;
-    expect(badge().getAttribute('data-badge-place')).toBe('v1.1.0');
+    expect(badge().getAttribute('data-badge-place')).toBe('none');
     loaded = true;
     await act(async () => {
-      fontsReady();
+      arrive();
       await Promise.resolve();
     });
-    expect(badge().getAttribute('data-badge-place')).toBe('side');
-    expect(badge().style.getPropertyValue('--badge-dx')).toBe(`${863 / 4}px`);
+    expect(badge().getAttribute('data-badge-place')).toBe('beside');
+    expect(badge().style.getPropertyValue('--badge-dx')).toBe(`${348 + 20 + 60 - window.innerWidth / 2}px`);
     view.unmount();
   });
 });

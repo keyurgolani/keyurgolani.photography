@@ -185,9 +185,13 @@ function shortScreenChecks(state: 'advancing' | 'reduced-motion', screens: reado
     }
 }
 
+/** Under 60rem wide the fixture's tall opening photograph fills a wide window, zooming; over it, it's whole and still. */
+const FILLED = { width: 900, height: 700 };
+
 test.describe('normal motion', () => {
     test('Pause holds the photo and the zoom, Play moves once a full interval later, and holds never change the choice', async ({ page, isMobile }) => {
         test.setTimeout(90_000);
+        if (!isMobile) await page.setViewportSize(FILLED);
         // Installed before the load, so the slideshow's timer is the clock's from the start.
         await openHome(page, { clock: 'before' });
         const { width, height } = page.viewportSize()!;
@@ -276,6 +280,29 @@ test.describe('normal motion', () => {
         await expect(position(page)).toHaveText(at(1));
         await page.keyboard.press('ArrowLeft');
         await expect(position(page)).toHaveText(at(0));
+    });
+
+    test('quick steps never let the ground through: what is beneath holds until the next photograph covers it', async ({ page }) => {
+        await openHome(page);
+        // How much of the ground the photographs hide, frame by frame, from each one's own opacity, in the order they lie.
+        await page.evaluate(() => {
+            const seen: number[] = [];
+            (window as unknown as { __cover: number[] }).__cover = seen;
+            const sample = () => {
+                const through = [...document.querySelectorAll<HTMLElement>('[data-photo-id]')].reduce((left, slide) => left * (1 - Number(getComputedStyle(slide).opacity)), 1);
+                seen.push(1 - through);
+                requestAnimationFrame(sample);
+            };
+            requestAnimationFrame(sample);
+        });
+        for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowRight']) {
+            await page.keyboard.press(key);
+            await page.waitForTimeout(300);
+        }
+        await page.waitForTimeout(800);
+        const cover = await page.evaluate(() => (window as unknown as { __cover: number[] }).__cover);
+        expect(cover.length).toBeGreaterThan(20);
+        expect(Math.min(...cover)).toBeGreaterThan(0.95);
     });
 
     test('Pause and Play take the same width, so Previous, the position, and Next stay put', async ({ page }) => {
@@ -484,6 +511,7 @@ test('static glass keeps its backdrop-filter under reduced motion', async ({ pag
 });
 
 test('a live preference change takes effect both ways without a reload or the intro', async ({ page, isMobile }) => {
+    if (!isMobile) await page.setViewportSize(FILLED);
     await openHome(page);
     await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
     // An upright phone shows the photograph whole, so nothing zooms there.

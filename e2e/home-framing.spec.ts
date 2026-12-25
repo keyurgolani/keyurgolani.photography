@@ -118,9 +118,14 @@ for (const theme of Object.keys(MATS) as (keyof typeof MATS)[]) {
     test(`in ${theme}, a contain photograph sits whole on the mat, and a cover one is cut on its focal point`, async ({ page }, testInfo) => {
         // A phone held upright shows both whole, on the page's own ground, with Light's and Bright's mat on the photograph itself.
         const upright = testInfo.project.name === 'mobile';
+        // Under 60rem wide a tall photograph still fills a wide window; over it, these would all be whole.
+        if (!upright) await page.setViewportSize({ width: 900, height: 700 });
         await openHome(page, theme);
-        const around = upright && theme === 'dark' ? await style(page.locator('main'), 'background-color').then((css) => css['background-color']) : MATS[theme];
-        await expect(page.locator('[data-home-carousel]')).toHaveCSS('background-color', upright ? 'rgba(0, 0, 0, 0)' : around);
+        const ground = await style(page.locator('main'), 'background-color').then((css) => css['background-color']);
+        const around = upright && theme === 'dark' ? ground : MATS[theme];
+        // Upright, each slide brings the page's ground with it, so it covers the one before.
+        if (upright) await expect(shownSlide(page)).toHaveCSS('background-color', ground);
+        else await expect(page.locator('[data-home-carousel]')).toHaveCSS('background-color', around);
         // Paused, so Home's own interval never moves the slide under the checks below.
         await press(page, page.getByRole('button', { name: 'Pause slideshow', exact: true }));
         await expect(page.locator('[data-playback]')).toHaveAttribute('data-playback', 'paused');
@@ -140,7 +145,7 @@ for (const theme of Object.keys(MATS) as (keyof typeof MATS)[]) {
             'background-image': 'none',
         });
         // So the mat, and nothing of the LQIP, shows just outside the print. The framing fixture's opening is 1500 by 2400
-        // and its LQIP 13 by 20 px, a little wider than the print (0.65 against 0.625): pillarboxed, as at 1280 by 800, its
+        // and its LQIP 13 by 20 px, a little wider than the print (0.65 against 0.625): pillarboxed, as at 900 by 700, its
         // LQIP would show either side of the print, so this pixel catches it. On Pixel 7 its box is the print's own
         // shape, so there the background-image check above carries it.
         const mat = rgbOf(around);
@@ -151,7 +156,8 @@ for (const theme of Object.keys(MATS) as (keyof typeof MATS)[]) {
         await expect(shownSlide(page)).toHaveAttribute('data-crop', 'cover');
         const { x, y } = HOME_FRAMING.focal.focalPoint;
         expect(await style(shownSlide(page).locator('img'), 'object-fit', 'object-position')).toEqual(
-            upright ? { 'object-fit': 'contain', 'object-position': '50% 50%' } : { 'object-fit': 'cover', 'object-position': `${x * 100}% ${y * 100}%` },
+            // Upright it's in a box of its own shape, so its focal point moves nothing.
+            { 'object-fit': upright ? 'contain' : 'cover', 'object-position': `${x * 100}% ${y * 100}%` },
         );
 
         // One with no focal point of its own is cut on the centre, as before.
@@ -204,12 +210,12 @@ test('on a phone held upright, every photograph is shown whole, above the words'
     expect(photo!.width / photo!.height, "in a box of its own shape, which the theme's mat hangs on").toBeCloseTo(shape, 2);
 });
 
-// #4's upright crop: on a tablet held upright, a cover photograph wider than the screen's shape loses its sides,
+// #4's upright crop: on a screen held upright and wider than a tablet, a cover photograph wider than the screen's shape loses its sides,
 // and the focal point decides which. The CSS check above reads object-position; this one reads the screen, so the
 // part of the photograph a visitor sees is the part around its focal point, not the centre.
-test('on a tablet held upright, a cover photograph is cut on its focal point: the screen shows the part around it, not the centre', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'mobile', 'The touch project, as wide as a tablet and taller than the photograph, since a phone shows it whole.');
-    await page.setViewportSize({ width: 700, height: 1400 });
+test('on a large screen held upright, a cover photograph is cut on its focal point: the screen shows the part around it, not the centre', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'Once is enough, on a screen wider than a tablet, since a phone and a tablet show it whole.');
+    await page.setViewportSize({ width: 1110, height: 2220 });
     await page.route(`**/media/${HOME_FRAMING.focal.photoId}/**`, async (route) => {
         const format = new URL(route.request().url()).pathname.endsWith('.avif') ? 'avif' : 'webp';
         await route.fulfill({ status: 200, contentType: `image/${format}`, body: await coordinateMap(format) });
@@ -239,7 +245,7 @@ test('on a tablet held upright, a cover photograph is cut on its focal point: th
                 natural: { width: img.naturalWidth, height: img.naturalHeight },
             };
         });
-        expect(box.height, 'the tablet is held upright').toBeGreaterThan(box.width);
+        expect(box.height, 'the screen is held upright').toBeGreaterThan(box.width);
         expect(box.left + box.width, 'the slide sits inside the screen').toBeLessThanOrEqual(page.viewportSize()!.width + 0.5);
         // The image's own box is the slide's, so cover cuts the photograph to the frame the visitor sees. The colours
         // read below are the proof; this names a box that has drifted off the slide before they're read.

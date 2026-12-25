@@ -26,13 +26,14 @@ interface ProfilePictureProps {
  * Home's portrait, in the loader and as the badge it lands as: About's one
  * photo in v1.1.0's box, a 256 px card (320 px from `md` up) whose layer
  * overhangs it by 10 px, with an 8 px padded frame and the photo filling it at
- * v1.1.0's painted shape, cropped at portrait.json's focal point. It tilts
- * toward a mouse, and its shadow follows the tilt (ProfilePicture.module.css).
+ * v1.1.0's painted shape, cropped at portrait.json's focal point. With the
+ * text enlarged it stops at 80% of the window. It tilts toward a mouse, and
+ * its shadow follows the tilt (ProfilePicture.module.css).
  */
 export default function ProfilePicture({ portrait, still = false, onUnusable }: ProfilePictureProps) {
   const { x, y } = portrait.focalPoint;
   return (
-    <div className="w-64 h-64 md:w-80 md:h-80 relative" style={{ '--profile-focus': `${x}% ${y}%` } as React.CSSProperties}>
+    <div className={styles.box} style={{ '--profile-focus': `${x}% ${y}%` } as React.CSSProperties}>
       <ParallaxCard cardOffset={50} still={still} className="w-full h-full">
         <div className="relative w-full h-full p-2">
           <div className={styles.face}>

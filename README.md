@@ -494,7 +494,7 @@ The same `tokens.css` has the motion and glass tokens, and `styles/scroll-grow.c
 - **Framework:** Next.js 16 (App Router)
 - **Language:** TypeScript
 - **Styling:** Tailwind CSS
-- **Animations:** CSS, and Framer Motion for the opening portrait
+- **Animations:** CSS, and the browser's own animations for the opening portrait
 - **Images:** Sharp
 - **Icons:** Lucide React
 - **Container:** Docker
@@ -507,7 +507,6 @@ This project is open source and available under the [MIT License](LICENSE).
 
 - [Next.js](https://nextjs.org/) - The React Framework
 - [Sharp](https://sharp.pixelplumbing.com/) - High performance image processing
-- [Framer Motion](https://www.framer.com/motion/) - Production-ready animations
 - [Tailwind CSS](https://tailwindcss.com/) - Utility-first CSS framework
 
 ---
