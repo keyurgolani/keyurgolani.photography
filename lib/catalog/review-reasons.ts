@@ -11,7 +11,7 @@ type Reason = NonNullable<FieldReviewState['reason']>;
 
 const RESTAMP_LIST = ['active-moved', 'base-unreadable', 'asset-replaced', 'cover-replaced', 'edited', 'no-stamp', 'generated'] as const satisfies readonly Reason[];
 export type RestampReason = (typeof RESTAMP_LIST)[number];
-/** The reasons a stamp-only review may clear (16-3's decision 2). */
+/** The reasons a stamp-only review may clear (#16's decision 2). */
 export const RESTAMP_REASONS: ReadonlySet<string> = new Set<string>(RESTAMP_LIST);
 
 /** The reasons only the Inbox settles. */

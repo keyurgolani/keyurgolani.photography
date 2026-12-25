@@ -5,7 +5,7 @@ import type { SeriesEntry } from '@/lib/catalog/projections/series';
  * The client half of #6's series continuation: fetching one page, and the
  * loaded extent kept in the history entry so Back can load the same pages
  * again before #5's return looks for its photograph. After a deep entry
- * (`?photo=`, B5) the extent can start past position 1, and Show earlier
+ * (`?photo=`, #195) the extent can start past position 1, and Show earlier
  * pages run back toward it.
  */
 
@@ -24,7 +24,7 @@ export const SERIES_RESTORED_EVENT = 'kg:series-entries-restored';
 export interface SeriesPagesState {
     revisionId: string;
     slug: string;
-    /** The first position loaded, 1 unless the page opened deep (B5). An extent written before B5 has none, and reads as 1. */
+    /** The first position loaded, 1 unless the page opened deep (#195). An extent written before #195 has none, and reads as 1. */
     first: number;
     /** The last position loaded. With `first` at 1 it's the count, as it always was. */
     loaded: number;
@@ -59,7 +59,7 @@ const ownPath = (value: unknown, pagesPath: string) => value === null || (typeof
  * rejects with the signal's reason, for the caller to drop. The next and
  * previous pages' paths have to start with `pagesPath`: the public
  * endpoint's, or a preview's mirror of it (#16), so a page never sends the
- * sequence somewhere else. A body from before B5, with no `prevHref`, reads
+ * sequence somewhere else. A body from before #195, with no `prevHref`, reads
  * as having none.
  */
 export async function fetchSeriesPage(href: string, revisionId: string, signal: AbortSignal, pagesPath: string = PAGES_PATH): Promise<PageAnswer> {

@@ -247,7 +247,7 @@ describe('an identity pass', { timeout: 60_000 }, () => {
         expect(s.heartbeat()).toMatchObject({ lastPassResult: 'locked' });
     });
 
-    it('records when it last finished a pass, from its start, and a locked pass moves nothing (v2.0.0 A2)', async () => {
+    it('records when it last finished a pass, from its start, and a locked pass moves nothing (#188)', async () => {
         let now = NOW;
         const s = await setup({ options: { clock: () => now, pass: { lock: { waitMs: 0 } } } });
         await s.step.pass('startup');
@@ -357,7 +357,7 @@ describe('an identity pass', { timeout: 60_000 }, () => {
     });
 
     it('drops what the builds did at the next pass, and keeps only the error text until then', async () => {
-        // A6's retries are off, so each failure is recorded at once.
+        // #196's retries are off, so each failure is recorded at once.
         const s = await setup({ options: { worker: { retry: false, faults: { afterEncode: () => { throw new Error('encoder exploded'); } } } } });
 
         await s.step.pass('startup');

@@ -17,7 +17,7 @@ const field = (id: string) => document.getElementById(id) as HTMLInputElement;
 const type = (id: string, value: string) => fireEvent.change(field(id), { target: { value } });
 const missing = { type: 'missing', can: { ...CAN, approve: false, edit: false, bind: true, archive: true }, linkedFiles: [{ id: 'evt_linked', path: 'trips/new.jpg' }] } as unknown as Partial<InboxDetail>;
 
-describe('a reason or a path typed and not sent (m-413)', () => {
+describe('a reason or a path typed and not sent', () => {
     it.each([
         ['dismiss-reason', {}],
         ['archive-reason', missing],
@@ -76,7 +76,7 @@ describe('a required field sent empty', () => {
     });
 });
 
-describe("a new series' title and address (m-413)", () => {
+describe("a new series' title and address", () => {
     const title = () => screen.getByLabelText('Title');
     const slug = () => screen.getByLabelText('Web address (optional)');
 

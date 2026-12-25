@@ -9,17 +9,17 @@
  *   - `rm`, `rmSync`, `rmdir`, `unlink`, `rimraf`, `remove`, `emptyDir`,
  *     `mkdtempDisposable` and their kin however they're reached: called
  *     (named by the whole call, its target and options included, whitespace
- *     normalised, item 52), passed on, imported, destructured, or by a
+ *     normalised), passed on, imported, destructured, or by a
  *     literal key;
  *   - any import, re-export, `require()`, `import()`,
  *     `process.getBuiltinModule()`, `module.require()` or `createRequire()`
  *     load of `rimraf`, `del`, `fs-extra` or `trash`, or a subpath of one;
  *   - every child_process call, however child_process is reached (#181's
- *     review, items 39 and 43): it reads no command line, so a process call
+ *     review): it reads no command line, so a process call
  *     is a finding whatever it runs, named by the whole call, arguments and
  *     options included, whitespace normalised, and only an allowlist entry
  *     with that exact text gets it past;
- *   - all dynamic code and native loading (items 39 and 48): `eval` in any
+ *   - all dynamic code and native loading: `eval` in any
  *     form, `Function` called, constructed or read as a member, any
  *     `.constructor(…)` call, any Worker however it's bound, any load of
  *     `node:vm`, `node:module`, `cluster`, `inspector`, `repl`, `wasi` or
@@ -139,7 +139,7 @@ interface Bindings {
     /** node:vm's module objects, and the classes bound from it by name. */
     vmObjects: Set<string>;
     vmClasses: Set<string>;
-    /** worker_threads' module objects, and its Worker however it's bound (item 41). */
+    /** worker_threads' module objects, and its Worker however it's bound. */
     workerObjects: Set<string>;
     workerClasses: Set<string>;
     /** Variables given the global object, by declaration or assignment. */
@@ -151,10 +151,10 @@ const VM_MODULES = new Set(['vm', 'node:vm']);
  * Modules that run code or reach native bindings the rail can't follow:
  * node:vm, node:module (createRequire, _load), cluster, inspector, repl, wasi
  * and worker_threads, with or without `node:`, and any subpath. Nothing
- * shipped loads them, so any load is a finding (item 48).
+ * shipped loads them, so any load is a finding.
  */
 const CODE_MODULE_RE = /^(?:node:)?(?:vm|module|cluster|inspector|repl|wasi|worker_threads)(?:\/|$)/;
-/** Members that load modules or native code, or replace the process, on any object (item 48). */
+/** Members that load modules or native code, or replace the process, on any object. */
 const LOADER_MEMBERS = new Set(['binding', '_linkedBinding', 'dlopen', 'execve', 'getBuiltinModule', 'createRequire', '_load', 'Function']);
 const WORKER_MODULES = new Set(['worker_threads', 'node:worker_threads']);
 const VM_CLASSES = new Set(['Script', 'SourceTextModule', 'SyntheticModule']);
@@ -390,7 +390,7 @@ function inType(node: ts.Node): boolean {
 
 /**
  * Whether a module object, `fs.promises` or `.default` at `node` is used only
- * as the escape rule allows (item 27's S6 and S7): `.name` access, element
+ * as the escape rule allows: `.name` access, element
  * access (a computed key is its own finding), destructuring (a computed key
  * is its own finding), the first argument of `Reflect.get` (its own
  * finding), or, for a load, a binding of it. An `import()` must be awaited
@@ -425,7 +425,7 @@ function isDeclarationName(node: ts.Identifier): boolean {
 /** A call as the rail names it: its whole text, whitespace normalised. */
 const callText = (node: ts.CallExpression, source: ts.SourceFile) => node.getText(source).replace(/\s+/g, ' ').trim();
 
-/** How a process call's finding starts: the whole call follows, its whitespace normalised (item 43). */
+/** How a process call's finding starts: the whole call follows, its whitespace normalised. */
 export const PROCESS_CALL = 'runs a process: ';
 
 /** Every delete call in one source text. `file` is how findings name it. */
@@ -454,7 +454,7 @@ export function scanSource(file: string, text: string): DeleteCall[] {
         else if (ts.isCallExpression(node)) module = loadedModule(node, known);
         const typeOnly = (ts.isImportDeclaration(node) && node.importClause?.isTypeOnly === true) || (ts.isExportDeclaration(node) && node.isTypeOnly);
         if (module !== null && DELETE_MODULE_RE.test(module)) add(node, `module ${module}`);
-        // node:vm, node:module, cluster, inspector, repl, wasi and worker_threads run code the rail can't read, so any load is a finding (items 39 and 48).
+        // node:vm, node:module, cluster, inspector, repl, wasi and worker_threads run code the rail can't read, so any load is a finding.
         if (module !== null && CODE_MODULE_RE.test(module) && !typeOnly) add(node, `module ${module}, which the rail can't read`);
         // A re-export hands fs or child_process to modules the rail doesn't follow.
         if (ts.isExportDeclaration(node) && module !== null && (FS_MODULES.has(module) || PROCESS_MODULES.has(module))) add(node, `re-exports ${module}`);
@@ -465,10 +465,10 @@ export function scanSource(file: string, text: string): DeleteCall[] {
         if (loading && module !== null && (FS_MODULES.has(module) || PROCESS_MODULES.has(module)) && !allowedUse(node as ts.Expression, true, loading.kind === 'import()')) add(node, `escapes ${node.getText(source)}`);
         if (ts.isCallExpression(node)) {
             const name = calleeName(node.expression);
-            // A delete call is named by the whole call too, its target and options included, so changing what it deletes fails the rail (item 52).
+            // A delete call is named by the whole call too, its target and options included, so changing what it deletes fails the rail.
             if (name !== null && DELETE_NAMES.has(name)) add(node, callText(node, source));
             if (name !== null && VM_NAMES.has(name)) add(node, `${node.expression.getText(source)}, which the rail can't read`);
-            // Every process call, whatever it runs: the rail reads no command line (item 39), and pins the whole call, arguments and options included (item 43).
+            // Every process call, whatever it runs: the rail reads no command line, and pins the whole call, arguments and options included.
             if (processFunction(node.expression, known)) {
                 add(node, `${PROCESS_CALL}${callText(node, source)}`);
                 node.arguments.forEach((argument) => inProcessArgs.add(argument));
@@ -483,17 +483,17 @@ export function scanSource(file: string, text: string): DeleteCall[] {
                 add(node, `${callee.getText(source)}(${first.getText(source)}, …), which the rail can't read`);
             }
             if (ts.isIdentifier(callee) && callee.text === 'Function') add(node, "Function, which the rail can't read");
-            // Any .constructor(…) call, which reaches Function from any function (item 48).
+            // Any .constructor(…) call, which reaches Function from any function.
             const called = memberName(callee);
             if (called && called.name === 'constructor') add(node, `${callee.getText(source)}(…), which the rail can't read`);
         } else if (ts.isNewExpression(node)) {
             const created = bare(node.expression);
             const named = ts.isIdentifier(created) ? created.text : ts.isPropertyAccessExpression(created) ? created.name.text : null;
             if (named === 'Function') add(node, `new ${node.expression.getText(source)}, which the rail can't read`);
-            // node:vm's Script and modules, however bound; a bare Script is node:vm's unless this file declares a class of that name (item 41).
+            // node:vm's Script and modules, however bound; a bare Script is node:vm's unless this file declares a class of that name.
             const fromVm = (ts.isIdentifier(created) && (known.vmClasses.has(created.text) || (VM_CLASSES.has(created.text) && !ownClasses.has(created.text)))) || (ts.isPropertyAccessExpression(created) && VM_CLASSES.has(created.name.text) && isVmObject(created.expression, known));
             if (fromVm) add(node, `new ${node.expression.getText(source)}, which the rail can't read`);
-            // Any Worker, however it's bound, whatever it's given (item 48); and anything else made with eval in its options.
+            // Any Worker, however it's bound, whatever it's given; and anything else made with eval in its options.
             const options = node.arguments?.[1];
             if (isWorkerClass(node.expression, known)) add(node, `new ${node.expression.getText(source)}, a Worker, which the rail can't read`);
             else if (options !== undefined && ts.isObjectLiteralExpression(options) && options.properties.some((each) => !ts.isSpreadAssignment(each) && keyText(each.name) === 'eval' && !(ts.isPropertyAssignment(each) && each.initializer.kind === ts.SyntaxKind.FalseKeyword))) {
@@ -505,10 +505,10 @@ export function scanSource(file: string, text: string): DeleteCall[] {
         } else if (ts.isPropertyAccessExpression(node) && node.name.text === 'eval' && isGlobal(node.expression, known)) {
             add(node, `${node.getText(source)}, which the rail can't read`);
         } else if ((ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) && LOADER_MEMBERS.has(memberName(node)?.name ?? '') && !inType(node)) {
-            // process.binding, process.dlopen, Module._load, createRequire, x.Function and their kin, on any object (item 48).
+            // process.binding, process.dlopen, Module._load, createRequire, x.Function and their kin, on any object.
             add(node, `${node.getText(source)}, which the rail can't read`);
         } else if ((ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) && isGlobalAlias(node.expression, known) && !inType(node)) {
-            // On a variable given the global object, every member fails closed: only globalSlot()'s read is allowlisted (item 48).
+            // On a variable given the global object, every member fails closed: only globalSlot()'s read is allowlisted.
             add(node, `${node.getText(source)}, which the rail can't read`);
         } else if (ts.isElementAccessExpression(node) && isGlobal(node.expression, known) && (!isLiteral(node.argumentExpression) || node.argumentExpression.text === 'eval')) {
             // A computed key on the global object can reach eval or anything else, so it fails closed; only the allowlist gets one past.
@@ -532,10 +532,10 @@ export function scanSource(file: string, text: string): DeleteCall[] {
             const text = stringText(node);
             if (text !== null && FIND_DELETE.test(text)) add(node, '-delete');
         }
-        // A variable given the global object: its computed keys are followed, and it fails closed itself (item 41).
+        // A variable given the global object: its computed keys are followed, and it fails closed itself.
         if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && isGlobal(node.initializer, known)) add(node, `${node.name.text} = ${bare(node.initializer).getText(source)}, which the rail can't read`);
         if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && isGlobal(node.right, known)) add(node, `${node.left.getText(source)} = ${bare(node.right).getText(source)}, which the rail can't read`);
-        // process itself, aliased, destructured, passed or assigned, fails closed: only `process.name` and `typeof process` are read (item 48).
+        // process itself, aliased, destructured, passed or assigned, fails closed: only `process.name` and `typeof process` are read.
         if (isProcessGlobal(node) && !inType(node) && !processMemberUse(node as ts.Expression)) add(node, `escapes ${node.getText(source)}`);
         // The escape rule, for fs, child_process, fs.promises and .default by name.
         const named = ts.isIdentifier(node) && (known.fsObjects.has(node.text) || known.processObjects.has(node.text)) && !isDeclarationName(node);
@@ -567,7 +567,7 @@ const exactly = (files: readonly string[]) => new RegExp(`^(?:${files.map((file)
 
 /**
  * What the rail leaves out of "every source file in the repository", each
- * with its reason (item 44). Everything else with a source extension is
+ * with its reason. Everything else with a source extension is
  * scanned: app/, components/, lib/, utils/, scripts/, data/, the root files
  * such as proxy.ts, instrumentation.ts and next.config.mjs, the tool
  * configs, and every file in test/, e2e/ and ci/ but the ones named here,

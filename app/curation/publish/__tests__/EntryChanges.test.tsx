@@ -4,7 +4,7 @@ import type { ChangedView } from '@/lib/curation/publish-facts';
 import { PublishAnswerContext, type PublishFixes } from '../HistoryContext';
 import EntryChanges from '../EntryChanges';
 
-// r5 curator-7 on the live entry: closed until asked, each button named for
+// What the live entry changed: closed until asked, each button named for
 // what goes back, a refusal under the button that was pressed. Test values only.
 
 const HASH = 'a'.repeat(64);

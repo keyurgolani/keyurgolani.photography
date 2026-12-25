@@ -357,7 +357,7 @@ export function linkedNewItems(root: string, photoId: string, registry: Registry
 }
 
 /**
- * A5: the open `new` items for other pixels at a new path with this photo's
+ * #192: the open `new` items for other pixels at a new path with this photo's
  * file name or capture time, which #10 marked with `suggestedFor`, whose
  * photo is still present there. A suggestion only: a camera's IMG_0001.JPG
  * from another shoot has the same name, so the owner picks one with --path.
@@ -455,7 +455,7 @@ async function bindPlan(root: string, registry: Registry, photo: PhotoRecord, at
     const holderOwn = holder ? Object.values(holder.revisions).filter((revision) => !revision.reassignedTo) : [];
     if (own?.reassignedTo !== undefined && !(holderOwn.length === 1 && holderOwn[0].assetRevision === bytes)) givenAway();
     // A hold that doesn't list the photo is #10 unsure which other photo the file is, and a bind would merge one of them.
-    // Answering the ambiguous item for that hold (A5) is the curator saying which: then any photograph may be named.
+    // Answering the ambiguous item for that hold (#192) is the curator saying which: then any photograph may be named.
     if (held && !answersHold && !held.candidates.includes(photo.photoId)) {
         fail('refused', holdRefusal(at, held.candidates, photo.photoId));
     }
@@ -654,7 +654,7 @@ export function archiveMissing(input: ActionInput & { reason?: string; faults?: 
 }
 
 /**
- * A5: the item's latest bind or resolve, while #10 hasn't applied or
+ * #192: the item's latest bind or resolve, while #10 hasn't applied or
  * rejected it yet, so a second one can't be written beside it.
  */
 async function refusePendingAnswer(root: string, event: CurationEvent): Promise<void> {
@@ -666,7 +666,7 @@ async function refusePendingAnswer(root: string, event: CurationEvent): Promise<
     }
 }
 
-/** A5 review: as bindReplacement() refuses, no answer gives a file to a photograph an archive or a bind already waits for. */
+/** #192's review: as bindReplacement() refuses, no answer gives a file to a photograph an archive or a bind already waits for. */
 async function refuseWhileWaiting(root: string, photoId: string): Promise<void> {
     await refuseWhileArchiving(root, photoId);
     const waiting = await pendingBindOf(root, photoId).catch((error: unknown) => fail('damaged', `${(error as Error).message}. Nothing was written.`));
@@ -696,7 +696,7 @@ function heldPath(event: CurationEvent, registry: Registry): string {
 }
 
 /**
- * Answer an ambiguous item, or split a replacement (A5, #14 and #17). It
+ * Answer an ambiguous item, or split a replacement (#14 and #17). It
  * writes one #10 decision and the event, and nothing in the working layer:
  *
  * - On an ambiguous item, `--as new` writes #10's `new` decision, so the
@@ -766,7 +766,7 @@ export function resolveItem(input: ActionInput & { as: 'new' | 'replacement-of';
 }
 
 /**
- * m-257: why bindAmbiguous() would refuse to give the file at `at` to `photoId` now, in its own words, or null when it
+ * Why bindAmbiguous() would refuse to give the file at `at` to `photoId` now, in its own words, or null when it
  * wouldn't, by the same checks. It writes nothing.
  */
 export async function matchRefusal(root: string, registry: Registry, photoId: string, at: string): Promise<string | null> {
@@ -781,7 +781,7 @@ export async function matchRefusal(root: string, registry: Registry, photoId: st
 }
 
 /**
- * `curation bind --to` on an ambiguous item (A5, #14): the held file is the
+ * `curation bind --to` on an ambiguous item (#14): the held file is the
  * photograph named, one of those #10 holds it in doubt for. It writes #10's
  * `bind` decision and the event. A photograph the hold doesn't name is
  * `resolve --as replacement-of`'s, which says so.
@@ -813,7 +813,7 @@ export function bindAmbiguous(input: ActionInput & { to: string; reason?: string
 }
 
 /**
- * `curation confirm-missing` (A5, #17): the curator's word that a missing
+ * `curation confirm-missing` (#17): the curator's word that a missing
  * photograph's file is gone on purpose. It writes this item and nothing
  * else, no #10 decision, no working-layer record, nothing in the library,
  * and the item stays open, since Bind or Archive still settles it and the

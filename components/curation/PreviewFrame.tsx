@@ -11,7 +11,7 @@ export interface PreviewFrameProps {
     /**
      * False makes the iframe inert, for the Publish screen's panel: out of the
      * Tab order and the accessibility tree, a picture of the site, with "Open
-     * full preview" as the way in (16-3, decision 4). `tabindex="-1"` alone
+     * full preview" as the way in (#16, decision 4). `tabindex="-1"` alone
      * would leave the site's links focusable inside a frame no key reaches,
      * which axe refuses (frame-focusable-content). Defaults to true, as the
      * full-page preview has it.
@@ -32,11 +32,11 @@ export interface PreviewFrameProps {
      * An element of the framed page to bring to the top of the frame once it
      * loads, such as a series page's `photo-<photoId>` entry. Only the
      * frame's own window scrolls, never the page around it, which a
-     * `#fragment` in `src` would do (16-3, round 2 of the mockup).
+     * `#fragment` in `src` would do (#16, round 2 of the mockup).
      */
     scrollToId?: string;
     /**
-     * A9 (#182): the full preview's toolbar. `presets` adds Fit the window,
+     * #182: the full preview's toolbar. `presets` adds Fit the window,
      * Desktop (1440 × 900) and Mobile (390 × 844), which change the frame's
      * size only, scaled down to fit; `draftHash` shows the draft's short hash;
      * `backHref` is "Back to Publish". The Publish screen's panel has none,
@@ -179,7 +179,7 @@ export default function PreviewFrame({ src, height, focusable = true, marker = '
     );
     return (
         <Frame className={styles.frame} aria-label={embedded ? undefined : 'Visitor preview'} data-embedded={embedded ? 'true' : undefined} style={height ? { height } : undefined}>
-            {/* A <p>, as before A9, holding phrasing content only, so the Publish panel's markup is what it was (Dark parity). */}
+            {/* A <p>, as before #198, holding phrasing content only, so the Publish panel's markup is what it was (Dark parity). */}
             <p className={styles.toolbar}>
                 <span className={styles.marker}>{marker}</span>
                 {draftHash ? <span className={styles.hash}>Draft {draftHash}</span> : null}
@@ -192,7 +192,7 @@ export default function PreviewFrame({ src, height, focusable = true, marker = '
                         {(Object.keys(SIZES) as (keyof typeof SIZES)[]).map((key) => (
                             // The name is the visible text, whole (WCAG 2.5.3): "Desktop 1440 × 900". A real space between the label and
                             // the size keeps the words apart however the name is joined (each part of the inline-flex button is a flex
-                            // item), and nothing is hidden or absolutely placed, which once read "Desktop , 1440 by 900" (A9 CI fix).
+                            // item), and nothing is hidden or absolutely placed, which once read "Desktop , 1440 by 900" (#198's CI fix).
                             <button key={key} type="button" className={styles.preset} aria-pressed={preset === key} onClick={() => setPreset(key)}>
                                 {SIZES[key].label}{' '}
                                 <span className={styles.size}>

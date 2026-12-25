@@ -21,7 +21,7 @@ const failOnce = () => {
     vi.mocked(repository.writeEvent).mockRejectedValueOnce(new Error('EACCES'));
 };
 
-describe('an approval whose last write fails (m-431)', () => {
+describe('an approval whose last write fails', () => {
     it('says the photograph is in the series, and pressing again finishes it', async () => {
         const w = await oneNew();
         const { title } = await w.series(DRAFT);
@@ -56,7 +56,7 @@ describe('an approval whose last write fails (m-431)', () => {
     });
 });
 
-describe('a bind or a restore whose last write fails (m-431)', { timeout: 60_000 }, () => {
+describe('a bind or a restore whose last write fails', { timeout: 60_000 }, () => {
     let images: Images;
     beforeAll(async () => {
         images = await makeImages();

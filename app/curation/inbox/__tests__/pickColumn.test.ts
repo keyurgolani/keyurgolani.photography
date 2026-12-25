@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import postcss, { type Rule } from 'postcss';
 import { describe, expect, it } from 'vitest';
 
-// #14's A8, from its CI (Dark parity): a row a bulk action can take has a 44 px column for its checkbox, beside the
+// #14, from its CI (Dark parity): a row a bulk action can take has a 44 px column for its checkbox, beside the
 // row's link. The column is sized by what's in it, and the link is placed in the second one with next's own padding,
 // so with the checkbox's column taken out, as the parity gate takes out every element next never had, the link sits
 // exactly where next's does.
@@ -27,14 +27,14 @@ describe("the Inbox row's checkbox column", () => {
         expect(declarations('.pickSpacer').width).toBe('44px');
     });
 
-    // A8's CI, run 42220768870: each checkbox's name is visually hidden text, absolutely positioned. With no positioned
+    // #201's CI, run 42220768870: each checkbox's name is visually hidden text, absolutely positioned. With no positioned
     // ancestor its box hung from the page, at its place down the list's own scroll, so the window had room to scroll on
     // a wide screen, which #145 says it never does. The column it sits in is its containing block.
     it("holds its checkbox's hidden name, so the list's rows never give the window room to scroll", () => {
         expect(declarations('.pick').position).toBe('relative');
     });
 
-    // A8's review: the item form has hidden text of its own (Archive's spoken reason line, #91's Confirm unavailable
+    // #201's review: the item form has hidden text of its own (Archive's spoken reason line, #91's Confirm unavailable
     // note). On a wide screen both panels scroll on their own, so each is the containing block for whatever is
     // absolutely positioned inside it, and nothing in either gives the window room to scroll.
     it('makes each of the wide screen\'s two scrolling panels the containing block of what is positioned inside it', () => {

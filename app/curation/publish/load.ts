@@ -20,8 +20,8 @@ import type { HistoryView } from '@/lib/curation/publish-history';
 import { loadHistoryView, type HistoryLoadOptions } from './history-load';
 
 /**
- * The Publish screen's read (16-3): the data root's status, #13's snapshot
- * read without a lock and compileCandidate() (as 16-2's preview reader
+ * The Publish screen's read (#16): the data root's status, #13's snapshot
+ * read without a lock and compileCandidate() (as #16's preview reader
  * compiles), the active pointer and the activations, the review context, and
  * diffCatalog(). Writes nothing. Each page and action calls requireCurator()
  * before anything here.
@@ -215,7 +215,7 @@ async function inNoSeries(root: string): Promise<number> {
     }
 }
 
-/** The page's query: 15-4's `?history=`, `?check=` and `?restored=`. */
+/** The page's query: #15's `?history=`, `?check=` and `?restored=`. */
 export type PageQuery = Pick<HistoryLoadOptions, 'shown' | 'check' | 'restored'>;
 
 /** The page's read. A read error is logged without its details on the page, which can name a host path. */

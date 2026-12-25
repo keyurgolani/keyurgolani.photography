@@ -91,7 +91,7 @@
 /* The whole entry is the link's target: its ::after covers the entry, above the print, so a click or tap anywhere on
    the cover or the copy opens the series. It reaches past the entry by the cover's surround, or by what the ring
    paints (its width and offset) where that's more, and half a rem over, so the inset ring rings the print from outside
-   with air between it and the copy, which has no side padding (B3's review, 1). It stays inside the 16 px gutter at
+   with air between it and the copy, which has no side padding (#200's review). It stays inside the 16 px gutter at
    375, and two neighbours' never meet: side by side, each stops a pixel short of the middle of the column gap (below). */
 .link::after {
   content: '';
@@ -354,10 +354,10 @@
   }
 }
 
-/* Black: the covers meet the screen's edge (the OLED review's P1-2), its black their only surround. Two covers in a row
+/* Black: the covers meet the screen's edge (the OLED review), its black their only surround. Two covers in a row
    meet at a 2 px seam; the copy keeps the gutter. A missing photograph's box keeps an edge, since Black's plain rule is
    dark. The ring is every theme's, inset on the target (above), so it's one ring round the whole entry, cover and copy,
-   inside it, where the screen's edge never clips it, and above the print (the round 2 review's C2-1, P1-1). */
+   inside it, where the screen's edge never clips it, and above the print. */
 :global(html[data-theme='black']) .list {
   margin-inline: calc(-1 * var(--site-gutter));
 }

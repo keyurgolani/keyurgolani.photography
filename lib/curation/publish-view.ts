@@ -13,12 +13,12 @@ import { describeHref, rowId as photoRowId, seriesName } from './series-view';
 import { dayToken } from './publish-history';
 
 /**
- * #16's Publish screen (16-3): the ledger rows and the blocker list, from one
+ * #16's Publish screen: the ledger rows and the blocker list, from one
  * function (the join, spec "Server side"). It takes the diff, the review
  * context and, after Validate or Publish, the answer's diagnostics, and
  * returns both, so every blocker in the result has exactly one row that says
  * so, with its fix. Summaries are in visitor terms, by title or file name,
- * never 16-1's CLI summary. Pure: the page's loader reads the data root.
+ * never #16's CLI summary. Pure: the page's loader reads the data root.
  */
 
 export interface LedgerInput {
@@ -193,7 +193,7 @@ function altValue(value: Json): string | null {
 
 const asText = (value: Json): string | null => (value === null ? null : typeof value === 'string' ? value : JSON.stringify(value));
 
-/** A text compare with its word diff (A9). */
+/** A text compare with its word diff (#198). */
 const textCompare = (before: string | null, after: string | null): Compare => ({ type: 'text', before, after, diff: textDiff(before, after) });
 
 /** The chapter a `chapters[<id>]` row is about, by its ID. */
@@ -217,7 +217,7 @@ interface Built {
 
 /**
  * The diff's changes, with a series' photographs in the order it shows them, where the diff goes by their IDs, which
- * no page shows (gc-8). One that leaves comes last, by the place it had. Everything else keeps the diff's order.
+ * no page shows. One that leaves comes last, by the place it had. Everything else keeps the diff's order.
  */
 function inSeriesOrder({ diff, candidate, active }: LedgerInput): CatalogChange[] {
     const places = new Map<string, number>();
@@ -269,7 +269,7 @@ function rowsOf(input: LedgerInput, names: Names): Built {
 
 /**
  * A photograph whose Inbox item was dismissed after an approval placed it: its series still holds it, so this publish
- * shows it. Its reviews stand, and the row says so rather than reading as any other addition (gc-1).
+ * shows it. Its reviews stand, and the row says so rather than reading as any other addition.
  */
 function dismissedStill(row: LedgerRow, change: CatalogChange, input: LedgerInput, names: Names): void {
     if (change.record.kind !== 'photo' || change.category !== 'new' || describeItem(change.record.id, input.review)?.status !== 'dismissed') return;
@@ -281,7 +281,7 @@ function dismissedStill(row: LedgerRow, change: CatalogChange, input: LedgerInpu
 }
 
 /**
- * A9's "Use the published value" for a row, from the rule the writer and
+ * #198's "Use the published value" for a row, from the rule the writer and
  * `photos review --use-published` share: only a row whose own field went
  * stale because the live revision moved, or is in conflict, and with no
  * Inbox item to decide first. Rows that can't qualify are skipped before
@@ -363,7 +363,7 @@ export function summaryOf(change: CatalogChange, input: Pick<LedgerInput, 'activ
             const counted = typeof was === 'number' && typeof now === 'number' && was !== now ? `${name}: ${now} photographs, was ${was}` : null;
             const dated = (change.fields ?? []).some((entry) => entry === 'capturedFrom' || entry === 'capturedTo') ? `${name}: its dates are recalculated` : null;
             const head = counted ?? dated;
-            // A9: the photographs a move shifts, which the derived row's positions carry.
+            // #198: the photographs a move shifts, which the derived row's positions carry.
             const shifted = change.positions ? positionsPhrase(change.positions) : null;
             if (head && shifted) return `${head}. ${shifted.charAt(0).toUpperCase()}${shifted.slice(1)}`;
             if (shifted) return `${name}: ${shifted}`;
@@ -409,7 +409,7 @@ export function summaryOf(change: CatalogChange, input: Pick<LedgerInput, 'activ
     return `${photo}: the ${PHOTO_FIELD[field] ?? field} changes`;
 }
 
-/** A chapter row's line (A9): a new chapter, one that goes, a new title, or a new start photograph. */
+/** A chapter row's line (#198): a new chapter, one that goes, a new title, or a new start photograph. */
 function chapterSummary(change: CatalogChange, chapterId: string, name: string, input: Pick<LedgerInput, 'active' | 'candidate'>, names: Names): string {
     const value = (side: Json) => (side && typeof side === 'object' && !Array.isArray(side) ? (side as Record<string, Json>) : null);
     const chapterIn = (content: Pick<LedgerInput, 'candidate'>['candidate'] | LedgerInput['active']) => content.series.find((series) => series.id === change.record.id)?.chapters.find((chapter) => chapter.id === chapterId);
@@ -513,7 +513,7 @@ function reasonDetail(entry: FieldReviewState, activations: readonly Activation[
 /**
  * The open review entry whose inbox item needs a decision, even where a
  * stale base or a suggestion reads first, so the row offers Decide it in the
- * Inbox from the start, not a fix the action would refuse (high review N1).
+ * Inbox from the start, not a fix the action would refuse (high review).
  */
 function inboxWaiting(change: CatalogChange, input: LedgerInput): FieldReviewState | null {
     const env = { layer: input.layer, active: null, review: input.review };
@@ -684,7 +684,7 @@ export function fieldName(entry: Pick<FieldReviewState, 'record' | 'field'>): st
 /** What a stamp action's accessible name adds: "Pier lamps position in Salt Roads", or "the short statement of Low Tide Hours". */
 function actionName(change: CatalogChange, entry: FieldReviewState, names: Names, input: Pick<LedgerInput, 'active' | 'candidate'>): string {
     if (change.record.kind === 'series' && change.field.startsWith('photoIds[')) return `${names.photo(change.field.slice('photoIds['.length, -1))} position in ${names.series(change.record.id)}`;
-    // A9 review: rows that rest on one field, as a series' chapter rows do, each name their own part, so no two controls share a name.
+    // #198's review: rows that rest on one field, as a series' chapter rows do, each name their own part, so no two controls share a name.
     const part = rowPart(change, input, names);
     return `the ${fieldName(entry)} of ${names.record(entry.record)}${part ? `, ${part}` : ''}`;
 }
@@ -757,7 +757,7 @@ function doubtItem(photoId: string, review: ReviewContext) {
     return [...review.inbox.values()].filter((item) => item.type === 'ambiguous' && item.candidates?.includes(photoId)).sort((a, b) => asks(b) - asks(a) || (a.lastObservedAt < b.lastObservedAt ? 1 : -1))[0];
 }
 
-/** Files in doubt, each once, with the photographs it could be: only its Inbox item settles it, and the rule names neither (gc-4). */
+/** Files in doubt, each once, with the photographs it could be: only its Inbox item settles it, and the rule names neither. */
 function doubtTexts(issues: readonly Issue[], input: LedgerInput, names: Names): string[] {
     const files = new Map<string | null, string[]>();
     for (const issue of issues) {
@@ -1014,7 +1014,7 @@ export function buildLedger(input: LedgerInput): { ledger: Ledger; blockers: Blo
             row.blocks = true;
             if (fix) row.fix = fix;
             if (conflict) {
-                // 15-4: a field a restore's rebase left in conflict. Its own label, not "Stale review", and the edit that settles it.
+                // #15: a field a restore's rebase left in conflict. Its own label, not "Stale review", and the edit that settles it.
                 const live = activeNumber(input);
                 row.review = 'conflict';
                 row.detail = `Your draft and revision ${live ?? 'live now'} both changed it.`;

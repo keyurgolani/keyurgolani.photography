@@ -48,7 +48,7 @@ describe('app/error', () => {
 
   it('shows the static nav at once, then SiteNav once it loads, before the heading, and says the page did not load', async () => {
     const { container } = render(<ErrorPage error={failure} reset={vi.fn()} />);
-    // At once: the static nav, a way home with no theme menu, where SiteNav will stand (#132's review, M2).
+    // At once: the static nav, a way home with no theme menu, where SiteNav will stand (#132's review).
     expect(screen.getByRole('link', { name: 'KG, Keyur Golani' })).toHaveAttribute('href', '/');
     for (const [name, href] of [['Home', '/'], ['Work', '/work'], ['About', '/about']]) expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
     await waitFor(() => expect(container.querySelector('[data-full-nav]')).not.toBeNull());
@@ -111,7 +111,7 @@ describe('app/error', () => {
   });
 
   it('keeps the static nav when SiteNav fails to load, never falls through to global-error, and loads it on Try again', async () => {
-    // #132's review, M1: offline, or a tab left open across a redeploy, the nav's chunk fails.
+    // #132's review: offline, or a tab left open across a redeploy, the nav's chunk fails.
     vi.resetModules();
     vi.doMock('@/components/site/SiteNav', () => {
       throw new Error('chunk failed to load');

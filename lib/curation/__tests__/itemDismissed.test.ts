@@ -12,7 +12,7 @@ const held = (...ids: string[]): HolderRef[] => ids.map((id) => (id.startsWith('
 const item = (references: HolderRef[] | null, overrides = {}) => ({ type: 'new' as const, status: 'dismissed' as const, group: 'settled' as const, photoId: 'ph_9', unplacedSeries: null, placed: null, lastApprovedSeries: null, references, ...overrides });
 const said = (references: HolderRef[] | null) => systemResponse(item(references), (id) => SERIES.find((one) => one.id === id)?.label ?? id);
 
-describe('a photograph dismissed while a series holds it (gc-1)', () => {
+describe('a photograph dismissed while a series holds it', () => {
     it('says where it still is, never that nothing changes', () => {
         expect(said(held('ser_kutch'))).toBe('Dismissed, so it needs no decision. It is still in Kutch, and goes live with it.');
         expect(said(held('rev_a', 'ser_kutch'))).toBe('Dismissed, so it needs no decision. It is still in Kutch, and live on the site.');

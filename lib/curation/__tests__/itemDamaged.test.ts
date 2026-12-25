@@ -45,7 +45,7 @@ async function damaged({ failure = true } = {}) {
     return { f, photoId, ids, load, act, read };
 }
 
-describe('a file that cannot be decoded (fc-14)', () => {
+describe('a file that cannot be decoded', () => {
     it('is one item, its failure, in the list and every count, and a link to the other opens it', async () => {
         const { f, ids, load } = await damaged();
         const view = await load();

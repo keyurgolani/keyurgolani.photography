@@ -12,12 +12,12 @@ import { folderBytes } from '@/test/helpers/folderBytes';
 import { setDataDir } from '@/test/helpers/tempDataRoot';
 import { createEditorialFixture, createHistoryFixture, createPublishFixture, createRemovalsFixture, createRenameFixture, fixBoth, holdCatalogLock, SALT_ROADS, SALT_ROADS_IDS, SALT_ROADS_TITLES, setAssetsAside, type PublishFixture } from '@/test/helpers/publishFixture';
 
-// #15's 15-4 on real data roots, through the real curator boundary: the
+// #15 on real data roots, through the real curator boundary: the
 // page's History read, the restore action's guards (anonymous, a wrong
 // Origin, a missing reason, a stale precondition, a made-up ID) with a spy
-// that shows rollback() never ran, and each answer from 15-2's own
+// that shows rollback() never ran, and each answer from #15's own
 // rollback(): done, done with a draft pending and its conflict in the
-// ledger, changed under you, lock held, refused, already live. Then 16-3's
+// ledger, changed under you, lock held, refused, already live. Then #16's
 // Publish answer carrying History read again. Test values only.
 
 /** The request headers requireCurator() reads. */
@@ -258,7 +258,7 @@ describe('the answers', () => {
     });
 });
 
-describe("16-3's answer carries History", () => {
+describe("#16's answer carries History", () => {
     it('after Publish from this screen: the new revision live with no Restore, and Restore on the one it replaced', async () => {
         await onRoot(() => createPublishFixture());
         await fixBoth(fixture);
@@ -293,7 +293,7 @@ describe("16-3's answer carries History", () => {
     });
 });
 
-describe('History follows every 16-3 answer that moved the pointer, and only those (spec, History by 16-3 state)', () => {
+describe('History follows every #16 answer that moved the pointer, and only those (spec, History by #16 state)', () => {
     async function validated(): Promise<{ view: ScreenView; fields: Record<string, string>; valid: Awaited<ReturnType<typeof publishAction>> }> {
         await onRoot(() => createPublishFixture());
         await fixBoth(fixture);
@@ -350,7 +350,7 @@ describe('History follows every 16-3 answer that moved the pointer, and only tho
 
 const actualRollback = (await vi.importActual<typeof import('@/lib/catalog/rollback')>('@/lib/catalog/rollback')).rollback;
 
-describe('an interrupted restore, through the action (high review M5)', () => {
+describe('an interrupted restore, through the action (high review)', () => {
     const actual = actualRollback;
     /** The next rollback() stops right after `step`, as a crash there would, through its own test hook. */
     const crashAfter = (step: number) =>
@@ -571,10 +571,10 @@ describe('a restore across a slug rename (#5)', () => {
     });
 });
 
-// #181's A7: History reads the verify record as `photos rollback` does. A revision whose last photos verify
+// #181: History reads the verify record as `photos rollback` does. A revision whose last photos verify
 // failed gets no Restore, and a post that names it anyway, even one carrying `accept=verify.failed`, writes
 // nothing: the override is the command line's alone.
-describe('a revision a photos verify failed (A7)', () => {
+describe('a revision a photos verify failed (#194)', () => {
     beforeEach(async () => onRoot(() => createPublishFixture()));
 
     async function failRevision(revision: number): Promise<string> {
@@ -596,7 +596,7 @@ describe('a revision a photos verify failed (A7)', () => {
         expect(history.entries[1]).toMatchObject({ title: 'Revision 1', eligibility: { type: 'text', tone: 'alert', text: "It failed its last check, so it can't come back from here. Run photos verify to see what to fix." } });
     });
 
-    // The A7 review: a record that can't be read refuses every Restore, so the server log says why, once per load.
+    // #194's review: a record that can't be read refuses every Restore, so the server log says why, once per load.
     it('logs why a damaged record refuses, once, and offers no Restore', async () => {
         const { runVerifyCommand } = await import('@/lib/catalog/verify-cli');
         const { verifyRecordPath } = await import('@/lib/catalog/verify');

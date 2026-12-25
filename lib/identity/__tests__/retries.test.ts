@@ -15,7 +15,7 @@ import { createWorker, onceExitCode, prepareForProfile, retryingResults, type Wo
 import { sequentialIds } from './reconcileFixtures';
 
 /**
- * A6 (#17): a transient build error retries after 30 s, 2 min and 10 min,
+ * #17: a transient build error retries after 30 s, 2 min and 10 min,
  * then fails as `retries-exhausted`. `io-error`, `decode-error`,
  * `unsupported-format`, `too-large` and `corrupt-destination` never retry.
  * Each outcome logs one JSON line, a pixel cap applies at decode, and the
@@ -312,7 +312,7 @@ describe('the worker', () => {
         expect(second.isQueued(s.job)).toBe(true);
         // A pass that finds the entry pending queues nothing new.
         expect(await second.enqueuePending()).toBe(0);
-        // The timer fires when the retry is due. One that fired early would wait again (A6 review's 24 h clamp).
+        // The timer fires when the retry is due. One that fired early would wait again (#196's review's 24 h clamp).
         now = NOW + 30_000;
         await timers.fire();
         await second.idle();

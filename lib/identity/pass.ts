@@ -22,7 +22,7 @@ export interface PassDeps {
     clock?: () => number;
     profileId?: string;
     logger?: Logger;
-    /** A6 review: the pixel cap the inspection applies before decoding, MAX_SOURCE_PIXELS by default. Tests lower it. */
+    /** #196's review: the pixel cap the inspection applies before decoding, MAX_SOURCE_PIXELS by default. Tests lower it. */
     maxSourcePixels?: number;
 }
 
@@ -49,7 +49,7 @@ export interface ObservedLibrary {
     statCache: StatCache;
     /** What became of each decision, in order. */
     decisions: DecisionOutcome[];
-    /** A6 review: the files this pass read EACCES, EPERM or EIO, of how many scanned, and the commonest errno. */
+    /** #196's review: the files this pass read EACCES, EPERM or EIO, of how many scanned, and the commonest errno. */
     unreadableIo: { count: number; total: number; errno: string | null };
 }
 
@@ -80,7 +80,7 @@ function sameSignature(a: Signature, b: Signature): boolean {
 }
 
 /**
- * A6 (#17): the revision an unreadable file's `io-error` fact names. A bound
+ * #17: the revision an unreadable file's `io-error` fact names. A bound
  * file names its photo's observed revision. An unbound one has no bytes to
  * name, so it gets a digest of its path, stable while the path is.
  */
@@ -121,7 +121,7 @@ export async function observeLibrary(
     const recovered: FactDraft[] = [];
     for (const entry of scan.entries) {
         const cached = statCache.entries[entry.path];
-        // An unreadable file is always read again: A6 keeps its entry only to count the passes it was skipped.
+        // An unreadable file is always read again: #196 keeps its entry only to count the passes it was skipped.
         const unchanged = cached !== undefined && sameSignature(cached, entry) && cached.inspection.kind !== 'unreadable' && (cached.inspection.kind === 'image') === (entry.kind === 'source');
         if (isStillChanging(entry, scan.observedAt)) {
             // Too fresh to read. reconcile() skips it, and its cache entry carries over.
@@ -140,7 +140,7 @@ export async function observeLibrary(
                 emitted: unchanged ? [...cached.emitted] : [],
             };
         } else if (inspection.kind === 'unreadable' && IO_ERROR_CODES.includes(inspection.error)) {
-            // A6: one more pass this version of the file was skipped for EACCES, EPERM or EIO, since `firstSkippedAt`.
+            // #196: one more pass this version of the file was skipped for EACCES, EPERM or EIO, since `firstSkippedAt`.
             const before = cached !== undefined && sameSignature(cached, entry) && cached.inspection.kind === 'unreadable' ? cached : undefined;
             entries[entry.path] = {
                 size: entry.size,
@@ -154,7 +154,7 @@ export async function observeLibrary(
             };
             ioErrnos.set(inspection.error, (ioErrnos.get(inspection.error) ?? 0) + 1);
         }
-        // A6 review: a file reported as io-error that reads again says so, under the key it was reported with, so its item closes.
+        // #196's review: a file reported as io-error that reads again says so, under the key it was reported with, so its item closes.
         if (cached?.inspection.kind === 'unreadable' && (inspection.kind === 'image' || inspection.kind === 'unsupported')) {
             for (const key of cached.emitted) {
                 const [, subject, assetRevision] = /^processing-failed:([^:]+):(sha256-[0-9a-f]{64})$/.exec(key) ?? [];
@@ -166,12 +166,12 @@ export async function observeLibrary(
 
     const result = reconcile(scan, registry, (entry) => inspections.get(entry.path), { idGen, profileId, decisions });
 
-    // A6: a file skipped IO_ERROR_AFTER_PASSES passes in a row is reported, once per version below, as io-error.
+    // #196: a file skipped IO_ERROR_AFTER_PASSES passes in a row is reported, once per version below, as io-error.
     const observedAt = new Date(scan.observedAt).toISOString();
     for (const entry of scan.entries) {
         const cached = entries[entry.path];
         if (cached?.inspection.kind !== 'unreadable' || (cached.skipped ?? 0) < IO_ERROR_AFTER_PASSES) continue;
-        // A6 review: and over at least ten minutes, so a flap across a few quick passes reports nothing.
+        // #196's review: and over at least ten minutes, so a flap across a few quick passes reports nothing.
         if (cached.firstSkippedAt === undefined || scan.observedAt - Date.parse(cached.firstSkippedAt) < IO_ERROR_MIN_SPAN_MS) continue;
         const bound = Object.values(result.registry.photos).find((photo) => photo.source.present && photo.sourceHealth !== 'archived' && photo.mergedInto === undefined && photo.source.key === entry.key);
         const photoId = bound?.photoId ?? null;
@@ -266,7 +266,7 @@ export type PassOutcome =
      */
     | { status: 'skipped'; reason: 'library-empty'; present: number }
     /**
-     * A6 (#17): the library root is missing, or exists but can't be read
+     * #17: the library root is missing, or exists but can't be read
      * (`detail` is the errno). The pass writes nothing and applies no
      * decision, as for an empty one.
      */
@@ -360,15 +360,15 @@ export async function runReconcilePass(options: PassOptions = {}): Promise<PassO
             const replay = replayDecisions(decisions, before.decided ?? {}, { complete });
             const observed = await observeLibrary({ root: libraryRoot(), registry: before, statCache: await readStatCache(root), deps: options, decisions: replay.fresh });
             const present = Object.values(before.photos).filter((photo) => photo.sourceHealth === 'present').length;
-            // Source files only (A6 review): a library left with nothing but files the watcher can't read is as empty.
+            // Source files only (#196's review): a library left with nothing but files the watcher can't read is as empty.
             if (!observed.scan.entries.some((entry) => entry.kind === 'source') && present > 0) return { status: 'skipped' as const, reason: 'library-empty' as const, present };
-            // A6 review: 20 or more files, over 10% of them, unreadable at once is the library, not each file: a wrong-owner
+            // #196's review: 20 or more files, over 10% of them, unreadable at once is the library, not each file: a wrong-owner
             // chown, say. The pass refuses, as for an unreadable root, and reports no item per file.
             const { count, total, errno } = observed.unreadableIo;
             if (massMissing(count, total)) return { status: 'skipped' as const, reason: 'library-unavailable' as const, cause: 'unreadable' as const, detail: `${errno ?? 'unknown'} on ${count} of ${total} files` };
             const { outcomes, decided } = replay.settle(observed.decisions);
             signal.throwIfAborted();
-            // The stat cache counts the passes in a row each was skipped (A6), and the IO_ERROR_AFTER_PASSES-th reports it.
+            // The stat cache counts the passes in a row each was skipped (#196), and the IO_ERROR_AFTER_PASSES-th reports it.
             for (const skipped of observed.report.unreadable) logger.warn(`[identity] Skipped ${skipped}: it can't be read.`);
             for (const folder of observed.scan.unreadableDirs) logger.warn(`[identity] Skipped folder ${folder}: it can't be listed.`);
 

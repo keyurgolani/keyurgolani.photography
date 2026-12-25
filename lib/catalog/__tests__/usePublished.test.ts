@@ -18,7 +18,7 @@ import { readRegistry } from '../../identity/registry';
 import type { AuthoredPhoto, AuthoredSeries, RevisionContent, WorkingLayer } from '../types';
 
 /**
- * A9's "Use the published value" (#182): one writer in lib/catalog that the
+ * #198's "Use the published value" (#182): one writer in lib/catalog that the
  * Publish screen and `photos review --use-published` share. It writes the
  * live revision's value back into the draft as an authored write, under the
  * authored lock with the record's version, and only for a field whose review
@@ -101,7 +101,7 @@ describe('which rows offer it', () => {
     });
 });
 
-describe('the review fixes (A9 review)', () => {
+describe('the review fixes (#198)', () => {
     const A = `sha256-${'a'.repeat(64)}`;
     const B = `sha256-${'b'.repeat(64)}`;
     const P = 'ph_00000000-0000-4000-8000-000000000001';
@@ -157,7 +157,7 @@ describe('writePublishedValue()', () => {
         expect(after.candidateId).not.toBe(before.candidateId);
     });
 
-    it('answers the same call sent again as done, writing nothing more, so a lost answer still has its undo (left-5)', async () => {
+    it('answers the same call sent again as done, writing nothing more, so a lost answer still has its undo', async () => {
         const input = await inputFor('photoIds');
         const written = await writePublishedValue(input);
         expect(await writePublishedValue(input)).toEqual(written);
@@ -204,7 +204,7 @@ describe('writePublishedValue()', () => {
     });
 });
 
-// left-3: taking it back leaves the draft as it was, waiting for the same decision, and never marks anything reviewed.
+// Taking it back leaves the draft as it was, waiting for the same decision, and never marks anything reviewed.
 describe('undoPublishedValue()', () => {
     const undoFor = (written: AuthoredSeries, field: 'photoIds' | 'shortStatement') => ({ root: fixture.root, record: { kind: 'series' as const, id: written.id }, field, version: written.version, valueHash: hashValue(written[field]), baseRevisionId: fixture.revisions[1], actor: 'keyur' });
     const rows = async () => (await read()).diff.changes.map(({ id, review }) => ({ id, review }));

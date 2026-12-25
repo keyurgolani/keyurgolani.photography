@@ -178,7 +178,7 @@ describe('npm run photos -- curation', () => {
     }, 60_000);
 });
 
-describe('curation output, round 1', () => {
+describe('curation output', () => {
     it.skipIf(process.getuid?.() === 0)('scrubs the data root from a storage error on the command path', async () => {
         const f = await fixture();
         await createCurationSink({ root: f.root, logger: quiet })([f.fact('new', f.fresh[0])]);
@@ -208,7 +208,7 @@ describe('curation output, round 1', () => {
     });
 });
 
-describe('printable, round 2', () => {
+describe('printable', () => {
     it('escapes a backslash, so a literal backslash-n never looks like a newline', () => {
         expect(printable('a\\nb')).not.toBe(printable('a\nb'));
         expect(printable('a\\nb')).toBe('a\\\\nb');
@@ -225,7 +225,7 @@ describe('printable, round 2', () => {
     });
 });
 
-describe('round 3: a replacement whose set is still building', () => {
+describe('a replacement whose set is still building', () => {
     it('is listed as waiting with its reason, not as needing judgment, until its set is ready', async () => {
         const f = await fixture();
         const photoId = f.catalog.photos[0].id;

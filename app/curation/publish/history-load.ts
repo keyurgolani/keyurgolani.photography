@@ -30,13 +30,13 @@ import {
 } from '@/lib/curation/publish-history';
 
 /**
- * 15-4's read for History on the Publish screen: 15-2's `readHistory()`,
+ * #15's read for History on the Publish screen: #15's `readHistory()`,
  * then `planRollback()` for the restorable revisions within the planning
  * budget, read without a lock and writing nothing. The page calls it after
- * requireCurator() and 16-3's snapshot read, and 16-3's publishAction calls
- * it again for an answer that moved the pointer (spec, History by 16-3
+ * requireCurator() and #16's snapshot read, and #16's publishAction calls
+ * it again for an answer that moved the pointer (spec, History by #16
  * state). Throws when an activation record or the pointer can't be read,
- * which the page shows as 16-3's whole-page unreadable state.
+ * which the page shows as #16's whole-page unreadable state.
  */
 
 export interface HistoryLoadOptions {
@@ -136,7 +136,7 @@ export async function loadHistoryView(root: string, options: HistoryLoadOptions)
 
     const planned = new Map<string, PlanStatus>();
     const plans: Record<number, PlanView> = {};
-    // #181's A7: the verify record, read once for every plan. One that can't be read refuses them all, so the log says why once.
+    // #181: the verify record, read once for every plan. One that can't be read refuses them all, so the log says why once.
     const verifyRecord = toPlan.length > 0 ? await readVerifyRecord(root) : undefined;
     if (verifyRecord?.state === 'damaged') console.error(`[curation] status/verify.json can't be read: ${damagedText(verifyRecord.cause)} History offers no Restore until photos verify records a new check.`);
     for (const revisionId of toPlan) {
@@ -148,7 +148,7 @@ export async function loadHistoryView(root: string, options: HistoryLoadOptions)
         } else if (plan.outcome === 'VALIDATION_FAILED') {
             planned.set(revisionId, { outcome: 'VALIDATION_FAILED', reasons: blockingReasons(plan.blocking, names.photo) });
         } else if (plan.outcome === 'VERIFY_FAILED') {
-            // #181's A7: the verify record refuses it. An expected stop, so it isn't logged, and History offers no override.
+            // #181: the verify record refuses it. An expected stop, so it isn't logged, and History offers no override.
             planned.set(revisionId, { outcome: 'VERIFY_FAILED', reason: plan.verify?.reason ?? 'last-verify' });
         } else {
             // A damaged file or an I/O error: the row says it can't be checked, and the log says why.

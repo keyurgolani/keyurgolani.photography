@@ -16,7 +16,7 @@ import { createIdentityStep, LIBRARY_RETRY_MAX_MS, LIBRARY_RETRY_MS, type PassRe
 import { sequentialIds } from './reconcileFixtures';
 
 /**
- * A6 (#17): `library-unavailable`. A missing, empty, or unreadable library
+ * #17: `library-unavailable`. A missing, empty, or unreadable library
  * root refuses the pass, changes nothing, and tells the watcher's library
  * hook, which the curation inbox turns into one item. The watcher looks
  * again with a backoff, logging once per cause. A file that reads EACCES,

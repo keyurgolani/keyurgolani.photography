@@ -12,10 +12,10 @@ import { expectReflow } from './support/reflow';
 import { checkSurface } from './support/surface';
 import { expect, test } from './support/test';
 
-// #14's A8 on both #1 projects: the Inbox's Status and Type filters, 50 items a page, age labels, bulk Decide later
+// #14 on both #1 projects: the Inbox's Status and Type filters, 50 items a page, age labels, bulk Decide later
 // and Leave unassigned with one version per item, the 60 s summary poll, the offline state, the error summary, the
 // stale alert that keeps unsaved edits, and checkSurface() at both widths, in Light and Dark. Its own fixture and
-// curator server, so the 14-3 spec's counts stay its own.
+// curator server, so the #14 spec's counts stay its own.
 
 test.describe.configure({ mode: 'serial' });
 
@@ -113,10 +113,10 @@ const rows = (page: Page) => list(page).locator('a[data-row]');
 
 for (const theme of ['light', 'dark'] as const) {
     // A phone shows one side at a time, so the list is checked in list view (no item in the URL), at both widths,
-    // and the item view on its own (A8 review B2).
+    // and the item view on its own (#201's review).
     test(`passes checkSurface() on the list, its filters, bulk actions and pager, in ${theme}`, async ({ page }) => {
         // A full page is 50 rows and their 50 checkboxes, and checkSurface() focuses and measures each one three times,
-        // after axe and the Tab order over every row: about a minute on CI, past the default 30 s (A8's CI, which
+        // after axe and the Tab order over every row: about a minute on CI, past the default 30 s (#201's CI, which
         // timed out on the 10th to the 29th checkbox, every locator resolved). As the other curator specs' long tests.
         test.setTimeout(120_000);
         await page.evaluate((stored) => localStorage.setItem('theme', stored), theme);
@@ -261,7 +261,7 @@ test('Decide later on two selected items sends one version each, and lists the o
     expect((await readEvent(data().root, kept))?.status).toBe('deferred');
 });
 
-test('ticking rows brings their actions to the bottom edge, and Put in series approves them into one series (m-247, m-250)', async ({ page }) => {
+test('ticking rows brings their actions to the bottom edge, and Put in series approves them into one series', async ({ page }) => {
     const picked = [newItem(FRESH.approve), newItem(FRESH.reopen)];
     await openInbox(page, '?type=new');
     const bulk = list(page).getByRole('form', { name: 'Bulk actions' });
@@ -273,7 +273,7 @@ test('ticking rows brings their actions to the bottom edge, and Put in series ap
     await bulk.getByRole('button', { name: 'Put in series' }).press('Enter');
     const series = bulk.getByRole('combobox', { name: 'Series for the selected rows' });
     await checkSurface(page, { controls: [bulk.getByRole('button'), series] });
-    // The list keeps its label's space above it, so the two meet at the foot (fc-26).
+    // The list keeps its label's space above it, so the two meet at the foot.
     const foot = async (part: typeof series) => (await part.boundingBox().then((box) => box!.y + box!.height));
     expect(await foot(bulk.getByRole('button', { name: 'Approve selected into this series' }))).toBeCloseTo(await foot(series), 0);
     await series.selectOption(INBOX_SERIES.draft.id);

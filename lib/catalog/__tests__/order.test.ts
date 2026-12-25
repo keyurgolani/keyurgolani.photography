@@ -115,7 +115,7 @@ describe('rebaseSeriesOrder', () => {
             baseSeriesOrder: [B, 'ser_new', A],
             conflict: { field: 'seriesOrder', base: [A, B], active: [B, 'ser_new', A] },
         });
-        // The review's P1b: ser_c wasn't published at the base, and the target publishes it where the owner's move took it from.
+        // ser_c wasn't published at the base, and the target publishes it where the owner's move took it from.
         expect(rebaseSeriesOrder({ authored: [C, A, B], baseAuthored: [A, B, C], base: [A, B], target: [A, B, C] })).toEqual({
             seriesOrder: [C, A, B],
             baseSeriesOrder: [A, B, C],
@@ -168,7 +168,7 @@ describe('rebaseSeriesOrder', () => {
     });
 
     describe('with no base to compare', () => {
-        it('keeps the owner\'s order when the base Work order is unknown and the base revision is empty (the review\'s P1a)', () => {
+        it('keeps the owner\'s order when the base Work order is unknown and the base revision is empty', () => {
             expect(rebaseSeriesOrder({ authored: [C, A, B], baseAuthored: null, base: [], target: [A, B, C] })).toEqual({
                 seriesOrder: [C, A, B],
                 baseSeriesOrder: [A, B, C],
@@ -187,7 +187,7 @@ describe('rebaseSeriesOrder', () => {
                 .toEqual({ seriesOrder: [C, A, B], baseSeriesOrder: [A, B, C], conflict: null });
         });
 
-        it('keeps the move through a first publish whose rebase never ran, and the next publish (13B\'s finding 1)', () => {
+        it('keeps the move through a first publish whose rebase never ran, and the next publish (#13)', () => {
             // The first publish compiled [A, B, C], but step 13 couldn't get the lock, so the record keeps a null base.
             let site: Site = { seriesOrder: [A, B, C], baseSeriesOrder: null };
             site = { ...site, seriesOrder: [C, A, B] };
@@ -198,7 +198,7 @@ describe('rebaseSeriesOrder', () => {
     });
 
     describe('over several rebases', () => {
-        it('keeps a move of a hidden series through a rollback to a revision that publishes it, then publishes it (the review\'s P3)', () => {
+        it('keeps a move of a hidden series through a rollback to a revision that publishes it, then publishes it', () => {
             // R1 publishes A, B, C. Then the owner hides C and R2 publishes A, B.
             let site: Site = published({ seriesOrder: [A, B, C], baseSeriesOrder: null }, [A, B, C], [A, B, C]).site;
             site = published(site, [A, B, C], [A, B]).site;

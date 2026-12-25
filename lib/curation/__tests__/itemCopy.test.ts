@@ -30,7 +30,7 @@ async function copied(edit: (registry: Registry, original: string, bytes: string
     return { ...w, original, bytes, label: (await w.series(harbor)).title };
 }
 
-describe('a new photograph that copies one the library has (fc-18)', () => {
+describe('a new photograph that copies one the library has', () => {
     it('names it, with its series and its small picture', async () => {
         const w = await copied();
         const { copyOf } = await w.detail();

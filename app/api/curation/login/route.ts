@@ -6,7 +6,7 @@ import { curatorUnavailable } from '@/lib/curation/auth/unavailable';
 import { deleteSession, sessionCookie, sessionFromCookies } from '@/lib/curation/auth/sessions';
 
 /**
- * The login form's POST (#14's 14-2). requireCuratorLogin() runs first: the
+ * The login form's POST (#14). requireCuratorLogin() runs first: the
  * flag, the bind and secrets, the `Host`, and the `Origin`, which a form
  * post from the login page always carries. Then the passphrase goes to
  * lib/curation/auth/login.ts, which counts failures and holds the lock.

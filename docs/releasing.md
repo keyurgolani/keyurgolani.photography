@@ -254,7 +254,7 @@ Without an override, leave out `-f <override>`. Add `curator` to both lines when
 
 Both services switch together. Every `docker compose -f docker-compose.prod.yml` command needs `PHOTOGRAPHY_IMAGE_TAG`, not just `up`, so `pull`, `ps`, `logs`, and `down` refuse to run without it too. A `PHOTOGRAPHY_IMAGE_TAG` exported in your shell overrides `.env`. Nothing pulls `:latest` anymore, so every release needs this `.env` edit.
 
-The first release with #16's review stamps (#16's 16-1) needs one step after `up -d`, before any hand edit of `authored/`: run a dry run once, so the one-time review backfill records what the records hold now. Until a command writes it, a hand edit still counts as made before the upgrade. A dry run publishes nothing. Besides the marker, `authored/review-backfill.json`, it writes only the candidate and its diagnostics:
+The first release with #16's review stamps needs one step after `up -d`, before any hand edit of `authored/`: run a dry run once, so the one-time review backfill records what the records hold now. Until a command writes it, a hand edit still counts as made before the upgrade. A dry run publishes nothing. Besides the marker, `authored/review-backfill.json`, it writes only the candidate and its diagnostics:
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm --no-deps image-watcher node dist/scripts/photos.mjs publish --dry-run --actor <name>

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { canvasSampler, copyTone, TONE_IDLE_FALLBACK_MS, TONE_IDLE_TIMEOUT_MS, TONE_SAMPLE_WIDTH, type Box, type Source } from '../badgePlace';
 
-// The copy tone's sampler (v2.0.0 TBT): decoding the slide on screen into a canvas is a main-thread decode of the
+// The copy tone's sampler (#208): decoding the slide on screen into a canvas is a main-thread decode of the
 // rung it shows, w1920 on a 3x phone since #6's size rule, about 90 ms of long task at 4x. So it fetches the file the
 // slide shows again, which public /media's immutable caching serves from the cache, and decodes it from a Blob, which
 // the browser does off the main thread. It never touches the image on screen.

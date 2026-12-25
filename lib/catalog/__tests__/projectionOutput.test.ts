@@ -222,7 +222,7 @@ describe('every screen projection serializes byte for byte as pinned', () => {
             home: 'bd9bcb0783ba723bb73fc41a6cdab0398e83a88ff80089fecf815b851d8db544',
             homeLoop: '5999cf58decb7068fd1c216d131a9fddb125ae81192d61dcf9477a96beb6f889',
             work: '39b282f1b5027d4899edc6a636d744e5b495b896e906e3704e86dc7964ce014e',
-            // 16-2: a series page's continuation path comes from the route builder, so a preview's points at its own mirror.
+            // #16: a series page's continuation path comes from the route builder, so a preview's points at its own mirror.
             // v2.0.0: as on the public routes.
             series: 'de3799001e9b8a24224d3ac5f64e09d1a89be267234716b6e9b44b2ea0e7fd0a',
             continuation: 'f703e4d9a93da81c077cb1ef639c8ce1f49e7e243a029bdd64444493dffa0f26',
@@ -231,7 +231,7 @@ describe('every screen projection serializes byte for byte as pinned', () => {
         });
     });
 
-    // 16-2: a public page's continuation names the public endpoint, a preview's names the preview's mirror of it.
+    // #16: a public page's continuation names the public endpoint, a preview's names the preview's mirror of it.
     it("points a series page's continuation at the builder's own catalog endpoint", async () => {
         const nextOf = (out: Record<string, unknown[]>) =>
             out.series.map((entry) => ((entry as unknown[]).at(-1) as { kind: string; page?: { nextHref: string | null } }).page?.nextHref ?? null).filter((href): href is string => href !== null);

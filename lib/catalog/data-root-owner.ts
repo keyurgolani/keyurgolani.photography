@@ -42,11 +42,11 @@ export type WriterKind =
     | 'curation'
     | 'watcher'
     | 'curator'
-    /** Round 4: a credential command whose --out is inside the data root. */
+    /** A credential command whose --out is inside the data root. */
     | 'credential'
     /** photos legacy-derivatives: status/legacy-derivatives.json, and status/ when there is none. */
     | 'legacy-manifest'
-    /** Round 3b: a dry run or read that takes a lock to read, which writes the lock file. */
+    /** A dry run or read that takes a lock to read, which writes the lock file. */
     | 'locking-read';
 
 export const BREAKS: Record<WriterKind, string> = {

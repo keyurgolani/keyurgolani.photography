@@ -1,5 +1,5 @@
 /**
- * A6 (#17): when the library counts as unavailable. A pass refuses a library
+ * #17: when the library counts as unavailable. A pass refuses a library
  * root that is missing, empty while the registry has present photos, or
  * unreadable, and changes nothing (lib/identity/pass.ts). A pass that gets
  * through but marks at least LIBRARY_UNAVAILABLE_BOUND bound sources and

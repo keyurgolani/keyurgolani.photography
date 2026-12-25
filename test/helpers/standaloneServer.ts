@@ -395,7 +395,7 @@ export function blockingText(result: { outcome: string; message: string; issues:
     return [`${result.outcome}: ${result.message}`, ...blocking].join('\n');
 }
 
-// ---- C1's window rule. ----
+// ---- The burst row's window rule. ----
 
 /** When one publish wrote its pending activation (step 10) and had written its pointer (step 11). */
 export interface PublishTimes {

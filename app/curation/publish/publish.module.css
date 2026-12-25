@@ -1,4 +1,4 @@
-/* #16's Publish screen (16-3): the approved Gallery After Hours mockup
+/* #16's Publish screen: the approved Gallery After Hours mockup
    (ProposedPublish) at full size, on the Inbox's curator tokens
    (app/curation/curator.module.css, whose custom properties .page sets).
    States, kinds and review are text with an icon, never color alone. Every
@@ -564,7 +564,7 @@
 /* At the ledger heading's size, not the body's. */
 .resultHeading {
   display: flex;
-  /* 15-4 review P3-12: on a two-line heading the icon sits on the first line. */
+  /* On a two-line heading the icon sits on the first line. */
   align-items: flex-start;
   gap: 0.5rem;
   margin: 0 0 0.375rem !important;
@@ -737,7 +737,7 @@
   }
 }
 
-/* 15-4: in the column (nothing pending) History follows the panel, so a
+/* #15: in the column (nothing pending) History follows the panel, so a
    sticky panel would cover it and the done notice that takes focus there. */
 .layout[data-ledger='no'] .panel {
   position: static;
@@ -975,7 +975,7 @@
   }
 }
 
-/* A9: a text change's words. The published side strikes what goes, the draft's
+/* #198: a text change's words. The published side strikes what goes, the draft's
    underlines what comes, each on the notice tone fills the screen already uses,
    so the ink keeps its contrast in every theme. */
 .removed,
@@ -995,7 +995,7 @@
   text-underline-offset: 0.15em;
 }
 
-/* A9: a group of more than 50 rows, collapsed. The summary is the native
+/* #198: a group of more than 50 rows, collapsed. The summary is the native
    disclosure control, a 44 px target with the focus token. */
 .collapse {
   margin: 0;
@@ -1012,7 +1012,7 @@
   cursor: pointer;
 }
 
-/* A9: what Use the published value did, where focus lands after it. */
+/* #198: what Use the published value did, where focus lands after it. */
 .reverted {
   display: flex;
   align-items: center;
@@ -1026,7 +1026,7 @@
   box-shadow: none !important;
 }
 
-/* The summary's own marker is replaced by a chevron that turns when the group opens (A9 review). */
+/* The summary's own marker is replaced by a chevron that turns when the group opens (#198's review). */
 .collapseSummary::-webkit-details-marker {
   display: none;
 }
@@ -1040,7 +1040,7 @@
   transform: none;
 }
 
-/* One series' photographs told once (r5 curator-6): the series in small
+/* One series' photographs told once: the series in small
    pictures at their own shape, what moves or joins outlined, and its place. */
 .strip {
   display: flex;

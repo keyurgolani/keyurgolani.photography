@@ -5,7 +5,7 @@ import type { CatalogContent, ReaderMeta } from '../catalog/reader';
 import { KIB, SCREEN_BUDGETS, type Screen } from './budgets';
 
 /**
- * #6's publish warning (item 13), the half plain Node can load: the shape of
+ * #6's publish warning, the half plain Node can load: the shape of
  * measureCatalogBudgets()'s answer, the lines `photos validate` prints from
  * it, and measureInChild(), which gets that answer for a catalog. The reader
  * and the projections carry `server-only`, which throws under Node's default

@@ -180,7 +180,7 @@ describe('rebaseWorkingLayer', { timeout: 30_000 }, () => {
     });
 
     it('keeps the owner\'s move of a series the base revision hid through a rollback, with a conflict that blocks publish until a roll forward settles it', async () => {
-        // #8's review, P3: as #15 will call it, through publish(), activateRevision() and rebaseWorkingLayer().
+        // #8's review: as #15 will call it, through publish(), activateRevision() and rebaseWorkingLayer().
         const { catalog, root, run, edit, record, rollBack } = await setup({ seed: 104, photos: 6, series: 3 });
         const [a, b, c] = catalog.series.map((series) => series.id);
         const first = await run();
@@ -214,7 +214,7 @@ describe('rebaseWorkingLayer', { timeout: 30_000 }, () => {
     });
 
     it('keeps a Work order and featured edit made after a first publish that couldn\'t rebase, and publishes them with no conflict', async () => {
-        // 13B's review, finding 1: the site's base is null, since nothing was published before it.
+        // #13's review: the site's base is null, since nothing was published before it.
         const { catalog, root, run, edit, record } = await setup({ seed: 105, photos: 6, series: 3 });
         const [a, b, c] = catalog.series.map((series) => series.id);
         let release = () => undefined as void;
@@ -292,7 +292,7 @@ describe('rebaseWorkingLayer', { timeout: 30_000 }, () => {
     });
 
     it('raises a conflict on every field that differs from the target when a rollback leaves a damaged base, so the next publish can\'t bring it back', async () => {
-        // #15's 15-2 delta check, D3b: roll back off a damaged live revision, make an unrelated edit, publish.
+        // #15: roll back off a damaged live revision, make an unrelated edit, publish.
         const { catalog, root, run, edit, record, rollBack } = await setup({ seed: 109, photos: 3, series: 1 });
         const [rolled, other] = catalog.photos.map((photo) => photo.id);
         const first = await run();
@@ -326,7 +326,7 @@ describe('rebaseWorkingLayer', { timeout: 30_000 }, () => {
     });
 
     it('keeps a series the owner hid after a first publish that couldn\'t rebase, rather than publishing it again', async () => {
-        // The quick delta's P7: with a null base, visibility has nothing to compare with.
+        // With a null base, visibility has nothing to compare with.
         const { catalog, root, run, edit, record } = await setup({ seed: 111, photos: 4, series: 2 });
         const [kept, hidden] = catalog.series.map((series) => series.id);
         let release = () => undefined as void;

@@ -12,7 +12,7 @@ import { waitForHydration } from './support/hydration';
 import { checkSurface } from './support/surface';
 import { expect, test } from './support/test';
 
-// A9 (#182) on the Publish screen, against a real data root its own curator
+// #182 on the Publish screen, against a real data root its own curator
 // server serves, on both #1 projects: Use the published value from a stale
 // order's row, the watch's stale announcement and "Base moved" with the
 // page's clock run forward, the r1, r2, rollback walk of the revision

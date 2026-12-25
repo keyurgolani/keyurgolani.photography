@@ -10,11 +10,11 @@ import { readSeriesPages, SERIES_RESTORED_EVENT } from './seriesContinuation';
 export const RETURN_KEY = 'kgSeriesReturn';
 /** The cover's link. Entries are `photo-<photoId>`. */
 export const COVER_ID = 'series-cover';
-/** The series page's h1, where focus goes when the photograph to return to is gone (#5, B5). */
+/** The series page's h1, where focus goes when the photograph to return to is gone (#5). */
 export const SERIES_TITLE_ID = 'series-title';
 /**
  * The key in `history.state` that says this entry's `?photo=` has had its
- * one focus (B5): set when a deep link's arrival focuses its entry, and when
+ * one focus (#195): set when a deep link's arrival focuses its entry, and when
  * an activation writes `?photo=`, so a later Back to the entry from Work or
  * another site leaves the visitor where the browser puts them, as before.
  */
@@ -39,7 +39,7 @@ export interface SeriesOnPage {
     revisionId: string;
     /** Every member that resolves. */
     total: number;
-    /** The first position of the server's page: 1, or later for `?photo=` (B5). */
+    /** The first position of the server's page: 1, or later for `?photo=` (#195). */
     first?: number;
 }
 
@@ -136,7 +136,7 @@ export function focusHeading(doc: Document = document): HTMLElement | null {
 /**
  * Focuses `target` and brings it to the middle of the view, for a return or
  * an arrival with no offset of its own to put back: a deep link's entry
- * (B5), or the photograph after a refresh replaced the page it came back to.
+ * (#195), or the photograph after a refresh replaced the page it came back to.
  */
 export function focusInView(target: HTMLElement): HTMLElement {
     target.focus({ preventScroll: true });
@@ -200,7 +200,7 @@ function focusIsIdle(doc: Document): boolean {
  * falls back to the photograph's entry. When neither is on the page, focus
  * stays where it is, unless `heading` says the photograph is known to have
  * left the revision: then it goes to the series heading, `#series-title`,
- * the same way (B5).
+ * the same way (#195).
  */
 export function restoreReturn(record: SeriesReturn, { scroll = true, onlyIfIdle = false, heading = false }: RestoreOptions = {}, doc: Document = document): HTMLElement | null {
     const view = doc.defaultView;
@@ -293,14 +293,14 @@ const INPUT_EVENTS = ['keydown', 'pointerdown', 'wheel'] as const;
  * loading this history entry's pages again (the entry holds an extent
  * readSeriesPages() accepts for this series, which #6 starts loading in the
  * same commit) and either its opener isn't on the page yet or the extent
- * starts before the server's page (B5's deep entry), whose earlier pages
+ * starts before the server's page (#195's deep entry), whose earlier pages
  * would move the page under a restored offset. Then it waits for #6's
  * SERIES_RESTORED_EVENT. RESTORE_WAIT_MS caps that wait with what's there,
  * and a later event still focuses the opener. When the restore is done (at
  * once, or on the event, never at the timeout) and the photograph still
  * isn't on the page, it hands the record to `onMissing`: the saved pages
  * couldn't bring it back, and only the server can say whether it's in the
- * revision at all (B5). Either way a delayed restore
+ * revision at all (#195). Either way a delayed restore
  * skips the scroll once the visitor has pressed a key, pressed a pointer or
  * turned the wheel, and moves focus only from the body. Returns the cancel.
  */

@@ -8,7 +8,7 @@ import { callersAcross, callSites, deleteCalls, exclusionOf, identifierSites, PR
 import { REPO_ROOT } from './helpers/runTsx';
 
 /**
- * The rail for delete calls (#181's review, the coordinator's item 10).
+ * The rail for delete calls (#181's review).
  * Purge and GC reach only data the app itself made, and bytes a tombstone
  * took down go only on the owner's `photos gc --apply`. So every call in the
  * source tree that can delete a file or a folder is on this list, by file
@@ -26,7 +26,7 @@ interface Allowed {
      * What the entry lets past: a delete (the default); a process call, which
      * must say in `runs` what it runs, and in its reason why that can't
      * delete; or a read the rail can't resolve, the only kind whose reason
-     * may say it reaches no delete (#181's review, items 39 and 39a).
+     * may say it reaches no delete (#181's review).
      */
     kind?: 'delete' | 'process' | 'unresolvable-read';
     /** For a process call: what it runs. */
@@ -68,7 +68,7 @@ const ALLOWLIST: readonly Allowed[] = [
     { file: 'lib/identity/decisions.ts', fn: 'settleDecisions', calls: ['fs.promises.rm(source, { force: true })'], reason: 'on each identity pass that rejects a decision: removes the decision file from identity/decisions/ once its contents are written to rejected/' },
     { file: 'lib/catalog/edit-record.ts', fn: 'runEditRecord', calls: ['fs.promises.rm(working, { force: true })'], reason: "when photos edit's editor fails: removes photos edit's own working copy" },
     { file: 'lib/catalog/edit-record.ts', fn: 'runEditRecord.done', calls: ['fs.promises.rm(working, { force: true })'], reason: "when photos edit saves: removes photos edit's own working copy" },
-    // Process calls: every one is on this list by its whole call, arguments and options included (item 43), with what it runs and why that can't delete.
+    // Process calls: every one is on this list by its whole call, arguments and options included, with what it runs and why that can't delete.
     {
         kind: 'process',
         file: 'lib/catalog/edit-record.ts',
@@ -86,7 +86,7 @@ const ALLOWLIST: readonly Allowed[] = [
         runs: "spawn(process.execPath, [...childArgv(), childEntry()], { stdio: ['pipe', 'pipe', 'pipe'], timeout: CHILD_TIMEOUT_MS })",
         reason: "on photos validate and publish's budget warning: it runs this Node, with no shell, on lib/perf/budgets-cli.ts or its bundle dist/scripts/budgets-cli.mjs (PHOTOS_BUDGETS_CHILD names a test's stand-in), which reads JSON on stdin and writes JSON on stdout. budgets-cli.ts is a shipped file this rail scans, so it can't delete without failing the rail",
     },
-    // Not a delete: globalSlot(), the one read of the global object by a computed key, which the rail can't resolve, so it fails closed and is let past here only (item 48's N4).
+    // Not a delete: globalSlot(), the one read of the global object by a computed key, which the rail can't resolve, so it fails closed and is let past here only.
     {
         kind: 'unresolvable-read',
         file: 'lib/globalSlot.ts',
@@ -105,10 +105,10 @@ const ALLOWLIST: readonly Allowed[] = [
 
 const SCANNED = shippedFiles();
 
-/** What a finding is: a process call, a read the rail can't resolve, or a delete (item 47). */
+/** What a finding is: a process call, a read the rail can't resolve, or a delete. */
 const callKind = (call: string): 'process' | 'unresolvable-read' | 'delete' => (call.startsWith(PROCESS_CALL) ? 'process' : call.endsWith("which the rail can't read") ? 'unresolvable-read' : 'delete');
 
-/** Why an entry's kind doesn't fit its calls, or what a process entry leaves unsaid: none when it fits (items 39a, 43 and 47). */
+/** Why an entry's kind doesn't fit its calls, or what a process entry leaves unsaid: none when it fits. */
 function kindProblems(entry: Allowed): string[] {
     const kind = entry.kind ?? 'delete';
     const problems = entry.calls.filter((call) => callKind(call) !== kind).map((call) => `a ${kind} entry holds ${callKind(call)} call ${call}`);
@@ -140,7 +140,7 @@ function grouped(calls: readonly DeleteCall[]): Map<string, DeleteCall[]> {
 
 // Each test parses the whole shipped tree, some several times, which takes longer than vitest's 5 s default on a loaded runner.
 describe('the delete-call rail', { timeout: 60_000 }, () => {
-    it('scans every source file in the repository but what it excludes by name, each with its reason (item 44)', () => {
+    it('scans every source file in the repository but what it excludes by name, each with its reason', () => {
         expect(SCANNED).toEqual(expect.arrayContaining(['lib/catalog/retention.ts', 'scripts/photos.ts', 'utils/imageOptimizer.ts', 'proxy.ts', 'instrumentation.ts', 'data/artist.ts', 'next.config.mjs']));
         expect(SCANNED.some((file) => file.startsWith('app/'))).toBe(true);
         expect(SCANNED.some((file) => file.startsWith('components/'))).toBe(true);
@@ -201,7 +201,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
         expect(ALLOWLIST.filter((entry) => !found.has(key(entry))).map(key)).toEqual([]);
     });
 
-    it("checks each entry's kind against its calls, and catches each mismatch (item 47)", () => {
+    it("checks each entry's kind against its calls, and catches each mismatch", () => {
         for (const entry of ALLOWLIST) expect(kindProblems(entry), key(entry)).toEqual([]);
         const base = { file: 'lib/x.ts', fn: 'x', reason: 'only on x' };
         // Each mismatch, the positive control: a read entry holding a delete, a delete entry holding a process call or a read, a process entry holding a delete.
@@ -231,7 +231,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
         expect(importers).toEqual([]);
     });
 
-    it('lets a process call past only by its whole call, so changing its arguments fails the rail (items 39a and 43)', () => {
+    it('lets a process call past only by its whole call, so changing its arguments fails the rail', () => {
         // Today the process entries are the owner's editor and, since #199, the budget warning's measuring child.
         expect(ALLOWLIST.filter((entry) => entry.kind === 'process').map(key)).toEqual(['lib/catalog/edit-record.ts shellEditor', 'lib/perf/catalog-budgets.ts measureInChild']);
         const budgets = 'lib/perf/catalog-budgets.ts';
@@ -262,11 +262,11 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
         }
     });
 
-    it('pins every delete by its whole call, so changing what it deletes fails the rail (item 52, D1 and D2)', () => {
+    it('pins every delete by its whole call, so changing what it deletes fails the rail', () => {
         for (const [file, fn, from, to] of [
-            // D1: removeSetAside removing the photo's folder instead of the aside it set.
+            // removeSetAside removing the photo's folder instead of the aside it set.
             ['lib/catalog/retention.ts', 'removeSetAside', 'await fs.promises.rm(aside, { recursive: true, force: true });', 'await fs.promises.rm(path.dirname(aside), { recursive: true, force: true });'],
-            // D2: the staging clear removing all of staging/ instead of one entry: its `dir` is stagingRoot(root), and so is stagingRoot(root) written out.
+            // The staging clear removing all of staging/ instead of one entry: its `dir` is stagingRoot(root), and so is stagingRoot(root) written out.
             ['lib/identity/derivatives.ts', 'clearStagingEntry', 'await fs.promises.rm(target, { recursive: true, force: true });', 'await fs.promises.rm(dir, { recursive: true, force: true });'],
             ['lib/identity/derivatives.ts', 'clearStagingEntry', 'await fs.promises.rm(target, { recursive: true, force: true });', 'await fs.promises.rm(stagingRoot(root), { recursive: true, force: true });'],
             // And an option added is a change too.
@@ -281,7 +281,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
         }
     });
 
-    it('scans a source file that is new and not yet added, and leaves a git-ignored one out (item 54)', () => {
+    it('scans a source file that is new and not yet added, and leaves a git-ignored one out', () => {
         const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rail-others-'));
         const git = (...args: string[]) => execFileSync('git', args, { cwd: root, stdio: 'pipe' });
         git('init', '--quiet');
@@ -295,7 +295,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
         expect(shippedFiles(root)).toEqual(['lib/tracked.ts', 'lib/untracked.ts']);
     });
 
-    it('fails on a new process call in every scanned directory, whatever it runs (item 44\'s positive control)', () => {
+    it('fails on a new process call in every scanned directory, whatever it runs', () => {
         const spawning = [
             "import { spawn } from 'node:child_process';\nexport function later(): void {\n    spawn('ls', ['-l']);\n}\n",
             "import { execFileSync } from 'node:child_process';\nexport const version = () => execFileSync('node', ['--version']);\n",
@@ -315,7 +315,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
         for (const text of spawning) expect(passes(scanSource('lib/catalog/edit-record.ts', text)), text).toBe(false);
     });
 
-    it('lets past only globalSlot() as it is: another member on its alias fails the rail (item 48, R2)', () => {
+    it('lets past only globalSlot() as it is: another member on its alias fails the rail', () => {
         const file = 'lib/globalSlot.ts';
         const shipped = fs.readFileSync(path.join(REPO_ROOT, file), 'utf8');
         expect(passes(scanSource(file, shipped))).toBe(true);
@@ -328,7 +328,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
         expect(ALLOWLIST.filter((entry) => entry.kind === 'unresolvable-read').map(key)).toEqual(['lib/globalSlot.ts globalSlot']);
     });
 
-    it('pins who calls each wrapper a delete sits in (item 17)', () => {
+    it('pins who calls each wrapper a delete sits in', () => {
         expect(callersAcross(SCANNED, 'removeSetAside')).toEqual(['lib/catalog/retention.ts runGc.collectTombstoned']);
         expect(callersAcross(SCANNED, 'collectTombstoned')).toEqual(['lib/catalog/retention.ts runGc.held']);
         expect(callersAcross(SCANNED, 'removeAbandonedStaging').map((site) => site.split(' ')[0])).toEqual(['lib/identity/worker.ts']);
@@ -343,7 +343,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
         ]);
     });
 
-    it('lets no shipped caller hand runGc hooks (item 23)', () => {
+    it('lets no shipped caller hand runGc hooks', () => {
         // runGc takes hooks only through runGcCommand's fourth argument, which only tests pass.
         const commands = SCANNED.filter((file) => !file.endsWith('.sh')).flatMap((file) => callSites(file, 'runGcCommand').map((site) => ({ file, args: site.node.arguments.length })));
         expect(commands).toEqual([{ file: 'scripts/photos.ts', args: 3 }]);
@@ -370,11 +370,11 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
         expect(found.filter((call) => !allowed.has(key(call)))).toHaveLength(found.length);
     });
 
-    it("catches each form the second review found it missed, the positive control for item 16", () => {
+    it("catches each form the second review found it missed, the positive control for the rail", () => {
         const fixture = 'test/fixtures/deleteRail/strayForms.ts';
         const found = scanSource(fixture, fs.readFileSync(path.join(REPO_ROOT, fixture), 'utf8'));
         expect(found.map((call) => [call.fn, call.call])).toEqual([
-            // Any load of node:vm (round 8, item 39), node:module or worker_threads (round 9, item 48).
+            // Any load of node:vm, node:module or worker_threads.
             ['<module>', "module node:module, which the rail can't read"],
             ['<module>', "module node:vm, which the rail can't read"],
             ['<module>', "module node:worker_threads, which the rail can't read"],
@@ -396,11 +396,11 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
             ['viaExtraNames', 'fse.emptyDir(dir)'],
             ['viaExtraNames', 'fse.emptyDirSync(dir)'],
             ['Janitor.sweep', 'fs.rmSync(file)'],
-            // Round 4: git clean with options, and git with a list it can't read.
+            // git clean with options, and git with a list it can't read.
             ['viaGitOptions', 'runs a process: cp.execSync(`git -C ${dir} clean -fdx`)'],
             ['viaGitOptions', "runs a process: execFileSync('git', ['-C', dir, 'clean', '-fd'])"],
             ['viaGitOptions', "runs a process: execFileSync('git', args)"],
-            // Shells and interpreters (item 24).
+            // Shells and interpreters.
             ['viaInterpreters', "runs a process: spawnSync('bash', args)"],
             ['viaInterpreters', "runs a process: spawnSync('env', ['FOO=1', 'sh', '-c', code])"],
             ['viaInterpreters', "runs a process: spawnSync('node', ['-e', code])"],
@@ -429,7 +429,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
             ['viaDynamicModule', 'module del'],
             // A child_process function handed on, which it can't follow.
             ['viaHandOff', 'passes on cp.execSync'],
-            // Round 5 (item 27): rm right after a quote.
+            // rm right after a quote.
             ['viaQuotedRm', 'runs a process: cp.execSync(\'bash -c "rm -rf build"\')'],
             ['viaQuotedRm', 'runs a process: cp.execSync("eval \'rm -rf build\'")'],
             ['viaQuotedRm', 'runs a process: cp.execSync(`sh -c \\`rm -rf ${dir}\\``)'],
@@ -472,7 +472,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
             ['viaEval', "eval, which the rail can't read"],
             ['viaEval', "new Function, which the rail can't read"],
             ['viaEval', "new Worker, a Worker, which the rail can't read"],
-            // The controls round 4 left out.
+            // The controls the fourth review left out.
             ['viaMissingControls', 'computed destructure [name]: anything'],
             ['viaMissingControls', 'runs a process: spawnSync(\'sh\', [\'-c\', \'echo "$1"\', \'sh\', x])'],
             // env, sudo, xargs, nice, timeout and npx, resolved first.
@@ -487,7 +487,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
             // mkdtempDisposable removes its folder when disposed.
             ['viaDisposable', "disposable.mkdtempDisposableSync('x')"],
             ['viaDisposable', "disposable.mkdtempDisposable('y')"],
-            // Round 6 (item 31): Reflect.get on child_process.
+            // Reflect.get on child_process.
             ['viaReflectProcess', 'Reflect.get(cp, …)'],
             // exec string commands.
             ['viaExecWords', "runs a process: cp.execSync('bash -s', { input: 'echo hi' })"],
@@ -517,7 +517,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
             ['viaAbsoluteAndAlias', "runs a process: execFileSync('/usr/local/bin/rm', ['-rf', 'x'])"],
             ['viaAbsoluteAndAlias', "runs a process: cp.execSync('/usr/local/bin/rm -rf x')"],
             ['viaAbsoluteAndAlias', "runs a process: execFileSync('git', ['config', 'alias.wipe', '!rm -rf .'])"],
-            // nohup, doas and busybox as wrappers, and npx running rm (M23).
+            // nohup, doas and busybox as wrappers, and npx running rm.
             ['viaMoreWrappers', "runs a process: execFileSync('nohup', ['git', 'clean', '-fd'])"],
             ['viaMoreWrappers', "runs a process: execFileSync('doas', ['git', 'rm', 'x'])"],
             ['viaMoreWrappers', "runs a process: execFileSync('busybox', ['rm', '-rf', 'x'])"],
@@ -526,7 +526,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
             ['viaVm', "vm.runInNewContext, which the rail can't read"],
             ['viaVm', "vm.runInThisContext, which the rail can't read"],
             ['viaVm', "new vm.Script, which the rail can't read"],
-            // Round 7 (item 37): shell -c scripts, nested interpreters and stdin shells (X16 strengthened).
+            // shell -c scripts, nested interpreters and stdin shells.
             ['viaNestedShellScripts', 'runs a process: spawnSync(\'sh\', [\'-c\', "node -e \\"require(\'fs\').rmSync(\'x\')\\""])'],
             ['viaNestedShellScripts', 'runs a process: spawnSync(\'bash\', [\'-c\', \'python3 -c "print(1)"\'])'],
             ['viaNestedShellScripts', "runs a process: spawnSync('sh', ['-c', 'sh -s'])"],
@@ -547,10 +547,10 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
             ['viaMoreEval', "new (require('node:worker_threads').Worker), a Worker, which the rail can't read"],
             ['viaMoreEval', "module node:worker_threads, which the rail can't read"],
             ['viaMoreEval', "new Spawned, a Worker, which the rail can't read"],
-            // Round 8 (item 39): every process call is a finding, whatever it runs, node --version included.
+            // Every process call is a finding, whatever it runs, node --version included.
             ['nowFindings', "runs a process: cp.execSync('node --version')"],
             ['nowFindings', "runs a process: spawnSync('node', ['--version'])"],
-            // The review's B1 forms: node reading stdin through input, --eval=, -pe, --import data:, -r and a script outside, and a list it can't read.
+            // node reading stdin through input, --eval=, -pe, --import data:, -r and a script outside, and a list it can't read.
             ['viaNodeB1', 'runs a process: spawnSync(\'node\', [], { input: "require(\'fs\').rmSync(\'x\')" })'],
             ['viaNodeB1', 'runs a process: spawnSync(\'node\', [\'--eval=require("fs").rmSync("x")\'])'],
             ['viaNodeB1', 'runs a process: spawnSync(\'node\', [\'-pe\', \'require("fs").rmSync("x")\'])'],
@@ -558,7 +558,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
             ['viaNodeB1', "runs a process: spawnSync('node', ['-r', '/opt/other/wipe.js', '-e', '1'])"],
             ['viaNodeB1', "runs a process: spawnSync('node', ['/opt/other/wipe.js'])"],
             ['viaNodeB1', "runs a process: spawnSync('node', [x])"],
-            // Item 41: a variable given the global object, a member chain ending in one, and satisfies and <T> casts.
+            // A variable given the global object, a member chain ending in one, and satisfies and <T> casts.
             ['viaGlobalForms', "g = globalThis, which the rail can't read"],
             ['viaGlobalForms', "alias = globalThis, which the rail can't read"],
             ['viaGlobalForms', "globalThis.globalThis[n as keyof typeof globalThis], which the rail can't read"],
@@ -580,7 +580,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
             // A computed key on the global object fails closed, however it's cast.
             ['viaComputedGlobal', "globalThis[name as keyof typeof globalThis], which the rail can't read"],
             ['viaComputedGlobal', "(globalThis as unknown as Record<string, unknown>)[name], which the rail can't read"],
-            // Round 9 (item 48): loader and native members on any object, process escaping, members of a global alias, .constructor() and Function, and any Worker.
+            // Loader and native members on any object, process escaping, members of a global alias, .constructor() and Function, and any Worker.
             ['viaLoaderMembers', 'escapes process'],
             ['viaLoaderMembers', "proc.binding, which the rail can't read"],
             ['viaLoaderMembers', "proc['_linkedBinding'], which the rail can't read"],
@@ -604,7 +604,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
         ]);
     });
 
-    it('finds nothing in a Script class the same file declares, or in process read by a member or typeof (items 41 and 48)', () => {
+    it('finds nothing in a Script class the same file declares, or in process read by a member or typeof', () => {
         const fixture = 'test/fixtures/deleteRail/strayForms.ts';
         const found = scanSource(fixture, fs.readFileSync(path.join(REPO_ROOT, fixture), 'utf8'));
         expect(found.filter((call) => call.fn.startsWith('notFindings'))).toEqual([]);
@@ -614,7 +614,7 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
         const fixture = 'test/fixtures/deleteRail/strayModules.ts.txt';
         const found = scanSource(fixture, fs.readFileSync(path.join(REPO_ROOT, fixture), 'utf8'));
         expect(found.map((call) => [call.fn, call.call])).toEqual([
-            // Round 4: subpaths, re-exports, and an alias by import-equals.
+            // Subpaths, re-exports, and an alias by import-equals.
             ['<module>', 'module rimraf'],
             ['<module>', 'module del'],
             ['<module>', 'module fs-extra'],
@@ -624,11 +624,11 @@ describe('the delete-call rail', { timeout: 60_000 }, () => {
             ['<module>', 'module fs-extra/lib/remove'],
             ['<module>', 'module rimraf/dist/sync'],
             ['dyn', 'computed access fsAlias[name]'],
-            // Round 6: default, as the module object itself; re-exports; a data: URL.
+            // default, as the module object itself; re-exports; a data: URL.
             ['viaNamedDefault', 'computed access fsNamed[name]'],
             ['viaDestructuredDefault', 'runs a process: whole.exec(command)'],
             ['viaDotDefault', "computed access (await import('node:fs')).default[name]"],
-            // Round 9 (item 48): node:module, cluster, inspector, repl, wasi and worker_threads, however they're loaded.
+            // node:module, cluster, inspector, repl, wasi and worker_threads, however they're loaded.
             ['<module>', 're-exports node:fs'],
             ['<module>', 're-exports node:child_process'],
             ['viaData', "import() of a data: URL, which the rail can't read"],

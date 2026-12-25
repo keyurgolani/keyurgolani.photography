@@ -195,7 +195,7 @@ describe("a series' sequence", () => {
         await press(down);
         expect(down).toHaveFocus();
         const on = within(sequence()).getAllByRole('button').filter((button) => button.getAttribute('aria-disabled') !== 'true');
-        // It shows at its new place already, where further presses move it on (m-383). A number only opens its form, whose own buttons are off.
+        // It shows at its new place already, where further presses move it on. A number only opens its form, whose own buttons are off.
         expect(on.filter((button) => button.dataset.control !== 'place').map((button) => button.getAttribute('aria-label'))).toEqual(['Move up: 2. Ferry at dawn', 'Move down: 2. Ferry at dawn']);
         await press(screen.getByRole('button', { name: 'Remove: 1. harbor-2.jpg' }));
         expect(sent.forms).toHaveLength(1);
@@ -544,7 +544,7 @@ describe('chapters', () => {
         expect(form.getByLabelText('Chapter title')).toHaveValue('');
     });
 
-    it('keeps a typed title and its start in the tab, for its own series, until the chapter is added (left-2)', async () => {
+    it('keeps a typed title and its start in the tab, for its own series, until the chapter is added', async () => {
         const note = 'Not saved yet. Kept in this tab.';
         const show = (id: string, photos = order().photos) => render(<ChapterEditor seriesId={id} order={order({ photos })} activeRevisionId={LIVE} />);
         const form = () => within(screen.getByRole('form', { name: 'Add a chapter' }));

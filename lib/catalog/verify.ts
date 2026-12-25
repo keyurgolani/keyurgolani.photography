@@ -392,7 +392,7 @@ async function run(root: string, options: VerifyOptions, full: boolean): Promise
 // The record's reader.
 
 /**
- * Why a record reads as damaged (A7 review), so a refusal can say what to
+ * Why a record reads as damaged (#194's review), so a refusal can say what to
  * fix: a file this process can't open, such as one with mode 0600 that
  * belongs to another user, isn't the same problem as a newer build's
  * record or a torn write.
@@ -490,7 +490,7 @@ export async function readVerifyRecord(root: string): Promise<VerifyRecordRead> 
 
 /**
  * Why the record refuses a rollback to `revisionId`, or null when it
- * doesn't (#181's A7): `last-verify` when an entry for it, from any run,
+ * doesn't (#181): `last-verify` when an entry for it, from any run,
  * failed, with that entry's problems; `record-damaged`, with its cause, for
  * any revision while the record can't be read, as rollbackReadiness() reads
  * it. No record, or no entry for it, refuses nothing: that's #117's design,

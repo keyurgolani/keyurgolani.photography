@@ -114,7 +114,7 @@ describe('the curation sink', () => {
         const [event] = (await listEvents(f.root)).events;
         expect(event.suggestions.series).toMatchObject({ value: DRAFT, confidence: 'high', producedAt: new Date(NOW).toISOString(), producedBy: expect.stringMatching(/^rules@[0-9a-f]{12}$/) });
         expect(event.suggestions.series?.evidence.join(' ')).toContain('trips');
-        // #14 (A8): the fixture's series photographs are all captured before this one, so it goes at the end, by date.
+        // #14: the fixture's series photographs are all captured before this one, so it goes at the end, by date.
         expect(event.suggestions.placement).toMatchObject({ value: 'end', confidence: 'medium', producedBy: 'placement@2' });
         expect(event).toMatchObject({ edits: null, decisions: [], reviewedAt: null, reviewedBy: null });
         expect(Object.keys(event.suggestions).sort()).toEqual(['placement', 'series']);
@@ -379,7 +379,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
     return Promise.race([promise, new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms))]);
 }
 
-describe('round 2', () => {
+describe('the sink, after its second review', () => {
     it.skipIf(process.getuid?.() === 0)('fails the delivery on an I/O error reading an event, so the fact retries and the item reopens once it can be read', async () => {
         const f = await fixture({ published: true });
         const published = f.catalog.series[0].photoIds[0];

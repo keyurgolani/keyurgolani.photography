@@ -22,7 +22,7 @@ export interface IdentityStatus {
     failedProfiles: FailedProfile[];
     /** Derivative builds waiting for the worker. */
     pendingJobs: number;
-    /** A6: of those, the ones waiting for a retry of a transient failure (lib/identity/failures.ts). */
+    /** #196: of those, the ones waiting for a retry of a transient failure (lib/identity/failures.ts). */
     retryingJobs: number;
     /** Facts committed but not yet delivered to every sink. */
     pendingFacts: number;

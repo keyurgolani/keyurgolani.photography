@@ -10,7 +10,7 @@ import type { Placement, Suggestions } from './events';
  * Suggestions for a new photograph, from the owner's `curation/rules.json`
  * (CURATION_MODEL.md, "Assignment rules"): a configured folder or a filename
  * tag may suggest a series, and the EXIF capture date may narrow it. The
- * insertion point (#14, A8) is among the series' dated photographs by capture
+ * insertion point (#14) is among the series' dated photographs by capture
  * date, at `medium`; an undated photograph, or a series with no dated
  * photograph, goes at the end at `low`. Everything here is
  * pure and local: it reads nothing but its arguments and makes no network
@@ -88,9 +88,9 @@ export interface SuggestInput {
     knownSeries: ReadonlySet<string>;
     /** Their titles, for the evidence. */
     seriesTitles?: ReadonlyMap<string, string>;
-    /** Each series' photographs in authored order, with the capture date #10 read for each, or null (#14, A8). */
+    /** Each series' photographs in authored order, with the capture date #10 read for each, or null (#14). */
     seriesMembers?: ReadonlyMap<string, readonly SeriesMember[]>;
-    /** The photograph being placed, left out of its series' members (A8 review N8). */
+    /** The photograph being placed, left out of its series' members (#201's review). */
     photoId?: string | null;
     producedAt: string;
 }
@@ -101,20 +101,20 @@ export interface SeriesMember {
     capturedDate: string | null;
 }
 
-/** Who makes insertion suggestions. 2 is A8's capture-date rule; 1 was always the end. */
+/** Who makes insertion suggestions. 2 is #201's capture-date rule; 1 was always the end. */
 export const PLACEMENT_PRODUCER = 'placement@2';
 
 /**
- * #14 (A8): where a new photograph goes in a series, by capture date. A dated photograph goes after the last member
+ * #14: where a new photograph goes in a series, by capture date. A dated photograph goes after the last member
  * captured on or before it, in authored order, at `medium`: undated members are passed over, never compared. One
  * captured before every dated member goes just before the first of them, which is the start when that member leads.
  * One after them all goes at the end when the last dated member is last. An undated photograph, or a series with no
  * dated member, goes at the end at `low`. Evidence names dates, never files.
  *
- * Dates are #10's `YYYY-MM-DD` capture dates, the camera's own wall-clock day with no zone (A8 review N9), compared as
+ * Dates are #10's `YYYY-MM-DD` capture dates, the camera's own wall-clock day with no zone (#201's review), compared as
  * text. So two photographs of the same day are a tie, whatever the hour or the zone, and a tie goes after the one
- * already there. `photoId`, the photograph being placed, is left out of `members` when the series already lists it
- * (N8), so it never goes after itself.
+ * already there. `photoId`, the photograph being placed, is left out of `members` when the series already lists it,
+ * so it never goes after itself.
  */
 export function placementFor(capturedDate: string | null, all: readonly SeriesMember[], seriesName: string, producedAt: string, photoId: string | null = null): NonNullable<Suggestions['placement']> {
     const members = photoId === null ? all : all.filter((member) => member.photoId !== photoId);

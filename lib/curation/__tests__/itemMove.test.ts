@@ -6,7 +6,7 @@ import { formStart, movesFrom, moveText } from '../inbox-view';
 import { DRAFT, PUBLISHED } from './curationFixtures';
 import { NO_ID, oneNew } from './itemWorld';
 
-describe('a photograph approved into another series (m-377)', () => {
+describe('a photograph approved into another series', () => {
     const placed = async (into: string) => {
         const w = await oneNew();
         expect(await w.send('approve', { series: into, decorative: 'off', description: 'Boats on sand.' })).toMatchObject({ status: 'done' });

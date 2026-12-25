@@ -28,7 +28,7 @@ import {
     type RestoreAddresses,
 } from '../publish-history';
 
-// #15's 15-4: History's view and copy from 15-2's results, without a data
+// #15: History's view and copy from #15's results, without a data
 // root. The list (kinds, lines, eligibility per row kind, the planning
 // budget's Check, Show older), the impact list, the refusal reasons, and the
 // dialog's answer for every rollback() outcome (spec revision 2).
@@ -96,13 +96,13 @@ const view = (rows: EntryInput[], planned: Record<number, PlanStatus> = {}, show
 describe('times', () => {
     it("name a day and a time in the owner's zone, UTC before the browser says which", () => {
         const text = localize('Published {{day:2026-10-27T03:30:00.000Z}} at {{time:2026-10-27T03:30:00.000Z}}.');
-        // The server's render, and a page without JavaScript, say the time is UTC (build design review P3-5).
+        // The server's render, and a page without JavaScript, say the time is UTC (build design review).
         expect(text).toBe('Published 27 October at 03:30 UTC.');
         expect(localize('Published {{day:2026-10-27T03:30:00.000Z}} at {{time:2026-10-27T03:30:00.000Z}}.', 'America/Los_Angeles')).toBe('Published 26 October at 20:30.');
     });
 });
 
-describe("a review made today (r5 curator-10)", () => {
+describe("a review made today", () => {
     const late = '2026-10-28T00:27:00.000Z';
 
     it("leaves the day out when it's today where the owner is, and keeps an earlier one", () => {
@@ -121,7 +121,7 @@ describe("a review made today (r5 curator-10)", () => {
 });
 
 describe('one convention for dates', () => {
-    // Build design review P2-2: one evening reads as one day on the whole screen, in the owner's zone.
+    // Build design review: one evening reads as one day on the whole screen, in the owner's zone.
     it("names History's day in the owner's zone, as the ledger's, so a late evening isn't the next day", () => {
         const at = '2026-10-28T00:27:00.000Z';
         const rows = [row({ sequence: 1, revision: 1, at, live: true, previous: null, parent: null })];
@@ -136,7 +136,7 @@ describe('the change lines', () => {
         expect(publishWords(changes({ photos: { added: ['a', 'b'], removed: ['c'], changed: [] }, series: { added: [], removed: [], changed: ['s'] } }))).toBe('changed 1 series, added 2 photographs, removed 1');
         expect(restoreWords(changes({ photos: { added: ['a'], removed: ['b', 'c'], changed: [] }, series: { added: [], removed: [], changed: ['s'] } }))).toBe('changed 1 series, removed 2 photographs, brought back 1');
         expect(publishWords(changes({ site: true }))).toBe("changed Home's featured series or the order of series on Work");
-        // Read apart, as the dialog reads them (build design review P3-1).
+        // Read apart, as the dialog reads them (build design review).
         expect(publishWords(changes({ site: true }), { featured: true, order: false })).toBe("changed Home's featured series");
         expect(publishWords(changes({ site: true }), { featured: false, order: true })).toBe('changed the order of series on Work');
         expect(restoreWords(changes({ site: true }), { featured: true, order: true })).toBe("changed Home's featured series, changed the order of series on Work");
@@ -144,7 +144,7 @@ describe('the change lines', () => {
     });
 });
 
-describe('which ones an entry changed (r5 curator-8)', () => {
+describe('which ones an entry changed', () => {
     const names = { series: (id: string) => ({ m: 'Monsoon', w: 'Winter Lights', h: 'Harvest', k: 'Kutch' })[id] ?? id, photo: (id: string) => ({ camels: 'Two camels and a very long road that goes on past the last village', dust: 'Dust', dust2: 'Dust' })[id] ?? id };
     const set = (added: string[] = [], removed: string[] = [], changed: string[] = []) => ({ added, removed, changed });
 
@@ -512,9 +512,9 @@ describe('the done notice', () => {
     });
 });
 
-// #181's A7: a revision whose recorded photos verify failed can't come back from History. The CLI's
+// #181: a revision whose recorded photos verify failed can't come back from History. The CLI's
 // --accept verify.failed is the only override, so History offers no Restore and no box for it.
-describe('a revision a photos verify failed (A7)', () => {
+describe('a revision a photos verify failed (#194)', () => {
     const rows = [
         row({ sequence: 1, revision: 1, previous: null }),
         row({ sequence: 2, revision: 2 }),

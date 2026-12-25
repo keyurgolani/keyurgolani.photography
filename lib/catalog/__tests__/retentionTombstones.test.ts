@@ -27,7 +27,7 @@ import { readTombstones, TOMBSTONE_GRACE_MS, tombstonesDir } from '../tombstones
 import { addAssetRevision, B2, cleanupPurgeTemplates, purgeFixture, quiet, snapshot, stamps, writeOpenEvent, writeRevoke, writeStaging, writeTombstone, type PurgeFixture } from './purgeFixtures';
 
 /**
- * #181's A10: GC's `tombstoned` and `unreferenced` classes, and every one of
+ * #181: GC's `tombstoned` and `unreferenced` classes, and every one of
  * #15's GC fail-safes with its own test: the always-protected set (AC 8)
  * even when tombstoned, the override and its limits, the 7-day grace, a
  * revoke, the dry run, the digest, the plain line before the first delete,
@@ -93,21 +93,21 @@ async function purgeD(built: PurgeFixture): Promise<string> {
 const folderOf = (built: PurgeFixture, photoId: string, assetRevision = built.first[photoId]) => `assets/${photoId}/${assetRevision}`;
 const assetsOf = (root: string) => new Map([...snapshot(root)].filter(([file]) => file.startsWith('assets/')));
 /**
- * What every report says of a folder set aside whole: the owner's real steps
- * (items 25 and 29a). Anything in its place goes into the data root's trash/
+ * What every report says of a folder set aside whole: the owner's real steps.
+ * Anything in its place goes into the data root's trash/
  * with photos gc --set-aside, then the exact rename back.
  */
 function wholeText(aside: string, original: string, occupied: boolean, then = 'then revoke, or rerun photos gc'): string {
-    // A line the owner can run as it stands, from the compose file's own service and data-root path (item 38).
-    // It checks the place is free first, and mv -n never overwrites (item 42).
-    // And says so when it didn't move it (item 51's N5).
+    // A line the owner can run as it stands, from the compose file's own service and data-root path.
+    // It checks the place is free first, and mv -n never overwrites.
+    // And says so when it didn't move it.
     const back = `rename it back with docker compose -f docker-compose.prod.yml run --rm --no-deps -w /data/portfolio image-watcher sh -c '[ ! -e ${original} ] && mv -n ${aside} ${original} || echo "Not moved: something is at ${original} already, or ${aside} is not there."'; ${then}`;
     return occupied
         ? `set aside whole at ${aside}, and something else is at ${original}: set that aside with photos gc --set-aside ${original}, then ${back}`
         : `set aside whole at ${aside}: ${back}`;
 }
 
-/** What every report says to do with a partial or unknown leftover (item 29a). */
+/** What every report says to do with a partial or unknown leftover. */
 const leftoverStep = (aside: string) => `set it aside with photos gc --set-aside ${aside}, then rerun photos gc`;
 
 /** GC's per-run markers for a tombstone, by file name. */
@@ -251,7 +251,7 @@ describe("GC's always-protected set, even when tombstoned (#15's AC 8)", { timeo
         expect(fs.existsSync(path.join(built.root, folderOf(built, built.b, B2)))).toBe(true);
     });
 
-    it('keeps every asset revision of the photos an open Inbox item with no photo ID names (N1)', async () => {
+    it('keeps every asset revision of the photos an open Inbox item with no photo ID names', async () => {
         const built = await fixture();
         await addAssetRevision(built.root, built.d, built.first[built.d], built.profileId, D2);
         // The item's own asset revision is the new file's, which none of the photos it names has.
@@ -428,7 +428,7 @@ describe('a revoke after GC', { timeout: 120_000 }, () => {
     });
 });
 
-describe("GC's per-run markers and revoke (S1)", { timeout: 120_000 }, () => {
+describe("GC's per-run markers and revoke", { timeout: 120_000 }, () => {
     it('writes one marker per run, before the first delete, with each exact path, its bytes and its newest change', async () => {
         const built = await fixture();
         const id = await purgeTwo(built);
@@ -526,7 +526,7 @@ describe("GC's per-run markers and revoke (S1)", { timeout: 120_000 }, () => {
         return id;
     }
 
-    it('lets a revoke through when a recorded folder only grew: a longer file, an extra file, a newer change (item 13)', async () => {
+    it('lets a revoke through when a recorded folder only grew: a longer file, an extra file, a newer change', async () => {
         const built = await fixture();
         const id = await changedAfterMarker(built, (set, file) => {
             fs.appendFileSync(path.join(set, file), 'x');
@@ -535,7 +535,7 @@ describe("GC's per-run markers and revoke (S1)", { timeout: 120_000 }, () => {
         expect((await revoke(built, id)).outcome).toBe('REVOKED');
     });
 
-    it('refuses a revoke when a listed file of a recorded folder is shorter than recorded (item 13)', async () => {
+    it('refuses a revoke when a listed file of a recorded folder is shorter than recorded', async () => {
         const built = await fixture();
         const id = await changedAfterMarker(built, (set, file) => fs.truncateSync(path.join(set, file), 10));
         const refused = await revoke(built, id);
@@ -543,7 +543,7 @@ describe("GC's per-run markers and revoke (S1)", { timeout: 120_000 }, () => {
         expect(refused.message).toContain(folderOf(built, built.d));
     });
 
-    it('refuses a revoke when a listed file of a recorded folder is missing (item 13)', async () => {
+    it('refuses a revoke when a listed file of a recorded folder is missing', async () => {
         const built = await fixture();
         const elsewhere = fs.mkdtempSync(path.join(path.dirname(built.root), 'moved-'));
         const id = await changedAfterMarker(built, (set, file) => fs.renameSync(path.join(set, file), path.join(elsewhere, file)));
@@ -553,7 +553,7 @@ describe("GC's per-run markers and revoke (S1)", { timeout: 120_000 }, () => {
     });
 });
 
-describe('GC deletes by manifest only (S2)', { timeout: 120_000 }, () => {
+describe('GC deletes by manifest only', { timeout: 120_000 }, () => {
     it.each([
         ['beside the sets', (folder: string) => path.join(folder, 'owner-notes.txt')],
         ['inside a set', (folder: string, profileId: string) => path.join(folder, profileId, 'owner-original.jpg')],
@@ -599,7 +599,7 @@ describe('GC deletes by manifest only (S2)', { timeout: 120_000 }, () => {
     });
 });
 
-describe("GC's library guard, by identity (S3)", { timeout: 120_000 }, () => {
+describe("GC's library guard, by identity", { timeout: 120_000 }, () => {
     it('refuses a tombstoned folder that holds the library, the data root still ready', async () => {
         const built = await fixture();
         await purgeD(built);
@@ -626,7 +626,7 @@ describe("GC's library guard, by identity (S3)", { timeout: 120_000 }, () => {
     });
 });
 
-describe('GC sets a folder aside, checks again, then deletes (S4)', { timeout: 120_000 }, () => {
+describe('GC sets a folder aside, checks again, then deletes', { timeout: 120_000 }, () => {
     it('renames a folder aside before the last check, and puts it back when something protects it now', async () => {
         const built = await fixture();
         const id = await purgeD(built);
@@ -682,7 +682,7 @@ describe('GC sets a folder aside, checks again, then deletes (S4)', { timeout: 1
             expect(moved.get(file.replace(folderOf(built, built.d), aside)), file).toBe(value);
         }
 
-        // Item 12: a whole folder set aside isn't permanent. Revoke, status --check and the plan all say how to bring it back.
+        // A whole folder set aside isn't permanent. Revoke, status --check and the plan all say how to bring it back.
         const refused = await revoke(built, id);
         expect(refused.outcome).toBe('SET_ASIDE');
         expect(refused.message).toContain(whole);
@@ -715,7 +715,7 @@ describe('GC sets a folder aside, checks again, then deletes (S4)', { timeout: 1
     });
 });
 
-describe('a delete that fails partway (S5)', { timeout: 120_000 }, () => {
+describe('a delete that fails partway', { timeout: 120_000 }, () => {
     it('reports "partly deleted", stops, and a rerun and a revoke both see it', async () => {
         const built = await fixture();
         const id = await purgeTwo(built);
@@ -742,7 +742,7 @@ describe('a delete that fails partway (S5)', { timeout: 120_000 }, () => {
         const rerun = await gc(built.root, PAST_GRACE);
         expect(rerun.plan?.delete.filter((entry) => entry.class === 'tombstoned')).toEqual([]);
         expect(rerun.plan?.leftovers).toEqual([expect.objectContaining({ path: expect.stringMatching(new RegExp(`^assets/${built.d}/\\.gc-${D2}-`)), state: 'partial' })]);
-        // Item 12: only what's left of a partial delete is permanent, and every place says so.
+        // Only what's left of a partial delete is permanent, and every place says so.
         const permanent = /partly deleted.*permanent.*[Ss]et it aside with photos gc --set-aside assets\/[^ ]+, then rerun photos gc/;
         expect((await command(built.root, [], PAST_GRACE)).out.join('\n')).toMatch(permanent);
         expect((await runStatusCommand({ dataRoot: built.root }, { check: true })).output).toMatch(permanent);
@@ -756,7 +756,7 @@ describe('a delete that fails partway (S5)', { timeout: 120_000 }, () => {
     });
 });
 
-describe("the grace can't be shortened (S6)", { timeout: 120_000 }, () => {
+describe("the grace can't be shortened", { timeout: 120_000 }, () => {
     it('starts the grace from the tombstone file, not a back-dated createdAt', async () => {
         const built = await fixture();
         writeTombstone(built.root, { photoId: built.d, assetRevisions: [built.first[built.d]], createdAt: '2020-01-01T00:00:00.000Z' });
@@ -778,7 +778,7 @@ describe("the grace can't be shortened (S6)", { timeout: 120_000 }, () => {
     });
 });
 
-describe('the fail-safes that had no test (S7)', { timeout: 120_000 }, () => {
+describe('the fail-safes that had no test', { timeout: 120_000 }, () => {
     it('stops, deleting nothing, when assets/ is a symlink while a tombstone stands', async () => {
         const built = await fixture();
         await purgeD(built);
@@ -827,7 +827,7 @@ describe('the fail-safes that had no test (S7)', { timeout: 120_000 }, () => {
     });
 });
 
-describe('when restore stops being possible, in words (S8)', { timeout: 120_000 }, () => {
+describe('when restore stops being possible, in words', { timeout: 120_000 }, () => {
     const PERMANENT = /photos gc --apply deletes .*Once photos gc --apply has deleted a folder a tombstone lists, that takedown is permanent.*can never be rolled back to.*only a backup of the data root brings/;
 
     it("says it in the dry run's kept line for a tombstone still in its grace", async () => {
@@ -848,7 +848,7 @@ describe('when restore stops being possible, in words (S8)', { timeout: 120_000 
     });
 });
 
-describe('a revoke that leaves other takedowns standing (N3)', { timeout: 120_000 }, () => {
+describe('a revoke that leaves other takedowns standing', { timeout: 120_000 }, () => {
     it('says which asset revisions another standing tombstone still takes down', async () => {
         const built = await fixture();
         const id = await purgeD(built);
@@ -892,7 +892,7 @@ describe('gc without --apply only lists (coordinator line 9)', { timeout: 120_00
     });
 });
 
-describe('every stop after the rename puts the folder back (item 14, and the locks)', { timeout: 120_000 }, () => {
+describe('every stop after the rename puts the folder back, the locks included', { timeout: 120_000 }, () => {
     async function stoppedAfterRename(hooks: (built: PurgeFixture) => GcOptions['hooks']) {
         const built = await fixture();
         await purgeD(built);
@@ -948,7 +948,7 @@ describe('every stop after the rename puts the folder back (item 14, and the loc
     });
 });
 
-describe("the library guard's identity half, as a bind mount looks (item 15)", { timeout: 120_000 }, () => {
+describe("the library guard's identity half, as a bind mount looks", { timeout: 120_000 }, () => {
     afterEach(() => vi.restoreAllMocks());
 
     /**
@@ -1005,7 +1005,7 @@ describe("the library guard's identity half, as a bind mount looks (item 15)", {
     });
 });
 
-describe("manifests account for every byte, and the window after the rename is closed (item 19)", { timeout: 120_000 }, () => {
+describe("manifests account for every byte, and the window after the rename is closed", { timeout: 120_000 }, () => {
     async function listedFile(built: PurgeFixture): Promise<string> {
         const set = path.join(built.root, folderOf(built, built.d), built.profileId);
         const manifest = await readDirectoryManifest(set);
@@ -1049,7 +1049,7 @@ describe("manifests account for every byte, and the window after the rename is c
     });
 });
 
-describe('a whole folder set aside beats "reached" (item 21)', { timeout: 120_000 }, () => {
+describe('a whole folder set aside beats "reached"', { timeout: 120_000 }, () => {
     /**
      * The reviewer's scenario: run A sets D's folder aside, and a rebuilt copy
      * lands in its place, so A's put-back fails ENOTEMPTY and A exits 4.
@@ -1103,7 +1103,7 @@ describe('a whole folder set aside beats "reached" (item 21)', { timeout: 120_00
     });
 });
 
-describe("the files GC compares (item 23)", { timeout: 120_000 }, () => {
+describe("the files GC compares", { timeout: 120_000 }, () => {
     it('gives a plan whose folders differ only in their files another digest', () => {
         const entry: GcEntry = { class: 'tombstoned', path: `assets/ph_00000000-0000-4000-8000-000000000001/sha256-${'a'.repeat(64)}`, rule: 'gc.tombstoned.past-grace', bytes: 10, newestMs: 1, tombstoneIds: [`tomb_${UUID}`], files: [{ name: 'p_0000000000000001/manifest.json', bytes: 300 }, { name: 'p_0000000000000001/w400.webp', bytes: 10 }] };
         const other = { ...entry, files: [{ name: 'p_0000000000000001/manifest.json', bytes: 301 }, { name: 'p_0000000000000001/w400.webp', bytes: 10 }] };
@@ -1130,7 +1130,7 @@ describe("the files GC compares (item 23)", { timeout: 120_000 }, () => {
     });
 });
 
-describe("the owner's way out, followed step by step (item 25)", { timeout: 120_000 }, () => {
+describe("the owner's way out, followed step by step", { timeout: 120_000 }, () => {
     /** Run A sets D aside, a rebuilt copy lands in its place, and A's put-back fails ENOTEMPTY. Returns the aside. */
     async function stuck(built: PurgeFixture) {
         const id = await purgeD(built);
@@ -1181,8 +1181,8 @@ describe("the owner's way out, followed step by step (item 25)", { timeout: 120_
     });
 });
 
-describe("item 21's reporting (item 26)", { timeout: 120_000 }, () => {
-    it('S1: a delete that fails before removing anything leaves the folder whole, reported as whole, not partly deleted', async () => {
+describe("what is reported of a folder set aside whole", { timeout: 120_000 }, () => {
+    it('a delete that fails before removing anything leaves the folder whole, reported as whole, not partly deleted', async () => {
         const built = await fixture();
         const id = await purgeD(built);
         const planned = await gc(built.root, PAST_GRACE);
@@ -1198,7 +1198,7 @@ describe("item 21's reporting (item 26)", { timeout: 120_000 }, () => {
         expect((await revoke(built, id)).outcome).toBe('SET_ASIDE');
     });
 
-    it('S2: one folder reached and another set aside whole keeps ALREADY_COLLECTED, and names the whole one to rename back and rerun gc', async () => {
+    it('one folder reached and another set aside whole keeps ALREADY_COLLECTED, and names the whole one to rename back and rerun gc', async () => {
         const built = await fixture();
         const id = await purgeTwo(built);
         const planned = await gc(built.root, PAST_GRACE);
@@ -1213,7 +1213,7 @@ describe("item 21's reporting (item 26)", { timeout: 120_000 }, () => {
         const refused = await revoke(built, id);
         expect(refused.outcome).toBe('ALREADY_COLLECTED');
         expect(refused.message).toContain(folderOf(built, built.d));
-        // Item 30: revoke, status, the plan and GC's own stop all say "then rerun photos gc", never "revoke", since a folder of the tombstone was reached.
+        // Revoke, status, the plan and GC's own stop all say "then rerun photos gc", never "revoke", since a folder of the tombstone was reached.
         const said = wholeText(aside, folderOf(built, built.d, D2), false, 'then rerun photos gc');
         expect(refused.message).toContain(said);
         expect(run.message).toContain(said);
@@ -1221,7 +1221,7 @@ describe("item 21's reporting (item 26)", { timeout: 120_000 }, () => {
         expect((await command(built.root, [], PAST_GRACE)).out.join('\n')).toContain(said);
     });
 
-    it("M7: a partial leftover with an incomplete copy in its place reads permanent in revoke, status and the plan", async () => {
+    it("a partial leftover with an incomplete copy in its place reads permanent in revoke, status and the plan", async () => {
         const built = await fixture();
         const id = await purgeD(built);
         const saved = fs.mkdtempSync(path.join(path.dirname(built.root), 'saved-'));
@@ -1245,7 +1245,7 @@ describe("item 21's reporting (item 26)", { timeout: 120_000 }, () => {
         }
     });
 
-    it("S3 and S4: a partial leftover isn't permanent while the folder's place holds what was recorded, revoke, status and the plan agree, and it keeps the folder", async () => {
+    it("a partial leftover isn't permanent while the folder's place holds what was recorded, revoke, status and the plan agree, and it keeps the folder", async () => {
         const built = await fixture();
         const id = await purgeD(built);
         const saved = fs.mkdtempSync(path.join(path.dirname(built.root), 'saved-'));
@@ -1276,11 +1276,11 @@ describe("item 21's reporting (item 26)", { timeout: 120_000 }, () => {
     });
 });
 
-describe('a .gc- name GC only half reads keeps the folder (item 28)', { timeout: 120_000 }, () => {
+describe('a .gc- name GC only half reads keeps the folder', { timeout: 120_000 }, () => {
     it.each([
         ['a revision but no run', (built: PurgeFixture) => `.gc-${built.first[built.d]}-not-a-run`],
         ['no revision at all', () => '.gc-left-by-hand'],
-        // M10: a full revision with junk run straight on, no dash.
+        // A full revision with junk run straight on, no dash.
         ['a revision with junk after it', (built: PurgeFixture) => `.gc-${built.first[built.d]}junk`],
     ])('keeps the tombstoned folder for %s', async (_what, name) => {
         const built = await fixture();
@@ -1292,7 +1292,7 @@ describe('a .gc- name GC only half reads keeps the folder (item 28)', { timeout:
     });
 });
 
-describe('photos gc --set-aside, the data root trash/ (item 29a)', { timeout: 120_000 }, () => {
+describe('photos gc --set-aside, the data root trash/', { timeout: 120_000 }, () => {
     afterEach(() => vi.restoreAllMocks());
 
     async function setAside(built: PurgeFixture, target: string, now = PAST_GRACE) {
@@ -1446,7 +1446,7 @@ describe('photos gc --set-aside, the data root trash/ (item 29a)', { timeout: 12
         expect(output).not.toMatch(/\brm\b/);
     });
 
-    it('says when trash/ is a symlink or a file, and gives a count, not a walk, for more than 20 entries (item 38)', async () => {
+    it('says when trash/ is a symlink or a file, and gives a count, not a walk, for more than 20 entries', async () => {
         const built = await fixture();
         const elsewhere = fs.mkdtempSync(path.join(path.dirname(built.root), 'elsewhere-'));
         fs.symlinkSync(elsewhere, path.join(built.root, 'trash'));
@@ -1462,7 +1462,7 @@ describe('photos gc --set-aside, the data root trash/ (item 29a)', { timeout: 12
     });
 });
 
-describe("--set-aside keeps what GC keeps, and refuses what it can't move safely (items 34 to 36)", { timeout: 120_000 }, () => {
+describe("--set-aside keeps what GC keeps, and refuses what it can't move safely", { timeout: 120_000 }, () => {
     afterEach(() => vi.restoreAllMocks());
 
     async function setAside(built: PurgeFixture, target: string, hooks?: { beforeRename?(): void; afterRename?(): void }) {
@@ -1497,7 +1497,7 @@ describe("--set-aside keeps what GC keeps, and refuses what it can't move safely
         const built = await fixture();
         writeTombstone(built.root, { photoId: built.a, assetRevisions: [built.first[built.a]], createdAt: new Date(T0).toISOString() });
         const text = await refused(built, folderOf(built, built.a), /PROTECTED: .*the live revision, rev_[0-9a-f]{64}, shows it/);
-        // Item 42: what to do about it.
+        // What to do about it.
         expect(text).toContain('Settle that, or wait for it, then run photos gc --set-aside again.');
     });
 
@@ -1644,7 +1644,7 @@ describe("--set-aside keeps what GC keeps, and refuses what it can't move safely
     });
 });
 
-describe('--set-aside against the writers that make holders (items 40, 40a and 42)', { timeout: 120_000 }, () => {
+describe('--set-aside against the writers that make holders', { timeout: 120_000 }, () => {
     afterEach(() => vi.restoreAllMocks());
 
     async function setAside(built: PurgeFixture, target: string, hooks?: { beforeRename?(): void | Promise<void>; afterRename?(): void | Promise<void> }) {
@@ -1801,7 +1801,7 @@ describe('--set-aside against the writers that make holders (items 40, 40a and 4
     });
 });
 
-describe("--set-aside's dot and dirname guard, each half on its own (item 42)", () => {
+describe("--set-aside's dot and dirname guard, each half on its own", () => {
     const photoDir = path.join(path.sep, 'data', 'assets', 'ph_00000000-0000-4000-8000-000000000001');
     it.each([
         ['.', 'dot'],
@@ -1815,7 +1815,7 @@ describe("--set-aside's dot and dirname guard, each half on its own (item 42)", 
     });
 });
 
-describe('--set-aside, round 9: lock order and wait, the status of a blocked put-back, and the gaps (items 45, 46, 49, 50 and 51)', { timeout: 120_000 }, () => {
+describe('--set-aside: lock order and wait, the status of a blocked put-back, and the gaps', { timeout: 120_000 }, () => {
     afterEach(() => vi.restoreAllMocks());
 
     type Hooks = { beforeRename?(): void | Promise<void>; afterRename?(): void | Promise<void>; afterLock?(name: string): void | Promise<void> };
@@ -1871,7 +1871,7 @@ describe('--set-aside, round 9: lock order and wait, the status of a blocked put
         const target = `assets/${f.fresh[1]}/${f.revisionOf(f.fresh[1])}`;
         const curationLock = path.join(f.root, 'locks', `${CURATION_LOCK}.lock`);
         let approving: ReturnType<typeof approveEvent> | null = null;
-        // The overlap, made for real (item 53): once --set-aside holds the catalog lock, an approve starts and takes the curation lock
+        // The overlap, made for real: once --set-aside holds the catalog lock, an approve starts and takes the curation lock
         // before --set-aside goes on. Approve then wants the authored lock. Under the old order (catalog, authored, curation) --set-aside
         // would hold authored and wait for curation, approve would hold curation and wait for authored, and both would time out.
         const setAsideRun = await setAside(f, target, { afterLock: async (name) => {
@@ -1892,7 +1892,7 @@ describe('--set-aside, round 9: lock order and wait, the status of a blocked put
         ['the catalog lock', () => CATALOG_LOCK],
         ['the curation lock', () => CURATION_LOCK],
         ['the authored lock', () => AUTHORED_LOCK],
-    ])('50 (L4): checks %s is still held just before the rename', async (_what, lock) => {
+    ])('checks %s is still held just before the rename', async (_what, lock) => {
         const built = await fixture();
         await purgeD(built);
         fs.mkdirSync(path.join(built.root, 'trash'));
@@ -1906,7 +1906,7 @@ describe('--set-aside, round 9: lock order and wait, the status of a blocked put
     /** Every path but curation/, staging/, trash/ and locks/, which a test writes there or the run may make. */
     const kept = (root: string) => new Map([...snapshot(root)].filter(([file]) => !/^(?:curation|staging|trash|locks)(?:\/|$)/.test(file)));
 
-    it('50 (P4): puts the folder back, exit 4, when the holders scan fails after the rename', async () => {
+    it('puts the folder back, exit 4, when the holders scan fails after the rename', async () => {
         const built = await fixture();
         await purgeD(built);
         const folder = path.join(built.root, folderOf(built, built.d));
@@ -1919,7 +1919,7 @@ describe('--set-aside, round 9: lock order and wait, the status of a blocked put
         expect(kept(built.root)).toEqual(before);
     });
 
-    it('50 (P2, P3): an empty folder in its place blocks the put-back too, and the folder in trash/ is the very one it moved', async () => {
+    it('an empty folder in its place blocks the put-back too, and the folder in trash/ is the very one it moved', async () => {
         const built = await fixture();
         await purgeD(built);
         const folder = path.join(built.root, folderOf(built, built.d));
@@ -1978,7 +1978,7 @@ describe('--set-aside, round 9: lock order and wait, the status of a blocked put
         expect(text).toMatch(/photos status lists it/);
     });
 
-    it('51 (N1): makes trash/ synchronously, in the same tick as the rename', async () => {
+    it('makes trash/ synchronously, in the same tick as the rename', async () => {
         const built = await fixture();
         await purgeD(built);
         const trash = path.join(fs.realpathSync(built.root), 'trash');

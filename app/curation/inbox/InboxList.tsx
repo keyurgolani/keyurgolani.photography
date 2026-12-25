@@ -33,10 +33,10 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const rowHref = (item: Pick<InboxItem, 'id'>, query: InboxQuery) => `/curation/inbox${inboxQueryString(query, { item: item.id })}#item`;
 
 /**
- * #14 (A8): a row's checkbox for the bulk actions, beside its link, never in it. It sends the row's item and the
+ * #14: a row's checkbox for the bulk actions, beside its link, never in it. It sends the row's item and the
  * version the page showed, and it's keyed by both, so a row the refresh after an action moved on starts unchecked.
  * It belongs to the bulk form by its `form` attribute, so the rows stay in the list's own lists, where they were
- * before A8. A row no bulk action can take keeps the column, empty, so the rows stay aligned.
+ * before #201. A row no bulk action can take keeps the column, empty, so the rows stay aligned.
  */
 function Pick({ item, label, pickable }: { item: InboxItem; label: string; pickable: boolean }) {
     if (!pickable) return <span className={styles.pickSpacer} aria-hidden="true" />;
@@ -128,7 +128,7 @@ function Rows({ items, label, row, heading }: { items: readonly InboxItem[]; lab
     ));
 }
 
-/** #14 (A8): the Status and Type filters, a plain GET of the page, so they work before the page hydrates. */
+/** #14: the Status and Type filters, a plain GET of the page, so they work before the page hydrates. */
 function Filters({ query }: { query: InboxQuery }) {
     const filtered = query.status !== null || query.type !== null;
     return (
@@ -170,7 +170,7 @@ function Filters({ query }: { query: InboxQuery }) {
     );
 }
 
-/** #14 (A8): Previous and Next page, which keep the filters, and where this page is. Only when there's more than one. */
+/** #14: Previous and Next page, which keep the filters, and where this page is. Only when there's more than one. */
 function Pager({ query, page, pages }: { query: InboxQuery; page: number; pages: number }) {
     if (pages <= 1) return null;
     const at = (n: number) => `/curation/inbox${inboxQueryString({ ...query, page: n })}`;
@@ -200,7 +200,7 @@ function Pager({ query, page, pages }: { query: InboxQuery; page: number; pages:
  */
 export default function InboxList({ view, listView = false, query = ANY_QUERY }: { view: ReadyView; listView?: boolean; query?: InboxQuery }) {
     const selectedId = view.selected?.id ?? null;
-    // #14 (A8): the filters keep some items, 50 to a page, in the list's order, and the groups split what's shown.
+    // #14: the filters keep some items, 50 to a page, in the list's order, and the groups split what's shown.
     const shown = listPage(view.items, query);
     const listQuery: InboxQuery = { ...query, page: shown.page };
     const filtered = query.status !== null || query.type !== null;
@@ -281,7 +281,7 @@ export default function InboxList({ view, listView = false, query = ANY_QUERY }:
                     // A plain GET of the page: it reads the inbox again and changes nothing. It keeps an open item open; the list view
                     // opens none, so a phone stays on the list (a wide screen's plain URL selects the same first item again).
                     <form method="get" action="/curation/inbox">
-                        {/* #14 (A8): the filters and the page stay as they are. */}
+                        {/* #14: the filters and the page stay as they are. */}
                         {listQuery.status ? <input type="hidden" name="status" value={listQuery.status} /> : null}
                         {listQuery.type ? <input type="hidden" name="type" value={listQuery.type} /> : null}
                         {listQuery.page > 1 ? <input type="hidden" name="page" value={listQuery.page} /> : null}

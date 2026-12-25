@@ -56,12 +56,12 @@ function expectRingOnScreenAndAbove(ring: Awaited<ReturnType<typeof ringOf>>, wh
     expect(ring.overlay.content, `${what}'s ring is an overlay`).not.toBe('none');
     expect([ring.overlay.position, ring.overlay.zIndex], `${what}'s ring sits above the print`).toEqual(['absolute', '1']);
     expect(ring.overlay.shadow, `${what}'s ring: the white line and the dark band (P1-1)`).toMatch(/rgb\(255, 255, 255\).*inset.*rgb\(0, 0, 0\).*inset/);
-    // The outline stays, transparent, for forced colours (C2-1b).
+    // The outline stays, transparent, for forced colours.
     expect(ring.outline.style, `${what}'s outline is kept for forced colours`).not.toBe('none');
 }
 
 /**
- * A Work entry's ring (#171, B3): the focus token on its title link's ::after, which covers the whole entry. The white
+ * A Work entry's ring (#171): the focus token on its title link's ::after, which covers the whole entry. The white
  * outline sits inset at the target's edge over the black band inside it, in a layer above the print, so the screen's
  * edge, which the cover meets, never clips it, and the link's own box draws nothing.
  */
@@ -136,7 +136,7 @@ for (const viewport of VIEWPORTS) {
         await page.keyboard.press('Tab');
         await cover.evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
         expectRingOnScreenAndAbove(await ringOf(cover), 'the series cover');
-        // Focus wins over hover: with the pointer on the focused cover too, the ring stays (M6).
+        // Focus wins over hover: with the pointer on the focused cover too, the ring stays.
         await cover.hover();
         expectRingOnScreenAndAbove(await ringOf(cover), 'the focused series cover under the pointer');
         // Forced colours drop the shadows, and the inset outline then shows in the system's colour.
@@ -190,7 +190,7 @@ test("the series cover's hover mark draws above the print, and a missing photogr
     expect(hover.content, 'an overlay').not.toBe('none');
     expect(hover.zIndex).toBe('1');
     expect(hover.shadow).toMatch(/rgba\(255, 255, 255, 0\.4\).*inset/);
-    // A thumbnail whose image fails: the box keeps its edge and its diagonal in the strong rule (C2-6.5).
+    // A thumbnail whose image fails: the box keeps its edge and its diagonal in the strong rule.
     const missing = page.locator('section[aria-labelledby="series-sequence"] [data-photo="unavailable"]').first();
     // Its WebP retry fails too (#6).
     await failImage(page, 'section[aria-labelledby="series-sequence"] ol li a img', missing);

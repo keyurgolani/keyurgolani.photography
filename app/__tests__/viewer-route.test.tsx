@@ -231,7 +231,7 @@ describe('the Viewer route', () => {
         expect(page).toMatch(/<h2[^>]*>Route title one<\/h2>/);
         expect(page).toContain('Route caption one.');
         expect(page).toContain('Route description one.');
-        // Close goes back to this photograph in its series (B5): seriesHref(slug, { focusPhotoId }).
+        // Close goes back to this photograph in its series (#195): seriesHref(slug, { focusPhotoId }).
         expect(page).toContain(`href="/work/route-a?photo=${P[0]}"`);
         expect(page).not.toContain('href="/work/route-a"');
         expect(page).toContain(`href="/work/route-a/photo/${P[1]}"`);
@@ -242,7 +242,7 @@ describe('the Viewer route', () => {
         expect(page).toMatch(/<img[^>]*src="\/media\/[^"]+\/w1200\.webp"/);
     });
 
-    it('names the photograph shown in Close\'s link at every position (B5)', async () => {
+    it('names the photograph shown in Close\'s link at every position (#195)', async () => {
         for (const photoId of [P[1], P[2]]) expect(html(await answer('route-a', photoId)), photoId).toContain(`href="/work/route-a?photo=${photoId}"`);
     });
 

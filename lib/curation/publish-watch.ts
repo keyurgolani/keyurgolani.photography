@@ -1,7 +1,7 @@
 import type { RevisionFacts, ScreenView, WatchAnswer } from './publish-facts';
 
 /**
- * A9's watch on the Publish screen (#182): while the page is open it asks
+ * #198's watch on the Publish screen (#182): while the page is open it asks
  * the server again, every 60 s and when the tab comes back, which rows are
  * stale now and whether the live revision moved, and the one live region
  * says what changed since the page loaded. Client-safe and pure apart from
@@ -20,7 +20,7 @@ import type { RevisionFacts, ScreenView, WatchAnswer } from './publish-facts';
  *   the base moved, since only a reload shows the new ledger. A session
  *   that ended is an error like any other: proxy.ts answers the action
  *   with a plain 401, the call rejects with the page left as it is, and
- *   the watch backs off and stops without a word (A9 review, A9 CI fix).
+ *   the watch backs off and stops without a word (#198's review, #198's CI fix).
  */
 
 export const WATCH_INTERVAL_MS = 60_000;

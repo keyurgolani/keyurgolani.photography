@@ -620,7 +620,7 @@ describe('leave in draft after a confirm', { timeout: 60_000 }, () => {
         const ready = await shown(w);
         expect(ready.replacement).toEqual({ draft: 'other', live: false, decideLater: 'keeps' });
         expect(ready.primaryUnavailable).toBe(REPLACEMENT_HINT.keeps);
-        // Both pictures, each its own version's (fc-27), until the new one is live.
+        // Both pictures, each its own version's, until the new one is live.
         const both = { live: expect.stringContaining(`/${w.a}/`), next: expect.stringContaining(`/${w.b}/`) };
         expect(ready.versions).toEqual(both);
 
@@ -647,7 +647,7 @@ describe('leave in draft after a confirm', { timeout: 60_000 }, () => {
         expect(open.primaryUnavailable).not.toBe(ready.primaryUnavailable);
         expect((await photoRecord(w)).assetRevision).toBe(w.b);
 
-        // Published, the live revision serves the new version too. 16-1's review gate holds a reopened item's
+        // Published, the live revision serves the new version too. #16's review gate holds a reopened item's
         // bytes back from a publish, so the item is confirmed again first.
         expect(await confirm(w, await w.event())).toMatchObject({ ok: true });
         const live = await publish({ dataRoot: w.root, actor: OWNER, logger: { log: () => undefined } });
@@ -1087,7 +1087,7 @@ describe('an older revision\'s bytes', { timeout: 60_000 }, () => {
         const revert = await w.event(replacementEventId(w.p, w.a));
         expect(revert.candidate).toMatchObject({ state: 'ready' });
         // B's item is moot now: the source holds A again, which the record pins, so the watcher closed it as
-        // reverted (A5, which A1's review asked to name better than moved), and confirm refuses it. So does A's own.
+        // reverted (#192, which #186's review asked to name better than moved), and confirm refuses it. So does A's own.
         const stale = await w.event();
         expect(stale.decisions.at(-1)).toMatchObject({ action: 'close', by: 'watcher', reason: CLOSE_REASONS.reverted, resolution: 'reverted' });
         expect(revert.decisions.at(-1)).toMatchObject({ action: 'close', by: 'watcher', reason: CLOSE_REASONS.reverted, resolution: 'reverted' });
@@ -1360,7 +1360,7 @@ describe('a replacement superseded by newer bytes (#17)', { timeout: 60_000 }, (
         expect(back.status).toBe('open');
         expect(back.candidate).toBeUndefined();
         expect(back.decisions.at(-1)).toMatchObject({ action: 'reopen', by: 'watcher', reason: REOPEN_REASONS.back });
-        // Going back to B reverts C (A5): its close says so, rather than moved.
+        // Going back to B reverts C (#192): its close says so, rather than moved.
         expect((await w.event(replacementEventId(w.p, c))).decisions.at(-1)).toMatchObject({ action: 'close', reason: CLOSE_REASONS.reverted, resolution: 'reverted' });
         expect(await openReplacements(w)).toEqual([w.eventId]);
         expect(await w.build(w.job(w.b))).toMatchObject({ status: 'ready' });

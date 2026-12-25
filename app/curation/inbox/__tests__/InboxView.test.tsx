@@ -55,7 +55,7 @@ vi.mock('../actions', () => {
         resolveItem: make('resolve'),
         leaveOutItem: make('leaveOut'),
         listAgainItem: make('listAgain'),
-        // #14's A8: the list's bulk form. InboxScreen.test.tsx checks what it sends.
+        // #14: the list's bulk form. InboxScreen.test.tsx checks what it sends.
         bulkItems: async () => ({ status: 'idle' }),
     };
 });
@@ -202,7 +202,7 @@ describe('the list', () => {
         }
     });
 
-    it('leads each row with its file name, and says the folder its rows share once, above them (m-252)', () => {
+    it('leads each row with its file name, and says the folder its rows share once, above them', () => {
         renderInbox(view({ items: [item(), item({ id: EVT(2), photoId: P(10), shortId: SHORT(10), sourcePath: 'trips/harbor-2.jpg' }), item({ id: EVT(3), photoId: P(11), shortId: SHORT(11), sourcePath: 'top.jpg' }), item({ id: EVT(4), photoId: P(12), shortId: SHORT(12), sourcePath: 'returned/one.jpg' })] }));
         const links = screen.getAllByRole('link', { name: /New photograph/ });
         // The bold slot is what tells the rows apart. The type's title would only say the badge again, so it isn't there.
@@ -239,7 +239,7 @@ describe('the list', () => {
         expect(screen.queryByText(/its suggestion shows here/)).toBeNull();
         expect(screen.queryByRole('form')).toBeNull();
         expect(screen.getAllByText(/Nothing needs a decision/)).toHaveLength(1);
-        // What's next, once the last photograph is decided (m-255).
+        // What's next, once the last photograph is decided.
         expect(screen.getByRole('link', { name: 'Preview & publish' })).toHaveAttribute('href', '/curation/publish');
     });
 
@@ -530,7 +530,7 @@ describe('the detail', () => {
         expect(screen.getByRole('button', { name: 'Reopen' })).toBeInTheDocument();
     });
 
-    it('asks which photograph it is only while an ambiguous item is open, with no command to run (m-257)', () => {
+    it('asks which photograph it is only while an ambiguous item is open, with no command to run', () => {
         const none = { approve: false, edit: false, defer: false, dismiss: false, retry: false, reopen: false, confirm: false, bind: false, archive: false };
         const { unmount } = renderInbox(view({ selected: detail({ type: 'ambiguous', can: { ...none, dismiss: true }, primaryUnavailable: null, match: { candidates: [], open: true, note: null } }) }));
         const question = screen.getByRole('heading', { name: 'Which photograph is this?' }).closest('section') as HTMLElement;
@@ -800,7 +800,7 @@ describe('the forms', () => {
     it('post every form, so a click before hydration never puts the typed text in a URL', () => {
         renderInbox();
         for (const form of document.querySelectorAll('form')) {
-            // Refresh and A8's filters are plain GETs of the page, which carry nothing typed.
+            // Refresh and #201's filters are plain GETs of the page, which carry nothing typed.
             if (form.querySelector('[aria-label="Refresh inbox"]') || form.getAttribute('role') === 'search') continue;
             expect(form.getAttribute('method')).toBe('post');
         }
@@ -1414,7 +1414,7 @@ describe('moving on after a decision', () => {
         carry(null, { from: EVT(1), fromName: 'harbor-1.jpg', message: 'Left harbor-1.jpg for later. Nothing in the draft changed.' });
         renderInbox(view({ items: [item({ status: 'deferred', group: 'deferred' })], needsJudgment: 0, selected: null }), true);
         // Said once: the line that takes focus already says nothing requires judgment.
-        // A8's bulk form has its own named region, empty until a bulk action answers.
+        // #201's bulk form has its own named region, empty until a bulk action answers.
         expect(screen.getAllByRole('status').filter((region) => !region.hasAttribute('aria-label'))).toHaveLength(1);
         expect(screen.getAllByRole('status').find((region) => !region.hasAttribute('aria-label'))).toHaveTextContent(/^Left harbor-1\.jpg for later\. Nothing in the draft changed\.Open harbor-1\.jpg again$/);
         expect(screen.getByRole('status', { name: 'Bulk answer' })).toBeEmptyDOMElement();
@@ -1667,7 +1667,7 @@ describe('the watcher notice (#14)', () => {
 });
 
 describe("the poll's word that the open item changed", () => {
-    it('blames another tab or the command line, unless a press here got no answer: then it may be that one (m-424)', async () => {
+    it('blames another tab or the command line, unless a press here got no answer: then it may be that one', async () => {
         const changed = (id: string) => act(async () => void window.dispatchEvent(new CustomEvent(ITEM_CHANGED_EVENT, { detail: { id, version: 3 } })));
         const mine = view({ items: [item({ id: EVT(77) })], selected: detail({ id: EVT(77) }) });
         const first = renderInbox(mine);

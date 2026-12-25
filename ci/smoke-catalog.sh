@@ -596,7 +596,7 @@ grep -qF -- "[photos] WRONG_OWNER: photos gc --set-aside runs as uid 0, but uid 
 published_listing "$TMP/published-after-set-aside.txt" "$target"
 diff -u "$TMP/published-before-gc.txt" "$TMP/published-after-set-aside.txt" || fail "photos gc --set-aside as root wrote under the published root."
 [ "$(locks_mtime)" = "$locks_before" ] || fail "photos gc --set-aside as root took a lock: locks/'s mtime went from $locks_before to $(locks_mtime)."
-# Round 3b: a dry run that takes a lock to read writes a lock file, so gc's dry run as root refuses too.
+# A dry run that takes a lock to read writes a lock file, so gc's dry run as root refuses too.
 gc_root_code=0
 photos_as_root gc >"$TMP/gc-as-root.txt" 2>&1 || gc_root_code=$?
 [ "$gc_root_code" = 1 ] || fail "photos gc's dry run as root exited $gc_root_code, expected 1: $(cat "$TMP/gc-as-root.txt")"

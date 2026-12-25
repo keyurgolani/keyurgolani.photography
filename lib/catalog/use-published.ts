@@ -11,7 +11,7 @@ import { authoredRecordDir, readActivePointer, readAuthoredRecord, readWorkingLa
 import { AUTHORED_LEASE_MS, AUTHORED_LOCK, AUTHORED_WAIT_MS, AuthoredWriteError, writeAuthoredRecord } from './working-layer-writer';
 
 /**
- * A9's "Use the published value" (#182): the one writer behind the Publish
+ * #198's "Use the published value" (#182): the one writer behind the Publish
  * screen's button and `photos review --use-published`. It puts the live
  * revision's value of one field back into the draft as an authored write,
  * through #13's one write path, so the field is stamped as the curator's
@@ -65,7 +65,7 @@ export async function writePublishedValue(input: UsePublishedInput, options: { w
             }
             const layer = await readWorkingLayer(root);
             const [{ state, inbox }] = await reviewNow(root, ref, [field], { pointer, active, layer });
-            // The same check the screen and photos diff offer by, the new-image guard included (A9 review).
+            // The same check the screen and photos diff offer by, the new-image guard included (#198's review).
             const review = await readReviewContext(root, layer, active.revisionId);
             const value = publishedValueCheck({ record, field, state, inbox, layer, active: active.content, review });
             if (!value.ok) throw new ReviewRefusedError(value.code ?? 'not-clearable', value.why);

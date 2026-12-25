@@ -4,7 +4,7 @@
    aligned inside it. The ground fills the window, with no SiteNav above it,
    and it's dark in both themes, as the rest of the curator is. The notice
    tones and the field and header surfaces are the Inbox's
-   (app/curation/curator.module.css, from #14's 14-3). Every control is at
+   (app/curation/curator.module.css, from #14). Every control is at
    least 44 px (contract rule 5), and hover applies only under a fine pointer
    (rule 3). */
 
@@ -277,8 +277,8 @@
   --login-done-bg: #e5f3eb;
 }
 
-/* Black (OLED): the header and the field are the screen's own black, and the header has no rule (the round 2
-   review's C2-5), so sign-in draws no plain line. The field keeps its white .40 edge, the button is drawn and the
+/* Black (OLED): the header and the field are the screen's own black, and the header has no rule (the
+   round 2 review), so sign-in draws no plain line. The field keeps its white .40 edge, the button is drawn and the
    KG filled through Black's tokens, and the notices keep today's dark tints. */
 :global(html[data-theme='black']) .page {
   --login-header: #000000;

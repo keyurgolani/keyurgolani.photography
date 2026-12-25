@@ -36,11 +36,11 @@ export interface SeriesReturnProps {
     revisionId: string;
     /** Every member that resolves, which bounds #6's extent. */
     total: number;
-    /** The first position of the server's page: 1, or later for `?photo=` (B5), when #6 may load pages before it. */
+    /** The first position of the server's page: 1, or later for `?photo=` (#195), when #6 may load pages before it. */
     firstPosition: number;
     /**
      * The photograph `?photo=` named, as the server found it in this
-     * revision (B5), or null: no parameter, or one that names none of this
+     * revision (#195), or null: no parameter, or one that names none of this
      * series' photographs. The page the server rendered holds it.
      */
     focusPhotoId: string | null;
@@ -121,7 +121,7 @@ function navigationType(): string | undefined {
  *   Viewer then pushes its own entry, and its Previous and Next replace that
  *   one, so this record still names the photograph that opened it.
  * - The URL's `?photo=` comes only from outside: an inbound deep link, or
- *   Close on a directly loaded photograph (B5). With no return record, a
+ *   Close on a directly loaded photograph (#195). With no return record, a
  *   document load or a soft navigation to it focuses that photograph's
  *   entry, in the middle of the view, once per history entry, and only when
  *   the server found it. A photograph the server didn't find gets the plain

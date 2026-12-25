@@ -47,7 +47,7 @@ const spec = (photoId: string, look: Look): TestPhotoSpec => ({ id: photoId, ...
 
 /**
  * The featured series: long enough for one Show more (pages of 100). Home opens on its fifth photograph, a portrait one
- * shown whole, then the next, a landscape one cropped to cover, so its exact check covers both fits (#4, v2.0.0 B7).
+ * shown whole, then the next, a landscape one cropped to cover, so its exact check covers both fits (#4).
  */
 const LONG = Array.from({ length: 130 }, (_, n) => id(n + 1));
 /** Work's other entries, by their cover: every shape and crop, on wide and narrow spans both. */
@@ -260,7 +260,7 @@ for (const screen of Object.keys(PATHS) as Screen[]) {
                 const { page, images, media } = await open(browser, width, path, TARGETS[screen]);
                 try {
                     expect(images.length, `${path} at ${width} px has images to check`).toBeGreaterThan(0);
-                    // Home's check covers a contain slide and a cover one, both mounted (#4, v2.0.0 B7), and an upright phone's, whole.
+                    // Home's check covers a contain slide and a cover one, both mounted (#4), and an upright phone's, whole.
                     if (screen === 'home') {
                         expect(images.map((image) => [image.photoId, image.fit]), `Home at ${width} px mounts its contain opening and the one after it`).toEqual(
                             expect.arrayContaining([[HOME_OPENING, 'contain'], [HOME_NEXT, width === 390 ? 'contain' : 'cover']]),

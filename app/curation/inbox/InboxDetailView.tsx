@@ -171,7 +171,7 @@ function TypeBox({ view, detail }: { view: ReadyView; detail: InboxDetail }) {
             </section>
         );
     }
-    // A6's library item (#14, A8): what it holds back, and how that ends. What happened says the rest.
+    // #196's library item (#14): what it holds back, and how that ends. What happened says the rest.
     if (detail.type === 'library-unavailable' && detail.group !== 'settled') {
         return (
             <section className={styles.box} aria-labelledby="type-box">

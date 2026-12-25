@@ -13,7 +13,7 @@ import { CLAIM_SLOP, PEEK_GAP, SETTLE_SLOW, rubberBand } from '../components/vie
 // #9 PR 2: touch and presentation, on #7's published fixture. Swipes run on
 // the touch projects: real touches through CDP on `mobile`, and synthetic
 // pointer events on `mobile-webkit`, where Playwright sends only whole taps
-// (support/touch.ts). The arrow keys under the open modal (review finding 3)
+// (support/touch.ts). The arrow keys under the open modal
 // run on all three projects, so WebKit's focus after a tap is covered.
 // Reduced motion, 200% zoom, the #1 checks on the modal, and Enter and Space
 // on its buttons run on desktop and mobile, as the contract asks. The page

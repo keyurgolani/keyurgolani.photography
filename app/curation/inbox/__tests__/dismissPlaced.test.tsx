@@ -8,7 +8,7 @@ const item = itemOf((await import('../ItemActions')).default);
 
 beforeEach(freshPage);
 
-describe('Dismiss on a photograph a series holds (gc-1)', () => {
+describe('Dismiss on a photograph a series holds', () => {
     const inKutch: Partial<InboxDetail> = { references: [{ kind: 'series', id: 'ser_kutch' }] };
     const href = `/curation/series/ser_kutch#row-${P(9)}`;
 

@@ -142,7 +142,7 @@ describe('diffCatalog() categories', () => {
                 s.photoIds = [s.photoIds[1], s.photoIds[2], s.photoIds[0]];
                 authoredSeries(w, s.id).photoIds = [...s.photoIds];
             },
-            // A9: the two photographs the move shifts are the series' derived row's `positions`.
+            // #198: the two photographs the move shifts are the series' derived row's `positions`.
             expected: () => [['series', catalog.content.series[0].id, 'derived', 'derived'], ['series', catalog.content.series[0].id, `photoIds[${catalog.content.series[0].photoIds[0]}]`, 'moved']],
         },
         {
@@ -359,7 +359,7 @@ describe('diffCatalog() empty, provenance, and output', () => {
     }
 });
 
-describe('chapters (A9)', () => {
+describe('chapters (#198)', () => {
     /** The active revision with two chapters on the first series, and the working layer and candidate on it. */
     function chaptered(): { w: World; active: RevisionFile } {
         const w = world();
@@ -407,7 +407,7 @@ describe('chapters (A9)', () => {
     });
 });
 
-describe('positions (A9)', () => {
+describe('positions (#198)', () => {
     const derivedRow = (changes: CatalogChange[], seriesId: string) => changes.find((change) => change.record.id === seriesId && change.field === 'derived');
 
     it("puts the photographs a move shifts in the series' derived row, by how far", () => {

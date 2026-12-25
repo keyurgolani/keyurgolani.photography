@@ -51,7 +51,7 @@ function errorText(error: unknown): string {
 /**
  * Read a scanned file once: digest its bytes, then for an image decode it
  * upright to digest its pixels, record its oriented dimensions and raw
- * orientation, and sort its metadata into tiers. A6 review: a file whose
+ * orientation, and sort its metadata into tiers. #196's review: a file whose
  * header says it is over `maxPixels` (MAX_SOURCE_PIXELS) is never decoded.
  * It keeps its header's size and no pixel digest, so it matches by bytes
  * only, and its build fails as `too-large`. Every raw decode gets the cap as

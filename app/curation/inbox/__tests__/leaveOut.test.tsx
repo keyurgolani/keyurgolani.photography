@@ -22,7 +22,7 @@ beforeEach(() => {
 
 const approved = { status: 'approved' as const, group: 'settled' as const, can: { ...CAN, approve: false, edit: false, defer: false, dismiss: false, reopen: true } };
 
-describe('leaving an approved photograph out on purpose (r5 cm-leave-out)', () => {
+describe('leaving an approved photograph out on purpose', () => {
     it("is on the item in no series alone, and its undo in its place once it's left out", async () => {
         const shown = render(item({ ...approved, noSeries: true }));
         expect(screen.queryByRole('button', { name: 'List it again' })).toBeNull();

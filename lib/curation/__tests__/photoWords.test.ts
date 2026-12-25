@@ -13,7 +13,7 @@ import { photoWords, runWordsAction } from '../photo-words';
 import { loadSeriesDetail } from '../series-form';
 import { NO_ID, oneNew } from './itemWorld';
 
-// Round four (m-282): a placed photograph's title, description and caption, changed from its row on the series' page,
+// Round four: a placed photograph's title, description and caption, changed from its row on the series' page,
 // and put back exactly as they were, on a real data root.
 
 const SERIES = 'ser_fixture-00';

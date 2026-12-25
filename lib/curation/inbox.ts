@@ -60,7 +60,7 @@ import { seriesName as seriesTitle } from './series-view';
 import { currentEdits, outdatedWords, recordWords } from './words';
 
 /**
- * Reads the inbox for the curator's page (#14's 14-3): every event, grouped
+ * Reads the inbox for the curator's page (#14): every event, grouped
  * as the page lists them, and the one the URL selects in full. It writes
  * nothing and takes no lock, and what it returns names no host path, only
  * library-relative source paths and IDs. Only app/curation/ loads it, behind
@@ -96,7 +96,7 @@ export function photoThumbnail(registry: Registry | null, photoId: string, asset
     return profileId === undefined ? null : curatorThumbnailUrl(photoId, revision, profileId);
 }
 
-/** Where an item sits, the way `curation list` counts it, from D6's shared placement lookup (lib/curation/placement.ts). */
+/** Where an item sits, the way `curation list` counts it, from the shared placement lookup (lib/curation/placement.ts). */
 function groupOf(event: CurationEvent, waiting: string | null, placed: boolean, unplaced: boolean): ItemGroup {
     if (unplaced) return 'unplaced';
     if (event.status === 'approved' || event.status === 'dismissed' || event.status === 'resolved') return 'settled';
@@ -263,7 +263,7 @@ function factsOf(event: CurationEvent): InboxDetail['facts'] {
     if (facts.sourceFormat) rows.push({ label: 'Format', value: facts.sourceFormat });
     if (facts.folder) rows.push({ label: 'Folder', value: printable(facts.folder) });
     if (facts.duplicateOf) rows.push({ label: 'Same file as', value: facts.duplicateOf });
-    // A6's library item (#14, A8): what the watcher found, in words that name no path.
+    // #196's library item (#14): what the watcher found, in words that name no path.
     if (event.type === 'library-unavailable') {
         const cause = libraryCauseText(facts.library);
         rows.push({ label: 'Cause', value: `${cause[0].toUpperCase()}${cause.slice(1)}` });
@@ -327,7 +327,7 @@ function missingSettles(event: CurationEvent, registry: Registry | null): { bind
 }
 
 /**
- * Which of 14-1's and #17's actions would get past their state and type checks. The
+ * Which of #14's and #17's actions would get past their state and type checks. The
  * action checks again, under the lock. A missing photograph that something
  * still shows can't be dismissed either, and one a bind waits for can't be bound
  * or archived (detailOf() decides those once it knows the references and the bind).
@@ -457,7 +457,7 @@ async function replacementOf(root: string, event: CurationEvent, registry: Regis
     let pinned: string | null;
     let plan: Awaited<ReturnType<typeof readDraftPlan>>;
     try {
-        // 16-1: readDraftPlan() takes the photo record, not its pinned revision, so it can see the confirm stamp.
+        // #16: readDraftPlan() takes the photo record, not its pinned revision, so it can see the confirm stamp.
         const record = await readAuthoredRecord(root, 'photo', photoId);
         pinned = record?.assetRevision ?? null;
         plan = await readDraftPlan(root, event, async () => record, registry);
@@ -656,7 +656,7 @@ async function detailOf(root: string, event: CurationEvent, item: InboxItem, reg
 }
 
 /**
- * m-257: the question an open ambiguous match asks, with the photographs #10 holds its file in doubt between, and for
+ * The question an open ambiguous match asks, with the photographs #10 holds its file in doubt between, and for
  * each why bindAmbiguous() would refuse it now. It reads only; the answer's own checks run again under the lock.
  */
 async function matchOf(root: string, event: CurationEvent, registry: Registry | null, series: readonly SeriesOption[]): Promise<InboxDetail['match']> {
@@ -745,7 +745,7 @@ async function watcherOf(root: string): Promise<InboxWatcher> {
 
 /**
  * Every event as a list row, in the list's order, with the counts the summary line and `curation list` share. The
- * page and the summary route (#14, A8) both read the inbox through this, so they count alike.
+ * page and the summary route (#14) both read the inbox through this, so they count alike.
  */
 async function readItems(root: string) {
     // The sequence first: an item that arrives between the two reads is counted on the next check, never skipped.
@@ -779,7 +779,7 @@ async function readItems(root: string) {
 }
 
 export interface LoadInboxOptions {
-    /** The list's filters (#14, A8): with no item in the URL, the first item they keep that needs judgment opens. */
+    /** The list's filters (#14): with no item in the URL, the first item they keep that needs judgment opens. */
     query?: Pick<InboxQuery, 'status' | 'type'> & Partial<Pick<InboxQuery, 'page'>>;
     /** When the inbox is read, for the age labels. */
     now?: () => number;
@@ -843,7 +843,7 @@ export async function loadItemName(itemId: string): Promise<string | null> {
 }
 
 /**
- * #14 (A8): the summary the Inbox's poll reads through /api/curation/inbox/summary, counted as loadInbox() counts:
+ * #14: the summary the Inbox's poll reads through /api/curation/inbox/summary, counted as loadInbox() counts:
  * the counts, the watcher, how many items there are and how many can't be read, and for `itemId`, the item the page
  * has open, its version and status, so the page can tell it changed. It names no path, file or photo, and writes
  * nothing. A data root that isn't ready is `not-ready`, with nothing else read.
@@ -855,7 +855,7 @@ export async function loadInboxSummary(itemId: string | null, options: Pick<Load
     const readAt = new Date((options.now ?? Date.now)()).toISOString();
     const { events, problems, counts, items, arrivals } = await readItems(root);
     const since = options.since ?? null;
-    // A8 review, 4a: only a cursor this server issued, so a forged or future one is refused, not read as zero arrivals.
+    // #201's review: only a cursor this server issued, so a forged or future one is refused, not read as zero arrivals.
     if (since !== null && !cursorIssued(since, arrivals)) return { state: 'bad-cursor' };
     const arrived = since === null ? null : items.filter((item) => item.group === 'judgment' && !item.held && (arrivals.seqOf.get(item.id) ?? 0) > since).length;
     const open = itemId !== null && EVENT_ID_RE.test(itemId) ? events.find((event) => event.id === itemId) : undefined;

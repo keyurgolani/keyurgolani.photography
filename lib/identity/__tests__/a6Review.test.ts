@@ -26,7 +26,7 @@ import {
 import { sequentialIds } from './reconcileFixtures';
 
 /**
- * A6's review (11-05): the pixel cap before any decode, a library outage
+ * #196's review (11-05): the pixel cap before any decode, a library outage
  * that never fails the queue, the once-per-outage and once-after-a-clean-pass
  * io-error requeues, the backoff that holds, --once and a waiting retry, the
  * classification, the exit to re-bind a share, and io-error items that need
@@ -104,7 +104,7 @@ function manualTimers(): WorkerTimers & { due(): number[] } {
     };
 }
 
-describe('review 1: the pixel cap applies before anything decodes', () => {
+describe('the pixel cap applies before anything decodes', () => {
     it("reads an over-cap file's size from its header and never decodes its pixels", async () => {
         const { lib } = await roots(1);
         const raw = vi.spyOn(sharp.prototype, 'raw');
@@ -137,7 +137,7 @@ describe('review 1: the pixel cap applies before anything decodes', () => {
     });
 });
 
-describe('review 2: a library outage never fails the queue', () => {
+describe('a library outage never fails the queue', () => {
     /** A registry of `count` present photos, each with a pending set, as a pass would leave them. */
     async function queueOf(data: TempDataRoot, count: number): Promise<void> {
         const registry = await readRegistry(data.root);
@@ -290,7 +290,7 @@ function simulatedTimers(start: number) {
     };
 }
 
-describe('review 4: the backoff holds', () => {
+describe('the backoff holds', () => {
     it('makes about six passes in 30 minutes with the root gone and a set pending, not one every 30 s', { timeout: 60_000 }, async () => {
         const { lib } = await roots(1);
         const sim = simulatedTimers(NOW);
@@ -321,7 +321,7 @@ describe('review 4: the backoff holds', () => {
     });
 });
 
-describe('review 5: --once and a retry that waits', () => {
+describe('--once and a retry that waits', () => {
     it('exits 1 through the real run, naming how many builds wait and when', async () => {
         const { data } = await roots(1);
         await passes().run();
@@ -337,7 +337,7 @@ describe('review 5: --once and a retry that waits', () => {
     });
 });
 
-describe('review 6: classification', () => {
+describe('classification', () => {
     it.each([
         'VipsJpeg: Premature end of JPEG file',
         'VipsJpeg: Corrupt JPEG data: 22 extraneous bytes before marker 0xd9',
@@ -381,7 +381,7 @@ describe('review 6: classification', () => {
     });
 });
 
-describe('review 7: an outage the watcher exits to re-bind', { timeout: 60_000 }, () => {
+describe('an outage the watcher exits to re-bind', { timeout: 60_000 }, () => {
     function stepFor(clock: () => number) {
         const rebinds: string[] = [];
         const step = createIdentityStep({
@@ -478,7 +478,7 @@ describe('review 7: an outage the watcher exits to re-bind', { timeout: 60_000 }
     });
 });
 
-describe.skipIf(isRoot)('review 8: io-error items', { timeout: 60_000 }, () => {
+describe.skipIf(isRoot)('io-error items', { timeout: 60_000 }, () => {
     it('need three skipped passes over at least 10 minutes', async () => {
         const { lib } = await roots(1);
         const facts: IdentityFact[] = [];

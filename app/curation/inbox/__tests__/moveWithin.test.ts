@@ -4,7 +4,7 @@ import { moveOn, navigation, takeArrival } from '../journey';
 const evt = (n: number) => `evt_${String(n).padStart(24, '0')}`;
 const arrival = (to: string | null) => ({ to, from: evt(1), fromName: 'a.jpg', message: 'Approved.' });
 
-describe('opening the next item (fc-17)', () => {
+describe('opening the next item', () => {
     const load = vi.spyOn(navigation, 'replace').mockImplementation(() => undefined);
     beforeEach(() => {
         load.mockClear();

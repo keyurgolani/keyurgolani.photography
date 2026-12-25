@@ -15,7 +15,7 @@ import { createCurationSink } from '../sink';
 import { createCurationFixture, type CurationFixture } from './curationFixtures';
 
 /**
- * A6 (#17): one `library-unavailable` item opens when the library root is
+ * #17: one `library-unavailable` item opens when the library root is
  * missing, empty or unreadable, or when one pass marks at least 20 bound
  * sources and over 10% of them missing. While it is open, the missing items
  * that pass opened are held: they don't count as missing, `--check` fails on

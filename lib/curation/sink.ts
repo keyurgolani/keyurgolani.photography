@@ -70,7 +70,7 @@ function derivedFactsOf(fact: IdentityFact, registry: Registry | null): DerivedF
         ...(fact.samePathAs === undefined ? {} : { samePathAs: fact.samePathAs }),
         ...(fact.revert === undefined ? {} : { revert: fact.revert }),
         ...(fact.reason === undefined ? {} : { failure: fact.reason }),
-        // #17, A5: a suggestion only, for the missing item's bind.
+        // #17: a suggestion only, for the missing item's bind.
         ...(typeof fact.suggestedFor === 'string' && PHOTO_ID_RE.test(fact.suggestedFor) && (fact.suggestedBy === 'basename' || fact.suggestedBy === 'capture-time')
             ? { suggestedFor: fact.suggestedFor, suggestedBy: fact.suggestedBy }
             : {}),
@@ -97,12 +97,12 @@ function sideOf(registry: Registry | null, photoId: string, assetRevision: strin
     };
 }
 
-/** How far the aspect ratio may move before a replacement's review is told to look (#17, A5): 1%. */
+/** How far the aspect ratio may move before a replacement's review is told to look (#17): 1%. */
 export const ASPECT_CHANGE = 0.01;
 
 /**
  * A replacement's bytes against the revision the photo record pins (#17,
- * A5), with a note when the aspect ratio moves over 1% or the orientation
+ * #192), with a note when the aspect ratio moves over 1% or the orientation
  * flips between landscape and portrait. Null with no record, with the record
  * on these bytes, as after a revert, or with either revision unknown.
  */
@@ -127,7 +127,7 @@ interface SuggestContext {
 }
 
 /**
- * #14 (A8): a series photograph's capture date for the insertion suggestion, from #10's public tier for the bytes its
+ * #14: a series photograph's capture date for the insertion suggestion, from #10's public tier for the bytes its
  * source holds now. Null when the registry can't say, which places it as undated.
  */
 function memberDate(registry: Registry | null, photoId: string): string | null {
@@ -224,7 +224,7 @@ export function createCurationSink(options: CurationSinkOptions = {}): FactSink 
                 skip(fact, problem);
                 continue;
             }
-            // A6 review: a file that reads again closes its io-error item, and opens nothing.
+            // #196's review: a file that reads again closes its io-error item, and opens nothing.
             if (fact.type === 'io-recovered') recovered.push(fact);
             else if (type !== null) relevant.push({ fact, type });
             // A rename of a file with no photo ID matches no item by identity, so it changes nothing.
@@ -371,7 +371,7 @@ export function createCurationSink(options: CurationSinkOptions = {}): FactSink 
                 return true;
             };
 
-            // A6 (#17): one pass that marks at least 20 bound sources missing, over 10% of them, looks like the library
+            // #17: one pass that marks at least 20 bound sources missing, over 10% of them, looks like the library
             // going, so the library-unavailable item opens before their missing items do, and holds them from the start
             // (lib/curation/library.ts). Facts from one pass share its observedAt. Without the registry, nothing is held.
             if (registry !== null) {
@@ -402,7 +402,7 @@ export function createCurationSink(options: CurationSinkOptions = {}): FactSink 
                     continue;
                 }
                 if (type === 'replacement' && fact.photoId !== null) {
-                    // #17, A5: what the review compares, against what the draft pins as the item opens.
+                    // #17: what the review compares, against what the draft pins as the item opens.
                     const comparison = comparisonOf(registry, fact.photoId, await pinnedOf(fact.photoId), fact.assetRevision);
                     if (comparison !== null) fresh = { ...fresh, derivedFacts: { ...fresh.derivedFacts, comparison } };
                 }

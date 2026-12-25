@@ -174,7 +174,7 @@ describe("A series' sequence", { timeout: 30_000 }, () => {
         expect(await run(orderForm(await out(), 'insert', { ...back, wasCover: '4,x' }))).toMatchObject({ status: 'invalid' });
     });
 
-    it('puts a move back with the chapter the photograph started, also when only the chapter is left to put back (m-285)', async () => {
+    it('puts a move back with the chapter the photograph started, also when only the chapter is left to put back', async () => {
         const { root, p } = await world();
         const harbor = await series(root, HARBOR);
         const chapters = [{ id: 'ch_dawn', title: 'Dawn', startPhotoId: p[0] }];
@@ -254,7 +254,7 @@ describe('The cover and the opening photograph', { timeout: 30_000 }, () => {
         expect(authored(root)).toEqual(bytes);
     });
 
-    it('puts the cover before back with its focal point exactly as the record held it (m-285)', async () => {
+    it('puts the cover before back with its focal point exactly as the record held it', async () => {
         const { root, p } = await world();
         const harbor = await series(root, HARBOR);
         await writeAuthoredRecord({ ...harbor, cover: { photoId: p[0], focalPoint: { x: 0.41237, y: 0.3 } } }, { expectedVersion: harbor.version, root });
@@ -305,7 +305,7 @@ describe('Chapters', { timeout: 30_000 }, () => {
         expect(after.photoIds).toEqual([p[0], p[1], p[2]]);
     });
 
-    it('puts a removed chapter back as the same chapter, unless its ID is taken (m-285)', async () => {
+    it('puts a removed chapter back as the same chapter, unless its ID is taken', async () => {
         const { root, p } = await world();
         const harbor = await series(root, HARBOR);
         const chapters = [{ id: 'ch_dawn', title: 'Dawn', startPhotoId: p[0] }, { id: 'ch_dusk', title: 'Dusk', startPhotoId: p[2] }];
@@ -452,7 +452,7 @@ describe('Work order and the featured series', { timeout: 30_000 }, () => {
         expect((await site(root)).seriesOrder).toEqual([COAST, HARBOR]);
     });
 
-    it('puts a series back on Work at the place it had among those shown (m-285)', async () => {
+    it('puts a series back on Work at the place it had among those shown', async () => {
         const { root } = await world();
         await work(workForm(await site(root), 'work-order', { seriesId: DRAFT, move: 'off' }));
         expect(await work(workForm(await site(root), 'work-order', { seriesId: DRAFT, move: 'on', position: '2' }))).toMatchObject({ status: 'done', message: `Put Salt roads back on Work, at place 2 of 3. ${PUBLIC}` });
@@ -464,7 +464,7 @@ describe('Work order and the featured series', { timeout: 30_000 }, () => {
         expect((await site(root)).seriesOrder).toEqual([HARBOR, COAST]);
     });
 
-    it('moves a series straight to a place, as several presses add up to, past one it can\'t read (m-383)', async () => {
+    it('moves a series straight to a place, as several presses add up to, past one it can\'t read', async () => {
         const { root } = await world();
         expect(await work(workForm(await site(root), 'work-order', { seriesId: HARBOR, move: 'to', position: '3' }))).toMatchObject({ status: 'done', message: `Moved Harbor to place 3 of 3 in Work order. ${PUBLIC}` });
         expect((await site(root)).seriesOrder).toEqual([DRAFT, COAST, HARBOR]);
@@ -612,7 +612,7 @@ describe("The screens' reads", { timeout: 30_000 }, () => {
         const draft = await loadSeriesDetail(DRAFT);
         if (draft.state !== 'ready') throw new Error(draft.state);
         expect(draft.order.addable.map((photo) => photo.id)).toEqual(expect.arrayContaining([p[0], p[5], ferry, loose]));
-        // Taken in, they're in two series, which only a draft can be, so its page counts them for each published one (gc-9).
+        // Taken in, they're in two series, which only a draft can be, so its page counts them for each published one.
         expect(draft.detail.shared).toBeUndefined();
         const salt = await series(root, DRAFT);
         await writeAuthoredRecord({ ...salt, photoIds: [...salt.photoIds, p[1], p[0]] }, { expectedVersion: salt.version, root });

@@ -17,7 +17,7 @@ import styles from './history.module.css';
 import publish from './publish.module.css';
 
 /**
- * #15's 15-4: History and restore on the Publish screen (spec revision 2).
+ * #15: History and restore on the Publish screen (spec revision 2).
  * Every publish and restore, newest first, each saying whether it can come
  * back; a Restore opens a modal dialog that names the target, shows the
  * compare-and-swap facts and the impact list, and requires a reason. Focus
@@ -27,7 +27,7 @@ import publish from './publish.module.css';
  * done appears in the dialog, its heading focused and its box in view; done
  * loads `?restored=<sequence>`, whose notice takes focus. Without JavaScript
  * the list reads in full and `?restore=N` opens the dialog in place, but the
- * curator boundary refuses the post, as 16-3's. #117: a target that brings
+ * curator boundary refuses the post, as #16's. #117: a target that brings
  * back editorial errors shows one native checkbox per flagged rule, in a
  * fieldset, and Restore stays aria-disabled until every one is checked; the
  * server refuses a post without them all the same.
@@ -39,7 +39,7 @@ const Pause = () => <span className={curator.visuallyHidden}>, </span>;
 
 const TONE_ICON: Record<RestoreResult['tone'], LucideIcon> = { done: Check, alert: CircleAlert, change: RefreshCw };
 
-/** 16-3's answers that move the pointer, or find it moved: History read again comes with them. */
+/** #16's answers that move the pointer, or find it moved: History read again comes with them. */
 function answeredHistory(answer: Answer | null): HistoryView | null {
     if (!answer) return null;
     if (answer.kind === 'published' || answer.kind === 'already-live' || answer.kind === 'someone-published' || answer.kind === 'failed') return answer.history ?? null;
@@ -442,9 +442,9 @@ interface HistorySectionProps {
 }
 
 export default function HistorySection({ view: loaded, action, openRestore }: HistorySectionProps) {
-    // 16-3's answer: one that moved the pointer carries History read again; a pending press pauses Restore.
+    // #16's answer: one that moved the pointer carries History read again; a pending press pauses Restore.
     const { result: answer, pending: publishing, sent, zone } = usePublishAnswer();
-    // A later answer that carries no History (busy, say) keeps the last one read, not the page load's (high review M1).
+    // A later answer that carries no History (busy, say) keeps the last one read, not the page load's (high review).
     const fresh = answeredHistory(answer);
     const [carried, setCarried] = useState<HistoryView | null>(null);
     if (fresh && fresh !== carried) setCarried(fresh);

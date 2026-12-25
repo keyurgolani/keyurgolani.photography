@@ -18,7 +18,7 @@ import { eventIdOf, eventKey } from '../events';
 import { createCurationSink } from '../sink';
 import { createCurationFixture, DRAFT } from './curationFixtures';
 
-/** r5 cm-leave-out: an approved photograph in no series, left out on purpose, through the form the page sends. */
+/** An approved photograph in no series, left out on purpose, through the form the page sends. */
 
 const cleanups: (() => void | Promise<void>)[] = [];
 afterEach(async () => {

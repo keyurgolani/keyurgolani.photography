@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// #132's review, L3: the error page's nav and the theme menu's popover styles load lazily, off every route's first
+// #132's review: the error page's nav and the theme menu's popover styles load lazily, off every route's first
 // load (perf5's JS budget). Unit tests can't see an eager import come back, since a synchronous component renders as
 // well as a lazy one, so this reads the sources: each module named here may reach them only through `import()`.
 

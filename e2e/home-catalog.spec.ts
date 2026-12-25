@@ -24,7 +24,7 @@ const next = (page: Page) => page.getByRole('button', { name: 'Next photograph',
 const pause = (page: Page) => page.getByRole('button', { name: 'Pause slideshow', exact: true });
 const play = (page: Page) => page.getByRole('button', { name: 'Play slideshow', exact: true });
 const enter = (page: Page) => page.getByRole('link', { name: 'Enter the series', exact: true });
-/** #4's secondary link in the story (v2.0.0 B7). */
+/** #4's secondary link in the story (#205). */
 const allWork = (page: Page) => page.getByRole('link', { name: 'All bodies of work', exact: true });
 const position = (page: Page) => page.getByRole('group', { name: 'Slideshow' }).getByText(/^\d+ \/ \d+$/);
 /** The slide on screen: the one not hidden from assistive technology. */
@@ -118,7 +118,7 @@ test('Enter on Enter the series goes to the series page', async ({ page }) => {
     await expect(page).toHaveURL(`/work/${HOME_SERIES.slug}`);
 });
 
-test('All bodies of work follows Enter the series in the story, and Enter on it goes to Work (#4, v2.0.0 B7)', async ({ page }) => {
+test('All bodies of work follows Enter the series in the story, and Enter on it goes to Work (#4)', async ({ page }) => {
     await openHome(page);
     const story = page.locator('[data-chrome-region="story"]');
     await expect(story.getByRole('link')).toHaveText(['Enter the series', 'All bodies of work']);
@@ -764,7 +764,7 @@ test('in Light, the copy keeps its paper scrim over a light opening photograph',
 });
 
 for (const theme of ['dark', 'black'] as const) {
-    test(`in ${theme}, at 200% text on a small phone, the title keeps 4.5:1 with the chrome scrolled to its end (M1)`, async ({ page }, testInfo) => {
+    test(`in ${theme}, at 200% text on a small phone, the title keeps 4.5:1 with the chrome scrolled to its end`, async ({ page }, testInfo) => {
         runsOn(testInfo, 'mobile');
         await page.setViewportSize({ width: 375, height: 667 });
         // Dark and Black, over white: light ink, so the enlarged-text hold (spec §10) is what keeps the title. Light's and

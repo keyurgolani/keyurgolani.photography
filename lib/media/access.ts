@@ -26,7 +26,7 @@ export function activeRevisionAccess(isPublic: (ref: AssetRef) => boolean | Prom
 }
 
 /**
- * #15's tombstones first (#181's A10): a set a standing tombstone lists is
+ * #15's tombstones first (#181): a set a standing tombstone lists is
  * `gone`, a 410 with `no-store`, whatever `policy` would say, before and
  * after GC deletes its files. Any other set gets `policy`'s answer. The web
  * route passes the catalog's isTombstoned() in, as it does isAssetPublic().

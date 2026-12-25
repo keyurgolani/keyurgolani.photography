@@ -112,7 +112,7 @@ describe('New series', () => {
         expect(screen.getByLabelText(/Web address/)).toHaveAccessibleDescription(/Leave it empty to make one from the title/);
     });
 
-    it('sends one key until a series is made, after a lost answer and after leaving the page too, then another (m-418)', async () => {
+    it('sends one key until a series is made, after a lost answer and after leaving the page too, then another', async () => {
         const press = () => submit(screen.getByRole('button', { name: 'Make series' }));
         const keys = () => sent.forms.map(({ fields }) => fields.key);
         const { unmount } = render(<NewSeriesForm activeRevisionId={LIVE} />);
@@ -150,7 +150,7 @@ describe('New series', () => {
         return () => act(async () => release());
     }
 
-    it('leaves what is typed for the next one while the last is being made, and the typing (m-436)', async () => {
+    it('leaves what is typed for the next one while the last is being made, and the typing', async () => {
         const { unmount } = render(<NewSeriesForm activeRevisionId={LIVE} />);
         const title = screen.getByLabelText('Title');
         const slug = screen.getByLabelText(/Web address/);
@@ -169,7 +169,7 @@ describe('New series', () => {
         expect(screen.getByLabelText('Title')).toHaveValue('Salt ro');
     });
 
-    it("changes no visibility while a save is out, as it changes no word (m-436)", async () => {
+    it("changes no visibility while a save is out, as it changes no word", async () => {
         render(<SeriesEditForm activeRevisionId={LIVE} detail={detail()} />);
         fireEvent.click(screen.getByRole('radio', { name: /Hidden/ }));
         const answered = await pressSlowly('Save');
@@ -282,7 +282,7 @@ describe("a series' page", () => {
         const waiting = (count: number) => publishNeeds(detail({ undescribed: Array.from({ length: count }, (_, at) => `ph_${at}`) }));
         expect(waiting(3)).toEqual([{ label: 'A description for 3 photographs', href: `/curation/series/${detail().id}?describe=1` }]);
         expect(waiting(1)[0].label).toBe('A description for 1 photograph');
-        // One published series holds a photograph, which a publish would refuse it for (gc-9).
+        // One published series holds a photograph, which a publish would refuse it for.
         const shared = (count: number) => publishNeeds(detail({ shared: [{ title: 'Winter Lights', count, first: 'ph_first' }] }));
         expect(shared(1)).toEqual([{ label: '1 photograph taken out of here or Winter Lights, since both hold it', href: '#row-ph_first' }]);
         expect(shared(2)[0].label).toBe('2 photographs taken out of here or Winter Lights, since both hold them');
@@ -338,7 +338,7 @@ describe("a series' page", () => {
         expect(document.querySelector('input[name="version"]')).toHaveValue('5');
     });
 
-    it("takes a save's answer away once something more is typed or chosen, but not a refusal (fc-19)", async () => {
+    it("takes a save's answer away once something more is typed or chosen, but not a refusal", async () => {
         for (const [status, message] of [['done', 'Saved to the draft.'], ['unchanged', 'Nothing was changed.']] as const) {
             sent.answer = answer(status, 'edit', message);
             const { unmount } = render(<SeriesEditForm detail={detail()} activeRevisionId={LIVE} />);
@@ -362,7 +362,7 @@ describe("a series' page", () => {
         expect(screen.getByText('The series moved. Refresh the page.')).toBeInTheDocument();
     });
 
-    it('calls nothing unsaved that the server would store as it is, before a save and after one (m-437)', async () => {
+    it('calls nothing unsaved that the server would store as it is, before a save and after one', async () => {
         const { rerender } = render(<SeriesEditForm activeRevisionId={LIVE} detail={detail({ title: 'Café' })} />);
         for (const [label, value] of [['Title', ' Cafe\u0301 '], ['Statement', 'The harbor before the ferries.\n\nA second paragraph.\n']]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
         expect(screen.queryByText(NOTE)).toBeNull();
@@ -380,7 +380,7 @@ describe("a series' page", () => {
         expect(window.sessionStorage).toHaveLength(0);
     });
 
-    describe('a chosen visibility (m-386)', () => {
+    describe('a chosen visibility', () => {
         const radio = (name: RegExp) => screen.getByRole('radio', { name });
 
         it('is called unsaved, is there again after leaving the page, and goes with the save', async () => {
@@ -417,7 +417,7 @@ describe("a series' page", () => {
         });
     });
 
-    describe('words typed before the series changed elsewhere (m-385)', () => {
+    describe('words typed before the series changed elsewhere', () => {
         const newer = detail({ version: 6, title: 'Renamed elsewhere', statement: 'Newer words.' });
         const offer = (field: string) => screen.queryByRole('group', { name: `The ${field} typed before the series changed` });
         const use = (field: string) => submit(screen.getByRole('button', { name: `Use these words: ${field}` }));

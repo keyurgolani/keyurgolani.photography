@@ -807,7 +807,7 @@ describe('no discovery through the page', () => {
     });
 });
 
-describe('?photo= (#5, #6 deep entry, B5)', () => {
+describe('?photo= (#5, #6 deep entry)', () => {
     async function htmlWith(query: Record<string, string | string[] | undefined>, slug = 'fixture-a'): Promise<string> {
         const result = await answer(slug, query);
         if (!('html' in result)) throw new Error(`/work/${slug} did not render: ${JSON.stringify(result)}`);
