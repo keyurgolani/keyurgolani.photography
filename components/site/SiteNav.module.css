@@ -175,9 +175,9 @@
   color: var(--gah-ink);
 }
 
-/* Down a long page on a phone: above the screen until the visitor scrolls up (returningMenu.ts), then over the page, glass
-   since photographs pass under it. Fixed, not sticky: a browser scrolls the page towards a sticky menu's own place as the
-   keyboard moves in it. SiteNav keeps its room at the page's top, so nothing below moves. */
+/* Down a long page: above the screen until the visitor scrolls up (returningMenu.ts), then over the page, glass since
+   photographs pass under it. Fixed, not sticky: a browser scrolls the page towards a sticky menu's own place as the keyboard
+   moves in it. SiteNav keeps its room at the page's top, so nothing below moves. */
 nav.nav[data-menu] {
   position: fixed;
   z-index: 3;

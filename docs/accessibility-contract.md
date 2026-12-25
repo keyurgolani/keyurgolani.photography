@@ -139,7 +139,7 @@ Set up first:
 
 - [ ] **The navigation and the current page, VoiceOver on iOS and macOS Safari.** On `/`, `/work` and `/about`, read the navigation.
   Expect: the "Primary" navigation, with the links "KG, Keyur Golani", "Home", "Work" and "About", then the theme button. The link for the page you're on is read as the current page. On a series page, it's Work.
-  Source: `components/site/SiteNav.tsx:27-40`. Stand-ins: `e2e/shell/nav.spec.ts:49`, and `e2e/home-immersive.spec.ts:724` for Home.
+  Source: `components/site/SiteNav.tsx:26-39`. Stand-ins: `e2e/shell/nav.spec.ts:49`, and `e2e/home-immersive.spec.ts:724` for Home.
 - [ ] **The theme menu, VoiceOver on iOS and macOS Safari.** Move to the theme button and open it. Move through the choices, choose one, then close the menu: Escape on the Mac, the two-finger scrub on the iPhone.
   Expect: the button reads "Theme: Dark", or "Theme: System (Dark now)" while System is chosen. It opens a popover with a group named "Theme" and five radio buttons: System, Light, Bright, Dark and Black, each read with its one-line note, with the checked one said, and its place, "3 of 5". On the Mac, Tab lands on the checked choice and the arrow keys choose. A choice applies at once, and the button's name follows it. Escape closes the popover, and focus goes back to the button.
   Source: `components/ThemeMenu.tsx:25-41` and `:100-177`. Stand-ins: `e2e/about.spec.ts:59`, and `e2e/shell/theme.spec.ts:121`.
