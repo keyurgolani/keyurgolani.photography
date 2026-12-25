@@ -4,6 +4,7 @@ import { cache } from 'react';
 import SeriesPage from '@/components/series/SeriesPage';
 import Failed from '@/components/site/Failed';
 import KeepOnTurn from '@/components/site/KeepOnTurn';
+import BackTravel from '@/components/site/BackTravel';
 import KeepPlace from '@/components/site/KeepPlace';
 import Missing from '@/components/site/Missing';
 import SiteNav from '@/components/site/SiteNav';
@@ -98,6 +99,7 @@ export default async function SeriesRoute({ params, searchParams }: SeriesRouteP
                     {/* Outside main, so the nav landmark isn't part of the page's content. */}
                     <SiteNav />
                     <SeriesPage page={result.page} />
+                    <BackTravel />
                     <KeepPlace />
                     <KeepOnTurn />
                 </>
