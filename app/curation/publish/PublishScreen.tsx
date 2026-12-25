@@ -494,7 +494,7 @@ function Group({ heading, rows, sets = [], tone, facts, ctx }: { heading: string
             <>
                 <Strip set={set} />
                 {folded.length > 0 ? (
-                    <Fold label={foldLabel(set, folded.length)} about={set.series}>
+                    <Fold label={foldLabel(set, folded.map((member) => member.id))} about={set.series}>
                         <ul className={styles.rows}>{folded.map((member) => plain(member))}</ul>
                     </Fold>
                 ) : null}
