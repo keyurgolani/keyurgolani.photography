@@ -78,15 +78,15 @@ describe('fitSizes', () => {
         // No rule reads what the reading area holds, so the stage can't change height from one photograph to the next.
         expect([...leads.keys()]).toEqual(['.viewer']);
         expect(css.toString()).not.toMatch(/:has\(\.(title|caption)/);
-        expect(leads.get('.viewer')).toBe('calc(var(--viewer-reading-allowance) - (var(--viewer-stage-chrome) - 2 * var(--viewer-stage-pad)))');
+        expect(leads.get('.viewer')).toBe('calc(var(--viewer-reading-allowance) - var(--viewer-stage-chrome) + 2 * var(--viewer-stage-pad))');
         let allowance = '';
         css.walkDecls('--viewer-reading-allowance', (decl) => {
             allowance = decl.value.replace(/\s+/g, ' ');
         });
         // The allowance is the title's line and the caption's first one, and on a tall screen its second, with the rule, the padding, and the gaps.
-        expect(allowance).toBe('calc(4px + var(--viewer-reading-pad) + 1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + var(--viewer-second-line) + 0.5rem)');
+        expect(allowance).toBe('calc(4px + var(--viewer-reading-pad) + 1.2 * var(--gah-type-subtitle) + 0.75rem + 1.5 * var(--gah-type-statement) + var(--viewer-second-line) + 0.5rem)');
         // Where the lead applies, the title and the caption sit in a block that tall, so what follows starts under the first screen.
-        expect(blocks).toEqual(new Map([['(min-width: 48rem) and (min-height: 40rem)', 'calc(1.2 * var(--viewer-title-size) + 0.75rem + 1.5 * var(--gah-type-statement) + var(--viewer-second-line))']]));
+        expect(blocks).toEqual(new Map([['(min-width: 48rem) and (min-height: 40rem)', 'calc(1.2 * var(--gah-type-subtitle) + 0.75rem + 1.5 * var(--gah-type-statement) + var(--viewer-second-line))']]));
     });
 
     it('gives an upright tablet the full width where the CSS puts the arrows under the photograph', () => {
