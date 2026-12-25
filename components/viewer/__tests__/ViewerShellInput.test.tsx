@@ -1204,7 +1204,7 @@ describe('Escape while zoomed (#178)', () => {
         expect(stage()).not.toHaveAttribute('data-zoomed');
     });
 
-    it('on a page, Escape resets the zoom and puts focus on Zoom; it never navigates', () => {
+    it('on a page, Escape resets the zoom and puts focus on Zoom, and doesn\'t leave', () => {
         renderShell('page', 2, { withImage: true });
         fireEvent.click(zoom());
         stage().focus();

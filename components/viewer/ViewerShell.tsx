@@ -17,6 +17,7 @@ import type { PeekPhotoState } from '@/lib/catalog/projections/viewer';
 import { StageMotion } from './stageMotion';
 import ViewerChrome, { type ViewerChromeActions } from './ViewerChrome';
 import { focusAfterPress, pressedByPointer } from './pressFocus';
+import { pressClose } from './pressClose';
 import { quietRouteAnnouncer } from './routeAnnouncer';
 import { ViewerContext, peekKey, type ViewerChromeState, type ViewerMode, type ViewerPeek, type ViewerShellContext } from './viewerContext';
 import { isPinched } from './swipe';
@@ -150,7 +151,7 @@ export interface ViewerShellProps {
  *
  * - `page`, a directly loaded Viewer URL: a `<main>` with page semantics.
  *   Nothing is inert, focus isn't moved on load, Close links to the series,
- *   and Escape never navigates.
+ *   and Escape goes where Close does.
  * - `modal`, opened from the series page through the intercepted route: a
  *   native `<dialog>` opened with `showModal()`, so everything else on the
  *   page, fixed chrome included, is inert and focus moves inside. It's named
@@ -1030,7 +1031,11 @@ export default function ViewerShell({ mode, linkOf, children }: ViewerShellProps
             if (event.key === 'Escape') {
                 // A fresh Escape: whatever the last one took, this one decides afresh.
                 escapeTook.current = false;
-                if (!zoomedRef.current || event.isComposing || event.defaultPrevented) return;
+                if (event.isComposing || event.defaultPrevented) return;
+                if (!zoomedRef.current) {
+                    if (mode === 'page') pressClose(rootRef.current, event);
+                    return;
+                }
                 event.preventDefault();
                 escapeTook.current = true;
                 // Its cancel, if the browser sends one, comes with the key; after that the next cancel is the visitor's.
