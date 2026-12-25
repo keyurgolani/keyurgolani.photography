@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, ViewTransition } from 'react';
-import { V110_LANE } from '@/components/badgePlace';
 import { coverTravelName, homeLeave } from '@/components/coverTravel';
 import HeroReveal from '@/components/HeroReveal';
 import { keepRoads } from '@/components/keepRoads';
@@ -27,7 +26,6 @@ import { useHomeChrome } from './useHomeChrome';
 import { useHomePlayback, type HomePlayback } from './useHomePlayback';
 import { useHomeRecords } from './useHomeRecords';
 import { useHomeSwipe } from './useHomeSwipe';
-import { useOneLineTitle } from './useOneLineTitle';
 import { usePlaybackHolds } from './usePlaybackHolds';
 import styles from './CatalogHome.module.css';
 
@@ -360,8 +358,6 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
   const previousRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const enterRef = useRef<HTMLAnchorElement>(null);
-  const copyRef = useRef<HTMLDivElement>(null);
-  useOneLineTitle(copyRef, series.title);
   const skipRef = useRef<HTMLButtonElement>(null);
   /** Retry or Skip had focus as they left: a move landed under them. */
   const focusLeft = useRef(false);
@@ -478,6 +474,10 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
     setWay('next');
     playback.next();
   }, [playback]);
+  // The portrait greets over the photograph Home opened on, and goes once the slideshow moves on.
+  useEffect(() => {
+    if (playback.moves > 0) reportAct();
+  }, [playback.moves, reportAct]);
   // Home's own moves start nothing the visitor would come back to.
   useEffect(() => {
     if (playback.source !== 'manual') origin.current = null;
@@ -539,7 +539,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
 
   return (
     <div ref={insideRef} className="contents" data-playback={playback.playbackState}>
-      {/* The intro is Home's loading state on a first visit with motion, and leaves About's portrait as the badge. */}
+      {/* The intro is Home's loading state on a first visit with motion, and leaves About's portrait beside the title for a moment. */}
       <HeroReveal isLoading={loading} onSettled={handleSettled} onPhaseChange={reportIntro} portrait={portrait} copyKey={series.id} brief={fromInside} pressed={openingPressed} />
 
       {/* This layer takes the pointer instead of the photograph, so a drag or a long press never picks up the image. */}
@@ -569,12 +569,7 @@ function FeaturedHome({ revisionId, opening, following = NONE, portrait, opened,
         nav={<SiteNav />}
         story={
           <div className={styles.story}>
-            <div
-              ref={copyRef}
-              className={styles.copy}
-              data-badge-lane={portrait ? '' : undefined}
-              style={portrait ? ({ '--badge-lane': `${V110_LANE}px` } as React.CSSProperties) : undefined}
-            >
+            <div className={styles.copy}>
               <span className={styles.panel} aria-hidden="true" data-chrome-panel="" />
               <h1 className={styles.title}>{keepRoads(series.title)}</h1>
               {series.shortStatement !== null && <p className={styles.statement}>{keepRoads(series.shortStatement)}</p>}

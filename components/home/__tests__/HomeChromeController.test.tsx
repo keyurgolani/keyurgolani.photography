@@ -903,22 +903,23 @@ describe('HomeChromeController', () => {
       expect(state()).toBe('immersive');
     });
 
-    it('says once the first showing is over, for the portrait on a phone, and not while the opening plays', () => {
+    it('says the first showing is over as soon as it starts to fade, for the portrait, and not while the opening plays', () => {
       renderHome({ loading: true });
       act(() => api.reportPhoto('shown'));
       act(() => api.reportIntro('settled'));
       advance(HOME_CHROME_FIRST_MS);
-      advance(IDLE);
-      expect(state()).toBe('receding');
+      advance(IDLE - 1);
       expect(main()).not.toHaveAttribute('data-home-met');
-      advance(FADE);
+      advance(1);
+      expect(state()).toBe('receding');
       expect(main()).toHaveAttribute('data-home-met');
+      advance(FADE);
       move();
       expect(state()).toBe('interactive');
       expect(main()).toHaveAttribute('data-home-met');
     });
 
-    it("ends the portrait's first showing as soon as the visitor acts, until the controls next rest", () => {
+    it("ends the portrait's one showing as soon as the visitor acts", () => {
       for (const visitorActs of [() => act(() => api.reportAct()), () => key('keydown', 'ArrowRight'), () => key('keydown', 'Tab')]) {
         const { unmount } = renderHome({ loading: true });
         act(() => api.reportPhoto('shown'));
@@ -929,12 +930,11 @@ describe('HomeChromeController', () => {
         key('keydown', 'Shift');
         expect(main()).not.toHaveAttribute('data-home-met');
         visitorActs();
-        expect(main()).toHaveAttribute('data-home-met', 'now');
+        expect(main()).toHaveAttribute('data-home-met', '');
         advance(IDLE);
         advance(FADE);
         expect(state()).toBe('immersive');
-        expect(main()).toHaveAttribute('data-home-met', '');
-        // Later acts leave it as it is: it comes and goes with the controls.
+        // The controls wake without it.
         visitorActs();
         expect(main()).toHaveAttribute('data-home-met', '');
         unmount();

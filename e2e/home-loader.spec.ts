@@ -1,29 +1,22 @@
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import sharp from 'sharp';
 import { STAND_IN_PORTRAIT } from './support/aboutPortrait';
-import type { TestCatalog } from '../lib/catalog/testing';
-import { CATALOG_ORIGIN, HOME_LONG_STATEMENT } from './support/catalog-home';
-import { READY_TIMEOUT, startCatalogServer, type CatalogServer } from './support/catalogServer';
+import { CATALOG_ORIGIN } from './support/catalog-home';
 import { expectHomeImmersive, photoPoint } from './support/home';
-import { publishHomeCopyFixture } from './support/homeFixture';
 import { waitForHydration } from './support/hydration';
 import { expect, setPhotoFixtures, test } from './support/test';
 
 // Home's intro shows About's portrait, the stand-in the servers read from
 // their site config folder, and hands off as v1.1.0 did: the portrait glides
-// and shrinks into its place, and stays as the badge, for 3 s and then
-// whenever the chrome shows. That's v1.1.0's place, 280 px above the bottom
-// at 0.85, wherever it clears the nav, the series title and its panel by 16 px, and the
-// nearest place that does elsewhere (HeroReveal's badgePlace()). The badge and the
-// loading portrait sit under the chrome and take no pointer, and a mouse over
+// and shrinks into its place, just after the series title (HeroReveal's badgePlace()).
+// It greets once: it goes with the controls' first showing, or as soon as the
+// visitor does anything, and a return visit has none. The badge and the
+// loading portrait take no pointer, and a mouse over
 // either tilts it. While the intro plays, the mouse doesn't wake the chrome. A server without a portrait, from the
 // start or from partway through, is home-loader-portrait.spec.ts, on a server with a site config folder of its own.
 // All of it on playwright.config.ts's catalog server: since #13's slice E Home renders only a published revision.
 
 test.use({ baseURL: CATALOG_ORIGIN });
-
-/** BADGE_LINGER_MS in components/HeroReveal.tsx. */
-const LINGER = 3000;
 
 const main = (page: Page) => page.locator('main[data-interface-state]');
 const loading = (page: Page) => page.locator('[class*="portrait"]');
@@ -73,22 +66,11 @@ const boxOf = (target: Locator) =>
         return { x: left + width / 2, y: top + height / 2, width };
     });
 
-/**
- * v1.1.0's place for the badge: centred 280 px above the bottom at 0.85 of
- * the 256 px box, or 320 px from 768 px wide. The catalog Home keeps it where
- * it clears the series title and its panel, and the nearest place that does
- * elsewhere, which the end of this file checks.
- */
-const badgePlace = (page: Page) => {
-    const { width, height } = page.viewportSize()!;
-    return { x: width / 2, y: height - 280, width: (width >= 768 ? 320 : 256) * 0.85 };
-};
-
 type Edges = { left: number; top: number; right: number; bottom: number };
 /** How far apart two boxes are, negative when they overlap. */
 const gap = (a: Edges, b: Edges) => Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
 
-/** The badge's painted oval with its 4 px ring, and the chrome it keeps clear of: the nav, the series story, its panel. */
+/** The badge's painted oval, and what it keeps clear of: the nav, the series story, the controls and a photograph shown whole. */
 const aroundBadge = (page: Page) =>
     page.evaluate(() => {
         const box = (el: Element | null) => {
@@ -96,58 +78,47 @@ const aroundBadge = (page: Page) =>
             const { left, top, right, bottom } = el.getBoundingClientRect();
             return { left, top, right, bottom };
         };
+        /** The words of a line, not the room it could have. */
+        const words = (el: Element) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const { left, top, right, bottom } = range.getBoundingClientRect();
+            return { left, top, right, bottom };
+        };
         const face = box(document.querySelector('[data-home-badge] [class*="face"]'));
         return {
-            oval: face && { left: face.left - 4, top: face.top - 4, right: face.right + 4, bottom: face.bottom + 4 },
+            oval: face,
             nav: box(document.querySelector('nav[aria-label="Primary"]')),
-            title: box(document.querySelector('[data-chrome-region="story"] h1')),
+            title: words(document.querySelector('[data-chrome-region="story"] h1')!),
             statement: box(document.querySelector('[data-chrome-region="story"] p')),
             link: box(document.querySelector('[data-chrome-region="story"] a')),
             work: box(document.querySelector('[data-chrome-region="story"] a[href="/work"]')),
             controls: box(document.querySelector('[data-chrome-region="sequence"] [role="group"]')),
-            panel: box(document.querySelector('[data-chrome-region="story"] [data-chrome-panel]')),
+            photo: box(document.querySelector('[data-photo-id][aria-hidden="false"] > picture'))!,
         };
     });
 
 /**
- * The landed badge's box, checked in its place: v1.1.0's exactly, badgePlace()'s, where the catalog Home keeps that
- * place, and today's place beside the story exactly; 16 px clear of the series title, its statement and both links
- * wherever it lands, and of the nav and the title's panel too above the story; and holding still, so a badge still
- * gliding in fails. Beside the story keeps clear of the text alone, as it always has, so there it may sit nearer the
- * nav, or on the panel's fade. It returns the box, and `around`, what it was measured against.
+ * The landed badge's box, checked in its place: on the title's line, clear of the nav, the title's words, its statement,
+ * both links and the controls, and of the photograph on an upright phone, which shows it whole; and holding still, so a
+ * badge still gliding in fails.
  */
 async function inItsPlace(page: Page) {
     const box = await boxOf(badge(page));
-    const place = await badge(page).getAttribute('data-badge-place');
-    if (place === 'v1.1.0') {
-        const exact = badgePlace(page);
-        for (const key of ['x', 'y', 'width'] as const) expect(Math.abs(box[key] - exact[key]), `v1.1.0's ${key}`).toBeLessThanOrEqual(1);
+    await expect(badge(page)).toHaveAttribute('data-badge-place', 'beside');
+    const { oval, photo, ...around } = await aroundBadge(page);
+    expect(oval).not.toBeNull();
+    for (const [name, other] of Object.entries(around)) {
+        expect(other, name).not.toBeNull();
+        expect(gap(oval!, other!), `the badge's room from the ${name}`).toBeGreaterThanOrEqual(name === 'nav' ? 15.5 : name === 'title' ? 19.5 : 4);
     }
-    if (place === 'side') {
-        // Beside the story: a quarter of the width right of the center, 10 px above the middle, or higher where the
-        // slideshow's controls would reach it, and always 8 px above them.
-        const { width, height } = page.viewportSize()!;
-        expect(Math.abs(box.x - (width * 3) / 4), "beside the story, today's x").toBeLessThanOrEqual(1);
-        const lifted = height / 2 - 10 - box.y;
-        expect(lifted, 'beside the story, no lower than 10 px above the middle').toBeGreaterThanOrEqual(-1);
-        const { oval, controls } = await aroundBadge(page);
-        const room = gap(oval!, controls!);
-        expect(room, "the badge's room from the slideshow's controls").toBeGreaterThanOrEqual(7.5);
-        if (lifted > 1) expect(room, 'lifted no further than the controls need').toBeLessThanOrEqual(9.5);
-    }
-    const around = await aroundBadge(page);
-    expect(around.oval).not.toBeNull();
-    for (const name of [...(place === 'side' ? [] : (['nav'] as const)), 'title', 'statement', 'link', 'work'] as const) {
-        expect(around[name], name).not.toBeNull();
-        expect(gap(around.oval!, around[name]!), `the badge's room from the ${name}`).toBeGreaterThanOrEqual(15.5);
-    }
-    // The title's dark panel, drawn from 640 px wide, its fade included.
-    const panel = around.panel && around.panel.right > around.panel.left ? around.panel : null;
-    if (panel && place !== 'side') expect(gap(around.oval!, panel), "the badge's room from the title's panel").toBeGreaterThanOrEqual(15.5);
+    expect(oval!.bottom, "its foot is on the title's line").toBeLessThan(around.title.bottom);
+    expect(oval!.bottom).toBeGreaterThan(around.title.top);
+    if (photo.bottom <= around.title.top) expect(gap(oval!, photo), "the badge's room from the photograph").toBeGreaterThanOrEqual(15.5);
     await page.waitForTimeout(250);
     const later = await boxOf(badge(page));
     for (const key of ['x', 'y', 'width'] as const) expect(Math.abs(later[key] - box[key]), `the badge's ${key} a moment later`).toBeLessThanOrEqual(1);
-    return { ...box, around: { ...around, panel } };
+    return box;
 }
 
 const opacityOf = (target: Locator) => target.evaluate((el) => Number(getComputedStyle(el).opacity));
@@ -193,7 +164,7 @@ test.describe("About's portrait in the intro", () => {
         expect(about).toContain(`/about/portrait/${shown![1]}/`);
     });
 
-    test('glides and shrinks into its place without fading, and stays there as the badge for 3 s, then goes with the chrome, for good on an upright phone', async ({ page }, testInfo) => {
+    test('glides and shrinks into its place without fading, stays there while the controls first show, and goes with them for good', async ({ page }, testInfo) => {
         runsOn(testInfo, 'desktop', 'mobile');
         // Every frame from the first: the portrait's opacity and its box, under either class.
         await page.addInitScript(() => {
@@ -212,9 +183,7 @@ test.describe("About's portrait in the intro", () => {
         const release = await openLoading(page);
         release();
         await expect(main(page)).toHaveAttribute('data-home-intro', 'settled', { timeout: 20_000 });
-        // Where it lands is badgePlace()'s at the catalog Home's lane, or the place nearest it clear of the series title.
         const place = await inItsPlace(page);
-        await expect(badge(page)).toHaveAttribute('data-lingering', '');
         expect(await opacityOf(badge(page))).toBe(1);
 
         const samples = await page.evaluate(() => (window as unknown as { __portrait: { opacity: number; x: number; y: number; width: number; badge: boolean }[] }).__portrait);
@@ -234,18 +203,15 @@ test.describe("About's portrait in the intro", () => {
         const start = samples[0].width;
         expect(samples.some((s) => s.width < start - 5 && s.width > place.width + 5), 'it passes through the frames between').toBe(true);
 
-        // Its 3 s, then it goes with the chrome, and comes back with it.
+        // It goes with the chrome, which wakes without it.
         await expectHomeImmersive(page);
-        await expect(badge(page)).not.toHaveAttribute('data-lingering');
         if (testInfo.project.name === 'desktop') await wakeByMouse(page);
         else {
             const { x, y } = await photoPoint(page);
             await page.touchscreen.tap(x, y);
             await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
         }
-        // Over the middle of an upright phone's photograph once is enough: only a wider screen brings it back.
-        if (testInfo.project.name === 'desktop') await expect.poll(() => opacityOf(badge(page)), { timeout: 3000 }).toBe(1);
-        else await expect(badge(page)).toBeHidden();
+        await expect(badge(page)).toBeHidden();
         await expectHomeImmersive(page);
     });
 
@@ -275,17 +241,18 @@ test.describe("About's portrait in the intro", () => {
         expect(await opacityOf(badge(page))).toBe(0);
     });
 
-    test("fades over v1.1.0's 1 s, and takes no pointer, so a click or tap on it reaches what's under it", async ({ page }, testInfo) => {
+    test("fades in the chrome's own time, and takes no pointer, so a click or tap on it reaches what's under it", async ({ page }, testInfo) => {
         runsOn(testInfo, 'desktop', 'mobile');
         const release = await openLoading(page);
         expect(await loading(page).evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
         release();
         await expect(main(page)).toHaveAttribute('data-home-intro', 'settled', { timeout: 20_000 });
         const style = await badge(page).evaluate((el) => {
-            const { transitionProperty, transitionDuration, transitionTimingFunction, pointerEvents } = getComputedStyle(el);
-            return { transitionProperty, transitionDuration, transitionTimingFunction, pointerEvents };
+            const chrome = getComputedStyle(document.querySelector('[data-home-chrome]')!);
+            const { transitionProperty, transitionDuration, pointerEvents } = getComputedStyle(el);
+            return { transitionProperty, inTime: transitionDuration.split(', ').every((time) => time === chrome.transitionDuration.split(', ')[0]), pointerEvents };
         });
-        expect(style).toEqual({ transitionProperty: 'opacity', transitionDuration: '1s', transitionTimingFunction: 'ease-in-out', pointerEvents: 'none' });
+        expect(style).toEqual({ transitionProperty: 'opacity, visibility', inTime: true, pointerEvents: 'none' });
         const { x, y } = await boxOf(badge(page));
         const hit = await page.evaluate(([px, py]) => !!document.elementFromPoint(px, py)?.closest('[data-home-badge]'), [x, y]);
         expect(hit, 'the badge is never the element under the pointer').toBe(false);
@@ -303,7 +270,7 @@ test.describe("About's portrait in the intro", () => {
         expect(await page.locator('main img').evaluateAll((images) => images.filter((el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth === 0).length)).toBe(0);
     });
 
-    test('a return visit skips the intro and starts with the controls up, and the badge in its place but on an upright phone, which has met it', async ({ page }, testInfo) => {
+    test('a return visit skips the intro and starts with the controls up, and has no portrait: they have met', async ({ page }, testInfo) => {
         runsOn(testInfo, 'desktop', 'mobile');
         setPhotoFixtures(page, ['white', 'gray', 'black']);
         await page.goto('/');
@@ -321,13 +288,9 @@ test.describe("About's portrait in the intro", () => {
         else await navLink(page, 'Home').tap();
         await expect(page).toHaveURL('/');
         await expect(main(page)).toHaveAttribute('data-interface-state', 'interactive');
-        await expect(badge(page)).toHaveAttribute('data-lingering', '');
         await expect(main(page)).toHaveAttribute('data-home-intro', 'settled');
         await expect(page.locator('[class*="grainOverlay"]')).toHaveCount(0);
-        await inItsPlace(page);
-        if (testInfo.project.name === 'desktop') await expect.poll(() => opacityOf(badge(page))).toBe(1);
-        else await expect(badge(page)).toBeHidden();
-        await expect(badge(page)).not.toHaveAttribute('data-lingering', { timeout: LINGER + 2000 });
+        await expect(badge(page)).toHaveCount(0);
     });
 
     test('a reload never paints the intro, and carries on from the photograph that was on screen', async ({ page }, testInfo) => {
@@ -378,8 +341,8 @@ test.describe("About's portrait in the intro", () => {
         expect(await badge(page).evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThanOrEqual(0.2);
         await expect.poll(() => opacityOf(badge(page))).toBe(1);
         if (testInfo.project.name === 'desktop') {
-            await page.mouse.move(box.x + 60, box.y + 60);
-            await page.mouse.move(box.x + 80, box.y + 80);
+            await page.mouse.move(box.x + 20, box.y + 20);
+            await page.mouse.move(box.x + 30, box.y + 30);
             expect(await card(badge(page)).evaluate((el) => el.style.transform)).toBe('');
         }
     });
@@ -466,7 +429,7 @@ test.describe('the tilt and the chrome', () => {
         await expect(main(page)).toHaveAttribute('data-home-loading', 'true');
     });
 
-    test('a mouse over the landed badge tilts it, and the nav takes its clicks over it', async ({ page }, testInfo) => {
+    test('a mouse over the landed badge tilts it, and it stays to be met', async ({ page }, testInfo) => {
         runsOn(testInfo, 'desktop');
         const release = await openLoading(page);
         release();
@@ -494,61 +457,30 @@ test.describe('the tilt and the chrome', () => {
 });
 
 test.describe("the badge's place on the catalog Home", () => {
-    // From 85rem the story yields the badge's lane, so the badge keeps v1.1.0's exact place beside a two-line title,
-    // and the panel's fade ends 16 px before it. Below, the title keeps its width and the badge moves right of it.
-    for (const { width, height, place, titleLines } of [
-        { width: 1440, height: 900, place: 'v1.1.0', titleLines: 2 },
-        { width: 1536, height: 864, place: 'v1.1.0', titleLines: 2 },
-        { width: 1366, height: 768, place: 'v1.1.0', titleLines: 2 },
-        { width: 1280, height: 800, place: 'clear', titleLines: 2 },
-        { width: 1024, height: 768, place: 'clear', titleLines: 2 },
-        { width: 390, height: 844, place: 'clear' },
-        { width: 360, height: 740, place: 'clear' },
-        { width: 844, height: 390, place: 'side' },
-        // 1280 x 800 at 200%: beside the story, on the panel's fade, as today.
-        { width: 640, height: 400, place: 'side' },
+    for (const { width, height } of [
+        { width: 1920, height: 1080 },
+        { width: 1440, height: 900 },
+        { width: 1280, height: 800 },
+        { width: 1024, height: 768 },
+        { width: 768, height: 1024 },
+        { width: 390, height: 844 },
+        { width: 360, height: 740 },
     ]) {
-        test(`the landed badge keeps 16 px from the series title, its panel and the nav at ${width} x ${height}`, async ({ page }, testInfo) => {
+        test(`the landed badge stands after the series title, clear of everything else, at ${width} x ${height}`, async ({ page }, testInfo) => {
             runsOn(testInfo, 'desktop');
             await page.setViewportSize({ width, height });
             await page.goto('/');
             await waitForHydration(page);
             await expect(main(page)).toHaveAttribute('data-home-intro', 'settled', { timeout: 20_000 });
             await expect(badge(page)).toHaveAttribute('data-landed', '');
-            await expect(badge(page)).toHaveAttribute('data-badge-place', place);
-            // inItsPlace() checks v1.1.0's exact place there, and the room from the nav, the story and the panel.
-            const { around } = await inItsPlace(page);
-            const lines = await page.locator('[data-chrome-region="story"] h1').evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
-            console.log(`badge boxes at ${width}x${height}: ${JSON.stringify(around)}, title lines ${lines}`);
-            if (titleLines !== undefined) expect(lines, "the series title's lines").toBe(titleLines);
-            const { panel } = around;
-            expect(panel === null, 'the panel is drawn from 640 px wide').toBe(width < 640);
-            // In v1.1.0's place from 85rem, the lane is exact: the panel ends 16 px before the oval, not further.
-            if (panel && place === 'v1.1.0') expect(around.oval!.left - panel.right, 'the panel ends 16 px before the badge').toBeLessThanOrEqual(17);
+            await inItsPlace(page);
         });
     }
 
-    // Pixel 7 held sideways: today's place beside the story, clear of the text. Its oval's top is 12.8 px under the nav,
-    // and that stays as today's.
-    test("on a phone held sideways at 863 x 360, the landed badge shows beside the story, clear of the series title, its statement, both links and the controls", async ({ page }, testInfo) => {
+    // A phone so short that nothing is left between its photograph and the fixture's title.
+    test('where there is no room for it, the badge is out of sight and out of the accessibility tree, with the text enlarged too', async ({ page }, testInfo) => {
         runsOn(testInfo, 'mobile');
-        await page.setViewportSize({ width: 863, height: 360 });
-        await page.goto('/');
-        await waitForHydration(page);
-        await expect(main(page)).toHaveAttribute('data-home-intro', 'settled', { timeout: 20_000 });
-        await expect(badge(page)).toHaveAttribute('data-landed', '');
-        await expect(badge(page)).toHaveAttribute('data-badge-place', 'side');
-        await expect(badge(page)).toHaveCSS('visibility', 'visible');
-        // inItsPlace() checks the place beside the story, and the room from the title, statement and links.
-        const { around } = await inItsPlace(page);
-        console.log(`badge boxes at 863x360 on a phone: ${JSON.stringify(around)}, ${(around.oval!.top - around.nav!.bottom).toFixed(2)} px under the nav`);
-    });
-
-    // A phone so short that no place keeps the badge 16 px from the nav and the copy: 320 x 500 with the fixture's
-    // two-line title. In Black, which raises the badge over the scrim, as Light and Bright do.
-    test('where no place clears the copy, the badge is out of sight and out of the accessibility tree, with the text enlarged too', async ({ page }, testInfo) => {
-        runsOn(testInfo, 'mobile');
-        await page.setViewportSize({ width: 320, height: 500 });
+        await page.setViewportSize({ width: 320, height: 440 });
         await page.addInitScript(() => localStorage.setItem('theme', 'black'));
         await page.goto('/');
         await waitForHydration(page);
@@ -568,44 +500,5 @@ test.describe("the badge's place on the catalog Home", () => {
         await expect(badge(page)).toHaveAttribute('data-badge-place', 'none');
         await expect(badge(page)).toHaveCSS('visibility', 'hidden');
         await expect(portrait).toHaveCount(0);
-    });
-});
-
-// A small phone held sideways, 568 x 320, with a statement that runs two lines (HOME_LONG_STATEMENT), on a Home fixture
-// of its own: the statement reaches under the place beside the story, and above the story there's no room under the
-// nav, so the badge is out of sight. Its own `next start`, on mobile only.
-test.describe('the badge with no clear place on a phone held sideways', () => {
-    test.describe.configure({ mode: 'default' });
-    let long: { catalog: TestCatalog; server: CatalogServer } | undefined;
-
-    test.beforeAll(async () => {
-        const testInfo = test.info();
-        test.skip(testInfo.project.name !== 'mobile', 'Runs on mobile.');
-        test.setTimeout(READY_TIMEOUT + 60_000);
-        const { catalog } = await publishHomeCopyFixture({ shortStatement: HOME_LONG_STATEMENT });
-        // Above the ports the other specs with servers of their own take when E2E_CATALOG_PORT pins them.
-        const base = Number(process.env.E2E_CATALOG_PORT);
-        long = { catalog, server: await startCatalogServer(catalog.root, Number.isInteger(base) && base > 0 ? base + 50 + testInfo.parallelIndex : undefined) };
-    });
-
-    // The fixture's data root stays under the OS temp folder, for whoever runs the suite to move to the Trash.
-    test.afterAll(async () => {
-        test.setTimeout(READY_TIMEOUT + 60_000);
-        await long?.server.stop();
-    });
-
-    test('at 568 x 320 with a two-line statement, the badge is out of sight at default text', async ({ page }) => {
-        if (!long) throw new Error("The long-statement fixture's server did not start");
-        await page.setViewportSize({ width: 568, height: 320 });
-        await page.goto(`${long.server.origin}/`);
-        await waitForHydration(page);
-        await expect(page.locator('[data-chrome-region="story"] p')).toHaveText(HOME_LONG_STATEMENT);
-        await expect(main(page)).toHaveAttribute('data-home-intro', 'settled', { timeout: 20_000 });
-        await expect(badge(page)).toHaveAttribute('data-landed', '');
-        const lines = await page.locator('[data-chrome-region="story"] p').evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
-        console.log(`badge at 568x320 with a ${lines}-line statement: ${JSON.stringify(await aroundBadge(page))}`);
-        expect(lines, "the statement's lines").toBe(2);
-        await expect(badge(page)).toHaveAttribute('data-badge-place', 'none');
-        await expect(badge(page)).toHaveCSS('visibility', 'hidden');
     });
 });

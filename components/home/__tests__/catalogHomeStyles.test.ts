@@ -102,7 +102,7 @@ describe('the failure notice on a phone held sideways', () => {
 
   it("takes the statement's place on the smallest, only while it shows", () => {
     const small = atRule(sheet, 'media', '(max-width: 45.99rem) and (max-height: 24rem)')!;
-    expect(small.nodes!.map((rule) => (rule as Rule).selector)).toEqual([':global(main:not([data-text-enlarged])):has(.failure[data-failed]) :is(.statement, :global([data-home-badge]))']);
+    expect(small.nodes!.map((rule) => (rule as Rule).selector)).toEqual([':global(main:not([data-text-enlarged])):has(.failure[data-failed]) .statement']);
   });
 });
 
@@ -143,15 +143,6 @@ describe('the wash and the panel behind the title', () => {
       const ink = 245 * 0.76 + ground * 0.24;
       expect((lum(ink) + 0.05) / (lum(ground) + 0.05)).toBeGreaterThan(4.5);
     }
-  });
-});
-
-describe("the title on a wide screen", () => {
-  it("keeps its own width where that's one line, and only the statement makes room for the portrait", () => {
-    const wide = atRule(sheet, 'media', '(min-width: 85rem)')!;
-    expect(declarations(wide, '.copy[data-badge-lane]')['--copy-lane']).toContain('var(--badge-lane)');
-    expect(declarations(wide, '.copy[data-badge-lane]:not([data-one-line])')['max-width']).toBe('var(--copy-lane)');
-    expect(declarations(wide, '.copy[data-one-line] .statement')['max-width']).toBe('min(39ch, var(--copy-lane, 39ch))');
   });
 });
 
