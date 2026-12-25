@@ -6,6 +6,7 @@
  */
 
 import { photoSizes, type PhotoBox } from '@/components/photoSizes';
+import type { RowShare } from './rows';
 
 /**
  * The cover's box (SeriesPage.module.css). Beside the words, on a computer and a phone held sideways, 62% of the column,
@@ -28,27 +29,18 @@ const COVER_BOXES: PhotoBox[] = [
  */
 export const coverSizes = (image: { width: number; height: number }) => photoSizes(image, 'contain', COVER_BOXES);
 
-/**
- * A sequence frame's width from two across up: a quarter, a third or half of the window, less its share of the gutters
- * and gaps (SeriesPage.module.css, .entries). Light's and Bright's mats make it a little narrower, never wider.
- */
-const ENTRY_WIDTHS = [
-    { media: '(min-width: 64rem)', vw: 25, lessRem: 2 },
-    { media: '(min-width: 40rem)', vw: 33, lessRem: 1.25 },
-    { media: '(min-width: 30rem)', vw: 50, lessRem: 1.25 },
-];
+const rowPart = (width: string, { share, gaps }: RowShare, gapRem: number) => (gaps === 0 ? `calc(${width} * ${share})` : `calc((${width} - ${gaps * gapRem}rem) * ${share})`);
 
 /**
- * A sequence thumbnail's sizes: it's shown whole in a frame of `slotRatio`, so an upright one asks for less than the
- * frame's width. One across on a phone, its frame is its own shape and the column wide. Without its dimensions there's
- * no photograph, and the frame's width stands.
+ * A sequence thumbnail's sizes: its share of its row, less the gaps (rows.ts; SeriesPage.module.css, .item), half the
+ * window where two stand side by side, and the column on a phone. The row is the window less its gutters, which stop
+ * growing at 3rem each. Light's and Bright's mats make it a little narrower, never wider.
  */
-export const entrySizes = (image: { width: number; height: number } | null, slotRatio: number) =>
-    `${photoSizes(image ?? { width: slotRatio, height: 1 }, 'contain', ENTRY_WIDTHS.map((width) => ({ ...width, ratio: slotRatio })))}, calc(100vw - 2rem)`;
+export const entrySizes = ({ narrow, wide }: { narrow: RowShare; wide: RowShare }) =>
+    `(min-width: 64rem) ${rowPart('max(93.4vw, 100vw - 6rem)', wide, 1.25)}, (min-width: 40rem) ${rowPart('93.4vw', narrow, 0.75)}, (min-width: 30rem) calc(50vw - 1.25rem), calc(100vw - 2rem)`;
 
-/** The frames' shapes, as SeriesPage.module.css has them: 3:2, and 4:5 where every photograph is upright. */
+/** The shape of a missing photograph's box, as SeriesPage.module.css has it. */
 export const SLOT_RATIO = 3 / 2;
-export const TALL_SLOT_RATIO = 4 / 5;
 
 /**
  * The next series' cover at the end: the column on a phone, and from there up a third of the window, or its shape at 60svh where that's

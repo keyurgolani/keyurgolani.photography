@@ -134,22 +134,20 @@ describe('SeriesSequence', () => {
         expect(scroll).toHaveBeenCalledTimes(1);
     });
 
-    it('gives a series of upright photographs alone upright frames, and any other the usual ones', () => {
-        const file = { url: '/media/x.webp', width: 400 };
-        const variants = Object.fromEntries(['w400', 'w800', 'w1200', 'w1920'].map((rung) => [rung, { avif: file, webp: file }]));
-        const shaped = (...ratios: [number, number][]) => ratios.map(([width, height], index) => ({ ...entry(index + 1), image: { width, height, variants } as unknown as SeriesEntry['image'] }));
-        const shapeOf = (overrides: Partial<SeriesSequenceProps>) => {
-            const view = show({ nextHref: null, chapters: [], ...overrides });
-            const shape = view.container.querySelector('section')?.getAttribute('data-shape');
-            view.unmount();
-            return shape;
+    it('gives each photograph its shape and its part of its row, and splits every page by itself, so one that arrives moves none', async () => {
+        const styleOf = (position: number) => {
+            const { style } = link(position)!.closest('li')!;
+            return ['--photo-ratio', '--share', '--gaps', '--wide-share', '--wide-gaps'].map((name) => style.getPropertyValue(name));
         };
-        expect(shapeOf({ entries: shaped([4, 5], [2, 3]), total: 2 })).toBe('tall');
-        expect(shapeOf({ entries: shaped([4, 5], [3, 2]), total: 2 })).toBeNull();
-        expect(shapeOf({ entries: shaped([4, 5], [1, 1]), total: 2 })).toBeNull();
-        // One it can't measure, or a page still to come, keeps the usual frame.
-        expect(shapeOf({ entries: [...shaped([4, 5]), entry(2)], total: 2 })).toBeNull();
-        expect(shapeOf({ entries: shaped([4, 5], [4, 5]), total: 150, nextHref: PAGE_2 })).toBeNull();
+        show();
+        // A missing photograph counts as 3:2: two side by side, or three on a wide screen.
+        expect(styleOf(1)).toEqual(['', '0.5', '1', '0.33333', '2']);
+        // 100 is the end of its page, and not of a row of four with three of the next.
+        const before = Array.from({ length: 100 }, (_, n) => styleOf(n + 1));
+        fireEvent.click(more());
+        await flush();
+        expect(link(101)).not.toBeNull();
+        expect(Array.from({ length: 100 }, (_, n) => styleOf(n + 1))).toEqual(before);
     });
 
     it('appends the next page in authored order, keeping the earlier entries in place, and moves focus to the first new entry (B5)', async () => {

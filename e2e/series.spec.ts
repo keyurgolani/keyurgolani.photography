@@ -387,22 +387,37 @@ test('every series opens on its whole cover: beside the words on a wide screen a
     }
 });
 
-test('each sequence thumbnail keeps its box, 3:2 or, one across on a phone, its own shape, and shows the whole photograph', async ({ page }, testInfo) => {
+test('each sequence thumbnail is its photograph\'s own shape, whole, and on a wide screen each row fills the page at one height', async ({ page }, testInfo) => {
     // At rest, where the layout puts it: scroll-grow scales a card by where it sits on the screen.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHarbor(page);
+    const lists = new Map<string, NonNullable<Box>[]>();
     for (const photoId of HARBOR) {
         const link = entry(page, photoId);
         await link.scrollIntoViewIfNeeded();
         const box = await link.locator('[data-photo]').boundingBox();
         expect(box?.height ?? 0, `${photoId} has a height`).toBeGreaterThan(0);
-        // The missing photograph's box has no shape of its own, so it's 3:2 everywhere.
-        const own = testInfo.project.use.isMobile && photoId !== BROKEN;
-        const shape = own ? await link.locator('img').evaluate((image) => Number(image.getAttribute('width')) / Number(image.getAttribute('height'))) : 3 / 2;
-        expect((box?.width ?? 0) / (box?.height ?? 1), `${photoId} keeps its shape`).toBeCloseTo(shape, 1);
+        // The missing photograph's box keeps its photograph's shape too, so its row stays level.
+        const shape = photoId === BROKEN ? 3 / 2 : await link.locator('img').evaluate((image) => Number(image.getAttribute('width')) / Number(image.getAttribute('height')));
+        // To under a hundredth, so whether it's authored cover or contain, the whole photograph shows.
+        expect((box?.width ?? 0) / (box?.height ?? 1), `${photoId} keeps its shape`).toBeCloseTo(shape, 2);
+        const list = (await link.locator('xpath=ancestor::ol').getAttribute('start')) ?? '';
+        const top = await page.evaluate(() => window.scrollY);
+        if (box) lists.set(list, [...(lists.get(list) ?? []), { ...box, y: box.y + top }]);
         if (photoId === BROKEN) continue;
         expectFillsFrame(await link.locator('img').boundingBox(), box, photoId);
-        expect(await link.locator('img').evaluate((image) => getComputedStyle(image).objectFit), photoId).toBe('contain');
+    }
+    if (testInfo.project.use.isMobile) return;
+    // Two before the chapter, three in it: each a row of its own.
+    expect([...lists.values()].map((row) => row.length)).toEqual([2, 3]);
+    for (const [list, row] of lists) {
+        const ol = await page.locator(`main ol[start="${list}"]`).boundingBox();
+        for (const box of row) {
+            expect(Math.abs(box.y - row[0].y), 'a row starts level').toBeLessThan(1);
+            expect(Math.abs(box.height - row[0].height), 'and ends level').toBeLessThan(1);
+        }
+        const last = row[row.length - 1];
+        expect(Math.abs((ol?.x ?? 0) + (ol?.width ?? 0) - last.x - last.width), 'and fills the page').toBeLessThan(1);
     }
 });
 

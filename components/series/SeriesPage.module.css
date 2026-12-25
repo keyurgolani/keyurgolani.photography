@@ -274,14 +274,15 @@
   line-height: var(--gah-subtitle-leading);
 }
 
-/* One across on a phone held upright, so the photograph leads and its words take two or three lines, not seven. DOM order
-   is the reading and Tab order: rows fill left to right, with no dense packing or CSS order. */
+/* One across on a phone held upright, so the photograph leads and its words take two or three lines, not seven, and two
+   from 30rem. DOM order is the reading and Tab order: rows fill left to right, with no dense packing or CSS order. */
 .entries {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
   /* Each gap reserves the surrounds it meets: the next row's above, both neighbours' beside, so a caption stays its own
      print's and two mats never read as one double line. */
-  gap: calc(clamp(1.25rem, 3vw, 2rem) + var(--gah-room-sm, 0px)) calc(clamp(0.75rem, 2vw, 1.25rem) + 2 * var(--gah-room-sm, 0px));
+  --column-gap: calc(clamp(0.75rem, 2vw, 1.25rem) + 2 * var(--gah-room-sm, 0px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(clamp(1.25rem, 3vw, 2rem) + var(--gah-room-sm, 0px)) var(--column-gap);
   align-items: start;
   margin: 0;
   padding: 0;
@@ -294,26 +295,29 @@
   }
 }
 
-/* Three across from here up, in every theme, so a wider window never shows fewer photographs across. */
-@media (min-width: 40rem) {
-  .entries {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-/* Four across from here up, so a larger screen shows larger photographs, not more of them. */
-@media (min-width: 64rem) {
-  .entries {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
 .item {
-  /* The slot's shape, which the window cut below sizes each print against: 3:2, as most of the photographs are. */
-  --slot-ratio: 3 / 2;
   position: relative;
   isolation: isolate;
   min-width: 0;
+}
+
+/* From here up each row fills the page, its photographs at one height and each at its own shape. Each has its share of the
+   width the row's gaps leave (rows.ts, on the entry), less a hair, so rounding never sends the last one to the next row. */
+@media (min-width: 40rem) {
+  .entries {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .item {
+    width: calc((100% - var(--gaps) * var(--column-gap)) * var(--share) - 0.1px);
+  }
+}
+
+@media (min-width: 64rem) {
+  .item {
+    width: calc((100% - var(--wide-gaps) * var(--column-gap)) * var(--wide-share) - 0.1px);
+  }
 }
 
 /* One link per entry: the thumbnail. Its ::after makes the whole entry its target, the number and the words
@@ -334,68 +338,20 @@
   inset: 0;
 }
 
-/* A fixed box, so rows line up while images load, fail, or are missing. The whole photograph shows, uncropped. It wears
-   the theme's sm surround, and its hover and focus mark (below) keeps it. */
+/* A box of the photograph's own shape (--photo-ratio, on its entry), so rows line up while images load, fail, or are
+   missing, and the whole photograph shows. It wears the theme's sm surround, and its hover and focus mark (below) keeps
+   it. */
 .thumbFrame {
   --thumb-surround: var(--gah-surround-sm, none);
   --thumb-mark: var(--gah-surround-sm, 0 0 0 1px var(--gah-rule-strong));
   position: relative;
   display: block;
   overflow: hidden;
-  aspect-ratio: var(--slot-ratio);
+  aspect-ratio: var(--photo-ratio, 3 / 2);
   border-radius: var(--gah-photo-radius, var(--gah-radius));
   background: var(--gah-surface);
   box-shadow: var(--thumb-surround);
   transition: box-shadow var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
-}
-
-/* A series of upright photographs alone gets upright frames (allUpright(), SeriesSequence.tsx), so each fills its own
-   instead of standing in the middle half of a wide one. */
-.sequence[data-shape='tall'] .item {
-  --slot-ratio: 4 / 5;
-}
-
-/* One across, there's no row to keep level, so each frame is its own photograph's shape. */
-@media (max-width: 29.99rem) {
-  .sequence .thumbFrame[data-photo='contain'] {
-    --slot-ratio: var(--photo-ratio, 3 / 2);
-  }
-}
-
-/* One frame size, a window cut to each print (spec §3). The slot is the mat: its fill and the outer layers (Bright's
-   frame, Light's hairline and shadow). The print is sized to its own ratio (--photo-ratio, from SeriesPhoto) in the
-   slot's, and carries the inner layer on its own edge (Light's bevel), so a portrait, a landscape and a square in one
-   row each have an edge of their own. The slot lets that edge show past a full-width print. Light and Bright centre it
-   in their mat. Dark and Black have no mat, so nothing shows beside it, and it stands in the slot's lower left corner, on
-   its own number and title, with the link and its focus ring no larger than it is (below). Until it's in, its own box
-   holds its place, on the surface in Dark. */
-.thumbFrame[data-photo='contain'] {
-  --thumb-surround: var(--gah-slot-surround-sm, none);
-  --thumb-mark: var(--gah-slot-surround-sm, none);
-  overflow: visible;
-  background: var(--gah-mat-fill, none);
-}
-
-.thumbFrame[data-photo='contain'] .image {
-  width: min(100%, 100% * (var(--photo-ratio, 4 / 3)) / (var(--slot-ratio)));
-  height: min(100%, 100% * (var(--slot-ratio)) / (var(--photo-ratio, 4 / 3)));
-  margin: var(--gah-print-margin, auto auto 0 0);
-  border-radius: var(--gah-photo-radius, var(--gah-radius));
-  background: var(--gah-mat-fill, var(--gah-surface));
-  box-shadow: var(--gah-print-edge, none);
-  object-fit: contain;
-  transition: box-shadow var(--motion-fast) var(--ease-standard);
-}
-
-@media (min-width: 30rem) {
-  :global(html:not([data-theme='light'], [data-theme='bright'])) .entry:has([data-photo='contain']) {
-    width: min(100%, 100% * (var(--photo-ratio)) / (var(--slot-ratio)));
-    margin-top: max(0%, 100% / (var(--slot-ratio)) - 100% / (var(--photo-ratio)));
-  }
-
-  :global(html:not([data-theme='light'], [data-theme='bright'])) .entry [data-photo='contain'] {
-    --slot-ratio: var(--photo-ratio);
-  }
 }
 
 /* The missing-image mark: a hairline across the empty box, so it never reads as a photograph still loading. */
@@ -454,11 +410,6 @@
   outline-offset: var(--gah-room-sm, 0px);
 }
 
-/* Dark and Black mark the print, since the slot doesn't show. */
-:is(.entry, .nextLink):focus-visible [data-photo='contain'] .image {
-  box-shadow: var(--gah-print-edge, 0 0 0 1px var(--gah-rule-strong));
-}
-
 .entry:is(:focus-visible, :has([data-pending])) + .caption .entryTitle {
   text-decoration-color: currentColor;
 }
@@ -474,12 +425,6 @@
     box-shadow: var(--thumb-mark);
     outline: var(--gah-mark-outline, none);
     outline-offset: var(--gah-room-sm, 0px);
-  }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  :is(.entry, .nextLink):hover [data-photo='contain'] .image {
-    box-shadow: var(--gah-print-edge, 0 0 0 1px var(--gah-rule-strong));
   }
 }
 
@@ -677,8 +622,6 @@
 .nextFrame {
   /* A missing photograph's box, which has no ratio of its own. */
   --ratio: 3 / 2;
-  /* Its frame is its photograph's own shape, so a print sized to it fills it. */
-  --slot-ratio: var(--ratio);
   width: min(100vw - 2 * var(--site-gutter), clamp(26rem, 33vw, 64rem), 60svh * (var(--ratio)));
   margin-block: calc(0.75rem + var(--gah-room-sm, 0px));
 }
