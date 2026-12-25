@@ -12,7 +12,6 @@ import {
     historyView,
     HISTORY_LEAD,
     impactLines,
-    LIVE_TEXT,
     localize,
     publishWords,
     restorableRevisions,
@@ -21,6 +20,7 @@ import {
     SINGLE_LEAD,
     UNCHECKED_TEXT,
     UNREADABLE_TEXT,
+    withoutToday,
     type EntryInput,
     type HistoryViewInput,
     type OutcomeFacts,
@@ -102,6 +102,24 @@ describe('times', () => {
     });
 });
 
+describe("a review made today (r5 curator-10)", () => {
+    const late = '2026-10-28T00:27:00.000Z';
+
+    it("leaves the day out when it's today where the owner is, and keeps an earlier one", () => {
+        expect(withoutToday(`Reviewed on {{day:${late}}}.`, '2026-10-28T09:00:00.000Z')).toBe('');
+        expect(withoutToday(`Confirmed on {{day:${late}}}.`, '2026-10-28T09:00:00.000Z')).toBe('');
+        // 27 October in Los Angeles, the day before the page was read.
+        expect(withoutToday(`Reviewed on {{day:${late}}}.`, '2026-10-28T19:00:00.000Z', 'America/Los_Angeles')).toBe(`Reviewed on {{day:${late}}}.`);
+        expect(withoutToday(`Reviewed on {{day:2025-10-28T10:00:00.000Z}}.`, '2026-10-28T09:00:00.000Z')).toBe('Reviewed on {{day:2025-10-28T10:00:00.000Z}}.');
+    });
+
+    it('keeps everything else the row says', () => {
+        expect(withoutToday(`The series has no cover. Reviewed on {{day:${late}}}. You dismissed its Inbox item.`, late)).toBe('The series has no cover. You dismissed its Inbox item.');
+        expect(withoutToday(`Reviewed with the photos command on {{day:${late}}}.`, late)).toBe(`Reviewed with the photos command on {{day:${late}}}.`);
+        expect(withoutToday('Not reviewed.', late)).toBe('Not reviewed.');
+    });
+});
+
 describe('one convention for dates', () => {
     // Build design review P2-2: one evening reads as one day on the whole screen, in the owner's zone.
     it("names History's day in the owner's zone, as the ledger's, so a late evening isn't the next day", () => {
@@ -162,7 +180,7 @@ describe('the list', () => {
         expect(history.lead).toBe(HISTORY_LEAD);
         expect(history.entries.map((entry) => entry.sequence)).toEqual([7, 6, 5, 4, 3, 2, 1]);
         const [live, five, four, three, interrupted, two, one] = history.entries;
-        expect(live).toMatchObject({ title: 'Revision 6', badge: { text: 'Live now', tone: 'done' }, kind: 'Publish', when: 'Published 26 October at 14:05 by you, from this screen.', facts: `Entry 7 · ${rev(6).slice(4, 12)}`, eligibility: { type: 'text', text: LIVE_TEXT, tone: 'quiet' } });
+        expect(live).toMatchObject({ title: 'Revision 6', badge: { text: 'Live now', tone: 'done' }, kind: 'Publish', when: 'Published 26 October at 14:05 by you, from this screen.', facts: `Entry 7 · ${rev(6).slice(4, 12)}`, eligibility: { type: 'none' } });
         expect(live.reason).toBeUndefined();
         expect(live.from).toBe('Replaced revision 5: changed 1 series, added 2 photographs, removed 1.');
         expect(live.held).toBe('3 series, 26 photographs in all.');
@@ -200,7 +218,7 @@ describe('the list', () => {
         ];
         const history = view(after, { 6: { outcome: 'READY' } });
         const [restore, six, five] = history.entries;
-        expect(restore).toMatchObject({ title: 'Revision 5', kind: 'Restore', when: 'Restored 27 October at 09:12 by you, from this screen.', reason: { text: 'The new cover is cropped wrong.', quoted: true }, from: 'Replaced revision 6: changed 1 series, removed 2 photographs, brought back 1.', eligibility: { type: 'text', text: LIVE_TEXT, tone: 'quiet' } });
+        expect(restore).toMatchObject({ title: 'Revision 5', kind: 'Restore', when: 'Restored 27 October at 09:12 by you, from this screen.', reason: { text: 'The new cover is cropped wrong.', quoted: true }, from: 'Replaced revision 6: changed 1 series, removed 2 photographs, brought back 1.', eligibility: { type: 'none' } });
         expect(six.eligibility).toEqual({ type: 'restore', revision: 6 });
         expect(five.eligibility).toEqual({ type: 'text', text: 'Live now: restored on 27 October, above.', tone: 'quiet' });
     });
@@ -221,7 +239,7 @@ describe('the list', () => {
     it('has the single-revision lead for one live entry', () => {
         const history = view([row({ sequence: 1, revision: 1, previous: null, live: true })]);
         expect(history.lead).toBe(SINGLE_LEAD);
-        expect(history.entries[0].eligibility).toEqual({ type: 'text', text: LIVE_TEXT, tone: 'quiet' });
+        expect(history.entries[0].eligibility).toEqual({ type: 'none' });
     });
 
     it('shows 10 with Show 10 older entries, names the last partial step, and stops at the cap', () => {

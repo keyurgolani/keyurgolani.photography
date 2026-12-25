@@ -1029,7 +1029,7 @@ export function panelTarget(diff: CatalogDiff, candidate: CandidateContent, acti
     return { seriesId: best, photoId };
 }
 
-/** The panel's lines: the series and its counts, and one line on its copy. */
+/** The panel's lines: the series and its counts, and what changes in its copy, or nothing. */
 export function panelLines(diff: CatalogDiff, candidate: CandidateContent, active: RevisionContent, seriesId: string | null, names: Names): { count: string; copyLine: string } {
     // With no series left to open, the panel shows the draft's Work, which a series that leaves has changed.
     const gone = active.series.filter((was) => !candidate.series.some((series) => series.id === was.id));
@@ -1043,7 +1043,5 @@ export function panelLines(diff: CatalogDiff, candidate: CandidateContent, activ
     // A series the live revision lacks has published nothing to keep.
     if (now && !was) return { count, copyLine: /\S/.test(now.statement) ? 'New series.' : 'New series. It has no statement yet.' };
     const touched = (field: string) => diff.changes.some((change) => change.visible && change.record.kind === 'series' && change.record.id === seriesId && change.field === field);
-    const statement = touched('statement') ? 'The statement changes.' : 'The statement stays as published.';
-    const short = touched('shortStatement') ? ' The short statement changes.' : '';
-    return { count, copyLine: `${statement}${short}` };
+    return { count, copyLine: [touched('statement') ? 'The statement changes.' : '', touched('shortStatement') ? 'The short statement changes.' : ''].filter(Boolean).join(' ') };
 }

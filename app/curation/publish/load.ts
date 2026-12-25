@@ -162,6 +162,7 @@ export function viewOf(snapshot: Snapshot, rollbackReady: RollbackReadiness = { 
         draftId,
         draftNumber: revisionNumberFor(activations, draftId),
         draftHash: draftId.slice(4, 12),
+        readAt: new Date().toISOString(),
         active: revisionFacts(activations, active.revisionId),
         previous: previousId ? revisionFacts(activations, previousId) : null,
         kind,

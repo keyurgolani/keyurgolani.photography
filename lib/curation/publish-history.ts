@@ -29,6 +29,22 @@ export function localize(text: string, timeZone = 'UTC'): string {
     return text.replace(TOKEN, (_, kind: string, iso: string) => (kind === 'time' ? `${timeOf(iso, timeZone)}${timeZone === 'UTC' ? ' UTC' : ''}` : dayIn(iso, timeZone)));
 }
 
+const REVIEWED_ON = /\s*(?:Reviewed|Confirmed) on \{\{day:([^}]+)\}\}\./;
+
+/**
+ * A row's detail without the day it was reviewed, when that's `today` in `timeZone`: its badge already says Reviewed.
+ * An earlier day stays, and so does a review the photos command signed.
+ */
+export function withoutToday(detail: string, today: string | undefined, timeZone = 'UTC'): string {
+    const at = REVIEWED_ON.exec(detail)?.[1];
+    if (at === undefined || today === undefined) return detail;
+    const day = (iso: string) => {
+        const time = new Date(iso);
+        return Number.isNaN(time.getTime()) ? iso : new Intl.DateTimeFormat('en-GB', { timeZone, dateStyle: 'short' }).format(time);
+    };
+    return day(at) === day(today) ? detail.replace(REVIEWED_ON, '').trim() : detail;
+}
+
 /**
  * #15's 15-4: History and restore on the Publish screen. The view the
  * section and its restore dialog render, already in the owner's words, and
@@ -50,7 +66,6 @@ export const PLAN_BUDGET = 10;
 
 export const HISTORY_LEAD = 'Every publish and restore, newest first. Restoring one makes it live again as a new entry. Nothing is deleted.';
 export const SINGLE_LEAD = 'Revision 1 is the first, and the only one so far. Each publish adds an entry here, and any earlier one can be restored.';
-export const LIVE_TEXT = "This is what visitors see, so there's nothing to restore.";
 export const UNREADABLE_TEXT = "Its saved copy can't be read, so it can't come back. The server log names what failed.";
 export const UNCHECKED_TEXT = "It can't be checked right now, so it can't come back yet. The server log names what failed.";
 /** #181's A7: the verify record refuses it. Only the command line's --accept verify.failed overrides that, so no Restore here. */
@@ -384,7 +399,8 @@ function entryOf(row: EntryInput, index: Map<string, EntryInput>, liveRow: Entry
     ].filter(Boolean).join(' ');
 
     const eligibility = ((): Eligibility => {
-        if (live) return { type: 'text', text: LIVE_TEXT, tone: 'quiet' };
+        // Its Live now badge says it all.
+        if (live) return { type: 'none' };
         if (summary === null) return { type: 'text', text: UNREADABLE_TEXT, tone: 'alert' };
         if (liveRow && liveRow.activation.revisionId === activation.revisionId) {
             const day = dayToken(liveRow.activation.committedAt ?? liveRow.activation.startedAt);

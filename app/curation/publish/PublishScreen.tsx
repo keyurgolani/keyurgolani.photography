@@ -8,7 +8,7 @@ import { submitGate, useHydrated } from '../inbox/useHydrated';
 import { useKeptAction } from '../keepPage';
 import PreviewFrame from '@/components/curation/PreviewFrame';
 import { PublishAnswerContext } from './HistoryContext';
-import { localize } from '@/lib/curation/publish-history';
+import { localize, withoutToday } from '@/lib/curation/publish-history';
 import { jumpTo, openAncestors } from './jump';
 import {
     displayFacts,
@@ -576,6 +576,7 @@ function Row({ row, facts, ctx }: { row: LedgerRow; facts: DisplayFacts; ctx: Fi
     const fixOpen = row.fix?.type === 'description' && ctx.open === row.id;
     const blocks = row.blocks && facts.mode === 'draft';
     const review: ReviewLabel = facts.publishedLabels && row.kind !== 'Source health' ? 'published' : row.review;
+    const detail = row.detail && facts.mode !== 'live' ? withoutToday(row.detail, ctx.view.readAt, ctx.zone) : '';
     return (
         <li className={styles.row} id={row.id} data-blocks={blocks ? 'true' : undefined}>
             <div className={styles.rowMeta} id={`${row.id}-state`}>
@@ -596,7 +597,7 @@ function Row({ row, facts, ctx }: { row: LedgerRow; facts: DisplayFacts; ctx: Fi
             <p className={styles.summary} id={`${row.id}-summary`} tabIndex={-1} aria-describedby={`${row.id}-state`}>
                 {row.summary}
             </p>
-            {row.detail && facts.mode !== 'live' ? <p className={styles.detail}>{localize(row.detail, ctx.zone)}</p> : null}
+            {detail ? <p className={styles.detail}>{localize(detail, ctx.zone)}</p> : null}
             {/* While its fix is open, the fix shows the same values beside the photograph. */}
             {row.compare && !fixOpen ? <Comparison compare={row.compare} labels={facts.compareLabels} /> : null}
             {(row.fix || row.ways || row.usePublished) && facts.showFixes && blocks ? (

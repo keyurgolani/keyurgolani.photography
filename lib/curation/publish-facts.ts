@@ -223,6 +223,8 @@ export interface ScreenView {
     draftId: string;
     draftNumber: number;
     draftHash: string;
+    /** When the page was read, so a review made today doesn't also name the day. */
+    readAt?: string;
     active: RevisionFacts;
     /** The activation before the active one, what `photos rollback` returns to now. */
     previous: RevisionFacts | null;
@@ -354,12 +356,13 @@ export const FAILED_MOVED_COUNT = "The publish didn't finish. Publish again to f
 
 const changes = (n: number) => `${n} ${n === 1 ? 'change' : 'changes'}`;
 
-/** "9 changes for visitors: 5 you made, 4 automatic. 2 block publishing." Health rows never count. */
+/** "9 changes for visitors: 5 you made, 4 automatic. 2 block publishing." With one kind only, "12 changes for visitors, all yours." Health rows never count. */
 export function countLine(ledger: Ledger, blockers: number, live = false): string {
     const authored = ledger.authored.length;
     const derived = ledger.derived.length;
     const total = authored + derived;
-    const head = live ? `${changes(total)} went live: ${authored} you made, ${derived} automatic.` : `${changes(total)} for visitors: ${authored} you made, ${derived} automatic.`;
+    const whose = total < 2 ? '' : derived === 0 ? ', all yours' : authored === 0 ? ', all automatic' : `: ${authored} you made, ${derived} automatic`;
+    const head = `${changes(total)} ${live ? 'went live' : 'for visitors'}${whose}.`;
     if (live || blockers === 0) return head;
     return `${head} ${blockers} ${blockers === 1 ? 'blocks' : 'block'} publishing.`;
 }
